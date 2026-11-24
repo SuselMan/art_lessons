@@ -10,7 +10,7 @@ from test_krita import kpp
 
 class ImplicitWashTests(unittest.TestCase):
     def test_missing_action_is_rejected_for_each_engine(self):
-        for engine in ('sketchbrush', 'curvebrush', 'particlebrush', 'gridbrush', 'spraybrush'):
+        for engine in ('sketchbrush', 'curvebrush', 'gridbrush', 'spraybrush'):
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaisesRegex(ValueError, 'Implicit Krita Wash'):
                     preset(kpp(engine=engine, implicit_action=True), 'implicit.kpp', Catalog(Path(tmp)), {})

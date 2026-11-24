@@ -10,10 +10,14 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import enabled,numeric,preset_preview
     if enabled(params.get('EraserMode')):raise ValueError('Particle eraser is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Particle supports normal compositing only')
+    # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
+    # Keep noncanonical encodings closed rather than silently selecting BuildUp.
+    action=params.get('PaintOpAction','2')
+    if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing');rate_controls=[]
     if (timer or clock_enabled(params, 'AirbrushOption/isAirbrushing'))and not timed_input:raise ValueError('Particle timed input requires explicit closed157 opt-in')
     if timed_input and (timer or clock_enabled(params, 'AirbrushOption/isAirbrushing')):
-        if not timer or params.get('PaintOpAction','1')not in('1','2')or enabled(params.get('PaintOpSettings/ignoreSpacing'))or enabled(params.get('Krita/erase')):raise ValueError('Particle157 requires root directOver static native timer')
+        if not timer or enabled(params.get('PaintOpSettings/ignoreSpacing'))or enabled(params.get('Krita/erase')):raise ValueError('Particle157 requires root directOver static native timer')
         from native_pressure_rate import native_pressure_rate
         timing=native_pressure_rate(params);rate_controls=timing.get('rateDynamics',[])
     def number(key,default,lo,hi,integer=False):
@@ -25,14 +29,14 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
-    if params.get('PaintOpAction','1')=='2':
+    if action=='2':
         if enabled(params.get('Krita/erase')):raise ValueError('Particle Wash134 eraser is not implemented')
         from particle_wash134 import particle_wash134_scope
         d['version']=134;d['behavior']['rendering']['accumulation']='alphaDarken'
         if not particle_wash134_scope(d):raise ValueError('Particle Wash134 combination is outside the closed root scope')
     if timer:
         from particle_timer157 import particle_timer157_scope
-        d['version']=166 if params.get('PaintOpAction','1')=='2'else(163 if rate_controls else 157);d['behavior']['timing']=timing
+        d['version']=166 if action=='2'else(163 if rate_controls else 157);d['behavior']['timing']=timing
         if not particle_timer157_scope(d):raise ValueError('Particle157 outside closed scope')
     note=compatibility('particle','Fixed0.00003 integration, initial absolute next-position, per-particle acceleration, gravity, axis force and iterative bilinear additive deposits retained. No native Size option; Grafetto size does not alter solver. GPU U8/bilinear rounding differs. Negative/unstable forces, airbrush timer, eraser and nonnormal composite rejected.16384 points per input request maximum.')
     if d['version']==134:note=compatibility('particleWash','Existing additive bilinear solver output is grouped once per logical request, then creamy Wash at unit request opacity; captured external gesture opacity projects once. Native solver/RNG/U8 identity is not claimed.','approximate')
