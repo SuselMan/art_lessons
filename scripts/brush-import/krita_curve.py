@@ -1,6 +1,6 @@
 """Curve paintop history paths; uses common opacity and sensor import."""
 from native_timing195 import clock_enabled, TIMING195
-import io,math
+import base64,io,math
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
@@ -28,7 +28,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if int(history)!=history:raise ValueError('Curve history must be an integer')
     width=number('lineWidth',1,.1,1000)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
-    # In Qt5, QVariant(QString) converts literal yes/no to true. Limit this
+    # In Qt5, QVariant(QString/QByteArray) converts literal yes/no to true. Limit this
     # normalization to Curve's own checkable width/opacity controls in the
     # ordinary untimed no-mask path; keep the original KPP for identity.
     inactive=('','false','0')
@@ -37,9 +37,9 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         keys={prefix+option+suffix for option in ('Line width','Curves opacity') for prefix,suffix in (('Pressure',''),('','UseCurve'))}
         for node in transformed.findall('param'):
             key=node.get('name')
-            if key in keys and node.get('type')!='bytearray' and params.get(key) in ('yes','no'):
+            if key in keys and params.get(key) in ('yes','no'):
                 params[key]='true'
-                node.text='true'
+                node.text=base64.b64encode(b'true').decode('ascii') if node.get('type')=='bytearray' else 'true'
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror,strip_unused_native_rotation
     if timer:
         for node in transformed.findall('param'):
