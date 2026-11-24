@@ -658,15 +658,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
-    # Qt QVariant(QByteArray) converts both literal yes/no to true. Apply only
-    # to the checked root Pixel texture Strength flag; QString and other
-    # checkboxes keep their existing policies.
+    # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
+    # only to the checked root Pixel texture Strength flag; other checkboxes
+    # keep their existing policies.
     if (engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
             and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
             and not enabled(params.get('MaskingBrush/Enabled'))
             and enabled(params.get('Texture/Pattern/Enabled'))):
         strength_node=next((p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/'),None)
-        if strength_node is not None and strength_node.get('type')=='bytearray' and params.get('PressureTexture/Strength/') in ('yes','no'):
+        if strength_node is not None and strength_node.get('type') in (None,'string','bytearray') and params.get('PressureTexture/Strength/') in ('yes','no'):
             params['PressureTexture/Strength/']='true'
     # Only the checked public Pixel Wash case has already passed the scoped
     # guard.  Keep the original PNG as identity authority; normalize the
