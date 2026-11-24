@@ -20,6 +20,7 @@
  * pattern.
  */
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 export interface HatchingPattern {
@@ -103,12 +104,6 @@ export function hatchingDescriptor(options: HatchingDescriptorOptions) {
 }
 
 /** Stable 64 hex characters, the shape the engine expects for an asset id. */
-export function assetId(seed: string): string {
-  let hash = 0x811c9dc5
-  for (const byte of new TextEncoder().encode(seed)) {
-    hash ^= byte
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  const tail = (seed + '0'.repeat(16)).slice(0, 16)
-  return `asset:${hash.toString(16).padStart(8, '0')}${tail}`
+export function assetId(): string {
+  return `asset:${createHash('sha256').update(hatchingPattern().pixels).digest('hex')}`
 }
