@@ -1,4 +1,4 @@
-import {it,expect} from 'vitest'
+import {it,expect,vi} from 'vitest'
 import {filter147} from '../../../../packages/shared/src/filterSmudge147.testFixture'
 import {copyBrushSourceContext,brushSourceKey,createBrushSourceNonce,hasValidBrushSourceContext,isBrushLibrary} from '@grafetto/shared'
 import {installBrushLibrary} from './brushLibrary'
@@ -17,5 +17,17 @@ it('captures a fresh clone offset on each gesture only for Reset213',async()=>{
    expect(brushSourceKey(copyBrushSourceContext(JSON.parse(JSON.stringify(a))))).toBe(key);expect(Object.isFrozen(a.clone)).toBe(true)
    const wire=JSON.parse(JSON.stringify({tool:'digitalBrush',strokeId:createBrushSourceNonce('clone_012345',a),brushSource:a}));expect(hasValidBrushSourceContext(wire)).toBe(true);expect(wire.brushSource.clone).toEqual(a.clone);wire.brushSource.clone.offsetX+=1;expect(hasValidBrushSourceContext(wire)).toBe(false)
   }
+ }finally{engine.destroy()}
+})
+
+it('uses the snapped BEGIN and leaves the previous legacy offset intact across brush switches',async()=>{
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine);engine.initLayer('ink');engine.setActiveLayer('ink');engine.setTool('digitalBrush');engine.setRuler({a:{x:0,y:20},b:{x:60,y:20}})
+  const make=(reset:boolean)=>{const b=filter147();delete b.filter;delete b.mixer;b.id=reset?'imported-213213213213213213213214':'imported-054054054054054054054055';b.version=reset?213:54;b.model='stamp';b.clone={version:1,moveSourcePoint:true,...(reset?{resetSourcePoint:true as const}:{})};installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'Clone',source:'own',warnings:[],descriptor:b}]});return `brush:${b.id}@${b.version}`}
+  const old=make(false),reset=make(true),start=vi.spyOn(engine as any,'_executeAuthorStart').mockImplementation(()=>{});engine['_cloneSource']={x:3,y:4};engine.setPencil(old)
+  engine['_onStart'](pointerSample(10,11));expect(start.mock.calls[0][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-7})
+  engine.setPencil(reset);engine['_onStart'](pointerSample(30,12));const [input,snapshot]=start.mock.calls[1];expect(input.x).toBe(30);expect(input.y).toBe(20);expect(snapshot.brushSource.clone).toEqual({x:3,y:4,offsetX:-27,offsetY:-16});expect(input.x+snapshot.brushSource.clone.offsetX).toBe(3);expect(input.y+snapshot.brushSource.clone.offsetY).toBe(4)
+  engine.setPencil(old);engine['_onStart'](pointerSample(40,13));expect(start.mock.calls[2][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-7})
  }finally{engine.destroy()}
 })
