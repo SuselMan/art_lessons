@@ -28,6 +28,18 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if int(history)!=history:raise ValueError('Curve history must be an integer')
     width=number('lineWidth',1,.1,1000)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
+    # In Qt5, QVariant(QString) converts literal yes/no to true. Limit this
+    # normalization to Curve's own checkable width/opacity controls in the
+    # ordinary untimed no-mask path; keep the original KPP for identity.
+    inactive=('','false','0')
+    if not timer and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
+        params=dict(params)
+        keys={prefix+option+suffix for option in ('Line width','Curves opacity') for prefix,suffix in (('Pressure',''),('','UseCurve'))}
+        for node in transformed.findall('param'):
+            key=node.get('name')
+            if key in keys and node.get('type')!='bytearray' and params.get(key) in ('yes','no'):
+                params[key]='true'
+                node.text='true'
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror,strip_unused_native_rotation
     if timer:
         for node in transformed.findall('param'):
