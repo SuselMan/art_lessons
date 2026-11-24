@@ -103,3 +103,10 @@ class HatchingTextureFallback(unittest.TestCase):
      else:self.assertEqual((d,pattern),baseline)
    xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">3</param><param name="Texture/Pattern/AutoInvertOnErase">no</param>')
    path=Path(tmp)/'refused.kpp';path.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'refused');convert_krita(path,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+
+ def test_fallback_rejects_unverified_boolean_spellings(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   for index,(key,value) in enumerate((('Texture/Pattern/Invert','YES'),('Texture/Pattern/Invert',' NO '),('Texture/Pattern/Enabled','YES'),('Hatching/bool_antialias',' NO '))):
+    enabled='' if key=='Texture/Pattern/Enabled' else '<param name="Texture/Pattern/Enabled">true</param>'
+    xml=enabled+'<param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
+    p=Path(tmp)/f'{index}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{index}');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('unsupported boolean',str(c.skipped))
