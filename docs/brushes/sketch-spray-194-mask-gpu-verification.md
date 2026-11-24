@@ -195,3 +195,16 @@ engine accepting the preset change inside a stroke. The next run must
 produce `report.json` with the synthetic and mask-only numbers before any
 of it can be called a PASS.
 
+
+### Additional diagnostic: fully transparent synthetic child
+
+A temporary variation of the synthetic Sketch child set its opacity to zero (in
+addition to the 0.5 size scale). Chromium/SwiftShader produced zero ink with
+that child versus 26,102 ink units and 166 changed pixels without a mask; the
+maximum pixel difference was 172. This establishes that this extreme mask can
+affect the output, not that ordinary mask shapes match Krita. The test still
+exited nonzero: its synthetic evidence threshold required hundreds of pixels,
+and its separate mask-only experiment changes execution role during a gesture,
+which the engine rejects by contract. The latter is an invalid test scenario,
+not evidence of a product regression. No native Krita or hardware GPU comparison
+was performed.
