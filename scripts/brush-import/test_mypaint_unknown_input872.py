@@ -54,3 +54,39 @@ class MyPaintUnknownInput872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    r=mypaint_preset(raw(settings),'own.myb',Catalog(Path(tmp)))
    self.assertNotIn('timing',r['descriptor']['behavior'])
+ def test_rate_mapping_before_unknown_enables_timer_but_after_is_ignored(self):
+  curve=[[0,0],[1,30]]
+  for mappings,expected in (({'pressure':curve,'future':[]},True),({'future':[],'pressure':curve},False)):
+   with self.subTest(expected=expected),tempfile.TemporaryDirectory() as tmp:
+    settings={'dabs_per_second':{'base_value':0,'inputs':mappings},'hardness':{'base_value':.5,'inputs':{}}}
+    r=mypaint_preset(raw(settings),'own.myb',Catalog(Path(tmp)))
+    row=next(s for s in r['descriptor']['mypaint']['settings'] if s['id']==8)
+    self.assertEqual(row['inputs'],[{'id':0,'points':curve}] if expected else [])
+    self.assertEqual('timing' in r['descriptor']['behavior'],expected)
+ def test_paint_mode_prefix_and_krita_legacy_policy(self):
+  curve=[[0,0],[1,.5]]
+  for mappings,active in (({'pressure':curve,'future':[]},True),({'future':[],'pressure':curve},False)):
+   settings={'paint_mode':{'base_value':0,'inputs':mappings},'hardness':{'base_value':.5,'inputs':{}}}
+   with self.subTest(active=active),tempfile.TemporaryDirectory() as tmp:
+    if active:
+     with self.assertRaisesRegex(ValueError,'Unsupported MyPaint mode'):
+      mypaint_preset(raw(settings),'own.myb',Catalog(Path(tmp)/'standalone'))
+    else:
+     result=mypaint_preset(raw(settings),'own.myb',Catalog(Path(tmp)/'standalone'))
+     self.assertEqual(result['descriptor']['version'],55)
+    result,_=embedded(raw(settings),Catalog(Path(tmp)/'embedded'))
+    row=next(s for s in result['descriptor']['mypaint']['settings'] if s['id']==63)
+    self.assertEqual(row['inputs'],[{'id':0,'points':curve}] if active else [])
+    self.assertEqual(result['descriptor']['mypaint'].get('surfacePolicy'),'krita-legacy-v1' if active else None)
+    self.assertEqual(result['descriptor']['version'],156 if active else 55)
+ def test_explicit_empty_pressure_mapping_before_unknown_clears_default(self):
+  for mappings,expected in (({'pressure':[],'future':[]},[{'id':0,'points':[]}]),({'future':[],'pressure':[]},[])):
+   with self.subTest(mappings=mappings),tempfile.TemporaryDirectory() as tmp:
+    settings={'opaque_multiply':{'base_value':.7,'inputs':mappings},'hardness':{'base_value':.5,'inputs':{}}}
+    for is_embedded in (False,True):
+     c=Catalog(Path(tmp)/str(is_embedded))
+     r=embedded(raw(settings),c)[0] if is_embedded else mypaint_preset(raw(settings),'own.myb',c)
+     row=next(s for s in r['descriptor']['mypaint']['settings'] if s['id']==1)
+     # MyPaintStrokePainter emits grafetto_mapping(..., 0) for the explicit
+     # empty array; omitted pressure leaves from_defaults' mapping untouched.
+     self.assertEqual(row['inputs'],expected)
