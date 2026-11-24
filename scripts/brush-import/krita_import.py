@@ -787,7 +787,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # pressure-opacity mapping. The runtime already initializes that kernel.
         missing_json='MyPaint/json' not in params
         mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
-        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase',surface_policy='krita-legacy-v1')
+        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase',surface_policy='krita-legacy-v1',embedded=True)
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')

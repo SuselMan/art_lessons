@@ -6,11 +6,12 @@ from brush_contract import finalize_identity,compatibility
 SCHEMA=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text())
 SETTINGS={x['name']:x for x in SCHEMA['settings']};INPUTS={name:i for i,name in enumerate(SCHEMA['inputs'])}
 
-def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None):
+def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
     doc=json.loads(data)
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
+    if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
     values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;unknown_settings=0;known_settings=0
     for key,setting in doc['settings'].items():
         if key not in SETTINGS:
@@ -37,9 +38,9 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             ignored_lock_alpha=True
         else:
             values.append({'id':meta['id'],'base':base,'inputs':mappings})
-    # The pinned parser returns success only if at least one known setting
-    # updates. Keep unknown-only documents rejected; preserve empty as before.
-    if unknown_settings and not known_settings:raise ValueError('Unknown MyPaint settings without known settings')
+    # Krita ignores the parser's false result when applying embedded KPP
+    # settings to its already-defaulted brush, but rejects standalone MYB.
+    if not known_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting')
     if total>4096:raise ValueError('MyPaint sensor budget exceeded')
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')

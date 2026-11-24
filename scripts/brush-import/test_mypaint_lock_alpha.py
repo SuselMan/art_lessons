@@ -33,7 +33,7 @@ class MyPaintLockAlphaTests(unittest.TestCase):
     def test_absent_lock_alpha_has_no_extra_note_or_setting(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw=json.dumps({'version':3,'settings':{}}).encode()
-            out=mypaint_preset(raw,'a.myb',Catalog(Path(tmp)),surface_policy='krita-legacy-v1')
+            out=mypaint_preset(raw,'a.kpp',Catalog(Path(tmp)),surface_policy='krita-legacy-v1',embedded=True)
             self.assertEqual(out['descriptor']['mypaint']['settings'],[])
             self.assertFalse(any(n['feature']=='mypaintLockAlpha' for n in out['compatibility']))
 
