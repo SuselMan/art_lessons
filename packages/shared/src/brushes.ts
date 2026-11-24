@@ -209,7 +209,7 @@ export function brushForegroundRate(foreground:BrushForeground|undefined):BrushF
 }
 export function brushUsesGradient(brush:BrushDescriptor):boolean {
  const own=(b:BrushDescriptor):boolean=>b.texture?.material?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
- return own(brush) || (brush.version===190||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
+ return own(brush) || (brush.version===190||brush.version===194||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
 }
 export function brushTipColorPlanes(tip:BrushTip,index=0):readonly [AssetId,AssetId,AssetId]|undefined {
  const color=tip.color

@@ -101,7 +101,7 @@ export interface SecondarySamplingState { childFan?:IndependentChildFan190State;
 /** Resample the recorded centreline using the child's own source geometry.
  * The bounded segment loop and independent phase survive network chunks. */
 export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescriptor, dabs: readonly Dab[], state: SecondarySamplingState, sizePressure=true, endpoint?: Dab & {baseSize:number}, execution?: BrushExecutionContext): Dab[] {
-  const nativeMask=(primary.version===190||primary.version===191||primary.version===195)&&execution?.maskRole190?.rootId===primary.id
+  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195)&&execution?.maskRole190?.rootId===primary.id
   const sourceAware=child.behavior?.strokeInput!==undefined
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
   if(sourceAware)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,role:'primary'}}:execution)
