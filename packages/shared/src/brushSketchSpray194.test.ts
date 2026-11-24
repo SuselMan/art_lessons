@@ -5,10 +5,11 @@ import{sprayRectangle155}from'./brushSprayRectangle155.testFixture.js'
 import{hasValidRecordedPenOperation,packDabs}from'./dabCodec.js'
 import{library174}from'./sketchGih174.testFixture.js'
 import{dab173}from'./sketchProcedural173.testFixture.js'
+import{realMaskChild190,realSketch194,realSpray194}from'./brushSketchSpray194.testFixture.js'
 const library=(d:BrushDescriptor):BrushLibrary=>({schemaVersion:1,brushes:[{name:'Native consumer',source:'own194.kpp',warnings:[],descriptor:d}],assets:[],skipped:[]})
 function sketch():BrushDescriptor{const d=sketch173();d.version=194;d.sketch={...d.sketch!,maskSignal:'native-dab-v1',composite:'copy'};return d}
 function spray():BrushDescriptor{const d=sprayRectangle155();d.version=194;d.spray={...d.spray!,composite:'grainExtract'};return d}
-function maskChild190():BrushDescriptor{return{id:'imported-190190190190190190190190',version:190,model:'stamp',category:'paint',tip:{kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'},paperInteraction:0,spacing:.1,flow:1,flowPer:'stamp',opacity:1,pressureSmoothingPx:0,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'alphaDarken',wetEdges:0,burntEdges:0}}}}
+function maskChild190():BrushDescriptor{return structuredClone(realMaskChild190)}
 function masked(d:BrushDescriptor):BrushDescriptor{d.behavior!.rendering!.accumulation='alphaDarken';d.behavior!.dual={brush:maskChild190(),blendMode:'multiply',sampling:'independent'};return d}
 describe('whole native Sketch/Spray194 contract',()=>{
  it('admits native noise, spikes, intrinsic aspect, Wash and captured BEGIN source together',()=>{
@@ -53,6 +54,15 @@ describe('whole native Sketch/Spray194 contract',()=>{
   for(const d of[masked(sketch()),masked(spray())]){
    expect(d.sketch?hasSketch194Scope(d):hasSpray194Scope(d)).toBe(true)
    expect(isBrushLibrary(library(d))).toBe(true)
+   expect(isSketchSpray194Component(d,d.behavior!.dual!.brush)).toBe(true)
+   expect(isSketchSpray194Component(d,structuredClone(d.behavior!.dual!.brush))).toBe(false)
+  }
+ })
+ it('admits the real importer descriptors of both families',()=>{
+  for(const d of[realSketch194,realSpray194]){
+   expect(d.sketch?hasSketch194Scope(d):hasSpray194Scope(d)).toBe(true)
+   expect(isBrushLibrary(library(d))).toBe(true)
+   expect(d.behavior!.dual!.brush.version).toBe(190)
    expect(isSketchSpray194Component(d,d.behavior!.dual!.brush)).toBe(true)
    expect(isSketchSpray194Component(d,structuredClone(d.behavior!.dual!.brush))).toBe(false)
   }
