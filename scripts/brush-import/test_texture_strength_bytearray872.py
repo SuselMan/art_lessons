@@ -27,12 +27,12 @@ class TextureStrengthBytearray872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    path=Path(tmp)/'x.kpp';path.write_bytes(kpp(resources=extra));c=Catalog(Path(tmp)/'out');convert_krita(path,c,{'grain.png':png()});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['texture']['strength'],.25);self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'pressure')
  def test_explicit_qstring_yes_no_enable_strength(self):
-  for value in ('yes','no'):
-   with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
+  for value,kind in ((v,k) for v in ('yes','no') for k in ('string','internal','color','unknown')):
+   with self.subTest(value=value,kind=kind),tempfile.TemporaryDirectory() as tmp:
     raw=source(value,typed=False)
     from PIL import PngImagePlugin
     import xml.etree.ElementTree as ET
-    im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);node=next(p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/');node.set('type','string')
+    im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);node=next(p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/');node.set('type',kind)
     meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta)
     path=Path(tmp)/'x.kpp';path.write_bytes(out.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(path,c,{'grain.png':png()});self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['texture']['strength'],.25)
  def test_qstring_yes_no_and_inactive_texture(self):

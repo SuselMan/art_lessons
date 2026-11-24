@@ -666,7 +666,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             and not enabled(params.get('MaskingBrush/Enabled'))
             and enabled(params.get('Texture/Pattern/Enabled'))):
         strength_node=next((p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/'),None)
-        if strength_node is not None and strength_node.get('type') in (None,'string','bytearray') and params.get('PressureTexture/Strength/') in ('yes','no'):
+        if strength_node is not None and params.get('PressureTexture/Strength/') in ('yes','no'):
             params['PressureTexture/Strength/']='true'
     # Only the checked public Pixel Wash case has already passed the scoped
     # guard.  Keep the original PNG as identity authority; normalize the
