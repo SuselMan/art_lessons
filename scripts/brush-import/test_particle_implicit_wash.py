@@ -56,19 +56,29 @@ class ParticleImplicitWash(unittest.TestCase):
                 with self.subTest(action=action),self.assertRaisesRegex(ValueError,'Particle PaintingMode'):
                     preset(source(action),'p.kpp',Catalog(Path(tmp)/('bad'+action)),{})
 
-    def test_active_particle_mask_fails_closed_for_both_modes_and_timer(self):
+    def test_build_up_mask_is_native_ignored_but_wash_remains_unsupported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for action in (None,'1','2'):
-                for timer in ('',TIMER):
-                    for flag in ('true','1','not-a-boolean'):
-                        extra=timer+'<param name="MaskingBrush/Enabled">'+flag+'</param>'
-                        with self.subTest(action=action,timer=bool(timer),flag=flag),self.assertRaisesRegex(ValueError,'masking brush'):
-                            preset(source(action,extra),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},timed_input=True)
+            for timer in ('',TIMER):
+                for flag in ('true','1'):
+                    extra=timer+'<param name="MaskingBrush/Enabled">'+flag+'</param>'
+                    options={'timed_input':True} if timer else {}
+                    result=preset(source('1',extra),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},**options)
+                    self.assertNotIn('dual',result['descriptor']['behavior'])
+                    self.assertEqual(result['descriptor']['behavior']['rendering']['accumulation'],'directOver')
+                    self.assertTrue(any(n['feature']=='nativeIgnored.particleBuildUpMask' for n in result['compatibility']))
+                    plain=preset(source('1',timer),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},**options)
+                    self.assertEqual(without_id(result['descriptor']),without_id(plain['descriptor']))
+                    self.assertNotEqual(result['descriptor']['id'],plain['descriptor']['id'])
+                    for action in (None,'2'):
+                        with self.assertRaisesRegex(ValueError,'masking brush'):
+                            preset(source(action,extra),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},**options)
             with self.assertRaisesRegex(ValueError,'masking brush'):
                 preset(source(None,TIMER+'<param name="MaskingBrush/Enabled">true</param>'),'p.kpp',Catalog(Path(tmp)/'host195'),{},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)
             for flag in ('false','0'):
                 raw=source(None,'<param name="MaskingBrush/Enabled">'+flag+'</param>')
                 d=preset(raw,'p.kpp',Catalog(Path(tmp)/flag),{})['descriptor']
                 self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+            with self.assertRaisesRegex(ValueError,'masking brush flag'):
+                preset(source('1','<param name="MaskingBrush/Enabled">not-a-boolean</param>'),'p.kpp',Catalog(Path(tmp)/'invalid'),{})
 
 if __name__=='__main__':unittest.main()

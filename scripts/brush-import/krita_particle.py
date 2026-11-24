@@ -8,16 +8,17 @@ from brush_contract import descriptor,finalize_identity,compatibility
 
 def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import enabled,numeric,preset_preview
-    # Particle does not yet carry the host masking brush. Fail closed for
-    # active or noncanonical flags instead of silently dropping that brush.
-    if params.get('MaskingBrush/Enabled','').strip().lower() not in ('','false','0'):
-        raise ValueError('Particle masking brush is not implemented')
     if enabled(params.get('EraserMode')):raise ValueError('Particle eraser is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Particle supports normal compositing only')
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
-    # Keep noncanonical encodings closed rather than silently selecting BuildUp.
     action=params.get('PaintOpAction','2')
     if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
+    flag=params.get('MaskingBrush/Enabled','').strip().lower()
+    if flag not in ('','false','0','true','1'):raise ValueError('Unknown Particle masking brush flag')
+    # Krita's freehand renderer only instantiates the mask under indirect
+    # painting; Particle BuildUp paints directly, so its copied flag is inert.
+    ignored_mask=flag in ('true','1') and action=='1'
+    if flag in ('true','1') and action=='2':raise ValueError('Particle Wash masking brush is not implemented')
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing');rate_controls=[]
     if (timer or clock_enabled(params, 'AirbrushOption/isAirbrushing'))and not timed_input:raise ValueError('Particle timed input requires explicit closed157 opt-in')
     if timed_input and (timer or clock_enabled(params, 'AirbrushOption/isAirbrushing')):
@@ -48,4 +49,6 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if d['version']==163:note=compatibility('particleRate163','Checked native Rate pressure/constant factors and strength use existing author clock81 interval=(1000/baseRate)/factor; zero factor disables painting until native periodic timing refresh. Moving Particle inputs remain one request and do not refresh/spend/reset stationary timing; recorded F64 requests replay without retiming. No fuzzy/combined sensors or native sequence identity claim.','supported')
     if d['version']==166:note=compatibility('particleWashTimer166','Native Airbrush/checked Rate schedule existing author81 requests independently of indirect Wash. Each complete additive Particle request uses existing134 unit-opacity Wash kernel, captured external opacity once; moving bypass and stationary partial accumulator retained. Recorded sourceTime/RNG requests replay without retiming; no native RNG/U8 identity claim.','supported')
     im=Image.open(io.BytesIO(data));im.load()
-    return{'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':100,'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}
+    notes=[note]
+    if ignored_mask:notes.append(compatibility('nativeIgnored.particleBuildUpMask','Krita freehand applies its masking brush only in indirect painting; BuildUp paints without the copied mask.','supported'))
+    return{'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':100,'opacity':1,'flow':1},'compatibility':notes,'warnings':[note['feature']+': '+note['detail']]}
