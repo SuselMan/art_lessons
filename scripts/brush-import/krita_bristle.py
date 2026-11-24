@@ -12,6 +12,11 @@ from brush_contract import finalize_identity,compatibility
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True):
     from krita_import import preset,enabled,numeric
     if type(_allow_initialization)is not bool:raise ValueError('Private Bristle initialization origin must be boolean')
+    # Native painting mode is BuildUp only for 1; 0 and 3 resolve to Wash.
+    # Route these known numeric spellings through the existing closed Wash135
+    # admission and retain all of its erase, ink and geometry guards.
+    if params.get('PaintOpAction') in ('0','3'):
+        params={**params,'PaintOpAction':'2'}
     if params.get('PaintOpAction','1') not in ('1','2'):
         raise ValueError('Unsupported noncanonical Bristle painting mode')
     ink_enabled=enabled(params.get('HairyInk/enabled'))
