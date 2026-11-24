@@ -7,8 +7,8 @@ export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructur
 import {isBristleDescriptor} from './brushBristle.js'
 import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
-import{hasSketch194Scope,hasSpray194Scope}from'./brushSketchSpray194.js'
-export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,type SketchSprayComposite194}from'./brushSketchSpray194.js'
+import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
+export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope}from'./brushColorSmudge193.js'
 export{hasColorSmudge193Scope,COLOR_SMUDGE193_COMPOSITES,type ColorSmudgeComposite193}from'./brushColorSmudge193.js'
 import{hasFilterMask192Scope}from'./brushFilterMask192.js'
@@ -608,7 +608,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===192&&!filter192)return false
     const texture191=stationaryPixel||stationaryComponent&&d.version===191||isTextureCombinations191Scope(d)||isTextureCombinations191Component(maskRoot,d)||filter192||smudge193
     if(d.version===191&&!texture191)return false
-    const mask190=native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||texture191||native194
+    const mask190=native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
     if(d.version===190&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
     if(!mask190&&!stationary195&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false

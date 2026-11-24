@@ -1,10 +1,47 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
 from native_timing195 import clock_enabled
-import copy,io,xml.etree.ElementTree as ET
+import copy,io,math,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
 from sketch_spray194 import COMPONENT194,NATIVE_MODES,validate194
+
+def lower_masking_child194(root,params,name,catalog,resources):
+ """Lower the native Pixel masking component of a Sketch/Spray Wash pair.
+
+ The child reuses the ordinary Pixel component parser under the190 context,
+ exactly like the native190 pair; only the whole194 parent is new.  The seven
+ masking UI options and the absent child clock are enforced before lowering."""
+ from krita_import import enabled,xml,_preset_impl
+ from independent_mask190 import COMPONENT190
+ prefix='MaskingBrush/Preset/'
+ child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
+ if not child_params:raise ValueError('Missing native masking component')
+ if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
+ options7={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter'}
+ for key,value in child_params.items():
+  if key.startswith('Pressure')and enabled(value)and key[8:]not in options7:raise ValueError('Active option outside native masking UI: '+key)
+ if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
+ node=ET.Element('Preset',{'paintopid':'paintbrush','name':(root.get('name')or name)+' masking component'})
+ for key,value in child_params.items():
+  original=next((p for p in root.findall('param')if p.get('name')==prefix+key),None)
+  attrs=dict(original.attrib)if original is not None else{}
+  attrs['name']=key
+  ET.SubElement(node,'param',attrs).text=value
+ for record in root:
+  if record.tag!='param':node.append(copy.deepcopy(record))
+ warning=None;definition=xml(child_params.get('brush_definition')or'<Brush/>')
+ if definition.get('type')=='kis_text_brush':
+  definition,warning=text_resource(definition,resources)
+  next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
+ token=COMPONENT190.set(True)
+ try:
+  result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_native_sampling_candidate=None,_primary_clock_read=False,_default_input_policy=None)
+ finally:COMPONENT190.reset(token)
+ bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
+ if bad:raise ValueError('Unlowered native194 masking component options: '+', '.join(bad))
+ child=result['descriptor'];child['version']=190
+ return child,result,warning
 
 def lower194(data,root,params,name,catalog,external,resource):
  from krita_import import enabled,xml,preset_preview
@@ -20,6 +57,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  if erase:composite='normal'
  action=params.get('PaintOpAction','1')
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
+ # Krita freehand creates the masking renderer only for indirect Wash; BuildUp
+ # never paints the child, so a canonical mask is lowered only for Wash.
+ masking=enabled(params.get('MaskingBrush/Enabled'))and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
@@ -29,7 +69,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    if enabled(v):ignored.append(k)
    values[k]='false'
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
-  if clock_enabled(params, k):ignored.append(k)
+  if clock_enabled(params, k)and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
  if definition.get('type')=='kis_text_brush':
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -78,6 +118,26 @@ def lower194(data,root,params,name,catalog,external,resource):
   # Only a genuinely consumed mask colour source needs the BEGIN snapshot.
   if family['particle'].get('image'):d['tip'].pop('sourceGeometry',None)
   if family['color'].get('sampleInput'):family['color']['sourcePolicy']='canonical-begin-v1'
+ if masking:
+  from curve_transfer import scaled_curve
+  from independent_mask190 import MODES
+  from krita_import import numeric
+  child,child_result,text_warning_child=lower_masking_child194(root,params,name,catalog,resources)
+  dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
+  if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
+  if enabled(params.get('MaskingBrush/UseMasterSize','true')):
+   ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+   if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
+   child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+  else:
+   size=child_result.get('sourceDefaults',{}).get('sizePx')
+   if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
+   dual['sizePolicy']={'kind':'resource','diameter':size}
+  b['dual']=dual
+  finalize_identity(child,data+b'\0MaskingBrush/Preset/')
+  result['compatibility'].extend({**note,'feature':'masking.'+note['feature']}for note in child_result['compatibility'])
+  if text_warning_child:result['compatibility'].append(compatibility('masking.nativeText194',text_warning_child))
+  result['compatibility'].append(compatibility('maskingBrush194','Native Sketch/Spray Wash masking child retained as an independent GrayA mask component with accumulated creamy composite, separate cursor/state and ten factory mask operations; no Qt/ICC/U8/native RNG or pixel identity claim.','supported'))
  validate194(d)
  bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
  if bad:raise ValueError('Unlowered active native194 options: '+', '.join(bad))

@@ -1,5 +1,5 @@
 import{describe,it,expect}from'vitest'
-import{hasSketch194Scope,hasSpray194Scope,isBrushLibrary,type BrushDescriptor,type BrushLibrary}from'./brushes.js'
+import{hasSketch194Scope,hasSpray194Scope,isBrushLibrary,isSketchSpray194Component,type BrushDescriptor,type BrushLibrary}from'./brushes.js'
 import{sketch173}from'./sketchProcedural173.testFixture.js'
 import{sprayRectangle155}from'./brushSprayRectangle155.testFixture.js'
 import{hasValidRecordedPenOperation,packDabs}from'./dabCodec.js'
@@ -8,6 +8,8 @@ import{dab173}from'./sketchProcedural173.testFixture.js'
 const library=(d:BrushDescriptor):BrushLibrary=>({schemaVersion:1,brushes:[{name:'Native consumer',source:'own194.kpp',warnings:[],descriptor:d}],assets:[],skipped:[]})
 function sketch():BrushDescriptor{const d=sketch173();d.version=194;d.sketch={...d.sketch!,maskSignal:'native-dab-v1',composite:'copy'};return d}
 function spray():BrushDescriptor{const d=sprayRectangle155();d.version=194;d.spray={...d.spray!,composite:'grainExtract'};return d}
+function maskChild190():BrushDescriptor{return{id:'imported-190190190190190190190190',version:190,model:'stamp',category:'paint',tip:{kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'},paperInteraction:0,spacing:.1,flow:1,flowPer:'stamp',opacity:1,pressureSmoothingPx:0,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'alphaDarken',wetEdges:0,burntEdges:0}}}}
+function masked(d:BrushDescriptor):BrushDescriptor{d.behavior!.rendering!.accumulation='alphaDarken';d.behavior!.dual={brush:maskChild190(),blendMode:'multiply',sampling:'independent'};return d}
 describe('whole native Sketch/Spray194 contract',()=>{
  it('admits native noise, spikes, intrinsic aspect, Wash and captured BEGIN source together',()=>{
   const d=spray();d.tip.aspect=2;d.tip.autoShape={version:1,spikes:7};d.behavior!.rendering!.accumulation='alphaDarken';d.spray!.color={...d.spray!.color,sampleInput:true,mixBackground:true,sourcePolicy:'canonical-begin-v1'}
@@ -46,5 +48,22 @@ describe('whole native Sketch/Spray194 contract',()=>{
   const dab={...dab173,sourceSize:8,sourceScale:1,sourceAngle:.25,sourceTwist:0,sourceTangentialPressure:.5};const op={type:'stroke',preset:'brush:own194@194',dabs:[dab]}
   expect(hasValidRecordedPenOperation(op)).toBe(true);expect(hasValidRecordedPenOperation({...op,dabs:undefined,dabsPacked:packDabs([dab])})).toBe(true)
   for(const key of ['sourceSize','sourceScale','sourceAngle','sourceTwist','sourceTangentialPressure']as const){const bad={...dab};delete bad[key];expect(hasValidRecordedPenOperation({...op,dabs:[bad]})).toBe(false)}
+ })
+ it('admits a native Wash masking child as an independent GrayA dual for both families',()=>{
+  for(const d of[masked(sketch()),masked(spray())]){
+   expect(d.sketch?hasSketch194Scope(d):hasSpray194Scope(d)).toBe(true)
+   expect(isBrushLibrary(library(d))).toBe(true)
+   expect(isSketchSpray194Component(d,d.behavior!.dual!.brush)).toBe(true)
+   expect(isSketchSpray194Component(d,structuredClone(d.behavior!.dual!.brush))).toBe(false)
+  }
+ })
+ it('rejects a masking dual outside indirect Wash or with a broken component',()=>{
+  const direct=masked(sketch());direct.behavior!.rendering!.accumulation='directOver';expect(isBrushLibrary(library(direct))).toBe(false)
+  const child194=masked(sketch());child194.behavior!.dual!.brush.version=194;expect(isBrushLibrary(library(child194))).toBe(false)
+  const inline=masked(sketch());(inline.behavior!.dual as {sampling:string}).sampling='inline';expect(isBrushLibrary(library(inline))).toBe(false)
+  const blend=masked(sketch());(blend.behavior!.dual as {blendMode:string}).blendMode='normal';expect(isBrushLibrary(library(blend))).toBe(false)
+  const nested=masked(sketch());nested.behavior!.dual!.brush.behavior!.dual={brush:maskChild190(),blendMode:'multiply',sampling:'independent'};expect(isBrushLibrary(library(nested))).toBe(false)
+  const size=masked(sketch());size.behavior!.dual!.sizePolicy={kind:'resource',diameter:.001};expect(isBrushLibrary(library(size))).toBe(false)
+  const timer=masked(sketch());timer.behavior!.timing={version:1,rate:20,ignoreDistanceSpacing:false};expect(isBrushLibrary(library(timer))).toBe(false)
  })
 })
