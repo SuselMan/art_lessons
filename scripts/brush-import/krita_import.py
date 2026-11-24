@@ -226,7 +226,14 @@ def gih(data, preserve_color=False):
         if len(params)!=len(pairs):
             raise ValueError('Duplicate GIH header parameter')
         dimensions=None
-        dim=int(params.get('dim','1'))
+        dim_text=params.get('dim','1')
+        # QStringView::toInt() returns 0 on invalid/overflow input; Krita
+        # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
+        dim_value=int(dim_text) if re.fullmatch(r'[+-]?[0-9]+',dim_text) else 0
+        if not -2147483648<=dim_value<=2147483647:dim_value=0
+        dim=dim_value if 1<=dim_value<=4 else 1
+        if dim_value!=dim and any(re.fullmatch(r'(?:rank|sel)[1-9][0-9]*',key) for key in params):
+            raise ValueError('Unsupported clamped GIH dimension header with extra axes')
         if dim!=1:
             if not 2<=dim<=4 or not 1<=count<=1024 or int(params.get('ncells','0'))!=count:raise ValueError('Unsupported multidimensional GIH count')
             names={f'{key}{i}'for i in range(dim)for key in('rank','sel')}

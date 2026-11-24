@@ -158,6 +158,20 @@ class Rank0Zero872(unittest.TestCase):
    self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'constant')
    note=next(n for n in c.brushes[0]['compatibility'] if n['feature']=='gihDefaultSelection')
    self.assertEqual(note['status'],'supported')
+ def test_invalid_dimension_is_clamped_to_one_like_krita(self):
+  # QStringView::toInt yields zero for invalid/overflow text; Krita replaces
+  # anything outside 1..4 with one before reading later selector keys.
+  for value in ('0','-1','5','bogus','2147483648'):
+   with self.subTest(dim=value):
+    data=pipe(2,2,'ncells:2 dim:'+value+' rank0:2 sel0:pressure')
+    self.assertEqual(gih(data)['mode'],'pressure')
+    with tempfile.TemporaryDirectory() as tmp:
+     c=imported(tmp,(2,'ncells:2 dim:'+value+' rank0:2 sel0:pressure'))
+     self.assertEqual(c.skipped,[])
+     self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'pressure')
+  self.assertEqual(gih(pipe(2,2,'ncells:2 sel0:random dim:0 rank0:2'))['mode'],'constant')
+  with self.assertRaises(ValueError):
+   gih(pipe(2,2,'ncells:2 dim:5 rank0:2 sel0:pressure rank1:2 sel1:random'))
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.
