@@ -247,11 +247,13 @@ def gih(data, preserve_color=False):
             # surplus cells only when every resulting stride remains unchanged.
             if count<product or count//dimensions[0]['rank']!=product//dimensions[0]['rank']:raise ValueError('Unsupported GIH ncells strides')
         # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
-        # With rank==count>=2, the integer stride is zero in both cases:
-        # pressure/incremental choose frame zero without angular's movement
-        # gate or random's shared RNG effects.
+        # A positive rank gives zero stride for a missing ncells; for explicit
+        # zero (clamped to one) the rank must exceed one. Pressure/incremental
+        # have neither angular's movement gate nor random's shared RNG effects.
+        rank_text=params.get('rank0','')
         zero_stride=(dim==1 and params.get('dim')=='1' and params.get('ncells') in (None,'0')
-            and 2<=count<=256 and params.get('rank0')==str(count)
+            and 2<=count<=256 and rank_text.isascii() and rank_text.isdecimal()
+            and 1<=int(rank_text)<=256 and (params.get('ncells') is None or int(rank_text)>1)
             and params.get('sel0') in ('pressure','incremental')
             and [key for key,_ in pairs if key.startswith('sel')]==['sel0']
             and [key for key,_ in pairs if key.startswith('rank')]==['rank0']
@@ -265,6 +267,7 @@ def gih(data, preserve_color=False):
         # init() also leaves every selection at Constant, so a header without
         # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
         declared_sel0=None
+        active_angular=False
         if dim==1:
             # Krita checks startsWith("sel"), then QStringView::toInt() on
             # the suffix. A failed conversion yields 0, and later entries
@@ -284,7 +287,9 @@ def gih(data, preserve_color=False):
                     index=int(suffix)
                     if not -2147483648<=index<=2147483647:index=0
                 else:index=0
-                if index==0:declared_sel0=value
+                if index==0:
+                    declared_sel0=value
+                    active_angular|=value=='angular'
         else:
             declared_sel0=params.get('sel0')
         sel0='constant' if declared_sel0 is None else declared_sel0
@@ -295,6 +300,8 @@ def gih(data, preserve_color=False):
             # Constant, so Krita paints the first frame of such a pipe.
             unknown_selection=sel0
             sel0='constant'
+        if dim==1 and 'dim' in params and 'ncells' not in params and (active_angular or sel0!='constant' and not zero_stride and not(sel0=='incremental' and rank==0)):
+            raise ValueError('Unsupported GIH selection without ncells: native zero stride may retain RNG or movement effects')
         demotion=None
         if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection
@@ -311,7 +318,7 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        if dim==1 and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'

@@ -10,7 +10,7 @@ def pipe182(mode='angular',count=4,unequal=False,channels=1):
  frames=[]
  for i in range(count):
   w=3 if unequal and i==1 else 4;h=4;label=b'Own182 alpha\0';alpha=bytes(255 if x==i%4 else 0 for y in range(h)for x in range(w));pixels=alpha if channels==1 else bytes(c for a in alpha for c in(12,90,220,a));frames.append(struct.pack('>7I',28+len(label),2,w,h,channels,0x47494d50,25)+label+pixels)
- return('Own angular Sketch182\n'+str(count)+' dim:1 rank0:'+str(count)+' sel0:'+mode+'\n').encode()+b''.join(frames)
+ return('Own angular Sketch182\n'+str(count)+' dim:1 ncells:'+str(count)+' rank0:'+str(count)+' sel0:'+mode+'\n').encode()+b''.join(frames)
 
 def make182(root,raw=None,extra=''):
  sensor='<params id="pressure"><curve>0,0;1,1;</curve></params>'

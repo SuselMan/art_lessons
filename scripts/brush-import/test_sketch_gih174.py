@@ -10,7 +10,7 @@ PIN='11994a02dd85ab7eb0f1785a3a4cfd8ac2fa86fe'
 def pipe174(mode='incremental',dims=(4,4),count=2):
  def frame(right,w,h):
   label=b'Own alpha174\0';data=bytes(255 if(x>=w//2)==right else 0 for y in range(h)for x in range(w));return struct.pack('>7I',28+len(label),2,w,h,1,0x47494d50,25)+label+data
- return('Own incremental alpha\n'+str(count)+' dim:1 rank0:'+str(count)+' sel0:'+mode+'\n').encode()+frame(False,4,4)+frame(True,*dims)
+ return('Own incremental alpha\n'+str(count)+' dim:1 ncells:'+str(count)+' rank0:'+str(count)+' sel0:'+mode+'\n').encode()+frame(False,4,4)+frame(True,*dims)
 class SketchGih174Tests(unittest.TestCase):
  def make(self,root,rawpipe=None,extra=''):
   data=kpp('<Brush type="gbr_brush" filename="own174.gih" scale="1" ColorAsMask="1"/>',engine='sketchbrush',resources=extra);rawpipe=pipe174()if rawpipe is None else rawpipe;c=Catalog(root);b=preset(data,'own174.kpp',c,{'own174.gih':rawpipe});c.brushes.append(b);return data,b,c

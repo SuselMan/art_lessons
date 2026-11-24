@@ -211,6 +211,24 @@ class Rank0Zero872(unittest.TestCase):
     bundle=Path(tmp)/'saved.json';bundle.write_text(json.dumps(envelope))
     restored=convert.Catalog(Path(tmp)/'restored');convert.portable_bundle(bundle,restored)
     self.assertEqual(restored.brushes,old.brushes)
+ def test_missing_ncells_other_ranks_and_unsupported_effects(self):
+  for mode in ('pressure','incremental'):
+   for rank in (1,3,256):
+    with self.subTest(mode=mode,rank=rank):
+     result=gih(pipe(2,2,'dim:1 rank0:%d sel0:%s'%(rank,mode)))
+     self.assertEqual(result['mode'],'constant')
+     self.assertTrue(result['zeroStrideMissingCells'])
+  for mode in ('random','angular','velocity','xtilt','ytilt'):
+   with self.subTest(mode=mode),self.assertRaisesRegex(ValueError,'without ncells'):
+    gih(pipe(2,2,'dim:1 rank0:2 sel0:'+mode))
+  # An angular key permanently enables needsMovement even when a later key
+  # overwrites the selector: turning it into Constant would lose that gate.
+  with self.assertRaisesRegex(ValueError,'without ncells'):
+   gih(pipe(2,2,'dim:1 rank0:2 sel:angular sel0:constant'))
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,'dim:1 rank0:2 sel0:random'))
+   self.assertEqual(c.brushes,[])
+   self.assertIn('without ncells',c.skipped[0]['reasons'][0])
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.
