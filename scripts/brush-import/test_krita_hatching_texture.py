@@ -1,4 +1,4 @@
-"""Profiling test for the confirmed Hatching texture loss (#872).
+"""Regression test for the Hatching texture (#872).
 
 Krita wires the generic texture into the *dab cache*
 (plugins/paintops/libpaintop/kis_brush_based_paintop.cpp, pinned bd6e8d0) and the
@@ -7,11 +7,11 @@ Hatching paintop fetches its mask dab from that same cache
 with it. So the texture modulates the *clip* of the hatching, it is not a
 pigment effect, and it is canvas-anchored.
 
-Grafetto currently drops the texture for Hatching: the generic importer builds
-`texture` (and a note claiming the alpha-operation parameters and grid are
-retained), and krita_hatching.py then deletes the field. These tests pin the
-desired contract and are expected to fail until the loss is fixed; remove the
-`expectedFailure` markers together with the fix.
+Grafetto used to drop the texture for Hatching: the generic importer built
+`texture` (and a note claiming the alpha-operation parameters and grid were
+retained), and krita_hatching.py then deleted the field. These tests pin the
+fixed contract: the texture survives, the note never claims a dropped texture,
+and the modes the engine does not implement are refused explicitly.
 """
 import base64
 import io
@@ -30,15 +30,20 @@ from krita_import import preset
 TEXTURE_PNG = 8
 
 
-def embedded_texture_params(strength=0.5, mode=0):
+def embedded_texture_params(strength=0.5, mode=0, checked=True, auto_invert=False):
     png = io.BytesIO()
     Image.new('L', (TEXTURE_PNG, TEXTURE_PNG), 200).save(png, format='PNG')
     payload = base64.b64encode(png.getvalue()).decode()
+    # 'PressureTexture/Strength/' is the native strength option checkbox: an
+    # unchecked KisStrengthOption returns 1 before reading value or sensors.
+    strength_option = '<param name="PressureTexture/Strength/">true</param>' if checked else ''
+    invert = '<param name="Texture/Pattern/AutoInvertOnErase">true</param>' if auto_invert else ''
     return ('<param name="Texture/Pattern/Enabled">true</param>'
             '<param name="Texture/Pattern/PatternFileName">pattern.png</param>'
             '<param name="Texture/Pattern/Pattern">%s</param>'
             '<param name="Texture/Pattern/TexturingMode">%d</param>'
-            '<param name="Texture/Strength/Value">%s</param>' % (payload, mode, strength))
+            '<param name="Texture/Strength/Value">%s</param>'
+            '%s%s' % (payload, mode, strength, strength_option, invert))
 
 
 def import_hatching(resources=''):
@@ -48,7 +53,6 @@ def import_hatching(resources=''):
 
 
 class HatchingTextureTests(unittest.TestCase):
-    @unittest.expectedFailure
     def test_hatching_keeps_the_krita_texture(self):
         result = import_hatching(embedded_texture_params(strength=0.5, mode=0))
         descriptor = result['descriptor']
@@ -58,8 +62,9 @@ class HatchingTextureTests(unittest.TestCase):
         self.assertEqual(texture['application']['mode'], 'multiply')
         self.assertEqual(texture['periodPx'], TEXTURE_PNG)
         self.assertEqual(texture['patternSize'], {'width': TEXTURE_PNG, 'height': TEXTURE_PNG})
+        self.assertNotIn('material', texture)
+        self.assertNotIn('eraseId', texture)
 
-    @unittest.expectedFailure
     def test_texture_note_never_claims_a_dropped_texture(self):
         result = import_hatching(embedded_texture_params())
         descriptor = result['descriptor']
@@ -67,12 +72,39 @@ class HatchingTextureTests(unittest.TestCase):
         if 'texture' not in descriptor:
             self.fail('Hatching drops the Krita texture but still reports: %s' % notes)
 
+    def test_hatching_texture_reports_the_clip_semantics(self):
+        result = import_hatching(embedded_texture_params())
+        notes = [note for note in result['compatibility'] if note['feature'] == 'hatchingTexture']
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]['status'], 'supported')
+        self.assertIn('clip', notes[0]['detail'])
+
+    def test_subtract_texture_mode_is_kept(self):
+        result = import_hatching(embedded_texture_params(mode=1))
+        texture = result['descriptor']['texture']
+        self.assertEqual(texture['application']['mode'], 'subtract')
+
+    def test_unchecked_native_strength_option_keeps_the_full_strength(self):
+        result = import_hatching(embedded_texture_params(strength=0.5, checked=False))
+        texture = result['descriptor']['texture']
+        self.assertEqual(texture['strength'], 1)
+
+    def test_unsupported_texture_modes_are_refused_explicitly(self):
+        for mode in (2, 3, 4, 5):
+            with self.assertRaises(ValueError):
+                import_hatching(embedded_texture_params(mode=mode))
+
+    def test_texture_erase_inversion_is_refused_explicitly(self):
+        with self.assertRaises(ValueError):
+            import_hatching(embedded_texture_params(auto_invert=True))
+
     def test_hatching_without_a_texture_is_unaffected(self):
         result = import_hatching()
         descriptor = result['descriptor']
         self.assertIn('hatching', descriptor)
         self.assertNotIn('texture', descriptor)
         self.assertFalse([note for note in result['compatibility'] if note['feature'] == 'texture'])
+        self.assertFalse([note for note in result['compatibility'] if note['feature'] == 'hatchingTexture'])
 
 
 if __name__ == '__main__':

@@ -19,6 +19,18 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Hatching timed input is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Hatching supports normal compositing only')
+    # Krita hands the generic texture to the dab cache and the Hatching paintop
+    # fetches its mask dab from that same cache, so the texture multiplies the
+    # hatch coverage (a clip, not a pigment effect). Only the native alpha
+    # operations Multiply/Subtract are implemented for this family; the
+    # Lightness/Gradient material modes and the erase inversion are refused
+    # explicitly instead of being dropped silently.
+    texture_enabled=enabled(params.get('Texture/Pattern/Enabled'))
+    texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
+    if texture_mode is not None and texture_mode not in (0,1):
+        raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only the native Multiply/Subtract alpha operations are supported')
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
+        raise ValueError('Hatching texture erase inversion is not implemented')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
     ignored_flow=strip_unused_native_flow(transformed)
@@ -33,9 +45,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     if d['tip'].get('autoNoise'):
         if d['tip'].get('profile',{}).get('kind')!='standard' or d['tip'].get('autoShape') or d['tip'].get('alphaThreshold'):
             raise ValueError('Hatching noise requires an ordinary standard procedural mask')
+        if 'texture' in d:raise ValueError('Hatching mask noise and texture cannot be combined')
         d['version']=204
     if d.get('behavior',{}).get('mirror'):d['version']=max(d['version'],94)
-    for key in ('scatter','texture','wet'):d.pop(key,None)
+    for key in ('scatter','wet'):d.pop(key,None)
     for key in ('scatter','rotation'):d['behavior'].pop(key,None)
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
@@ -66,6 +79,8 @@ def hatching_preset(data,root,params,name,catalog,external):
     d['hatching']=h
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
     result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Procedural infinite lines clipped by the common tip replace native clipped DDA strokes. Pixel rounding/joins and non-subpixel endpoint rounding differ; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
+    if 'texture' in d:
+        result['compatibility'].append(compatibility('hatchingTexture','Native pattern grid, phase and strength retained. The texture multiplies the hatch coverage as a clip (the pigment is untouched) and stays anchored to the canvas in world coordinates, so it neither follows the brush nor scales with the brush size.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']

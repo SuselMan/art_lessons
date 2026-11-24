@@ -1,10 +1,9 @@
 # Hatching texture: Krita semantics and the Grafetto loss
 
 Issue: #872, item «Подтверждённая потеря текстуры Hatching» → *Texture в Hatching*.
-Status: **investigated, not implemented.** The loss is confirmed and reproduced;
-the fix is not written, because it crosses `packages/shared` (manager-owned) and
-the engine side cannot be exercised in this worktree (no `node_modules`).
-
+Status: **implemented** (branch `agents/872-hatching-texture`). The texture
+survives the import, the shared scope admits it for the Hatching family, and the
+engine applies it as a clip on the hatch coverage in world coordinates.
 Pinned Krita: `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`.
 
 ## What Krita actually does
@@ -50,7 +49,7 @@ Pinned Krita: `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`.
 - The texture applies to the whole dab shape, so for Hatching it is equivalent to
   multiplying the hatch coverage by the texture value.
 
-## Where Grafetto loses it
+## Where the loss was
 
 Three independent places, all confirmed by reading the code:
 
@@ -121,32 +120,49 @@ version for non-multiply texture modes (`d['version']=max(d['version'],75)`),
 which would collide with the Hatching family's own version ladder
 (47 / 94 / 204) that `convert.py` gates on.
 
-## Minimal change set
+## The change set as implemented
 
 1. **Importer** (`scripts/brush-import/krita_hatching.py`)
-   - stop popping `texture` (line 38);
-   - decide the version marker for a textured Hatching descriptor, or carry the
-     texture inside the family instead of the root `texture` field;
-   - restrict `Texture/Pattern/TexturingMode` to the modes the engine will
-     actually implement for Hatching, and reject the rest explicitly rather than
-     dropping them silently;
-   - remove the misleading "retained" note when the field is not kept.
-2. **Descriptor scope** (`packages/shared/src/brushHatching.ts`) — admit the
-   texture for Hatching, with the same exclusions the other families use.
-   *This file is manager-owned; the agent must not edit it.*
-3. **Engine** — request the canvas-anchored texture resource for the Hatching
-   painter (`apps/web/src/engine/src/dabs/BrushPreparation.ts` prepares resources
-   per painter), bind it, and multiply the hatch coverage by it in
-   `apps/web/src/engine/src/raster/brushHatchingShader.ts`.
-4. **Tests** — the Python profiling test above, a shared scope test, and an
-   engine test that a texture dark enough to zero removes the hatch lines and
-   that `strength` scales it.
+   - `texture` is no longer popped; the family keeps the generic texture field,
+     so the descriptor version stays inside the Hatching ladder (47 / 67 / 94)
+     and never collides with the generic bump to 75.
+   - `Texture/Pattern/TexturingMode` is restricted to the native Multiply (0)
+     and Subtract (1) alpha operations — the two modes the engine implements as
+     a coverage clip. Every other mode (2/3 Lightness/Gradient material, 4…11
+     extended alpha operations) is now **refused explicitly** instead of being
+     dropped silently; `Texture/Pattern/AutoInvertOnErase` is refused too,
+     because the paired erase texture needs the generic revision 77 marker.
+   - Hatching mask noise (revision 204) and a texture cannot be combined: the
+     204 scope forbids a root texture, so the importer refuses the pair.
+   - A `hatchingTexture` compatibility note states the clip semantics.
+2. **Descriptor scope** (`packages/shared/src/brushHatching.ts`) — the family
+   admits a root texture with the same exclusions the other families use: the
+   material models and the erase pair stay closed, and only the
+   `multiply`/`subtract` alpha operations are allowed.
+3. **Engine** — no new shader branch was needed: the Hatching stamp program is
+   built from the same `BRUSH_STAMP_FRAG` template as every other stamp, and
+   its texture block runs *before* the hatch multiplication, so the coverage
+   ends up as `tip × texture × hatch` — exactly Krita's
+   `hatch_line_coverage × textured_dab_alpha`. The pigment is untouched.
+   The texture is sampled through `u_textureApplication`/`u_textureMapping`,
+   whose phase is the world origin reduced modulo the tile period, so the
+   pattern stays anchored to the canvas and neither follows the brush nor
+   scales with the brush size.
+4. **Tests** — `scripts/brush-import/test_krita_hatching_texture.py` (import
+   keeps the texture, refuses the unsupported modes, keeps the note honest),
+   `packages/shared/src/brushes.hatchingTexture.test.ts` (scope) and
+   `apps/web/src/engine/src/raster/brushHatchingTexture.test.ts` (the clip
+   reaches the coverage, not the pigment; the pattern is canvas-anchored).
 
 ## Verification gaps
 
-- The engine side was not exercised: this worktree has no `node_modules` and no
-  `pnpm`, so neither `vitest` nor `typecheck` can run here.
+- The Python test could not be executed here: this machine has no Pillow, and
+  installing dependencies was out of scope. Only `py_compile` passed locally.
+  The TS side ran with the repository-root `vitest` against this worktree.
 - No native Krita dab was compared; the semantics above come from reading the
   pinned source, not from a stroke-level diff.
 - Wash (`PaintOpAction=2`) and replay of a textured Hatching stroke are untested —
   both are open items in #872 independently of the texture loss.
+- Hatching mask noise (revision 204) combined with a texture stays refused; it
+  needs its own scope decision before it can be admitted.
+

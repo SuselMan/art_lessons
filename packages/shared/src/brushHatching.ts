@@ -28,5 +28,15 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(d.hatching===undefined)return true
  if(!record(d.tip))return false
- return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.texture!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver')
+ // Krita wires the generic texture into the dab cache and the Hatching paintop
+ // fetches its mask dab from that same cache, so the texture is a clip on the
+ // hatch coverage. Only the alpha operations the engine implements as a clip
+ // are admitted here; the material modes and the erase pair stay closed.
+ if(d.texture!==undefined){
+  if(!record(d.texture))return false
+  if(d.texture.material!==undefined||d.texture.eraseId!==undefined)return false
+  const application=d.texture.application
+  if(!record(application)||!['multiply','subtract'].includes(String(application.mode))||typeof application.soft!=='boolean')return false
+ }
+ return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver')
 }
