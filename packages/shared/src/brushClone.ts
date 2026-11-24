@@ -1,14 +1,16 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 /** Clone reads the frozen pre-stroke layer. External source coordinates live
  * in the immutable gesture context, never in the reusable preset. */
-export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projectionCanvas';sourcePolicy?:'canonical-begin-v1';healing?:'lab-ratio-v1'}
+export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projectionCanvas';sourcePolicy?:'canonical-begin-v1';healing?:'lab-ratio-v1';resetSourcePoint?:true}
 export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.clone===undefined)return true
  if(d.clone&&typeof d.clone==='object'&&'healing'in d.clone)return hasCloneHealing152Scope(d,policy)
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),c=d.clone,b=d.behavior
  const projection=record(c)&&(c.source!==undefined||c.sourcePolicy!==undefined)
- return record(c)&&Object.keys(c).length===(projection?4:2)&&Object.keys(c).every(k=>['version','moveSourcePoint',...(projection?['source','sourcePolicy']:[])].includes(k))&&c.version===1&&typeof c.moveSourcePoint==='boolean'
+ const reset=record(c)&&c.resetSourcePoint!==undefined
+ return record(c)&&Object.keys(c).length===(projection?4:2)+(reset?1:0)&&Object.keys(c).every(k=>['version','moveSourcePoint',...(projection?['source','sourcePolicy']:[]),...(reset?['resetSourcePoint']:[])].includes(k))&&c.version===1&&typeof c.moveSourcePoint==='boolean'
+  &&(reset ? d.version===213&&c.resetSourcePoint===true&&c.moveSourcePoint===true&&!projection : d.version!==213)
   &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&b.erase!==true&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
   &&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined
   &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)

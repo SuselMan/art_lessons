@@ -621,6 +621,11 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation')!='alphaDarken'):
             raise ValueError('Color Mix197 requires an ordinary root Pixel wash')
         validate_portable_dynamics([{'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
+    c=descriptor.get('clone')
+    if descriptor.get('version')==213 or isinstance(c,dict) and 'resetSourcePoint' in c:
+        b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None
+        if parent is not None or descriptor.get('version')!=213 or not isinstance(c,dict) or set(c)!={'version','moveSourcePoint','resetSourcePoint'} or type(c.get('version')) is not int or c['version']!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or any(k in descriptor for k in ('mixer','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','mypaint','tangentNormal')) or not isinstance(b,dict) or b.get('version')!=2 or any(k in b for k in ('dual','timing','wetMix','taper')) or not isinstance(r,dict) or r.get('accumulation')!='directOver' or r.get('blendMode')!='normal' or r.get('wetEdges')!=0 or r.get('burntEdges')!=0:
+            raise ValueError('Invalid Clone Reset213 scope')
     clone_radial_aa200=descriptor.get('version')==200
     if clone_radial_aa200:
         tip=descriptor.get('tip',{});behavior=descriptor.get('behavior',{});render=behavior.get('rendering',{}) if isinstance(behavior,dict) else {};clone=descriptor.get('clone')

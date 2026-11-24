@@ -860,7 +860,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(result)
     if engine == 'duplicate':
         from krita_clone import clone_preset
-        return with_resource_notes(clone_preset(data,root,params,name,catalog,external))
+        return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate'))
     if engine == 'filter':
         from krita_filter import filter_preset
         return with_resource_notes(filter_preset(data,root,params,name,catalog,external))

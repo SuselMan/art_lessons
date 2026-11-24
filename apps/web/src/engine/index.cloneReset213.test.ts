@@ -1,0 +1,21 @@
+import {it,expect} from 'vitest'
+import {filter147} from '../../../../packages/shared/src/filterSmudge147.testFixture'
+import {copyBrushSourceContext,brushSourceKey,createBrushSourceNonce,hasValidBrushSourceContext,isBrushLibrary} from '@grafetto/shared'
+import {installBrushLibrary} from './brushLibrary'
+import {createTestEngine,paperReady,pointerSample} from './testing/engineTestUtils'
+
+it('captures a fresh clone offset on each gesture only for Reset213',async()=>{
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine);engine.initLayer('ink');engine.setActiveLayer('ink');engine.setTool('digitalBrush')
+  for(const reset of [false,true]){
+   const b=filter147();delete b.filter;delete b.mixer;b.id=reset?'imported-213213213213213213213213':'imported-054054054054054054054054';b.version=reset?213:54;b.model='stamp';b.clone={version:1,moveSourcePoint:true,...(reset?{resetSourcePoint:true as const}:{})}
+   const library={schemaVersion:1 as const,assets:[],skipped:[],brushes:[{name:'Clone',source:'own',warnings:[],descriptor:b}]};expect(isBrushLibrary(library)).toBe(true);installBrushLibrary(library);engine.setPencil(`brush:${b.id}@${b.version}`);engine['_cloneSource']={x:3,y:4};engine['_cloneOffset']=undefined
+   const a=engine['_captureAuthorStart'](pointerSample(10,20),0)!.brushSource!,key=brushSourceKey(a)
+   const z=engine['_captureAuthorStart'](pointerSample(20,30),1)!.brushSource!
+   expect(a.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16});expect(z.clone).toEqual({x:3,y:4,offsetX:reset?-17:-7,offsetY:reset?-26:-16})
+   expect(brushSourceKey(copyBrushSourceContext(JSON.parse(JSON.stringify(a))))).toBe(key);expect(Object.isFrozen(a.clone)).toBe(true)
+   const wire=JSON.parse(JSON.stringify({tool:'digitalBrush',strokeId:createBrushSourceNonce('clone_012345',a),brushSource:a}));expect(hasValidBrushSourceContext(wire)).toBe(true);expect(wire.brushSource.clone).toEqual(a.clone);wire.brushSource.clone.offsetX+=1;expect(hasValidBrushSourceContext(wire)).toBe(false)
+  }
+ }finally{engine.destroy()}
+})

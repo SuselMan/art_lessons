@@ -5,8 +5,13 @@ import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
-def clone_preset(data,root,params,name,catalog,external):
+def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     from krita_import import preset,enabled
+    reset_value=params.get('Duplicateop/ResetSourcePoint','false')
+    if not isinstance(reset_value,str) or reset_value not in ('true','false','1','0','yes','no',''):
+        raise ValueError('Unsupported Clone ResetSourcePoint boolean')
+    reset=reset_value not in ('false','0','')
+    if reset and not allow_reset:raise ValueError('Clone ResetSourcePoint requires public root')
     healing=enabled(params.get('Duplicateop/Healing'))
     ignored_perspective=enabled(params.get('Duplicateop/CorrectPerspective'))
     if enabled(params.get('EraserMode'))or params.get('CompositeOp','normal')!='normal':raise ValueError('Clone requires normal OVER')
@@ -37,9 +42,14 @@ def clone_preset(data,root,params,name,catalog,external):
         from clone_healing152 import clone_healing152_scope
         d['version']=152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
         if not clone_healing152_scope(d):raise ValueError('Healing152 requires ordinary static root mask')
+    if reset:
+        if d['version']!=54 or d['clone']['moveSourcePoint'] is not True:
+            raise ValueError('Clone ResetSourcePoint requires ordinary moving-source scope')
+        d['version']=213;d['clone']['resetSourcePoint']=True
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads frozen pre-stroke layer, NORMAL OVER per dab. No merged projection, healing, perspective or timer; source subpixel rounding and colour-space quantization may differ.')
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. NORMAL OVER and transparent source semantics unchanged; ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
+    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.')
     ignored=[]
     if ignored_perspective:ignored.append(compatibility('nativeIgnored.cloneCorrectPerspective','KDE/krita 41bef33e41ebf15d394096d275c49c7c52b25f9a kis_duplicateop.cpp144-179 comments out perspective correction; active180-188 always copies OLD source. Checked setting retained in original source identity; no homography or canvas perspective-grid support is claimed.','supported'))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]+ignored;result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
