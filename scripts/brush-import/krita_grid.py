@@ -15,12 +15,15 @@ def grid_preset(data,root,params,name,catalog,external):
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Grid timed input is not implemented')
     # Native getInt() reads these serialized QString/QByteArray values as
     # decimal integers. Python float() also accepts 4.0 and 1e0, but Qt's
-    # toInt() converts those to zero; reject rather than silently changing
-    # geometry. Missing fields keep their existing native defaults below.
+    # toInt() converts those to zero. Native read clamps dimensions to one
+    # and substitutes width for a zero diameter. Preserve the original bytes
+    # as identity input; normalize only this local copy of source settings.
+    params=dict(params)
     for key in ('Grid/gridWidth','Grid/gridHeight','Grid/diameter','Grid/divisionLevel','GridShape/shape'):
         value=params.get(key)
-        if value is not None and (not isinstance(value,str) or re.fullmatch(r'[+-]?[0-9]+',value.strip()) is None):
-            raise ValueError('Unsupported non-integer Grid setting: '+key)
+        if value is not None and not isinstance(value,str):raise ValueError('Unsupported Grid integer type: '+key)
+        if value is not None and re.fullmatch(r'[+-]?[0-9]+',value.strip()) is None:
+            params[key]='1' if key in ('Grid/gridWidth','Grid/gridHeight') else '0'
     def number(key,default,lo,hi):
         v=numeric(params.get('Grid/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Grid setting outside bounded range: '+key)
