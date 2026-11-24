@@ -137,3 +137,14 @@ Predefined tip с отсутствующей или строковой BrushVers
 не является повтором полного набора на новом HEAD. Curve Qt boolean и Pixel
 Texture Strength Qt boolean покрыты только ограниченными importer scope;
 проверка мазка и остальные флаги остаются открытыми.
+
+Clone Reset для ограниченного moving-source режима сохранён в локальной
+интеграции как descriptor 213; начало учитывает snap, а старый offset
+сохраняется отдельно. Импорт и capture/wire тесты прошли; GPU replay,
+undo и совместное рисование ещё не проверены. После пересборки workspace
+`@grafetto/shared` общий `pnpm run typecheck` прошёл на этом состоянии.
+
+Particle 212 с независимой Wash-маской остаётся WIP в ветке
+`agents/872-particle-mask-wash`: подготовка приватных плиток и проверки отказов
+тестируются на MockGL, но совместная публикация target/scratch и проверка
+реального Painter ещё не реализованы. Публичный импорт 212 закрыт.
