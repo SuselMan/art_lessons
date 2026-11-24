@@ -12,26 +12,31 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
-    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;unknown_settings=0;known_settings=0
+    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
     for key,setting in doc['settings'].items():
         if key not in SETTINGS:
             unknown_settings+=1
             continue
-        known_settings+=1
         if not isinstance(setting,dict):raise ValueError('Invalid MyPaint setting: '+key)
         meta=SETTINGS[key];base=setting.get('base_value');inputs=setting.get('inputs')
         if type(base)not in(int,float)or not math.isfinite(base)or not meta['min']<=base<=meta['max']or not isinstance(inputs,dict):raise ValueError('Invalid MyPaint setting: '+key)
-        if key=='paint_mode'and(base!=0 or inputs):
-            if surface_policy!='krita-legacy-v1':raise ValueError('Unsupported MyPaint mode: '+key)
-            ignored_paint=True
-        mappings=[]
+        mappings=[];partial=False
         for control,points in inputs.items():
-            if control not in INPUTS or meta['constant']or not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
+            if control not in INPUTS:
+                # libmypaint applies the base and earlier mappings immediately,
+                # then stops this setting at the first unrecognized input.
+                partial=True;partial_inputs+=1;break
+            if meta['constant']or not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
             previous=-math.inf
             for p in points:
                 if not isinstance(p,list)or len(p)!=2 or any(type(v)not in(int,float)or not math.isfinite(v)or abs(v)>1e6 for v in p)or p[0]<previous:raise ValueError('Invalid MyPaint mapping')
                 previous=p[0];total+=1
             mappings.append({'id':INPUTS[control],'points':points})
+        if not partial:successful_settings+=1
+        if key=='dabs_per_second':rate_inputs=mappings
+        if key=='paint_mode'and(base!=0 or mappings):
+            if surface_policy!='krita-legacy-v1':raise ValueError('Unsupported MyPaint mode: '+key)
+            ignored_paint=True
         # Krita's MyPaint surface ignores lock_alpha, including its mappings.
         # Validate it fully before omitting it; standalone MyPaint keeps it.
         if key=='lock_alpha' and surface_policy=='krita-legacy-v1' and (base!=0 or any(m['points'] for m in mappings)):
@@ -40,7 +45,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             values.append({'id':meta['id'],'base':base,'inputs':mappings})
     # Krita ignores the parser's false result when applying embedded KPP
     # settings to its already-defaulted brush, but rejects standalone MYB.
-    if not known_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting')
+    if not successful_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting processed completely')
     if total>4096:raise ValueError('MyPaint sensor budget exceeded')
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
@@ -49,7 +54,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
     rate=doc['settings'].get('dabs_per_second',{})
-    if rate.get('base_value',0)>0 or rate.get('inputs'):
+    if rate.get('base_value',0)>0 or rate_inputs:
         d['behavior']['timing']={'version':1,'rate':60,'ignoreDistanceSpacing':False}
     if preview is not None:
         im=Image.open(io.BytesIO(preview));im.load();thumbnail=preset_preview(im)
@@ -59,6 +64,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     notes=[note]
     if unknown_settings:
         notes.append(compatibility('mypaintUnknownSettings',f'{unknown_settings} unknown settings ignored by the pinned libmypaint 1.6.1 parser; newer engines may interpret them.','approximate'))
+    if partial_inputs:
+        notes.append(compatibility('mypaintUnknownInput',f'{partial_inputs} settings stopped at an unknown input; their base and earlier mappings were retained, and later inputs were not applied as in pinned libmypaint 1.6.1.','approximate'))
     if ignored_lock_alpha:
         notes.append(compatibility('mypaintLockAlpha','Krita MyPaint surface ignores lock_alpha and its mappings; this does not imply identical surface blending.','supported'))
     return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':1,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}
