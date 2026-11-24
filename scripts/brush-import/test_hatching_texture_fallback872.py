@@ -24,3 +24,19 @@ class HatchingTextureFallback(unittest.TestCase):
     if baseline is None:baseline=(d,pixels)
     else:self.assertEqual((d,pixels),baseline)
    self.assertEqual(len(set(ids)),3)
+
+ def test_strength_and_curve_qt_boolean_modes(self):
+  image=Image.new('RGBA',(2,2),(80,120,200,96));png=io.BytesIO();image.save(png,format='PNG');payload=base64.b64encode(png.getvalue()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   for mode in (1,2,3):
+    baseline=None
+    for index,(checked,curve,kind) in enumerate((('true','true','string'),('true','no','string'),('yes','no','string'),('no','yes','bytearray'),('no','yes','internal'))):
+     if kind=='bytearray':checked=base64.b64encode(checked.encode()).decode();curve=base64.b64encode(curve.encode()).decode()
+     xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Pattern/Pattern">'+payload+'</param>'
+          '<param name="Texture/Pattern/TexturingMode">'+str(mode)+'</param><param name="PressureTexture/Strength/" type="'+kind+'">'+checked+'</param>'
+          '<param name="Texture/Strength/UseCurve" type="'+kind+'">'+curve+'</param><param name="Texture/Strength/Value">.37</param>'
+          '<param name="Texture/Strength/Sensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>')
+     raw=kpp(engine='hatchingbrush',resources=xml);path=Path(tmp)/f'{mode}-{index}.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/f'out-{mode}-{index}');convert_krita(path,catalog);self.assertEqual(catalog.skipped,[])
+     d=copy.deepcopy(catalog.brushes[0]['descriptor']);d.pop('id');self.assertEqual(d['texture']['strength'],.37);self.assertTrue(d['behavior']['modulations']['grainDepth'])
+     if baseline is None:baseline=d
+     else:self.assertEqual(d,baseline)

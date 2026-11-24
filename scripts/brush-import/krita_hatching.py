@@ -47,6 +47,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         if node.get('name')=='PaintOpAction':node.text='1'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
+        if texture_enabled and node.get('name') in ('PressureTexture/Strength/','Texture/Strength/UseCurve') and params.get(node.get('name')) in ('yes','no'):
+            node.attrib.pop('type',None);node.text='true'
         # Family-specific dynamics are decoded below, outside the temporary Pixel adapter.
         if node.get('name') in ('PressureAngle','PressureCrosshatching','PressureSeparation','PressureThickness'):
             transformed.remove(node)
