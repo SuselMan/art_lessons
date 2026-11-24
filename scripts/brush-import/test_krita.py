@@ -65,7 +65,7 @@ class KritaTests(unittest.TestCase):
             return struct.pack('>7I',29,2,3,3,1,0x47494d50,25)+b'\0'+bytes([value])*9
         for mode in ['random','incremental']:
             for actual in [1,2]:
-                pipe=('Authored\n2 dim:1 rank0:2 sel0:'+mode+'\n').encode()+frame(64)+(frame(192) if actual==2 else b'')
+                pipe=('Authored\n2 dim:1 ncells:2 rank0:2 sel0:'+mode+'\n').encode()+frame(64)+(frame(192) if actual==2 else b'')
                 with tempfile.TemporaryDirectory() as tmp:
                     p=Path(tmp)/'QA.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="tip.gih" scale="2"/>'))
                     c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'brushes/tip.gih':pipe})

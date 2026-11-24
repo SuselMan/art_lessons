@@ -15,7 +15,7 @@ def frame(width,height,values,channels=1,spacing=25):
 
 def pipe(frames,mode='incremental',declared=None):
     count=len(frames)if declared is None else declared
-    return ('Authored unequal\n%d dim:1 rank0:%d sel0:%s\n'%(count,count,mode)).encode()+b''.join(frames)
+    return ('Authored unequal\n%d dim:1 ncells:%d rank0:%d sel0:%s\n'%(count,count,count,mode)).encode()+b''.join(frames)
 
 def rgba(w,h):
     return bytes(v for y in range(h)for x in range(w)for v in(20+x,40+y,200-x,64+(x+y)%4*50))

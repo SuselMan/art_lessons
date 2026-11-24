@@ -12,7 +12,7 @@ Krita reference (pinned source, libs/brush):
 The angular parasite keeps needsMovement=true after sanitize(), so a demoted
 angular pipe is not fully supported here: it is reported, never claimed equal.
 """
-import struct,tempfile,unittest
+import base64,json,struct,tempfile,unittest
 from pathlib import Path
 import convert
 from krita_import import gih,convert_krita
@@ -192,6 +192,25 @@ class Rank0Zero872(unittest.TestCase):
     gih(pipe(2,2,'dim:1 ncells:0 rank0:2 sel0:'+mode))
   with self.assertRaises(ValueError):
    gih(pipe(2,2,'dim:1 ncells:0 rank0:1 sel0:pressure'))
+ def test_missing_ncells_zero_stride_and_saved_record_identity(self):
+  for mode in ('pressure','incremental'):
+   with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+    head='dim:1 rank0:2 sel0:'+mode
+    result=gih(pipe(2,2,head))
+    self.assertEqual(result['mode'],'constant')
+    self.assertTrue(result['zeroStrideMissingCells'])
+    (Path(tmp)/'new').mkdir();(Path(tmp)/'old').mkdir()
+    new=imported(Path(tmp)/'new',(2,head))
+    old=imported(Path(tmp)/'old',(2,'dim:1 ncells:2 rank0:2 sel0:'+mode))
+    self.assertEqual(new.skipped,[]);self.assertEqual(old.skipped,[])
+    self.assertEqual(new.brushes[0]['descriptor']['tip']['animation']['mode'],'constant')
+    self.assertEqual(old.brushes[0]['descriptor']['tip']['animation']['mode'],mode)
+    self.assertNotEqual(new.brushes[0]['descriptor']['id'],old.brushes[0]['descriptor']['id'])
+    library=old.write()
+    envelope={'library':library,'assets':{aid:base64.b64encode((old.output/asset['file']).read_bytes()).decode() for aid,asset in old.assets.items()}}
+    bundle=Path(tmp)/'saved.json';bundle.write_text(json.dumps(envelope))
+    restored=convert.Catalog(Path(tmp)/'restored');convert.portable_bundle(bundle,restored)
+    self.assertEqual(restored.brushes,old.brushes)
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.
