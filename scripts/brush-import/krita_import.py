@@ -693,17 +693,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             and depth==0 and _allow_texture_material and clock_enabled(params, 'PaintOpSettings/isAirbrushing')):
         timed_input=True
     eraser=params.get('CompositeOp') in ('erase','destination-out') or enabled(params.get('Krita/erase'))
+    pattern_external = _pattern_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
             value=external[key]
             return value()if callable(value)else value
         resources={key:(lambda key=key:native_resource190(key))for key in external}
     else:resources=dict(external)
+    resources = _BundleResources(resources, pattern_external)
     reference_resources = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
-    pattern_external = getattr(external, 'pattern_resources', {})
     def external_match(filename, md5, *, pattern=False):
         pool = dict(external)
         if pattern:
@@ -769,7 +770,25 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             alias=filename+'.png'
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
             reference_resources[alias]=payload;resources[alias]=payload
-    def resource(filename, *, pattern=False):
+    def resource(filename, *, pattern=False, md5=''):
+        # Texture bestMatch prefers checksum over filename. Restrict this new
+        # behavior to BMP/TIFF candidates so legacy resource resolution stays
+        # unchanged; a later pass can migrate the other formats separately.
+        if pattern and filename.lower().endswith(('.bmp','.tif','.tiff')) and md5:
+            candidates = {key:value for key,value in resources.items() if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns') or key.lower().endswith(('.bmp','.tif','.tiff'))}
+            for key, value in pattern_external.items(): candidates.setdefault(key, value)
+            matched = []
+            for value in candidates.values():
+                digest = value.digest if isinstance(value, _ArchiveResource) else None
+                if digest is not None and digest != md5: continue
+                payload = value() if callable(value) else value
+                if digest is None:
+                    digest = hashlib.md5(payload).hexdigest()
+                    if isinstance(value, _ArchiveResource): value.digest = digest
+                if digest == md5: matched.append(payload)
+            if matched:
+                if any(value != matched[0] for value in matched): raise ValueError('Ambiguous Krita pattern checksum')
+                return matched[0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [value for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
@@ -1554,7 +1573,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if enabled(params.get('Texture/Pattern/Enabled')):
         filename=params.get('Texture/Pattern/PatternFileName','')
         try:
-            payload=resource(filename, pattern=True)
+            pattern_md5=params.get('Texture/Pattern/PatternMD5Sum','').lower()
+            if not pattern_md5:
+                try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
+                except (ValueError,TypeError):pattern_md5=''
+            if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
+            payload=resource(filename, pattern=True, md5=pattern_md5)
             mask=raster(payload,filename)
             if filename.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
@@ -2744,9 +2768,20 @@ def _native_preset_transaction(catalog, produce):
 class _BundleResources(dict):
     # Only pattern consumers see additional formats; other resource lookup and
     # MD5 fallback must retain their historical candidate set.
-    def __init__(self, values):
+    def __init__(self, values, patterns=None):
         super().__init__(values)
-        self.pattern_resources = {}
+        self.pattern_resources = dict(patterns or {})
+
+
+def _pattern_bundle_resources(resources):
+    # Native lowerers wrap the external map in one or more ChainMaps. Their
+    # private overlays must not erase the separately scoped bundle patterns.
+    from collections import ChainMap
+    if isinstance(resources, ChainMap):
+        result = {}
+        for mapping in reversed(resources.maps): result.update(_pattern_bundle_resources(mapping))
+        return result
+    return getattr(resources, 'pattern_resources', {})
 
 
 class _ArchiveResource:

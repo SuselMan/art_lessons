@@ -34,6 +34,30 @@ class PatternBundleBMP(unittest.TestCase):
   data=raster('BMP');md5=hashlib.md5(data).hexdigest();ref='<resources><resource type="brushes" filename="missing.png" md5sum="'+md5+'"/></resources>'
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',kpp(resources=ref)),('patterns/renamed.bmp',data)]);self.assertEqual(c.brushes,[]);self.assertIn('Missing Krita resource reference',c.skipped[0]['reasons'][0])
+ def test_texture_md5_precedes_filename_and_unknown_md5_falls_back(self):
+  good=raster('BMP');wrong=raster('BMP',(255,)*6);md5=hashlib.md5(good).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);outputs=[]
+   for i,(digest,selected) in enumerate(((md5,good),('0'*32,wrong))):
+    base=root/str(i);base.mkdir();extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(base,[('paintoppresets/a.kpp',preset_file('own.bmp',extra)),('patterns/own.bmp',wrong),('patterns/renamed.bmp',good)])
+    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
+   self.assertEqual(outputs[0],bytes([0,64,128,0,192,255,32,0]+[0]*8));self.assertEqual(outputs[1],bytes([255,255,255,0,255,255,255,0]+[0]*8))
+ def test_base64_md5_can_select_png_from_pattern_pool(self):
+  wanted=raster('PNG');wrong=raster('BMP',(255,)*6);digest=base64.b64encode(hashlib.md5(wanted).digest()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   extra='<param name="Texture/Pattern/PatternMD5">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('own.bmp',extra)),('patterns/own.bmp',wrong),('patterns/renamed.png',wanted)])
+   self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_mask190_keeps_scoped_patterns(self):
+  from test_independent_mask190 import AUTO
+  from test_krita_size_strength import authored
+  from test_child_drawing_angle120 import P
+  with tempfile.TemporaryDirectory() as tmp:
+   outputs=[]
+   for fmt,ext in [('PNG','png'),('BMP','bmp')]:
+    root=Path(tmp)/ext;root.mkdir();name='own.'+ext
+    params={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':name}
+    c=bundle(root,[('paintoppresets/a.kpp',authored(params)),('patterns/'+name,raster(fmt))]);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('dual',d['behavior']);asset=d['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
+   self.assertEqual(outputs[0],outputs[1])
  def test_corrupt_and_oversize_are_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('x.bmp')),('patterns/x.bmp',b'not a bitmap')]);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
