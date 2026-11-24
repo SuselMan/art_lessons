@@ -71,7 +71,7 @@ class KritaTests(unittest.TestCase):
                     c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'brushes/tip.gih':pipe})
                     self.assertEqual(c.skipped,[])
                     brush=c.brushes[0];tip=brush['descriptor']['tip']
-                    self.assertEqual(brush['sourceDefaults']['sizePx'],6)
+                    self.assertEqual(brush['sourceDefaults']['sizePx'],12)
                     self.assertEqual(tip['maskBounds']['width'],.75)
                     if actual==2:
                         self.assertEqual(tip['animation']['mode'],mode)
@@ -228,7 +228,7 @@ class KritaTests(unittest.TestCase):
             c=convert.Catalog(Path(tmp)/'out')
             convert_krita(p,c,{'default.bundle/brushes/tip.gbr':lambda:raw})
             self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
-            self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],6)
+            self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],12)
     def test_missing_resources_and_unsupported_engines_skip_honestly(self):
         for data in [kpp('<Brush type="gbr_brush" filename="absent.gbr"/>'),kpp(engine='unknown-paintop-fixture')]:
             with tempfile.TemporaryDirectory() as tmp:

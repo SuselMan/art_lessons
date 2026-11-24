@@ -1,0 +1,42 @@
+"""Legacy predefined size on public KPP/bundle imports."""
+import copy,io,json,tempfile,unittest,zipfile
+from pathlib import Path
+from PIL import Image
+from brush_contract import Catalog,finalize_identity
+from convert import portable_bundle
+from krita_import import convert_krita
+from test_krita import kpp
+
+def image():
+ out=io.BytesIO();Image.new('RGBA',(10,6),(0,0,0,255)).save(out,format='PNG');return out.getvalue()
+def source(version,scale='1'):
+ attr='' if version is None else ' BrushVersion="'+version+'"'
+ return kpp('<Brush type="png_brush" filename="own.png" scale="'+scale+'"'+attr+'/>')
+class PredefinedScale872(unittest.TestCase):
+ def test_png_version_and_scale_in_public_kpp_and_bundle(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   for i,(version,scale,expected) in enumerate(((None,'1',20),('1','1',20),('2','1',10),('3','1',10),('1','.25',5),('2','.25',2.5))):
+    for bundle in (False,True):
+     root=Path(tmp)/(str(i)+str(bundle));root.mkdir();path=root/('a.bundle' if bundle else 'a.kpp');raw=source(version,scale)
+     if bundle:
+      with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/a.kpp',raw);z.writestr('brushes/own.png',image())
+      external=None
+     else:path.write_bytes(raw);external={'own.png':image()}
+     c=Catalog(root/'out');convert_krita(path,c,external);self.assertEqual(c.skipped,[]);rec=c.brushes[0];self.assertEqual(rec['sourceDefaults']['sizePx'],expected);self.assertEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw)['id'],rec['descriptor']['id'])
+     payload={'library':c.write(),'assets':{a:__import__('base64').b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};f=root/'portable.json';f.write_text(json.dumps(payload));reopened=Catalog(root/'reopened');portable_bundle(f,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_independent_child_uses_corrected_resource_diameter(self):
+  from test_independent_mask190 import PARAMS
+  from test_krita_size_strength import authored
+  with tempfile.TemporaryDirectory() as tmp:
+   for ver,expected in (('1',20),('2',10)):
+    root=Path(tmp)/ver;root.mkdir();tip='<Brush type="png_brush" filename="own.png" scale="1" BrushVersion="'+ver+'"/>'
+    raw=authored({**PARAMS,'MaskingBrush/Preset/brush_definition':tip,'MaskingBrush/UseMasterSize':'false'});path=root/'a.bundle'
+    with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/a.kpp',raw);z.writestr('brushes/own.png',image())
+    c=Catalog(root/'out');convert_krita(path,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['behavior']['dual']['sizePolicy']['diameter'],expected)
+ def test_empty_version_is_not_legacy_and_missing_scale_defaults_to_one(self):
+  for version,expected in ((None,20),('',10),('1',20),('2',10)):
+   attr='' if version is None else ' BrushVersion="'+version+'"'
+   raw=kpp('<Brush type="png_brush" filename="own.png"'+attr+'/>')
+   with tempfile.TemporaryDirectory() as tmp:
+    p=Path(tmp)/'a.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.png':image()});self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],expected)
+if __name__=='__main__':unittest.main()

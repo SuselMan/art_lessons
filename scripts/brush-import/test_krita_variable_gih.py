@@ -49,7 +49,7 @@ class VariableGihTests(unittest.TestCase):
     with tempfile.TemporaryDirectory()as tmp:
       first=bytes(range(8));second=bytes(range(48));c,_=self.imported(tmp,pipe([frame(4,2,first),frame(8,6,second)]))
       self.assertEqual(c.skipped,[]);b=c.brushes[0];d=b['descriptor'];t=d['tip'];g=t['animation']['geometry']
-      self.assertEqual(d['version'],86);self.assertEqual(b['sourceDefaults']['sizePx'],8)
+      self.assertEqual(d['version'],86);self.assertEqual(b['sourceDefaults']['sizePx'],16)
       self.assertEqual(d['behavior']['spacing']['axisScale'],{'x':1,'y':.5});self.assertEqual(t['aspect'],2)
       self.assertEqual([(r['sourceWidth'],r['sourceHeight'])for r in g['frames']],[(4,2),(8,6)])
       self.assertEqual([c.assets[aid]['size']for aid in t['animation']['frames']],[4,8])
