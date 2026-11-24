@@ -125,6 +125,19 @@ class Rank0Zero872(unittest.TestCase):
   explicit=gih(pipe(2,2,header(2,'sel0:constant')))
   self.assertEqual(explicit['mode'],'constant')
   self.assertNotIn('unknownSelection',explicit)
+ def test_krita_sel_prefix_integer_conversion_and_order(self):
+  # QStringView::toInt returns zero when the suffix is empty, non-numeric or
+  # outside int32. Distinct keys are applied in order; sel1 is out of range.
+  for key in ('sel','selection','selgarbage','sel+0','sel2147483648'):
+   with self.subTest(key=key):
+    result=gih(pipe(2,2,header(2,'rank0:2 '+key+':pressure')))
+    self.assertEqual(result['mode'],'pressure')
+    self.assertNotIn('defaultSelection',result)
+  result=gih(pipe(2,2,header(2,'rank0:2 sel0:random selgarbage:pressure sel1:angular')))
+  self.assertEqual(result['mode'],'pressure')
+  result=gih(pipe(2,2,header(2,'rank0:2 selgarbage:pressure sel0:random')))
+  self.assertEqual(result['mode'],'random')
+  self.assertTrue(gih(pipe(2,2,header(2,'rank0:2 sel1:random')))['defaultSelection'])
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.

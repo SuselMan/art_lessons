@@ -247,7 +247,21 @@ def gih(data, preserve_color=False):
         rank=int(params.get('rank0','0')) if dim==1 else None
         # init() also leaves every selection at Constant, so a header without
         # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
-        declared_sel0=params.get('sel0',params.get('selection'))
+        declared_sel0=None
+        if dim==1:
+            # Krita checks startsWith("sel"), then QStringView::toInt() on
+            # the suffix. A failed conversion yields 0, and later entries
+            # overwrite earlier ones. Out-of-range numeric indices are ignored.
+            for key,value in pairs:
+                if not key.startswith('sel'):continue
+                suffix=key[3:]
+                if re.fullmatch(r'[+-]?[0-9]+',suffix):
+                    index=int(suffix)
+                    if not -2147483648<=index<=2147483647:index=0
+                else:index=0
+                if index==0:declared_sel0=value
+        else:
+            declared_sel0=params.get('sel0')
         sel0='constant' if declared_sel0 is None else declared_sel0
         unknown_selection=None
         if sel0 not in KRITA_GIH_SELECTIONS and sel0!='constant':
