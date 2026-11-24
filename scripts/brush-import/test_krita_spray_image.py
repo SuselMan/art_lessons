@@ -107,22 +107,32 @@ class SprayImageImportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Missing Krita resource'):preset(data,'thumbnail-only.kpp',catalog,{})
             self.assertEqual(catalog.assets,{})
 
-    def test_nonimage_spray_is_exact_legacy_descriptor(self):
+    def test_nonimage_spray_preserves_legacy_fixture_and_versions_new_adapter(self):
         fixture=json.loads((Path(__file__).parent/'fixtures/spray_image4_legacy.json').read_text())
         data=base64.b64decode(fixture['sourceKppBase64'],validate=True)
         self.assertEqual(hashlib.sha256(data).hexdigest(),fixture['sourceSha256'])
         with tempfile.TemporaryDirectory()as tmp:
             with self.assertRaisesRegex(ValueError, 'Implicit Krita Wash'):
                 preset(data,'legacy.kpp',Catalog(Path(tmp)/'public'),{})
-            # The historic adapter record remains unchanged for existing replay;
-            # the public importer now refuses to create it from implicit Wash.
+            # The public importer refuses implicit Wash. The private adapter
+            # now emits geometry v2; existing v1 data must retain its identity.
             from krita_spray import spray_preset
             image=Image.open(io.BytesIO(data));root=ET.fromstring(image.info['preset'])
             params={node.get('name'):node.text or '' for node in root.findall('param')}
             actual=spray_preset(data,root,params,'legacy.kpp',Catalog(Path(tmp)/'legacy'),{})
+        from brush_contract import finalize_identity
+        from copy import deepcopy
         for key in ('descriptor','compatibility'):
-            self.assertEqual(actual[key],fixture[key])
-            canonical=json.dumps(actual[key],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+            canonical=json.dumps(fixture[key],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
             self.assertEqual(hashlib.sha256(canonical).hexdigest(),fixture[key+'Sha256'])
+        legacy=fixture['descriptor'];current=actual['descriptor']
+        self.assertEqual(legacy['spray']['version'],1)
+        self.assertEqual(finalize_identity(deepcopy(legacy),data)['id'],legacy['id'])
+        self.assertEqual(current['spray']['version'],2)
+        self.assertEqual(finalize_identity(deepcopy(current),data)['id'],current['id'])
+        self.assertNotEqual(current['id'],legacy['id'])
+        comparable=deepcopy(current);comparable['spray']['version']=1;comparable['id']=legacy['id']
+        self.assertEqual(comparable,legacy)
+        self.assertEqual(actual['compatibility'],fixture['compatibility'])
 
 if __name__=='__main__':unittest.main()
