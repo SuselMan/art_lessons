@@ -89,3 +89,11 @@ it('draws exactly one Dyna circle per segment without the native second circle',
  expect(centres.length).toBe(1)
  expect(centres[0].x).toBeCloseTo(0,6);expect(centres[0].y).toBeCloseTo(20,6)
 })
+
+it('keeps the historical single-circle batch behavior for version 1 records',()=>{
+ const brush=dynaBrush(false)
+ brush.dyna={version:1,mass:0,drag:.65,diameter:20}
+ const centres=paintedCircles(brush,[dab(0),dab(10),dab(20)],2)
+ expect(centres).toHaveLength(1)
+ expect(centres[0].x).toBeCloseTo(1.155,3)
+})

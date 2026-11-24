@@ -1358,7 +1358,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           // The native `useTwoCircles` flag adds the circle at the current
           // position besides the one at the previous one; every circle of the
           // request must reach the canvas, in order, as its own composite.
-          (this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())).paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,this.polygonBatch??=new PolygonFillBatch(gl),undefined,false)
+          const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
+          const polygons=this.polygonBatch??=new PolygonFillBatch(gl)
+          if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
+          else batch.paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           return
         }
         if(brush.experiment){
