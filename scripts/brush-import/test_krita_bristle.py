@@ -60,14 +60,25 @@ class BristleTests(unittest.TestCase):
         validate_portable_profile(d);old=copy.deepcopy(d);old['version']=139
         with self.assertRaises(ValueError):validate_portable_profile(old)
 
-    def convert(self,extra='',aa=True):
-        definition='<Brush type="gbr_brush" filename="hair.gbr" scale="1" ColorAsMask="1"/>'
+    def convert(self,extra='',aa=True,brush_version='2'):
+        version='' if brush_version is None else ' BrushVersion="'+brush_version+'"'
+        definition='<Brush type="gbr_brush" filename="hair.gbr" scale="1" ColorAsMask="1"'+version+'/>'
         data=kpp(engine='hairybrush',definition=definition,resources='<param name="HairyBristle/antialias">'+str(aa).lower()+'</param>'+extra)
         # GIMP grayscale brush, white represents coverage in the importer.
         name=b'hair\0';header=struct.pack('>7I',28+len(name),2,4,4,1,0x47494d50,25)
         with tempfile.TemporaryDirectory() as d:return preset(data,'test.kpp',Catalog(Path(d)),{'hair.gbr':header+name+bytes([255]*16)})
     def test_population_is_fixed_and_bounded(self):
         a=self.convert();b=self.convert();self.assertEqual(a['descriptor'],b['descriptor']);self.assertEqual(a['descriptor']['version'],143);self.assertEqual(len(a['descriptor']['bristle']['hairs']),16)
+    def test_legacy_predefined_size_changes_bristle_initialization(self):
+        # Krita doubles predefined scale for version 1 or a missing version.
+        # The full-coverage 4x4 GBR therefore initializes an 8x8 grid.
+        for version,side in (('2',4),('1',8),(None,8)):
+            with self.subTest(version=version):
+                result=self.convert(brush_version=version)
+                self.assertEqual(result['sourceDefaults']['sizePx'],side)
+                self.assertEqual(len(result['descriptor']['bristle']['hairs']),side*side)
+                soak=self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/soak">true</param><param name="HairyInk/inkAmount">4</param>',brush_version=version)
+                self.assertEqual(soak['descriptor']['bristle']['soak']['initialSide'],side)
     def test_soak_is_explicit_new139_not_reinterpreted_old72(self):
         d=self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/soak">true</param><param name="HairyInk/inkAmount">4</param>')['descriptor']
         self.assertEqual(d['version'],140);self.assertEqual(d['bristle']['soak'],{'sourcePolicy':'canonical-begin-v1','initialSide':4,'resizePolicy':'mask-population-v1'})
