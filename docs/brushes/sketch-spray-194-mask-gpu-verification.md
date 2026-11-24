@@ -1,5 +1,15 @@
 # Sketch/Spray Wash 194 — independent mask, browser WebGL check (#872)
 
+
+> Update 2026-11-24: the preparation notes below describing a half-size mask
+> threshold and a mid-gesture preset change are historical. The latter violates
+> the execution-role contract and was removed. The corrected scenario passed
+> Chromium/SwiftShader: the transparent synthetic Sketch mask yielded zero ink
+> versus 26,102 in the control; real Sketch differed by 4 pixels (max 2), Spray
+> by 1,743 (max 161); both replayed byte-identically and undo cleared ink.
+> This is not evidence for ordinary Sketch mask geometry, mask-only updates,
+> native Krita parity, or physical GPUs.
+
 What this document describes: a targeted browser scenario that paints the real
 native Sketch 194 and Spray 194 roots **with their independent mask** and
 compares them against the same roots **without the mask**, on real WebGL
