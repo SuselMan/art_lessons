@@ -24,13 +24,18 @@ def grid_preset(data,root,params,name,catalog,external):
         if value is not None and not isinstance(value,str):raise ValueError('Unsupported Grid integer type: '+key)
         if value is not None and re.fullmatch(r'[+-]?[0-9]+',value.strip()) is None:
             params[key]='1' if key in ('Grid/gridWidth','Grid/gridHeight') else '0'
-        elif value is not None and key in ('Grid/gridWidth','Grid/gridHeight','Grid/diameter'):
-            # Limit this normalization to unambiguous signed 32-bit input;
-            # huge/out-of-range integer strings keep the existing bounds guard.
-            try: n=int(value.strip())
-            except ValueError: continue
-            if -2147483648<=n<=0:
-                if key in ('Grid/gridWidth','Grid/gridHeight') or n<0:params[key]='1'
+        elif value is not None:
+            # Qt5 QVariant::toInt parses signed 64-bit text first, then narrows
+            # to signed 32 bits; outside signed 64-bit it returns zero. Strip
+            # leading zeros before int() so long inputs remain bounded.
+            text=value.strip();digits=text.lstrip('+-').lstrip('0') or '0'
+            n=int(digits) if len(digits)<=19 else 9223372036854775808
+            if text.startswith('-'):n=-n
+            if n < -9223372036854775808 or n > 9223372036854775807:n=0
+            else:n=((n+2147483648)%4294967296)-2147483648
+            if key in ('Grid/gridWidth','Grid/gridHeight') and n<=0:n=1
+            elif key=='Grid/diameter' and n<0:n=1
+            params[key]=str(n)
     def number(key,default,lo,hi):
         v=numeric(params.get('Grid/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Grid setting outside bounded range: '+key)
