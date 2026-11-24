@@ -58,6 +58,17 @@ class PatternBundleBMP(unittest.TestCase):
     params={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':name}
     c=bundle(root,[('paintoppresets/a.kpp',authored(params)),('patterns/'+name,raster(fmt))]);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('dual',d['behavior']);asset=d['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
    self.assertEqual(outputs[0],outputs[1])
+ def test_native_texture191_and_smudge193_keep_scoped_patterns(self):
+  from test_color_smudge193 import native193
+  with tempfile.TemporaryDirectory() as tmp:
+   for family in ('texture191','smudge193'):
+    outputs=[]
+    for fmt,ext in [('PNG','png'),('BMP','bmp')]:
+     root=Path(tmp)/(family+ext);root.mkdir();name='own.'+ext
+     extra='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">'+name+'</param>'
+     source=kpp(resources=extra+'<param name="Texture/Pattern/TexturingMode">12</param>') if family=='texture191' else native193(extra=extra)
+     c=bundle(root,[('paintoppresets/a.kpp',source),('patterns/'+name,raster(fmt))]);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],191 if family=='texture191' else 193);asset=d['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
+    self.assertEqual(outputs[0],outputs[1])
  def test_corrupt_and_oversize_are_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('x.bmp')),('patterns/x.bmp',b'not a bitmap')]);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
