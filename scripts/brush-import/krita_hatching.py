@@ -8,6 +8,14 @@ from brush_contract import finalize_identity,compatibility
 
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls
+    # Qt5 converts QString and QByteArray yes/no to true. Limit this to
+    # Hatching's ordinary untimed, unmasked, untextured family controls.
+    inactive=('','false','0')
+    if (params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Texture/Pattern/Enabled'))):
+        params=dict(params)
+        for option in ('Angle','Crosshatching','Thickness'):
+            for key in ('Pressure'+option,option+'UseCurve'):
+                if params.get(key) in ('yes','no'):params[key]='true'
     checked=params.get('PressureSeparation')
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')

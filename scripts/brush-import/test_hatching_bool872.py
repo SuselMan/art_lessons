@@ -1,0 +1,26 @@
+"""Qt bool conversions for the ordinary Hatching family sensor path."""
+import base64,copy,json,tempfile,unittest
+from pathlib import Path
+from brush_contract import Catalog,finalize_identity
+from krita_import import convert_krita
+from convert import portable_bundle
+from test_krita import kpp
+
+def source(option,checked,curve,kind=None):
+ attr='' if kind is None else ' type="'+kind+'"'
+ if kind=='bytearray':checked=base64.b64encode(checked.encode()).decode();curve=base64.b64encode(curve.encode()).decode()
+ extra='<param name="PaintOpAction">1</param><param name="Pressure'+option+'"'+attr+'>'+checked+'</param><param name="'+option+'UseCurve"'+attr+'>'+curve+'</param><param name="'+option+'Sensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'
+ return kpp(engine='hatchingbrush',resources=extra)
+class HatchingBoolean872(unittest.TestCase):
+ def test_supported_families_qt_checked_and_usecurve(self):
+  for option,key in (('Angle','angle'),('Crosshatching','cross'),('Thickness','thickness')):
+   with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:
+    rows=[]
+    for checked,curve,kind in (('true','true',None),('yes','no',None),('no','yes','string'),('yes','no','internal'),('no','yes','bytearray')):
+     root=Path(tmp)/str(len(rows));root.mkdir();raw=source(option,checked,curve,kind);p=root/'x.kpp';p.write_bytes(raw);c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(finalize_identity(copy.deepcopy(d),raw)['id'],d['id']);rows.append(d['hatching']['dynamics'][key]);env={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};f=root/'portable.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
+    self.assertTrue(rows[0]);self.assertTrue(all(row==rows[0] for row in rows))
+ def test_false_remains_unchecked(self):
+  for option in ('Angle','Crosshatching','Thickness'):
+   with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'x.kpp';path.write_bytes(source(option,'false','yes'));c=Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(c.skipped,[]);self.assertNotIn('dynamics',c.brushes[0]['descriptor']['hatching'])
+if __name__=='__main__':unittest.main()
