@@ -56,4 +56,19 @@ class ParticleImplicitWash(unittest.TestCase):
                 with self.subTest(action=action),self.assertRaisesRegex(ValueError,'Particle PaintingMode'):
                     preset(source(action),'p.kpp',Catalog(Path(tmp)/('bad'+action)),{})
 
+    def test_active_particle_mask_fails_closed_for_both_modes_and_timer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for action in (None,'1','2'):
+                for timer in ('',TIMER):
+                    for flag in ('true','1','not-a-boolean'):
+                        extra=timer+'<param name="MaskingBrush/Enabled">'+flag+'</param>'
+                        with self.subTest(action=action,timer=bool(timer),flag=flag),self.assertRaisesRegex(ValueError,'masking brush'):
+                            preset(source(action,extra),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},timed_input=True)
+            with self.assertRaisesRegex(ValueError,'masking brush'):
+                preset(source(None,TIMER+'<param name="MaskingBrush/Enabled">true</param>'),'p.kpp',Catalog(Path(tmp)/'host195'),{},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)
+            for flag in ('false','0'):
+                raw=source(None,'<param name="MaskingBrush/Enabled">'+flag+'</param>')
+                d=preset(raw,'p.kpp',Catalog(Path(tmp)/flag),{})['descriptor']
+                self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+
 if __name__=='__main__':unittest.main()

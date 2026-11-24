@@ -8,6 +8,10 @@ from brush_contract import descriptor,finalize_identity,compatibility
 
 def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import enabled,numeric,preset_preview
+    # Particle does not yet carry the host masking brush. Fail closed for
+    # active or noncanonical flags instead of silently dropping that brush.
+    if params.get('MaskingBrush/Enabled','').strip().lower() not in ('','false','0'):
+        raise ValueError('Particle masking brush is not implemented')
     if enabled(params.get('EraserMode')):raise ValueError('Particle eraser is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Particle supports normal compositing only')
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
