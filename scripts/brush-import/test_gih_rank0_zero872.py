@@ -138,6 +138,26 @@ class Rank0Zero872(unittest.TestCase):
   result=gih(pipe(2,2,header(2,'rank0:2 selgarbage:pressure sel0:random')))
   self.assertEqual(result['mode'],'random')
   self.assertTrue(gih(pipe(2,2,header(2,'rank0:2 sel1:random')))['defaultSelection'])
+ def test_dim_is_initially_zero_and_selection_is_processed_in_order(self):
+  # KisPipeBrushParasite starts dim at 0. A selection seen before dim is
+  # ignored, and an absent dim leaves the brush-index loop empty.
+  for extra in ('ncells:2 rank0:2 sel0:random',
+                'ncells:2 rank0:2 sel0:angular dim:1',
+                'ncells:2 sel0:random rank0:2 dim:1'):
+   with self.subTest(extra=extra):
+    result=gih(pipe(2,2,extra))
+    self.assertEqual(result['mode'],'constant')
+    self.assertTrue(result['defaultSelection'])
+    self.assertNotIn('rankZeroDemotion',result)
+  result=gih(pipe(2,2,'ncells:2 sel0:angular dim:1 rank0:2 sel:pressure'))
+  self.assertEqual(result['mode'],'pressure')
+  self.assertNotIn('defaultSelection',result)
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,'ncells:2 rank0:2 sel0:random'))
+   self.assertEqual(c.skipped,[])
+   self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'constant')
+   note=next(n for n in c.brushes[0]['compatibility'] if n['feature']=='gihDefaultSelection')
+   self.assertEqual(note['status'],'supported')
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.

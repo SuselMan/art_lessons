@@ -244,7 +244,7 @@ def gih(data, preserve_color=False):
         # Krita inits a missing rank0 to 0 (KisPipeBrushParasite::init), not to
         # ncells; sanitize() then demotes incremental/angular with a zero rank
         # to constant instead of dividing by zero.
-        rank=int(params.get('rank0','0')) if dim==1 else None
+        rank=int(params.get('rank0','0')) if dim==1 and 'dim' in params else (0 if dim==1 else None)
         # init() also leaves every selection at Constant, so a header without
         # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
         declared_sel0=None
@@ -252,8 +252,16 @@ def gih(data, preserve_color=False):
             # Krita checks startsWith("sel"), then QStringView::toInt() on
             # the suffix. A failed conversion yields 0, and later entries
             # overwrite earlier ones. Out-of-range numeric indices are ignored.
+            # The native parasite begins with dim=0 and processes its keys in
+            # order; a selector before dim is ignored, and no dim means that
+            # chooseNextBrush() iterates zero axes and returns frame zero.
+            has_dimension=False
             for key,value in pairs:
+                if key=='dim':
+                    has_dimension=True
+                    continue
                 if not key.startswith('sel'):continue
+                if not has_dimension:continue
                 suffix=key[3:]
                 if re.fullmatch(r'[+-]?[0-9]+',suffix):
                     index=int(suffix)
@@ -1079,9 +1087,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['declaredCount']!=pipe['decodedCount']:
                 notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; retained actual frames as Krita does."))
             if pipe.get('defaultSelection'):
-                # Krita's parasite init() keeps a missing selection at Constant,
-                # so the pipe paints its first frame and no demotion happened.
-                notes.append(compatibility('gihDefaultSelection','The header declares no sel0, so Krita keeps the selection at the Constant default of KisPipeBrushParasite::init(); Krita and Grafetto both paint the first frame of the pipe.','supported'))
+                # No active selection means either Constant or zero axes.
+                notes.append(compatibility('gihDefaultSelection','The header has no active first-axis selection (absent, before dim, or no dim); Krita and Grafetto both paint the first frame of the pipe.','supported'))
             if pipe.get('unknownSelection'):
                 # Krita's pipe parasite parser only knows a fixed set of
                 # selection names and maps everything else to Constant, so
