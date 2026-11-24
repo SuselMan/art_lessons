@@ -61,6 +61,18 @@ export class SketchLineBatch{
   }else gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),...last.color,1)
   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
  }
+ /** Every polygon of the request reaches the canvas, in request order.
+  * Each polygon is rasterised and composited on its own, so overlapping
+  * shapes keep their own coverage instead of collapsing into one union.
+  * `replace` clears the gesture coverage before the FIRST polygon only. */
+ paintPolygonSeries(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,polygons:PolygonFillBatch,pattern?:{pattern:BrushPattern;view?:PreparedBrushImageView},replace=true):void{
+  let first=true
+  for(const stamp of stamps){
+   if(!stamp.polygon)continue
+   this.paintPolygon([stamp],coverage,temporary,originX,originY,polygons,pattern,replace&&first)
+   first=false
+  }
+ }
  /** Native Particle adds bilinear point weights inside one request image,
   * then composites that image OVER once. Reuses both existing batch programs. */
  paintParticlePoints(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):void{

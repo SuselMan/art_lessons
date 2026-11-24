@@ -1354,7 +1354,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           return
         }
         if(brush.dyna){
-          (this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())).paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,this.polygonBatch??=new PolygonFillBatch(gl),undefined,false)
+          // DynaDraw draws one circle per filtered position of the segment.
+          // The native `useTwoCircles` flag adds the circle at the current
+          // position besides the one at the previous one; every circle of the
+          // request must reach the canvas, in order, as its own composite.
+          (this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())).paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,this.polygonBatch??=new PolygonFillBatch(gl),undefined,false)
           return
         }
         if(brush.experiment){
