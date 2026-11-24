@@ -45,6 +45,10 @@ def stock_records(case, root):
  for payload in ({},{expected['assets'][0]['id']:base64.b64encode(b'bad!').decode()}):
   portable.write_text(json.dumps({'library':{'schemaVersion':1,'brushes':[old_record],'assets':expected['assets'],'skipped':[]},'assets':payload}))
   with case.assertRaises(ValueError):portable_bundle(portable,Catalog(root/('invalid-'+str(len(payload)))))
+ # Preserve the historical fixture for replay above; new imports apply the
+ # native legacy predefined scale to the same source defaults.
+ expected=copy.deepcopy(expected);case.assertEqual(expected['record']['sourceDefaults']['sizePx'],2)
+ expected['record']['sourceDefaults']['sizePx']=4
  return historical, expected, raw, resource
 
 class CapturedSvgTests(unittest.TestCase):

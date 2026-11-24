@@ -51,7 +51,7 @@ class Initialization141(unittest.TestCase):
 
  def test_legacy141_portable_grid_duplicate_and_non_u8_remain_rejected(self):
   with tempfile.TemporaryDirectory()as tmp:
-   c,_=self.native(tmp);env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};d=env['library']['brushes'][0]['descriptor'];d['version']=141;d['bristle']['initialization']={'sourceSide':4,'resizePolicy':'mask-population-v1'};p=Path(tmp)/'legacy.grafetto-brushes.json';p.write_text(json.dumps(env));good=Catalog(Path(tmp)/'legacy-good');portable_bundle(p,good);self.assertEqual(good.brushes,env['library']['brushes'])
+   c,_=self.native(tmp);env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};d=env['library']['brushes'][0]['descriptor'];d['version']=141;d['bristle']['initialization']={'sourceSide':8,'resizePolicy':'mask-population-v1'};p=Path(tmp)/'legacy.grafetto-brushes.json';p.write_text(json.dumps(env));good=Catalog(Path(tmp)/'legacy-good');portable_bundle(p,good);self.assertEqual(good.brushes,env['library']['brushes'])
    for case in('duplicate','nonU8'):
     e=copy.deepcopy(env);h=e['library']['brushes'][0]['descriptor']['bristle']
     if case=='duplicate':h['hairs'].append(h['hairs'][0][:])

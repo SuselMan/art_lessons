@@ -18,7 +18,8 @@ class ImplicitWashTests(unittest.TestCase):
     def test_explicit_buildup_remains_available(self):
         for engine in ('sketchbrush', 'curvebrush', 'particlebrush', 'gridbrush', 'spraybrush'):
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                result = preset(kpp(engine=engine, resources='<param name="PaintOpAction">1</param>'), 'explicit.kpp', Catalog(Path(tmp)), {})
+                grid = '<param name="Grid/scale">1</param>' if engine == 'gridbrush' else ''
+                result = preset(kpp(engine=engine, resources='<param name="PaintOpAction">1</param>'+grid), 'explicit.kpp', Catalog(Path(tmp)), {})
                 self.assertEqual(result['descriptor']['behavior']['rendering']['accumulation'], 'directOver')
 
     def test_pixel_implicit_action_remains_available(self):
@@ -29,5 +30,6 @@ class ImplicitWashTests(unittest.TestCase):
     def test_explicit_supported_wash_remains_available(self):
         for engine in ('sketchbrush', 'particlebrush', 'gridbrush', 'spraybrush'):
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                result = preset(kpp(engine=engine, resources='<param name="PaintOpAction">2</param>'), 'wash.kpp', Catalog(Path(tmp)), {})
+                grid = '<param name="Grid/scale">1</param>' if engine == 'gridbrush' else ''
+                result = preset(kpp(engine=engine, resources='<param name="PaintOpAction">2</param>'+grid), 'wash.kpp', Catalog(Path(tmp)), {})
                 self.assertEqual(result['descriptor']['behavior']['rendering']['accumulation'], 'alphaDarken')

@@ -23,6 +23,7 @@ def corpus195():
             resources['hair.gbr']=struct.pack('>7I',33,2,4,4,1,0x47494d50,25)+b'hair\0'+bytes([255]*16)
             values['brush_definition']='<Brush type="gbr_brush" filename="hair.gbr" scale="1" ColorAsMask="1"/>'
         if engine=='filter':values.update({'Filter/id':'invert','Filter/smudgeMode':'true'})
+        if engine=='gridbrush':values['Grid/scale']='1'
         if engine=='mypaintbrush':values['MyPaint/json']=json.dumps({'version':3,'settings':{'radius_logarithmic':{'base_value':2,'inputs':{}},'dabs_per_second':{'base_value':30,'inputs':{}}}})
         for k,v in values.items():ET.SubElement(root,'param',name=k).text=str(v)
         if resources:
