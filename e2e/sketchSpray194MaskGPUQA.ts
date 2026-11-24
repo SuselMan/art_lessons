@@ -163,7 +163,7 @@ async function main() {
         const strokeOperation = (preset: string, strokeId: string) => ({
           id: `op-${strokeId}`,
           type: 'stroke',
-          userId: 'qa',
+          userId: 'qa-mask-194',
           timestamp: 0,
           seq: 1,
           strokeId,

@@ -96,3 +96,16 @@ The mock-GL test can count composite draws but cannot tell whether the
 independent mask changed what is on the screen. The browser scenario is the
 only place where the mask, the Wash accumulation and the recomposite are seen
 as the pixels a participant would actually see.
+
+## Observed 24 November 2026 (WIP)
+
+After fixing the test's user identity for undo and admitting validated Spray194
+Wash dual descriptors to `stageSpraySourceRequest`, this scenario exited 0 on
+Chromium/SwiftShader. Spray masked/control differed in 1743 pixels (maximum
+channel delta 161); Sketch differed in only 4 pixels (maximum 2), which is too
+small to establish a visually meaningful mask effect. Both replays matched at
+zero pixels and both engine-level undo checks removed the stroke. This run did
+not cover multi-user interleaving, mask-only updates on a real GPU, tile
+boundaries, physical devices or native Krita. The first run failed before
+Spray paint because request staging rejected all dual brushes; its undo failure
+was caused by a mismatched test user identity.
