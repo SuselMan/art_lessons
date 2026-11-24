@@ -109,3 +109,89 @@ not cover multi-user interleaving, mask-only updates on a real GPU, tile
 boundaries, physical devices or native Krita. The first run failed before
 Spray paint because request staging rejected all dual brushes; its undo failure
 was caused by a mismatched test user identity.
+
+## The synthetic mask family (prepared 24 November 2026, NOT yet run)
+
+The observed Sketch difference (4 pixels, channel delta 2) is weak evidence,
+and the reason is structural, not a coincidence of the stroke:
+
+- the real native194 Sketch root paints a **soft** primary footprint
+  (tip aspect 1.667, hardness 0.55, horizontal fade 0.4);
+- its independent masking child paints a **solid 24 px core** (the child's
+  own `sizeByPressure` is `[[0,1],[1,1]]`), and the child's size comes from
+  the dab's `sourceSize` (`secondaryBrushDabs`, `apps/web/src/engine/src/
+  presets/brushBehavior.ts`);
+- the composite multiplies the primary with that mask
+  (`behavior.dual.blendMode === 'multiply'`, `u_secondaryGrayA = 1` for
+  version 194), so the mask covers the whole ink of the primary and the
+  multiply is nearly idempotent — only the faint fringes differ.
+
+So the real fixture cannot show a large mask effect without changing the
+brush itself. The script therefore adds a **second, synthetic family** that
+keeps the real fixture as a separate control:
+
+| | root | mask child | control |
+| --- | --- | --- | --- |
+| real family | verbatim `realSketch194` | verbatim 190 component | the same root, `behavior.dual` removed |
+| synthetic family | verbatim `realSketch194` with a new id | the same child with `sizeByPressure = [[0,0.5],[1,0.5]]` (a 12 px mask core) | the same synthetic root, `behavior.dual` removed |
+
+Both runs of the synthetic family get **identical dabs, seeds, stroke
+geometry and stroke identity**; the only difference is the independent mask.
+The synthetic root stays a valid native194 Wash root: the root's id/version,
+the `sketch` block, the `alphaDarken` accumulation, `dual.sampling:
+'independent'` and the child's identity/version are untouched, and
+`nativeMaskComponentStructure` (packages/shared/src/independentMask190.ts)
+does not pin the child's pressure→size curve. No combination sweep is
+involved: one variant, chosen from the mechanism above.
+
+The synthetic family's thresholds are a floor, not a target — a run below
+them is a FAIL:
+
+- `different >= 500` pixels between the masked and the control run;
+- `max >= 8` channel delta.
+
+The real family keeps its original thresholds untouched (`different > 0`,
+`max > 0`); it is a control, not the evidence.
+
+## The mask-only update on an already drawn stroke (prepared, NOT yet run)
+
+The script now also drives the #872 regression on the GPU. One stroke is
+painted in two chunks:
+
+1. chunk 1 — 51 dabs, 2 px apart, from x = 200 to x = 300, `strokeEnd: false`;
+2. chunk 2 — one dab at x = 301 (a 1 px move), `strokeEnd: true`, and a
+   preset whose mask core is **wider** (24 px instead of 12 px).
+
+The primary spacing of the 194 root is 0.1 of the diameter (2.4 px), so the
+1 px move adds **no new primary dab** — only the independent mask changes.
+The pixel oracle is therefore:
+
+- `changed > 0`: the picture changed at all;
+- `changedOutsideInk === 0`: **every** changed pixel already carried ink
+  before the update, i.e. the accumulated coverage was recomposited with
+  the current mask instead of new ink landing on blank paper.
+
+With the pre-#872 behaviour (the tile kept the previous composite) the
+picture would not change at all: the independent mask lives in a private
+tile and is invisible on its own. `changed > 0` with every changed pixel
+inside the painted region is exactly the difference between the two.
+
+Open question, to be answered by the run: the second chunk switches the
+preset of a running stroke (the same primary, a wider mask). The operation
+log carries a preset per operation, so the scenario is expressible; whether
+the engine accepts a preset change inside a stroke is exactly what the run
+will show. If it does not, the report carries the error and the check
+fails — the scenario is not silently skipped.
+
+## Status of this preparation
+
+The scenario was **not executed** in the session that prepared it (no
+browser, no dev server, no Docker was started), so this document claims
+**no PASS**. What is verified here: the script typechecks
+(`tsc --noEmit -p tsconfig.e2e.json`, clean), the synthetic roots are
+derived from the real fixture, and the thresholds are set. What is not
+verified: the measured pixel numbers, the thresholds being met, and the
+engine accepting the preset change inside a stroke. The next run must
+produce `report.json` with the synthetic and mask-only numbers before any
+of it can be called a PASS.
+
