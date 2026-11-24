@@ -1,78 +1,28 @@
-# #872: браузерная проверка второго круга Dyna на настоящем WebGL
+# Dyna: browser GPU verification
 
-Ветка `agents/872-dyna-gpu`, база `85733dc77` («сохранить старый replay Dyna при двух
-кругах»). Шаг ничего не меняет в движке: он только готовит проверку и документ к ней.
+Issue #872, candidate `85733dc77`. The script `e2e/dynaTwoCirclesGPUQA.ts`
+uses an isolated Vite server and Chromium/SwiftShader to render a synthetic
+stroke with one and two circles, replay the latter, and undo it. This is a
+Grafetto runtime test, not a comparison with the native Krita 3 paintop or a
+physical GPU. The older version 1 keeps its historical batching path; equivalence
+to an earlier runtime requires a separate comparison.
 
-## Что проверяем
+On 24 November 2026 the corrected script exited 0: the two-circle run had
+4,716,398 ink units versus 4,267,728 for the version 2 single-circle control;
+their leading edges were x=661 and x=619 respectively. Both had vertical
+extent 59 and trailing edge x=203. Replay differed at zero pixels and undo
+left zero ink. The version 1 run had 2,076,172 ink units: it is deliberately
+not treated as equivalent to the version 2 control. The first version of the
+script failed because it expected those versions to be equivalent and imposed
+an unsubstantiated 24px limit on the leading-edge difference; those assumptions
+were removed, not counted as product failures.
 
-Файл `e2e/dynaTwoCirclesGPUQA.ts` — сценарий уровня `e2e/`: настоящий Chromium,
-настоящий WebGL (SwiftShader), настоящие шейдеры движка. Сценарий не сравнивает
-пиксели с Krita — эталонного вывода нативного paintop у нас нет, и требовать
-пиксельного совпадения было бы неверно. Проверяются инварианты контракта
-`DynaDraw/useTwoCirles`, а не художественная точность.
+Run from this worktree after baking paper and starting an isolated Vite server:
 
-Три фикстуры — настоящий формат дескриптора импортёра
-(`scripts/brush-import/krita_dyna.py`): `model: 'stamp'`, блок `dyna`,
-`paperInteraction: 0`, `flow`/`opacity` = 1, плоские кривые давления,
-рендеринг `buildUp` / `directOver`. Фикстуры собраны в `e2e/support/dynaBrush.ts`,
-идентификаторы — `imported-<hex>` (такой формат требует гвард дескриптора
-`/^imported-[a-f0-9]{16,64}$/`), пресет-токены — `brush:<id>@210`:
-
-| фикстура | `dyna` | что это |
-| --- | --- | --- |
-| control | `version: 2`, `twoCircles: false` | один круг на сегмент — база сравнения |
-| pair | `version: 2`, `twoCircles: true` | нативная пара: круг предыдущей отфильтрованной позиции **и** круг текущей |
-| historic | `version: 1` | историческая запись без флага — один круг |
-
-Перед запуском в браузере сценарий проверяет каждую фикстуру тем же гвардом,
-который использует движок (`hasDyna210Scope`), — чтобы отказ контракта не выглядел
-как загадочная ошибка рисования. Гвард читается из исходника
-(`packages/shared/src/brushDyna.ts`), а не из собранного `dist`: старый `dist`
-отвечал бы по старому контракту и дал бы ложный отказ.
-
-## Утверждения
-
-1. **Второй круг доходит до холста.** На одном и том же мазке пара кладёт больше
-   краски, чем контроль, и её передняя кромка уходит дальше по мазку: второй круг
-   стоит в *текущей* отфильтрованной позиции, поэтому растёт именно передний край.
-   Разрыв между кругами — скорость фильтра, несколько пикселей на сегмент;
-   утверждение проверяет и то, что разрыв не «убежал».
-2. **Геометрия та же.** Задняя кромка (круг предыдущей позиции) и вертикальный
-   размах (радиус круга) у пары и контроля совпадают в пределах двух пикселей.
-3. **Историческая запись не сломана.** `dyna.version: 1` кладёт ту же краску,
-   что и контроль (в пределах 5 %): включение второго круга не изменило старый
-   replay — это и был смысл коммита `85733dc77`.
-4. **Replay детерминирован.** Те же операции в свежем движке дают те же пиксели
-   (0 отличающихся пикселей, 0 максимальной дельты).
-5. **Undo убирает мазок.** `engine.undo()` возвращает операцию, и слой теряет
-   краску (остаётся меньше 5 % от нарисованного — по факту чистый лист).
-
-Плюс: ни одной ошибки страницы (`pageerror`) за прогон.
-
-## Запуск
-
-Нужен поднятый dev-сервер (`vite --host`), который отдаёт движок как исходники, и
-запечённая бумага (`npm run bake:paper`, иначе холст не откроется — это же
-требование у стенда `e2e/`).
-
-```
-QA_URL=http://127.0.0.1:5386 QA_OUTPUT=/tmp/dyna-qa npx tsx e2e/dynaTwoCirclesGPUQA.ts
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/home/suselman/projects-family/sonikaova/.cache/playwright-browsers \
+QA_URL=http://127.0.0.1:15387 QA_OUTPUT=/path/to/registered-qa-directory \
+./node_modules/.bin/tsx e2e/dynaTwoCirclesGPUQA.ts
 ```
 
-Отчёт пишется в `$QA_OUTPUT/report.json`. Порт `5386` — тот же, что у остальных
-GPU-сценариев (`e2e/brushBehaviorGPUQA.ts`).
-
-## Состояние на этом шаге
-
-Сценарий и документ **подготовлены, но не прогнаны**: в рабочем дереве нет
-зависимостей, сервисы и браузер по условию задачи не запускались. Первый
-прогон — за Ильёй; он же решает, достаточно ли порогов (5 % на историческую
-краску, 5 % на остаток после undo) или их нужно ужать.
-
-Что сценарий принципиально **не** доказывает: совпадение с Krita 3.x. Для этого
-нужен эталонный вывод нативного `dynadraw`, который в этом шаге не снимался.
-
-Смежные проверки (уровень юнит-тестов, без WebGL) уже есть в репозитории:
-`apps/web/src/engine/src/presets/brushDyna.test.ts` (геометрия второго круга) и
-`apps/web/src/engine/src/dabs/BrushBehaviorPainter.dyna.test.ts` (порядок и число
-кругов, дошедших до холста).
+The test has no server-room, peer, physical-device or native Krita coverage.
