@@ -11,9 +11,13 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     doc=json.loads(data)
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
-    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False
+    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;unknown_settings=0;known_settings=0
     for key,setting in doc['settings'].items():
-        if key not in SETTINGS:raise ValueError('Unknown MyPaint setting: '+key)
+        if key not in SETTINGS:
+            unknown_settings+=1
+            continue
+        known_settings+=1
+        if not isinstance(setting,dict):raise ValueError('Invalid MyPaint setting: '+key)
         meta=SETTINGS[key];base=setting.get('base_value');inputs=setting.get('inputs')
         if type(base)not in(int,float)or not math.isfinite(base)or not meta['min']<=base<=meta['max']or not isinstance(inputs,dict):raise ValueError('Invalid MyPaint setting: '+key)
         if key=='paint_mode'and(base!=0 or inputs):
@@ -33,6 +37,9 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             ignored_lock_alpha=True
         else:
             values.append({'id':meta['id'],'base':base,'inputs':mappings})
+    # The pinned parser returns success only if at least one known setting
+    # updates. Keep unknown-only documents rejected; preserve empty as before.
+    if unknown_settings and not known_settings:raise ValueError('Unknown MyPaint settings without known settings')
     if total>4096:raise ValueError('MyPaint sensor budget exceeded')
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
@@ -49,6 +56,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Dwell sampled at60Hz; pigment paint_mode rejected; legacy blending/smudging retained.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Embedded Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
+    if unknown_settings:
+        notes.append(compatibility('mypaintUnknownSettings',f'{unknown_settings} unknown settings ignored by the pinned libmypaint 1.6.1 parser; newer engines may interpret them.','approximate'))
     if ignored_lock_alpha:
         notes.append(compatibility('mypaintLockAlpha','Krita MyPaint surface ignores lock_alpha and its mappings; this does not imply identical surface blending.','supported'))
     return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':1,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}
