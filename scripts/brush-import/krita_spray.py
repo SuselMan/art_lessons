@@ -144,7 +144,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     flag=lambda key:active and enabled(params.get(prefix+key))
     def angle_value(flag_key,key,default=0):return math.radians(number(prefix+key,default,-360,360)) if flag(flag_key) else 0
     color=enabled(params.get('ColorOption/useRandomHSV'))
-    spray={'version':1,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',1,.01,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
+    spray={'version':2,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',1,.01,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
            'count':int(number('Spray/particleCount',12,0,1024)),'jitter':number('Spray/jitterMoveAmount',1,0,4) if enabled(params.get('Spray/jitterMovement')) else 0,
            'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in inverse_cdf(pdf,upper))},'angular':''.join(format(round(v*65535),'04x') for v in inverse_cdf(curve_pdf('Spray/angularDistribution',False) if angular=='curveBased' else lambda x:1)),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},

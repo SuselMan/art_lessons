@@ -29,9 +29,20 @@ class SprayTest(unittest.TestCase):
         for value in ('4.1','10'):
             brush=self.convert('<param name="Spray/scale">'+value+'</param>')
             self.assertEqual(brush['descriptor']['spray']['scale'],float(value))
+            self.assertEqual(brush['descriptor']['spray']['version'],2)
             convert.validate_portable_profile(brush['descriptor'])
         with self.assertRaisesRegex(ValueError,'Spray/scale'):
             self.convert('<param name="Spray/scale">10.01</param>')
+    def test_new_revision_has_distinct_identity_and_public_import(self):
+        import copy
+        from brush_contract import finalize_identity
+        raw=self.make('<param name="Spray/scale">2</param>')
+        with tempfile.TemporaryDirectory() as directory:
+            descriptor=public_preset(raw,'public.kpp',Catalog(Path(directory)),{})['descriptor']
+        self.assertEqual(descriptor['spray']['version'],2)
+        old=copy.deepcopy(descriptor);old['spray']['version']=1
+        self.assertNotEqual(finalize_identity(old,raw)['id'],descriptor['id'])
+        self.assertEqual(finalize_identity(copy.deepcopy(descriptor),raw)['id'],descriptor['id'])
     def test_large_native_spacing_is_retained_in_source_profile(self):
         for value in (4.6, 5):
             brush=self.convert(f'<param name="Spray/spacing">{value}</param>')

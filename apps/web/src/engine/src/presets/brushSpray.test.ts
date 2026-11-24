@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BrushDescriptor, BrushSpray, Dab } from '@grafetto/shared'
-import { sprayStamps } from './brushSpray'
+import { sprayRequestGeometry, sprayStamps } from './brushSpray'
 import { beginBrushBehavior, behaviorStampsForDab, brushSourceSpacingAxes } from './brushBehavior'
 const encode=(f:(x:number)=>number)=>Array.from({length:257},(_,i)=>Math.round(f(i/256)*65535).toString(16).padStart(4,'0')).join('')
 const lut=encode(x=>x)
@@ -14,5 +14,18 @@ describe('Spray population',()=>{
  it('repeated stationary dabs differ, but chunked replay is identical',()=>{const b={...brush,spray:{...spray,count:3,randomSize:true}};const inputs=[dab,{...dab,t:10},{...dab,t:20}];const run=(chunks:Dab[][])=>{const s=beginBrushBehavior(dab);return chunks.flatMap(chunk=>chunk.flatMap(d=>behaviorStampsForDab(b,d,s,[.2,.3,.4])))};const a=run([inputs]),c=run([[inputs[0]],inputs.slice(1)]);expect(a).toEqual(c);expect(a[0].x).not.toBe(a[3].x)})
  it('spaces spray centres from the configured diameter with pressure size disabled too',()=>{const b={...brush,sizeByPressure:[[0,.1],[1,1]] as [number,number][]};const axes=brushSourceSpacingAxes(b,dab,beginBrushBehavior(dab),{mode:'diameter',coefficient:.25},1,0,200);expect(axes.x).toBe(50);expect(axes.y).toBe(50)})
  it('retains native spray spacing above the legacy descriptor cap',()=>{const b={...brush,spacing:2};const axes=brushSourceSpacingAxes(b,dab,beginBrushBehavior(dab),{mode:'diameter',coefficient:2.5},1,0,200);expect(axes.x).toBe(500);expect(axes.y).toBe(500)})
+ it('gates Krita scale geometry while retaining historical radius, density and spread',()=>{
+  const make=(version:1|2,scale:number)=>({...brush,spray:{...spray,version,scale,count:4,density:.01,jitter:.5}})
+  const legacy=make(1,2),native=make(2,2),unit=make(2,1)
+  const a=sprayRequestGeometry(legacy,dab,12,0),b=sprayRequestGeometry(native,dab,12,0),c=sprayRequestGeometry(unit,dab,12,0)
+  expect(a.radius).toBe(100);expect(b.radius).toBe(50);expect(b).toEqual(c)
+  expect(a.x).toBeCloseTo(b.x*2);expect(a.y).toBeCloseTo(b.y*2)
+  const oldStamps=sprayStamps(legacy,dab,12,0,0),newStamps=sprayStamps(native,dab,12,0,0),unitStamps=sprayStamps(unit,dab,12,0,0)
+  expect(oldStamps).toHaveLength(314);expect(newStamps).toHaveLength(78);expect(unitStamps).toHaveLength(78)
+  expect(oldStamps[0].x-a.x).toBeCloseTo((newStamps[0].x-b.x)*2)
+  expect(newStamps[0].x-b.x).toBeCloseTo((unitStamps[0].x-c.x)*2)
+  expect(sprayStamps(legacy,dab,12,0,0)).toEqual(oldStamps)
+  expect(sprayStamps(native,dab,12,0,0)).toEqual(newStamps)
+ })
  it('does not mutate lookup tables or descriptor during expansion',()=>{const before=structuredClone(brush);sprayStamps(brush,dab,4,5,2);expect(brush).toEqual(before)})
 })

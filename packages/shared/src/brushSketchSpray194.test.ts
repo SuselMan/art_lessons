@@ -9,6 +9,7 @@ const library=(d:BrushDescriptor):BrushLibrary=>({schemaVersion:1,brushes:[{name
 function sketch():BrushDescriptor{const d=sketch173();d.version=194;d.sketch={...d.sketch!,maskSignal:'native-dab-v1',composite:'copy'};return d}
 function spray():BrushDescriptor{const d=sprayRectangle155();d.version=194;d.spray={...d.spray!,composite:'grainExtract'};return d}
 describe('whole native Sketch/Spray194 contract',()=>{
+ it('accepts both historical and corrected Spray geometry revisions',()=>{const d=spray();expect(isBrushLibrary(library(d))).toBe(true);d.spray!.version=2;expect(hasSpray194Scope(d)).toBe(true);expect(isBrushLibrary(library(d))).toBe(true)})
  it('admits native noise, spikes, intrinsic aspect, Wash and captured BEGIN source together',()=>{
   const d=spray();d.tip.aspect=2;d.tip.autoShape={version:1,spikes:7};d.behavior!.rendering!.accumulation='alphaDarken';d.spray!.color={...d.spray!.color,sampleInput:true,mixBackground:true,sourcePolicy:'canonical-begin-v1'}
   expect(hasSpray194Scope(d)).toBe(true);expect(isBrushLibrary(library(d))).toBe(true)
