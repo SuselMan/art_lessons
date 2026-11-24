@@ -30,7 +30,20 @@ import {
  * MockGL records every digital brush draw in `brushDraws`
  * (see testing/mockGL.ts), so both halves of the contract are observable:
  *  - `kind:'stamp'`    — a primary coverage stamp (one per primary dab),
- *  - `kind:'composite'`— a composite of the accumulated coverage. */
+ *  - `kind:'composite'`— a composite of the accumulated coverage.
+ *
+ * The composite uniforms carry the composed region and the mask state:
+ *  - `u_dabCenter`/`u_dabRadius`/`u_aspectRatio` — the region the composite
+ *    covers, in tile-local pixels (the test sheet starts at the world origin,
+ *    so tile-local == world here),
+ *  - `u_secondaryEnabled` — 1 when the composite was performed WITH the
+ *    secondary mask, 0 when it was performed without it.
+ *
+ * That last uniform is the discriminator of this file. Only the recomposite
+ * of the already painted primary region is performed with the secondary mask
+ * AND over the full coverage region of the primary dab; the thin band that
+ * the mask itself draws is far smaller, and the child mask's own composite
+ * into its private tile carries no secondary mask at all. */
 
 const seeds = { version: 1 as const, sequentialSeed: 13, strokeSeed: 0xffffffff }
 const source = {
@@ -80,6 +93,13 @@ const coversPoint = (draws: readonly CompositeDraw[], x: number, y: number) =>
     const rect = rectOf(draw)
     return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY
   })
+
+/** The primary dab of this fixture is 24 px wide, so the composite of its
+ * accumulated coverage covers a region ~26 px tall (radius 13). The thin band
+ * the mask line itself draws is 3 px tall (radius 1.5). The threshold sits
+ * between the two, so it accepts a coverage-sized recomposite and rejects the
+ * mask band. */
+const COVERAGE_REGION_RADIUS = 8
 
 const install = (brushes: BrushDescriptor[]) => {
   const library: BrushLibrary = {
@@ -161,6 +181,9 @@ const strokeOperation = (
     strokeEnd: end,
   })
 
+/** The last dab of the primary stroke, in world pixels. */
+const PRIMARY_LAST_DAB = { x: 90, y: 40, radius: 12 }
+
 describe('#872 Sketch/Spray194 independent secondary mask', () => {
   it('fixture roots are valid 194 Wash roots with an independent dual mask', () => {
     for (const root of [realSketch194, realSpray194]) {
@@ -190,7 +213,6 @@ describe('#872 Sketch/Spray194 independent secondary mask', () => {
 
   it('recomposites the already coloured region when only the secondary mask changed', async () => {
     const brush = denseMaskSketch194()
-    let recomposited: CompositeDraw[] = []
     install([brush])
     const { engine } = createTestEngine({}, { width: 128, height: 64 })
     try {
@@ -199,55 +221,41 @@ describe('#872 Sketch/Spray194 independent secondary mask', () => {
       const gl = withBlendColor(engine['gl'] as unknown as MockGL)
       const strokeId = 'mask194maskonly'
 
-      // 1. The accumulated primary stroke.
+      // 1. The accumulated primary stroke: dabs every 2 px up to x = 90.
       engine.appendOperation(strokeOperation(brush.id, strokeId, strokePoints(20, 90, 2, 24), false), 'remote')
       const compositesBefore = compositeDraws(gl).length
       expect(compositesBefore, 'the primary stroke produced a composite').toBeGreaterThan(0)
+      gl.brushDraws.length = 0
 
       // 2. A mask-only update: the centreline moves 1px, which is below the
       //    primary spacing (no new primary dab) but above the denser mask
       //    spacing (the independent mask paints again).
       engine.appendOperation(strokeOperation(brush.id, strokeId, strokePoints(89, 90, 1, 24), true), 'remote')
-      recomposited = compositeDraws(gl).slice(compositesBefore)
+      const update = compositeDraws(gl)
+      const stampCount = gl.brushDraws.filter(draw => draw.kind === 'stamp').length
 
-      expect(recomposited.length, 'the mask-only update recomposited the dirty region').toBeGreaterThan(0)
-      // The engine re-stamps the primary per operation chunk, so the mask
-      // driven recomposite is what this count adds on top of the primary's
-      // own composite — the control run below (same dabs, no dual child)
-      // produces exactly the primary's own composites.
-      expect(recomposited.some(draw => draw.secondary), 'the recomposite uses the current secondary mask').toBe(true)
+      // The mask painted again (the child stamps), so something is dirty.
+      expect(stampCount, 'the independent mask painted during the mask-only update').toBeGreaterThan(0)
+
+      // The recomposite of the already painted primary region: composed WITH
+      // the current secondary mask and over the full coverage region of the
+      // primary dab (radius ~13), not over the thin band of the mask line
+      // (radius 1.5).
+      const recomposites = update.filter(draw => draw.secondary && draw.radius >= COVERAGE_REGION_RADIUS)
       expect(
-        coversPoint(recomposited, 89, 40),
-        'the recomposite reaches the region the primary stroke coloured earlier',
+        recomposites.length,
+        'the mask-only update recomposited the already painted primary region with the current mask',
+      ).toBeGreaterThan(0)
+      expect(
+        coversPoint(recomposites, PRIMARY_LAST_DAB.x - 1, PRIMARY_LAST_DAB.y - PRIMARY_LAST_DAB.radius + 2),
+        'the recomposite reaches the painted area above the thin mask band',
+      ).toBe(true)
+      expect(
+        coversPoint(recomposites, PRIMARY_LAST_DAB.x - 1, PRIMARY_LAST_DAB.y + PRIMARY_LAST_DAB.radius - 2),
+        'the recomposite reaches the painted area below the thin mask band',
       ).toBe(true)
     } finally {
       engine.destroy()
-    }
-
-    // Control: the same two updates without the dual child. The primary
-    // composites its own coverage and nothing else.
-    const control: BrushDescriptor = {
-      ...realSketch194,
-      id: 'imported-1940000000000002',
-      behavior: { ...realSketch194.behavior!, dual: undefined },
-    }
-    install([control])
-    const { engine: controlEngine } = createTestEngine({}, { width: 128, height: 64 })
-    try {
-      await paperReady(controlEngine)
-      controlEngine.appendOperation(makeLayerAdd('peer', 'ink'))
-      const controlGl = withBlendColor(controlEngine['gl'] as unknown as MockGL)
-      controlEngine.appendOperation(strokeOperation(control.id, 'mask194controlrun', strokePoints(20, 90, 2, 24), false), 'remote')
-      const controlBefore = compositeDraws(controlGl).length
-      controlEngine.appendOperation(strokeOperation(control.id, 'mask194controlrun', strokePoints(89, 90, 1, 24), true), 'remote')
-      const controlUpdate = compositeDraws(controlGl).slice(controlBefore)
-      expect(controlUpdate.some(draw => draw.secondary), 'no secondary mask without a dual child').toBe(false)
-      expect(
-        recomposited.length,
-        'the mask driven recomposite is an extra composite on top of the primary own ones',
-      ).toBeGreaterThan(controlUpdate.length)
-    } finally {
-      controlEngine.destroy()
     }
   })
 
@@ -269,6 +277,36 @@ describe('#872 Sketch/Spray194 independent secondary mask', () => {
       const composites = compositeDraws(gl)
       expect(composites.length).toBeGreaterThan(0)
       expect(composites.some(draw => draw.secondary), 'no secondary mask without a dual child').toBe(false)
+    } finally {
+      engine.destroy()
+    }
+  })
+
+  it('control without a dual mask recomposites nothing on a mask-only update', async () => {
+    // The same mask-only update against the root WITHOUT the dual child: the
+    // engine has no secondary mask to apply, so it never performs a composite
+    // with the secondary coverage over the already painted region. This is
+    // the negative control of the regression above: the signal it asserts on
+    // can only come from the independent mask.
+    const control: BrushDescriptor = {
+      ...realSketch194,
+      id: 'imported-1940000000000002',
+      behavior: { ...realSketch194.behavior!, dual: undefined },
+    }
+    install([control])
+    const { engine } = createTestEngine({}, { width: 128, height: 64 })
+    try {
+      await paperReady(engine)
+      engine.appendOperation(makeLayerAdd('peer', 'ink'))
+      const gl = withBlendColor(engine['gl'] as unknown as MockGL)
+      engine.appendOperation(strokeOperation(control.id, 'mask194controlrun', strokePoints(20, 90, 2, 24), false), 'remote')
+      gl.brushDraws.length = 0
+      engine.appendOperation(strokeOperation(control.id, 'mask194controlrun', strokePoints(89, 90, 1, 24), true), 'remote')
+      const update = compositeDraws(gl)
+      expect(
+        update.filter(draw => draw.secondary && draw.radius >= COVERAGE_REGION_RADIUS).length,
+        'without a dual child there is no secondary mask to recomposite with',
+      ).toBe(0)
     } finally {
       engine.destroy()
     }
