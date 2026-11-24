@@ -156,9 +156,10 @@ which would collide with the Hatching family's own version ladder
 
 ## Verification gaps
 
-- The Python test could not be executed here: this machine has no Pillow, and
-  installing dependencies was out of scope. Only `py_compile` passed locally.
-  The TS side ran with the repository-root `vitest` against this worktree.
+- The Python tests run green on this branch (Pillow in a local venv):
+  `python -m unittest test_krita_hatching test_krita_hatching_mirror
+  test_krita_hatching_texture` — 19 tests, all passing. The TS side ran with the
+  repository-root `vitest` against this worktree.
 - No native Krita dab was compared; the semantics above come from reading the
   pinned source, not from a stroke-level diff.
 - Wash (`PaintOpAction=2`) and replay of a textured Hatching stroke are untested —
