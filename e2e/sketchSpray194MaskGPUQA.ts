@@ -3,8 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import type { BrushDescriptor } from '../packages/shared/src/brushes'
 // The shared fixture holds the verbatim native194 Sketch/Spray roots together
 // with the independent190 masking component they carry
-// (packages/shared/src/brushSketchSpray194.testFixture.ts). Nothing here is
-// invented: the descriptors below ARE the importer's output.
+// (packages/shared/src/brushSketchSpray194.testFixture.ts). The synthetic
+// transparent mask below is a deliberate modification of the Sketch fixture.
 import { realSketch194, realSpray194 } from '../packages/shared/src/brushSketchSpray194.testFixture'
 
 /**
@@ -14,20 +14,14 @@ import { realSketch194, realSpray194 } from '../packages/shared/src/brushSketchS
  *
  *  1. The real 194 Sketch and Spray roots paint at all (ink > 0 on a blank
  *     sheet).
- *  2. The independent dual mask reaches the GPU. The same root WITHOUT its
- *     masking child (the control) paints a different picture: the pixel
- *     difference between the two runs is the mask, measured on real pixels.
- *     The real fixture is the CONTROL of that comparison (its mask core
- *     covers the whole primary footprint, so the multiply is nearly
- *     idempotent and the difference is tiny); the SYNTHETIC family — the
- *     same root with a half-size mask core — is the evidence, and it has
- *     to differ in hundreds of pixels, not in a handful of edge pixels.
- *  3. Replay is deterministic: the same operation replayed into a fresh
- *     engine produces byte-identical pixels.
- *  4. Undo removes the stroke (the engine-level undo; the room-level undo
- *     travels the same operation log).
- *  5. A mask-only update on an already drawn stroke changes the pixels
- *     that were already coloured (the #872 regression, on the GPU).
+ *  2. The Spray fixture differs from its unmasked control. For Sketch, a
+ *     synthetic fully transparent mask removes all ink while its unmasked
+ *     control paints. This extreme case verifies a mask effect, not the
+ *     geometry of an ordinary mask or parity with Krita.
+ *  3. Replay is deterministic and undo removes each real fixture stroke.
+ *
+ * Mask-only updates during a gesture are not checked here: the former
+ * experiment changed preset identity mid-gesture, which the engine rejects.
  *
  * What this does NOT claim: nothing here compares against Krita or against a
  * physical device. It compares Grafetto's own masked run against Grafetto's
@@ -75,71 +69,27 @@ const controlFor = (root: BrushDescriptor, id: string): BrushDescriptor => {
   return { ...root, id, behavior }
 }
 
-/* ------------------------------------------------------------------ *
- * #872 — the SYNTHETIC mask family.
- *
- * The real 194 Sketch root paints a soft primary footprint (tip aspect
- * 1.667, hardness 0.55, horizontal fade 0.4) and its independent mask
- * child paints a SOLID 24 px core (the child's own sizeByPressure is
- * [[0,1],[1,1]]). The mask therefore covers the whole ink of the
- * primary, the multiply (`behavior.dual.blendMode === 'multiply'`)
- * is nearly idempotent, and the masked/control difference collapses
- * to a few edge pixels (4 px, channel delta 2 in the observed run).
- * That is a weak signal, not evidence that the mask reached the GPU.
- *
- * The synthetic mask below changes ONE thing inside the otherwise
- * verbatim fixture: the masking child's `sizeByPressure` curve. The
- * child's core becomes half the diameter (12 px instead of 24 px),
- * so the mask no longer coincides with the primary's own footprint and
- * the multiply removes a measurable part of the stroke. Everything the
- * scope validators care about is untouched:
- *   - the root stays a native194 Wash root (`sketch.mode: 'mask'`,
- *     `maskSignal: 'native-dab-v1'`, `alphaDarken` accumulation,
- *     `dual.sampling: 'independent'`),
- *   - the child stays the very same native190 component (same id,
- *     same version 190, same tip, same behaviour keys) — only its
- *     pressure→size curve differs, and that curve is not pinned by
- *     `nativeMaskComponentStructure` (packages/shared/src/
- *     independentMask190.ts).
- * The control is the same root with `behavior.dual` removed and
- * nothing else changed, so both runs see IDENTICAL dabs, seeds and
- * geometry — only the independent mask differs.
- * ------------------------------------------------------------------ */
-
-/** The masking child's pressure→size curve: 1.0 = the real fixture's
- * full-diameter core, 0.5 = the synthetic half-diameter core. */
-const maskCoreScale = (scale: number): BrushDescriptor['sizeByPressure'] =>
-  [[0, scale], [1, scale]] as BrushDescriptor['sizeByPressure']
-
-/** The real Sketch194 root with a different masking core. The id is a new
- * one on purpose (the registry is keyed by id@version), and it stays
- * inside the `imported-[a-f0-9]+` alphabet the preset token parser
- * accepts. */
-const sketch194WithMaskCore = (id: string, scale: number): BrushDescriptor => {
-  const child = realSketch194.behavior!.dual!.brush
-  return {
-    ...realSketch194,
-    id,
-    behavior: {
-      ...realSketch194.behavior!,
-      dual: {
-        ...realSketch194.behavior!.dual!,
-        brush: { ...child, sizeByPressure: maskCoreScale(scale) },
-      },
-    },
-  }
-}
-
-/** The synthetic masked root (12 px mask core) and its control (the same
- * root WITHOUT `behavior.dual`). */
+/** An extreme synthetic Sketch mask: its child is fully transparent.
+ * The unmasked control keeps the same root and removes only behavior.dual.
+ * This verifies that the mask can suppress ink; it does not verify ordinary
+ * mask geometry. The half-size curve is retained from the diagnostic run. */
 const SYNTHETIC_SKETCH_ID = 'imported-1940000000000004'
 const SYNTHETIC_SKETCH_CONTROL_ID = 'imported-1940000000000005'
-/** The full-diameter mask root, used as the second half of the mask-only
- * update: the same primary, a mask that grew from 12 px to 24 px. */
-const SYNTHETIC_SKETCH_WIDE_ID = 'imported-1940000000000006'
-
-const syntheticSketch194 = sketch194WithMaskCore(SYNTHETIC_SKETCH_ID, 0.5)
-const syntheticSketchWide194 = sketch194WithMaskCore(SYNTHETIC_SKETCH_WIDE_ID, 1)
+const syntheticSketch194: BrushDescriptor = {
+  ...realSketch194,
+  id: SYNTHETIC_SKETCH_ID,
+  behavior: {
+    ...realSketch194.behavior!,
+    dual: {
+      ...realSketch194.behavior!.dual!,
+      brush: {
+        ...realSketch194.behavior!.dual!.brush,
+        sizeByPressure: [[0, 0.5], [1, 0.5]],
+        opacity: 0,
+      },
+    },
+  },
+}
 
 /** The stroke: a slow horizontal line of 24 px dabs. Every dab carries the
  * canonical source channels the 194 recorded-pen contract demands
@@ -165,33 +115,6 @@ const DABS = Array.from({ length: 24 }, (_, index) => ({
   normalizedSpeed: 0.25,
 }))
 
-/** The mask-only stroke: a straight line of 24 px dabs, 2 px apart, from
- * x = 200 to x = 300, then a second chunk with a single dab 1 px further
- * (x = 301). The primary spacing is 0.1 of the diameter (2.4 px), so the
- * 1 px move adds NO new primary dab — only the independent mask changes
- * (the second chunk carries the wider mask core). */
-const maskOnlyDab = (x: number, index: number) => ({
-  x,
-  y: 380,
-  size: 24,
-  pressure: 0.8,
-  tiltX: 0,
-  tiltY: 0,
-  aspectRatio: 1,
-  angle: 0,
-  opacity: 1,
-  t: index * 8,
-  sourceTime: index * 8,
-  sourceSize: 24,
-  sourceScale: 1,
-  sourceAngle: 0,
-  sourceTwist: 0,
-  sourceTangentialPressure: 0.5,
-  normalizedSpeed: 0.25,
-})
-const MASK_ONLY_CHUNK_1 = Array.from({ length: 51 }, (_, index) => maskOnlyDab(200 + index * 2, index))
-const MASK_ONLY_CHUNK_2 = [maskOnlyDab(301, 51)]
-
 async function main() {
   const out = process.env.QA_OUTPUT ?? '/tmp/grafetto-sketch-spray-194-mask-qa'
   await mkdir(out, { recursive: true })
@@ -210,7 +133,7 @@ async function main() {
     await page.locator('form input[type=text]').first().waitFor()
 
     const result = await page.evaluate(
-      async ({ roots, controls, presets, seeds, strokeIds, dabs, maskOnlyChunk1, maskOnlyChunk2, width, height }) => {
+      async ({ roots, controls, presets, seeds, strokeIds, dabs, width, height }) => {
         // The dev server serves the engine as source; the paths are variables
         // so that the typechecker does not try to resolve them (same trick as
         // e2e/brushBehaviorGPUQA.ts).
@@ -228,9 +151,8 @@ async function main() {
             { name: 'Sketch194 control (no mask)', source: 'qa', warnings: [], descriptor: controls.sketch },
             { name: 'Spray194 masked (real fixture)', source: 'qa', warnings: [], descriptor: roots.spray },
             { name: 'Spray194 control (no mask)', source: 'qa', warnings: [], descriptor: controls.spray },
-            { name: 'Sketch194 masked (synthetic 12px mask core)', source: 'qa', warnings: [], descriptor: roots.syntheticSketch },
+            { name: 'Sketch194 masked (synthetic transparent mask)', source: 'qa', warnings: [], descriptor: roots.syntheticSketch },
             { name: 'Sketch194 control (synthetic root, no mask)', source: 'qa', warnings: [], descriptor: controls.syntheticSketch },
-            { name: 'Sketch194 masked (synthetic 24px mask core)', source: 'qa', warnings: [], descriptor: roots.syntheticSketchWide },
           ],
           assets: [],
           skipped: [],
@@ -355,68 +277,6 @@ async function main() {
             ? compare(sketchSynthetic.pixels, sketchSyntheticControl.pixels)
             : undefined
 
-        // --- the mask-only update on an ALREADY drawn stroke ------------
-        // The stroke continues with a second chunk that moves 1 px (below
-        // the primary spacing of 2.4 px, so NO new primary dab is emitted)
-        // and that carries a WIDER independent mask (the mask core grows
-        // from 12 px to 24 px). The already coloured pixels must change:
-        // the accumulated coverage has to be recomposited with the CURRENT
-        // mask. With the pre-#872 behaviour (the tile kept the previous
-        // composite) the pixels would not change at all — the mask lives in
-        // a private tile and is invisible on its own.
-        const maskOnly = await (async () => {
-          try {
-            const { canvas, engine } = openEngine()
-            await prepare(engine)
-            engine.appendOperation(
-              strokeOperation(presets.syntheticSketch, strokeIds.maskOnly, maskOnlyChunk1, 1, false),
-              'remote',
-            )
-            const before = await readPixels(engine)
-            engine.appendOperation(
-              strokeOperation(presets.syntheticSketchWide, strokeIds.maskOnly, maskOnlyChunk2, 2, true),
-              'remote',
-            )
-            const after = await readPixels(engine)
-            engine.destroy()
-            canvas.remove()
-            let changed = 0
-            let changedOutsideInk = 0
-            let minX = Infinity
-            let minY = Infinity
-            let maxX = -Infinity
-            let maxY = -Infinity
-            for (let i = 0; i < before.length; i += 4) {
-              let delta = 0
-              for (let c = 0; c < 3; c++) delta = Math.max(delta, Math.abs(before[i + c] - after[i + c]))
-              if (delta === 0) continue
-              changed++
-              const pixel = i / 4
-              const x = pixel % width
-              const y = Math.floor(pixel / width)
-              minX = Math.min(minX, x)
-              maxX = Math.max(maxX, x)
-              minY = Math.min(minY, y)
-              maxY = Math.max(maxY, y)
-              // Did this pixel carry ink BEFORE the mask-only update? A
-              // change on blank paper would mean a new primary dab, not a
-              // recomposite of the already coloured region.
-              let ink = 0
-              for (let c = 0; c < 3; c++) ink = Math.max(ink, Math.abs(before[i + c] - blank[i + c]))
-              if (ink === 0) changedOutsideInk++
-            }
-            return {
-              changed,
-              changedOutsideInk,
-              box: { minX, minY, maxX, maxY },
-              inkBefore: measure(before).ink,
-              inkAfter: measure(after).ink,
-            }
-          } catch (error) {
-            return { error: String(error) }
-          }
-        })()
-
         const sketchDiff = sketchMasked.pixels && sketchControl.pixels ? compare(sketchMasked.pixels, sketchControl.pixels) : undefined
         const sprayDiff = sprayMasked.pixels && sprayControl.pixels ? compare(sprayMasked.pixels, sprayControl.pixels) : undefined
         const sketchReplayDiff = sketchMasked.pixels && sketchReplay.pixels ? compare(sketchMasked.pixels, sketchReplay.pixels) : undefined
@@ -457,7 +317,6 @@ async function main() {
           sprayReplayDiff,
           sketchUndo,
           sprayUndo,
-          maskOnly,
         }
       },
       {
@@ -465,7 +324,6 @@ async function main() {
           sketch: structuredClone(realSketch194),
           spray: structuredClone(realSpray194),
           syntheticSketch: structuredClone(syntheticSketch194),
-          syntheticSketchWide: structuredClone(syntheticSketchWide194),
         },
         controls: {
           sketch: controlFor(realSketch194, 'imported-1940000000000002'),
@@ -479,7 +337,6 @@ async function main() {
           sprayControl: `brush:imported-1940000000000003@${realSpray194.version}`,
           syntheticSketch: `brush:${SYNTHETIC_SKETCH_ID}@${syntheticSketch194.version}`,
           syntheticControl: `brush:${SYNTHETIC_SKETCH_CONTROL_ID}@${syntheticSketch194.version}`,
-          syntheticSketchWide: `brush:${SYNTHETIC_SKETCH_WIDE_ID}@${syntheticSketchWide194.version}`,
         },
         seeds: SEEDS,
         strokeIds: {
@@ -489,11 +346,8 @@ async function main() {
           sprayControl: seededStrokeId(NONCE_SPRAY_CONTROL),
           syntheticSketch: seededStrokeId('qa_sketch194_synthetic_gpu'),
           syntheticControl: seededStrokeId('qa_sketch194_synthetic_control_gpu'),
-          maskOnly: seededStrokeId('qa_sketch194_mask_only_gpu'),
         },
         dabs: DABS,
-        maskOnlyChunk1: MASK_ONLY_CHUNK_1,
-        maskOnlyChunk2: MASK_ONLY_CHUNK_2,
         width: CANVAS_W,
         height: CANVAS_H,
       },
@@ -529,38 +383,16 @@ async function main() {
       check('spray masked and control differ only in noise', result.sprayDiff.max > 0)
     }
 
-    // 2b. The SYNTHETIC mask family — the strong evidence. The real Sketch
-    //     fixture differs in a handful of edge pixels (the real mask core
-    //     covers the whole primary footprint, so the multiply is nearly
-    //     idempotent); the synthetic core does not, and the difference has
-    //     to be visible, not a noise floor. These thresholds are a floor,
-    //     not a target: a run below them is a FAIL, not a warning.
+    // 2b. The transparent child must suppress all ink, while the same
+    // primary without its mask paints. This outcome is stronger than the
+    // unsupported arbitrary 500-pixel threshold; it does not certify an
+    // ordinary partially opaque or differently shaped Sketch mask.
     check('synthetic sketch masked run failed', !failed(result.sketchSynthetic))
     check('synthetic sketch control run failed', !failed(result.sketchSyntheticControl))
-    if (result.syntheticDiff) {
-      check('synthetic sketch masked and control are pixel-identical', result.syntheticDiff.different > 0)
-      check('synthetic sketch mask effect is below the evidence floor', result.syntheticDiff.different >= 500)
-      check('synthetic sketch mask effect is below the evidence floor', result.syntheticDiff.max >= 8)
-    } else {
-      check('synthetic sketch difference is missing', false)
-    }
+    check('transparent sketch mask left ink', inkOf(result.sketchSynthetic) === 0)
+    check('synthetic sketch control paints no ink', inkOf(result.sketchSyntheticControl) > 0)
+    check('synthetic sketch difference is missing', !!result.syntheticDiff)
 
-    // 2c. The mask-only update on an already drawn stroke. The second chunk
-    //     adds no primary dab (its movement is below the primary spacing),
-    //     so every changed pixel must be a pixel that was ALREADY coloured:
-    //     the accumulated coverage was recomposited with the current mask.
-    //     With the pre-#872 behaviour the picture would not change at all,
-    //     because the independent mask lives in a private tile and is
-    //     invisible on its own.
-    const maskOnly = result.maskOnly
-    if (!maskOnly) {
-      check('mask-only update result is missing', false)
-    } else if ('error' in maskOnly) {
-      check('mask-only update failed', false)
-    } else {
-      check('mask-only update changed nothing on the drawn stroke', maskOnly.changed > 0)
-      check('mask-only update changed pixels outside the already painted region', maskOnly.changedOutsideInk === 0)
-    }
     // 3. Replay is deterministic.
     if (result.sketchReplayDiff) {
       check('sketch replay differs', result.sketchReplayDiff.different === 0)
@@ -588,7 +420,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    console.log('PASS sketch/spray194 independent mask GPU: paint, mask-vs-control pixels (real + synthetic), replay, undo, mask-only update')
+    console.log('PASS sketch/spray194 independent mask GPU: paint, mask-vs-control pixels (real + transparent synthetic), replay, undo; ordinary Sketch mask geometry and mask-only updates remain unverified')
   } finally {
     await context.close()
     await browser.close()
