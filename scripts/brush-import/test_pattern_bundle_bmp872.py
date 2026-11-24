@@ -54,6 +54,11 @@ class PatternBundleBMP(unittest.TestCase):
    for filename in ('missing.bmp','wanted.pat'):
     root=Path(tmp)/filename;root.mkdir();extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(root,[('paintoppresets/a.kpp',preset_file(filename,extra)),('patterns/wanted.pat',pattern)]);self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
    self.assertEqual(outputs[0],outputs[1]);self.assertEqual(outputs[0],bytes([0,64,128,255]))
+ def test_rgb_pat_selected_by_exact_reference_keeps_actual_format(self):
+  pattern=struct.pack('>6I',24,1,2,2,3,0x47504154)+bytes([0,0,0,64,64,64,128,128,128,255,255,255]);digest=hashlib.md5(pattern).hexdigest()
+  ref='<resources><resource type="patterns" filename="missing.bmp" md5sum="'+digest+'"/></resources>'
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('missing.bmp',ref)),('patterns/wanted.pat',pattern)]);self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,255]))
  def test_md5_finds_scoped_bitmap_without_matching_filename(self):
   data=raster('BMP');digest=hashlib.md5(data).hexdigest()
   with tempfile.TemporaryDirectory() as tmp:

@@ -702,6 +702,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     else:resources=dict(external)
     resources = _BundleResources(resources, pattern_external)
     reference_resources = {}
+    reference_resource_names = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
@@ -732,9 +733,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                         external_hashes[identity] = digest
                     if digest != md5:
                         continue
-                if selected is not None and value != selected:
+                if selected is not None and value != selected[0]:
                     raise ValueError('Ambiguous Krita resource reference: '+filename)
-                selected = value
+                if selected is None or pattern and key.lower().endswith('.pat'):
+                    selected = (value, key)
                 # Only selected resources retain bytes. Unmatched archive entries
                 # retain a digest, not an eagerly expanded archive in memory.
                 matched_payloads[identity] = value
@@ -754,8 +756,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Invalid Krita resource reference checksum')
         # Native exactMatch runs BEFORE embedded decoding, even for a nonempty
         # payload. Supplied MD5 is authoritative; no filename fallback on miss.
-        payload = external_match(filename, md5.lower(), pattern=resource.get('type') == 'patterns')
-        if payload is None:
+        selected = external_match(filename, md5.lower(), pattern=resource.get('type') == 'patterns')
+        selected_name = filename
+        if selected is not None:
+            payload, selected_name = selected
+        else:
             if not encoded:
                 raise ValueError('Missing Krita resource reference: '+filename)
             payload = base64.b64decode(encoded, validate=True)
@@ -764,6 +769,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if filename in reference_resources and reference_resources[filename] != payload:
             raise ValueError('Conflicting Krita resource reference: '+filename)
         reference_resources[filename] = payload
+        reference_resource_names[filename] = selected_name
         resources[filename] = payload
         # Krita 5/6 may store a brush resource name without the PNG suffix.
         if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -796,11 +802,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 return matched[0][1], matched[0][0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
-        bound = [value for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
+        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if bound:
-            if any(value != bound[0] for value in bound):
+            if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
-            return (bound[0], filename) if pattern else bound[0]
+            return bound[0] if pattern else bound[0][0]
         pool = dict(resources)
         if pattern:
             for key, value in pattern_external.items(): pool.setdefault(key, value)
