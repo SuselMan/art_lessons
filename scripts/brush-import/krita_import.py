@@ -42,6 +42,10 @@ from krita_lightness import compile_lightness_planes
 
 MAX_XML = 96 * 1024 * 1024
 
+# Selection names that KisPipeBrushParasite's parser recognizes. Every other
+# sel value falls into its else branch and becomes Constant.
+KRITA_GIH_SELECTIONS = ('incremental', 'angular', 'random', 'pressure', 'xtilt', 'ytilt', 'velocity')
+
 
 def preset_preview(image):
     """Author's artwork only; strip preset XML and resources from display PNG."""
@@ -245,6 +249,13 @@ def gih(data, preserve_color=False):
         # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
         declared_sel0=params.get('sel0',params.get('selection'))
         sel0='constant' if declared_sel0 is None else declared_sel0
+        unknown_selection=None
+        if sel0 not in KRITA_GIH_SELECTIONS and sel0!='constant':
+            # KisPipeBrushParasite's parser knows exactly these selection
+            # names; every other value falls into its else branch and becomes
+            # Constant, so Krita paints the first frame of such a pipe.
+            unknown_selection=sel0
+            sel0='constant'
         demotion=None
         if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection
@@ -255,6 +266,12 @@ def gih(data, preserve_color=False):
             sel0='constant'
         # A constant selection ignores the rank (selectPost keeps index 0), so
         # Krita accepts it with any rank and only random/incremental consume it.
+        if dim==1 and sel0=='random' and rank==0:
+            # Krita's sanitize() demotes only incremental/angular, so a random
+            # selection with a zero rank survives and selectPost() then asks
+            # the random source for the empty range 0..-1, which has no
+            # defined value. Such a pipe is rejected instead of guessed.
+            raise ValueError('Unsupported GIH random selection with a zero rank')
         if dim==1 and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
     except (IndexError,ValueError) as error:
@@ -298,7 +315,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1051,6 +1068,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # Krita's parasite init() keeps a missing selection at Constant,
                 # so the pipe paints its first frame and no demotion happened.
                 notes.append(compatibility('gihDefaultSelection','The header declares no sel0, so Krita keeps the selection at the Constant default of KisPipeBrushParasite::init(); Krita and Grafetto both paint the first frame of the pipe.','supported'))
+            if pipe.get('unknownSelection'):
+                # Krita's pipe parasite parser only knows a fixed set of
+                # selection names and maps everything else to Constant, so
+                # both Krita and Grafetto paint the first frame of the pipe.
+                notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
                 notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo.",'supported'))
             if 'rankZeroDemotion' in pipe:

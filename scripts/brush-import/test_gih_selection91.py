@@ -27,9 +27,14 @@ class Selection91(unittest.TestCase):
       self.assertEqual(d['tip']['animation']['mode'],mode)
       self.assertEqual('rank'in d['tip']['animation'],mode=='pressure')
  def test_hard_actual_cap_and_native_int_header_bounds(self):
-  for data in [pipe('pressure',257,257),pipe('pressure',2147483648),pipe('pressure',0),pipe('random',257),pipe('incremental',257),pipe('future-selector')]:
+  for data in [pipe('pressure',257,257),pipe('pressure',2147483648),pipe('pressure',0),pipe('random',257),pipe('incremental',257)]:
    with self.assertRaises(ValueError):gih(data)
   with self.assertRaises(ValueError):gih(pipe('pressure').replace(b'rank0:5',b'rank0:4'))
+  # KisPipeBrushParasite's parser maps an unrecognized sel0 to Constant, so a
+  # future selector is a constant pipe in Krita instead of a failed import.
+  future=gih(pipe('future-selector'))
+  self.assertEqual(future['mode'],'constant')
+  self.assertEqual(future['unknownSelection'],'future-selector')
  def test_portable_roundtrip_and_rejection_before_cas(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,'pressure',257);library=c.write();data={'library':library,'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}}

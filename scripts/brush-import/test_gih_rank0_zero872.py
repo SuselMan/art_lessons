@@ -3,9 +3,11 @@
 Krita reference (pinned source, libs/brush):
   kis_pipebrush_parasite.cpp  init()        -> rank[i] starts at 0 when rank0 is absent
   kis_pipebrush_parasite.cpp  init()        -> selection[i] stays Constant when sel0 is absent
+  kis_pipebrush_parasite.cpp  parser        -> an unrecognized sel0 also becomes Constant
   kis_pipebrush_parasite.cpp  sanitize()    -> rank0==0 with incremental/angular becomes constant
   kis_pipebrush_parasite.cpp  setBrushesCount() -> rank0==0 keeps brushesCount[0]=ncells
   kis_imagepipe_brush.cpp     selectPost()  -> incremental does index%rank (divide by zero)
+  kis_imagepipe_brush.cpp     selectPost()  -> random does generate(0, rank-1) (empty range)
   kis_imagepipe_brush.cpp     canPaintFor() -> needsMovement blocks painting until distance>=0.5
 The angular parasite keeps needsMovement=true after sanitize(), so a demoted
 angular pipe is not fully supported here: it is reported, never claimed equal.
@@ -107,3 +109,44 @@ class Rank0Zero872(unittest.TestCase):
    self.assertEqual(notes['gihDefaultSelection']['status'],'supported')
    self.assertFalse(any(n['feature'].startswith('gihRankZero')for n in record['compatibility']))
    self.assertFalse(any('gihRankZero' in w for w in record['warnings']))
+ def test_unknown_sel0_falls_back_to_the_krita_constant_default(self):
+  # KisPipeBrushParasite's parser knows exactly incremental/angular/random/
+  # pressure/xtilt/ytilt/velocity. Every other sel value lands in its else
+  # branch and becomes Constant, so Krita paints the first frame.
+  for value in ('weird','Constant','Incremental'):
+   with self.subTest(sel0=value):
+    result=gih(pipe(2,2,header(2,'sel0:'+value)))
+    self.assertEqual(result['mode'],'constant')
+    self.assertEqual(len(result['frames']),2)
+    self.assertNotIn('rankZeroDemotion',result)
+    self.assertNotIn('selectorRank',result)
+    self.assertEqual(result['unknownSelection'],value)
+  # An explicit lowercase constant is what Krita ends up with anyway.
+  explicit=gih(pipe(2,2,header(2,'sel0:constant')))
+  self.assertEqual(explicit['mode'],'constant')
+  self.assertNotIn('unknownSelection',explicit)
+ def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
+  # The rank is inert under the constant selection (selectPost keeps index 0),
+  # so Krita accepts any rank with an unrecognized sel0.
+  ranked=gih(pipe(4,4,header(4,'rank0:2 sel0:weird')))
+  self.assertEqual(ranked['mode'],'constant')
+  self.assertEqual(len(ranked['frames']),4)
+  self.assertNotIn('rankZeroDemotion',ranked)
+  self.assertNotIn('selectorRank',ranked)
+ def test_random_selection_with_a_zero_rank_is_rejected(self):
+  # Krita's sanitize() demotes only incremental/angular, so a random selection
+  # with rank0=0 survives and selectPost() then asks the random source for the
+  # empty range 0..-1. There is no defined frame, so it is not guessed.
+  with self.assertRaises(ValueError) as ctx:
+   gih(pipe(2,2,header(2,'rank0:0 sel0:random')))
+  self.assertIn('random',str(ctx.exception))
+ def test_unknown_sel0_reports_the_krita_constant_fallback(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,'dim:1 ncells:2 sel0:weird'))
+   self.assertEqual(c.skipped,[])
+   record=c.brushes[0]
+   self.assertEqual(record['descriptor']['tip']['animation']['mode'],'constant')
+   notes={n['feature']:n for n in record['compatibility']}
+   self.assertIn('gihUnknownSelection',notes)
+   self.assertEqual(notes['gihUnknownSelection']['status'],'supported')
+   self.assertFalse(any(n['feature'].startswith('gihRankZero')for n in record['compatibility']))
