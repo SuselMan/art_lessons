@@ -246,7 +246,16 @@ def gih(data, preserve_color=False):
             # Krita divides ncells by each rank using integer division. Permit
             # surplus cells only when every resulting stride remains unchanged.
             if count<product or count//dimensions[0]['rank']!=product//dimensions[0]['rank']:raise ValueError('Unsupported GIH ncells strides')
-        elif not 1<=count<=2147483647 or int(params.get('ncells',str(count)))!=count:
+        # Explicit ncells:0 is clamped to 1 by Krita. With rank==count>=2,
+        # its integer stride is zero: pressure/incremental always choose frame
+        # zero, without the movement or shared RNG effects of angular/random.
+        zero_stride=(dim==1 and params.get('dim')=='1' and params.get('ncells')=='0'
+            and 2<=count<=256 and params.get('rank0')==str(count)
+            and params.get('sel0') in ('pressure','incremental')
+            and [key for key,_ in pairs if key.startswith('sel')]==['sel0']
+            and [key for key,_ in pairs if key.startswith('rank')]==['rank0']
+            and list(params).index('dim')<list(params).index('sel0'))
+        if dimensions is None and (not 1<=count<=2147483647 or int(params.get('ncells',str(count)))!=count and not zero_stride):
             raise ValueError('Unsupported GIH frame count or dimensions/ranks')
         # Krita inits a missing rank0 to 0 (KisPipeBrushParasite::init), not to
         # ncells; sanitize() then demotes incremental/angular with a zero rank
@@ -303,6 +312,8 @@ def gih(data, preserve_color=False):
             raise ValueError('Unsupported GIH random selection with a zero rank')
         if dim==1 and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
+        if zero_stride:
+            sel0='constant'
     except (IndexError,ValueError) as error:
         raise ValueError('Invalid or unsupported GIH parameters: '+str(error)) from error
     mode='dimensions'if dimensions is not None else sel0
@@ -344,7 +355,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'zeroStrideSelection':declared_sel0}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1093,6 +1104,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['mode']=='velocity':d['version']=max(d['version'],92)
             if pipe['declaredCount']!=pipe['decodedCount']:
                 notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; retained actual frames as Krita does."))
+            if pipe.get('zeroStrideSelection'):
+                notes.append(compatibility('gihZeroStride','Krita clamps ncells:0 to 1; integer division by the declared rank gives a zero frame stride, so this pipe selects its first frame.','supported'))
             if pipe.get('defaultSelection'):
                 # No active selection means either Constant or zero axes.
                 notes.append(compatibility('gihDefaultSelection','The header has no active first-axis selection (absent, before dim, or no dim); Krita and Grafetto both paint the first frame of the pipe.','supported'))

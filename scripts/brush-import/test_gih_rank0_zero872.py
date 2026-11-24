@@ -172,6 +172,26 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual(gih(pipe(2,2,'ncells:2 sel0:random dim:0 rank0:2'))['mode'],'constant')
   with self.assertRaises(ValueError):
    gih(pipe(2,2,'ncells:2 dim:5 rank0:2 sel0:pressure rank1:2 sel1:random'))
+ def test_explicit_zero_ncells_has_zero_frame_stride(self):
+  # Krita clamps ncells:0 to 1, then brushesCount[0] = 1 / rank0 = 0.
+  # Neither pressure nor incremental changes the resulting index (zero).
+  for mode in ('pressure','incremental'):
+   with self.subTest(mode=mode):
+    head='dim:1 ncells:0 rank0:2 sel0:'+mode
+    result=gih(pipe(2,2,head))
+    self.assertEqual(result['mode'],'constant')
+    self.assertEqual(result['zeroStrideSelection'],mode)
+    self.assertEqual([f.getpixel((1,0)) for f in result['frames']],[128,129])
+    with tempfile.TemporaryDirectory() as tmp:
+     c=imported(tmp,(2,head))
+     self.assertEqual(c.skipped,[])
+     self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'constant')
+     self.assertTrue(any(n['feature']=='gihZeroStride' for n in c.brushes[0]['compatibility']))
+  for mode in ('random','angular','xtilt'):
+   with self.subTest(mode=mode),self.assertRaises(ValueError):
+    gih(pipe(2,2,'dim:1 ncells:0 rank0:2 sel0:'+mode))
+  with self.assertRaises(ValueError):
+   gih(pipe(2,2,'dim:1 ncells:0 rank0:1 sel0:pressure'))
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.
