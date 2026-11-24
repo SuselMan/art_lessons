@@ -546,6 +546,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
     return {secondaryState,secondaryDirty}
   }
+  /** A changing mask can reveal or hide earlier coverage without a new
+   * primary dab. Recompose that region from the frozen original and coverage. */
+  private presentSecondaryDirty(target:TiledLayerBuffer,bounds:BrushBounds,brush:BrushDescriptor,state:BrushBehaviorState,scratch:BehaviorScratch,secondaryState:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
+    for(const tile of target.resolveForPaint(bounds)){
+      const entry=scratch.getOrCreate(tile.buffer)
+      this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondaryState)
+    }
+    target.markContentPainted(bounds)
+  }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0):void{
@@ -878,7 +887,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // child paints its own tile and the primary composite reads it back.
       const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.paintBristleWash(target,dabs,brush,state,color,scratch,sketch194?1:preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},sketchMask,secondary.secondaryState)
-      if(secondary.secondaryDirty)target.markContentPainted(secondary.secondaryDirty)
+      if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(particleWash){
@@ -894,7 +903,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         tile:tile=>{const entry=scratch.getOrCreate(tile.buffer);return{coverage:entry.coverage,previous:scratch.brushCeiling(tile.buffer)}},
         present:(tile,bounds)=>{const entry=scratch.getOrCreate(tile.buffer);this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondary.secondaryState)},
       },spray146?scratch.canonicalSource:undefined,undefined,nativePlan194?.spray)
-      if(secondary.secondaryDirty)target.markContentPainted(secondary.secondaryDirty)
+      if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     scratch.brushBehavior=state
