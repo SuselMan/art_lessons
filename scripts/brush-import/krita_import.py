@@ -1790,8 +1790,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Pixel Mix samples foreground/background at each request. Opt in only to
     # root plain-colour Wash with a single pressure curve; other sources and
     # sensors remain explicitly unsupported instead of losing their meaning.
+    # KisColorSourceOptionData::read maps unknown IDs to PLAIN, but known
+    # non-plain IDs retain their own behavior and must not enter this gate.
+    source_type=params.get('ColorSource/Type','plain')
+    source_known=source_type in ('plain','gradient','uniform_random','total_random','pattern','lockedpattern')
+    source_is_plain=source_type=='plain' or not source_known
     if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and enabled(params.get('PressureMix'))
-            and params.get('ColorSource/Type','plain')=='plain' and params.get('PaintOpAction')=='2'
+            and source_is_plain and params.get('PaintOpAction')=='2'
             and params.get('CompositeOp','normal')=='normal' and not enabled(params.get('Krita/erase'))
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
@@ -1807,6 +1812,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             active=[k for k in active if k!='PressureMix']
             notes.extend(mix_notes)
             notes.append(compatibility('pixelColorMix197','Foreground/background pressure mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
+            if not source_known:
+                notes.append(compatibility('nativeColorSourceFallback','The unrecognized ColorSource/Type resolves to PLAIN in Krita; the captured foreground/background mix uses this native fallback.','supported'))
     if active:
         notes.append(compatibility('activeDynamics',', '.join(sorted(active)),'unsupported'))
     if enabled(params.get('MaskingBrush/Enabled')):
