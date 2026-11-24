@@ -6,6 +6,12 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class GridQtOverflow872(unittest.TestCase):
+ def test_qstring_and_bytearray_unicode_space_have_distinct_qt_results(self):
+  for whitespace in ('\u00a0','\u2003','\u202f','\u0085'):
+   for kind,expected in (('string',2),('bytearray',1)):
+    with self.subTest(whitespace=ascii(whitespace),kind=kind),tempfile.TemporaryDirectory() as tmp:
+     value=whitespace+'2'+whitespace;value=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+     raw=kpp(engine='gridbrush',resources='<param name="Grid/scale">1</param><param name="Grid/gridWidth" type="'+kind+'">'+value+'</param>');p=Path(tmp)/'x.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(p,c);self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['grid']['width'],expected)
  def test_narrowing_and_int64_overflow_keep_original_identity(self):
   for key in ('Grid/gridWidth','Grid/gridHeight','Grid/diameter','Grid/divisionLevel','GridShape/shape'):
    for value,kind,normalized in (('4294967296','string','0'),('4294967298','bytearray','2'),('9223372036854775808','string','0'),('-9223372036854775809','bytearray','0')):

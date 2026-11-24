@@ -19,16 +19,22 @@ def grid_preset(data,root,params,name,catalog,external):
     # and substitutes width for a zero diameter. Preserve the original bytes
     # as identity input; normalize only this local copy of source settings.
     params=dict(params)
+    nodes={node.get('name'):node for node in root.findall('param')}
     for key in ('Grid/gridWidth','Grid/gridHeight','Grid/diameter','Grid/divisionLevel','GridShape/shape'):
         value=params.get(key)
         if value is not None and not isinstance(value,str):raise ValueError('Unsupported Grid integer type: '+key)
-        if value is not None and re.fullmatch(r'[+-]?[0-9]+',value.strip()) is None:
+        # Qt QString skips Unicode whitespace, while QByteArray numeric
+        # conversion only skips ASCII whitespace. QByteArray was already
+        # decoded from base64 by the KPP reader; preserve its original type.
+        node=nodes.get(key)
+        text=(value.strip(' \t\r\n\v\f') if node is not None and node.get('type')=='bytearray' else value.strip()) if value is not None else None
+        if text is not None and re.fullmatch(r'[+-]?[0-9]+',text) is None:
             params[key]='1' if key in ('Grid/gridWidth','Grid/gridHeight') else '0'
-        elif value is not None:
+        elif text is not None:
             # Qt5 QVariant::toInt parses signed 64-bit text first, then narrows
             # to signed 32 bits; outside signed 64-bit it returns zero. Strip
             # leading zeros before int() so long inputs remain bounded.
-            text=value.strip();digits=text.lstrip('+-').lstrip('0') or '0'
+            digits=text.lstrip('+-').lstrip('0') or '0'
             n=int(digits) if len(digits)<=19 else 9223372036854775808
             if text.startswith('-'):n=-n
             if n < -9223372036854775808 or n > 9223372036854775807:n=0
