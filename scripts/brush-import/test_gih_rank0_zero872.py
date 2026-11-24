@@ -2,6 +2,7 @@
 
 Krita reference (pinned source, libs/brush):
   kis_pipebrush_parasite.cpp  init()        -> rank[i] starts at 0 when rank0 is absent
+  kis_pipebrush_parasite.cpp  init()        -> selection[i] stays Constant when sel0 is absent
   kis_pipebrush_parasite.cpp  sanitize()    -> rank0==0 with incremental/angular becomes constant
   kis_pipebrush_parasite.cpp  setBrushesCount() -> rank0==0 keeps brushesCount[0]=ncells
   kis_imagepipe_brush.cpp     selectPost()  -> incremental does index%rank (divide by zero)
@@ -80,3 +81,29 @@ class Rank0Zero872(unittest.TestCase):
    record=c.brushes[0]
    self.assertEqual(record['descriptor']['tip']['animation']['mode'],'incremental')
    self.assertFalse(any(n['feature'].startswith('gihRankZero')for n in record['compatibility']))
+ def test_absent_sel0_is_the_krita_constant_default(self):
+  # KisPipeBrushParasite::init() leaves selection[0] at Constant, so a header
+  # without sel0 is a constant pipe: sanitize() has nothing to demote.
+  plain=gih(pipe(2,2,header(2,'')))
+  self.assertEqual(plain['mode'],'constant')
+  self.assertEqual(len(plain['frames']),2)
+  self.assertNotIn('rankZeroDemotion',plain)
+  self.assertNotIn('selectorRank',plain)
+  self.assertTrue(plain['defaultSelection'])
+  # A declared rank stays inert under the constant selection (index 0).
+  ranked=gih(pipe(4,4,header(4,'rank0:2')))
+  self.assertEqual(ranked['mode'],'constant')
+  self.assertEqual(len(ranked['frames']),4)
+  self.assertNotIn('rankZeroDemotion',ranked)
+  self.assertNotIn('selectorRank',ranked)
+ def test_absent_sel0_reports_the_default_instead_of_a_demotion(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,'dim:1 ncells:2'))
+   self.assertEqual(c.skipped,[])
+   record=c.brushes[0]
+   self.assertEqual(record['descriptor']['tip']['animation']['mode'],'constant')
+   notes={n['feature']:n for n in record['compatibility']}
+   self.assertIn('gihDefaultSelection',notes)
+   self.assertEqual(notes['gihDefaultSelection']['status'],'supported')
+   self.assertFalse(any(n['feature'].startswith('gihRankZero')for n in record['compatibility']))
+   self.assertFalse(any('gihRankZero' in w for w in record['warnings']))

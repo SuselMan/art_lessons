@@ -241,16 +241,21 @@ def gih(data, preserve_color=False):
         # ncells; sanitize() then demotes incremental/angular with a zero rank
         # to constant instead of dividing by zero.
         rank=int(params.get('rank0','0')) if dim==1 else None
-        sel0=params.get('sel0',params.get('selection','incremental'))
+        # init() also leaves every selection at Constant, so a header without
+        # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
+        declared_sel0=params.get('sel0',params.get('selection'))
+        sel0='constant' if declared_sel0 is None else declared_sel0
         demotion=None
-        if dim==1 and rank==0 and sel0 in('incremental','angular'):
+        if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection
             # to constant, because selectPost() would divide by zero. The
             # angular parasite still keeps needsMovement=true, so the demotion
             # is reported to the caller instead of being silently absorbed.
             demotion={'declaredMode':sel0,'declaredRank':rank}
             sel0='constant'
-        if dim==1 and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        # A constant selection ignores the rank (selectPost keeps index 0), so
+        # Krita accepts it with any rank and only random/incremental consume it.
+        if dim==1 and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
     except (IndexError,ValueError) as error:
         raise ValueError('Invalid or unsupported GIH parameters: '+str(error)) from error
@@ -284,7 +289,7 @@ def gih(data, preserve_color=False):
     if offset!=len(data):
         raise ValueError('GIH trailing bytes or frame count mismatch')
     decoded_count=len(frames)
-    if dimensions is None and rank not in(0,count):
+    if dimensions is None and mode in('random','incremental') and rank not in(0,count):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
         # actual EOF frame count modulo. Repeated references encode the same
         # selector distribution using the existing animation contract. A zero
@@ -293,7 +298,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and rank not in(0,count) else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1042,6 +1047,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['mode']=='velocity':d['version']=max(d['version'],92)
             if pipe['declaredCount']!=pipe['decodedCount']:
                 notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; retained actual frames as Krita does."))
+            if pipe.get('defaultSelection'):
+                # Krita's parasite init() keeps a missing selection at Constant,
+                # so the pipe paints its first frame and no demotion happened.
+                notes.append(compatibility('gihDefaultSelection','The header declares no sel0, so Krita keeps the selection at the Constant default of KisPipeBrushParasite::init(); Krita and Grafetto both paint the first frame of the pipe.','supported'))
             if 'selectorRank' in pipe:
                 notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo.",'supported'))
             if 'rankZeroDemotion' in pipe:
