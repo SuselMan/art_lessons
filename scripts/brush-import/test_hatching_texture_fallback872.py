@@ -40,3 +40,33 @@ class HatchingTextureFallback(unittest.TestCase):
      d=copy.deepcopy(catalog.brushes[0]['descriptor']);d.pop('id');self.assertEqual(d['texture']['strength'],.37);self.assertTrue(d['behavior']['modulations']['grainDepth'])
      if baseline is None:baseline=d
      else:self.assertEqual(d,baseline)
+
+ def test_texture_enabled_qt_boolean_and_source_identity(self):
+  image=Image.new('RGBA',(2,2),(20,90,180,70));png=io.BytesIO();image.save(png,format='PNG');payload=base64.b64encode(png.getvalue()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   for mode in (2,3):
+    baseline=None;ids=[]
+    for index,(value,kind) in enumerate((('true','string'),('yes','string'),('no','bytearray'))):
+     if kind=='bytearray':value=base64.b64encode(value.encode()).decode()
+     xml=('<param name="Texture/Pattern/Enabled" type="'+kind+'">'+value+'</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+          '<param name="Texture/Pattern/Pattern">'+payload+'</param><param name="Texture/Pattern/TexturingMode">'+str(mode)+'</param>')
+     raw=kpp(engine='hatchingbrush',resources=xml);path=Path(tmp)/f'{mode}-{index}.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/f'out-{mode}-{index}');convert_krita(path,c);self.assertEqual(c.skipped,[])
+     d=copy.deepcopy(c.brushes[0]['descriptor']);ids.append(d.pop('id'));self.assertEqual(d['texture']['application']['mode'],'subtract')
+     if baseline is None:baseline=d
+     else:self.assertEqual(d,baseline)
+    self.assertEqual(len(set(ids)),3)
+
+ def test_family_checked_with_texture(self):
+  image=Image.new('RGBA',(2,2),(20,90,180,70));png=io.BytesIO();image.save(png,format='PNG');payload=base64.b64encode(png.getvalue()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   for option,key in (('Angle','angle'),('Crosshatching','cross'),('Thickness','thickness')):
+    baseline=None
+    for index,value in enumerate(('true','no')):
+     xml=('<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+          '<param name="Texture/Pattern/Pattern">'+payload+'</param><param name="Texture/Pattern/TexturingMode">2</param>'
+          '<param name="Pressure'+option+'">'+value+'</param><param name="'+option+'UseCurve">true</param>'
+          '<param name="'+option+'Sensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>')
+     raw=kpp(engine='hatchingbrush',resources=xml);path=Path(tmp)/f'{option}-{index}.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/f'out-{option}-{index}');convert_krita(path,c);self.assertEqual(c.skipped,[])
+     d=c.brushes[0]['descriptor'];row=d['hatching']['dynamics'][key];self.assertTrue(row)
+     if baseline is None:baseline=row
+     else:self.assertEqual(row,baseline)

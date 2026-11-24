@@ -9,9 +9,10 @@ from brush_contract import finalize_identity,compatibility
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls
     # Qt5 converts QString and QByteArray yes/no to true. Limit this to
-    # Hatching's ordinary untimed, unmasked, untextured family controls.
+    # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
-    if (params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Texture/Pattern/Enabled'))):
+    family_qt_scope=(params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
+    if family_qt_scope:
         params=dict(params)
         for option in ('Angle','Crosshatching','Thickness'):
             for key in ('Pressure'+option,option+'UseCurve'):
@@ -33,8 +34,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     # operations Multiply/Subtract are implemented for this family. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
     # Erase inversion is refused explicitly.
-    texture_enabled=enabled(params.get('Texture/Pattern/Enabled'))
+    texture_enabled=enabled(params.get('Texture/Pattern/Enabled')) or params.get('Texture/Pattern/Enabled') in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
+    if texture_mode in (2,3) and not family_qt_scope and any(params.get(key) in ('yes','no') for option in ('Angle','Crosshatching','Thickness') for key in ('Pressure'+option,option+'UseCurve')):
+        raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only the native Multiply/Subtract alpha operations are supported')
     if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
@@ -47,7 +50,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         if node.get('name')=='PaintOpAction':node.text='1'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
-        if texture_enabled and node.get('name') in ('PressureTexture/Strength/','Texture/Strength/UseCurve') and params.get(node.get('name')) in ('yes','no'):
+        if texture_enabled and node.get('name') in ('Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve') and params.get(node.get('name')) in ('yes','no'):
             node.attrib.pop('type',None);node.text='true'
         # Family-specific dynamics are decoded below, outside the temporary Pixel adapter.
         if node.get('name') in ('PressureAngle','PressureCrosshatching','PressureSeparation','PressureThickness'):
