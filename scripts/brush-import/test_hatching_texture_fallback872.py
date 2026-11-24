@@ -70,3 +70,20 @@ class HatchingTextureFallback(unittest.TestCase):
      d=c.brushes[0]['descriptor'];row=d['hatching']['dynamics'][key];self.assertTrue(row)
      if baseline is None:baseline=row
      else:self.assertEqual(row,baseline)
+
+ def test_hatching_preferences_qt_boolean_on_fallback(self):
+  image=Image.new('RGBA',(2,2),(20,90,180,70));png=io.BytesIO();image.save(png,format='PNG');payload=base64.b64encode(png.getvalue()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   for flag in ('antialias','opaquebackground','subpixelprecision','perpendicular','nocrosshatching'):
+    baseline=None
+    for index,(value,kind) in enumerate((('true','string'),('no','string'),('yes','bytearray'))):
+     if kind=='bytearray':value=base64.b64encode(value.encode()).decode()
+     extra='<param name="Hatching/bool_nocrosshatching">false</param>' if flag=='perpendicular' else ''
+     if flag=='nocrosshatching':extra='<param name="Hatching/bool_perpendicular">true</param>'
+     xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Pattern/Pattern">'+payload+'</param>'
+          '<param name="Texture/Pattern/TexturingMode">2</param>'+extra+'<param name="Hatching/bool_'+flag+'" type="'+kind+'">'+value+'</param>')
+     raw=kpp(engine='hatchingbrush',resources=xml);path=Path(tmp)/f'{flag}-{index}.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/f'out-{flag}-{index}');convert_krita(path,c);self.assertEqual(c.skipped,[])
+     h=c.brushes[0]['descriptor']['hatching']
+     if baseline is None:
+      baseline=h;self.assertTrue(h.get({'antialias':'antialias','opaquebackground':'opaqueBackground','subpixelprecision':'subpixel'}.get(flag,'style')))
+     else:self.assertEqual(h,baseline)

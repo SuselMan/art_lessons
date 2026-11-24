@@ -36,6 +36,11 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Erase inversion is refused explicitly.
     texture_enabled=enabled(params.get('Texture/Pattern/Enabled')) or params.get('Texture/Pattern/Enabled') in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
+    if texture_mode in (2,3):
+        params=dict(params)
+        for key in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
+            keyname='Hatching/bool_'+key
+            if params.get(keyname) in ('yes','no'):params[keyname]='true'
     if texture_mode in (2,3) and not family_qt_scope and any(params.get(key) in ('yes','no') for option in ('Angle','Crosshatching','Thickness') for key in ('Pressure'+option,option+'UseCurve')):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3):
