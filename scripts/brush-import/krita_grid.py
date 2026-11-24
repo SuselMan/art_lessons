@@ -24,6 +24,13 @@ def grid_preset(data,root,params,name,catalog,external):
         if value is not None and not isinstance(value,str):raise ValueError('Unsupported Grid integer type: '+key)
         if value is not None and re.fullmatch(r'[+-]?[0-9]+',value.strip()) is None:
             params[key]='1' if key in ('Grid/gridWidth','Grid/gridHeight') else '0'
+        elif value is not None and key in ('Grid/gridWidth','Grid/gridHeight','Grid/diameter'):
+            # Limit this normalization to unambiguous signed 32-bit input;
+            # huge/out-of-range integer strings keep the existing bounds guard.
+            try: n=int(value.strip())
+            except ValueError: continue
+            if -2147483648<=n<=0:
+                if key in ('Grid/gridWidth','Grid/gridHeight') or n<0:params[key]='1'
     def number(key,default,lo,hi):
         v=numeric(params.get('Grid/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Grid setting outside bounded range: '+key)
