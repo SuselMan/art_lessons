@@ -1,9 +1,12 @@
 # Hatching texture: Krita semantics and the Grafetto loss
 
 Issue: #872, item «Подтверждённая потеря текстуры Hatching» → *Texture в Hatching*.
-Status: **implemented** (branch `agents/872-hatching-texture`). The texture
-survives the import, the shared scope admits it for the Hatching family, and the
-engine applies it as a clip on the hatch coverage in world coordinates.
+Status: **implemented, compatibility `approximate`** (branch
+`agents/872-hatching-texture`). The texture survives the import, the shared scope
+admits it for the Hatching family, and the engine applies it as a clip on the
+hatch coverage. The `hatchingTexture` note reports `approximate`, not
+`supported`: no native Krita dab and no GPU-side comparison was run, so a
+native-equivalence claim would be unjustified.
 Pinned Krita: `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`.
 
 ## What Krita actually does
@@ -51,6 +54,8 @@ Pinned Krita: `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`.
 
 ## Where the loss was
 
+Historical: this section describes the pre-change state, so its line numbers
+refer to `krita_hatching.py` and `brushHatching.ts` *before* this branch.
 Three independent places, all confirmed by reading the code:
 
 1. **Importer drops the field.** The generic texture block in
@@ -83,8 +88,8 @@ Three independent places, all confirmed by reading the code:
 
 ### Reproduction
 
-`scripts/brush-import/test_krita_hatching_texture.py` (added with this change)
-builds a synthetic Hatching KPP with an embedded 8×8 PNG texture and imports it:
+`scripts/brush-import/test_krita_hatching_texture.py` builds a synthetic Hatching
+KPP with an embedded 8×8 PNG texture and imports it. Before the fix it printed:
 
 ```
 descriptor keys : ['behavior', ..., 'hatching', 'id', 'model', ...]
@@ -94,9 +99,14 @@ compatibility   :
     texture | approximate | Native alpha-operation parameters and grid retained; ...
 ```
 
-The note says the texture is retained; the descriptor has none. The two
-`expectedFailure` tests in that file pin the desired contract; the third test is
-the control (a Hatching KPP without a texture must stay untouched).
+The note said the texture was retained; the descriptor had none. The file used
+to carry two `expectedFailure` tests for that mismatch and one control (a
+Hatching KPP without a texture must stay untouched).
+
+After the fix the same file pins the *fixed* contract with plain assertions —
+the texture survives, the unsupported modes are refused explicitly, and the
+`hatchingTexture` note reports `approximate` and names what was not compared.
+The control test is still there.
 
 ## Mapping to Grafetto, and the trap
 
@@ -113,7 +123,9 @@ shape *= hatch * textureValue        // textureValue ∈ [0,1], canvas/world spa
 **The trap:** implementing the texture as a *pigment* modulation (darkening the
 lines) instead of a *clip* would look plausible and would not match Krita.
 The texture must scale the coverage of the hatch lines, and it must be sampled
-in the same world space as `hatchingPlane`, not in stamp space.
+in the same tile space as `hatchingPlane` — the hatch plane is built from the
+tile world origin and evaluated at the fragment's device pixel, so the texture
+has to follow it, not the stamp space.
 
 The second trap is version numbering: the generic importer bumps the descriptor
 version for non-multiply texture modes (`d['version']=max(d['version'],75)`),
@@ -134,7 +146,10 @@ which would collide with the Hatching family's own version ladder
      because the paired erase texture needs the generic revision 77 marker.
    - Hatching mask noise (revision 204) and a texture cannot be combined: the
      204 scope forbids a root texture, so the importer refuses the pair.
-   - A `hatchingTexture` compatibility note states the clip semantics.
+   - A `hatchingTexture` compatibility note states the clip semantics and
+     reports `approximate`: it names what was *not* compared (native phase and
+     offset rules, runtime filtering, byte quantization) instead of claiming
+     native equivalence.
 2. **Descriptor scope** (`packages/shared/src/brushHatching.ts`) — the family
    admits a root texture with the same exclusions the other families use: the
    material models and the erase pair stay closed, and only the
@@ -142,12 +157,13 @@ which would collide with the Hatching family's own version ladder
 3. **Engine** — no new shader branch was needed: the Hatching stamp program is
    built from the same `BRUSH_STAMP_FRAG` template as every other stamp, and
    its texture block runs *before* the hatch multiplication, so the coverage
-   ends up as `tip × texture × hatch` — exactly Krita's
+   ends up as `tip × texture × hatch` — the same functional shape as Krita's
    `hatch_line_coverage × textured_dab_alpha`. The pigment is untouched.
-   The texture is sampled through `u_textureApplication`/`u_textureMapping`,
-   whose phase is the world origin reduced modulo the tile period, so the
-   pattern stays anchored to the canvas and neither follows the brush nor
-   scales with the brush size.
+   The texture is sampled through `u_textureApplication`/`u_textureMapping`:
+   the grid is looked up at the fragment's device pixel, with the phase being
+   the tile world origin reduced modulo the tile period, so the pattern neither
+   follows the brush nor scales with the brush size. This is a functional
+   correspondence read from the code, not a measured match to native output.
 4. **Tests** — `scripts/brush-import/test_krita_hatching_texture.py` (import
    keeps the texture, refuses the unsupported modes, keeps the note honest),
    `packages/shared/src/brushes.hatchingTexture.test.ts` (scope) and
@@ -156,12 +172,26 @@ which would collide with the Hatching family's own version ladder
 
 ## Verification gaps
 
+These are the reasons the `hatchingTexture` note reports `approximate` and not
+`supported`.
+
 - The Python tests run green on this branch (Pillow in a local venv):
-  `python -m unittest test_krita_hatching test_krita_hatching_mirror
-  test_krita_hatching_texture` — 19 tests, all passing. The TS side ran with the
-  repository-root `vitest` against this worktree.
-- No native Krita dab was compared; the semantics above come from reading the
-  pinned source, not from a stroke-level diff.
+
+  ```
+  ~/.local/share/grafetto/brush-import-python/bin/python -m unittest \
+      test_krita_hatching test_krita_hatching_mirror test_krita_hatching_texture
+  ```
+
+  21 tests, all passing. The TS side ran with the repository-root `vitest`
+  against this worktree.
+- **No native Krita dab was compared.** The semantics above come from reading
+  the pinned source, not from a stroke-level diff.
+- **No GPU-side comparison was run.** The engine side is verified by unit tests
+  over the shader source and the texture-mapping helper, not by comparing
+  rendered output against native Krita.
+- Consequently the native phase and offset rules, the runtime texture filtering
+  and the byte quantization are explicitly **not claimed**; only the functional
+  clip semantics are.
 - Wash (`PaintOpAction=2`) and replay of a textured Hatching stroke are untested —
   both are open items in #872 independently of the texture loss.
 - Hatching mask noise (revision 204) combined with a texture stays refused; it

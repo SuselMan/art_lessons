@@ -80,7 +80,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
     result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Procedural infinite lines clipped by the common tip replace native clipped DDA strokes. Pixel rounding/joins and non-subpixel endpoint rounding differ; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
     if 'texture' in d:
-        result['compatibility'].append(compatibility('hatchingTexture','Native pattern grid, phase and strength retained. The texture multiplies the hatch coverage as a clip (the pigment is untouched) and stays anchored to the canvas in world coordinates, so it neither follows the brush nor scales with the brush size.','supported'))
+        # 'approximate', not 'supported': the clip semantics are implemented, but no
+        # native Krita dab and no GPU-side comparison was run, so the native phase,
+        # offset and filtering rules are not claimed.
+        result['compatibility'].append(compatibility('hatchingTexture','The texture clips the hatching. Its appearance may differ from Krita in pattern placement and filtering.'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']

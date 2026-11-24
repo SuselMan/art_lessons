@@ -11,7 +11,9 @@ Grafetto used to drop the texture for Hatching: the generic importer built
 `texture` (and a note claiming the alpha-operation parameters and grid were
 retained), and krita_hatching.py then deleted the field. These tests pin the
 fixed contract: the texture survives, the note never claims a dropped texture,
-and the modes the engine does not implement are refused explicitly.
+the modes the engine does not implement are refused explicitly, and the
+compatibility status stays `approximate` — no native Krita dab and no GPU-side
+comparison was run, so a native-equivalence claim would be unjustified.
 """
 import base64
 import io
@@ -76,8 +78,26 @@ class HatchingTextureTests(unittest.TestCase):
         result = import_hatching(embedded_texture_params())
         notes = [note for note in result['compatibility'] if note['feature'] == 'hatchingTexture']
         self.assertEqual(len(notes), 1)
-        self.assertEqual(notes[0]['status'], 'supported')
         self.assertIn('clip', notes[0]['detail'])
+
+    def test_hatching_texture_compatibility_is_approximate_not_supported(self):
+        """No native Krita dab and no GPU-side comparison was run, so the note
+        must not claim 'supported' (reviewed: the status was unjustified)."""
+        result = import_hatching(embedded_texture_params())
+        notes = [note for note in result['compatibility'] if note['feature'] == 'hatchingTexture']
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]['status'], 'approximate')
+        self.assertNotEqual(notes[0]['status'], 'supported')
+
+    def test_hatching_texture_note_states_its_unverified_boundary(self):
+        """The detail must name what was not compared, so the report cannot be
+        read as a native-equivalence claim."""
+        result = import_hatching(embedded_texture_params())
+        notes = [note for note in result['compatibility'] if note['feature'] == 'hatchingTexture']
+        detail = notes[0]['detail'].lower()
+        self.assertIn('may differ from krita', detail)
+        self.assertIn('filtering', detail)
+        self.assertNotIn('phase and strength retained', detail)
 
     def test_subtract_texture_mode_is_kept(self):
         result = import_hatching(embedded_texture_params(mode=1))
