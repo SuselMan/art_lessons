@@ -87,3 +87,19 @@ class HatchingTextureFallback(unittest.TestCase):
      if baseline is None:
       baseline=h;self.assertTrue(h.get({'antialias':'antialias','opaquebackground':'opaqueBackground','subpixelprecision':'subpixel'}.get(flag,'style')))
      else:self.assertEqual(h,baseline)
+
+ def test_texture_options_qt_booleans_on_fallback(self):
+  image=Image.new('RGBA',(2,2));image.putdata([(10,20,30,0),(220,30,50,80),(40,200,70,170),(90,100,240,255)]);png=io.BytesIO();image.save(png,format='PNG');payload=base64.b64encode(png.getvalue()).decode()
+  with tempfile.TemporaryDirectory() as tmp:
+   for flag in ('Invert','UseSoftTexturing','isRandomOffsetX'):
+    baseline=None
+    for index,(value,kind) in enumerate((('true','string'),('no','string'),('yes','bytearray'))):
+     if kind=='bytearray':value=base64.b64encode(value.encode()).decode()
+     xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Pattern/Pattern">'+payload+'</param>'
+          '<param name="Texture/Pattern/TexturingMode">2</param><param name="Texture/Pattern/'+flag+'" type="'+kind+'">'+value+'</param>')
+     raw=kpp(engine='hatchingbrush',resources=xml);path=Path(tmp)/f'{flag}-{index}.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/f'out-{flag}-{index}');convert_krita(path,c);self.assertEqual(c.skipped,[])
+     d=copy.deepcopy(c.brushes[0]['descriptor']);d.pop('id');pattern=(c.output/c.assets[d['texture']['id']]['file']).read_bytes()
+     if baseline is None:baseline=(d,pattern)
+     else:self.assertEqual((d,pattern),baseline)
+   xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">3</param><param name="Texture/Pattern/AutoInvertOnErase">no</param>')
+   path=Path(tmp)/'refused.kpp';path.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'refused');convert_krita(path,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)

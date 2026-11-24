@@ -36,8 +36,13 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Erase inversion is refused explicitly.
     texture_enabled=enabled(params.get('Texture/Pattern/Enabled')) or params.get('Texture/Pattern/Enabled') in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
+    texture_qt_keys=('Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase')
+    texture_qt_normalized=set()
     if texture_mode in (2,3):
         params=dict(params)
+        for key in texture_qt_keys:
+            if params.get(key) in ('yes','no'):
+                params[key]='true';texture_qt_normalized.add(key)
         for key in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
             keyname='Hatching/bool_'+key
             if params.get(keyname) in ('yes','no'):params[keyname]='true'
@@ -55,6 +60,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         if node.get('name')=='PaintOpAction':node.text='1'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
+        if node.get('name') in texture_qt_normalized:
+            node.attrib.pop('type',None);node.text='true'
         if texture_enabled and node.get('name') in ('Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve') and params.get(node.get('name')) in ('yes','no'):
             node.attrib.pop('type',None);node.text='true'
         # Family-specific dynamics are decoded below, outside the temporary Pixel adapter.
