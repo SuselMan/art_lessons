@@ -302,6 +302,10 @@ def gih(data, preserve_color=False):
             sel0='constant'
         if dim==1 and 'dim' in params and 'ncells' not in params and (active_angular or sel0!='constant' and not zero_stride and not(sel0=='incremental' and rank==0)):
             raise ValueError('Unsupported GIH selection without ncells: native zero stride may retain RNG or movement effects')
+        if dim==1 and active_angular and sel0!='angular':
+            # Krita never clears needsMovement when a later selector overwrites
+            # Angular. A non-angular descriptor would lose canPaintFor's gate.
+            raise ValueError('Unsupported GIH overwritten angular movement gate')
         demotion=None
         if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection

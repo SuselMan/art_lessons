@@ -229,6 +229,21 @@ class Rank0Zero872(unittest.TestCase):
    c=imported(tmp,(2,'dim:1 rank0:2 sel0:random'))
    self.assertEqual(c.brushes,[])
    self.assertIn('without ncells',c.skipped[0]['reasons'][0])
+ def test_overwritten_angular_keeps_native_movement_gate(self):
+  # Parsing an active Angular sets needsMovement=true permanently, even if a
+  # later key changes selection. A non-angular descriptor cannot represent it.
+  for final in ('constant','pressure','incremental','random','unknown'):
+   with self.subTest(final=final):
+    head='dim:1 ncells:2 rank0:2 sel:angular sel0:'+final
+    with self.assertRaisesRegex(ValueError,'overwritten angular movement gate'):
+     gih(pipe(2,2,head))
+    with tempfile.TemporaryDirectory() as tmp:
+     c=imported(tmp,(2,head));self.assertEqual(c.brushes,[])
+     self.assertIn('overwritten angular movement gate',c.skipped[0]['reasons'][0])
+  # Angular seen before dim or on another axis was never active in Krita.
+  self.assertEqual(gih(pipe(2,2,'sel:angular dim:1 ncells:2 rank0:2 sel0:pressure'))['mode'],'pressure')
+  self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel1:angular sel0:pressure'))['mode'],'pressure')
+  self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel:pressure sel0:angular'))['mode'],'angular')
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.
