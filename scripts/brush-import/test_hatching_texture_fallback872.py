@@ -110,3 +110,9 @@ class HatchingTextureFallback(unittest.TestCase):
     enabled='' if key=='Texture/Pattern/Enabled' else '<param name="Texture/Pattern/Enabled">true</param>'
     xml=enabled+'<param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
     p=Path(tmp)/f'{index}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{index}');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('unsupported boolean',str(c.skipped))
+
+ def test_unhandled_sensor_yes_no_is_refused(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   for index,(key,value) in enumerate((('PressureSize','no'),('PressureOpacity','yes'))):
+    xml='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
+    p=Path(tmp)/f'{index}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{index}');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertIn('unsupported sensor boolean',str(c.skipped))

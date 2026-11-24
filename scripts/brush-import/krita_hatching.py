@@ -27,6 +27,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         for key,value in params.items():
             if (key in boolean_keys or key.startswith('Pressure') or key.endswith('UseCurve') or key.startswith('Hatching/bool_')) and value not in ('','true','false','0','1','yes','no'):
                 raise ValueError('Hatching texture fallback has unsupported boolean: '+key)
+            if (key.startswith('Pressure') or key.endswith('UseCurve')) and value in ('yes','no') and key not in ('PressureTexture/Strength/','Texture/Strength/UseCurve'):
+                raise ValueError('Hatching texture fallback has unsupported sensor boolean: '+key)
     checked=params.get('PressureSeparation')
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')
