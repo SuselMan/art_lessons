@@ -15,10 +15,15 @@ def dyna_preset(data,root,params,name,catalog,external):
     # spelling as enabled when they conflict so the second circle is never lost.
     two_circles=any(enabled(params.get(key)) for key in ('Dyna/useTwoCirles','Dyna/useTwoCircles'))
     if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
-    if number('Dyna/action',0)!=0 or enabled(params.get('Dyna/enableLine')) or two_circles:raise ValueError('DynaDraw supports single-circle action only')
+    if number('Dyna/action',0)!=0 or enabled(params.get('Dyna/enableLine')):raise ValueError('DynaDraw supports the circle action only')
     mass=number('Dyna/mass',0);drag=number('Dyna/drag',0);diameter=number('Dyna/diameter',3)
     if not all(math.isfinite(v) for v in (mass,drag,diameter)) or not 0<=mass<=1 or not 0<=drag<=1 or int(diameter)!=diameter or not 3<=diameter<=32:raise ValueError('DynaDraw values outside bounded range')
-    d=descriptor(data,'');d.update(version=210,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna={'version':1,'mass':mass,'drag':drag,'diameter':int(diameter)},behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
+    # Krita 3 (plugins/paintops/dynadraw/dyna_brush.cpp, drawSegment) draws the
+    # circle at the previous filtered position and, with the native second
+    # circle flag, a second circle of the same radius at the current position.
+    dyna={'version':2 if two_circles else 1,'mass':mass,'drag':drag,'diameter':int(diameter)}
+    if two_circles:dyna['twoCircles']=True
+    d=descriptor(data,'');d.update(version=210,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
     note=compatibility('dynaDraw','Legacy damped cursor and velocity-sized polygon circles are retained; host input subdivision and edge antialiasing may differ from Krita 3.')
     im=Image.open(io.BytesIO(data));im.load()
     return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':int(diameter),'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}

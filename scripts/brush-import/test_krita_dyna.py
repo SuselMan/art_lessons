@@ -10,12 +10,14 @@ class DynaImport(unittest.TestCase):
   cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',True),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',True)]
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
-   for i,(fields,rejected) in enumerate(cases):
+   for i,(fields,two) in enumerate(cases):
     with self.subTest(fields=fields):
      path=root/f'{i}.kpp';p=PngImagePlugin.PngInfo();p.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/action">0</param><param name="Dyna/diameter">3</param>'+fields+'</Preset>');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=p)
      c=Catalog(root/f'out{i}');convert_krita(path,c)
-     self.assertEqual(bool(c.skipped),rejected);self.assertEqual(bool(c.brushes),not rejected)
-     if rejected:self.assertIn('single-circle',c.skipped[0]['reasons'][0])
+     self.assertFalse(c.skipped);self.assertTrue(c.brushes)
+     dyna=c.brushes[0]['descriptor']['dyna']
+     self.assertEqual(dyna['version'],2 if two else 1)
+     self.assertEqual(dyna.get('twoCircles',False),two)
 
  def test_circle_roundtrip_and_rejected_action(self):
   with tempfile.TemporaryDirectory()as tmp:

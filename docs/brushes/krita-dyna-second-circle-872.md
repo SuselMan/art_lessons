@@ -1,115 +1,124 @@
 # Шаг #872: второй круг кисти Dyna (исторический движок Krita 3.x)
 
-Ветка `agents/872-dyna-resume`, HEAD `9bf5b8607`. Шаг посвящён только параметру
+Ветка `agents/872-dyna-resume`. Шаг посвящён только параметру
 `Dyna/useTwoCircles` (в нативных пресетах Krita 3.x ключ записан с опечаткой как
 `Dyna/useTwoCirles`). Другие механизмы не менялись.
 
-## Что уже было сделано ранее
+## Источник (прочитан)
 
-Коммит `b4a95a8e9` («#872: не терять второй круг кисти Dyna») добавил только
-распознавание обоих написаний ключа и явный отказ пресета:
+Срез `KDE/krita`, тег `v3.1.0`, прочитан через `gh api`:
 
-- `scripts/brush-import/krita_dyna.py:16` — `two_circles=any(enabled(params.get(key))
-  for key in ('Dyna/useTwoCirles','Dyna/useTwoCircles'))`; при конфликте двух
-  написаний считается включённым тот, который включён, чтобы второй круг не
-  потерялся молча.
-- `scripts/brush-import/krita_dyna.py:18` — при `two_circles` пресет
-  пропускается с причиной `DynaDraw supports single-circle action only`.
-- `scripts/brush-import/test_krita_dyna.py` — покрытие обоих написаний и
-  конфликта.
+- `plugins/paintops/dynadraw/dyna_brush.cpp` — `DynaBrush::drawSegment`,
+  единственное место, где читается `m_properties->useTwoCircles`;
+- `plugins/paintops/dynadraw/dyna_brush.h` — `KisDynaProperties`;
+- `plugins/paintops/dynadraw/kis_dynaop_option.h` — константы ключей и
+  `DynaOption::readOptionSettingImpl`;
+- `plugins/paintops/dynadraw/kis_dynaop_option.cpp` — UI и запись настроек;
+- `plugins/paintops/dynadraw/filter.h`, `filter.cpp` — `DynaFilter`
+  (единственный фильтр-тело).
 
-Проверено на текущем HEAD (Python из `~/.local/share/grafetto/brush-import-python`):
+Ключ в исходнике: `const QString DYNA_USE_TWO_CIRCLES = "Dyna/useTwoCirles";`
+(`kis_dynaop_option.h`) — отсюда опечатка в нативных пресетах.
+
+## Семантика второго круга по исходнику
+
+`dyna_brush.cpp`, `DynaBrush::drawSegment`, ветка `action == 0`:
+
+```cpp
+qreal screenX = m_cursorFilter.velocityX() * m_canvasWidth;
+qreal screenY = m_cursorFilter.velocityY() * m_canvasHeight;
+qreal speed = sqrt(screenX * screenX + screenY * screenY);
+speed = qBound(qreal(0.0), speed, qreal(m_properties->diameter));
+
+drawCircle(painter, prev.x(), prev.y(), m_properties->diameter * 0.5 + speed, m_properties->diameter + speed);
+if (m_properties->useTwoCircles) {
+    drawCircle(painter, now.x(), now.y(), m_properties->diameter * 0.5 + speed, m_properties->diameter + speed);
+}
+```
+
+Отсюда однозначно следует:
+
+1. **Второго тела нет.** `DynaFilter` в `filter.h` один на весь мазок; флаг не
+   добавляет ни второй фильтр, ни вторую скорость, ни вторую массу. Прежние
+   вопросы шага («сколько независимых тел», «делится ли диаметр») сняты:
+   тело ровно одно, диаметр общий.
+2. **Что делает флаг.** Без флага на каждом шаге рисуется круг в `prev`
+   (предыдущая отфильтрованная позиция). С флагом рисуется **ещё один** круг —
+   в `now` (текущая отфильтрованная позиция). То есть второй круг это «смаз»
+   на шаг вперёд, а не второе независимое тело.
+3. **Геометрия у обоих кругов одинаковая:** тот же радиус
+   `diameter * 0.5 + speed` и то же число сторон `diameter + speed`. Второй
+   круг — тот же многоугольник, сдвинутый в `now`.
+4. **`speed`** — модуль скорости фильтра в экранных пикселях, ограниченный
+   сверху `diameter` (`qBound`).
+5. **Флаг действует только в `action == 0`.** Для `action` 1 (quad), 2 (wire),
+   3 (lines) флаг не читается вовсе. Импортёр и раньше отказывал для этих
+   действий; отказ остаётся, но с другой формулировкой причины.
+
+Итог: семантика второго круга полностью определена исходником, догадками
+заменять нечего.
+
+## Что сделано в этом шаге
+
+### Контракт (`packages/shared/src/brushDyna.ts`)
+
+`BrushDyna` стал объединением:
+
+- `BrushDynaSingle` — `version:1`, поля `mass`, `drag`, `diameter`
+  (прежний одиночный круг; вывод каталога не меняется);
+- `BrushDynaPair` — `version:2`, те же поля плюс `twoCircles:boolean`.
+
+`hasDyna210Scope` принимает ровно две формы `dyna`: версию 1 без лишних
+ключей и версию 2 с булевым `twoCircles`. Всё остальное по-прежнему
+отвергается: `circles`, `secondCircle`, `useTwoCircles`, неизвестные версии,
+`twoCircles` в версии 1.
+
+### Рантайм (`apps/web/src/engine/src/presets/brushDyna.ts`)
+
+`dynaStamps` при `dyna.version === 2 && dyna.twoCircles` возвращает два
+отпечатка на шаг: первый круг в `prev` (как и раньше), второй — той же
+геометрии в `now`. Состояние фильтра не меняется: по-прежнему одно тело с
+`{x,y,vx,vy}`.
+
+### Импортёр (`scripts/brush-import/krita_dyna.py`)
+
+- `Dyna/useTwoCirles` и `Dyna/useTwoCircles` по-прежнему читаются оба, при
+  конфликте считается включённым включённый (второй круг не теряется молча);
+- пресет с включённым флагом **больше не отбрасывается**: он получает
+  `dyna={version:2,mass,drag,diameter,twoCircles:true}`;
+- пресет без флага остаётся `dyna={version:1,mass,drag,diameter}`;
+- отказ для не-`action 0` и `Dyna/enableLine` сохранён, формулировка причины
+  теперь `DynaDraw supports the circle action only`.
+
+### Область профиля (`scripts/brush-import/dyna_scope.py`)
+
+`dyna210_scope` допускает версию 1 (ровно четыре ключа) и версию 2 (ровно
+пять ключей, `twoCircles` — `bool`). Портативный bundle и рантайм-проверки
+(`convert.py:670`, `BrushPreparation.ts:118`, `BrushBehaviorPainter.ts:717`)
+используют ту же функцию/guard, поэтому новый дескриптор проходит везде, а
+недоказанные формы — нигде.
+
+## Проверки
 
 ```
 cd scripts/brush-import
 ~/.local/share/grafetto/brush-import-python/bin/python -m unittest test_krita_dyna test_dyna_profile_scope -v
-Ran 8 tests ... OK
+Ran 11 tests ... OK
+
+npx vitest run packages/shared/src/brushDyna.test.ts apps/web/src/engine/src/presets/brushDyna.test.ts
+Test Files  2 passed (2) / Tests  5 passed (5)
 ```
 
-## Текущее состояние профиля Dyna
+Тесты фиксируют: одиночный круг (версия 1) и второй круг (версия 2) в области
+профиля; недоказанные формы второго круга и неизвестные версии — вне области;
+нативные пресеты с обоими написаниями ключа доходят до каталога; второй круг в
+рантайме совпадает по геометрии с первым и стоит в текущей отфильтрованной
+позиции.
 
-Импорт (один круг): `scripts/brush-import/krita_dyna.py` — пресет `dynabrush`
-с `PaintOpAction=1` и `Dyna/action=0` становится дескриптором версии 210:
-`dyna={version:1,mass,drag,diameter}`, круглый наконечник, `buildUp`,
-`directOver`.
+## Что осталось непроверенным
 
-Среда выполнения: `apps/web/src/engine/src/presets/brushDyna.ts` — единственный
-круг с состоянием `{x,y,vx,vy}`; масса `5+155*mass`, торможение `1-drag*drag`,
-радиус растёт от скорости до `diameter`. Это собственная аппроксимация
-Grafetto: в документации репозитория (`scripts/brush-import/RESEARCH.md`,
-`docs/brushes/krita-source-audit-2026-11.md`) нет построчной привязки этой
-формулы к исходникам Krita, и семантика второго круга там не описана.
-
-Границы профиля (fail-closed):
-
-- `scripts/brush-import/dyna_scope.py:3` — `dyna210_scope` допускает ровно
-  `{version,mass,drag,diameter}` в `dyna`; любое лишнее поле отвергается.
-- `scripts/brush-import/convert.py:671` — портативный bundle отвергает
-  дескриптор вне области (`Invalid DynaDraw210 scope`).
-- `apps/web/src/engine/src/dabs/BrushPreparation.ts:118` и
-  `apps/web/src/engine/src/dabs/BrushBehaviorPainter.ts:717` — та же проверка в
-  рантайме.
-
-## Почему второй круг в этом шаге не реализован
-
-Нативные исходники недоступны:
-
-1. Локальный срез Krita — `~/.local/share/grafetto/brush-import-sources/krita-5.3.4.1`
-   содержит только ресурсы (`krita/data/paintoppresets`, `krita/data/bundles`,
-   38 МБ), исходников C++ там нет. Поиск `dynabrush|useTwoCirles|Dyna/` по этим
-   ресурсам не даёт совпадений: штатного пресета Dyna в данных Krita 5.3.4.1
-   нет, а сам Dyna/Bop удалён из современной Krita, что зафиксировано и в
-   `docs/brush-reference/krita-support-roadmap.md:338`. То есть локально нет ни
-   нативного пресета со вторым кругом, ни его реализации.
-2. Исторический движок жил в Krita 3.x; аудит репозитория ссылается на срез
-   `https://github.com/KDE/krita/tree/v3.1.0`
-   (`docs/brushes/krita-source-audit-2026-11.md:9`). Чтение этого среза в этой
-   сессии невозможно: сетевой запрос требует подтверждения пользователя, которое
-   сейчас недоступно, — обходной путь через `curl` сознательно не выбран.
-
-Семантика второго круга из имеющихся материалов не выводится. Из параметров
-(`Dyna/mass`, `Dyna/drag`, `Dyna/diameter`, `Dyna/action`, `Dyna/enableLine`,
-`Dyna/useTwoCirles`) неизвестно:
-
-- сколько независимых тел моделируется (две пружины с общей или разными
-  скоростями; курсор как второе тело);
-- рисует ли второй круг самостоятельно или только смещает/размазывает первый;
-- делится ли диаметр между кругами или каждый получает полный;
-- какой порядок наложения и какой режим композиции даёт второй круг;
-- как «включён» круг влияет на `Dyna/action` (краска/размаз/заливка).
-
-Любой из этих вариантов был бы предположением, а не воспроизведением поведения
-Krita. Поэтому реализация второго круга в этом шаге остановлена: вместо неё
-закреплена граница «не пропускать недоказанное».
-
-## Что сделано в этом шаге
-
-Добавлен профильный тест `scripts/brush-import/test_dyna_profile_scope.py`
-(5 тестов), который фиксирует:
-
-- единственная допустимая форма профиля — одиночный круг
-  (`dyna210_scope` принимает эталонный дескриптор);
-- любое заявление о втором круге (`twoCircles`, `circles`, `secondCircle`,
-  `useTwoCircles` в `dyna`) отвергается областью профиля;
-- неизвестная версия `dyna.version` отвергается (будущая схема не пройдёт молча);
-- портативный bundle отвергает дескриптор с недоказанным вторым кругом;
-- нативные пресеты с обоими написаниями ключа остаются вне каталога с
-  причиной `single-circle`.
-
-Это «закрытый» контракт: чтобы второй круг появился, придётся одновременно и
-осознанно изменить импортёр, область профиля и рантайм — молчаливого пути нет.
-
-## Что нужно для следующего шага
-
-Когда чтение среза Krita 3.1.0 будет разрешено, порядок такой:
-
-1. Найти в срезе `v3.1.0` исходники Dyna/Bop (поиск по строке `useTwoCirles`
-   в `plugins/paintops` и `libs/image/brushengine`) и зафиксировать commit и
-   строки.
-2. Ответить на вопросы выше по исходнику, а не по памяти.
-3. Только после этого менять схему дескриптора (`dyna` → версия 2 с полем
-   второго круга), `dyna210_scope`, `brushDyna.ts` и отображение параметров в
-   `krita_dyna.py`, расширяя тесты этого файла.
-
-Непроверенное остаётся непроверенным: совпадение мазков с Krita по-прежнему
-не измерялось.
+Совпадение мазков с Krita по-прежнему не измерялось: сравнения с эталонным
+выводом Krita 3.x на этом шаге не было. Отдельно известное расхождение
+аппроксимации (не входило в задачу шага и не менялось): скорость для радиуса
+в Grafetto берётся уже после демпфирования, тогда как исходник считает
+`speed` по скорости до демпфирования (`filter.cpp`, `applyFilter`).

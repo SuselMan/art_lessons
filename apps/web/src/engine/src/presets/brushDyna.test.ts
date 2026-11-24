@@ -15,3 +15,18 @@ it('rejects an invalid DynaDraw descriptor before resource preparation',()=>{
  const b=grid137();b.version=210;b.model='stamp';b.category='paint';delete b.grid;delete b.mixer;b.dyna={...options};b.tip={kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0};b.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
  expect(()=>brushPreparationPlan(b)).not.toThrow();b.dyna.diameter=1000;expect(()=>brushPreparationPlan(b)).toThrow('DynaDraw210 scope')
 })
+it('draws the native second circle at the current filtered position',()=>{
+ const two:BrushDyna={version:2,mass:0,drag:.65,diameter:3,twoCircles:true}
+ const inputs=[dab(0),dab(10),dab(20)]
+ const a=state();const stamps=inputs.flatMap(d=>dynaStamps(two,d,a,[.8,.1,.2]))
+ const b=state();const single=inputs.flatMap(d=>dynaStamps(options,d,b,[.8,.1,.2]))
+ expect(stamps.length).toBe(4);expect(single.length).toBe(2)
+ // The circle at the previous filtered position is identical to the single circle mode.
+ expect(stamps[0].x).toBe(single[0].x);expect(stamps[2].x).toBe(single[1].x)
+ // The second circle repeats it at the current filtered position with the same geometry.
+ expect(stamps[1].x).toBeCloseTo(1.155);expect(stamps[1].y).toBe(20)
+ expect(stamps[1].size).toBe(stamps[0].size)
+ expect(stamps[1].polygon.points.length).toBe(stamps[0].polygon.points.length)
+ expect(stamps[1].polygon.points[0].x-stamps[1].x).toBeCloseTo(stamps[0].polygon.points[0].x-stamps[0].x)
+ expect(stamps[3].x).toBeCloseTo(3.999)
+})
