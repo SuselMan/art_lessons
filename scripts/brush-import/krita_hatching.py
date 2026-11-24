@@ -30,12 +30,12 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
-    # operations Multiply/Subtract are implemented for this family; the
-    # Lightness/Gradient material modes and the erase inversion are refused
-    # explicitly instead of being dropped silently.
+    # operations Multiply/Subtract are implemented for this family. Krita
+    # falls back from Lightness/Gradient to Subtract before preprocessing.
+    # Erase inversion is refused explicitly.
     texture_enabled=enabled(params.get('Texture/Pattern/Enabled'))
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
-    if texture_mode is not None and texture_mode not in (0,1):
+    if texture_mode is not None and texture_mode not in (0,1,2,3):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only the native Multiply/Subtract alpha operations are supported')
     if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
         raise ValueError('Hatching texture erase inversion is not implemented')
@@ -45,6 +45,8 @@ def hatching_preset(data,root,params,name,catalog,external):
     ignored_rotation=strip_unused_native_rotation(transformed)
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.text='1'
+        if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
+            node.attrib.pop('type',None);node.text='1'
         # Family-specific dynamics are decoded below, outside the temporary Pixel adapter.
         if node.get('name') in ('PressureAngle','PressureCrosshatching','PressureSeparation','PressureThickness'):
             transformed.remove(node)
@@ -92,6 +94,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         # native Krita dab and no GPU-side comparison was run, so the native phase,
         # offset and filtering rules are not claimed.
         result['compatibility'].append(compatibility('hatchingTexture','The texture clips the hatching. Its appearance may differ from Krita in pattern placement and filtering.'))
+    if texture_mode in (2,3):result['compatibility'].append(compatibility('nativeTextureModeFallback','Hatching does not enable native Lightness/Gradient texture flags; captured mode '+str(int(texture_mode))+' falls back to SUBTRACT before scalar pattern preprocessing.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']

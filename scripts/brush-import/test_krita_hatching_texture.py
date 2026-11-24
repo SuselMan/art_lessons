@@ -110,7 +110,7 @@ class HatchingTextureTests(unittest.TestCase):
         self.assertEqual(texture['strength'], 1)
 
     def test_unsupported_texture_modes_are_refused_explicitly(self):
-        for mode in (2, 3, 4, 5):
+        for mode in (4, 5):
             with self.assertRaises(ValueError):
                 import_hatching(embedded_texture_params(mode=mode))
 
