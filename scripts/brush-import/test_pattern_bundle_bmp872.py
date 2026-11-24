@@ -1,4 +1,4 @@
-import base64,hashlib,io,json,tempfile,unittest,zipfile
+import base64,hashlib,io,json,struct,tempfile,unittest,zipfile
 from pathlib import Path
 from PIL import Image
 from brush_contract import Catalog
@@ -47,6 +47,25 @@ class PatternBundleBMP(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    extra='<param name="Texture/Pattern/PatternMD5">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('own.bmp',extra)),('patterns/own.bmp',wrong),('patterns/renamed.png',wanted)])
    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_rgb_pat_selected_by_checksum_uses_actual_format(self):
+  pattern=struct.pack('>6I',24,1,2,2,3,0x47504154)+bytes([0,0,0,64,64,64,128,128,128,255,255,255]);digest=hashlib.md5(pattern).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   outputs=[]
+   for filename in ('missing.bmp','wanted.pat'):
+    root=Path(tmp)/filename;root.mkdir();extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(root,[('paintoppresets/a.kpp',preset_file(filename,extra)),('patterns/wanted.pat',pattern)]);self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];outputs.append((c.output/c.assets[asset]['file']).read_bytes())
+   self.assertEqual(outputs[0],outputs[1]);self.assertEqual(outputs[0],bytes([0,64,128,255]))
+ def test_md5_finds_scoped_bitmap_without_matching_filename(self):
+  data=raster('BMP');digest=hashlib.md5(data).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   for i,filename in enumerate(('', 'wanted.png')):
+    root=Path(tmp)/str(i);root.mkdir();extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(root,[('paintoppresets/a.kpp',preset_file(filename,extra)),('patterns/wanted.bmp',data),('patterns/wanted.png',raster('PNG',(255,)*6))]);self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_untyped_external_bmp_is_not_a_checksum_candidate(self):
+  from krita_import import preset
+  good=raster('BMP');bad=raster('BMP',(255,)*6);digest=hashlib.md5(good).hexdigest()
+  extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'
+  def forbidden():raise AssertionError('untyped unrelated resource read')
+  with tempfile.TemporaryDirectory() as tmp:
+   c=Catalog(Path(tmp));result=preset(preset_file('own.bmp',extra),'test.kpp',c,{'own.bmp':bad,'brushes/unrelated.bmp':forbidden});aid=result['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))
  def test_mask190_keeps_scoped_patterns(self):
   from test_independent_mask190 import AUTO
   from test_krita_size_strength import authored

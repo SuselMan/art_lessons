@@ -774,28 +774,33 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # Texture bestMatch prefers checksum over filename. Restrict this new
         # behavior to BMP/TIFF candidates so legacy resource resolution stays
         # unchanged; a later pass can migrate the other formats separately.
-        if pattern and filename.lower().endswith(('.bmp','.tif','.tiff')) and md5:
-            candidates = {key:value for key,value in resources.items() if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns') or key.lower().endswith(('.bmp','.tif','.tiff'))}
-            for key, value in pattern_external.items(): candidates.setdefault(key, value)
+        if pattern and md5:
+            candidates = dict(pattern_external)
+            if filename.lower().endswith(('.bmp','.tif','.tiff')):
+                for key, value in resources.items():
+                    if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
             matched = []
-            for value in candidates.values():
+            for candidate_name, value in candidates.items():
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
                 if digest is not None and digest != md5: continue
                 payload = value() if callable(value) else value
                 if digest is None:
                     digest = hashlib.md5(payload).hexdigest()
                     if isinstance(value, _ArchiveResource): value.digest = digest
-                if digest == md5: matched.append(payload)
+                if digest == md5: matched.append((candidate_name, payload))
             if matched:
-                if any(value != matched[0] for value in matched): raise ValueError('Ambiguous Krita pattern checksum')
-                return matched[0]
+                if any(value != matched[0][1] for _, value in matched): raise ValueError('Ambiguous Krita pattern checksum')
+                # PAT requires its actual suffix; use the archive member rather
+                # than a differently named KPP lookup hint.
+                matched.sort(key=lambda item: not item[0].lower().endswith('.pat'))
+                return matched[0][1], matched[0][0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [value for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if bound:
             if any(value != bound[0] for value in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
-            return bound[0]
+            return (bound[0], filename) if pattern else bound[0]
         pool = dict(resources)
         if pattern:
             for key, value in pattern_external.items(): pool.setdefault(key, value)
@@ -804,7 +809,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Missing Krita resource: '+filename)
         if any(value != matches[0][1] for _, value in matches):
             raise ValueError('Ambiguous Krita resource: '+filename)
-        return matches[0][1]
+        return (matches[0][1], matches[0][0]) if pattern else matches[0][1]
     def with_resource_notes(result):
         # Krita uses the supplied checksum to look up an installed resource, but
         # loads embedded bytes if lookup fails, even when their checksum differs.
@@ -1578,9 +1583,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
-            payload=resource(filename, pattern=True, md5=pattern_md5)
-            mask=raster(payload,filename)
-            if filename.lower().endswith(('.bmp','.tif','.tiff')):
+            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5)
+            mask=raster(payload,resolved_name)
+            if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
             # KisEmbeddedTextureData::loadLinkedPattern uses embedded bytes only
