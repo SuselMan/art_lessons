@@ -5,7 +5,7 @@ from brush_contract import Catalog
 from krita_import import preset
 class GridTests(unittest.TestCase):
     def convert(self,extra=''):
-        data=kpp(engine='gridbrush',resources='<param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param>'+extra)
+        data=kpp(engine='gridbrush',resources='<param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param>'+extra)
         with tempfile.TemporaryDirectory()as d:return preset(data,'test.kpp',Catalog(Path(d)),{})
     def test_legacy_diameter_and_point_source(self):
         a=self.convert('<param name="ColorOption/sampleInputColor">true</param>');self.assertEqual(a['descriptor']['version'],48);self.assertEqual(a['sourceDefaults']['sizePx'],20);self.assertEqual(a['descriptor']['mixer']['source'],'previousCanvas');self.assertFalse(a['descriptor']['grid']['colorPerCell'])

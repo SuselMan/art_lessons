@@ -17,7 +17,14 @@ def grid_preset(data,root,params,name,catalog,external):
         v=numeric(params.get('Grid/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Grid setting outside bounded range: '+key)
         return v
-    width=number('gridWidth',25,1,1024);height=number('gridHeight',25,1,1024);scale=number('scale',1,.01,10);division=number('divisionLevel',2,0,16)
+    # read() overwrites the UI struct's initial values. Missing dimensions
+    # read as zero and qMax to 1; missing division reads as zero. Missing
+    # scale also reads zero, which this renderer cannot represent safely.
+    if 'Grid/scale' not in params:raise ValueError('Grid missing scale resolves to zero in Krita and is unsupported')
+    try:scale=float(params['Grid/scale'])
+    except (TypeError,ValueError):raise ValueError('Invalid Grid scale; zero/native conversion is unsupported') from None
+    if not math.isfinite(scale) or not .01<=scale<=10:raise ValueError('Grid scale outside bounded range')
+    width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,16)
     if int(division)!=division:raise ValueError('Grid division must be integer')
     diameter=numeric(params.get('Grid/diameter'),width)or width
     if not math.isfinite(diameter)or not 1<=diameter<=1000:raise ValueError('Grid diameter outside1..1000')
