@@ -181,10 +181,6 @@ export class MockGL {
   private _boundFramebuffer: object | null = null
   private _currentProgram: MockProgram | null = null
   private _blendSrc: number = ENUM.ONE
-  // (#872) The Hatching program paints its lines through a constant blend
-  // colour; the mock has a single channel, so the value is recorded and
-  // ignored, exactly like blendEquation above.
-  private _blendColor: [number, number, number, number] = [0, 0, 0, 0]
   private _blendDst: number = ENUM.ONE_MINUS_SRC_ALPHA
   private _blendEnabled = true
   private _clearAlpha = 0
@@ -730,7 +726,7 @@ export class MockGL {
   // (#872) The Hatching program sets a constant blend colour before it draws
   // its hatch lines; recorded, not modelled — the mock rasterises a single
   // channel and has no second colour to blend against.
-  blendColor(r: number, g: number, b: number, a: number): void { this._blendColor = [r, g, b, a] }
+  blendColor(_r: number, _g: number, _b: number, _a: number): void { /* not rasterized */ }
 
   /** (#573) Every digital brush stamp and composite draw, in order, with the
    *  uniforms it was made with. A list rather than _dabDraws' per-mode map:
