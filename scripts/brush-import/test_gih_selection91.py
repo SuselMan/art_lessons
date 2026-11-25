@@ -17,6 +17,21 @@ class Selection91(unittest.TestCase):
     c=self.imported(tmp,'pressure',rank);d=c.brushes[0]['descriptor'];self.assertGreaterEqual(d['version'],91)
     self.assertEqual(d['tip']['animation']['rank'],rank);self.assertEqual(len(d['tip']['animation']['frames']),2)
     self.assertEqual(d['tip']['animation']['mode'],'pressure')
+ def test_pressure_stride_four_cells_rank_two(self):
+  data=pipe('pressure',4,4).replace(b'rank0:4',b'rank0:2')
+  parsed=gih(data)
+  self.assertEqual(parsed['selectorRank'],2)
+  self.assertEqual([im.getpixel((0,0)) for im in parsed['frames']],
+                   [im.getpixel((0,0)) for im in (gih(pipe('pressure',4,4))['frames'][0],gih(pipe('pressure',4,4))['frames'][2])])
+  with self.assertRaises(ValueError):gih(pipe('pressure',4,3).replace(b'rank0:4',b'rank0:2'))
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+   c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data})
+   self.assertEqual(c.skipped,[])
+   animation=c.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual(animation['mode'],'pressure')
+   self.assertEqual(animation['rank'],2)
+   self.assertEqual(len(animation['frames']),2)
  def test_constant_and_eof_single_frame(self):
   for mode in ['constant','pressure']:
    for count in [1,2]:

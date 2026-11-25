@@ -322,7 +322,8 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        pressure_stride_4_2=dim==1 and sel0=='pressure' and rank==2 and count==4 and params.get('ncells')=='4'
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not pressure_stride_4_2 and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'
@@ -365,6 +366,12 @@ def gih(data, preserve_color=False):
         product=math.prod(v['rank'] for v in dimensions)
         if product>256 or decoded_count>product:
             raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
+    if pressure_stride_4_2 and dimensions is None:
+        # With four actual cells Krita's uint32(2 * pressureIndex) % 4
+        # is exactly represented by these two references, including negative
+        # signed indices. Other actual counts need a separate uint32 proof.
+        if decoded_count!=4:raise ValueError('Strided GIH pressure requires all four declared frames')
+        frames=[frames[0],frames[2]]
     if dimensions is None and mode in('random','incremental') and rank not in(0,count):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
         # actual EOF frame count modulo. Repeated references encode the same
@@ -374,7 +381,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or pressure_stride_4_2) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1214,7 +1221,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
-                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe['declaredCount']
+                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
                 if pipe['mode']=='angular':d['tip']['animation']['cursorPolicy']='first-request-v1'
                 if pipe['mode']=='dimensions':
                     d['tip']['animation']['dimensions']=pipe['dimensions']
