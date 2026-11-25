@@ -55,8 +55,8 @@ export function hasHatchingTexture222Scope(v:unknown):boolean {
 export function hasHatchingWash223Scope(v:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  if(!obj(v)||v.version!==223||v.model!=='stamp'||v.paperInteraction!==0||!isBrushHatching(v.hatching)||v.hatching.opaqueBackground!==undefined||!obj(v.tip)||!obj(v.behavior))return false
- const b=v.behavior,r=b.rendering
- if(['texture','mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>v.tip[k]!==undefined))return false
+ const b=v.behavior,r=b.rendering,tip=v.tip
+ if(['texture','mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>tip[k]!==undefined))return false
  return !['dual','timing','wetMix','taper','grain','mirror','colorAdjustment','colorMix'].some(k=>b[k]!==undefined)&&b.erase!==true&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='alphaDarken'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
 
