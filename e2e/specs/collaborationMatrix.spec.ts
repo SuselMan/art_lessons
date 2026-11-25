@@ -19,7 +19,10 @@ async function pixels(page: Page, rect: { x: number; y: number; width: number; h
 
 for (const count of [2, 5, 10, 20]) {
   test(`${count} participants converge after simultaneous strokes and author undo/redo`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-    test.setTimeout(240_000)
+    // Multiple software-rendered browser contexts compete for CPU/GPU time:
+    // allow the budget to grow with participant count without weakening the
+    // convergence and undo/redo assertions below.
+    test.setTimeout(Math.max(240_000, 60_000 + count * 45_000))
     await createRoom(page, `QA ${count} participants`)
     await waitForRoomReady(page)
     const roomId = new URL(page.url()).pathname.split('/').pop()!
