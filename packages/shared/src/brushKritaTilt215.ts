@@ -12,7 +12,7 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
  if(!deform&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
- if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract'].includes(String(d.texture.application.mode))||d.texture.eraseId!==undefined||d.texture.material!==undefined))return false
+ if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(d.texture.application.mode))||d.texture.material!==undefined))return false
  const b=d.behavior,t=d.tip
  if(obj(t.alphaThreshold)&&t.alphaThreshold.alignment!==undefined)return false
  if(Object.keys(b).some(k=>!(deform?['version','modulations','rendering','spacing','rotation','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false

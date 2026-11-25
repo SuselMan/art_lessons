@@ -17,7 +17,7 @@ def scope(d):
     is_deform=deform_wide214_scope({**d,'version':214,'behavior':{**b,'spacing':{'mode':'diameter','coefficient':250,'isotropic':True}}})
     if not is_deform and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
     texture=d.get('texture')
-    if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract') or 'eraseId' in texture or 'material' in texture):return False
+    if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material' in texture):return False
     allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
     if set(b)-allowed_behavior or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
     if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
