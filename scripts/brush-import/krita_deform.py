@@ -53,6 +53,10 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         from deform_timer160 import deform_timer160_scope
         d['version']=165 if 'rateDynamics'in timing else 160;b['timing']=timing
         if not deform_timer160_scope(d):raise ValueError('Deform160 outside closed root scope')
+    if not old_data and not timer and not wide_spacing and not TIMING195.get():
+        from krita_tilt215 import upgrade_tilt215
+        if upgrade_tilt215(d):
+            result['compatibility'].append(compatibility('deformTilt215','Krita axis tilt normalization is retained for size, opacity and rotation scaling; native device input and rendered strokes require comparison.'))
     result['sourceDefaults']={'sizePx':diameter*scale,'opacity':d['opacity'],'flow':1}
     note=compatibility('deform','Squared elliptical distance, Grow/Shrink, swirl, Move, lenses, colour displacement and COPY transparency retained. Current pre-request source only. Sampling capped at512px and2048 world pixels; singular/oversized requests skipped. Native rounding, density RNG and rotation details differ. Frozen transaction source and timers rejected.')
     if old_data:

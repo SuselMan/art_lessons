@@ -7,6 +7,12 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_deform_current_source_kpp(self):
+  options='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='deformbrush',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
  def test_hsv_axis_kpp(self):
   for option,target in (('h','hue'),('s','saturation'),('v','value')):
    options='<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="xtilt"/>]]></param>'

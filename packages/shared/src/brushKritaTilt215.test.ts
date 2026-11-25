@@ -14,3 +14,11 @@ it('restricts new tilt semantics to root 215 size, opacity or flow',()=>{
  const color=library(),c=color.brushes[0].descriptor as any;delete c.behavior.modulations;c.behavior.colorAdjustment={saturation:{control:'kritaTiltY',minimum:0,jitter:0}};expect(isBrushLibrary(color)).toBe(true);c.version=27;expect(isBrushLibrary(color)).toBe(false)
  for(const change of [(d:any)=>d.version=27,(d:any)=>d.behavior.modulations.grainDepth=d.behavior.modulations.opacity,(d:any)=>d.behavior.timing={version:1,rate:20,ignoreDistanceSpacing:false},(d:any)=>d.behavior.modulations.opacity[0].control='tiltX']){const x=library();change(x.brushes[0].descriptor);expect(isBrushLibrary(x)).toBe(false)}
 })
+
+it('admits current-source untimed Deform and rejects its old-source or unrelated dynamics',async()=>{
+ const {library160}=await import('./deformTimer160.testFixture')
+ const l=library160(),d=l.brushes[0].descriptor;d.version=215;delete d.deform!.sourcePolicy;delete d.behavior!.timing;d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ d.deform!.sourcePolicy='canonical-begin-v1';expect(isBrushLibrary(l)).toBe(false);delete d.deform!.sourcePolicy
+ d.behavior!.modulations!.scatter=[{control:'kritaTiltX',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(false)
+})

@@ -88,3 +88,11 @@ it('applies axis tilt to HSV color adjustment on the emitted stamp',async()=>{
  const saturated=color(0),neutral=color(30),gray=color(60)
  expect(saturated[0]-saturated[2]).toBeGreaterThan(neutral[0]-neutral[2]);expect(gray[0]).toBeCloseTo(gray[1]);expect(gray[1]).toBeCloseTo(gray[2])
 })
+
+it('keeps Deform constructor spacing independent of axis-driven Size',async()=>{
+ const {deform160,dab160}=await import('../../../../../../packages/shared/src/deformTimer160.testFixture')
+ const {behaviorStampsForDab,brushSourceSpacingAxes}=await import('./brushBehavior')
+ const brush=deform160();brush.version=215;delete brush.deform!.sourcePolicy;delete brush.behavior!.timing;brush.behavior!.modulations={size:[{control:'kritaTiltY',minimum:0,jitter:0}]}
+ const input=dab160(),profile=brush.behavior!.spacing!,at=(tiltY:number)=>{const d={...input,tiltY};return{stamp:behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0],step:brushSourceSpacingAxes(brush,d,beginBrushBehavior(d),profile,1,0,80).x}}
+ const a=at(0),b=at(30);expect(b.stamp.size).toBeCloseTo(a.stamp.size/2);expect(b.step).toBe(a.step)
+})
