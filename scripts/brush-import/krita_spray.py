@@ -63,7 +63,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     diameter=number('Spray/diameter',100,.01,10000)
     scale=number('Spray/scale',1,.01,10)
     shape=enabled(params.get('SprayShape/enabled','true'))
-    shape_id=int(number('SprayShape/shape',0,0,4))
+    # Krita reads the saved ID but only switches on it when shape is enabled;
+    # otherwise it paints the brush tip independently of this value.
+    shape_id=int(number('SprayShape/shape',0,0,4)) if shape else 0
     image_shape=shape and shape_id==4
     image_size=None
     if not whole194 and image_shape and (params.get('CompositeOp','normal')!='normal' or enabled(params.get('Krita/erase'))):
@@ -151,6 +153,8 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
            'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':angle_value('fixedRotation','fixedAngle'),'randomAngle':number(prefix+'randomRotationWeight',.5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',1,0,1) if flag('followDrawingAngle') else 0},
            'color':{'perParticle':enabled(params.get('ColorOption/colorPerParticle','true')),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
+    if not shape and params.get('SprayShape/shape','0')!='0':
+        result['compatibility'].append(compatibility('nativeIgnored.sprayShapeId','Krita paints the brush tip when Spray Shape is disabled; the saved shape ID is retained only in source identity.','supported'))
     if enabled(params.get('Spray/useDensity')):spray['density']=number('Spray/coverage',.3,0,100)/100
     spray['color'].update(source_flags)
     if source_flags:
