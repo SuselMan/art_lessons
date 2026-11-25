@@ -69,10 +69,12 @@ def lower194(data,root,params,name,catalog,external,resource):
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
- if spray_opacity_qt and 'ColorOption/useRandomOpacity' in values:
-  value=values['ColorOption/useRandomOpacity']
-  if not isinstance(value,str):raise ValueError('Unsupported Spray opacity boolean type')
-  values['ColorOption/useRandomOpacity']='false' if value.lower() in ('','0','false') else 'true'
+ if spray_opacity_qt:
+  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle'):
+   if key in values:
+    value=values[key]
+    if not isinstance(value,str):raise ValueError('Unsupported Spray color boolean type')
+    values[key]='false' if value.lower() in ('','0','false') else 'true'
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -145,7 +147,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    # reads sensor XML before its own bytearray decoder, so retain decoded
    # text as QString rather than decoding it twice or parsing base64 as XML.
    attrs.pop('type')
-  if spray_opacity_qt and k=='ColorOption/useRandomOpacity' and attrs.get('type')=='bytearray':
+  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
