@@ -7,13 +7,19 @@ from brush_contract import finalize_identity,compatibility
 
 def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     from krita_import import preset,enabled,_qt_guard_text
-    reset_value=params.get('Duplicateop/ResetSourcePoint','false')
-    if not isinstance(reset_value,str) or reset_value not in ('true','false','1','0','yes','no',''):
-        raise ValueError('Unsupported Clone ResetSourcePoint boolean')
-    reset=reset_value not in ('false','0','')
+    # KisDuplicateOptionData reads these with QVariant::toBool, including
+    # QByteArray encodings; Qt treats any nonempty string except "0" and
+    # case-insensitive "false" as true (without trimming whitespace).
+    original_nodes={n.get('name'):n for n in root.findall('param')}
+    def source_flag(name,default=False):
+        node=original_nodes.get('Duplicateop/'+name)
+        if node is None:return default
+        value=_qt_guard_text(node)
+        return value.lower() not in ('','0','false')
+    reset=source_flag('ResetSourcePoint')
     if reset and not allow_reset:raise ValueError('Clone ResetSourcePoint requires public root')
-    healing=enabled(params.get('Duplicateop/Healing'))
-    ignored_perspective=enabled(params.get('Duplicateop/CorrectPerspective'))
+    healing=source_flag('Healing')
+    ignored_perspective=source_flag('CorrectPerspective')
     if enabled(params.get('EraserMode'))or params.get('CompositeOp','normal')!='normal':raise ValueError('Clone requires normal OVER')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Clone timers unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
@@ -65,8 +71,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
-    d['clone']={'version':1,'moveSourcePoint':enabled(params.get('Duplicateop/MoveSourcePoint','true'))}
-    projection=enabled(params.get('Duplicateop/CloneFromProjection'))
+    d['clone']={'version':1,'moveSourcePoint':source_flag('MoveSourcePoint',True)}
+    projection=source_flag('CloneFromProjection')
     if projection:
         d['version']=149;d['clone'].update(source='projectionCanvas',sourcePolicy='canonical-begin-v1')
         if behavior:=d.get('behavior'):

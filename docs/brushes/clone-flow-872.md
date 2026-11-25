@@ -66,3 +66,10 @@ Sharpness postprocessing он не подключает. Скопированн�
 Softness, Sharpness и динамической Spacing поэтому исключаются из приватного
 моста новых Clone-импортов. Базовая форма и spacing brush_definition сохраняются.
 Проверка KPP четырёх вариантов источника отложена вместе с Python-тестами.
+
+Пять флагов DuplicateOp (Healing, MoveSourcePoint, ResetSourcePoint,
+CloneFromProjection и CorrectPerspective) читаются через QVariant::toBool,
+включая сохранённые QByteArray. Незаданный MoveSourcePoint остаётся true,
+остальные по умолчанию false. Указанный CorrectPerspective Krita игнорирует;
+новые импорты сохраняют это поведение и исходную идентичность KPP. Проверки
+множества Qt-кодировок добавлены, но Python-тесты пока отложены.

@@ -168,3 +168,17 @@ class CloneTests(unittest.TestCase):
                     a=self.convert(source);b=self.convert(source+params)
                     self.assertEqual({k:v for k,v in a['descriptor'].items() if k!='id'},{k:v for k,v in b['descriptor'].items() if k!='id'})
                     self.assertTrue(any(n['feature']=='nativeIgnored.clonePixelMaskOptions' and n['status']=='supported' for n in b['compatibility']))
+
+    def test_native_duplicate_source_flags_use_qt_boolean_conversion(self):
+        import base64
+        for key in ('Healing','MoveSourcePoint','ResetSourcePoint','CloneFromProjection','CorrectPerspective'):
+            for kind,value,active in [('string','true',True),('string','no',True),('string',' false ',True),('bytearray','yes',True),('bytearray',' 0 ',True),('string','false',False),('string','FALSE',False),('bytearray','0',False)]:
+                encoded=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+                with self.subTest(key=key,kind=kind,value=value):
+                    r=self.convert('<param name="Duplicateop/'+key+'" type="'+kind+'">'+encoded+'</param>');d=r['descriptor'];c=d['clone']
+                    if key=='Healing':self.assertEqual(c.get('healing')=='lab-ratio-v1',active)
+                    elif key=='MoveSourcePoint':self.assertEqual(c['moveSourcePoint'],active)
+                    elif key=='ResetSourcePoint':self.assertEqual(c.get('resetSourcePoint') is True,active)
+                    elif key=='CloneFromProjection':self.assertEqual(c.get('source')=='projectionCanvas',active)
+                    else:self.assertEqual(any(n['feature']=='nativeIgnored.cloneCorrectPerspective' for n in r['compatibility']),active)
+        self.assertTrue(self.convert()['descriptor']['clone']['moveSourcePoint'])
