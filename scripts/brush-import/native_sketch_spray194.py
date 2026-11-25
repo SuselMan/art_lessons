@@ -95,6 +95,15 @@ def lower194(data,root,params,name,catalog,external,resource):
   value=values['ShapeDynamics/randomSize']
   if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
   values['ShapeDynamics/randomSize']='false' if value.lower() in ('','0','false') else 'true'
+ # ShapeDynamics fixedRotation is also Qt bool; its active angle is getInt.
+ if random_size_qt and 'ShapeDynamics/fixedRotation' in values:
+  value=values['ShapeDynamics/fixedRotation']
+  if not isinstance(value,str):raise ValueError('Unsupported Spray fixed rotation boolean type')
+  values['ShapeDynamics/fixedRotation']='false' if value.lower() in ('','0','false') else 'true'
+ if random_size_qt and values.get('ShapeDynamics/fixedRotation')=='true' and 'ShapeDynamics/fixedAngle' in values:
+  from brush_numeric import qt_text_int
+  original=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
+  values['ShapeDynamics/fixedAngle']=str(qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray'))
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -172,6 +181,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if random_size_qt and k=='ShapeDynamics/randomSize' and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if random_size_qt and (k=='ShapeDynamics/fixedRotation' or k=='ShapeDynamics/fixedAngle' and values.get('ShapeDynamics/fixedRotation')=='true') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
