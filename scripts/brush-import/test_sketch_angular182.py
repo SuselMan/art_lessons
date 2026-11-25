@@ -62,9 +62,19 @@ class Angular182(unittest.TestCase):
     if case=='rgba':self.assertNotIn('color',d['tip'])
     if case=='wash':self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
     lib=c.write();env={'library':lib,'assets':{aid:base64.b64encode((c.output/v['file']).read_bytes()).decode() for aid,v in c.assets.items()}};f=p/'brush.json';f.write_text(json.dumps(env));out=Catalog(p/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,[record]);self.assertEqual(out.assets,c.assets)
- def test_native_timer_and_incomplete_dual_reject(self):
-  for extra in ('<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>','<param name="MaskingBrush/Enabled">true</param>'):
+ def test_native_timer_and_wash_incomplete_dual_reject(self):
+  for extra in ('<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>','<param name="MaskingBrush/Enabled">true</param><param name="PaintOpAction">2</param>'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as t,self.assertRaises(ValueError):make182(Path(t),pipe182(),extra)
+ def test_buildup_mask_without_child_uses_unmasked_renderer(self):
+  # Pinned Sketch paintIncremental() returns true for BUILDUP; the freehand
+  # painter strategy creates a masking renderer only with indirect painting.
+  # Source: plugins/paintops/sketch/kis_sketch_paintop_settings.cpp:18 and
+  # libs/ui/tool/strokes/kis_painter_based_stroke_strategy.cpp:251,290-308.
+  # This is source-path evidence, not a rendered Krita comparison.
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp);base,_,_=make182(p/'base');masked,c,_=make182(p/'masked',extra='<param name="MaskingBrush/Enabled">true</param>');a=copy.deepcopy(base['descriptor']);b=copy.deepcopy(masked['descriptor']);self.assertEqual(b['behavior']['rendering']['accumulation'],'directOver');self.assertNotIn('dual',b['behavior']);self.assertNotEqual(a['id'],b['id']);a['id']=b['id'];self.assertEqual(a,b)
+   notes=[n for n in masked['compatibility'] if n['feature']=='ignoredNative194'];self.assertEqual(len(notes),1);self.assertIn('MaskingBrush/Enabled',notes[0]['detail'])
+   lib=c.write();env={'library':lib,'assets':{aid:base64.b64encode((c.output/v['file']).read_bytes()).decode() for aid,v in c.assets.items()}};path=p/'masked.json';path.write_text(json.dumps(env));out=Catalog(p/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,[masked]);self.assertEqual(out.assets,c.assets)
  @unittest.skipUnless(os.environ.get('ANGULAR182_OLD_RECORDS'), 'Historical baseline requires ANGULAR182_OLD_RECORDS')
  def test_old174181_whole_records_assets_unchanged(self):
   from test_sketch_pressure181 import make181
