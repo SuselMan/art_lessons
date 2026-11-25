@@ -3081,6 +3081,8 @@ export class PencilEngine implements PencilEngineAPI {
       openCanonicalBegin:(target,binding,capability)=>this._openCanonicalBegin(target,binding,capability),
       openLayeredCanonicalBegin:(target,binding,projection,capability)=>this._openLayeredCanonicalBegin(target,binding,projection,capability),
       acquireSprayScratch:(width,height)=>this._smudge.leaseSprayScratch(width,height),
+      reserveBrushWorkingSet:bytes=>this._smudge.reserveBrushWorkingSet(bytes),
+      recoverCurveWash:(target,reason)=>this._recoverCurveWash(target,reason),
       reserveCanonicalBeginSource:(binding,bytes)=>this._smudge.reserveCanonicalBeginSource(binding,bytes),
       canonicalResourcesReleased:()=>this._wakeGridResources(),
       gl,
@@ -9011,6 +9013,25 @@ export class PencilEngine implements PencilEngineAPI {
   /** (§17.68) A lost wash's next operation: the layer is rebuilt, which replays
    *  the wash from its first stroke. After the current operation, which is
    *  being painted the only way it can be. */
+  /** Defer a damaged Curve Wash until the current operation/input is logged.
+   * Active author gestures finish recording first; checkpoints remain blocked. */
+  private readonly _curveWashRecoveryTargets=new WeakSet<ILayerBuffer>()
+  private _recoverCurveWash(target:ILayerBuffer,reason:'rollback'|'resource'):boolean {
+    for(const [id,buffer] of this._layers)if(buffer===target){
+      if(this._curveWashRecoveryTargets.has(target))return true
+      this._curveWashRecoveryTargets.add(target)
+      this._unsettledLayers.add(id)
+      this._rebuildLostWash(target)
+      return true
+    }
+    for(const [id,job] of this._rebuildJobs)if(job.fresh===target){
+      if(reason==='resource')throw new GridHostNotReady({kind:'notReady',reason:'resource',retryKey:'curve-wash:'+id},id)
+      this._unsettledLayers.add(id)
+      this._rebuildLostWash(target)
+      return true
+    }
+    return false
+  }
   private _rebuildLostWash(target: ILayerBuffer): void {
     for (const [id, buf] of this._layers) {
       if (buf !== target) continue

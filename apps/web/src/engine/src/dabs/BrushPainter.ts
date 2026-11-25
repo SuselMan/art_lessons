@@ -60,6 +60,8 @@ import { BrushBehaviorPainter, type BehaviorScratch } from './BrushBehaviorPaint
 
 export interface BrushContext {
   canonicalResourcesReleased?():void
+  reserveBrushWorkingSet?(bytes:number):(()=>void)|undefined
+  recoverCurveWash?(target:ILayerBuffer,reason:'rollback'|'resource'):boolean
   reserveCanonicalBeginSource?(binding:CanonicalBeginBinding,bytes:number):(()=>void)|CanonicalBeginNotReady
   openLayeredCanonicalBegin?(target:ILayerBuffer,binding:CanonicalBeginBinding,projection:NonNullable<NonNullable<BrushExecutionContext['brushSource']>['projection']>,capability?:'cloneProjection149'|'cloneHealing152'):{kind:'ready';view:CanonicalBeginLayeredView}|CanonicalBeginNotReady
   openCanonicalBegin?(target:ILayerBuffer,binding:CanonicalBeginBinding,capability:CanonicalBeginCapability):CanonicalBeginResult
