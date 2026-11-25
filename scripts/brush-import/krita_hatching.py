@@ -1,5 +1,5 @@
 """World-anchored hatching mask; common tip/dynamics remain in the stamp path."""
-from native_timing195 import clock_enabled
+from native_timing195 import clock_enabled,TIMING195
 import io,math,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
@@ -158,6 +158,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     if texture_mode in (2,3):result['compatibility'].append(compatibility('nativeTextureModeFallback','Hatching does not enable native Lightness/Gradient texture flags; captured mode '+str(int(texture_mode))+' falls back to SUBTRACT before scalar pattern preprocessing.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
+    if d['version'] in (47,67,94) and not TIMING195.get():
+        from krita_tilt215 import upgrade_tilt215
+        if upgrade_tilt215(d):result['compatibility'].append(compatibility('hatchingTilt215','Krita axis tilt normalization is retained for hatch angle, crossing, separation, thickness, size and opacity; native input and rasterization require comparison.'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)
     return result

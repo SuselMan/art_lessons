@@ -38,3 +38,9 @@ it('admits untimed Curve width axis sensor and rejects legacy and timer policies
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
  d.version=53;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior!.timing={version:1,rate:40,ignoreDistanceSpacing:true};expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits axis-driven Hatching dynamics without new timer or texture authority',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.hatching={version:1,angle:0,separation:8,thickness:4,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,dynamics:{thickness:[{control:'kritaTiltX',minimum:0,jitter:0}]}};d.flow=1;delete d.behavior.modulations;d.behavior.rendering={mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ d.version=47;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior.timing={version:1,rate:20,ignoreDistanceSpacing:false};expect(isBrushLibrary(l)).toBe(false)
+})

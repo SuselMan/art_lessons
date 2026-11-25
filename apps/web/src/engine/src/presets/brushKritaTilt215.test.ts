@@ -112,3 +112,12 @@ it('applies axis tilt to Curve path line width',async()=>{
  const width=(tiltX:number)=>{const first={...dab167(0,0),tiltX},second={...dab167(10,10),tiltX},state=beginBrushBehavior(first);behaviorStampsForDab(brush,first,state,[1,1,1]);return behaviorStampsForDab(brush,second,state,[1,1,1])[0].size}
  expect(width(30)).toBeCloseTo(width(0)/2)
 })
+
+it('applies axis tilt to Hatching separation and thickness',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const axis={control:'kritaTiltX' as const,minimum:0,jitter:0}
+ const brush={...DIGITAL_BRUSHES[0],version:215,hatching:{version:1 as const,angle:0,separation:8,thickness:8,origin:[0,0] as [number,number],style:'none' as const,intervals:4,antialias:true,subpixel:true,dynamics:{separation:[axis],thickness:[axis]}},behavior:{version:2 as const}}
+ const hatch=(tiltX:number)=>{const d={...dab,tiltX};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].hatching!}
+ expect(hatch(0).separation).toBe(2);expect(hatch(30).separation).toBe(8);expect(hatch(0).thickness).toBe(8);expect(hatch(30).thickness).toBe(4)
+})

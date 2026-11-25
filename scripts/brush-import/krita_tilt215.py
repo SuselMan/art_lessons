@@ -1,4 +1,5 @@
 """Root Pixel size/opacity/flow axis tilt, retaining old descriptor semantics."""
+import math
 NEW = ('kritaTiltX', 'kritaTiltY')
 OLD = ('tiltX', 'tiltY')
 FORBIDDEN = ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')
@@ -17,27 +18,29 @@ def scope(d):
     is_deform=deform_wide214_scope({**d,'version':214,'behavior':{**b,'spacing':{'mode':'diameter','coefficient':250,'isotropic':True}}})
     curve=d.get('curveTrace');render=b.get('rendering')
     is_curve=(d.get('model')=='stamp' and isinstance(curve,dict) and set(curve)<={'version','history','smoothing','connect','opacity','dynamics'} and curve.get('version')==2 and type(curve.get('history')) is int and 2<=curve['history']<=128 and type(curve.get('smoothing')) is bool and type(curve.get('connect')) is bool and type(curve.get('opacity')) in (int,float) and 0<=curve['opacity']<=1 and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='curveTrace') and 'scatter' not in d)
-    if not is_deform and not is_curve and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
+    h=d.get('hatching');num=lambda v,a,z:type(v) in (int,float) and math.isfinite(v) and a<=v<=z
+    is_hatch=(d.get('model')=='stamp' and isinstance(h,dict) and set(h)<={'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground'} and h.get('version')==1 and num(h.get('angle'),-360,360) and num(h.get('separation'),.1,10000) and num(h.get('thickness'),.1,1000) and isinstance(h.get('origin'),list) and len(h['origin'])==2 and all(num(v,-1e9,1e9) for v in h['origin']) and h.get('style') in ('none','perpendicular','minusPlus','plusMinus','moire') and type(h.get('intervals')) is int and 2<=h['intervals']<=7 and type(h.get('antialias')) is bool and type(h.get('subpixel')) is bool and ('opaqueBackground' not in h or h['opaqueBackground'] is True) and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and not any(k in d for k in FORBIDDEN if k!='hatching') and 'scatter' not in d)
+    if not is_deform and not is_curve and not is_hatch and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
     texture=d.get('texture')
     if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material' in texture):return False
-    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
+    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','speedInput'} if is_hatch else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
     if set(b)-allowed_behavior or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
     if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
+    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform or is_hatch else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
     if 'grainDepth' in m and texture is None:return False
     allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth')) else []
-    for key in (() if is_deform or is_curve else ('spacing','mirror')):
+    for key in (() if is_deform or is_curve else ('mirror',) if is_hatch else ('spacing','mirror')):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)
     rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None
     if isinstance(composition,dict) and isinstance(composition.get('scaling'),list):allowed.extend(c for c in composition['scaling'] if isinstance(c,dict) and c.get('control') in NEW)
     color=b.get('colorAdjustment')
     if isinstance(color,dict):allowed.extend(c for c in color.values() if isinstance(c,dict) and c.get('control') in NEW)
-    if is_curve:
-        dynamics=curve.get('dynamics')
+    if is_curve or is_hatch:
+        dynamics=(curve if is_curve else h).get('dynamics')
         if isinstance(dynamics,dict):
-            if set(dynamics)-{'width','opacity'}:return False
+            if set(dynamics)-({'width','opacity'} if is_curve else {'angle','cross','separation','thickness'}):return False
             for value in dynamics.values():
                 if isinstance(value,list):allowed.extend(c for c in value if isinstance(c,dict) and c.get('control') in NEW)
                 else:return False
