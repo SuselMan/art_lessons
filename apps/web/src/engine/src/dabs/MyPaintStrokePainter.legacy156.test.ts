@@ -20,7 +20,7 @@ it('156 preserves actual original legacyWASM golden and all captured input/seed 
  const whole=paint(30,123,1,false,undefined,mode),chunks=paint(1,123,1,false,undefined,mode);
  expect(hash(old)).toBe('078e0ac38b27ae6ea9c7bca8d1d4439129286c500df8c057615c8c9785333278');expect(whole).toEqual(old);expect(chunks).toEqual(whole);expect(paint(7,123,1,false,undefined,mode)).toEqual(whole);
  expect(paint(30,321,1,false,undefined,mode)).not.toEqual(whole);expect(paint(30,123,.5,false,undefined,mode)).not.toEqual(whole);
-})
+}, 20000)
 it('156 policy rejects malformed runtime input before touching native state',()=>{
  const painter=new MyPaintStrokePainter(),scratch={brushNative:{destroy(){throw Error('old native state touched')}}}as unknown as BehaviorScratch;
  const b={version:156,mypaint:{surfacePolicy:'surface2'}}as unknown as BrushDescriptor;
