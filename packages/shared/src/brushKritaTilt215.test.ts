@@ -66,6 +66,7 @@ it('admits fixed-hair Bristle axes while preserving separate initialization and 
  const {library135}=await import('./bristleWash135.testFixture')
  const l=library135(),d=l.brushes[0].descriptor;d.version=215;d.behavior!.rendering!.accumulation='directOver';d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ const originalHairs=d.bristle!.hairs;d.bristle!.hairs=[];expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true);d.bristle!.hairs=originalHairs
  d.version=45;expect(isBrushLibrary(l)).toBe(false);d.version=215;(d.bristle as any).initialization={resizePolicy:'mask-population-v1',sourceSide:8};expect(isBrushLibrary(l)).toBe(false)
 })
 

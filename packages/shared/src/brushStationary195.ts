@@ -97,6 +97,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
       case 'curveTrace': valid = isCurveTraceDescriptor(value, policy); break
       case 'bristle':
         valid = isBristleDescriptor(value, policy)
+          && obj(value.bristle) && Array.isArray(value.bristle.hairs) && value.bristle.hairs.length > 0
           && (!obj(value.bristle) || value.bristle.initialization === undefined
             || hasBristleInitializationScope(value, policy))
           && (!obj(value.bristle) || value.bristle.soak === undefined
