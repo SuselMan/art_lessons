@@ -6,6 +6,17 @@ from krita_import import convert_krita
 from convert import portable_bundle
 
 class DynaImport(unittest.TestCase):
+ def test_fractional_circle_action_is_truncated(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for action,accepted in (('0',True),('.5',True),('.999',True),('1',False),('NaN',False),('-1',False)):
+    with self.subTest(action=action):
+     info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter">3</param><param name="Dyna/action">'+action+'</param></Preset>')
+     path=root/(action+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
+     catalog=Catalog(root/('out-'+action));convert_krita(path,catalog)
+     if accepted:self.assertFalse(catalog.skipped);self.assertTrue(catalog.brushes)
+     else:self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+
  def test_diameter_uses_qt_integer_then_quint16(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)

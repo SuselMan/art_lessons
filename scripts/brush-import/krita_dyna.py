@@ -16,7 +16,10 @@ def dyna_preset(data,root,params,name,catalog,external):
     # spelled property does not activate the second circle.
     two_circles=_native_bool(params,'Dyna/useTwoCirles')
     if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
-    if number('Dyna/action',0)!=0 or _native_bool(params,'Dyna/enableLine'):raise ValueError('DynaDraw supports the circle action only')
+    # Krita 3 reads a double into quint8: finite values in [0, 1) truncate
+    # to the circle action without relying on out-of-range C++ conversions.
+    action=number('Dyna/action',0)
+    if not math.isfinite(action) or not 0<=action<1 or _native_bool(params,'Dyna/enableLine'):raise ValueError('DynaDraw supports the circle action only')
     # Legacy Krita reads an absent diameter as zero; zero is outside the
     # supported polygon profile and must not silently become a visible circle.
     mass=number('Dyna/mass',0);drag=number('Dyna/drag',0)
