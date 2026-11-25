@@ -29,13 +29,14 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     mode=number('Deform/deformAction',1,1,8)
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
+    angle_rad=math.radians(angle)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     for node in list(transformed):
         if node.get('name')=='PressureRate':node.text='false'
         if node.get('name')in('brush_definition','CompositeOp','PaintOpAction','paintop')or(timer and node.get('name')in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal'
     ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
-    ET.SubElement(transformed,'param',name='brush_definition').text=f'<Brush type="auto_brush" spacing="0.1" angle="{angle}"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" diameter="{diameter*scale}"/></Brush>'
+    ET.SubElement(transformed,'param',name='brush_definition').text=f'<Brush type="auto_brush" spacing="0.1" angle="{angle_rad}"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" diameter="{diameter*scale}"/></Brush>'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     result=preset(out.getvalue(),name,catalog,external,timed_input=timer,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
     d.update(version=214 if wide_spacing else 51,model='mixer',category='wet',paperInteraction=0,flow=1)

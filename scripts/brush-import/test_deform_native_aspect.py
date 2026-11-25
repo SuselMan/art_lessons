@@ -36,3 +36,16 @@ class DeformNativeAspect(unittest.TestCase):
                 convert_krita(path, catalog)
                 self.assertEqual(catalog.skipped, [])
                 self.assertEqual(catalog.brushes[0]['descriptor']['deform']['nativeAspect'], 1.5)
+
+    def test_static_rotation_is_converted_from_degrees(self):
+        import math
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for angle in (30, -30):
+                options = '<param name="Brush/aspect">1.5</param><param name="Brush/rotation">' + str(angle) + '</param>'
+                path = root / (str(angle) + '.kpp')
+                path.write_bytes(kpp(engine='deformbrush', resources=options))
+                catalog = Catalog(root / ('out-' + str(angle)))
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                self.assertAlmostEqual(catalog.brushes[0]['descriptor']['tip']['angle'], -math.radians(angle))
