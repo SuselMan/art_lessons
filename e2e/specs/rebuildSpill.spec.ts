@@ -273,20 +273,20 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     await page.evaluate(washId => {
       const e = window.__engine as unknown as {
         _stepRebuildJob(job: { timer: ReturnType<typeof setTimeout> }): void;
-        _swapRebuiltLayer(job: { timer: ReturnType<typeof setTimeout> }): void;
+        _swapRebuiltLayer(job: { timer: ReturnType<typeof setTimeout> }, replayedOps: readonly unknown[]): void;
         _lostWashes: Map<string, unknown>; _rebuildJobs: Map<string, unknown>;
       }
       const swap = e._swapRebuiltLayer.bind(e)
       const gate = { held: false, released: false }
       Object.assign(window, { __qaRebuildGate: gate })
-      e._swapRebuiltLayer = job => {
+      e._swapRebuiltLayer = (job, replayedOps) => {
         if (!gate.released) {
           if (!e._lostWashes.has(washId)) throw new Error('fixture did not retire the first wash')
           gate.held = true
           job.timer = setTimeout(() => e._stepRebuildJob(job), 16)
           return
         }
-        swap(job)
+        swap(job, replayedOps)
       }
     }, donors[firstDonor].washId)
     const undo = await page.evaluate(() => {
