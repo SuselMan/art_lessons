@@ -23,6 +23,11 @@ class CloneTests(unittest.TestCase):
             self.assertFalse(any(n['feature']=='nativeIgnored.cloneCorrectPerspective'for n in pair[0]['compatibility']))
             self.assertTrue(any(n['feature']=='nativeIgnored.cloneCorrectPerspective'and n['status']=='supported'for n in pair[1]['compatibility']))
 
+    def test_used_size_sensor_still_rejects_malformed_xml(self):
+        from xml.etree.ElementTree import ParseError
+        with self.assertRaises(ParseError):
+            self.convert('<param name="PressureSize">true</param><param name="SizeSensor">not xml</param>')
+
     def test_native_clone_ignores_flow_for_all_source_strategies(self):
         flow='<param name="FlowValue">0.2</param><param name="PressureFlow">true</param><param name="FlowUseCurve">true</param><param name="FlowSensor">not xml</param>'
         cases=['','<param name="Duplicateop/CloneFromProjection">true</param>','<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/ResetSourcePoint">true</param>']
