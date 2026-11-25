@@ -2706,8 +2706,6 @@ def _reject_active_pressure_bool(root):
                 action=text('PaintOpAction')
                 if isinstance(action,str) and re.fullmatch(r'\+?0*1',action.strip()) is None:
                     raise ValueError('Unsupported noncanonical '+flag)
-    elif engine=='sketchbrush':
-        reject('PressureLine width','Line width',True)
 
 
 def preset(data,name,catalog,external,depth=0,**options):

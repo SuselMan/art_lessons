@@ -21,6 +21,8 @@ def lower194(data,root,params,name,catalog,external,resource):
  action=params.get('PaintOpAction','1')
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
+ if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
+  values['PressureLine width']='true'
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
  unused={'Flow','Softness','Sharpness','Scatter','Ratio','Mirror','Texture/Strength/','LightnessStrength','PaintThickness','Gradient','Hue','Saturation','Value','h','s','v','SmudgeRate','ColorRate','SmudgeRadius'}|({'Line width','Offset scale','Density'}if engine=='spraybrush'else set())

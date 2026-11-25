@@ -18,6 +18,11 @@ from legacy_radius872 import auto_generator_diameter
 def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=False):
     from krita_import import preset,enabled,size_like_controls,gbr,gih,raster,xml,brush_application
     from sketch_spray194 import COMPONENT194
+    # QVariant::toBool treats both "yes" and "no" as true. This option is
+    # checkable in native Sketch; normalize only this consumer's local values.
+    checked=params.get('PressureLine width')
+    if isinstance(checked,str) and checked.lower() in ('yes','no'):
+        params={**params,'PressureLine width':'true'}
     whole194=COMPONENT194.get()
     # Pinned KisSketchOpOptionData reads these with QVariant::toBool. Scope
     # normalization to ordinary Build-up root input without a rotation sensor,

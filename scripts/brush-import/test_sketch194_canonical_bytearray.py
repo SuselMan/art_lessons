@@ -71,7 +71,7 @@ class Sketch194CanonicalBytearrayTests(unittest.TestCase):
                             descriptors.append(d)
                         self.assertEqual(*descriptors)
 
-    def test_bundle_keeps_neighbour_and_noncanonical_guard(self):
+    def test_bundle_keeps_neighbour_and_noncanonical_checked_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);p=root/'bundle.bundle'
             with zipfile.ZipFile(p,'w') as z:
@@ -85,9 +85,8 @@ class Sketch194CanonicalBytearrayTests(unittest.TestCase):
                 z.writestr('neighbour.kpp',fixture('Line width','Line widthUseCurve','false',False))
                 z.writestr('noncanonical.kpp',fixture('Line width','PressureLine width','yes',True))
             c=import_one(p,root/'out')
-            self.assertEqual(len(c.brushes),5)
-            self.assertEqual([x['name'] for x in c.skipped],['noncanonical'])
-            self.assertTrue(c.skipped[0]['reasons'])
+            self.assertEqual(len(c.brushes),6)
+            self.assertEqual(c.skipped,[])
 
 
 if __name__=='__main__': unittest.main()
