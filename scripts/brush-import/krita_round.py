@@ -31,11 +31,11 @@ def roundmarker_preset(data, root, params, name):
     # Native Size is checkable and its flags are QVariant booleans. Work on a
     # local decoded copy; the original KPP bytes still determine identity.
     params=dict(params)
-    for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve'):
+    for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve','PressureSpacing','SpacingUseCurve','SpacingUseSameCurve'):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key!='PressureSize' and not(TIMING195.get()and key=='PressureRate'))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate'))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -59,12 +59,25 @@ def roundmarker_preset(data, root, params, name):
         raise ValueError('Round-marker requires unit constant flow')
     auto = _native_bool(params,'useAutoSpacing')
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
+    spacing_controls=[]
+    if is_enabled(params.get('PressureSpacing')):
+        from krita_import import _SOURCE_SCOPE
+        if _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]!='roundmarker':
+            raise ValueError('Round-marker spacing dynamics requires native root')
+        if TIMING195.get():raise ValueError('Round-marker spacing dynamics with timer unsupported')
+        from krita_import import size_like_controls
+        notes=[]
+        spacing_controls=size_like_controls(params,'Spacing',notes) if is_enabled(params.get('SpacingUseCurve','true')) else []
+        if is_enabled(params.get('SpacingUseCurve','true')) and (len(spacing_controls)!=1 or spacing_controls[0].get('control')!='pressure' or 'combine' in spacing_controls[0] or any(n['status']=='unsupported' for n in notes)):
+            raise ValueError('Unsupported round-marker Spacing sensors')
+        coefficient*=value('SpacingValue',1,0,1)
     if auto and 0 < coefficient < .001:
         raise ValueError('Round-marker auto-spacing coefficient below supported .001')
     # Native effectiveSpacing forces isotropic axes; a zero auto law is
     # equivalent to zero diameter law before its common .5px minimum step.
     profile = {'mode': 'kritaAuto' if auto and coefficient else 'diameter',
                'coefficient': coefficient, 'isotropic': True}
+    if spacing_controls:profile['dynamics']=spacing_controls
     d = descriptor(data, '')
     d.update(version=28, opacity=opacity, spacing=max(.000001, min(2, spacing)))
     if is_enabled(params.get('PressureSize')):
@@ -82,7 +95,9 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
-    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; constant diameter/spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
+    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
+    if is_enabled(params.get('PressureSpacing')):
+        notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
             'name': root.get('name') or PurePosixPath(name).stem,
             'source': PurePosixPath(name).name,

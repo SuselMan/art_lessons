@@ -112,7 +112,7 @@ class RoundMarkerTests(unittest.TestCase):
                 with self.subTest(checked=checked,curve=curve):
                     d=self.read({'PressureSize':checked,'SizeUseCurve':curve,'SizeUseSameCurve':'no','SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})['descriptor']
                     self.assertLess(d['sizeByPressure']['samples'][0],d['sizeByPressure']['samples'][-1])
-        for key in ('PressureSpacing','PressureOpacity','PressureFlow'):
+        for key in ('PressureOpacity','PressureFlow'):
             with self.subTest(key=key):self.assertIn(key,self.read({key:'no'},fail=True))
         with tempfile.TemporaryDirectory() as tmp:
             source=Image.open(io.BytesIO(authored({'SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})))
@@ -124,8 +124,20 @@ class RoundMarkerTests(unittest.TestCase):
             path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
             self.assertEqual(catalog.skipped,[]);curve=catalog.brushes[0]['descriptor']['sizeByPressure']['samples'];self.assertLess(curve[0],curve[-1])
 
+    def test_spacing_pressure_and_constant_use_existing_spacing_profile(self):
+        for auto in ('false','true'):
+            with self.subTest(auto=auto):
+                options={'PressureSpacing':'no','SpacingUseCurve':'yes','SpacingUseSameCurve':'no','SpacingValue':'.5','SpacingSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>','useAutoSpacing':auto,'autoSpacingCoeff':'.8'}
+                row=self.read(options);profile=row['descriptor']['behavior']['spacing']
+                self.assertEqual(profile['mode'],'kritaAuto' if auto=='true' else 'diameter')
+                self.assertAlmostEqual(profile['coefficient'],.4 if auto=='true' else .05)
+                self.assertEqual(profile['dynamics'][0]['control'],'pressure')
+                self.assertTrue(any(n['feature']=='roundMarkerSpacing' for n in row['compatibility']))
+                fixed=self.read({**options,'SpacingUseCurve':'false'})['descriptor']['behavior']['spacing']
+                self.assertNotIn('dynamics',fixed);self.assertAlmostEqual(fixed['coefficient'],profile['coefficient'])
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
-        for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true'},'PressureSpacing'),
+        for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'PressureOpacity':'true'},'PressureOpacity'),({'PressureFlow':'true'},'PressureFlow'),
                            ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
