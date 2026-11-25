@@ -8,6 +8,8 @@ summary: импорт внешних кистей
 Offline conversion of Procreate `.brush` / `.brushset` , Photoshop ABR 1/2 sampled and 6/7/9/10, and Krita `.kpp` / `.bundle` into Grafetto's shared `BrushDescriptor` contract. Python's standard library reads archives, keyed plist objects, Photoshop Action Descriptors and VMAL channels. Pillow decodes/resamples images; no external converter or vendor engine runs.
 
 ```sh
+pnpm install --frozen-lockfile
+node scripts/brush-import/build_bristle_saturation.mjs
 python3 -m venv ~/.local/share/grafetto/brush-import-python
 ~/.local/share/grafetto/brush-import-python/bin/pip install -r scripts/brush-import/requirements.txt
 ~/.local/share/grafetto/brush-import-python/bin/python scripts/brush-import/convert.py \
@@ -15,6 +17,12 @@ python3 -m venv ~/.local/share/grafetto/brush-import-python
   /path/to/pack.abr /path/to/pack.brushset
 ~/.local/share/grafetto/brush-import-python/bin/python -m unittest discover -s scripts/brush-import -v
 ```
+
+The build command creates the ignored `compile_bristle_saturation.mjs` helper
+in this checkout. Run it after installing dependencies and before importing
+brushes or running the Python suite, including in a fresh CI checkout. It is
+also built by the server Dockerfile. Building the helper does not imply that
+the complete Python suite passes; existing failures are tracked separately.
 
 Pass all source packs in one invocation: `manifest.json` is replaced, not appended. Output belongs outside Git. The converter does not delete files from an existing output folder. Asset binaries absent from the new manifest are unreferenced; use a new output folder when changing source packs. Do not redistribute commercial brush assets or commit them.
 

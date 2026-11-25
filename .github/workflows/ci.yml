@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build brush import helper
+        run: node scripts/brush-import/build_bristle_saturation.mjs
+
       # (#322) Without this the 13 paperAssets tests skip silently — the bake
       # output is gitignored, so a fresh checkout has nothing for them to
       # check. See .github/actions/paper-bake.
