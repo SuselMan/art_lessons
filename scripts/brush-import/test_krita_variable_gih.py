@@ -83,11 +83,21 @@ class VariableGihTests(unittest.TestCase):
       with self.subTest(w=w),tempfile.TemporaryDirectory()as tmp:
         c,_=self.imported(tmp,pipe([frame(2,2,[255]*4),frame(w,1,[128]*w)]));self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
         self.assertRegex(c.skipped[0]['reasons'][0],'2048|padding')
- def test_unequal_material_or_mixer_is_explicitly_unsupported(self):
-    for engine,app in [('paintbrush',2),('colorsmudge',1)]:
-      with self.subTest(engine=engine,app=app),tempfile.TemporaryDirectory()as tmp:
-        c,_=self.imported(tmp,pipe([frame(2,2,rgba(2,2),4),frame(4,2,rgba(4,2),4)]),engine=engine,application=app)
-        self.assertEqual(c.brushes,[]);self.assertIn('unsupported',c.skipped[0]['reasons'][0])
+ def test_unequal_lightness_material_is_explicitly_unsupported(self):
+    with tempfile.TemporaryDirectory()as tmp:
+      c,_=self.imported(tmp,pipe([frame(2,2,rgba(2,2),4),frame(4,2,rgba(4,2),4)]),engine='paintbrush',application=2)
+      self.assertEqual(c.brushes,[]);self.assertIn('unsupported',c.skipped[0]['reasons'][0])
+ def test_unequal_rgba_color_smudge193_preserves_geometry_assets_and_portable(self):
+    originals=[(2,2,rgba(2,2)),(4,2,rgba(4,2))]
+    with tempfile.TemporaryDirectory() as tmp:
+      data=pipe([frame(w,h,raw,4) for w,h,raw in originals]);c,_=self.imported(tmp,data,engine='colorsmudge',application=1);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['algorithm'],'krita-stamp');t=d['tip'];self.assertEqual([(g['sourceWidth'],g['sourceHeight'])for g in t['animation']['geometry']['frames']],[(2,2),(4,2)])
+      for i,(w,h,raw) in enumerate(originals):
+        self.assertEqual(self.source_bytes(c,t['animation']['frames'][i],w,h),raw[3::4])
+        for channel,aid in enumerate(t['color']['frames'][i]):self.assertEqual(self.source_bytes(c,aid,w,h),raw[channel::4])
+      path,env=self.bundle(c,tmp);out=convert.Catalog(Path(tmp)/'roundtrip');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes);self.assertEqual(out.assets,c.assets)
+      bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['tip']['animation']['geometry']['frames'].pop();path.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/'bad')
+      with self.assertRaises(ValueError):convert.portable_bundle(path,out)
+      self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
  def test_same_size_rgba_descriptor_and_assets_are_exactly_baseline84(self):
     with tempfile.TemporaryDirectory()as tmp:
       data=pipe([frame(4,2,rgba(4,2),4),frame(4,2,rgba(4,2),4)])
