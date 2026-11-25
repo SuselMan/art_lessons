@@ -73,7 +73,33 @@ def upgrade_tilt215(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def sketch194_scope(d):
+    from sketch_spray194 import scope194
+    if not scope194(d):return False
+    b=d['behavior'];allowed=[]
+    for table in (b.get('dynamics'),b.get('modulations')):
+        if isinstance(table,dict):
+            for key in ('size','opacity'):
+                v=table.get(key);values=v if isinstance(v,list) else [v]
+                allowed.extend(c for c in values if isinstance(c,dict) and c.get('control') in NEW)
+    rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None
+    if isinstance(composition,dict) and isinstance(composition.get('scaling'),list):allowed.extend(c for c in composition['scaling'] if isinstance(c,dict) and c.get('control') in NEW)
+    sketch=d.get('sketch');dynamics=sketch.get('dynamics') if isinstance(sketch,dict) else None
+    if isinstance(dynamics,dict):
+        for v in dynamics.values():
+            if isinstance(v,list):allowed.extend(c for c in v if isinstance(c,dict) and c.get('control') in NEW)
+    found=controls(d,NEW)
+    return bool(found) and len(found)==len(allowed) and not controls(d,OLD)
+
+def upgrade_sketch194(d):
+    old=controls(d,OLD)
+    if not old:return False
+    for c in old:c['control']={'tiltX':'kritaTiltX','tiltY':'kritaTiltY','tiltElevation':'kritaTiltElevation'}[c['control']]
+    if sketch194_scope(d):return True
+    for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
+    return False
+
 def validate_tilt215(d,depth):
     found=controls(d,NEW)
-    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not scope(d)):
+    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

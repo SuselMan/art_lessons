@@ -2,6 +2,7 @@ import {isDeformDescriptor} from './brushDeform.js'
 import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
 import {isBristleDescriptor,hasBristleResize141Scope,hasBristleSource143Scope} from './brushBristle.js'
+import {hasSketchSpray194Scope} from './brushSketchSpray194.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -11,6 +12,17 @@ function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  return [...(wanted.includes(String(value.control))?[value]:[]),...Object.values(value).flatMap(v=>controls(v,wanted))]
 }
 export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,names).length>0}
+/** Existing 194 renderer with explicitly named new sensors; old controls keep their law. */
+export function hasSketchTilt194Scope(d:unknown):boolean {
+ if(!obj(d)||!hasSketchSpray194Scope(d)||!obj(d.behavior))return false
+ const b=d.behavior,found=controls(d,names),allowed:Record<string,unknown>[]=[]
+ for(const table of [b.dynamics,b.modulations])if(obj(table))for(const key of ['size','opacity']){
+  const v=table[key],list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))
+ }
+ if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
+ if(obj(d.sketch)&&obj(d.sketch.dynamics))for(const v of Object.values(d.sketch.dynamics))if(Array.isArray(v))allowed.push(...v.filter(c=>obj(c)&&names.includes(String(c.control))))
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)

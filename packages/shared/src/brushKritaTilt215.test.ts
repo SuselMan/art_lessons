@@ -81,3 +81,15 @@ it('admits axis sensor in a bounded combined Pixel response and rejects unrelate
  const l=library(),d=l.brushes[0].descriptor as any;d.behavior.modulations.opacity=[{control:'off',minimum:0,jitter:0,combine:{mode:'max',scaling:[{control:'kritaTiltX',minimum:0,jitter:0},{control:'pressure',minimum:0,jitter:0}],additive:[]}}]
  expect(isBrushLibrary(l)).toBe(true);d.version=57;expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits explicitly named native tilt sensors in existing Sketch and Spray194',async()=>{
+ const {sketch173}=await import('./sketchProcedural173.testFixture'),{sprayRectangle155}=await import('./brushSprayRectangle155.testFixture')
+ for(const family of ['sketch','spray'] as const){
+  const d:any=family==='sketch'?sketch173():sprayRectangle155();d.version=194
+  if(family==='sketch'){d.sketch.maskSignal='native-dab-v1';d.sketch.composite='normal'}else d.spray.composite='normal'
+  d.behavior.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+  const l={schemaVersion:1,assets:[],skipped:[],brushes:[{name:'native',source:'own.kpp',warnings:[],descriptor:d}]}
+  expect(isBrushLibrary(l)).toBe(true);d.behavior.modulations.size[0].control='tiltX';expect(isBrushLibrary(l)).toBe(true)
+  d.behavior.modulations.size.push({control:'kritaTiltY',minimum:0,jitter:0});expect(isBrushLibrary(l)).toBe(false)
+ }
+})

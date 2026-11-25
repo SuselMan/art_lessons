@@ -7,6 +7,16 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_native_sketch_and_spray_tilt194_portable(self):
+  from test_sketch_spray194 import native194,check_portable
+  from krita_tilt215 import sketch194_scope
+  for engine in ('sketchbrush','spraybrush'):
+   data=native194(engine,params={'PressureSize':'true','SizeUseCurve':'true','SizeSensor':'<params id="xtilt"/>'})
+   with self.subTest(engine=engine),tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);catalog=Catalog(root/'out');record=preset(data,'tilt.kpp',catalog,{})
+    d=record['descriptor'];self.assertEqual(d['version'],194);self.assertTrue(sketch194_scope(d))
+    self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
+    check_portable(root,catalog,record)
  def test_pixel_combined_axis_and_pressure(self):
   options='<param name="PressureSize">true</param><param name="SizecurveMode">2</param><param name="SizeSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="xtilt"/></params>]]></param>'
   with tempfile.TemporaryDirectory() as tmp:

@@ -86,6 +86,10 @@ def lower194(data,root,params,name,catalog,external,resource):
   if family['particle'].get('image'):d['tip'].pop('sourceGeometry',None)
   if family['color'].get('sampleInput'):family['color']['sourcePolicy']='canonical-begin-v1'
  validate194(d)
+ from krita_tilt215 import upgrade_sketch194
+ if upgrade_sketch194(d):
+  validate194(d)
+  result['compatibility'].append(compatibility('sketchSprayTilt194','Krita tilt normalization is retained in the native Sketch/Spray194 renderer; input-device and raster differences require comparison.'))
  bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
  if bad:raise ValueError('Unlowered active native194 options: '+', '.join(bad))
  if ignored:result['compatibility'].append(compatibility('ignoredNative194','Native consumer does not instantiate these copied Pixel options: '+', '.join(sorted(set(ignored))), 'supported'))

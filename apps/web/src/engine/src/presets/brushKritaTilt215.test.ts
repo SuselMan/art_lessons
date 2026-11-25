@@ -159,3 +159,25 @@ it('evaluates Krita axis input inside a combined pressure sensor response',()=>{
  const sensor={control:'off' as const,minimum:0,jitter:0,combine:{mode:'max' as const,scaling:[axis,pressure],additive:[]}}
  expect(brushDynamicValue(sensor,d,beginBrushBehavior(d),0)).toBe(.5)
 })
+
+it('replays newly named and historical tilt controls with their respective 194 semantics',async()=>{
+ const {packDabs,unpackDabs}=await import('../../../../../../packages/shared/src/dabCodec')
+ const {usesNativeSketchSpray}=await import('./nativeBrushFeatures')
+ const {sprayRectangle155}=await import('../../../../../../packages/shared/src/brushSprayRectangle155.testFixture')
+ const d=sprayRectangle155();d.version=194;d.spray!.composite='normal';expect(usesNativeSketchSpray(d)).toBe(true)
+ const packets=[{...dab,tiltX:0},{...dab,x:4,tiltX:30},{...dab,x:8,tiltX:60}],roundtrip=unpackDabs(packDabs(packets))
+ const evaluate=(control:'kritaTiltX'|'tiltX',list:typeof packets)=>list.map(p=>brushDynamicValue({control,minimum:0,jitter:0},p,beginBrushBehavior(p),0))
+ expect(evaluate('kritaTiltX',roundtrip)).toEqual([1,.5,0]);expect(evaluate('tiltX',roundtrip)).toEqual([.5,2/3,5/6]);expect(evaluate('kritaTiltX',roundtrip)).toEqual(evaluate('kritaTiltX',packets))
+})
+
+it('replays native Spray194 generated stamps through packed tilt dabs',async()=>{
+ const {packDabs,unpackDabs}=await import('../../../../../../packages/shared/src/dabCodec')
+ const {sprayRectangle155}=await import('../../../../../../packages/shared/src/brushSprayRectangle155.testFixture')
+ const {mask190RootExecution}=await import('./independentMask190')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const b=sprayRectangle155();b.version=194;b.spray!.composite='normal';b.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ const e=mask190RootExecution(b,{brushRandom:{version:1,sequentialSeed:1,strokeSeed:2}})!
+ const inputs=[0,30,60].map((tiltX,i)=>({...dab,x:i*10,tiltX,sourceSize:10,sourceScale:1,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5,normalizedSpeed:0,t:i}))
+ const run=(packets:typeof inputs)=>{const state=beginBrushBehavior(packets[0],e);return packets.flatMap(p=>behaviorStampsForDab(b,p,state,[1,0,0]))}
+ const direct=run(inputs),replayed=run(unpackDabs(packDabs(inputs)) as typeof inputs);expect(direct.length).toBeGreaterThan(0);expect(replayed).toEqual(direct)
+})
