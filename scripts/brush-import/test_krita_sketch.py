@@ -3,9 +3,20 @@ import tempfile
 import unittest
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import preset,convert_krita
 
 class SketchTests(unittest.TestCase):
+    def test_public_qt_line_width_parsing_and_nonpositive_clamp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            cases=[('missing',None,None,1),('integer','2',None,2),('decimal','2.9',None,.01),('zero','0',None,.01),('negative','-2',None,.01),('overflow','2147483648',None,.01)]
+            for label,value,kind,expected in cases:
+                with self.subTest(label=label):
+                    width='' if value is None else '<param name="Sketch/lineWidth"'+(' type="'+kind+'"' if kind else '')+'>'+value+'</param>'
+                    options='<param name="Sketch/simpleMode">true</param><param name="PaintOpAction">1</param><param name="PressureLine width">true</param><param name="Line widthUseCurve">false</param><param name="Line widthValue">0.5</param>'+width
+                    path=root/(label+'.kpp');path.write_bytes(kpp(engine='sketchbrush',resources=options));c=Catalog(root/('out-'+label));convert_krita(path,c)
+                    self.assertEqual(c.skipped,[]);s=c.brushes[0]['descriptor']['sketch'];self.assertEqual(s['width'],expected)
+                    self.assertEqual('width' in s.get('dynamics',{}),expected!=.01)
     def convert(self,extra=''):
         data=kpp(engine='sketchbrush',resources='<param name="Sketch/simpleMode">true</param>'+extra)
         with tempfile.TemporaryDirectory() as d:return preset(data,'test.kpp',Catalog(Path(d)),{})

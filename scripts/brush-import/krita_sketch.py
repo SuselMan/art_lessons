@@ -7,7 +7,7 @@ from native_timing195 import clock_enabled
 import io
 import struct
 import hashlib
-import math
+import math,re
 import xml.etree.ElementTree as ET
 from PIL import Image, PngImagePlugin
 from brush_contract import finalize_identity,compatibility
@@ -57,6 +57,22 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         value=numeric(params.get(key),default)
         if not math.isfinite(value) or not lo<=value<=hi:raise ValueError('Sketch setting outside bounded range: '+key)
         return value
+    # KisPropertiesConfiguration::getInt uses QVariant::toInt on the
+    # serialized QString/QByteArray. Invalid and overflowing values become 0.
+    # Native Sketch then clamps line width to at least .9 during painting;
+    # the existing renderer uses the same clamp, while its descriptor requires
+    # a positive width, so encode nonpositive source values as .01.
+    width_text=params.get('Sketch/lineWidth')
+    if width_text is None:width=1
+    else:
+        node=next((p for p in reversed(root.findall('param')) if p.get('name')=='Sketch/lineWidth'),None)
+        text=width_text.strip(' \t\r\n\v\f') if node is not None and node.get('type')=='bytearray' else width_text.strip()
+        digits=text.lstrip('+-').lstrip('0')
+        width=int(text) if re.fullmatch(r'[+-]?[0-9]+',text) and len(digits)<=10 and len(text)<4000 else 0
+        if not -2147483648<=width<=2147483647:width=0
+        if width>1000:raise ValueError('Sketch setting outside bounded range: Sketch/lineWidth')
+    nonpositive_width=width<=0
+    width=max(width,.01)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     private_external=external
     if pipe182:
@@ -101,11 +117,12 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if simple:behavior.pop('rotation',None)
     behavior.pop('scatter',None);behavior.pop('spacing',None)
     behavior['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    d['sketch']={'version':1,'mode':'simple'if simple else'mask',**({'maskSize':mask_size}if not simple and not procedural else{}),'width':number('Sketch/lineWidth',1,.01,1000),'offset':number('Sketch/offset',30,-1000,1000)/100,'probability':number('Sketch/probability',.5,0,1),
+    d['sketch']={'version':1,'mode':'simple'if simple else'mask',**({'maskSize':mask_size}if not simple and not procedural else{}),'width':width,'offset':number('Sketch/offset',30,-1000,1000)/100,'probability':number('Sketch/probability',.5,0,1),
                  **{target:enabled(params.get('Sketch/'+source,str(default).lower())) for target,source,default in [('connect','makeConnection',True),('magnetify','magnetify',True),('randomRGB','randomRGB',False),('randomOpacity','randomOpacity',False),('distanceDensity','distanceDensity',True),('distanceOpacity','distanceOpacity',False),('antialias','antiAliasing',False)]}}
     if not simple and d['sketch']['distanceOpacity']:d['sketch']['distanceOpacityPolicy']='generic-clamp-v1'
     notes=[];controls={}
     for option,key in [('Line width','width'),('Offset scale','offset'),('Density','probability')]:
+        if key=='width' and nonpositive_width:continue # native max(.9, factor * nonpositive width)
         if not enabled(params.get('Pressure'+option)):continue
         local=[];values=size_like_controls(params,option,local,allow_time=True)
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Sketch '+option+' sensor combination')
@@ -126,6 +143,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         for note in result['compatibility']:
             if note['feature']=='sketchMask':note['detail']=note['detail'].replace('mask distanceOpacity and timers remain unsupported','timers remain unsupported')
         result['compatibility'].append(compatibility('sketchDistanceOpacity','Explicit generic-clamp-v1: signed Qt5 half-up distance factor then random opacity, normalized to [0,1] before line AA/request union; request Opacity applies once. Negative rectangular-mask corners match generic native U8 clamping, not optimized native signed byte artifacts.'))
+    if nonpositive_width:result['compatibility'].append(compatibility('nativeSketchMinLineWidth','Native Sketch clamps nonpositive integer line width to .9 pixels; width dynamics cannot increase that value. The .01 descriptor value uses the same renderer clamp.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_mirror:result['compatibility'].append(compatibility('ignoredNativeMirror','This native paintop does not connect the brush Mirror option to its rendering path. Captured unused Brush Mirror settings do not change rendering; canvas symmetry is separate.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
