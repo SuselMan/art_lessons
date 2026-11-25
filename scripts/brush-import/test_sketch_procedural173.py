@@ -34,8 +34,17 @@ class SketchProcedural173Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    _,b,_=self.make(Path(tmp),extra=extra);q=b['descriptor']['behavior']['rotation'];self.assertEqual(q['follow'],0);self.assertEqual(q['random'],'none');self.assertEqual(q['composition']['strength'],.25);self.assertEqual(q['composition']['scaling'][0]['control'],'pressure')
  def test_native_nonclosed_options_reject(self):
-  for extra in['<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>','<param name="PaintOpAction">2</param>','<param name="Krita/erase">true</param>','<param name="PressureSoftness">true</param>']:
+  for extra in['<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>']:
    with tempfile.TemporaryDirectory()as tmp,self.subTest(extra=extra),self.assertRaises(ValueError):self.make(Path(tmp),extra=extra)
+ def test_native_194_wash_erase_and_unused_softness(self):
+  cases=[('<param name="PaintOpAction">2</param>','wash'),('<param name="Krita/erase">true</param>','erase'),('<param name="PressureSoftness">true</param>','softness')]
+  for extra,case in cases:
+   with tempfile.TemporaryDirectory()as tmp,self.subTest(case=case):
+    root=Path(tmp);_,b,c=self.make(root/'in',extra=extra);d=b['descriptor'];self.assertEqual(d['version'],194);self.assertEqual(d['sketch']['maskSignal'],'native-dab-v1')
+    if case=='wash':self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+    elif case=='erase':self.assertIs(d['behavior']['erase'],True)
+    else:self.assertNotIn('softness',d['behavior'].get('modulations',{}))
+    env={'library':c.write(),'assets':{}};p=root/'portable.json';p.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(p,out);self.assertEqual(out.brushes,[b])
  def test_old_simple_whole_record_unchanged(self):
   ns={'__name__':'old'};exec(compile(subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_sketch.py']),'old.py','exec'),ns)
   # Existing simple branch bypasses the new selector and original bytes stay authority.
