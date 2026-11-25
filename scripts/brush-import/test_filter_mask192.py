@@ -41,6 +41,22 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_point_filters_factory_fallback_in_public_kpp_and_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,key,native_default,authored in [('desaturate','type',0,3),('posterize','steps',16,7)]:
+                nested='<param name="Filter/configuration"><![CDATA[<params><param name="'+key+'">'+str(authored)+'</param></params>]]></param>'
+                for label,config,expected in [('nested',nested,native_default),('root',nested+'<filterconfig><param name="'+key+'">'+str(authored)+'</param></filterconfig>',authored)]:
+                    for mode in ('copy','multiply'):
+                        for bundle in (False,True):
+                            with self.subTest(kind=kind,label=label,mode=mode,bundle=bundle):
+                                raw=kpp(engine='filter',mode=mode,resources='<param name="Filter/id">'+kind+'</param>'+config)
+                                stem=kind+label+mode+str(bundle);path=root/(stem+('.bundle' if bundle else '.kpp'))
+                                if bundle:
+                                    with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                                else:path.write_bytes(raw)
+                                catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
+                                self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['filter'][key],expected)
     def test_gaussian_factory_fallback_in_public_expanded_bundle(self):
         nested='<param name="Filter/configuration"><![CDATA[<params><param name="horizRadius">12</param><param name="vertRadius">13</param></params>]]></param>'
         root_config='<filterconfig><param name="horizRadius">2</param><param name="vertRadius">3</param></filterconfig>'
