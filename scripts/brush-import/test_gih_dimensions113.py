@@ -37,5 +37,6 @@ class Dimensions113(unittest.TestCase):
   for engine,extra in[('hatchingbrush',''),('hairybrush',''),('sketchbrush','<param name="Sketch/simpleMode">true</param>'),('curvebrush','<param name="Curve/lineWidth">4</param>')]:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe([('pressure',2),('xtilt',3)],3)})
-    if engine!='curvebrush':self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine not in ('curvebrush','sketchbrush'):self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine=='sketchbrush':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],194);self.assertEqual(c.brushes[0]['descriptor']['sketch']['mode'],'simple')
     for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'dimensions')

@@ -157,7 +157,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         notes+=local
     if controls:d['sketch']['dynamics']=controls
     ignored={'autoSpacing','standardMaskProfile','radialCurveProfile','gaussianProcedural','softCurveGenerator','gihSelection','RotationComposition','RotationSensor'}
-    result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored and n['feature']!='kritaEngine']+notes
+    result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored and n['feature']!='kritaEngine' and not(simple and n['feature'].startswith('gih'))]+notes
     for n in result['compatibility']:
         if n['feature']=='activeDynamics':n['detail']=', '.join(v for v in n['detail'].split(', ')if v not in ('PressureLine width','PressureOffset scale','PressureDensity','PressureRotation'))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='activeDynamics' or n['detail']]

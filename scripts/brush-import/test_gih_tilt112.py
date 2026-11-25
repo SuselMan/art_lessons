@@ -40,5 +40,9 @@ class Tilt112(unittest.TestCase):
   for engine in['hatchingbrush','sketchbrush','hairybrush','curvebrush']:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,engine=engine)
-    if engine!='curvebrush':self.assertFalse(c.brushes);self.assertTrue(c.skipped)
-    for row in c.brushes:self.assertFalse(row['descriptor']['tip'].get('animation',{}).get('mode')in('xtilt','ytilt'));self.assertFalse(any(n['feature']=='gihTilt'and n['status']=='supported'for n in row.get('compatibility',[])))
+    if engine not in ('curvebrush','sketchbrush'):self.assertFalse(c.brushes);self.assertTrue(c.skipped)
+    if engine=='sketchbrush':
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],194);a=d['tip']['animation'];self.assertEqual((a['mode'],a['rank'],a['roundingPolicy']),('xtilt',5,'qt5-half-up-v1'));self.assertEqual(len(a['frames']),2)
+     env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode()for aid,asset in c.assets.items()}};path=Path(tmp)/'sketch.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+    else:
+     for row in c.brushes:self.assertFalse(row['descriptor']['tip'].get('animation',{}).get('mode')in('xtilt','ytilt'));self.assertFalse(any(n['feature']=='gihTilt'and n['status']=='supported'for n in row.get('compatibility',[])))

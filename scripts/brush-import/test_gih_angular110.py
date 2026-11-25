@@ -36,7 +36,8 @@ class Angular110(unittest.TestCase):
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe()})
     # Curve deliberately ignores the original brush_definition; it may import its own round tip.
-    if engine!='curvebrush':self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine not in ('curvebrush','sketchbrush'):self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine=='sketchbrush':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],194);self.assertEqual(c.brushes[0]['descriptor']['sketch']['mode'],'simple');self.assertFalse(any(n['feature'].startswith('gih') for n in c.brushes[0]['compatibility']));self.assertFalse(any(w.startswith('gih') for w in c.brushes[0]['warnings']))
     for record in c.brushes:
      self.assertNotEqual(record['descriptor']['tip'].get('animation',{}).get('mode'),'angular')
      self.assertFalse(any(n.get('feature')=='gihAngular'and n.get('status')=='supported'for n in record.get('compatibility',[])))
