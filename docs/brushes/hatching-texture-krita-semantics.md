@@ -196,4 +196,3 @@ These are the reasons the `hatchingTexture` note reports `approximate` and not
   both are open items in #872 independently of the texture loss.
 - Hatching mask noise (revision 204) combined with a texture stays refused; it
   needs its own scope decision before it can be admitted.
-
