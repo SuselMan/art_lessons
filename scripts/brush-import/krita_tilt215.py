@@ -12,10 +12,11 @@ def controls(value, names):
 def scope(d):
     if not isinstance(d,dict) or d.get('version')!=215 or d.get('model')!='stamp' or any(k in d for k in FORBIDDEN):return False
     b=d.get('behavior');tip=d.get('tip')
-    if not isinstance(b,dict) or not isinstance(tip,dict) or set(b)-{'version','modulations','rendering','spacing','mirror','scatter','speedInput','softness'} or any(k in tip for k in ('animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape')):return False
+    if not isinstance(b,dict) or not isinstance(tip,dict) or set(b)-{'version','modulations','rendering','spacing','mirror','scatter','speedInput','softness'} or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
+    if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-{'size','opacity','flow','roundness','scatter','softness'}:return False
-    allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness')) else []
+    if not isinstance(m,dict) or set(m)-{'size','opacity','flow','roundness','scatter','softness','sharpness'}:return False
+    allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness','sharpness') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness','sharpness')) else []
     for key in ('spacing','mirror'):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)

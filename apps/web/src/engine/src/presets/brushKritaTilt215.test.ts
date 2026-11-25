@@ -63,3 +63,12 @@ it('applies axis tilt to standard generator softness before mask rendering',asyn
  const softness=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].softnessScale}
  expect(softness(0)).toBeCloseTo(.8);expect(softness(-30)).toBeCloseTo(.4);expect(softness(60)).toBe(0)
 })
+
+it('applies axis tilt to native alpha threshold strength',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const {brushAlphaThreshold,brushAlphaThresholdValue}=await import('./brushAlphaThreshold')
+ const threshold={value:1,softness:0},brush={...DIGITAL_BRUSHES[0],version:215,tip:{...DIGITAL_BRUSHES[0].tip,alphaThreshold:threshold},behavior:{version:2 as const,modulations:{sharpness:[{control:'kritaTiltY' as const,minimum:0,jitter:0}]}}}
+ const result=(tiltY:number)=>{const d={...dab,tiltY},stamp=behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0];return brushAlphaThreshold(.5,{...threshold,value:brushAlphaThresholdValue(threshold,stamp.sharpnessScale)})}
+ expect(result(0)).toBe(1);expect(result(60)).toBe(0)
+})
