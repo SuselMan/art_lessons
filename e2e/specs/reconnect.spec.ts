@@ -31,7 +31,7 @@ test.describe('a connection that drops mid-lesson', () => {
 
     await context.setOffline(true)
     await transport.cut()
-    await expect(page.getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
 
     // Painted locally with no server in reach — the optimistic local island.
     // If this stopped working, a dropped wifi would mean a pen that does
@@ -90,7 +90,7 @@ test.describe('a connection that drops mid-lesson', () => {
 
       await student.setOffline(true)
       await transport.cut()
-      await expect(studentPage.getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
+      await expect(studentPage.getByRole('banner').getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
       // Drawn while the student cannot hear about it: no live packet, no
       // `operation_confirmed`. The only way it reaches them is the tail of the
       // `room_state` their rejoin will be answered with.
@@ -134,7 +134,7 @@ test.describe('a connection that drops mid-lesson', () => {
 
     await context.setOffline(true)
     await transport.cut()
-    await expect(page.getByRole('status').filter({ hasText: 'No connection' })).toBeVisible({ timeout: slow(20_000) })
+    await expect(page.getByRole('banner').getByRole('status').filter({ hasText: 'No connection' })).toBeVisible({ timeout: slow(20_000) })
 
     const name = await page.evaluate(id => window.__roomStore!.getState().layerState.items[id]?.name, upper)
     if (!name) throw new Error('e2e: the new layer is not in the store')
