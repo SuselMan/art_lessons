@@ -5,6 +5,7 @@ import {isBristleDescriptor,hasBristleResize141Scope,hasBristleSource143Scope} f
 import {hasSketchSpray194Scope} from './brushSketchSpray194.js'
 import {hasColorSmudge193Scope} from './brushColorSmudge193.js'
 import {hasFilterMask192Scope} from './brushFilterMask192.js'
+import {isCloneDescriptor} from './brushClone.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -53,17 +54,18 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  const curve=d.model==='stamp'&&obj(d.curveTrace)&&d.curveTrace.version===2&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
  const hatch=d.model==='stamp'&&obj(d.hatching)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid'].every(k=>d[k]===undefined)&&isHatchingDescriptor(d)
  const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&(d.bristle.initialization===undefined||hasBristleResize141Scope(d)||hasBristleSource143Scope(d))&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
- if(!deform&&!curve&&!hatch&&!bristle&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
+ const clone=d.model==='stamp'&&obj(d.clone)&&d.clone.sourcePolicy===undefined&&d.clone.source===undefined&&d.clone.healing===undefined&&d.clone.resetSourcePoint===undefined&&isCloneDescriptor(d)
+ if(!deform&&!curve&&!hatch&&!bristle&&!clone&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
  if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(d.texture.application.mode))||d.texture.material!==undefined))return false
  const b=d.behavior,t=d.tip
  if(obj(t.alphaThreshold)&&t.alphaThreshold.alignment!==undefined)return false
- if(Object.keys(b).some(k=>!(deform?['version','modulations','rendering','spacing','rotation','speedInput']:curve?['version','modulations','rendering','speedInput']:hatch?['version','modulations','rendering','spacing','mirror','speedInput']:bristle?['version','modulations','rendering','spacing','rotation','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
+ if(Object.keys(b).some(k=>!(deform||bristle||clone?['version','modulations','rendering','spacing','rotation','speedInput']:curve?['version','modulations','rendering','speedInput']:hatch?['version','modulations','rendering','spacing','mirror','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
  const m=obj(b.modulations)?b.modulations:{},found=controls(d,names)
  if(m.grainDepth!==undefined&&d.texture===undefined)return false
- if(Object.keys(m).some(k=>!(deform||bristle?['size','opacity']:hatch?['size','opacity','grainDepth']:curve?['opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
+ if(Object.keys(m).some(k=>!(deform||bristle||clone?['size','opacity']:hatch?['size','opacity','grainDepth']:curve?['opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
  const allowed=['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
- if(!deform&&!curve&&!hatch&&!bristle)for(const list of Object.values(m))if(Array.isArray(list))for(const entry of list)if(obj(entry)&&obj(entry.combine)&&entry.combine.absolute===undefined&&Array.isArray(entry.combine.scaling))allowed.push(...entry.combine.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
- if(!deform&&!curve&&!bristle)for(const profile of hatch?[b.mirror]:[b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
+ if(!deform&&!curve&&!hatch&&!bristle&&!clone)for(const list of Object.values(m))if(Array.isArray(list))for(const entry of list)if(obj(entry)&&obj(entry.combine)&&entry.combine.absolute===undefined&&Array.isArray(entry.combine.scaling))allowed.push(...entry.combine.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
+ if(!deform&&!curve&&!bristle&&!clone)for(const profile of hatch?[b.mirror]:[b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.colorAdjustment))for(const c of Object.values(b.colorAdjustment))if(obj(c)&&names.includes(String(c.control)))allowed.push(c)
  if(curve&&obj(d.curveTrace)&&obj(d.curveTrace.dynamics))for(const value of Object.values(d.curveTrace.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))

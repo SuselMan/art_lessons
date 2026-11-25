@@ -105,3 +105,9 @@ it('admits native Filter192 axis size and rejects unconsumed spacing sensors',as
  const d=filter192();d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]};expect(isBrushLibrary(library192(d))).toBe(true)
  d.behavior!.spacing={mode:'diameter',coefficient:.2,dynamics:[{control:'kritaTiltY',minimum:0,jitter:0}]};expect(isBrushLibrary(library192(d))).toBe(false)
 })
+
+it('admits ordinary Clone axes and rejects projection or reset authorities',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.clone={version:1,moveSourcePoint:true};d.behavior.rendering={mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'};d.behavior.modulations.size=[{control:'kritaTiltX',minimum:0,jitter:0}]
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ d.version=54;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.clone.resetSourcePoint=true;expect(isBrushLibrary(l)).toBe(false)
+})

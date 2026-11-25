@@ -123,5 +123,9 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if texture_enabled and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
     if ignored_flow:ignored.append(compatibility('nativeIgnored.cloneFlow','Native DuplicateOp does not construct or apply a Flow option; original setting remains in source identity.','supported'))
     if ignored_perspective:ignored.append(compatibility('nativeIgnored.cloneCorrectPerspective','KDE/krita 41bef33e41ebf15d394096d275c49c7c52b25f9a kis_duplicateop.cpp144-179 comments out perspective correction; active180-188 always copies OLD source. Checked setting retained in original source identity; no homography or canvas perspective-grid support is claimed.','supported'))
-    result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]+ignored;result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
+    result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]+ignored
+    if d['version']==54 and not TIMING195.get():
+        from krita_tilt215 import upgrade_tilt215
+        if upgrade_tilt215(d):result['compatibility'].append(compatibility('cloneTilt215','Krita tilt normalization is retained for Size, Opacity and Rotation in ordinary Clone; native input and source sampling require comparison.'))
+    result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
     return result

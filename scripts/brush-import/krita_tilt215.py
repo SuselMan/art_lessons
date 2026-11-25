@@ -25,24 +25,26 @@ def scope(d):
     if not is_bristle and isinstance(hair,dict) and 'initialization' in hair:
         from bristle_soak139 import bristle_resize141_scope,bristle_source143_scope
         is_bristle=bristle_resize141_scope(d) or bristle_source143_scope(d)
-    if not is_deform and not is_curve and not is_hatch and not is_bristle and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
+    clone=d.get('clone')
+    is_clone=(d.get('model')=='stamp' and isinstance(clone,dict) and set(clone)=={'version','moveSourcePoint'} and clone.get('version')==1 and type(clone.get('moveSourcePoint')) is bool and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and render.get('wetEdges')==0 and render.get('burntEdges')==0 and not any(k in d for k in FORBIDDEN if k!='clone') and 'scatter' not in d)
+    if not is_deform and not is_curve and not is_hatch and not is_bristle and not is_clone and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
     texture=d.get('texture')
     if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material' in texture):return False
     if is_hatch and texture is not None and (texture['application'].get('mode') not in ('multiply','subtract') or 'eraseId' in texture):return False
-    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform or is_bristle else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','speedInput'} if is_hatch else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
+    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform or is_bristle or is_clone else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','speedInput'} if is_hatch else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
     if set(b)-allowed_behavior or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
     if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform or is_bristle else {'size','opacity','grainDepth'} if is_hatch else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
+    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform or is_bristle or is_clone else {'size','opacity','grainDepth'} if is_hatch else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
     if 'grainDepth' in m and texture is None:return False
     allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth')) else []
-    if not (is_deform or is_curve or is_hatch or is_bristle):
+    if not (is_deform or is_curve or is_hatch or is_bristle or is_clone):
         for values in m.values():
             if isinstance(values,list):
                 for entry in values:
                     combo=entry.get('combine') if isinstance(entry,dict) else None
                     if isinstance(combo,dict) and 'absolute' not in combo and isinstance(combo.get('scaling'),list):allowed.extend(c for c in combo['scaling'] if isinstance(c,dict) and c.get('control') in NEW)
-    for key in (() if is_deform or is_curve or is_bristle else ('mirror',) if is_hatch else ('spacing','mirror')):
+    for key in (() if is_deform or is_curve or is_bristle or is_clone else ('mirror',) if is_hatch else ('spacing','mirror')):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)
     rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None

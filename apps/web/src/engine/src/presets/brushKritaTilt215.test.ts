@@ -198,3 +198,14 @@ it('retains Filter192 renderer and its immutable legacy input law',async()=>{
  expect(brushDynamicValue(brush.behavior!.modulations!.size![0],roundtrip,beginBrushBehavior(roundtrip),0)).toBe(0)
  expect(brushDynamicValue({control:'tiltElevation',minimum:0,jitter:0},roundtrip,beginBrushBehavior(roundtrip),0)).toBeCloseTo(1/3)
 })
+
+it('retains ordinary captured Clone source and axis-sensitive stamp size on replay',async()=>{
+ const {spray133}=await import('../../../../../../packages/shared/src/sprayWash133.testFixture')
+ const {packDabs,unpackDabs}=await import('../../../../../../packages/shared/src/dabCodec')
+ const {assertBrushExecutionContext,brushExecutionContext}=await import('./brushExecutionContext')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush=spray133();delete brush.spray;brush.version=215;brush.clone={version:1,moveSourcePoint:true};brush.behavior!.rendering!.accumulation='directOver';brush.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ const execution=brushExecutionContext(undefined,{version:1,clone:{x:3,y:4,offsetX:-2,offsetY:1}});expect(()=>assertBrushExecutionContext(brush,execution)).not.toThrow()
+ const inputs=[0,30].map((tiltX,i)=>({...dab,x:i*10,tiltX})),run=(list:typeof inputs)=>list.map(p=>behaviorStampsForDab(brush,p,beginBrushBehavior(p,execution),[1,0,0])[0])
+ const direct=run(inputs);expect(direct[1].size).toBeCloseTo(direct[0].size/2);expect(run(unpackDabs(packDabs(inputs)) as typeof inputs)).toEqual(direct)
+})

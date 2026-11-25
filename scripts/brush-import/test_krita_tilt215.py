@@ -7,6 +7,12 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_ordinary_clone_tilt_kpp(self):
+  options='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='duplicate',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d));self.assertEqual(d['clone'],{'version':1,'moveSourcePoint':True})
+   self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
  def test_native_filter_tilt192(self):
   from krita_tilt215 import filter192_scope,validate_tilt215
   options='<param name="Filter/id">invert</param><param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="declination"/>]]></param>'
