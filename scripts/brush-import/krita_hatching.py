@@ -160,7 +160,15 @@ def hatching_preset(data,root,params,name,catalog,external):
     if not enabled(params.get('Hatching/bool_nocrosshatching','true')):
         for key,value in [('perpendicular','perpendicular'),('minusthenplus','minusPlus'),('plusthenminus','plusMinus'),('moirepattern','moire')]:
             if enabled(params.get('Hatching/bool_'+key)):style=value;break
-    intervals=2 if separation_fallback else number('separationintervals',2,2,7)
+    # initializeTwin reads intervals even while the option is unchecked, but
+    # HatchingBrush uses them only in the checked separation branch. Preserve
+    # valid values and canonicalize inert invalid ones for the descriptor.
+    if not enabled(checked):
+        try: inactive_intervals=float(params.get('Hatching/separationintervals') or 2)
+        except (ValueError,TypeError): inactive_intervals=2
+        intervals=inactive_intervals if math.isfinite(inactive_intervals) and 2<=inactive_intervals<=7 and inactive_intervals.is_integer() else 2
+    else:
+        intervals=2 if separation_fallback else number('separationintervals',2,2,7)
     if int(intervals)!=intervals:raise ValueError('Hatching separation intervals must be integer')
     # initializeTwin reads each origin with getDouble's zero default.
     h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',1,.1,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}

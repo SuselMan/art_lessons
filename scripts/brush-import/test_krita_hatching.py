@@ -82,6 +82,13 @@ class HatchingTests(unittest.TestCase):
             with self.subTest(flag=flag):
                 d=self.convert('<param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']
                 self.assertNotIn('separation',d.get('dynamics',{}))
+    def test_unchecked_separation_ignores_inactive_intervals(self):
+        for value in ('0','1','8','-1','nonsense','NaN','2.5'):
+            with self.subTest(value=value):
+                d=self.convert('<param name="PressureSeparation">false</param><param name="Hatching/separationintervals">'+value+'</param>')['descriptor']['hatching']
+                self.assertEqual(d['intervals'],2);self.assertNotIn('separation',d.get('dynamics',{}))
+        d=self.convert('<param name="PressureSeparation">false</param><param name="Hatching/separationintervals">5</param>')['descriptor']['hatching']
+        self.assertEqual(d['intervals'],5)
 
     def test_checked_cross_control_keeps_presence(self):
         a=self.convert('<param name="PressureCrosshatching">true</param><param name="CrosshatchingUseCurve">false</param>');self.assertIn('cross',a['descriptor']['hatching']['dynamics']);self.assertFalse(any(n['status']=='unsupported' and 'PressureCrosshatching' in n['detail'] for n in a['compatibility']))
