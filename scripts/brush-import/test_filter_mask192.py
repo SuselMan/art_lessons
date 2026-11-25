@@ -41,6 +41,27 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_native_filter192_root_configuration_is_authoritative(self):
+        choices=[('colorbalance','<param name="cyan_red_shadows">60</param>'),('hsvadjustment','<param name="type">0</param><param name="s">50</param><param name="compatibilityMode">false</param>'),('noise','<param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param>')]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,fields in choices:
+                nested='<param name="Filter/configuration"><![CDATA[<params>'+fields+'</params>]]></param>'
+                for mode,config in [('nested',nested),('root',nested+'<filterconfig>'+fields+'</filterconfig>')]:
+                    for bundle in (False,True):
+                        with self.subTest(kind=kind,mode=mode,bundle=bundle):
+                            raw=kpp(engine='filter',resources='<param name="Filter/id">'+kind+'</param>'+config)
+                            stem=kind+mode+str(bundle);path=root/(stem+('.bundle' if bundle else '.kpp'))
+                            if bundle:
+                                with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                            else:path.write_bytes(raw)
+                            catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
+                            if mode=='nested' and kind in ('noise','hsvadjustment'):
+                                self.assertEqual(len(catalog.skipped),1);self.assertEqual(catalog.brushes,[]);continue
+                            self.assertEqual(catalog.skipped,[]);f=catalog.brushes[0]['descriptor']['filter']
+                            if kind=='colorbalance':self.assertEqual(f['shadows'][0],0 if mode=='nested' else .6)
+                            elif kind=='hsvadjustment':self.assertEqual(f['amount'],.5)
+                            else:self.assertEqual(f['seeds'],[1,2,3,4])
     def test_point_filters_factory_fallback_in_public_kpp_and_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

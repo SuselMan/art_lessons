@@ -43,7 +43,10 @@ def lower_filter192(data,root,params,name,catalog,external):
     elif params.get('Filter/id')=='noise':
         configs=root.findall('filterconfig')
         if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+        # Native FilterOp replaces the copied property with factory config
+        # loaded from the root. In Noise, missing seeds select fresh native
+        # randomness, for which deterministic Grafetto replay is not available.
+        cfg=configs[0] if configs else None
         config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
         if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
         if set(config)-{'level','opacity','grayscale','seedThreshold','seedRed','seedGreen','seedBlue'}:raise ValueError('Unknown Noise setting')
@@ -52,6 +55,7 @@ def lower_filter192(data,root,params,name,catalog,external):
             except (ValueError,TypeError):raise ValueError('Invalid Noise parameter')from None
             if not 0<=value<=limit:raise ValueError('Noise parameter outside native range')
             return value
+        if any(k not in config for k in ('seedThreshold','seedRed','seedGreen','seedBlue')):raise ValueError('Noise missing native random seeds is not replayable')
         seeds=[integer(k,None,2147483647)for k in ('seedThreshold','seedRed','seedGreen','seedBlue')]
         gray=config.get('grayscale','false').lower()
         if gray not in ('true','false','1','0'):raise ValueError('Invalid Noise grayscale')
@@ -59,7 +63,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     elif params.get('Filter/id')=='hsvadjustment':
         configs=root.findall('filterconfig')
         if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+        cfg=configs[0] if configs else None
         config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
         if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
         if set(config)-{'h','s','v','type','colorize','compatibilityMode'}:raise ValueError('Unknown HSV adjustment setting')
@@ -71,7 +75,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     elif params.get('Filter/id')=='colorbalance':
         configs=root.findall('filterconfig')
         if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+        cfg=configs[0] if configs else None
         config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
         if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
         keys=[axis+'_'+tone for tone in ('shadows','midtones','highlights') for axis in ('cyan_red','magenta_green','yellow_blue')]
