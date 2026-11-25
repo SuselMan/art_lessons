@@ -32,7 +32,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
     if d.get('mixer')or d.get('tip',{}).get('material')or d.get('tip',{}).get('color')or d['behavior'].get('dual'):raise ValueError('Tangent requires an alpha mask, without dual/mixer/material colour')
     if d['behavior'].get('colorAdjustment')or any(k in d['behavior'].get('dynamics',{})or k in d['behavior'].get('modulations',{})for k in ('hue','saturation','brightness')):raise ValueError('Tangent foreground colour dynamics unsupported')
-    d.update(version=56,model='stamp',category='paint',paperInteraction=0)
+    d.update(version=148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
     d.pop('wet',None)
     d['tangentNormal']={'version':1,'direction':{0:'tilt',1:'direction',3:'mix'}[direction],'channels':channels,'elevationSensitivity':elevation,'mix':mix}
     rendering=d['behavior'].setdefault('rendering',{})

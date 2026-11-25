@@ -14,3 +14,15 @@ class TangentNormalTests(unittest.TestCase):
     def test_invalid_and_missing_sensor(self):
         for key,value in [('directionType','2'),('directionType','1.5'),('swizzleRed','6'),('mixValue','nan'),('elevationSensitivity','-1')]:
             with self.assertRaises(ValueError):self.convert('<param name="Tangent/'+key+'">'+value+'</param>')
+
+class TangentCompoundScatterTests(unittest.TestCase):
+    def test_root_buildup_scatter_compound(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import preset
+        extra='<param name="PressureScatter">true</param><param name="ScatterValue">5</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+        with TemporaryDirectory() as folder:
+            d=preset(kpp(engine='tangentnormal',resources=extra),'normal.kpp',Catalog(Path(folder)),{})['descriptor']
+        self.assertEqual(d['version'],148);self.assertEqual(d['scatter']['radius'],5)
+        self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
