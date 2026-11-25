@@ -670,10 +670,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             params['Texture/Pattern/Enabled']='true'
             # The other native texture checkboxes use the same getBool path.
             for key in ('Invert','UseSoftTexturing','isRandomOffsetX','isRandomOffsetY','AutoInvertOnErase'):
-                name='Texture/Pattern/'+key
-                value=params.get(name)
+                flag_name='Texture/Pattern/'+key
+                value=params.get(flag_name)
                 if isinstance(value,str) and value.lower() not in ('','0','false'):
-                    params[name]='true'
+                    params[flag_name]='true'
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.

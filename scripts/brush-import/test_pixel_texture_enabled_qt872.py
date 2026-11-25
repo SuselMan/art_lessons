@@ -1,12 +1,21 @@
 """Public root Pixel retains Qt getBool for the texture enabled flag."""
 import base64,copy,io,tempfile,unittest
 from pathlib import Path
-from PIL import Image
+from PIL import Image,PngImagePlugin
 from brush_contract import Catalog
 from krita_import import convert_krita
 from test_krita import kpp
 
 class PixelTextureEnabledQt872(unittest.TestCase):
+ def test_unnamed_preset_uses_original_filename(self):
+  from xml.etree import ElementTree as ET
+  raw=kpp(engine='paintbrush',resources='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>')
+  image=Image.open(io.BytesIO(raw));image.load();root=ET.fromstring(image.info['preset']);root.attrib.pop('name')
+  meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));output=io.BytesIO();image.save(output,format='PNG',pnginfo=meta)
+  pattern=Image.new('L',(2,2),128);png=io.BytesIO();pattern.save(png,format='PNG')
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'my-brush.kpp';p.write_bytes(output.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+   self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['name'],'my-brush');self.assertEqual(c.brushes[0]['source'],'my-brush.kpp')
  def test_string_and_bytearray_enabled_match_true_and_keep_source_identity(self):
   image=Image.new('RGBA',(2,2));image.putdata([(0,0,0,0),(100,50,70,80),(200,90,10,170),(255,255,255,255)])
   png=io.BytesIO();image.save(png,format='PNG')
