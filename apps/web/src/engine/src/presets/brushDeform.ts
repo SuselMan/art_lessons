@@ -13,7 +13,13 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  const nativeWidth=stamp.size*sizeMultiplier*.5,radiusY=g.nativeAspect===undefined?nativeWidth:nativeWidth*g.nativeAspect,radiusX=g.nativeAspect===undefined?radiusY*stamp.aspect:nativeWidth*stamp.aspect
  if(Math.min(radiusX,radiusY)<(g.nativeAspect === undefined ? .25 : Number.MIN_VALUE)||g.density===0)return
  const random=(n:number)=>brushDabRandom(seed^Math.imul(count,0x9e3779b9),n),jitter=dab.size/g.baseScale*g.jitter*.5,x=stamp.x+(random(0)*2-1)*jitter,y=stamp.y+(random(1)*2-1)*jitter
- const dx=previous?dab.x-previous.x:0,dy=previous?dab.y-previous.y:0,c=Math.cos(stamp.angle),s=Math.sin(stamp.angle),deltaX=c*dx+s*dy,deltaY=-s*dx+c*dy
+ // Krita normalizes the RotationOption result in [0,2pi), then passes
+ // that radian number to QTransform as degrees. Physical engine angles
+ // use the opposite direction, hence the negation before wrapping.
+ const dynamic=stamp.angle-(g.rotationBase??0),tau=2*Math.PI
+ const nativeRotation=(((-dynamic%tau)+tau)%tau)
+ const angle=g.rotationBase===undefined?stamp.angle:g.rotationBase-nativeRotation*Math.PI/180
+ const dx=previous?dab.x-previous.x:0,dy=previous?dab.y-previous.y:0,c=Math.cos(angle),s=Math.sin(angle),deltaX=c*dx+s*dy,deltaY=-s*dx+c*dy
  const sign=g.mode===1||g.mode===3?1:-1,factor=g.mode<=2?1+sign*(g.counter?count*count/100:g.amount):g.mode<=4?sign*(g.counter?count*Math.PI/180:g.amount*Math.PI):1,referenceRadius=Math.max(.001,dab.size/(2*g.baseScale)),radius=Math.max(radiusX,radiusY)
  let reach=radius
  if(g.mode<=2){const f=Math.abs(factor);if(f<.000001)return;reach*=f<.5?1/(2*Math.sqrt(f*(1-f))):1}
@@ -21,7 +27,7 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  else if(g.mode===7)reach*=1+g.amount*(radius/referenceRadius)**2
  else if(g.mode===8)reach+=g.amount*Math.SQRT2
  reach+=2
- const bounds=brushFootprintBounds(x,y,radiusY,radiusX/radiusY,stamp.angle,1)!,minX=Math.floor(Math.min(dab.x-reach,bounds.minX)),minY=Math.floor(Math.min(dab.y-reach,bounds.minY)),span=Math.ceil(Math.max(dab.x+reach-minX,dab.y+reach-minY,bounds.maxX-minX,bounds.maxY-minY))
+ const bounds=brushFootprintBounds(x,y,radiusY,radiusX/radiusY,angle,1)!,minX=Math.floor(Math.min(dab.x-reach,bounds.minX)),minY=Math.floor(Math.min(dab.y-reach,bounds.minY)),span=Math.ceil(Math.max(dab.x+reach-minX,dab.y+reach-minY,bounds.maxX-minX,bounds.maxY-minY))
  if(span>2048)return
- return{x,y,sourceX:dab.x,sourceY:dab.y,radiusX,radiusY,angle:stamp.angle,mode:g.mode,factor,deltaX,deltaY,amount:g.amount,referenceRadius,bilinear:g.bilinear,density:g.density,seed:Math.floor(random(2)*4294967296)>>>0,bounds,source:{minX,minY,maxX:minX+span,maxY:minY+span},span}
+ return{x,y,sourceX:dab.x,sourceY:dab.y,radiusX,radiusY,angle,mode:g.mode,factor,deltaX,deltaY,amount:g.amount,referenceRadius,bilinear:g.bilinear,density:g.density,seed:Math.floor(random(2)*4294967296)>>>0,bounds,source:{minX,minY,maxX:minX+span,maxY:minY+span},span}
 }

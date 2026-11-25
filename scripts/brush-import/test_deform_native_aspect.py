@@ -49,3 +49,46 @@ class DeformNativeAspect(unittest.TestCase):
                 convert_krita(path, catalog)
                 self.assertEqual(catalog.skipped, [])
                 self.assertAlmostEqual(catalog.brushes[0]['descriptor']['tip']['angle'], -math.radians(angle))
+
+    def test_checked_rotation_records_nonzero_static_base(self):
+        import math
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            options = '<param name="Brush/rotation">30</param><param name="PressureRotation">true</param><param name="RotationUseCurve">true</param><param name="RotationSensor">&lt;params id="pressure"/&gt;</param>'
+            path = root / 'rotation.kpp'
+            path.write_bytes(kpp(engine='deformbrush', resources=options))
+            catalog = Catalog(root / 'out')
+            convert_krita(path, catalog)
+            self.assertEqual(catalog.skipped, [])
+            brush = catalog.brushes[0]['descriptor']
+            self.assertAlmostEqual(brush['deform']['rotationBase'], -math.pi / 6)
+
+    def test_unsupported_checked_rotation_is_rejected_explicitly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for sensor in ('drawingangle', 'ascension', 'fuzzy'):
+                with self.subTest(sensor=sensor):
+                    options = ('<param name="PressureRotation">true</param>'
+                               '<param name="RotationUseCurve">true</param>'
+                               '<param name="RotationSensor">&lt;params id="' + sensor + '"/&gt;</param>')
+                    path = root / (sensor + '.kpp')
+                    path.write_bytes(kpp(engine='deformbrush', resources=options))
+                    catalog = Catalog(root / ('out-' + sensor))
+                    convert_krita(path, catalog)
+                    self.assertEqual(catalog.brushes, [])
+                    self.assertEqual(len(catalog.skipped), 1)
+                    self.assertIn('single pressure sensor', str(catalog.skipped[0]))
+
+    def test_checked_rotation_without_curve_retains_native_constant(self):
+        import math
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            options = '<param name="Brush/rotation">30</param><param name="PressureRotation">true</param><param name="RotationUseCurve">false</param>'
+            path = root / 'constant.kpp'
+            path.write_bytes(kpp(engine='deformbrush', resources=options))
+            catalog = Catalog(root / 'out')
+            convert_krita(path, catalog)
+            self.assertEqual(catalog.skipped, [])
+            brush = catalog.brushes[0]['descriptor']
+            self.assertAlmostEqual(brush['deform']['rotationBase'], -math.pi / 6)
+            self.assertAlmostEqual(math.cos(brush['tip']['angle'] - brush['deform']['rotationBase']), -1)

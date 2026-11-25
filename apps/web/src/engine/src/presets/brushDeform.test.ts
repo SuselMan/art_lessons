@@ -19,3 +19,10 @@ it('rotates the native ellipse bounds while keeping source radius tied to diamet
  expect(r.radiusX).toBeCloseTo(20);expect(r.radiusY).toBeCloseTo(40);expect(r.referenceRadius).toBeCloseTo(10)
  expect(r.bounds.maxX-r.bounds.minX).toBeGreaterThan(r.bounds.maxY-r.bounds.minY)
 })
+it('converts normalized native RotationOption radians as QTransform degrees',()=>{
+ const base=-Math.PI/6
+ for(const [dynamic,native] of [[0,0],[-Math.PI/2,Math.PI/2],[Math.PI/2,3*Math.PI/2],[-Math.PI,Math.PI]] as const){
+  const r=deformRequest({...g,nativeAspect:1.5,rotationBase:base},dab,{...stamp,angle:base+dynamic},1,{counter:1},4)!
+  expect(r.angle).toBeCloseTo(base-native*Math.PI/180,12)
+ }
+})

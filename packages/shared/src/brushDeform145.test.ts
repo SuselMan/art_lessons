@@ -10,3 +10,7 @@ it('validates native Deform aspect without expanding unrelated brush tips',()=>{
  for(const aspect of [0,2.01,NaN,Infinity])expect(isBrushDeform({...deform(),nativeAspect:aspect})).toBe(false)
  const d=descriptor();const withAspect={...d,deform:{...d.deform,nativeAspect:2},tip:{kind:'round',aspect:1}};expect(isDeformDescriptor(withAspect)).toBe(true);expect(isDeformDescriptor({...withAspect,tip:{...withAspect.tip,aspect:2}})).toBe(false)
 })
+it('bounds the native degree-path rotation base',()=>{
+ for(const angle of [-2*Math.PI,0,2*Math.PI])expect(isBrushDeform({...deform(),rotationBase:angle})).toBe(true)
+ for(const angle of [-7,7,NaN,Infinity])expect(isBrushDeform({...deform(),rotationBase:angle})).toBe(false)
+})

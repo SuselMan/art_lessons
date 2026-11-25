@@ -6,8 +6,9 @@ def deform_wide214_scope(d):
  deform=d.get('deform');tip=d.get('tip');mixer=d.get('mixer');behavior=d.get('behavior')
  if not all(isinstance(x,dict) for x in (deform,tip,mixer,behavior)):return False
  if 'sourcePolicy' in deform or tip.get('kind')!='round' or mixer.get('source')!='previousCanvas':return False
- if set(deform)-{'version','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect'} or deform.get('version')!=1:return False
+ if set(deform)-{'version','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase'} or deform.get('version')!=1:return False
  if 'nativeAspect' in deform and (type(deform['nativeAspect']) not in (int,float) or not math.isfinite(deform['nativeAspect']) or not .01<=deform['nativeAspect']<=2):return False
+ if 'rotationBase' in deform and (type(deform['rotationBase']) not in (int,float) or not math.isfinite(deform['rotationBase']) or not -2*math.pi<=deform['rotationBase']<=2*math.pi):return False
  if type(deform.get('mode')) is not int or not 1<=deform['mode']<=8:return False
  for key,lo,hi in (('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)):
   v=deform.get(key)

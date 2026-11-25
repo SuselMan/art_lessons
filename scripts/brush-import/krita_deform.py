@@ -30,6 +30,24 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
     angle_rad=math.radians(angle)
+    # Only the single pressure sensor and the checked constant case have a
+    # proven mapping from common Pixel angles to Deform's degree-path input.
+    # Drawing-angle/absolute and additive sensors differ by a half-turn after
+    # normalization; reject them instead of silently using Pixel geometry.
+    raw_rotation=params.get('PressureRotation','false')
+    if not isinstance(raw_rotation,str) or raw_rotation.lower() not in ('true','false','1','0'):
+        raise ValueError('Unsupported noncanonical Deform PressureRotation')
+    if enabled(raw_rotation):
+        use_curve=params.get('RotationUseCurve','true')
+        if not isinstance(use_curve,str) or use_curve.lower() not in ('true','false','1','0'):
+            raise ValueError('Unsupported noncanonical Deform RotationUseCurve')
+        if enabled(use_curve):
+            from krita_import import xml
+            sensor=xml(params.get('RotationSensor') or '<params id="pressure"/>')
+            if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
+                raise ValueError('Deform dynamic Rotation supports only the single pressure sensor')
+            if numeric(params.get('RotationcurveMode'),0)!=0:
+                raise ValueError('Deform dynamic Rotation supports only product curve mode')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     for node in list(transformed):
         if node.get('name')=='PressureRate':node.text='false'
@@ -45,9 +63,17 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     for key in ('scatter','texture','wet'):d.pop(key,None)
     d['mixer']={'load':0,'initialLoad':0,'pickup':1,'strength':1,'source':'previousCanvas','smearAlpha':composite=='copy'}
     b=d['behavior'];b['spacing']={'mode':'diameter','coefficient':spacing,'isotropic':True}
+    if enabled(raw_rotation) and enabled(params.get('RotationUseCurve','true')):
+        rotation=b.get('rotation',{});composition=rotation.get('composition',{})
+        scaling=composition.get('scaling',[])
+        if rotation.get('follow')!=0 or rotation.get('random')!='none' or composition.get('additive')!=[] or len(scaling)!=1 or scaling[0].get('control')!='pressure' or composition.get('absolute') is not None:
+            raise ValueError('Deform pressure Rotation was not captured in the supported scope')
     b['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     d['deform']={'version':1,'mode':int(mode),'amount':number('Deform/deformAmount',.2,0,1),'counter':enabled(params.get('Deform/useCounter')),'bilinear':enabled(params.get('Deform/bilinear')),'density':min(1,number('Brush/density',1,0,100)),'jitter':number('Brush/jitterMovement',0,0,10)if enabled(params.get('Brush/jitterMovementEnabled'))else 0,'baseScale':scale}
     if aspect!=1:d['deform']['nativeAspect']=aspect
+    # Deform adds RotationOption's normalized radians to the degree-valued
+    # static rotation before QTransform interprets the sum as degrees.
+    if enabled(params.get('PressureRotation')):d['deform']['rotationBase']=-angle_rad
     if old_data:
         d['version']=145
         d['deform']['sourcePolicy']='canonical-begin-v1'
