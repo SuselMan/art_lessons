@@ -5,10 +5,39 @@ import { randomUUID } from 'node:crypto'
 import { activeLayerId, createRoom, drawStroke, joinRoom, waitForOperations, waitForRoomReady } from '../support/room'
 
 async function settled(page: Page) {
-  await expect.poll(() => page.evaluate(() => {
-    const e = window.__engine as unknown as { _rebuildJobs: Map<string, unknown>; _settle: unknown; _opQueue: unknown[] }
-    return e._rebuildJobs.size === 0 && !e._settle && e._opQueue.length === 0
-  }), { timeout: 90_000 }).toBe(true)
+  // Preserve the settling assertion, but capture which owner is stuck. A
+  // boolean alone cannot distinguish a live GPU settle from a rebuild or a
+  // queued operation, and both participants may be blocked independently.
+  let first: unknown
+  let last: unknown
+  try {
+    await expect.poll(async () => {
+      const state = await page.evaluate(() => {
+        const e = window.__engine as unknown as {
+          _rebuildJobs: Map<string, unknown>
+          _settle: { next: number; ops: unknown[]; raf: number } | null
+          _opQueue: Array<{ op: { type: string; tool?: string; strokeId?: string } }>
+          _strokeLayerId: string | null
+          _contextLost: boolean
+          gl: WebGLRenderingContext
+        }
+        return {
+          at: performance.now(), rebuildLayers: [...e._rebuildJobs.keys()],
+          settle: e._settle ? { next: e._settle.next, total: e._settle.ops.length, raf: e._settle.raf } : null,
+          queued: e._opQueue.map(({ op }) => ({ type: op.type, tool: op.tool, strokeId: op.strokeId })),
+          strokeLayerId: e._strokeLayerId, contextLost: e._contextLost || e.gl.isContextLost(),
+        }
+      })
+      first ??= state
+      last = state
+      return state.rebuildLayers.length === 0 && !state.settle && state.queued.length === 0
+    }, { timeout: 90_000 }).toBe(true)
+  } catch (error) {
+    await test.info().attach('rebuild-spill settle state', {
+      body: JSON.stringify({ first, last }, null, 2), contentType: 'application/json',
+    })
+    throw error
+  }
 }
 
 async function hashes(page: Page, layerId: string) {
