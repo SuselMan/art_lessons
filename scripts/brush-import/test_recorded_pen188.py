@@ -28,8 +28,16 @@ class RecordedPen188Tests(unittest.TestCase):
     with self.assertRaises(ValueError):convert.portable_bundle(f,out)
     self.assertEqual(list(out.output.iterdir()),[])
  def test_other_targets_child_and_native_active_unsafe_flags_declined(self):
-  for option,extra in[('Size',{'MaskingBrush/Enabled':'true'}),('Size',{'PaintOpSettings/isAirbrushing':'true'}),('Size',{'PaintOpAction':'2'})]:
+  for option,extra in[('Size',{'MaskingBrush/Enabled':'true'}),('Size',{'PaintOpAction':'2'})]:
    with self.subTest(option=option,extra=extra),tempfile.TemporaryDirectory()as tmp:self.assertTrue(self.convert(tmp,option,extra=extra).skipped)
+
+ def test_recorded_pen_airbrush_uses_current_timer_scope(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c=self.convert(tmp,extra={'PaintOpSettings/isAirbrushing':'true'});self.assertEqual(c.skipped,[])
+   d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['timing']['rate'],20)
+   self.assertEqual(d['behavior']['modulations']['size'][0]['combine']['additive'][0]['control'],'barrelRotation')
+   lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+   f=Path(tmp)/'timer.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'timer-portable');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
 
  def test_native_pressure_companion_and_nonidentity_curve_are_not_silently_dropped(self):
   sensor='<params id="sensorslist"><ChildSensor id="rotation"/><ChildSensor id="pressure"/></params>'
