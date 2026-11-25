@@ -103,8 +103,10 @@ class NativeTiming195Tests(unittest.TestCase):
             accepted={**base,key:factor/(2147483647+.5)};validate_timing195(accepted,validate_portable_dynamics)
             for value in(factor/2147483648,1e-30):
                 with self.subTest(key=key,value=value),self.assertRaises(ValueError):validate_timing195({**base,key:value},validate_portable_dynamics)
-        for key in('PaintOpSettings/ignoreSpacing','PaintOpSettings/updateSpacingBetweenDabs'):
-            with self.subTest(key=key),self.assertRaises(ValueError):native_timing({key:'not-a-bool'},'deformbrush')
+        for key,field in (('PaintOpSettings/ignoreSpacing','ignoreDistanceSpacing'),('PaintOpSettings/updateSpacingBetweenDabs','updateSpacingBetweenDabs')):
+            with self.subTest(key=key):
+                self.assertTrue(native_timing({key:'not-a-bool'},'deformbrush')[0][field])
+                with self.assertRaises(ValueError):native_timing({key:[]},'deformbrush')
     def test_native_bytearray_rate_sensor_resolves_before_compiling_and_keeps_original_identity(self):
         import base64,io,xml.etree.ElementTree as ET
         from PIL import Image

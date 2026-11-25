@@ -52,9 +52,11 @@ def validate_native_intervals(timing):
 def _native_bool(params,key):
     value=params.get(key,'false')
     if type(value)is bool:return value
-    text=str(value).strip().lower()
-    if text not in('true','false','1','0',''):raise ValueError('Invalid native195 boolean '+key)
-    return text in('true','1')
+    # Krita stores KPP values as QString or QByteArray and getBool() uses
+    # QVariant::toBool: only empty, "0" and case-insensitive "false" are
+    # false. In particular, whitespace is significant (" false " is true).
+    if not isinstance(value,str):raise ValueError('Invalid native195 boolean '+key)
+    return value.lower() not in ('','0','false')
 
 
 def native_timing(params,engine):
