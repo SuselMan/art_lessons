@@ -8,3 +8,10 @@ it('applies the authored Perspective curve at native no-assistant input 1 to siz
  const sample=(point:Dab)=>behaviorStampsForDab(brush,point,beginBrushBehavior(point),[.8,.4,.2])[0]
  const a=sample(dab),b=sample(unpackDabs(packDabs([dab]))[0]);expect(a.size).toBeCloseTo(8);expect(a.flowScale).toBeCloseTo(.6);expect(b.size).toBeCloseTo(a.size);expect(b.flowScale).toBeCloseTo(a.flowScale)
 })
+
+it('applies the perspective response to sharpness without an assistant',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'));brush.behavior={version:2,modulations:{sharpness:[{control:'perspective',minimum:0,jitter:0,curve:[[0,0],[1,.4]]}]}}
+ const sample=(point:Dab)=>behaviorStampsForDab(brush,point,beginBrushBehavior(point),[.8,.4,.2])[0]
+ expect(sample(dab).sharpnessScale).toBeCloseTo(.4)
+ expect(sample(unpackDabs(packDabs([dab]))[0]).sharpnessScale).toBeCloseTo(.4)
+})
