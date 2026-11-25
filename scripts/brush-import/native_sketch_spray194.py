@@ -27,13 +27,18 @@ def lower_masking_child194(root,params,name,catalog,resources):
   original=next((p for p in root.findall('param')if p.get('name')==prefix+key),None)
   attrs=dict(original.attrib)if original is not None else{}
   attrs['name']=key
+  # Outer parsing already decoded QByteArray values; the child parser reads
+  # them again from its synthetic KPP, so preserve the encoded representation.
+  if attrs.get('type')=='bytearray':value=base64.b64encode(value.encode('utf-8')).decode('ascii')
   ET.SubElement(node,'param',attrs).text=value
  for record in root:
   if record.tag!='param':node.append(copy.deepcopy(record))
  warning=None;definition=xml(child_params.get('brush_definition')or'<Brush/>')
  if definition.get('type')=='kis_text_brush':
   definition,warning=text_resource(definition,resources)
-  next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
+  brush_node=next(p for p in node.findall('param')if p.get('name')=='brush_definition')
+  text=ET.tostring(definition,encoding='unicode')
+  brush_node.text=base64.b64encode(text.encode('utf-8')).decode('ascii') if brush_node.get('type')=='bytearray' else text
  token=COMPONENT190.set(True)
  try:
   result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_native_sampling_candidate=None,_primary_clock_read=False,_default_input_policy=None)

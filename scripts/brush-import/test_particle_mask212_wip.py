@@ -1,5 +1,5 @@
 """Candidate importer tests only; no production renderer is admitted."""
-import copy,io,tempfile,unittest,xml.etree.ElementTree as ET
+import base64,copy,io,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
 from brush_contract import Catalog,finalize_identity
@@ -13,6 +13,13 @@ def candidate(data,catalog):
  image=Image.open(io.BytesIO(data));image.load();root=ET.fromstring(image.info['preset']);params={p.get('name'):p.text or '' for p in root.findall('param')}
  return lower_particle_mask212(data,root,params,'own.kpp',catalog,{})
 class ParticleMask212Wip(unittest.TestCase):
+ def test_qbytearray_child_is_decoded_once(self):
+  encoded=base64.b64encode(TIP.encode()).decode()
+  data=kpp(engine='particlebrush',resources='<param name="MaskingBrush/Enabled">true</param><param type="bytearray" name="MaskingBrush/Preset/brush_definition">'+encoded+'</param>',implicit_action=True)
+  with tempfile.TemporaryDirectory()as tmp:
+   from krita_import import convert_krita
+   path=Path(tmp)/'particle.kpp';path.write_bytes(data);catalog=Catalog(Path(tmp)/'out')
+   convert_krita(path,catalog);self.assertEqual(catalog.brushes[0]['descriptor']['version'],212)
  def test_master_and_resource_size_are_independent_of_parent_placeholder(self):
   cases=[('',1),('<param name="MaskingBrush/MasterSizeCoeff">2.5</param>',2.5),('<param name="MaskingBrush/UseMasterSize">false</param>',40)]
   with tempfile.TemporaryDirectory()as tmp:

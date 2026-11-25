@@ -699,8 +699,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         from bristle_wash135 import bristle_wash135_scope
         if parent is not None or not bristle_wash135_scope(descriptor):raise ValueError('Invalid Bristle Wash203 scope')
     whole212=parent if parent is not None else descriptor
-    from native_particle_mask212 import particle_mask212_scope
-    particle212=particle_mask212_scope(whole212) and (parent is None and descriptor is whole212 or parent is whole212 and whole212['behavior']['dual']['brush'] is descriptor)
+    particle212=False
+    if isinstance(whole212,dict) and whole212.get('version')==212:
+        from native_particle_mask212 import particle_mask212_scope
+        particle212=particle_mask212_scope(whole212) and (parent is None and descriptor is whole212 or parent is whole212 and whole212['behavior']['dual']['brush'] is descriptor)
     if descriptor.get('version')==212 and not particle212:raise ValueError('Invalid Particle mask212 scope')
     if particle212:mask190=True
     elif descriptor.get('version')==202:
