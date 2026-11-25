@@ -25,11 +25,31 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     # DuplicateOp constructs KisBrushBasedPaintOp with TextureFlags=None:
     # LIGHTNESS and GRADIENT are converted to SUBTRACT before preprocessing.
     from brush_numeric import qt_text_int
-    texture_node=next((n for n in reversed(transformed.findall('param')) if n.get('name')=='Texture/Pattern/TexturingMode'),None)
-    texture_mode=qt_text_int(_qt_guard_text(texture_node),bytearray=texture_node.get('type')=='bytearray') if texture_node is not None and enabled(params.get('Texture/Pattern/Enabled')) else 0
-    fallback_mode=texture_mode if enabled(params.get('Texture/Pattern/Enabled')) and texture_mode in (2,3) else None
-    if fallback_mode is not None:
-        texture_node.attrib.pop('type',None);texture_node.text='1'
+    nodes={n.get('name'):n for n in transformed.findall('param')}
+    enabled_node=nodes.get('Texture/Pattern/Enabled')
+    raw_enabled=_qt_guard_text(enabled_node)
+    texture_enabled=isinstance(raw_enabled,str) and raw_enabled.lower() not in ('','0','false')
+    fallback_mode=None;ignored_auto_invert=False
+    if texture_enabled:
+        bool_keys=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing',
+                   'Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY',
+                   'Texture/Pattern/AutoInvertOnErase','PressureTexture/Strength/','Texture/Strength/UseCurve')
+        for key in bool_keys:
+            node=nodes.get(key)
+            if node is None:continue
+            value=_qt_guard_text(node);active=value.lower() not in ('','0','false')
+            if key=='Texture/Pattern/AutoInvertOnErase':
+                # This Clone family only admits normal OVER, so the native
+                # effective composite never selects the inverted pattern.
+                ignored_auto_invert=active;active=False
+            node.attrib.pop('type',None);node.text='true' if active else 'false'
+        for key in ('Texture/Pattern/OffsetX','Texture/Pattern/OffsetY','Texture/Pattern/CutoffPolicy',
+                    'Texture/Pattern/CutoffLeft','Texture/Pattern/CutoffRight','Texture/Pattern/TexturingMode'):
+            node=nodes.get(key)
+            if node is None:continue
+            value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+            if key=='Texture/Pattern/TexturingMode' and value in (2,3):fallback_mode=value;value=1
+            node.attrib.pop('type',None);node.text=str(value)
     for node in list(transformed):
         if node.get('name')in('CompositeOp','PaintOpAction','paintop'):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
@@ -72,9 +92,10 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
     if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
+    if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
     if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))
-    if enabled(params.get('Texture/Pattern/Enabled')) and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
+    if texture_enabled and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
     if ignored_flow:ignored.append(compatibility('nativeIgnored.cloneFlow','Native DuplicateOp does not construct or apply a Flow option; original setting remains in source identity.','supported'))
     if ignored_perspective:ignored.append(compatibility('nativeIgnored.cloneCorrectPerspective','KDE/krita 41bef33e41ebf15d394096d275c49c7c52b25f9a kis_duplicateop.cpp144-179 comments out perspective correction; active180-188 always copies OLD source. Checked setting retained in original source identity; no homography or canvas perspective-grid support is claimed.','supported'))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]+ignored;result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)

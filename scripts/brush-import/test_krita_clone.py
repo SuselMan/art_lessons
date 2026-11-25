@@ -124,3 +124,36 @@ class CloneTests(unittest.TestCase):
                 self.assertEqual(d['version'],218);self.assertEqual(d['texture']['application']['mode'],'subtract');self.assertNotIn('material',d['texture'])
                 plane=(catalog.output/catalog.assets[d['texture']['id']]['file']).read_bytes();self.assertEqual(plane[:4],bytes([255,127,255,80]))
                 self.assertEqual(any(n['feature']=='nativeTextureModeFallback' and n['status']=='supported' for n in r['compatibility']),raw!='1')
+
+    def test_texture_qt_boolean_and_integer_conversions(self):
+        import base64,copy,io
+        from PIL import Image
+        image=Image.new('L',(2,2));image.putdata([0,80,160,255]);png=io.BytesIO();image.save(png,format='PNG')
+        flags=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','PressureTexture/Strength/','Texture/Strength/UseCurve')
+        for flag in flags:
+            expected=None
+            for kind,value in [('string','true'),('string','no'),('string',' false '),('bytearray','yes'),('bytearray',' 0 ')]:
+                encoded=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+                rows={'Texture/Pattern/Enabled':('string','true'),'PressureTexture/Strength/':('string','true'),'Texture/Strength/UseCurve':('string','true')};rows[flag]=(kind,encoded)
+                options=''.join('<param name="'+key+'" type="'+typ+'">'+val+'</param>' for key,(typ,val) in rows.items())
+                params='<param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">3</param><param name="Texture/Strength/Value">.37</param>'+options
+                with self.subTest(flag=flag,kind=kind,value=value),tempfile.TemporaryDirectory() as folder:
+                    catalog=Catalog(Path(folder));r=preset(kpp(engine='duplicate',resources=params),'clone.kpp',catalog,{'pattern.png':png.getvalue()});d=copy.deepcopy(r['descriptor']);d.pop('id');self.assertEqual(d['version'],218);self.assertEqual(d['texture']['application']['mode'],'subtract');self.assertEqual(d['texture']['strength'],.37)
+                    assets={k:(catalog.output/a['file']).read_bytes() for k,a in catalog.assets.items()}
+                    if expected is None:expected=(d,assets)
+                    else:self.assertEqual((d,assets),expected)
+        for raw,expected in [('1.5',0),('4294967296',0),('+002',2)]:
+            params='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/OffsetX">'+raw+'</param>'
+            with self.subTest(raw=raw),tempfile.TemporaryDirectory() as folder:
+                d=preset(kpp(engine='duplicate',resources=params),'clone.kpp',Catalog(Path(folder)),{'pattern.png':png.getvalue()})['descriptor'];self.assertEqual(d['texture']['offset']['x'],expected)
+
+    def test_auto_inversion_does_not_apply_to_normal_clone(self):
+        import copy,io
+        from PIL import Image
+        image=Image.new('L',(2,2),128);png=io.BytesIO();image.save(png,format='PNG')
+        base='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param>'
+        with tempfile.TemporaryDirectory() as folder:
+            a=preset(kpp(engine='duplicate',resources=base),'clone.kpp',Catalog(Path(folder)/'a'),{'pattern.png':png.getvalue()})['descriptor']
+            r=preset(kpp(engine='duplicate',resources=base+'<param name="Texture/Pattern/AutoInvertOnErase">true</param>'),'clone.kpp',Catalog(Path(folder)/'b'),{'pattern.png':png.getvalue()});b=r['descriptor']
+            self.assertEqual({k:v for k,v in a.items() if k!='id'},{k:v for k,v in b.items() if k!='id'});self.assertNotIn('eraseId',b['texture'])
+            self.assertTrue(any(n['feature']=='nativeIgnored.cloneTextureAutoInvert' for n in r['compatibility']))

@@ -52,3 +52,10 @@ Clone не передаёт базовому Krita dab cache флаги Lightnes
 сохранённые режимы Texture 2 и 3 Krita переводит в Subtract до обработки
 паттерна; новый импорт делает то же и сохраняет исходный KPP как identity.
 Python-проверка PNG с альфой и QVariant-bytearray отложена.
+
+Для нового импорта обычного Clone флаги Texture читаются по QVariant::toBool,
+а целочисленные offset/cutoff/mode — по QVariant::toInt, включая QByteArray.
+AutoInvertOnErase не меняет текстуру normal OVER: Krita включает инверсию
+только при эффективном erase, который этот Clone scope не поддерживает.
+Нормализация выполняется в приватной копии; исходный KPP и identity сохранены.
+Python-проверки разных кодировок отложены.
