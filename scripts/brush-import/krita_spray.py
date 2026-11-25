@@ -96,6 +96,14 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             from pathlib import PurePosixPath
             if any(PurePosixPath(key).name==captured_name for key in external):
                 raise ValueError('Conflicting captured Spray image resource')
+            for item in root.findall('./resources/resource'):
+                original=item.get('filename') or item.get('name','')
+                basename=PurePosixPath(original).name
+                # The common resolver additionally aliases extensionless brush
+                # resources to .png when their decoded payload is PNG.
+                alias=basename+'.png' if item.get('type')=='brushes' and not PurePosixPath(original).suffix else basename
+                if captured_name in (basename,alias):
+                    raise ValueError('Conflicting captured Spray image resource')
             external=_BundleResources(external,_pattern_bundle_resources(external))
             external[captured_name]=captured_png
         else:
