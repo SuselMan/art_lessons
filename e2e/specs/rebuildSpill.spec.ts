@@ -43,6 +43,37 @@ async function instrumentSettle(page: Page) {
   })
 }
 
+async function startBaseline(page: Page) {
+  await page.evaluate(() => {
+    const e = window.__engine as unknown as { gl: WebGLRenderingContext }
+    const ext = e.gl.getExtension('WEBGL_debug_renderer_info')
+    const baseline = {
+      startedAt: performance.now(), visibility: document.visibilityState,
+      renderer: ext ? e.gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : e.gl.getParameter(e.gl.RENDERER),
+      vendor: ext ? e.gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : e.gl.getParameter(e.gl.VENDOR),
+      heartbeats: [] as number[], timer: 0,
+    }
+    baseline.timer = window.setInterval(() => baseline.heartbeats.push(performance.now()), 1000)
+    Object.assign(window, { __qaBaseline: baseline })
+  })
+}
+
+async function saveBaseline(pages: Page[]) {
+  const observations = await Promise.all(pages.map(p => p.evaluate(() => {
+    const w = window as unknown as {
+      __qaBaseline?: { startedAt: number; visibility: string; renderer: string; vendor: string; heartbeats: number[]; timer: number }
+      __qaSettleTiming?: { rafCount: number; rafLast: number; rafMaxGapMs: number }
+    }
+    const baseline = w.__qaBaseline
+    if (!baseline) return null
+    clearInterval(baseline.timer)
+    return { ...baseline, capturedAt: performance.now(), visibilityAtCapture: document.visibilityState, raf: w.__qaSettleTiming }
+  }).catch(error => ({ error: String(error) }))))
+  await test.info().attach('rebuild-spill idle baseline', {
+    body: JSON.stringify(observations, null, 2), contentType: 'application/json',
+  })
+}
+
 async function settled(page: Page) {
   // Preserve the settling assertion, but capture which owner is stuck. A
   // boolean alone cannot distinguish a live GPU settle from a rebuild or a
@@ -109,10 +140,13 @@ async function hashes(page: Page, layerId: string) {
 }
 
 test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
-  test.setTimeout(180_000)
+  // Preserve the scenario's existing 180 s budget in addition to the idle probe.
+  test.setTimeout(270_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
+  let baselinePages: Page[] = []
+  let baselineSaved = false
   try {
     const roomId = await createRoom(page, 'QA five watercolor cache histories')
     await waitForRoomReady(page)
@@ -122,6 +156,11 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     const peer = await context.newPage()
     await joinRoom(peer, roomId, 'Raster witness')
     await Promise.all([page, peer].map(instrumentSettle))
+    baselinePages = [page, peer]
+    await Promise.all(baselinePages.map(startBaseline))
+    await new Promise(resolve => setTimeout(resolve, 90_000))
+    await saveBaseline(baselinePages)
+    baselineSaved = true
     const box = (await page.locator('canvas').first().boundingBox())!
     await drawStroke(page, [[box.width / 2 - 80, box.height / 2], [box.width / 2 + 80, box.height / 2]], { size: 30 })
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke')))
@@ -214,6 +253,7 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     await settled(late)
     expect(await hashes(late, layerId)).toEqual(await hashes(page, layerId))
   } finally {
+    if (baselinePages.length && !baselineSaved) await saveBaseline(baselinePages)
     await Promise.all([page, ...contexts.flatMap(context => context.pages())].map(p => p.evaluate(() => {
       (window as unknown as { __qaSettleTiming?: { stop(): void } }).__qaSettleTiming?.stop()
     }).catch(() => {})))
