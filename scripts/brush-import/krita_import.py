@@ -2715,7 +2715,9 @@ def _reject_active_usecurve_yes(root):
             value=text(option+'UseCurve')
             if value is not None and value.lower() not in ('','0','false') and not enabled(value):
                 raise ValueError('Unsupported noncanonical '+option+'UseCurve')
-        if yes('SizeUseCurve') and qt_true('PressureSize'): candidates.append('Size')
+        value=text('SizeUseCurve')
+        if value is not None and value.lower() not in ('','0','false') and not enabled(value) and qt_true('PressureSize'):
+            raise ValueError('Unsupported noncanonical SizeUseCurve')
         candidates.extend(('Opacity','Flow'))  # NotCheckable in native Pixel
         child_option='MaskingBrush/Preset/Size'
         if (child_option+'UseCurve' in nodes and qt_true('MaskingBrush/Enabled')

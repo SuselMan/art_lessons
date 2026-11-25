@@ -114,6 +114,21 @@ class UseCurveYesPublic(unittest.TestCase):
                 self.assertEqual(brushes,[])
                 self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped))
 
+    def test_pixel_active_size_noncanonical_qt_truth_fails_closed(self):
+        for value in ('no','00',' true '):
+            for checked in ('true','false'):
+                raw=authored({'PressureSize':checked,'SizeUseCurve':value,'SizeSensor':'<params id="pressure"/>'})
+                for candidate in (raw,typed(raw,'SizeUseCurve',value.encode())):
+                    for bundle in (False,True):
+                        with self.subTest(value=value,checked=checked,bundle=bundle,typed=candidate is not raw):
+                            brushes,skipped=self.load(candidate,bundle=bundle)
+                            if checked=='true':
+                                self.assertEqual(len(brushes),int(bundle))
+                                self.assertIn('Unsupported noncanonical SizeUseCurve',str(skipped))
+                            else:
+                                self.assertEqual(skipped,[])
+                                self.assertEqual(len(brushes),1+int(bundle))
+
     def test_canonical_typed_true_keeps_pressure_curve(self):
         for option in ('Size','Opacity','Flow'):
             raw=typed(authored({'Pressure'+option:'true',option+'UseCurve':'true'}),option+'UseCurve',b'true')
