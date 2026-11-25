@@ -845,7 +845,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             named_set = set(named)
             selected = match(key for key in pool if key not in named_set)
         return selected
-    for resource in root.findall('./resources/resource'):
+    # Native 2.2 presets resolve linked resources externally; only 5.0
+    # interprets the embedded resource element. Synthetic internal PNGs do
+    # not carry a version and retain their existing adapter behaviour.
+    for resource in ([] if image.info.get('version')=='2.2' else root.findall('./resources/resource')):
         filename = resource.get('filename') or resource.get('name', '')
         if not filename or len(resource.text or '') > MAX_XML:
             raise ValueError('Invalid embedded Krita resource')
@@ -2867,6 +2870,11 @@ def preset(data,name,catalog,external,depth=0,**options):
         if source.format != 'PNG' or source.width * source.height > MAX_PIXELS:
             raise ValueError('KPP must be a bounded PNG')
         source.load()
+        # KisPaintOpPreset::loadFromDevice accepts precisely these PNG text
+        # versions. Keep this on the public input boundary: internal adapters
+        # generate synthetic PNGs which are not independent KPP resources.
+        if source.info.get('version') not in ('2.2','5.0'):
+            raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
         root=xml(source.info.get('preset',''))
     _reject_active_usecurve_yes(root)
     _reject_active_pressure_bool(root)

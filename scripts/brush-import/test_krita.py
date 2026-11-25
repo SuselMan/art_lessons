@@ -24,6 +24,21 @@ def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, im
 
 
 class KritaTests(unittest.TestCase):
+    def test_kpp_version_and_legacy_embedded_resources(self):
+        source=Image.open(io.BytesIO(kpp()))
+        original=source.info['preset']
+        for version,embedded,accepted in [('2.2',False,True),('5.0',False,True),('2.2',True,True),('5.0',True,False),('5.1',False,False),('',False,False),(None,False,False)]:
+            with self.subTest(version=version,embedded=embedded),tempfile.TemporaryDirectory() as tmp:
+                text=original.replace('</Preset>','<resources><resource filename="x.gbr" md5sum="invalid">AA==</resource></resources></Preset>') if embedded else original
+                meta=PngImagePlugin.PngInfo();meta.add_text('preset',text)
+                if version is not None:meta.add_text('version',version)
+                path=Path(tmp)/'Version.kpp';Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=meta)
+                catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                self.assertEqual(bool(catalog.brushes),accepted)
+                self.assertEqual(bool(catalog.skipped),not accepted)
+                if version not in ('2.2','5.0'):
+                    self.assertIn('KPP version',catalog.skipped[0]['reasons'][0])
+
     def test_entity_rejection_is_case_insensitive_with_bounded_scan(self):
         from krita_import import xml
         self.assertEqual(xml('<Preset><param name="safe">ok</param></Preset>').tag,'Preset')
