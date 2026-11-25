@@ -14,6 +14,21 @@ class Tilt112(unittest.TestCase):
   for mode in['xtilt','ytilt']:
    with self.subTest(mode=mode),tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,mode);self.assertFalse(c.skipped);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],112);self.assertEqual(d['tip']['animation']['mode'],mode);self.assertEqual(d['tip']['animation']['rank'],5);self.assertEqual(d['tip']['animation']['roundingPolicy'],'qt5-half-up-v1');self.assertEqual(len(d['tip']['animation']['frames']),2);self.assertNotIn('cursorPolicy',d['tip']['animation']);self.assertNotIn('strokeInput',d['behavior']);self.assertTrue(any(n['feature']=='gihTilt'and n['status']=='supported'for n in c.brushes[0]['compatibility']))
+ def test_strided_tilt_selectors_preserve_rank_and_eof(self):
+  for mode in ('xtilt','ytilt'):
+   for count,rank,actual in ((4,2,4),(6,3,2),(8,4,4),(16,4,8)):
+    with self.subTest(mode=mode,count=count,rank=rank,actual=actual):
+     data=pipe(mode,count,actual).replace(('rank0:%d'%count).encode(),('rank0:%d'%rank).encode())
+     original=gih(pipe(mode,count,actual))['frames'];parsed=gih(data)
+     self.assertEqual(parsed['selectorRank'],rank)
+     self.assertEqual([f.getpixel((0,0)) for f in parsed['frames']],
+                      [original[((count//rank)*i)%actual].getpixel((0,0)) for i in range(rank)])
+     with tempfile.TemporaryDirectory() as tmp:
+      path=Path(tmp)/'Own.kpp';path.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+      c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'own.gih':data})
+      self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation']
+      self.assertEqual((a['mode'],a['rank'],a['roundingPolicy']),(mode,rank,'qt5-half-up-v1'))
+   with self.assertRaises(ValueError):gih(pipe(mode,6,3).replace(b'rank0:6',b'rank0:3'))
  def test_single_actual_frame_collapses_static_without_unused_rank_policy_or_false_tilt_claim(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,actual=1);self.assertFalse(c.skipped);d=c.brushes[0]['descriptor'];self.assertNotIn('animation',d['tip']);self.assertLess(d['version'],112);self.assertFalse(any(n['feature']=='gihTilt'for n in c.brushes[0]['compatibility']));self.assertTrue(any(n['feature']=='gihSelection'and 'single actual EOF frame'in n['detail']for n in c.brushes[0]['compatibility']))

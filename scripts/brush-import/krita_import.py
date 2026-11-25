@@ -322,7 +322,7 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        sensor_stride=dim==1 and sel0 in('pressure','velocity') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
+        sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
         if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
@@ -1256,7 +1256,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # both Krita and Grafetto paint the first frame of the pipe.
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
-                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Extreme pressure indices that overflow Krita signed multiplication have undefined native behavior.' if pipe['mode']=='pressure' else ''),'supported'))
+                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Extreme pressure indices that overflow Krita signed multiplication have undefined native behavior.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'supported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
                 # The frame choice then matches, but the angular parasite keeps
