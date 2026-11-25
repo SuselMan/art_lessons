@@ -1,5 +1,7 @@
 import{expect,it}from'vitest'
-import type{BrushHatching}from'@grafetto/shared'
+import type{BrushHatching,BrushDescriptor,BrushDynamic,Dab}from'@grafetto/shared'
+import{beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
+import{DIGITAL_BRUSHES}from'./digitalBrushPresets'
 import{hatchingPlacement,hatchingPlane}from'./brushHatching'
 import{isBrushHatching}from'../../../../../../packages/shared/src/brushHatching'
 import{hatchingStampFragment}from'../raster/brushHatchingShader'
@@ -21,4 +23,15 @@ it('assembles a coloured request before common opacity and keeps historical line
  expect(source).toContain('shape*=request.a')
  expect(source).toContain('else shape*=hatch')
  expect(source.match(/float amount = shape \* v_opacity;/g)).toHaveLength(1)
+})
+
+it('applies the imported unchecked thickness factor while retaining historical strokes',()=>{
+ const dab:Dab={x:0,y:0,size:20,pressure:.4,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0}
+ const half:BrushDynamic={control:'off',minimum:0,jitter:0,curve:[[0,.5],[1,.5]]}
+ const base:BrushDescriptor={...DIGITAL_BRUSHES[0],hatching:{...h,thickness:4}}
+ const sample=(brush:BrushDescriptor)=>behaviorStampsForDab(brush,dab,beginBrushBehavior(dab),[1,1,1])[0].hatching!.thickness
+ expect(isBrushHatching({...base.hatching!,dynamics:{thickness:[half]}})).toBe(true)
+ expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[half]}}})).toBe(2)
+ expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[]}}})).toBe(4)
+ expect(sample(base)).toBe(4)
 })

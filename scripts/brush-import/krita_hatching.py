@@ -17,6 +17,14 @@ def hatching_preset(data,root,params,name,catalog,external):
         for option in ('Angle','Crosshatching','Thickness'):
             for key in ('Pressure'+option,option+'UseCurve'):
                 if params.get(key) in ('yes','no'):params[key]='true'
+        # Unchecked thickness has a different native factor, so a Qt-true
+        # spelling must never fall through as an unchecked option.
+        value=params.get('PressureThickness')
+        if isinstance(value,str) and value.lower() not in ('','0','false'):
+            params['PressureThickness']='true'
+    value=params.get('PressureThickness')
+    if isinstance(value,str) and value.lower() not in ('','0','false') and not enabled(value):
+        raise ValueError('Hatching noncanonical thickness flag requires ordinary scope')
     # Reject unknown Qt boolean spellings for newly admitted modes, including
     # whitespace/case variants, rather than silently misreading a true flag.
     # Pressure* and *UseCurve are the generic sensor switches consumed by the
@@ -131,6 +139,11 @@ def hatching_preset(data,root,params,name,catalog,external):
         if len(controls)>4:raise ValueError('Hatching sensor count limit')
         # Presence carries native checked state even when its result is1.
         dynamics[key]=controls;notes+=local
+    # KisThicknessOption::apply returns 0.5 when unchecked. Encode it as a
+    # constant existing control so historical serialized brushes stay intact
+    # and the native nominal thickness is not rounded before multiplication.
+    if not enabled(params.get('PressureThickness')):
+        dynamics['thickness']=[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}]
     if enabled(params.get('Hatching/bool_opaquebackground')):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
     if dynamics:h['dynamics']=dynamics
