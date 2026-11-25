@@ -26,7 +26,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
         return v
-    history=number('strokeHistorySize',12,2,128)
+    history=number('strokeHistorySize',12,2,300)
     if int(history)!=history:raise ValueError('Curve history must be an integer')
     width=number('lineWidth',1,.1,1000)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
