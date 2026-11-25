@@ -956,7 +956,7 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
-        if isinstance(d,dict) and d.get('version')==218:
+        if isinstance(d,dict) and d.get('version') in (218,219):
             from clone_texture218 import clone_texture218_scope
             if depth or not clone_texture218_scope(d):raise ValueError('Invalid Clone Texture218 scope')
         if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):

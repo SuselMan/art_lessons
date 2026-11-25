@@ -35,3 +35,22 @@ it('sends textured coverage to Clone after drawing the stamp',()=>{
  expect(draw).toHaveBeenCalled();expect(uniform1.mock.calls.some(([location,value])=>location.name==='u_texStrength'&&Math.abs(value-.175)<1e-9)).toBe(true);expect(uniform.mock.calls.some(([location,code])=>location.name==='u_textureApplication'&&code===1)).toBe(true);expect(clone).toHaveBeenCalledTimes(1);expect(clone.mock.calls[0][2]).toBe(coverage);expect(draw.mock.invocationCallOrder[0]).toBeLessThan(clone.mock.invocationCallOrder[0]);expect(target.markContentPainted).toHaveBeenCalled()
  }finally{clone.mockRestore();draw.mockRestore();uniform.mockRestore();uniform1.mockRestore();painter.destroy()}
 })
+import{hasCloneProjection149Scope}from'@grafetto/shared'
+it('uses canonical projection scope with texture and never admits it as old versions',()=>{
+ const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'c'.repeat(64)}` as const;b.version=219;b.clone={version:1,moveSourcePoint:true,source:'projectionCanvas',sourcePolicy:'canonical-begin-v1'};delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode:'subtract',soft:false}};l.assets=[{id,size:8,file:`${'c'.repeat(64)}.bin`}]
+ expect(isBrushLibrary(l)).toBe(true);expect(hasCloneProjection149Scope(b)).toBe(true);expect(brushPreparationPlan(b).capabilities).toContain('cloneBrush');expect(brushPreparationResources(b)).toEqual(expect.arrayContaining([expect.objectContaining({id,grain:true})]))
+ b.version=149;expect(isBrushLibrary(l)).toBe(false);b.version=218;expect(isBrushLibrary(l)).toBe(false);b.version=219;delete b.clone.sourcePolicy;expect(isBrushLibrary(l)).toBe(false)
+})
+it('sends textured coverage and frozen source to projection Clone',()=>{
+ const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'d'.repeat(64)}` as const;b.version=219;b.clone={version:1,moveSourcePoint:true,source:'projectionCanvas',sourcePolicy:'canonical-begin-v1'};delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode:'subtract',soft:false}};installBrushPixels(id,new Uint8Array(64).fill(128))
+ const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),painter=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext)
+ const buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto(){}}as unknown as AccumulationBuffer),coverage=buffer(),tileBuffer=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:tileBuffer,contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer
+ const binding={layerId:'l',userId:'u',strokeId:'s',targetGeneration:1,prefixKey:'p',begin:{kind:'canonical' as const,firstOpId:'first',seq:1}},frozen={capability:'cloneProjection149',target,binding,assertCurrent:vi.fn()},scratch={canonicalSource:frozen,getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
+ const execution=brushExecutionContext(undefined,{version:1,clone:{x:0,y:0,offsetX:1,offsetY:2},projection:[]}),runtime={capability:'cloneProjection149' as const,binding},draw=vi.spyOn(gl,'drawArrays'),uniform=vi.spyOn(gl,'uniform4f'),clone=vi.spyOn(CloneBrushPass.prototype,'paint').mockImplementation(()=>{})
+ painter.initGL();try{const resources=brushPreparationResources(b);for(const r of resources)painter.prepareTexture(resources,r);painter.prepareClone()
+ const dab={x:10,y:10,size:4,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0};painter.paint(target,[dab],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,execution,runtime)
+ expect(frozen.assertCurrent).toHaveBeenCalled();expect(uniform.mock.calls.some(([location,code])=>location.name==='u_textureApplication'&&code===2)).toBe(true);expect(clone).toHaveBeenCalledTimes(1);expect(clone.mock.calls[0][2]).toBe(coverage);expect(clone.mock.calls[0][9]).toBe(frozen);expect(draw.mock.invocationCallOrder[0]).toBeLessThan(clone.mock.invocationCallOrder[0])
+ }finally{clone.mockRestore();uniform.mockRestore();draw.mockRestore();painter.destroy()}
+})

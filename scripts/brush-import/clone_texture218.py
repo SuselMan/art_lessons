@@ -2,10 +2,12 @@
 import math
 
 def clone_texture218_scope(d):
-    if not isinstance(d,dict) or d.get('version')!=218 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
+    if not isinstance(d,dict) or d.get('version') not in (218,219) or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     c=d.get('clone');t=d.get('texture');b=d.get('behavior');tip=d.get('tip')
     if not all(isinstance(v,dict) for v in (c,t,b,tip)):return False
-    if set(c)!={'version','moveSourcePoint'} or c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
+    if c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
+    if d['version']==218 and set(c)!={'version','moveSourcePoint'}:return False
+    if d['version']==219 and (set(c)!={'version','moveSourcePoint','source','sourcePolicy'} or c.get('source')!='projectionCanvas' or c.get('sourcePolicy')!='canonical-begin-v1'):return False
     app=t.get('application');r=b.get('rendering')
     if not isinstance(app,dict) or set(app)!={'mode','soft'} or app.get('mode') not in ('multiply','subtract') or type(app.get('soft')) is not bool:return False
     if any(k in t for k in ('material','eraseId')) or any(k in d for k in ('mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal')):return False

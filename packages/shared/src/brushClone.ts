@@ -42,9 +42,9 @@ export function hasCloneHealing152Scope(v:unknown,policy?:BrushStructurePolicy):
 /** Root non-healing Clone whose static scalar pattern modifies dab coverage. */
 export function hasCloneTexture218Scope(value:unknown):boolean {
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- if(!obj(value)||value.version!==218||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
+ if(!obj(value)||value.version!==218&&value.version!==219||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
  const c=value.clone,t=value.texture,b=value.behavior,tip=value.tip,app=t.application,r=b.rendering
- if(Object.keys(c).length!==2||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
+ if((value.version===218 ? Object.keys(c).length!==2 : Object.keys(c).length!==4||c.source!=='projectionCanvas'||c.sourcePolicy!=='canonical-begin-v1')||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
  if(!['round','bitmap','procedural'].includes(String(tip.kind))||obj(tip.profile)&&tip.profile.kind!=='standard')return false
  if(['mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>value[k]!==undefined)||['color','material','animation','autoNoise','autoShape','imageSampling'].some(k=>tip[k]!==undefined))return false
  if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true)return false

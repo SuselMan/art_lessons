@@ -62,3 +62,15 @@ class CloneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             d=preset(kpp(engine='duplicate',resources=params),'clone.kpp',Catalog(Path(folder)),{'pattern.png':data.getvalue()})['descriptor']
             self.assertEqual(d['version'],218);self.assertEqual(d['texture']['strength'],.5);self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['combine']['constant'],.5)
+
+    def test_native_projection_with_texture(self):
+        import io
+        from PIL import Image
+        from convert import portable_bundle
+        import json,base64
+        image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
+        params='<param name="Duplicateop/CloneFromProjection">true</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">1</param>'
+        with tempfile.TemporaryDirectory() as folder:
+            catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=params),'projection.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
+            self.assertEqual(d['version'],219);self.assertEqual(d['clone']['source'],'projectionCanvas');self.assertEqual(d['texture']['application']['mode'],'subtract')
+            catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)
