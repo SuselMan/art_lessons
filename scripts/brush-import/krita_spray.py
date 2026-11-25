@@ -158,7 +158,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     angular=params.get('Spray/angularDistributionType','uniform')
     if angular not in ('uniform','curveBased'):raise ValueError('Unsupported Spray angular distribution')
     active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false')))
-    prefix='ShapeDynamics/' if (params.get('ShapeDynamicsVersion','2.2')!='2.2' if whole194 else 'ShapeDynamicsVersion' in params) else 'SprayShape/'
+    # Pinned Krita chooses the property namespace by the version value for
+    # both timed and untimed imports, defaulting a missing version to 2.2.
+    prefix='SprayShape/' if params.get('ShapeDynamicsVersion','2.2')=='2.2' else 'ShapeDynamics/'
     flag=lambda key:active and enabled(params.get(prefix+key))
     def angle_value(flag_key,key,default=0):return math.radians(number(prefix+key,default,-360,360)) if flag(flag_key) else 0
     color=enabled(params.get('ColorOption/useRandomHSV'))
