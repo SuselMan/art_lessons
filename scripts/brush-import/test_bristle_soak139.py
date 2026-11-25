@@ -53,9 +53,12 @@ class Soak139(unittest.TestCase):
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(p,bad)
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
  def test_native_bad_scope_and_foreign_origin(self):
-  for extra in({'PaintOpAction':'2'},{'Krita/erase':'true'},{'PaintOpSettings/isAirbrushing':'true'},{'AirbrushOption/isAirbrushing':'true'}):
+  for extra in({'PaintOpAction':'2'},{'Krita/erase':'true'},{'AirbrushOption/isAirbrushing':'true'}):
    with tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'bad.kpp';p.write_bytes(native_raw(extra));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gbr':GBR});self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
+  with tempfile.TemporaryDirectory()as tmp:
+   c,_=self.native(tmp,{'PaintOpSettings/isAirbrushing':'true'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertIn('soak',d['bristle']);self.assertEqual(d['behavior']['timing']['rate'],20.0);self.assertEqual(d['behavior']['timing']['hostRate'],1.0)
+   env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};p=Path(tmp)/'timed.grafetto-brushes.json';p.write_text(json.dumps(env));out=Catalog(Path(tmp)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
   for args in({'depth':1},{'_allow_texture_material':False}):
    with tempfile.TemporaryDirectory()as tmp:
     with self.assertRaisesRegex(ValueError,'root native Bristle'):preset(native_raw(),'bad.kpp',Catalog(Path(tmp)/'out'),{'own.gbr':GBR},**args)
