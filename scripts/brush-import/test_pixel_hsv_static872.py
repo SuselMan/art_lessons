@@ -1,11 +1,33 @@
 """Checked Pixel HSV with a disabled curve keeps Krita's static response."""
-import tempfile,unittest
+import base64,tempfile,unittest
 from pathlib import Path
 from brush_contract import Catalog
 from krita_import import convert_krita
 from test_krita import kpp
 
 class PixelHSVStatic872(unittest.TestCase):
+ def test_qbytearray_static_controls_and_value(self):
+  def item(key,value):
+   encoded=base64.b64encode(value.encode()).decode()
+   return f'<param name="{key}" type="bytearray">{encoded}</param>'
+  for option,target in (('h','hue'),('s','saturation'),('v','value')):
+   with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:
+    params='<param name="PaintOpAction">1</param>'+item('Pressure'+option,'true')+item(option+'UseCurve','false')+item(option+'Value','.25')
+    p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+    catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+    self.assertEqual(catalog.skipped,[])
+    result=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]
+    value=.5 if option=='h' else .4375
+    self.assertEqual(result['curve'],[[0,value],[1,value]])
+
+ def test_qbytearray_unchecked_does_not_activate_adjustment(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PaintOpAction">1</param><param name="Pressures" type="bytearray">ZmFsc2U=</param><param name="sUseCurve" type="bytearray">ZmFsc2U=</param>'
+   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+   self.assertEqual(catalog.skipped,[])
+   self.assertNotIn('saturation',catalog.brushes[0]['descriptor']['behavior'].get('colorAdjustment',{}))
+
  def test_bytearray_flags_are_not_interpreted_as_plain_text(self):
   with tempfile.TemporaryDirectory() as tmp:
    params='<param name="PaintOpAction">1</param><param name="Pressures">true</param><param name="sUseCurve" type="bytearray">false</param>'

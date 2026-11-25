@@ -1518,9 +1518,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     color_decoded=[]
     axis_color_targets=[]
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
-        if not enabled(params.get('Pressure'+option)): continue
         hsv_nodes={p.get('name'):p for p in root.findall('param') if p.get('name') in ('Pressure'+option,option+'UseCurve',option+'Value')}
         simple_hsv_types=all(p.get('type') in (None,'string','internal') for p in hsv_nodes.values())
+        byte_hsv=any(p.get('type')=='bytearray' for p in hsv_nodes.values()) and all(p.get('type') in (None,'string','internal','bytearray') for p in hsv_nodes.values())
+        decoded_hsv={}
+        if byte_hsv:
+            try: decoded_hsv={key:_qt_guard_text(node) for key,node in hsv_nodes.items()}
+            except ValueError: byte_hsv=False
+        byte_checked=byte_hsv and decoded_hsv.get('Pressure'+option,'').lower() not in ('','false','0')
+        if not enabled(params.get('Pressure'+option)) and not byte_checked: continue
         # With a checked option and UseCurve=false Krita evaluates no sensors.
         # Hue's rotation-like result is zero; S/V use the stored strength in
         # sizeLikeValue and once more around neutral in KisHSVOption::apply.
@@ -1529,8 +1535,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
                 and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
                 and params.get('CompositeOp','normal')=='normal'
-                and simple_hsv_types and not d['tip'].get('color') and params.get(option+'UseCurve') in ('false','0')):
-            try: strength=float(params.get(option+'Value',1))
+                and (simple_hsv_types or byte_checked) and not d['tip'].get('color')
+                and (params.get(option+'UseCurve') in ('false','0') if simple_hsv_types else decoded_hsv.get(option+'UseCurve') in ('false','0'))):
+            raw_strength=params.get(option+'Value',1) if simple_hsv_types else decoded_hsv.get(option+'Value','1')
+            if not simple_hsv_types and (not isinstance(raw_strength,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw_strength.strip())):raw_strength=None
+            try: strength=float(raw_strength)
             except (TypeError,ValueError): strength=float('nan')
             if math.isfinite(strength) and 0<=strength<=1:
                 value=.5 if option=='h' else (1-strength)/2+strength*strength
