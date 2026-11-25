@@ -7,6 +7,7 @@ import {hasColorSmudge193Scope} from './brushColorSmudge193.js'
 import {hasFilterMask192Scope} from './brushFilterMask192.js'
 import {isCloneDescriptor} from './brushClone.js'
 import {isTangentNormalDescriptor} from './brushTangentNormal.js'
+import {resolveStationary195Role} from './brushStationary195.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -66,6 +67,14 @@ export function hasTangentTiltScope(d:unknown):boolean {
  for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
  if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
+/** Rate is evaluated at author time; the recorded requests retain their timing. */
+export function hasStationaryRateTiltScope(d:unknown):boolean {
+ if(!obj(d)||!obj(d.behavior)||!obj(d.behavior.timing)||!Array.isArray(d.behavior.timing.rateDynamics))return false
+ const role=resolveStationary195Role(d)
+ if(!role||!['pixel','smudge','sketch','spray','particle','deform','tangentNormal'].includes(role.family))return false
+ const found=controls(d,names),rate=controls(d.behavior.timing.rateDynamics,names)
+ return found.length>0&&found.length===rate.length
 }
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false

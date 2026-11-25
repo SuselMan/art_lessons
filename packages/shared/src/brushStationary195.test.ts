@@ -209,3 +209,10 @@ describe.skipIf(!process.env.NATIVE195_LIBRARY)('actual native195 corpus', () =>
     expect(isBrushLibrary(l)).toBe(true)
   })
 })
+it('admits explicit Krita tilt for native Rate while preserving old controls and limiting scope',()=>{
+ const d=pixel();d.behavior!.timing={...timing(),rateDynamics:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(isBrushLibrary(library(d))).toBe(true)
+ d.behavior!.modulations={size:[{control:'tiltX',minimum:0,jitter:0}]};expect(isBrushLibrary(library(d))).toBe(true)
+ d.behavior!.modulations.size![0].control='kritaTiltY';expect(isBrushLibrary(library(d))).toBe(false)
+ d.behavior!.modulations.size![0].control='tiltX';d.behavior!.timing.rateDynamics![0].control='tiltX';expect(isBrushLibrary(library(d))).toBe(true)
+})

@@ -223,7 +223,25 @@ def upgrade_tangent_versioned(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def stationary_rate_scope(d):
+    from stationary195 import role195
+    try:family=role195(d)
+    except ValueError:return False
+    if family not in ('pixel','smudge','sketch','spray','particle','deform','tangentNormal'):return False
+    timing=d['behavior'].get('timing');rate=timing.get('rateDynamics') if isinstance(timing,dict) else None
+    if not isinstance(rate,list):return False
+    found=controls(d,NEW)
+    return bool(found) and len(found)==len(controls(rate,NEW))
+
+def upgrade_stationary_rate(d):
+    rate=d.get('behavior',{}).get('timing',{}).get('rateDynamics',[])
+    old=controls(rate,OLD)
+    for c in old:c['control']={'tiltX':'kritaTiltX','tiltY':'kritaTiltY','tiltElevation':'kritaTiltElevation'}[c['control']]
+    if old and stationary_rate_scope(d):return True
+    for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
+    return False
+
 def validate_tilt215(d,depth):
     found=controls(d,NEW)
-    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d) or tangent_versioned_scope(d))):
+    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d) or tangent_versioned_scope(d) or stationary_rate_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

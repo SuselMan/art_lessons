@@ -96,6 +96,8 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options):
     if engine=='tangentnormal':
         from krita_import import enabled
         d['tangentNormal']['sharpnessChecked']=enabled(params.get('PressureSharpness'))
+    from krita_tilt215 import upgrade_stationary_rate
+    upgrade_stationary_rate(d)
     # Functional refresh randomness follows81: canonical sourceTime and sensor
     # role, not vendor stream order. Child dabs remain their own retained data.
     def bind(value,path):

@@ -138,3 +138,13 @@ class NativeTiming195Tests(unittest.TestCase):
             self.assertFalse(TIMING195.get())
 
 if __name__=='__main__':unittest.main()
+
+class NativeRateTilt872(unittest.TestCase):
+    def test_authored_rate_axes_keep_literal195_and_native_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);write_bundle195(root/'own.bundle');catalog=Catalog(root/'out');convert_krita(root/'own.bundle',catalog)
+            self.assertEqual(catalog.skipped,[])
+            records={Path(r['source']).stem:r['descriptor'] for r in catalog.brushes}
+            for name,control in [('rate-xtilt','kritaTiltX'),('rate-declination','kritaTiltElevation')]:
+                descriptor=records[name];self.assertEqual(descriptor['version'],195)
+                self.assertEqual(descriptor['behavior']['timing']['rateDynamics'][0]['control'],control)
