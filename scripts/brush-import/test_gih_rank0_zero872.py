@@ -53,7 +53,7 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual([f.getpixel((0,0))for f in strided['frames']],[255,255])
   self.assertNotIn('rankZeroDemotion',strided)
  def test_unsupported_rank_combinations_fail_explicitly(self):
-  for count,extra in [(4,'rank0:2 sel0:angular'),(2,'rank0:0 sel0:pressure'),(2,'rank0:0 sel0:velocity'),(2,'rank0:0 sel0:xtilt'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
+  for count,extra in [(6,'rank0:4 sel0:angular'),(2,'rank0:0 sel0:pressure'),(2,'rank0:0 sel0:velocity'),(2,'rank0:0 sel0:xtilt'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
    with self.subTest(extra=extra),self.assertRaises(ValueError):gih(pipe(count,2,header(count,extra)))
  def test_demoted_angular_is_reported_and_never_claimed_supported(self):
   with tempfile.TemporaryDirectory() as tmp:

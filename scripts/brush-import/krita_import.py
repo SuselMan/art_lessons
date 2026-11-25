@@ -322,7 +322,7 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
+        sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt','angular') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
         if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
