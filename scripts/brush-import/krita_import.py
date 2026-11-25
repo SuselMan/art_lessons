@@ -1519,6 +1519,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     axis_color_targets=[]
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
         if not enabled(params.get('Pressure'+option)): continue
+        # With a checked option and UseCurve=false Krita evaluates no sensors.
+        # Hue's rotation-like result is zero; S/V use the stored strength in
+        # sizeLikeValue and once more around neutral in KisHSVOption::apply.
+        if (engine=='paintbrush' and depth==0 and not COMPONENT190.get()
+                and _SOURCE_SCOPE.get()==('paintbrush','1')
+                and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
+                and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
+                and params.get('CompositeOp','normal')=='normal'
+                and not d['tip'].get('color') and params.get(option+'UseCurve') in ('false','0')):
+            try: strength=float(params.get(option+'Value',1))
+            except (TypeError,ValueError): strength=float('nan')
+            if math.isfinite(strength) and 0<=strength<=1:
+                value=.5 if option=='h' else (1-strength)/2+strength*strength
+                behavior.setdefault('colorAdjustment',{})[target]={'control':'off','minimum':0,'jitter':0,'curve':[[0,value],[1,value]]}
+                color_decoded.append('Pressure'+option)
+                notes.append(compatibility('hsvStatic.'+option,'Checked HSV with disabled curve uses the native constant response; RGB/U8 and ICC differences remain approximate.'))
+                continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
         sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
         supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') else ())+(('time',) if timed_input else ())
