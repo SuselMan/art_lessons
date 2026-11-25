@@ -79,7 +79,7 @@ test.describe('rejoining a room that has a snapshot', () => {
           __snapshotTest: { restored: Array<{ layer: string; seq: number | undefined }>; replayed: number[] }
         }
         w.__snapshotTest = { restored: [], replayed: [] }
-        let current: typeof globalThis.__engine
+        let current: typeof window.__engine
         Object.defineProperty(globalThis, '__engine', {
           configurable: true,
           get: () => current,
