@@ -80,6 +80,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  # The native reader also uses getDouble without fallback for jitter amount.
  if spray_opacity_qt and 'Spray/jitterMoveAmount' not in params:
   values['Spray/jitterMoveAmount']='0'
+ # Native getDouble(SPRAY_SPACING) has no fallback and returns zero when absent.
+ if spray_opacity_qt and 'Spray/spacing' not in params:
+  values['Spray/spacing']='0'
  # Krita stores getInt(SPRAY_DIAMETER) in a quint16.  Preserve its integer
  # conversion and narrowing for explicit values; zero remains unsupported.
  if spray_opacity_qt and 'Spray/diameter' in params:
