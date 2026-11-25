@@ -12,7 +12,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
-    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
+    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
     for key,setting in doc['settings'].items():
         if key not in SETTINGS:
             unknown_settings+=1
@@ -26,13 +26,22 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
                 # libmypaint applies the base and earlier mappings immediately,
                 # then stops this setting at the first unrecognized input.
                 partial=True;partial_inputs+=1;break
-            if meta['constant']or not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
+            if not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
             previous=-math.inf
             for p in points:
                 if not isinstance(p,list)or len(p)!=2 or any(type(v)not in(int,float)or not math.isfinite(v)or abs(v)>1e6 for v in p)or p[0]<previous:raise ValueError('Invalid MyPaint mapping')
                 previous=p[0];total+=1
             mappings.append({'id':INPUTS[control],'points':points})
         if not partial:successful_settings+=1
+        if meta['constant'] and mappings:
+            # Pinned libmypaint computes all mappings, but the 11 schema
+            # constant settings are consumed via BASEVAL (or unused); the
+            # bridge never queries their mapping metadata. Keep validation and
+            # point-budget accounting, then omit these inert mappings.
+            if key not in {'opaque_linearize','speed1_gamma','speed2_gamma','slow_tracking','tracking_noise','color_h','color_s','color_v','restore_color','stroke_threshold','pressure_gain_log'}:
+                raise ValueError('Unknown MyPaint constant mapping semantics: '+key)
+            ignored_constant_mappings=True
+            mappings=[]
         if key=='dabs_per_second':rate_inputs=mappings
         if key=='paint_mode'and(base!=0 or mappings):
             if surface_policy!='krita-legacy-v1':raise ValueError('Unsupported MyPaint mode: '+key)
@@ -62,6 +71,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Dwell sampled at60Hz; pigment paint_mode rejected; legacy blending/smudging retained.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Embedded Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
+    if ignored_constant_mappings:
+        notes.append(compatibility('mypaintConstantMappings','Pinned libmypaint reads these constant settings via their base values; validated sensor mappings are inert in the Grafetto bridge.','supported'))
     if unknown_settings:
         notes.append(compatibility('mypaintUnknownSettings',f'{unknown_settings} unknown settings ignored by the pinned libmypaint 1.6.1 parser; newer engines may interpret them.','approximate'))
     if partial_inputs:
