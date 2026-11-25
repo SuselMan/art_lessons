@@ -30,6 +30,22 @@ class Dimensions113(unittest.TestCase):
     c=self.imported(tmp,dims,actual);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],113);self.assertEqual(a['mode'],'dimensions');self.assertEqual(a['dimensions'],[{'mode':m,'rank':r}for m,r in dims]);self.assertEqual(len(a['frames']),actual);self.assertNotIn('rank',a);self.assertNotIn('geometry',a)
     if any(m=='angular'for m,r in dims):self.assertEqual(a['cursorPolicy'],'first-request-v1');self.assertEqual(d['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'})
     if any(m in('xtilt','ytilt')for m,r in dims):self.assertEqual(a['roundingPolicy'],'qt5-half-up-v1')
+ def test_surplus_ncells_equivalent_modulo_actual_frames(self):
+  dims=[('pressure',2),('incremental',2)]
+  raw=pipe(dims,2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+  parsed=gih(raw);self.assertTrue(parsed['equivalentDimensionStride'])
+  for x in range(2):
+   for y in range(2):self.assertEqual((6*x+3*y)%2,(2*x+y)%2)
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+   c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+   self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual(a['dimensions'],[{'mode':'pressure','rank':2},{'mode':'incremental','rank':2}])
+  incompatible=pipe(dims,4).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+  with self.assertRaisesRegex(ValueError,'deferred ncells strides'):gih(incompatible)
+  for mode in ('angular','xtilt','random'):
+   raw=pipe([('pressure',2),(mode,2)],2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+   with self.assertRaises(ValueError):gih(raw)
  def test_full_portable_positive_and_closed_negative_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,[('pressure',2),('xtilt',2),('velocity',2),('angular',2)],3);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};p=Path(tmp)/'Own.grafetto-brushes.json';p.write_text(json.dumps(data));o=convert.Catalog(Path(tmp)/'round');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)

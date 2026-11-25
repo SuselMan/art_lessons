@@ -225,7 +225,7 @@ def gih(data, preserve_color=False):
         params=dict(pairs)
         if len(params)!=len(pairs):
             raise ValueError('Duplicate GIH header parameter')
-        dimensions=None
+        dimensions=None;deferred_dimension_stride=False
         dim_text=params.get('dim','1')
         # QStringView::toInt() returns 0 on invalid/overflow input; Krita
         # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
@@ -245,7 +245,12 @@ def gih(data, preserve_color=False):
             product=math.prod(v['rank']for v in dimensions)
             # Krita divides ncells by each rank using integer division. Permit
             # surplus cells only when every resulting stride remains unchanged.
-            if count<product or count//dimensions[0]['rank']!=product//dimensions[0]['rank']:raise ValueError('Unsupported GIH ncells strides')
+            if count<product:raise ValueError('Unsupported GIH ncells strides')
+            if count//dimensions[0]['rank']!=product//dimensions[0]['rank']:
+                # Defer only bounded, non-random modes until actual EOF is known.
+                if count>256 or product>256 or any(v['mode'] not in ('constant','pressure','incremental') for v in dimensions):
+                    raise ValueError('Unsupported GIH ncells strides')
+                deferred_dimension_stride=True
         # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
         # A positive rank gives zero stride for a missing ncells; for explicit
         # zero (clamped to one) the rank must exceed one. Pressure/incremental
@@ -359,6 +364,16 @@ def gih(data, preserve_color=False):
     if offset!=len(data):
         raise ValueError('GIH trailing bytes or frame count mismatch')
     decoded_count=len(frames)
+    if deferred_dimension_stride:
+        # Native and row-major strides may differ by whole EOF frame cycles.
+        # A power-of-two EOF count also preserves the uint32 sum wrap.
+        if decoded_count & (decoded_count-1) or decoded_count>product or len(set(frame_channels))!=1:
+            raise ValueError('Unsupported GIH deferred ncells strides')
+        native_stride=count;portable_stride=product
+        for dimension in dimensions:
+            native_stride//=dimension['rank'];portable_stride//=dimension['rank']
+            if (native_stride-portable_stride)%decoded_count:
+                raise ValueError('Unsupported GIH deferred ncells strides')
     # The color/material GIH contracts currently admit at most 256 tensor
     # cells and no surplus frames. Keep new rank-one descriptors within those
     # shared bounds until all material paths support the wider alpha policy.
@@ -387,7 +402,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{}),**({'equivalentDimensionStride':True}if deferred_dimension_stride else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1247,6 +1262,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe.get('zeroStrideSelection'):
                 reason='The missing ncells defaults to 0' if pipe['zeroStrideMissingCells'] else 'Krita clamps ncells:0 to 1'
                 notes.append(compatibility('gihZeroStride',reason+'; integer division by the declared rank gives a zero frame stride, so this pipe selects its first frame.','supported'))
+            if pipe.get('equivalentDimensionStride'):
+                notes.append(compatibility('gihEquivalentDimensionStride','Native ncells strides differ from row-major strides by whole actual EOF frame cycles; bounded constant/pressure/incremental selectors choose identical frame indices for captured inputs.','supported'))
             if pipe.get('defaultSelection'):
                 # No active selection means either Constant or zero axes.
                 notes.append(compatibility('gihDefaultSelection','The header has no active first-axis selection (absent, before dim, or no dim); Krita and Grafetto both paint the first frame of the pipe.','supported'))
