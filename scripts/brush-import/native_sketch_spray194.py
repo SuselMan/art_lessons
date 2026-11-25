@@ -94,6 +94,16 @@ def lower194(data,root,params,name,catalog,external,resource):
  if shape_enabled_new:
   values['ShapeDynamics/enabled']='false' if shape_value.lower() in ('','0','false') else 'true'
  random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
+ # Native getDouble(key) has a zero default; the legacy adapter's historical
+ # .5/1 defaults must not be used for missing active rotation weights. Keep
+ # the newly admitted noncanonical/typed flags under their existing guard.
+ if random_size_qt and not shape_enabled_new:
+  for flag,weight in (('randomRotation','randomRotationWeight'),('followCursor','followCursorWeigth'),('followDrawingAngle','followDrawingAngleWeigth')):
+   flag_key='ShapeDynamics/'+flag;weight_key='ShapeDynamics/'+weight
+   node=next((p for p in root.findall('param') if p.get('name')==flag_key),None)
+   value=params.get(flag_key,'')
+   if node is not None and node.get('type')!='bytearray' and isinstance(value,str) and value.lower() in ('true','1') and weight_key not in values:
+    values[weight_key]='0'
  if random_size_qt and 'ShapeDynamics/randomSize' in values:
   value=values['ShapeDynamics/randomSize']
   if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
