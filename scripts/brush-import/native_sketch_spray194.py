@@ -73,6 +73,10 @@ def lower194(data,root,params,name,catalog,external,resource):
  # particle count is zero, not the synthetic importer's historical default.
  if spray_opacity_qt and 'Spray/particleCount' not in params:
   values['Spray/particleCount']='0'
+ # Krita's getDouble(SPRAY_COVERAGE) likewise defaults to zero.  It is
+ # relevant to the resulting descriptor only when useDensity is active.
+ if spray_opacity_qt and 'Spray/coverage' not in params:
+  values['Spray/coverage']='0'
  sample_source_node=next((p for p in root.findall('param') if p.get('name')=='ColorOption/sampleInputColor'),None)
  sample_source_value=params.get('ColorOption/sampleInputColor','')
  sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
