@@ -10,6 +10,13 @@ const color: [
   number
 ] = [0.8, 0.3, 0.1]
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
+it('applies half-strength pressure hue around neutral',()=>{
+ const state=beginBrushBehavior(dabs[0])
+ for(const pressure of [0,.25,.5,.75,1]){
+  const control=brushDynamicValue({control:'pressure',minimum:0,jitter:0,curve:[[0,.25],[1,.75]]},{...dabs[0],pressure},state,0)
+  expect(2*control-1).toBeCloseTo(.5*(2*pressure-1),12)
+ }
+})
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
 describe('v2 logical brush state', () => {
   it('retains native single-sensor scatter strength five and replays its placement',()=>{

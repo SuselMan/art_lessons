@@ -114,6 +114,14 @@ class RandomOptionTests(unittest.TestCase):
         self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
         convert.validate_portable_profile(result['descriptor'])
 
+    def test_pixel_hue_pressure_strength_scales_about_neutral(self):
+        result=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hUseSameCurve':'false','hSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})
+        control=result['descriptor']['behavior']['colorAdjustment']['hue']
+        self.assertEqual(control['control'],'pressure')
+        samples=control['curve']['samples'];self.assertAlmostEqual(samples[0],.25);self.assertAlmostEqual(samples[-1],.75)
+        self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
+        convert.validate_portable_profile(result['descriptor'])
+
     def test_saturation_speed_preserves_strength_and_input(self):
         result=self.brush({'Pressures':'true','sValue':'.42','sSensor':'<params id="speed"/>','sUseCurve':'true'})
         control=result['descriptor']['behavior']['colorAdjustment']['saturation']

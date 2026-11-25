@@ -1524,7 +1524,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') else ())+(('time',) if timed_input else ())
         strength=numeric(params.get(option+'Value'),1)
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
-                and (strength==1 or option in ('s','v') or (option=='h' and len(sensors)==1 and sensors[0].get('id') in ('fuzzy','fuzzystroke')))
+                and (strength==1 or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id')=='pressure' and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
                 and numeric(params.get(option+'curveMode'),0)==0 and sensors
                 and all(sensor.get('id') in supported_color_sensors or len(sensors)==1 and sensor.get('id') in ('xtilt','ytilt') and engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' for sensor in sensors)):
             local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
