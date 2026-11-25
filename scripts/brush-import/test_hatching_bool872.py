@@ -22,5 +22,8 @@ class HatchingBoolean872(unittest.TestCase):
  def test_false_remains_unchecked(self):
   for option in ('Angle','Crosshatching','Thickness'):
    with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'x.kpp';path.write_bytes(source(option,'false','yes'));c=Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(c.skipped,[]);self.assertNotIn('dynamics',c.brushes[0]['descriptor']['hatching'])
+    path=Path(tmp)/'x.kpp';path.write_bytes(source(option,'false','yes'));c=Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(c.skipped,[])
+    # The current adapter explicitly emits Krita's constant thickness fallback.
+    # A disabled sensor must not add pressure dynamics for any family.
+    self.assertEqual(c.brushes[0]['descriptor']['hatching']['dynamics'],{'thickness':[{'control':'off','minimum':0,'jitter':0,'curve':[[0,0.5],[1,0.5]]}]})
 if __name__=='__main__':unittest.main()
