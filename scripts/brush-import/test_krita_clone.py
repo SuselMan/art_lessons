@@ -100,3 +100,14 @@ class CloneTests(unittest.TestCase):
                 self.assertEqual(d['version'],221);self.assertEqual(d['clone']['healing'],'lab-ratio-v1');self.assertEqual(d['texture']['application']['mode'],'subtract')
                 self.assertEqual(d['clone'].get('source'),'projectionCanvas' if projection else None)
                 catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)
+
+    def test_extended_scalar_texture_modes(self):
+        import io
+        from PIL import Image
+        image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
+        for raw,mode in [(4,'darken'),(5,'overlay'),(6,'colorDodge'),(7,'colorBurn'),(8,'linearDodge'),(9,'linearBurn'),(10,'hardMixPhotoshop'),(11,'hardMixSofterPhotoshop')]:
+            for healing in (False,True):
+                params='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">'+str(raw)+'</param>'+('<param name="Duplicateop/Healing">true</param>' if healing else '')
+                with self.subTest(mode=mode,healing=healing),tempfile.TemporaryDirectory() as folder:
+                    d=preset(kpp(engine='duplicate',resources=params),'clone.kpp',Catalog(Path(folder)),{'pattern.png':data.getvalue()})['descriptor']
+                    self.assertEqual(d['version'],221 if healing else 218);self.assertEqual(d['texture']['application']['mode'],mode)

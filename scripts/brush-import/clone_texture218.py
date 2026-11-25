@@ -11,7 +11,7 @@ def clone_texture218_scope(d):
     if d['version']==221 and (set(c)!=({'version','moveSourcePoint','sourcePolicy','healing'} | ({'source'} if 'source' in c else set())) or c.get('healing')!='lab-ratio-v1' or c.get('sourcePolicy')!='canonical-begin-v1' or ('source' in c and c.get('source')!='projectionCanvas')):return False
     if d['version']==219 and (set(c)!={'version','moveSourcePoint','source','sourcePolicy'} or c.get('source')!='projectionCanvas' or c.get('sourcePolicy')!='canonical-begin-v1'):return False
     app=t.get('application');r=b.get('rendering')
-    if not isinstance(app,dict) or set(app)!={'mode','soft'} or app.get('mode') not in ('multiply','subtract') or type(app.get('soft')) is not bool:return False
+    if not isinstance(app,dict) or set(app)!={'mode','soft'} or app.get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or type(app.get('soft')) is not bool:return False
     if any(k in t for k in ('material','eraseId')) or any(k in d for k in ('mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal')):return False
     if tip.get('kind') not in ('round','bitmap','procedural') or isinstance(tip.get('profile'),dict) and tip['profile'].get('kind')!='standard':return False
     if any(k in tip for k in ('color','material','animation','autoNoise','autoShape','imageSampling')):return False

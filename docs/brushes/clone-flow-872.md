@@ -41,3 +41,9 @@ Healing с локальным или projection источником и scalar T
 после чего к результату применяется текстурированная coverage. MockGL проверяет
 порядок solve → coverage → composite и сохранение маски. Python KPP/portable
 проверка и сравнение нативного GPU-результата остаются открытыми.
+
+Для Clone доступны и остальные восемь реализованных скалярных alpha-операций:
+Darken, Overlay, Linear Dodge/Burn, Color Dodge/Burn и два Photoshop Hard Mix.
+Они используют подготовленный stampEffects shader до обычной Clone-композиции;
+MockGL проверил все восемь кодов и отдельно несколько режимов Healing. Нативное
+U8-округление и пиксельное сравнение с Krita пока не подтверждены.
