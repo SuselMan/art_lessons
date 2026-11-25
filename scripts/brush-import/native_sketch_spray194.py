@@ -77,6 +77,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  # relevant to the resulting descriptor only when useDensity is active.
  if spray_opacity_qt and 'Spray/coverage' not in params:
   values['Spray/coverage']='0'
+ # The native reader also uses getDouble without fallback for jitter amount.
+ if spray_opacity_qt and 'Spray/jitterMoveAmount' not in params:
+  values['Spray/jitterMoveAmount']='0'
  sample_source_node=next((p for p in root.findall('param') if p.get('name')=='ColorOption/sampleInputColor'),None)
  sample_source_value=params.get('ColorOption/sampleInputColor','')
  sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
