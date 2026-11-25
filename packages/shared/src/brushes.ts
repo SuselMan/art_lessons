@@ -534,6 +534,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===216&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false
@@ -1246,6 +1247,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
     &&(!time||isDabSourceTime(d.sourceTime))
     &&(!velocity||(typeof d.normalizedSpeed==='number'&&Number.isFinite(d.normalizedSpeed)&&d.normalizedSpeed>=0&&d.normalizedSpeed<=1))
     &&(!direction||(typeof d.sourceAngle==='number'&&Number.isFinite(d.sourceAngle)))
+    &&(brush.version!==216||(typeof d.sourceTwist==='number'&&Number.isFinite(d.sourceTwist)&&d.sourceTwist>=0&&d.sourceTwist<360&&Math.fround(d.sourceTwist)===d.sourceTwist&&typeof d.sourceTangentialPressure==='number'&&Number.isFinite(d.sourceTangentialPressure)&&d.sourceTangentialPressure>=0&&d.sourceTangentialPressure<=1&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure))
     &&(!allocation||((mask190?typeof d.sourceSize==='number'&&Number.isFinite(d.sourceSize)&&d.sourceSize>0&&d.sourceSize<=100000&&Math.fround(d.sourceSize)===d.sourceSize:Number.isInteger(d.sourceSize)&&d.sourceSize!>=1&&d.sourceSize!<=100000)
       &&typeof d.sourceScale==='number'&&Number.isFinite(d.sourceScale)&&d.sourceScale>=0&&d.sourceScale<=1&&(!mask190||Math.fround(d.sourceScale)===d.sourceScale)))
   return dabs.every(valid)&&(!endpoint||valid(endpoint))

@@ -12,7 +12,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
         return int(value)if integer else value
     direction=number('directionType',0,0,3,True)
-    if direction==2:raise ValueError('Tangent Rotation requires recorded stylus twist; unsupported')
+    if direction==2 and params.get('PaintOpAction','1')=='2':raise ValueError('Tangent Rotation Wash unsupported')
     channels=[number('swizzle'+key,default,0,5,True)for key,default in [('Red',0),('Green',2),('Blue',4)]]
     elevation=number('elevationSensitivity',100,0,100)/100
     mix=number('mixValue',50,0,100)/100
@@ -32,12 +32,12 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
     if d.get('mixer')or d.get('tip',{}).get('material')or d.get('tip',{}).get('color')or d['behavior'].get('dual'):raise ValueError('Tangent requires an alpha mask, without dual/mixer/material colour')
     if d['behavior'].get('colorAdjustment')or any(k in d['behavior'].get('dynamics',{})or k in d['behavior'].get('modulations',{})for k in ('hue','saturation','brightness')):raise ValueError('Tangent foreground colour dynamics unsupported')
-    d.update(version=148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
+    d.update(version=216 if direction==2 else 148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
     d.pop('wet',None)
-    d['tangentNormal']={'version':1,'direction':{0:'tilt',1:'direction',3:'mix'}[direction],'channels':channels,'elevationSensitivity':elevation,'mix':mix}
+    d['tangentNormal']={'version':1,'direction':{0:'tilt',1:'direction',2:'rotation',3:'mix'}[direction],'channels':channels,'elevationSensitivity':elevation,'mix':mix}
     rendering=d['behavior'].setdefault('rendering',{})
     rendering.update(mode='buildUp',accumulation='directOver')
-    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Stylus twist and canvas mirroring are not supported; no normal-vector renormalization of composited layers.')
+    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
     if native_wash:
         from tangent_wash136 import tangent_wash136_scope

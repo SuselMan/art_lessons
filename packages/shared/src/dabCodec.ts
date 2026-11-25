@@ -252,7 +252,7 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const token=typeof op.preset==='string'?/^brush:[A-Za-z0-9-]+@(\d+)(?::[A-Za-z0-9-]+)*$/.exec(op.preset):null
  const capturedGeometry=!!token&&[190,191,192,193,194].includes(Number(token[1]))
  const stationary195=!!token&&Number(token[1])===195
- const required=!!token&&(Number(token[1])===188||stationary195||capturedGeometry)
+ const required=!!token&&(Number(token[1])===188||Number(token[1])===216||stationary195||capturedGeometry)
  let decoded:Dab[]|undefined
  const both=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isSourceTwist(d.sourceTwist)&&isSourceTangentialPressure(d.sourceTangentialPressure)&&Math.fround(d.sourceTwist)===d.sourceTwist&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure}
  const canonical=(v:unknown):boolean=>{if(!both(v)||stationary195&&!isDabSourceTime((v as Record<string,unknown>).sourceTime))return false;if(!capturedGeometry)return true;const d=v as Record<string,unknown>;return isDabSourceSize(d.sourceSize)&&isDabSourceScale(d.sourceScale)&&isDabSourceAngle(d.sourceAngle)&&Math.fround(d.sourceSize)===d.sourceSize&&Math.fround(d.sourceScale)===d.sourceScale}

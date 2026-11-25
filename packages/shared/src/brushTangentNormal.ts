@@ -2,7 +2,7 @@ import {isStationary195Structure,type BrushStructurePolicy} from './brushStructu
 /** RGB normal-vector encoding over the ordinary brush mask. */
 export interface BrushTangentNormal {
   version:1
-  direction:'tilt'|'direction'|'mix'
+  direction:'tilt'|'direction'|'mix'|'rotation'
   channels:[number,number,number]
   elevationSensitivity:number
   mix:number
@@ -14,7 +14,8 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   if(d.tangentNormal===undefined)return true
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const t=d.tangentNormal,b=d.behavior
-  return isTangentNormalOptions(t,stationary||d.version===209)    &&d.model==='stamp'&&d.paperInteraction===0
+  return isTangentNormalOptions(t,stationary||d.version===209,d.version===216)
+    &&(d.version===216 ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation')    &&d.model==='stamp'&&d.paperInteraction===0
     &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet'].every(k=>d[k]===undefined)
     &&record(d.tip)&&d.tip.color===undefined&&d.tip.material===undefined
     &&record(b)&&b.version===2&&b.dual===undefined&&b.wetMix===undefined&&b.colorAdjustment===undefined
@@ -23,9 +24,9 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
     &&record(b.rendering)&&(b.rendering.accumulation==='directOver'||hasTangentNormalWash136Scope(d,policy))
 }
 
-function isTangentNormalOptions(t:unknown,stationary=false):boolean {
+function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boolean {
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- return record(t)&&Object.keys(t).every(k=>['version','direction','channels','elevationSensitivity','mix',...(stationary?['sharpnessChecked']:[])].includes(k))&&Object.keys(t).length===(stationary?6:5)&&(!stationary||typeof t.sharpnessChecked==='boolean')&&t.version===1&&['tilt','direction','mix'].includes(String(t.direction))
+ return record(t)&&Object.keys(t).every(k=>['version','direction','channels','elevationSensitivity','mix',...(stationary?['sharpnessChecked']:[])].includes(k))&&Object.keys(t).length===(stationary?6:5)&&(!stationary||typeof t.sharpnessChecked==='boolean')&&t.version===1&&['tilt','direction','mix',...(rotation?['rotation']:[])].includes(String(t.direction))
     &&Array.isArray(t.channels)&&t.channels.length===3&&t.channels.every(x=>Number.isInteger(x)&&x>=0&&x<=5)
     &&typeof t.elevationSensitivity==='number'&&Number.isFinite(t.elevationSensitivity)&&t.elevationSensitivity>=0&&t.elevationSensitivity<=1
     &&typeof t.mix==='number'&&Number.isFinite(t.mix)&&t.mix>=0&&t.mix<=1
