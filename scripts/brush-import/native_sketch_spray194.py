@@ -66,6 +66,15 @@ def lower194(data,root,params,name,catalog,external,resource):
  # never paints the child, so a canonical mask is lowered only for Wash.
  masking=enabled(params.get('MaskingBrush/Enabled'))and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
+ # Sketch Density uses the same checkable Qt curve option. Limit the
+ # normalized path to an explicit ordinary, unmasked, untimed Build-up.
+ density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
+ if density_qt:
+  for key in ('PressureDensity','DensityUseCurve'):
+   if key in values:
+    value=values[key]
+    if not isinstance(value,str):raise ValueError('Unsupported Sketch Density boolean type')
+    values[key]='false' if value.lower() in ('','0','false') else 'true'
  if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
   values['PressureLine width']='true'
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
@@ -91,6 +100,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   # behaviour of unrelated or noncanonical properties remain unchanged.
   if (engine=='sketchbrush' and k in ('PressureOffset scale','Offset scaleUseCurve','PressureLine width','Line widthUseCurve')
       and attrs.get('type')=='bytearray' and v in ('true','false','1','0')):
+   attrs.pop('type')
+  if density_qt and k in ('PressureDensity','DensityUseCurve') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
