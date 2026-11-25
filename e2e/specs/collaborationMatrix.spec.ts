@@ -80,14 +80,17 @@ for (const count of [2, 5, 10, 20]) {
   })
 }
 
-// QA-017: additive ink, watercolor, erasure and smudge overlap in the same
-// server sequence; identical journals still need identical actual pixels.
+// QA-017: available ink tools, erasure and smudge overlap in the same server
+// sequence; identical journals still need identical actual pixels. Watercolor
+// is not offered for new strokes until its experimental model is integrated.
 for (const tools of [
-  ['pencil', 'marker', 'watercolor', 'eraser', 'smudge'],
-  ['pencil', 'marker'], ['watercolor', 'eraser'], ['watercolor', 'smudge'],
+  ['pencil', 'marker', 'brushPen', 'eraser', 'smudge'],
+  ['pencil', 'marker'], ['brushPen', 'eraser'], ['brushPen', 'smudge'],
 ] as const) {
 test(`${tools.length} mixed-tool authors (${tools.join(', ')}) converge after drawing and undo/redo`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-  test.setTimeout(180_000)
+  // Give simultaneous authors time to create, converge, undo, redo and join
+  // a late witness when several software-rendered browser contexts are busy.
+  test.setTimeout(Math.max(180_000, 120_000 + tools.length * 48_000))
   const roomId = await createRoom(page, 'QA mixed-tool conflict')
   await waitForRoomReady(page)
   const contexts = []
@@ -112,7 +115,13 @@ test(`${tools.length} mixed-tool authors (${tools.join(', ')}) converge after dr
       await drawStroke(p, [[b.width / 2 - 100, b.height / 2 - 30 + i * 15], [b.width / 2, b.height / 2 + 20], [b.width / 2 + 100, b.height / 2 - 30 + i * 15]], { size: 48 })
     }))
     await Promise.all(pages.map(p => waitForOperations(p, 'stroke', tools.length + 1)))
-    expect(new Set(await Promise.all(pages.map(p => p.evaluate(() => window.__roomStore!.getState().userId)))).size).toBe(tools.length)
+    const authorIds = await Promise.all(pages.map(p => p.evaluate(() => window.__roomStore!.getState().userId)))
+    expect(new Set(authorIds).size).toBe(tools.length)
+    const strokes = await operations(page)
+    for (const [i, tool] of tools.entries()) {
+      expect(strokes.some(op => op.type === 'stroke' && op.userId === authorIds[i] && op.tool === tool),
+        `author ${i + 1} must commit a ${tool} stroke`).toBe(true)
+    }
     const layerId = await activeLayerId(page)
     const bounds = (await contentBounds(page, layerId))!
     expect(bounds).not.toBeNull()
