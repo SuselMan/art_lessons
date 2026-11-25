@@ -33,10 +33,18 @@ class PixelHSVStatic872(unittest.TestCase):
    params='<param name="PaintOpAction">1</param><param name="Pressures">true</param><param name="sUseCurve" type="bytearray">false</param>'
    p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
    catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
-   self.assertEqual(catalog.skipped,[])
-   brush=catalog.brushes[0]
-   self.assertNotIn('saturation',brush['descriptor']['behavior'].get('colorAdjustment',{}))
-   self.assertTrue(any(n['status']=='unsupported' for n in brush['compatibility']))
+   self.assertEqual(catalog.brushes,[])
+   self.assertEqual(len(catalog.skipped),1)
+
+ def test_active_qbytearray_with_dynamic_curve_is_rejected(self):
+  for checked in ('<param name="Pressures">true</param>', '<param name="Pressures" type="bytearray">dHJ1ZQ==</param>'):
+   with self.subTest(checked=checked),tempfile.TemporaryDirectory() as tmp:
+    params=('<param name="PaintOpAction">1</param>'+checked+'<param name="sUseCurve">true</param>'
+            '<param name="sValue" type="bytearray">MC4yNQ==</param>')
+    p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+    catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+    self.assertEqual(catalog.brushes,[])
+    self.assertEqual(len(catalog.skipped),1)
 
  def test_absent_values_and_simultaneous_options(self):
   with tempfile.TemporaryDirectory() as tmp:

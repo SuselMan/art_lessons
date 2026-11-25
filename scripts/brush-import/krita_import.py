@@ -1520,22 +1520,26 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
         hsv_nodes={p.get('name'):p for p in root.findall('param') if p.get('name') in ('Pressure'+option,option+'UseCurve',option+'Value')}
         simple_hsv_types=all(p.get('type') in (None,'string','internal') for p in hsv_nodes.values())
-        byte_hsv=any(p.get('type')=='bytearray' for p in hsv_nodes.values()) and all(p.get('type') in (None,'string','internal','bytearray') for p in hsv_nodes.values())
+        typed_hsv=any(p.get('type')=='bytearray' for p in hsv_nodes.values())
+        byte_hsv=typed_hsv and all(p.get('type') in (None,'string','internal','bytearray') for p in hsv_nodes.values())
+        static_scope=(engine=='paintbrush' and depth==0 and not COMPONENT190.get()
+                and _SOURCE_SCOPE.get()==('paintbrush','1')
+                and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
+                and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
+                and params.get('CompositeOp','normal')=='normal' and not d['tip'].get('color'))
         decoded_hsv={}
         if byte_hsv:
             try: decoded_hsv={key:_qt_guard_text(node) for key,node in hsv_nodes.items()}
             except ValueError: byte_hsv=False
+        if static_scope and typed_hsv and not byte_hsv and (enabled(params.get('Pressure'+option)) or hsv_nodes.get('Pressure'+option) is not None and hsv_nodes['Pressure'+option].get('type')=='bytearray'):
+            raise ValueError('Unsupported typed HSV encoding: '+option)
         byte_checked=byte_hsv and decoded_hsv.get('Pressure'+option,'').lower() not in ('','false','0')
+        if static_scope and byte_hsv and not byte_checked:continue
         if not enabled(params.get('Pressure'+option)) and not byte_checked: continue
         # With a checked option and UseCurve=false Krita evaluates no sensors.
         # Hue's rotation-like result is zero; S/V use the stored strength in
         # sizeLikeValue and once more around neutral in KisHSVOption::apply.
-        if (engine=='paintbrush' and depth==0 and not COMPONENT190.get()
-                and _SOURCE_SCOPE.get()==('paintbrush','1')
-                and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
-                and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
-                and params.get('CompositeOp','normal')=='normal'
-                and (simple_hsv_types or byte_checked) and not d['tip'].get('color')
+        if (static_scope and (simple_hsv_types or byte_checked)
                 and (params.get(option+'UseCurve') in ('false','0') if simple_hsv_types else decoded_hsv.get(option+'UseCurve') in ('false','0'))):
             raw_strength=params.get(option+'Value',1) if simple_hsv_types else decoded_hsv.get(option+'Value','1')
             if not simple_hsv_types and (not isinstance(raw_strength,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw_strength.strip())):raw_strength=None
@@ -1547,6 +1551,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 color_decoded.append('Pressure'+option)
                 notes.append(compatibility('hsvStatic.'+option,'Checked HSV with disabled curve uses the native constant response; RGB/U8 and ICC differences remain approximate.'))
                 continue
+        if static_scope and byte_hsv and byte_checked:
+            raise ValueError('Unsupported active typed HSV outside static scope: '+option)
+        if not enabled(params.get('Pressure'+option)):continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
         sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
         supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') else ())+(('time',) if timed_input else ())
