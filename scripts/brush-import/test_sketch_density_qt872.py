@@ -19,3 +19,8 @@ class SketchDensityQt872(unittest.TestCase):
      self.assertEqual(c.skipped,[]);controls=c.brushes[0]['descriptor']['sketch']['dynamics']['probability'];self.assertTrue(controls)
      if baseline is None:baseline=controls
      else:self.assertEqual(controls,baseline)
+ def test_noncanonical_other_sensors_fail_closed(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   options='<param name="PaintOpAction">1</param><param name="Sketch/simpleMode">true</param><param name="PressureDensity">yes</param><param name="DensityUseCurve">yes</param><param name="DensitySensor"><![CDATA[<params id="time"/>]]></param>'
+   path=Path(tmp)/'x.kpp';path.write_bytes(kpp(engine='sketchbrush',resources=options));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
