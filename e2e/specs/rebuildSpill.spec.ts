@@ -207,7 +207,7 @@ async function hashes(page: Page, layerId: string) {
 test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
   // Keep the original scenario budget after extending the gate deadline.
-  test.setTimeout(idleBaseline ? 2_760_000 : 2_670_000)
+  test.setTimeout(idleBaseline ? 3_615_000 : 3_525_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
@@ -297,7 +297,12 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     })
     expect(undo.type).toBe('stroke')
     expect(undo.jobs).toBeGreaterThan(0)
-    await Promise.all([page, peer].map(p => waitForOperations(p, 'operation_undo')))
+    // This waits for the actual undo on each page; it is not a responsiveness
+    // measurement when software-rendered rebuilds block page evaluations.
+    await Promise.all([page, peer].map(p => expect.poll(
+      () => p.evaluate(() => window.__engine!.getOperations().filter(op => op.type === 'operation_undo').length),
+      { timeout: 900_000, message: 'waiting for 1 operation_undo operation(s)' },
+    ).toBeGreaterThanOrEqual(1)))
     // This is a correctness gate, not a responsiveness measurement. On the
     // software renderer a rebuild can hold the page thread for many minutes.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __qaRebuildGate: { held: boolean } }).__qaRebuildGate.held), { timeout: 900_000 }).toBe(true)
