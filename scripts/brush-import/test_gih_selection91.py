@@ -24,6 +24,11 @@ class Selection91(unittest.TestCase):
   self.assertEqual([im.getpixel((0,0)) for im in parsed['frames']],
                    [im.getpixel((0,0)) for im in (gih(pipe('pressure',4,4))['frames'][0],gih(pipe('pressure',4,4))['frames'][2])])
   with self.assertRaises(ValueError):gih(pipe('pressure',4,3).replace(b'rank0:4',b'rank0:2'))
+  header=b'Own\n4 dim:1 ncells:4 rank0:2 sel0:pressure\n'
+  rgba=struct.pack('>7I',29,2,3,3,4,0x47494d50,25)+b'\0'+bytes([10,20,30,255])*9
+  for cells in ([frame(0),rgba,frame(2),rgba], [rgba,frame(1),rgba,frame(3)]):
+   with self.assertRaisesRegex(ValueError,'uniform frame channels'):gih(header+b''.join(cells))
+  self.assertEqual(len(gih(header+rgba*4)['frames']),2)
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
    c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data})

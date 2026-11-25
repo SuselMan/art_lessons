@@ -338,7 +338,7 @@ def gih(data, preserve_color=False):
     if mode in('xtilt','ytilt')and not 2<=count<=256:raise ValueError('GIH tilt rank must be2..256')
     if mode=='velocity' and count>256:
         raise ValueError('Unsupported GIH velocity declared rank above256')
-    frames=[];offset=second+1;pixels=0;coloured=False
+    frames=[];frame_channels=[];offset=second+1;pixels=0;coloured=False
     for _ in range(count):
         # Krita loads valid frames until exact EOF, then indexes modulo the
         # actual count. Its official fairy-dust pipe declares4 but contains1.
@@ -353,7 +353,7 @@ def gih(data, preserve_color=False):
             raise ValueError('GIH frame exceeds limits')
         length=header_size+w*h*channels
         frame=gbr(data[offset:offset+length],preserve_color)
-        frames.append(frame);pixels+=w*h;coloured|=channels==4;offset+=length
+        frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
         if pixels>MAX_PIXELS:
             raise ValueError('GIH cumulative pixel limit')
     if offset!=len(data):
@@ -371,6 +371,7 @@ def gih(data, preserve_color=False):
         # is exactly represented by these two references, including negative
         # signed indices. Other actual counts need a separate uint32 proof.
         if decoded_count!=4:raise ValueError('Strided GIH pressure requires all four declared frames')
+        if len(set(frame_channels))!=1:raise ValueError('Strided GIH pressure requires uniform frame channels')
         frames=[frames[0],frames[2]]
     if dimensions is None and mode in('random','incremental') and rank not in(0,count):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
@@ -1250,7 +1251,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # both Krita and Grafetto paint the first frame of the pipe.
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
-                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo.",'supported'))
+                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Extreme pressure indices that overflow Krita signed multiplication have undefined native behavior.' if pipe['mode']=='pressure' else ''),'supported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
                 # The frame choice then matches, but the angular parasite keeps
