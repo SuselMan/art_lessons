@@ -99,3 +99,9 @@ it('admits explicitly named sensors in Smudge193 sampling and paint rates',async
  const d=filter147();delete d.filter;d.version=193;d.mixer={load:0,initialLoad:0,strength:1,pickup:.6,smearAlpha:true,source:'previousCanvas',colorRateComposite:'normal',pickupDynamics:[{control:'kritaTiltX',minimum:0,jitter:0}],foreground:{rate:.7,dynamics:[{control:'kritaTiltElevation',minimum:0,jitter:0}]}}
  expect(isBrushLibrary(library192(d))).toBe(true);d.mixer.pickupDynamics![0].control='tiltX';expect(isBrushLibrary(library192(d))).toBe(false)
 })
+
+it('admits native Filter192 axis size and rejects unconsumed spacing sensors',async()=>{
+ const {filter192,library192}=await import('./filterMask192.testFixture')
+ const d=filter192();d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]};expect(isBrushLibrary(library192(d))).toBe(true)
+ d.behavior!.spacing={mode:'diameter',coefficient:.2,dynamics:[{control:'kritaTiltY',minimum:0,jitter:0}]};expect(isBrushLibrary(library192(d))).toBe(false)
+})

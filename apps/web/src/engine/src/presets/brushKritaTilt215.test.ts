@@ -188,3 +188,13 @@ it('applies native tilt to Smudge foreground-rate factors',async()=>{
  const rate=(tiltX:number)=>{const d={...dab,tiltX};return resolveColorSmudgeRate(.8,controls,(c)=>brushDynamicValue(c,d,beginBrushBehavior(d),0))}
  expect(rate(0)).toBeCloseTo(.8);expect(rate(30)).toBeCloseTo(.4);expect(rate(60)).toBe(0)
 })
+
+it('retains Filter192 renderer and its immutable legacy input law',async()=>{
+ const {filter192}=await import('../../../../../../packages/shared/src/filterMask192.testFixture')
+ const {usesNativeFilterMask}=await import('./nativeBrushFeatures')
+ const {packDabs,unpackDabs}=await import('../../../../../../packages/shared/src/dabCodec')
+ const brush=filter192();brush.behavior!.modulations={size:[{control:'kritaTiltElevation',minimum:0,jitter:0}]};expect(usesNativeFilterMask(brush)).toBe(true)
+ const input={...dab,tiltX:60},roundtrip=unpackDabs(packDabs([input]))[0]
+ expect(brushDynamicValue(brush.behavior!.modulations!.size![0],roundtrip,beginBrushBehavior(roundtrip),0)).toBe(0)
+ expect(brushDynamicValue({control:'tiltElevation',minimum:0,jitter:0},roundtrip,beginBrushBehavior(roundtrip),0)).toBeCloseTo(1/3)
+})

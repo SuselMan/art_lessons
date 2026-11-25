@@ -7,6 +7,13 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_native_filter_tilt192(self):
+  from krita_tilt215 import filter192_scope,validate_tilt215
+  options='<param name="Filter/id">invert</param><param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="declination"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='filter',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],192);self.assertTrue(filter192_scope(d));validate_tilt215(d,0)
+   self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltElevation')
  def test_native_smudge_tilt193(self):
   from test_color_smudge193 import native193
   from krita_tilt215 import smudge193_scope,validate_tilt215

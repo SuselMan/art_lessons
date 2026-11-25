@@ -4,6 +4,7 @@ import {isHatchingDescriptor} from './brushHatching.js'
 import {isBristleDescriptor,hasBristleResize141Scope,hasBristleSource143Scope} from './brushBristle.js'
 import {hasSketchSpray194Scope} from './brushSketchSpray194.js'
 import {hasColorSmudge193Scope} from './brushColorSmudge193.js'
+import {hasFilterMask192Scope} from './brushFilterMask192.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -35,6 +36,15 @@ export function hasSmudgeTilt193Scope(d:unknown):boolean {
  add(m.pickupDynamics);if(obj(m.sampling))add(m.sampling.radiusDynamics)
  if(obj(m.foreground)){add(m.foreground.dynamics);if(obj(m.foreground.gradient)){add(m.foreground.gradient.dynamics);add(m.foreground.gradient.positionDynamics)}}
  if(obj(m.paintThickness))add(m.paintThickness.dynamics)
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
+export function hasFilterTilt192Scope(d:unknown):boolean {
+ if(!obj(d)||!hasFilterMask192Scope(d)||!obj(d.behavior))return false
+ const b=d.behavior,found=controls(d,names),allowed:Record<string,unknown>[]=[]
+ const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
+ for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','grainDepth'])add(table[k])
+ if(obj(b.mirror))add(b.mirror.dynamics)
+ if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 export function hasKritaTilt215Scope(d:unknown):boolean {

@@ -136,6 +136,10 @@ def lower_filter192(data,root,params,name,catalog,external):
             if not b[section]:b.pop(section)
     if 'texture'in d:d['texture'].pop('eraseId',None)
     validate_filter192(d)
+    from krita_tilt215 import upgrade_filter192
+    if upgrade_filter192(d):
+        validate_filter192(d)
+        result['compatibility'].append(compatibility('filterTilt192','Krita tilt normalization is retained in the native Filter192 mask path; input-device and raster differences require comparison.'))
     bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
