@@ -80,6 +80,14 @@ def lower194(data,root,params,name,catalog,external,resource):
  # The native reader also uses getDouble without fallback for jitter amount.
  if spray_opacity_qt and 'Spray/jitterMoveAmount' not in params:
   values['Spray/jitterMoveAmount']='0'
+ # Shape geometry is read with QVariant::toInt, not floating-point parsing.
+ # Missing dimensions and native zero-size handling remain separate work.
+ if spray_opacity_qt and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
+  from brush_numeric import qt_text_int
+  for key in ('SprayShape/width','SprayShape/height'):
+   if key in params:
+    original=next((p for p in root.findall('param') if p.get('name')==key),None)
+    values[key]=str(qt_text_int(params[key],bytearray=original is not None and original.get('type')=='bytearray'))
  sample_source_node=next((p for p in root.findall('param') if p.get('name')=='ColorOption/sampleInputColor'),None)
  sample_source_value=params.get('ColorOption/sampleInputColor','')
  sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
@@ -269,6 +277,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if spray_opacity_qt and k in ('SprayShape/width','SprayShape/height') and attrs.get('type')=='bytearray' and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
    attrs.pop('type')
   if shape_enabled_new and k=='ShapeDynamics/enabled' and attrs.get('type')=='bytearray':
    attrs.pop('type')
