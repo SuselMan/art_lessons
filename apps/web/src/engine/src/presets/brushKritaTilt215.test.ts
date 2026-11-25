@@ -137,3 +137,11 @@ it('uses Krita elevation normalization for both degree axes while preserving leg
  for(const [x,y] of [[0,0],[30,0],[-30,30],[60,0],[60,60],[-90,15]])expect(actual('kritaTiltElevation',x,y)).toBeCloseTo(native(x,y),12)
  expect(actual('kritaTiltElevation',60,0)).toBe(0);expect(actual('tiltElevation',60,0)).toBeCloseTo(1/3)
 })
+
+it('applies axis size to fixed Bristle hair trajectories',async()=>{
+ const {bristle135,dab135}=await import('../../../../../../packages/shared/src/bristleWash135.testFixture')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush=bristle135();brush.version=215;brush.behavior!.rendering!.accumulation='directOver';brush.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]};brush.bristle!.random=0
+ const run=(tiltX:number)=>{const a={...dab135(0,0,1),tiltX},b={...dab135(10,10,1),tiltX},state=beginBrushBehavior(a);behaviorStampsForDab(brush,a,state,[1,1,1]);return behaviorStampsForDab(brush,b,state,[1,1,1])}
+ const a=run(0),b=run(30);expect(a.length).toBe(2);expect(b[1].y+3).toBeCloseTo((a[1].y+3)/2)
+})

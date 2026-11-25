@@ -61,3 +61,10 @@ it('admits the native axis sensor with existing Gaussian and rectangular mask pr
  const l=library(),d=l.brushes[0].descriptor as any;d.tip.profile={kind:'gaussian',fade:.5,antialias:false};expect(isBrushLibrary(l)).toBe(true)
  d.tip.kind='procedural';d.tip.profile={kind:'gaussian2D',shape:'rectangle',horizontalFade:.5,verticalFade:.5,antialias:false};expect(isBrushLibrary(l)).toBe(true)
 })
+
+it('admits fixed-hair Bristle axes while preserving separate initialization and ink policies',async()=>{
+ const {library135}=await import('./bristleWash135.testFixture')
+ const l=library135(),d=l.brushes[0].descriptor;d.version=215;d.behavior!.rendering!.accumulation='directOver';d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ d.version=45;expect(isBrushLibrary(l)).toBe(false);d.version=215;(d.bristle as any).initialization={resizePolicy:'mask-population-v1',sourceSide:8};expect(isBrushLibrary(l)).toBe(false)
+})

@@ -1,6 +1,7 @@
 import {isDeformDescriptor} from './brushDeform.js'
 import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
+import {isBristleDescriptor} from './brushBristle.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -15,20 +16,21 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
  const curve=d.model==='stamp'&&obj(d.curveTrace)&&d.curveTrace.version===2&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
  const hatch=d.model==='stamp'&&obj(d.hatching)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid'].every(k=>d[k]===undefined)&&isHatchingDescriptor(d)
- if(!deform&&!curve&&!hatch&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
+ const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&d.bristle.initialization===undefined&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
+ if(!deform&&!curve&&!hatch&&!bristle&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
  if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(d.texture.application.mode))||d.texture.material!==undefined))return false
  const b=d.behavior,t=d.tip
  if(obj(t.alphaThreshold)&&t.alphaThreshold.alignment!==undefined)return false
- if(Object.keys(b).some(k=>!(deform?['version','modulations','rendering','spacing','rotation','speedInput']:curve?['version','modulations','rendering','speedInput']:hatch?['version','modulations','rendering','spacing','mirror','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
+ if(Object.keys(b).some(k=>!(deform?['version','modulations','rendering','spacing','rotation','speedInput']:curve?['version','modulations','rendering','speedInput']:hatch?['version','modulations','rendering','spacing','mirror','speedInput']:bristle?['version','modulations','rendering','spacing','rotation','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
  const m=obj(b.modulations)?b.modulations:{},found=controls(d,names)
  if(m.grainDepth!==undefined&&d.texture===undefined)return false
- if(Object.keys(m).some(k=>!(deform?['size','opacity']:hatch?['size','opacity','grainDepth']:curve?['opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
+ if(Object.keys(m).some(k=>!(deform||bristle?['size','opacity']:hatch?['size','opacity','grainDepth']:curve?['opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
  const allowed=['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
- if(!deform&&!curve)for(const profile of hatch?[b.mirror]:[b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
+ if(!deform&&!curve&&!bristle)for(const profile of hatch?[b.mirror]:[b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.colorAdjustment))for(const c of Object.values(b.colorAdjustment))if(obj(c)&&names.includes(String(c.control)))allowed.push(c)
  if(curve&&obj(d.curveTrace)&&obj(d.curveTrace.dynamics))for(const value of Object.values(d.curveTrace.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(hatch&&obj(d.hatching)&&obj(d.hatching.dynamics))for(const value of Object.values(d.hatching.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
- if((curve||hatch)&&controls(d,['time','distance','dabProgress','strokeRandom','random']).length)return false
+ if((curve||hatch||bristle)&&controls(d,['time','distance','dabProgress','strokeRandom','random']).length)return false
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }

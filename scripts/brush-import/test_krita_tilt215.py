@@ -7,6 +7,13 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_fixed_bristle_size_kpp(self):
+  definition='<Brush type="auto_brush"><MaskGenerator id="default" type="circle" ratio="1" hfade=".5" vfade=".5" diameter="25" spikes="2" antialiasEdges="0"/></Brush>'
+  options='<param name="HairyBristle/density">50</param><param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='hairybrush',definition=definition,resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d));self.assertNotIn('initialization',d['bristle'])
+   self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
  def test_gaussian_and_radial_kpp(self):
   options='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
   for generator,shape in (('gauss','circle'),('gauss','rect'),('soft','circle'),('soft','rect')):
