@@ -7,6 +7,22 @@ from test_krita import kpp
 from convert import portable_bundle
 
 class BristleErase226(unittest.TestCase):
+ def test_eraser_mode_takes_precedence_and_retains_existing_scope(self):
+  for composite,kind,text in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
+   with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
+    common='<param name="HairyBristle/antialias">true</param><param name="HairyBristle/useCompositing">true</param>'
+    flag=f'<param name="EraserMode" type="{kind}">{text}</param>'
+    actual=preset(kpp(engine='hairybrush',mode=composite,resources=common+flag),'actual.kpp',Catalog(Path(tmp)/'a'),{})
+    expected=preset(kpp(engine='hairybrush',mode='erase',resources=common),'ref.kpp',Catalog(Path(tmp)/'b'),{})
+    a=actual['descriptor'].copy();b=expected['descriptor'].copy();a.pop('id');b.pop('id');self.assertEqual(a,b)
+    self.assertEqual(a['version'],226);self.assertTrue(a['behavior']['erase'])
+ def test_eraser_mode_fails_closed_for_ink_mask_timer_and_unknown_boolean(self):
+  for extra in ('<param name="HairyInk/enabled">yes</param>','<param name="MaskingBrush/Enabled">yes</param>','<param name="PaintOpSettings/isAirbrushing">true</param>'):
+   with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+    with self.assertRaises(ValueError):preset(kpp(engine='hairybrush',resources='<param name="EraserMode">true</param>'+extra),'bad.kpp',Catalog(Path(tmp)),{})
+  with tempfile.TemporaryDirectory() as tmp:
+   with self.assertRaisesRegex(ValueError,'EraserMode encoding'):
+    preset(kpp(engine='hairybrush',resources='<param name="EraserMode">yes</param>'),'bad.kpp',Catalog(Path(tmp)),{})
  def test_import_and_portable_scope(self):
   with tempfile.TemporaryDirectory() as tmp:
    extra='<param name="HairyBristle/antialias">true</param><param name="HairyBristle/useCompositing">true</param>'

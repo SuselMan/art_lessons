@@ -10,7 +10,7 @@ from brush_contract import finalize_identity,compatibility
 
 
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True):
-    from krita_import import preset,enabled,numeric
+    from krita_import import preset,enabled,numeric,_qt_guard_text
     if type(_allow_initialization)is not bool:raise ValueError('Private Bristle initialization origin must be boolean')
     # Native painting mode is BuildUp only for 1; 0 and 3 resolve to Wash.
     # Route these known numeric spellings through the existing closed Wash135
@@ -23,9 +23,14 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     soak=ink_enabled and enabled(params.get('HairyInk/soak'))
     if soak and(params.get('PaintOpAction','1')!='1'or enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal directOver untimed input')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Bristle timed input is not implemented')
-    erase=params.get('CompositeOp','normal')=='erase'
-    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
-    if erase and (ink_enabled or params.get('PaintOpAction','1')!='1' or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Erase226 requires ordinary unmasked Build-up root without ink')
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Bristle EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
+    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
+    if erase and (params.get('PaintOpAction','1')!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('HairyInk/enabled','MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Erase226 requires ordinary unmasked Build-up root without ink')
     aa=enabled(params.get('HairyBristle/antialias'));compositing=enabled(params.get('HairyBristle/useCompositing'))
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror
@@ -34,6 +39,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.text='1'
         if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+        if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     original_source={}
     result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_bristle_source_capture=original_source);d=result['descriptor'];tip=d['tip']
