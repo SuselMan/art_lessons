@@ -1750,7 +1750,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raw_smudge_rate=float(params.get('SmudgeRateValue',1))
         except (ValueError,TypeError):
             raise ValueError('Invalid raw native SmudgeRateValue')
-        if not math.isfinite(raw_smudge_rate) or not 0<=raw_smudge_rate<=1:
+        # Unchecked Smudge Rate sends effective rate=1, but its saved strength
+        # also enters legacy colorRateOpacity. That extra value is inert only
+        # in this bounded case where Color Rate is also unchecked (zero).
+        inactive_rates=not enabled(params.get('PressureSmudgeRate')) and not enabled(params.get('PressureColorRate'))
+        if not math.isfinite(raw_smudge_rate) or not inactive_rates and not 0<=raw_smudge_rate<=1:
             raise ValueError('Raw native SmudgeRateValue outside0..1')
         smudge_rate=raw_smudge_rate if enabled(params.get('PressureSmudgeRate')) else 1
         d['model']='mixer';d['mixer']={'load':color_rate,'pickup':smudge_rate,'strength':1,
