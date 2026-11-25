@@ -69,6 +69,12 @@ def lower194(data,root,params,name,catalog,external,resource):
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
+ # Native getInt/getDouble return zero when these properties are absent.
+ # The positive-geometry descriptor cannot represent that case yet: do not
+ # silently substitute the synthetic bridge defaults 100, 1 and 1.
+ if spray_opacity_qt:
+  missing_geometry=[key for key in ('Spray/diameter','Spray/scale','Spray/aspect') if key not in params]
+  if missing_geometry:raise ValueError('Unsupported zero native Spray geometry: missing '+', '.join(missing_geometry))
  # KisSprayOpOptionData::read uses getDouble without a fallback; a missing
  # particle count is zero, not the synthetic importer's historical default.
  if spray_opacity_qt and 'Spray/particleCount' not in params:
