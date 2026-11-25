@@ -43,3 +43,18 @@ it('engine Particle staging owner reserves against aggregate GPU budget and reje
   probe._handleContextLost(new Event('webglcontextlost',{cancelable:true}));expect(()=>owner.reserve(1)).toThrow('retired')
  }finally{engine.destroy()}
 })
+it('engine rejects incomplete Particle212 source data before changing the operation log',async()=>{
+ const {particle134,dab134}=await import('../../../../../../packages/shared/src/particleWash134.testFixture')
+ const {realSpray194}=await import('../../../../../../packages/shared/src/brushSketchSpray194.testFixture')
+ const {installBrushLibrary}=await import('../presets/importedBrushes')
+ const brush=particle134();brush.version=212;brush.behavior!.dual={...structuredClone(realSpray194.behavior!.dual!),sizePolicy:{kind:'resource',diameter:1}}
+ installBrushLibrary({schemaVersion:1,brushes:[{name:'Particle212',source:'qa',warnings:[],descriptor:brush}],assets:[],skipped:[]})
+ const {engine}=createTestEngine({paper:'flat'},{width:64,height:64})
+ const op={id:'qa-incomplete',type:'stroke',userId:'qa',timestamp:0,seq:1,strokeId:'br1.particle212qa.00000000.00000001',strokeEnd:true,tool:'digitalBrush',preset:`brush:${brush.id}@212`,layerId:'ink',color:[1,0,0],brushRandom:{version:1,sequentialSeed:0,strokeSeed:1},dabs:[{...dab134(),sourceTwist:0,sourceTangentialPressure:.5}]}
+ try{
+  expect(()=>engine.appendOperation(op as never,'remote')).toThrow('Mask190 requires canonical captured source inputs')
+  expect(engine.getOperations()).toHaveLength(0)
+  expect(()=>engine.absorbHistoricalOperations([op as never])).toThrow('Mask190 requires canonical captured source inputs')
+  expect(engine.getOperations()).toHaveLength(0)
+ }finally{engine.destroy()}
+})
