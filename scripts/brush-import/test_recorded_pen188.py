@@ -14,7 +14,7 @@ class RecordedPen188Tests(unittest.TestCase):
  def convert(self,tmp,option='Size',sensor='<params id="rotation"/>',extra=None):
   f=Path(tmp)/'Own188.kpp';f.write_bytes(authored(option,sensor,extra));c=convert.Catalog(Path(tmp)/'native');convert_krita(f,c);return c
  def test_native_three_targets_both_sensor_domains_and_curve_constant_preserved(self):
-  for option in('Size','Opacity','Rotation'):
+  for option in('Size','Opacity','Flow','Rotation'):
    for sensor in('rotation','tangentialpressure'):
     with self.subTest(option=option,sensor=sensor),tempfile.TemporaryDirectory()as tmp:
      c=self.convert(tmp,option,'<params id="'+sensor+'"/>');self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],188);self.assertTrue(recorded_pen188_scope(d))
@@ -23,12 +23,12 @@ class RecordedPen188Tests(unittest.TestCase):
  def test_portable_whole_equality_and_new_scope_preoutput_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp);lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};f=Path(tmp)/'x.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'positive');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
-   for i,change in enumerate([lambda d:d.update(version=187),lambda d:d.update(filter={'kind':'invert'}),lambda d:d['behavior']['modulations'].update(flow=d['behavior']['modulations']['size']),lambda d:d['behavior']['modulations']['size'][0]['combine']['additive'][0].update(control='tangentialPressure')]):
+   for i,change in enumerate([lambda d:d.update(version=187),lambda d:d.update(filter={'kind':'invert'}),lambda d:d['behavior']['modulations'].update(grainDepth=d['behavior']['modulations']['size']),lambda d:d['behavior']['modulations']['size'][0]['combine']['additive'][0].update(control='tangentialPressure')]):
     bad=copy.deepcopy(env);change(bad['library']['brushes'][0]['descriptor']);f.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(f,out)
     self.assertEqual(list(out.output.iterdir()),[])
  def test_other_targets_child_and_native_active_unsafe_flags_declined(self):
-  for option,extra in[('Flow',{}),('Size',{'MaskingBrush/Enabled':'true'}),('Size',{'PaintOpSettings/isAirbrushing':'true'}),('Size',{'PaintOpAction':'2'})]:
+  for option,extra in[('Size',{'MaskingBrush/Enabled':'true'}),('Size',{'PaintOpSettings/isAirbrushing':'true'}),('Size',{'PaintOpAction':'2'})]:
    with self.subTest(option=option,extra=extra),tempfile.TemporaryDirectory()as tmp:self.assertTrue(self.convert(tmp,option,extra=extra).skipped)
 
  def test_native_pressure_companion_and_nonidentity_curve_are_not_silently_dropped(self):

@@ -1,5 +1,5 @@
 import{expect,it}from'vitest'
-import{type Dab,type BrushDynamic,hasRecordedPen188Scope}from'@grafetto/shared'
+import{packDabs,unpackDabs,type Dab,type BrushDynamic,hasRecordedPen188Scope}from'@grafetto/shared'
 import{recordedPen188}from'../../../../../../packages/shared/src/recordedPen188.testFixture.js'
 import{assertRecordedPen188Inputs,captureRecordedPen188Input,recordedPen188Carrier}from'./recordedPen188'
 import{beginBrushBehavior,behaviorStampsForDab,brushRotationOffset,brushSourceSpacingAxes}from'./brushBehavior'
@@ -10,3 +10,14 @@ it('uses captured signed barrel carrier with explicit positive180 seam and no an
 it('actual existing size/opacity/rotation fields use native inputs and curve order',()=>{const b=recordedPen188();expect(hasRecordedPen188Scope(b)).toBe(true);const d=dab(0,.5),st=beginBrushBehavior(d),stamp=behaviorStampsForDab(b,d,st,[1,0,0])[0];expect(stamp.size).toBe(4);const opacity=recordedPen188();opacity.behavior!.modulations={opacity:[tangent]};expect(behaviorStampsForDab(opacity,dab(0,.25),beginBrushBehavior(d),[1,1,1])[0].opacityScale).toBe(.25);const rotation=recordedPen188();rotation.behavior!.modulations=undefined;rotation.behavior!.rotation={follow:0,random:'none',composition:{strength:1,additive:[barrel]}};const rd=dab(90);expect(brushRotationOffset(rotation.behavior!.rotation.composition,rd,beginBrushBehavior(rd))).toBeCloseTo(-Math.PI/2,14);expect(behaviorStampsForDab(rotation,rd,beginBrushBehavior(rd),[1,1,1])[0].angle).toBeCloseTo(-Math.PI/2,14)})
 it('requires both canonical channels before changing spacing/paint state, permits emptyEND',()=>{const b=recordedPen188(),d=dab(),s=beginBrushBehavior(d),before=structuredClone(s);for(const bad of [{...d,sourceTwist:undefined},{...d,sourceTangentialPressure:undefined},{...d,sourceTwist:.1}]){expect(()=>behaviorStampsForDab(b,bad,s,[1,1,1])).toThrow('pen188');expect(s).toEqual(before);expect(()=>brushSourceSpacingAxes(b,bad,s,{mode:'diameter',coefficient:.5},1,0)).toThrow('pen188');expect(s).toEqual(before)}expect(()=>assertRecordedPen188Inputs(b,[])).not.toThrow();expect(()=>assertRecordedPen188Inputs(b,[],{sourceTwist:0})).toThrow('pen188');expect(()=>assertRecordedPen188Inputs({...b,version:187},[d])).toThrow('scope')})
 it('author defaults are native-domain only; current legacy descriptors have no new slots',()=>{const b=recordedPen188();expect(captureRecordedPen188Input(b,{pointerType:'pen'})).toEqual({sourceTwist:0,sourceTangentialPressure:.5});expect(captureRecordedPen188Input(b,{pointerType:'mouse',sourceTwist:90,sourceTangentialPressure:.5})).toEqual({sourceTwist:0,sourceTangentialPressure:0});expect(captureRecordedPen188Input(undefined,{pointerType:'pen',sourceTwist:2,sourceTangentialPressure:.5})).toEqual({})})
+
+it('uses tangential pressure in Flow and retains captured channels in replay',()=>{
+ const b=recordedPen188();b.behavior!.modulations={flow:[tangent]};expect(hasRecordedPen188Scope(b)).toBe(true)
+ const sample=(v:number)=>{const d=unpackDabs(packDabs([dab(0,v)]))[0];return behaviorStampsForDab(b,d,beginBrushBehavior(d),[1,0,0])[0].flowScale}
+ expect(sample(.25)).toBeCloseTo(.25);expect(sample(1)).toBeCloseTo(1)
+})
+it('uses recorded barrel rotation in Flow after codec roundtrip',()=>{
+ const b=recordedPen188();b.behavior!.modulations!.flow=b.behavior!.modulations!.size;delete b.behavior!.modulations!.size
+ const sample=(twist:number)=>{const d=unpackDabs(packDabs([dab(twist,1)]))[0];return behaviorStampsForDab(b,d,beginBrushBehavior(d),[1,0,0])[0].flowScale}
+ expect(sample(0)).toBeCloseTo(.5);expect(sample(90)).toBeCloseTo(.75)
+})

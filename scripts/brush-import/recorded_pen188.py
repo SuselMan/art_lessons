@@ -16,7 +16,7 @@ def recorded_pen188_scope(d):
   if 'combine'not in v:return leaf(v,False)
   c=v['combine'];return set(v)=={'control','minimum','jitter','combine'}and v['control']=='off'and v['minimum']==0 and v['jitter']==0 and isinstance(c,dict)and not set(c)-{'mode','scaling','additive','constant'}and c.get('mode')in('product','sum','max','min','difference')and isinstance(c.get('scaling'),list)and isinstance(c.get('additive'),list)and 1<=len(c['scaling'])+len(c['additive'])<=3 and all(leaf(x,False)for x in c['scaling'])and all(leaf(x,True)for x in c['additive'])and('constant'not in c or type(c['constant'])in(int,float)and 0<=c['constant']<=1)
  if 'spacing'in b and(not isinstance(b['spacing'],dict)or'dynamics'in b['spacing']):return False
- if 'modulations'in b and(not isinstance(b['modulations'],dict)or set(b['modulations'])-{'size','opacity'}or not all(isinstance(v,list)and 1<=len(v)<=3 and all(response(x)for x in v)for v in b['modulations'].values())):return False
+ if 'modulations'in b and(not isinstance(b['modulations'],dict)or set(b['modulations'])-{'size','opacity','flow'}or not all(isinstance(v,list)and 1<=len(v)<=3 and all(response(x)for x in v)for v in b['modulations'].values())):return False
  if 'rotation'in b:
   rot=b['rotation']
   if not isinstance(rot,dict)or set(rot)-{'follow','random','composition'}or rot.get('follow')!=0 or rot.get('random')!='none':return False
