@@ -21,21 +21,25 @@ class DullingImportTests(unittest.TestCase):
                 sampling=self.brush(extra)['descriptor']['mixer']['sampling'];self.assertEqual(sampling['radius'],.2)
                 self.assertEqual(sampling['radiusDynamics'][0]['combine']['constant'],.2)
                 extra['SmudgeRadiusValue']='1'
-    def brush(self,extra):
+    def brush(self,extra,expect_rejected=False):
         params={'SmudgeRateMode':'1','PressureColorRate':'false','ColorRateValue':'.5','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusValue':'.41',**extra}
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'mean.kpp';path.write_bytes(kpp(engine='colorsmudge',resources=''.join('<param name="'+k+'"><![CDATA['+v+']]></param>' for k,v in params.items())))
-            c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(c.skipped,[]);return c.brushes[0]
+            c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c)
+            if expect_rejected:
+                self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertIn('radius outside bounded native range',str(c.skipped));return
+            self.assertEqual(c.skipped,[]);return c.brushes[0]
     def test_legacy_percent_migration_and_pure_guards(self):
         b=self.brush({});m=b['descriptor']['mixer']
         self.assertEqual(m['source'],'previousCanvas');self.assertEqual(m['sampling']['mode'],'adaptiveMean');self.assertAlmostEqual(m['sampling']['radius'],.0041)
         self.assertEqual((m['load'],m['initialLoad']),(0,0))
         self.assertTrue(any('1024-tap' in n['detail'] and '512px' in n['detail'] for n in b['compatibility']))
         self.assertEqual(self.brush({'SmudgeRadiusValue':'.5'})['descriptor']['mixer']['sampling']['radius'],.005)
-    def test_new_radius_version_disabled_and_clamp(self):
+    def test_new_radius_version_disabled_and_bounded(self):
         self.assertEqual(self.brush({'SmudgeRadiusVersion':'2'})['descriptor']['mixer']['sampling']['radius'],.41)
         self.assertEqual(self.brush({'PressureSmudgeRadius':'false'})['descriptor']['mixer']['sampling']['radius'],0)
-        self.assertEqual(self.brush({'SmudgeRadiusVersion':'2','SmudgeRadiusValue':'9'})['descriptor']['mixer']['sampling']['radius'],3)
+        self.assertEqual(self.brush({'SmudgeRadiusVersion':'2','SmudgeRadiusValue':'3'})['descriptor']['mixer']['sampling']['radius'],3)
+        self.brush({'SmudgeRadiusVersion':'2','SmudgeRadiusValue':'9'},expect_rejected=True)
     def test_foreground_newengine_and_dynamic_radius_honest_limits(self):
         foreground=self.brush({'PressureColorRate':'true'})['descriptor']['mixer']
         self.assertEqual(foreground['source'],'previousCanvas');self.assertAlmostEqual(foreground['foreground']['rate'],.1)
