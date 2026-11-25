@@ -6,6 +6,18 @@ from krita_import import convert_krita
 from convert import portable_bundle
 
 class DynaImport(unittest.TestCase):
+ def test_missing_diameter_does_not_become_visible_circle(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for diameter in (None,'0','3'):
+    with self.subTest(diameter=diameter):
+     node='' if diameter is None else '<param name="Dyna/diameter">'+diameter+'</param>'
+     info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param>'+node+'</Preset>')
+     path=root/('diameter-'+str(diameter)+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
+     catalog=Catalog(root/('out-'+str(diameter)));convert_krita(path,catalog)
+     if diameter=='3':self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
+     else:self.assertFalse(catalog.brushes);self.assertIn('DynaDraw values outside bounded range',str(catalog.skipped))
+
  def test_native_two_circles_and_alias_are_not_silently_discarded(self):
   cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',True),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',True)]
   with tempfile.TemporaryDirectory() as tmp:

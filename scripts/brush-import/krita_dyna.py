@@ -16,7 +16,9 @@ def dyna_preset(data,root,params,name,catalog,external):
     two_circles=any(enabled(params.get(key)) for key in ('Dyna/useTwoCirles','Dyna/useTwoCircles'))
     if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
     if number('Dyna/action',0)!=0 or enabled(params.get('Dyna/enableLine')):raise ValueError('DynaDraw supports the circle action only')
-    mass=number('Dyna/mass',0);drag=number('Dyna/drag',0);diameter=number('Dyna/diameter',3)
+    # Legacy Krita reads an absent diameter as zero; zero is outside the
+    # supported polygon profile and must not silently become a visible circle.
+    mass=number('Dyna/mass',0);drag=number('Dyna/drag',0);diameter=number('Dyna/diameter',0)
     if not all(math.isfinite(v) for v in (mass,drag,diameter)) or not 0<=mass<=1 or not 0<=drag<=1 or int(diameter)!=diameter or not 3<=diameter<=32:raise ValueError('DynaDraw values outside bounded range')
     # Krita 3 (plugins/paintops/dynadraw/dyna_brush.cpp, drawSegment) draws the
     # circle at the previous filtered position and, with the native second
