@@ -6,7 +6,7 @@ export {resolveStationary195Role,isStationary195Component,hasStationary195Scope,
 import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
-import {isCurveTraceDescriptor} from './brushCurveTrace.js'
+import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
 import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,type SketchSprayComposite194}from'./brushSketchSpray194.js'
@@ -535,6 +535,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
     if(d.version===224&&(maskRoot!==undefined||!hasHatchingErase224Scope(d)))return false
     if(d.version===223&&(maskRoot!==undefined||!hasHatchingWash223Scope(d)))return false
     if(d.version===222&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false

@@ -956,6 +956,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==225:
+            from curve_erase225 import curve_erase225_scope
+            if depth or not curve_erase225_scope(d):raise ValueError('Invalid Curve Erase225 scope')
         if isinstance(d,dict) and d.get('version')==224:
             from hatching_erase224 import hatching_erase224_scope
             if depth or not hatching_erase224_scope(d):raise ValueError('Invalid Hatching Erase224 scope')

@@ -19,7 +19,9 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         raw_interval=500/rate
         if not math.isfinite(raw_interval)or raw_interval>320000000000:raise ValueError('Curve167 interval outside existing81 clock bound')
         interval=max(1,math.floor(raw_interval))
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Curve supports normal compositing only')
+    erase=params.get('CompositeOp','normal')=='erase'
+    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
+    if erase and (timer or any(clock_enabled(params,k)for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
         v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
@@ -28,6 +30,9 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if int(history)!=history:raise ValueError('Curve history must be an integer')
     width=number('lineWidth',1,.1,1000)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
+    if erase:
+        for node in transformed.findall('param'):
+            if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
     # In Qt5, QVariant(QString/QByteArray) converts literal yes/no to true. Limit this
     # normalization to Curve's own checkable width/opacity controls in the
     # ordinary untimed no-mask path; keep the original KPP for identity.
@@ -74,6 +79,10 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         notes+=local
     if dynamics:trace['dynamics']=dynamics
     d['curveTrace']=trace
+    if erase:
+        from curve_erase225 import curve_erase225_scope
+        d['version']=225;d['behavior']['erase']=True
+        if not curve_erase225_scope(d):raise ValueError('Curve Erase225 requires ordinary root')
     result['sourceDefaults']={'sizePx':width,'opacity':d['opacity'],'flow':1}
     ignored={'kritaEngine','standardMaskProfile','autoSpacing'}
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored]+notes
@@ -101,7 +110,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if not curve_host_timer167_scope(d):raise ValueError('Curve167 outside closed static root scope')
         result['compatibility'].append(compatibility('curveHostTimer167','Native host callback period max(1,floor(500/nativeRate)); every real input restarts its deadline. Existing BASIC curve input/history/path renderer retained; initial paintAt is anchor only. Author81 records F64 requests; replay never retimes. Event-loop lateness, Qt pixels and native RNG sequence not identical.','supported'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
-    if not timer and not TIMING195.get():
+    if not timer and not erase and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             handled={name for name,key in (('PressureLine width','width'),('PressureCurves opacity','opacity')) if any(c.get('control') in ('kritaTiltX','kritaTiltY') for c in dynamics.get(key,[]))}
