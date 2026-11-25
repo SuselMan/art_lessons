@@ -103,6 +103,28 @@ class GridTests(unittest.TestCase):
                 extra='<param name="PaintOpAction">1</param><param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param><param name="ColorOption/'+native+'" type="bytearray">'+value+'</param>'
                 path=root/(native+'.kpp');path.write_bytes(kpp(engine='gridbrush',resources=extra));c=Catalog(root/('out'+native));convert_krita(path,c)
                 self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['grid'][key])
+    def test_random_hsv_qt_boolean_and_integer_values(self):
+        import base64
+        for flag in ('yes','no','YES',' false '):
+            for typed in (False,True):
+                with self.subTest(flag=flag,typed=typed):
+                    text=base64.b64encode(flag.encode()).decode() if typed else flag
+                    field='<param name="ColorOption/useRandomHSV"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+                    d=self.convert(field+'<param name="ColorOption/hue">90</param><param name="ColorOption/saturation">-50</param><param name="ColorOption/value">1.5</param>')['descriptor']
+                    self.assertEqual(d['grid']['hsv'],{'hue':.5,'saturation':-.5,'value':0})
+        for flag in ('','0','false','FALSE'):
+            with self.subTest(flag=flag):
+                d=self.convert('<param name="ColorOption/useRandomHSV">'+flag+'</param>')['descriptor']
+                self.assertNotIn('hsv',d['grid'])
+
+    def test_public_grid_hsv_qt_bytearray(self):
+        import base64
+        from krita_import import convert_krita
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);value=base64.b64encode(b'no').decode()
+            extra='<param name="PaintOpAction">1</param><param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param><param name="ColorOption/useRandomHSV" type="bytearray">'+value+'</param><param name="ColorOption/hue">90</param>'
+            path=root/'grid.kpp';path.write_bytes(kpp(engine='gridbrush',resources=extra));c=Catalog(root/'out');convert_krita(path,c)
+            self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['grid']['hsv']['hue'],.5)
     def test_plain_foreground_grid_stays_supported(self):
         a=self.convert();self.assertNotIn('source',a['descriptor']['mixer']);self.assertEqual(a['descriptor']['mixer']['load'],1)
     def test_background_hsv_and_invalid_shape_rejected(self):

@@ -70,10 +70,18 @@ def grid_preset(data,root,params,name,catalog,external):
     d['grid']={'version':1,'width':width,'height':height,'scale':scale,'offset':[number('horizontalOffset',0,-1e9,1e9),number('verticalOffset',0,-1e9,1e9)],'division':int(division),'pressureDivision':_native_bool(params,'Grid/pressureDivision'),'border':[number('verticalBorder',0,0,1000),number('horizontalBorder',0,0,1000)],'randomBorder':_native_bool(params,'Grid/randomBorder'),'shape':int(shape),'sampleInput':sample,'colorPerCell':_native_bool(params,'ColorOption/colorPerParticle'),'randomOpacity':_native_bool(params,'ColorOption/useRandomOpacity')}
     for key,native in [('fillBackground','fillBackground'),('mixBackground','mixBgColor')]:
         if _native_bool(params,'ColorOption/'+native):d['grid'][key]=True
-    if enabled(params.get('ColorOption/useRandomHSV')):
+    hsv_qt=_native_bool(params,'ColorOption/useRandomHSV')
+    if hsv_qt:
+        # Newly admitted noncanonical Qt-true flags previously left these
+        # values unused. Native KisColorOptionData reads all three as getInt.
+        qt_numbers=not enabled(params.get('ColorOption/useRandomHSV'))
         hsv={}
         for key,divisor in [('hue',180),('saturation',100),('value',100)]:
-            raw=numeric(params.get('ColorOption/'+key))
+            field='ColorOption/'+key
+            if qt_numbers:
+                from brush_numeric import qt_text_int
+                raw=qt_text_int(params.get(field,'0'),bytearray=nodes.get(field) is not None and nodes[field].get('type')=='bytearray')
+            else:raw=numeric(params.get(field))
             if not math.isfinite(raw)or not -divisor<=raw<=divisor:raise ValueError('Grid HSV outside bounded range: '+key)
             hsv[key]=raw/divisor
         d['grid']['hsv']=hsv
