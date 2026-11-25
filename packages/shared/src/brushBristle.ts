@@ -227,3 +227,12 @@ export function isBristleDescriptor(d:Record<string,unknown>,policy?:BrushStruct
  if(!record(d.tip))return false
  return !(!isBrushBristle(d.bristle)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.curveTrace!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasBristleWash135Scope(d,policy))||d.behavior.rendering.blendMode!=='normal')
 }
+
+/** Fixed-hair, antialiased Bristle eraser; source-area resizing and ink stay closed. */
+export function hasBristleErase226Scope(value:unknown):boolean {
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const v=value as Record<string,unknown>,h=v.bristle,b=v.behavior
+ if(v.version!==226||!isBristleDescriptor(v)||!h||typeof h!=='object'||Array.isArray(h)||!b||typeof b!=='object'||Array.isArray(b))return false
+ const hairs=h as Record<string,unknown>,behavior=b as Record<string,unknown>,r=behavior.rendering
+ return hairs.version===1&&hairs.antialias===true&&hairs.compositing===true&&hairs.initialization===undefined&&behavior.erase===true&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>behavior[k]!==undefined)&&!!r&&typeof r==='object'&&!Array.isArray(r)&&(r as Record<string,unknown>).mode==='buildUp'&&(r as Record<string,unknown>).accumulation==='directOver'&&(r as Record<string,unknown>).blendMode==='normal'&&((r as Record<string,unknown>).wetEdges??0)===0&&((r as Record<string,unknown>).burntEdges??0)===0
+}

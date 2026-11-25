@@ -1,3 +1,4 @@
+import {hasBristleErase226Scope} from './brushBristle.js'
 import {hasKritaTilt215Controls,hasKritaTilt215Scope,hasSketchTilt194Scope,hasSmudgeTilt193Scope,hasFilterTilt192Scope,hasCloneTiltScope,hasTangentTiltScope,hasStationaryRateTiltScope} from './brushKritaTilt215.js'
 import{hasNativePixel202Scope}from'./nativePixel202.js'
 export{hasNativePixel202Scope}from'./nativePixel202.js'
@@ -535,6 +536,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false
     if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
     if(d.version===224&&(maskRoot!==undefined||!hasHatchingErase224Scope(d)))return false
     if(d.version===223&&(maskRoot!==undefined||!hasHatchingWash223Scope(d)))return false

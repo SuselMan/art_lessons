@@ -23,7 +23,9 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     soak=ink_enabled and enabled(params.get('HairyInk/soak'))
     if soak and(params.get('PaintOpAction','1')!='1'or enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal directOver untimed input')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Bristle timed input is not implemented')
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Bristle supports normal compositing only')
+    erase=params.get('CompositeOp','normal')=='erase'
+    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
+    if erase and (ink_enabled or params.get('PaintOpAction','1')!='1' or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Erase226 requires ordinary unmasked Build-up root without ink')
     aa=enabled(params.get('HairyBristle/antialias'));compositing=enabled(params.get('HairyBristle/useCompositing'))
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror
@@ -31,6 +33,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     ignored_mirror=strip_unused_native_mirror(transformed)
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.text='1'
+        if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     original_source={}
     result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_bristle_source_capture=original_source);d=result['descriptor'];tip=d['tip']
@@ -130,7 +133,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
             result['compatibility'].append(compatibility('bristleResize','This Soak preset keeps legacy139 fixed imported hairs: density below100% or initialization side above64 is outside the mask-population resize policy. Toolbar resizing stretches existing hairs; native reinitialization population differs.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     if not ink_enabled:
-        if _allow_initialization and expansion==1 and density==1 and params.get('PaintOpAction','1')=='1':
+        if _allow_initialization and not erase and expansion==1 and density==1 and params.get('PaintOpAction','1')=='1':
             from bristle_soak139 import bristle_resize141_scope
             candidate={**d,'version':141,'bristle':{**d['bristle'],'initialization':{'sourceSide':side,'resizePolicy':'mask-population-v1'}}}
             if not enabled(params.get('Krita/erase'))and not enabled(params.get('EraserMode'))and bristle_resize141_scope(candidate):
@@ -154,10 +157,14 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         else:
             result['compatibility'].append(compatibility('bristleInitialization','Legacy fixed imported hairs retained: non-full density, masking/private origin or Wash is outside ordinary141 initialization. Toolbar resizing stretches these hairs rather than rebuilding the native mask population.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
-    if d['version'] in (45,66,141,143) and not TIMING195.get():
+    if d['version'] in (45,66,141,143) and not erase and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             result['compatibility'].append(compatibility('bristleTilt215','Krita axis tilt normalization is retained for size, opacity and rotation on fixed-hair Bristle. Native device input and hair rasterization require comparison.'))
             result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
+    if erase:
+        from bristle_erase226 import bristle_erase226_scope
+        d['version']=226;d['behavior']['erase']=True
+        if not bristle_erase226_scope(d):raise ValueError('Bristle Erase226 requires fixed AA compositing hairs')
     result['descriptor']=finalize_identity(d,data)
     return result
