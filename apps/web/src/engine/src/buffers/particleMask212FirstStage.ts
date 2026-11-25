@@ -96,10 +96,11 @@ export function createParticle212ContinuationStage(
  try{
   const child=stage.scratch.brushSecondary()
   child.scratch.particle212CopyScalarsFrom(secondary.scratch,stage.target)
-  const cloneEntry=(source:RibbonTileScratch,dest:RibbonTileScratch)=>{
+  const cloneEntry=(source:RibbonTileScratch,dest:RibbonTileScratch,root:boolean)=>{
    for(const [key,value] of Object.entries(source)){
     if(value instanceof Buffer){
-     if(key!=='original'&&key!=='coverage'&&key!=='inkLoad'&&key!=='inkSettled'&&key!=='colorSettled')throw Error('Particle212 continuation has unsupported plane')
+     if(key!=='original'&&key!=='coverage'&&key!=='inkLoad'&&key!=='inkSettled'&&key!=='colorSettled'&&key!=='inkColor')throw Error('Particle212 continuation has unsupported plane')
+     if(root&&key!=='original'&&key!=='coverage'&&key!=='inkLoad')throw Error('Particle212 root has unsupported plane')
      let next=(dest as unknown as Record<string,unknown>)[key] as Buffer|null
      if(!next){next=pool.acquire(value.width,value.height);(dest as unknown as Record<string,unknown>)[key]=next}
      value.copyTo(next)
@@ -111,10 +112,10 @@ export function createParticle212ContinuationStage(
    const root=scratch.peek(tile.buffer),mask=secondary.tile(tile.buffer),childEntry=mask?secondary.scratch.peek(mask):null
    const stagedTile=stage.target.resolveForPaint({minX:tile.originX,minY:tile.originY,maxX:tile.originX+tile.buffer.width,maxY:tile.originY+tile.buffer.height})[0].buffer
    const stagedRoot=stage.scratch.getOrCreate(stagedTile),stagedMask=child.tile(stagedTile)
-   if(root)cloneEntry(root,stagedRoot)
+   if(root)cloneEntry(root,stagedRoot,true)
    if(mask)mask.copyTo(stagedMask)
    const stagedChild=child.scratch.getOrCreate(stagedMask)
-   if(childEntry)cloneEntry(childEntry,stagedChild)
+   if(childEntry)cloneEntry(childEntry,stagedChild,false)
   }
   Object.assign(child.sampling,structuredClone(secondary.sampling))
   stage.assertCurrent();return stage

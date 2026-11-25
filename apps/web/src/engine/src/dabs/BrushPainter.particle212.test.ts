@@ -108,6 +108,23 @@ it('opt-in public Painter stages Particle212 paint, continuation and finish',()=
  }finally{scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
 })
 
+it('continues a mask when WebGL1 ceiling fallback owns an extra plane',()=>{
+ const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,64,64),scratch=new RibbonStrokeScratch(pool,false)
+ o.painter['ctx'].particle212Staging=()=>({pool,authority:{gl,assertCurrent:()=>{}},maxBytes:32*64*64*4,reserve:()=>()=>{}})
+ try{
+  const brush=particle134();brush.version=212;brush.behavior!.dual={...structuredClone(realSpray194.behavior!.dual!),sizePolicy:{kind:'resource',diameter:1}}
+  const child=brush.behavior!.dual!.brush;delete child.behavior!.rendering!.accumulation;child.behavior!.taper={start:0,end:.2,size:1,opacity:1,pressure:false}
+  const dab={...dab134(-32),y:-32,sourceSize:17,sourceScale:1,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5},preset={sizeMultiplier:1}as PencilPreset,stamp={brush,pressure:{size:true,opacity:true}},color:[number,number,number]=[.8,.2,.1],execution=mask190RootExecution(brush,brushExecutionContext({version:1,sequentialSeed:0,strokeSeed:1}))
+  o.painter.prepareRecordedStampResources(brush);o.painter.prepareParticleWash();o.painter['behavior']['minmax']=null
+  o.acquire.mockImplementation((width,height)=>{const buffer=new AccumulationBuffer(gl,width,height);let released=false;return {buffer,assertCurrent(){if(released)throw Error('retired')},release(){if(!released){released=true;buffer.destroy()}}}})
+  o.painter.paint(target,[dab],preset,stamp,color,scratch,undefined,execution)
+  const secondary=scratch.particle212PeekSecondary()!,entry=[...secondary.scratch.tileEntries()][0]?.[1]
+  expect(entry?.inkColor).toBeTruthy()
+  o.painter.paint(target,[{...dab,x:-31,t:1}],preset,stamp,color,scratch,undefined,execution)
+  expect(scratch.brushBehavior?.particle?.ordinal).toBe(2)
+ }finally{scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
+})
+
 it('retains Particle reservation when pin cleanup fails during setup',()=>{
  const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,64,64),scratch=new RibbonStrokeScratch(pool,false)
  let failing=true,releases=0

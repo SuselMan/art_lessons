@@ -75,8 +75,8 @@ export function paintParticle212DiscoverTiles(args:Omit<Parameters<typeof paintP
  }
  if(!tiles.size)throw Error('Particle212 requires an anchor or existing tiles')
  for(let attempt=0;attempt<64;attempt++){
-  // Restricted stage: target + mask + up to five root and five child planes,
-  // plus the request texture. Caller owns aggregate accounting and must retain
+  // Restricted stage: target + mask + up to three root and six child planes,
+  // one plane of margin, plus the request texture. Caller owns aggregate accounting and must retain
   // any returned reservation until every unresolved resource is recovered.
   const selected=[...tiles.values()],estimated=selected.reduce((sum,tile)=>sum+tile.buffer.width*tile.buffer.height*4*12,0)+512*512*4
   if(!Number.isSafeInteger(estimated))throw Error('Particle212 invalid reservation size')
