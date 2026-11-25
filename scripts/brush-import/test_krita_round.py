@@ -63,6 +63,12 @@ class RoundMarkerTests(unittest.TestCase):
         changed=self.read({'SavedBrushOpacity':'.3','SavedBrushSize':'99','SavedEraserOpacity':'.2','SavedEraserSize':'11'})['descriptor']
         base.pop('id');changed.pop('id');self.assertEqual(base,changed)
 
+    def test_copied_flow_option_does_not_change_marker_descriptor(self):
+        base=self.read()['descriptor']
+        changed=self.read({'PressureFlow':'yes','FlowValue':'.5','FlowUseCurve':'true',
+                           'FlowSensor':'not valid XML'})['descriptor']
+        base.pop('id');changed.pop('id');self.assertEqual(base,changed)
+
     def test_basic_fields_version_identity_and_no_thumbnail_mask(self):
         brush=self.read();d=brush['descriptor']
         self.assertEqual(d['version'],28)
@@ -124,7 +130,7 @@ class RoundMarkerTests(unittest.TestCase):
                 with self.subTest(checked=checked,curve=curve):
                     d=self.read({'PressureSize':checked,'SizeUseCurve':curve,'SizeUseSameCurve':'no','SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})['descriptor']
                     self.assertLess(d['sizeByPressure']['samples'][0],d['sizeByPressure']['samples'][-1])
-        for key in ('PressureOpacity','PressureFlow'):
+        for key in ('PressureOpacity',):
             with self.subTest(key=key):self.assertIn(key,self.read({key:'no'},fail=True))
         with tempfile.TemporaryDirectory() as tmp:
             source=Image.open(io.BytesIO(authored({'SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})))
@@ -157,9 +163,9 @@ class RoundMarkerTests(unittest.TestCase):
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
-                           ({'PressureOpacity':'true'},'PressureOpacity'),({'PressureFlow':'true'},'PressureFlow'),
+                           ({'PressureOpacity':'true'},'PressureOpacity'),
                            ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
-                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
+                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),
                            ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
                            ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter'),
