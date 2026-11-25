@@ -956,6 +956,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==218:
+            from clone_texture218 import clone_texture218_scope
+            if depth or not clone_texture218_scope(d):raise ValueError('Invalid Clone Texture218 scope')
         if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
             t=d.get('tangentNormal');b=d.get('behavior')
             if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')

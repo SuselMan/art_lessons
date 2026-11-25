@@ -40,3 +40,16 @@ class CloneTests(unittest.TestCase):
                 a,b=self.convert(extra),self.convert(extra+scatter)
                 self.assertEqual({k:v for k,v in a['descriptor'].items() if k!='id'},{k:v for k,v in b['descriptor'].items() if k!='id'})
                 self.assertTrue(any(n['feature']=='nativeIgnored.cloneScatter' and n['status']=='supported' for n in b['compatibility']))
+
+    def test_native_clone_scalar_texture_is_preserved(self):
+        import io
+        from PIL import Image
+        from convert import portable_bundle
+        import json,base64
+        image=Image.new('L',(8,8));image.putdata([0,255]*32);data=io.BytesIO();image.save(data,format='PNG')
+        for mode in ('0','1'):
+            extra='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">'+mode+'</param>'
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as folder:
+                catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=extra),'clone.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
+                self.assertEqual(d['version'],218);self.assertEqual(d['texture']['application']['mode'],'multiply' if mode=='0' else 'subtract')
+                catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};path=Path(folder)/'portable.json';path.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)

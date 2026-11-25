@@ -13,7 +13,7 @@ export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructur
   &&(reset ? d.version===213&&c.resetSourcePoint===true&&c.moveSourcePoint===true&&!projection : d.version!==213)
   &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&b.erase!==true&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
   &&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined
-  &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)
+  &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined||k==='texture'&&hasCloneTexture218Scope(d))
   &&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined
   &&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
 }
@@ -37,4 +37,16 @@ export function hasCloneHealing152Scope(v:unknown,policy?:BrushStructurePolicy):
  if(b.version!==2||Object.keys(b).some(k=>!['version',...(stationary?['timing']:[]),'rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'].includes(k)))return false
  if(['dynamics','modulations'].some(k=>{const x=b[k];return obj(x)&&['hue','saturation','brightness','lightnessStrength'].some(h=>x[h]!==undefined)}))return false
  return obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.luminance&&!r.gammaCorrect
+}
+
+/** Root non-healing Clone whose static scalar pattern modifies dab coverage. */
+export function hasCloneTexture218Scope(value:unknown):boolean {
+ const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(!obj(value)||value.version!==218||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
+ const c=value.clone,t=value.texture,b=value.behavior,tip=value.tip,app=t.application,r=b.rendering
+ if(Object.keys(c).length!==2||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
+ if(!['round','bitmap','procedural'].includes(String(tip.kind))||obj(tip.profile)&&tip.profile.kind!=='standard')return false
+ if(['mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>value[k]!==undefined)||['color','material','animation','autoNoise','autoShape','imageSampling'].some(k=>tip[k]!==undefined))return false
+ if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true||['dynamics','modulations'].some(k=>obj(b[k])&&(b[k] as Record<string,unknown>).grainDepth!==undefined))return false
+ return obj(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

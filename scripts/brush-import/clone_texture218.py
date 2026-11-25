@@ -1,0 +1,16 @@
+"""Native Clone with static scalar alpha texture, no new canvas source owner."""
+import math
+
+def clone_texture218_scope(d):
+    if not isinstance(d,dict) or d.get('version')!=218 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
+    c=d.get('clone');t=d.get('texture');b=d.get('behavior');tip=d.get('tip')
+    if not all(isinstance(v,dict) for v in (c,t,b,tip)):return False
+    if set(c)!={'version','moveSourcePoint'} or c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
+    app=t.get('application');r=b.get('rendering')
+    if not isinstance(app,dict) or set(app)!={'mode','soft'} or app.get('mode') not in ('multiply','subtract') or type(app.get('soft')) is not bool:return False
+    if any(k in t for k in ('material','eraseId')) or any(k in d for k in ('mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal')):return False
+    if tip.get('kind') not in ('round','bitmap','procedural') or isinstance(tip.get('profile'),dict) and tip['profile'].get('kind')!='standard':return False
+    if any(k in tip for k in ('color','material','animation','autoNoise','autoShape','imageSampling')):return False
+    if any(k in b for k in ('dual','timing','wetMix','taper','grain')) or b.get('erase') is True:return False
+    if any(isinstance(b.get(k),dict) and 'grainDepth' in b[k] for k in ('dynamics','modulations')):return False
+    return isinstance(r,dict) and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal' and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0

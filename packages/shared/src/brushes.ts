@@ -78,9 +78,9 @@ export type{BrushTangentNormal}from'./brushTangentNormal.js'
 import{isMyPaintDescriptor,type BrushMyPaint}from'./brushMyPaint.js'
 export type{BrushMyPaint}from'./brushMyPaint.js'
 export{isMyPaintDescriptor,hasMyPaintTimer177Scope}from'./brushMyPaint.js'
-import{hasCloneHealing152Scope,hasCloneProjection149Scope,isCloneDescriptor,type BrushClone}from'./brushClone.js'
+import{hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,isCloneDescriptor,type BrushClone}from'./brushClone.js'
 export type{BrushClone}from'./brushClone.js'
-export{hasCloneHealing152Scope,hasCloneProjection149Scope}from'./brushClone.js'
+export{hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scope}from'./brushClone.js'
 import{hasFilterSmudge147Scope,hasFilterHostInitial186Scope,isFilterDescriptor,type BrushFilter}from'./brushFilter.js'
 export type{BrushFilter,NativeFilterMask192}from'./brushFilter.js'
 export{hasFilterHostInitial186Scope,hasFilterBitmap169Scope,hasFilterBitmap179Scope,hasFilterBitmapMaskScope,hasFilterSmudge147Scope,isFilterDescriptor,isPosterizeBrushFilter}from'./brushFilter.js'
@@ -534,6 +534,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===218&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
