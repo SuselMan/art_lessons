@@ -476,8 +476,14 @@ def raster(data, name, brush=False, svg_policy=None):
     if name.lower().endswith('.pat'):
         if len(data)<24: raise ValueError('Truncated PAT header')
         header, version, w, h, channels, magic = struct.unpack('>6I',data[:24])
-        if version!=1 or magic!=0x47504154 or header<24 or header>len(data) or w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,3,4) or len(data)!=header+w*h*channels:
+        if version!=1 or magic!=0x47504154 or header<24 or header>len(data) or w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,2,3,4) or len(data)!=header+w*h*channels:
             raise ValueError('Unsupported PAT pattern')
+        if channels==2:
+            # KoPattern's two-channel reader advances by two bytes per pixel,
+            # but reads both gray and alpha from the first byte in the pinned
+            # source. Preserve that observable behavior, not generic PAT LA.
+            gray=Image.frombytes('L',(w,h),data[header::2])
+            return Image.merge('RGBA',(gray,gray,gray,gray))
         return Image.frombytes({1:'L',3:'RGB',4:'RGBA'}[channels],(w,h),data[header:])
     try:
         image = Image.open(io.BytesIO(data))
