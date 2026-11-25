@@ -793,6 +793,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             and depth==0 and _allow_texture_material and clock_enabled(params, 'PaintOpSettings/isAirbrushing')):
         timed_input=True
     eraser=params.get('CompositeOp') in ('erase','destination-out') or enabled(params.get('Krita/erase'))
+    # The source Pixel preset's EraserMode takes precedence over CompositeOp.
+    # Synthetic bridges and masking children do not own that source flag.
+    if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
+        eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
     pattern_external = _pattern_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
@@ -1995,7 +1999,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     source_is_plain=source_type=='plain' or not source_known
     if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and enabled(params.get('PressureMix'))
             and source_is_plain and params.get('PaintOpAction')=='2'
-            and params.get('CompositeOp','normal')=='normal' and not enabled(params.get('Krita/erase'))
+            and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
             and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))
@@ -2883,6 +2887,16 @@ def preset(data,name,catalog,external,depth=0,**options):
     params={p.get('name'):p.text or '' for p in root.findall('param')}
     engine=root.get('paintopid') or ''
     if engine=='paintbrush':
+        erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+        erase_text=_qt_guard_text(erase_node)
+        if erase_node is not None and (erase_node.get('type') not in (None,'bytearray') or erase_text.lower() not in ('','0','1','false','true')):
+            raise ValueError('Unsupported Pixel EraserMode encoding')
+        if enabled(erase_text):
+            nodes={p.get('name'):p for p in root.findall('param')}
+            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                value=_qt_guard_text(nodes.get(flag))
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
         node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
         if node is not None:
             action_text=_qt_guard_text(node)
