@@ -1822,7 +1822,7 @@ export class PencilEngine implements PencilEngineAPI {
       if(!Number.isSafeInteger(bytes)||bytes<0)throw Error('Invalid Particle212 reservation')
       if(bytes>ceiling-this._particle212ReservedBytes||Number.isFinite(this._gpuBudget)&&this._washGpuBytes()+this._particle212ReservedBytes+bytes>this._gpuBudget)return undefined
       this._particle212ReservedBytes+=bytes;let held=true
-      return ()=>{if(held){held=false;this._particle212ReservedBytes-=bytes}}
+      return ()=>{if(held){held=false;this._particle212ReservedBytes-=bytes;this._wakeGridResources()}}
     }}
   }
   /** (§17.70) A rebuild's step is running: the cache is the job's own. */

@@ -22,22 +22,26 @@ const main=async()=>{
    }
    const read=async(engine:any)=>{const blob=await engine.exportPNG();if(!blob)throw Error('Missing export');const bitmap=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d')!;ctx.drawImage(bitmap,0,0);bitmap.close();return ctx.getImageData(0,0,canvas.width,canvas.height).data}
    const diff=(a:Uint8ClampedArray,b:Uint8ClampedArray)=>{let n=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])n++;return n}
-   const a=await open(),b=await open()
+   const a=await open(),b=await open(),c=await open()
    try{
     const blank=await read(a.engine)
     a.engine.appendOperation({...operation,id:'particle212-qa-op-a',strokeEnd:false,dabs:dabs.slice(0,12)},'remote');a.engine.appendOperation({...operation,id:'particle212-qa-op-b',seq:2,dabs:dabs.slice(12)},'remote');const painted=await read(a.engine)
     b.engine.appendOperation(operation,'remote');const replay=await read(b.engine)
+    const held=c.engine._particle212StagingOwner().reserve(256*1024*1024);if(!held)throw Error('Could not hold staging budget');c.engine.appendOperation(operation,'remote');await new Promise(resolve=>setTimeout(resolve,100))
+    const blocked=c.engine._rebuildJobs.get('ink')?.gridBlocked?.reason,blockedPixels=await read(c.engine)
+    held()
+    let recovered=blockedPixels;for(let i=0;i<100&&diff(painted,recovered);i++){await new Promise(resolve=>setTimeout(resolve,50));recovered=await read(c.engine)}
     const undo=a.engine.undo(),afterUndo=await read(a.engine),redo=a.engine.redo(),afterRedo=await read(a.engine)
     const ext=a.engine.gl.getExtension('WEBGL_lose_context');if(!ext)throw Error('Context loss extension unavailable')
     const event=(name:string)=>Promise.race([new Promise<void>(resolve=>a.canvas.addEventListener(name,()=>resolve(),{once:true})),new Promise<void>((_,reject)=>setTimeout(()=>reject(Error(name+' timeout')),8000))])
     const lost=event('webglcontextlost');ext.loseContext();await lost;await new Promise(resolve=>setTimeout(resolve,100))
     const restored=event('webglcontextrestored');ext.restoreContext();await restored
     await new Promise(resolve=>setTimeout(resolve,5000));const afterRestore=await read(a.engine)
-    return {restore:diff(painted,afterRestore),reserved: a.engine._particle212ReservedBytes,ink:diff(blank,painted),replay:diff(painted,replay),undo:diff(blank,afterUndo),redo:diff(painted,afterRedo),undoType:undo?.type,redoType:redo?.type}
-   }finally{a.engine.destroy();b.engine.destroy();a.canvas.remove();b.canvas.remove()}
+    return {blocked,blockedInk:diff(blank,blockedPixels),recovered:diff(painted,recovered),restore:diff(painted,afterRestore),reserved: a.engine._particle212ReservedBytes,ink:diff(blank,painted),replay:diff(painted,replay),undo:diff(blank,afterUndo),redo:diff(painted,afterRedo),undoType:undo?.type,redoType:redo?.type}
+   }finally{a.engine.destroy();b.engine.destroy();c.engine.destroy();a.canvas.remove();b.canvas.remove();c.canvas.remove()}
   },brush)
   console.log(JSON.stringify(report,null,2))
-  if(report.restore||report.reserved||!report.ink||report.replay||report.undo||report.redo||!report.undoType||!report.redoType)process.exitCode=1
+  if(report.blocked!=='resource'||report.blockedInk||report.recovered||report.restore||report.reserved||!report.ink||report.replay||report.undo||report.redo||!report.undoType||!report.redoType)process.exitCode=1
  }finally{await browser.close()}
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

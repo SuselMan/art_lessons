@@ -1,7 +1,7 @@
 import type {Dab} from '@grafetto/shared'
 import {hasParticleMask212Candidate} from '@grafetto/shared'
 import {AccumulationBuffer} from '../buffers/AccumulationBuffer'
-import type {TiledLayerBuffer} from '../buffers/TiledLayerBuffer'
+import {LayerTilesNotReady,type TiledLayerBuffer} from '../buffers/TiledLayerBuffer'
 import type {RibbonStrokeScratch} from '../buffers/RibbonStrokeScratch'
 import type {RibbonScratchPool} from '../buffers/RibbonScratchPool'
 import {createParticle212FirstStage,createParticle212ContinuationStage,Particle212TilesRequired,Particle212StageSetupFailure} from '../buffers/particleMask212FirstStage'
@@ -24,6 +24,9 @@ export class Particle212StageFailure extends Error {
   constructor(cause:unknown,stage:ReturnType<typeof createParticle212FirstStage>,cleanupErrors:unknown[],published:boolean,quarantined:boolean){
     super('Particle212 staged request failed');this.cause=cause;this.stage=stage;this.cleanupErrors=cleanupErrors;this.published=published;this.quarantined=quarantined
   }
+}
+export class Particle212BudgetUnavailable extends LayerTilesNotReady {
+ constructor(){super({kind:'notReady',reason:'resource',retryKey:'particle212-stage-budget'});this.message='Particle212 staging budget unavailable'}
 }
 export function paintParticle212Staged(args:{
  painter:BrushBehaviorPainter;target:TiledLayerBuffer;scratch:RibbonStrokeScratch;pool:RibbonScratchPool;
@@ -81,7 +84,7 @@ export function paintParticle212DiscoverTiles(args:Omit<Parameters<typeof paintP
   const selected=[...tiles.values()],estimated=selected.reduce((sum,tile)=>sum+tile.buffer.width*tile.buffer.height*4*12,0)+512*512*4
   if(!Number.isSafeInteger(estimated))throw Error('Particle212 invalid reservation size')
   const release=args.reserve?.(estimated)
-  if(args.reserve&&!release)throw Error('Particle212 staging budget unavailable')
+  if(args.reserve&&!release)throw new Particle212BudgetUnavailable()
   try{
    const result=paintParticle212Staged({...args,tiles:selected})
    if(result.cleanupErrors.length||result.unresolved.size)result.retainedReservation=release
