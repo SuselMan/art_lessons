@@ -11,7 +11,7 @@ FIXTURE=json.loads((Path(__file__).parent/'fixtures/grid_wash137_controls.json')
 def authored(action='2',extra=None):
  tree=ET.Element('Preset',{'name':'Own Grid137 derivative','paintopid':'gridbrush'})
  for k,v in{**FIXTURE['params'],'PaintOpAction':action,**(extra or{})}.items():ET.SubElement(tree,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
 class GridWash137(unittest.TestCase):
  def native(self,tmp,action='2',extra=None):
   raw=authored(action,extra);file=Path(tmp)/'Own.kpp';file.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(file,c);self.assertFalse(c.skipped);self.assertEqual(len(c.brushes),1);return c,raw

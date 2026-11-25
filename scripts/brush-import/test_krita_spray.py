@@ -21,7 +21,7 @@ def preset(data, name, catalog, external):
 class SprayTest(unittest.TestCase):
     def make(self,extra=''):
         if 'name="PaintOpAction"' not in extra:extra='<param name="PaintOpAction">1</param>'+extra
-        meta=PngImagePlugin.PngInfo();meta.add_text('preset','<Preset paintopid="spraybrush" name="Test"><param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>'+extra+'</Preset>');b=io.BytesIO();Image.new('RGBA',(4,4),'white').save(b,format='PNG',pnginfo=meta);return b.getvalue()
+        meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset','<Preset paintopid="spraybrush" name="Test"><param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>'+extra+'</Preset>');b=io.BytesIO();Image.new('RGBA',(4,4),'white').save(b,format='PNG',pnginfo=meta);return b.getvalue()
     def convert(self,extra=''):
         with tempfile.TemporaryDirectory() as d:return preset(self.make(extra),'test.kpp',Catalog(Path(d)),{})
     def test_native_spray_scale_range(self):
@@ -60,7 +60,7 @@ class SprayTest(unittest.TestCase):
         im=Image.open(io.BytesIO(self.make()));im.load();root=ET.fromstring(im.info['preset'])
         next(p for p in root.findall('param') if p.get('name')=='SprayShape/enabled').text='false'
         ET.SubElement(root,'param',{'name':'brush_definition'}).text='<Brush type="auto_brush" density="0.5" randomness="0.23"><MaskGenerator id="soft" diameter="80" ratio="1" type="circle" spikes="2" antialiasEdges="1" softness_curve="0,0;0.8,1;1,0;"/></Brush>'
-        info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info)
+        info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info)
         with tempfile.TemporaryDirectory() as d:b=preset(out.getvalue(),'ring.kpp',Catalog(Path(d)),{})
         self.assertEqual(b['descriptor']['tip']['profile']['kind'],'radialCurve')
         self.assertEqual(b['descriptor']['version'],96)
@@ -73,7 +73,7 @@ class SprayTest(unittest.TestCase):
             next(p for p in root.findall('param') if p.get('name')=='SprayShape/enabled').text='false'
             ET.SubElement(root,'param',{'name':'brush_definition'}).text='<Brush type="auto_brush" density="'+str(density)+'" randomness="1"><MaskGenerator id="default" diameter="40" ratio="1" type="circle" spikes="2" antialiasEdges="1" hfade="1" vfade="1"/></Brush>'
             def encode():
-                info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info);return out.getvalue()
+                info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info);return out.getvalue()
             with tempfile.TemporaryDirectory() as d:b=preset(encode(),'noise.kpp',Catalog(Path(d)),{})
             self.assertEqual(b['descriptor']['version'],96);self.assertEqual(b['descriptor']['tip']['autoNoise']['density'],density)
             self.assertEqual(b['descriptor']['spray']['count'],12)
@@ -87,7 +87,7 @@ class SprayTest(unittest.TestCase):
         im=Image.open(io.BytesIO(self.make()));im.load();root=ET.fromstring(im.info['preset'])
         next(p for p in root.findall('param') if p.get('name')=='SprayShape/enabled').text='false'
         ET.SubElement(root,'param',{'name':'brush_definition'}).text='<Brush type="auto_brush" density="0.5" randomness="0.3"><MaskGenerator id="default" diameter="40" ratio="1" type="circle" spikes="2" antialiasEdges="1" hfade="1" vfade="1"/></Brush>'
-        info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info)
+        info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info)
         with tempfile.TemporaryDirectory() as directory:d=preset(out.getvalue(),'portable-noise.kpp',Catalog(Path(directory)),{})['descriptor']
         self.assertEqual(d['version'],96);self.assertEqual(d['spray']['particle']['shape'],'tip');convert.validate_portable_profile(d)
         invalid=[]

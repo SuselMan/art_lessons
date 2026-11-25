@@ -33,7 +33,7 @@ class TextureStrengthBytearray872(unittest.TestCase):
     from PIL import PngImagePlugin
     import xml.etree.ElementTree as ET
     im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);node=next(p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/');node.set('type',kind)
-    meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta)
+    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta)
     path=Path(tmp)/'x.kpp';path.write_bytes(out.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(path,c,{'grain.png':png()});self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['texture']['strength'],.25)
  def test_qstring_yes_no_and_inactive_texture(self):
   for typed,active,value in ((False,True,'yes'),(False,True,'no'),(True,False,'no')):

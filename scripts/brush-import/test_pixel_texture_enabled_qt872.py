@@ -11,7 +11,7 @@ class PixelTextureEnabledQt872(unittest.TestCase):
   from xml.etree import ElementTree as ET
   raw=kpp(engine='paintbrush',resources='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>')
   image=Image.open(io.BytesIO(raw));image.load();root=ET.fromstring(image.info['preset']);root.attrib.pop('name')
-  meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));output=io.BytesIO();image.save(output,format='PNG',pnginfo=meta)
+  meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));output=io.BytesIO();image.save(output,format='PNG',pnginfo=meta)
   pattern=Image.new('L',(2,2),128);png=io.BytesIO();pattern.save(png,format='PNG')
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp)/'my-brush.kpp';p.write_bytes(output.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})

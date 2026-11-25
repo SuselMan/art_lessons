@@ -13,7 +13,7 @@ def authored(action='2',extra=None):
  params={**SETTINGS,'PaintOpAction':action,'HairyBristle/density':'100',**(extra or{})};params['brush_definition']='<Brush type="gbr_brush" filename="own.gbr" scale="1" angle="0" ColorAsMask="1"/>'
  root=ET.Element('Preset',{'paintopid':'hairybrush','name':'Own no-ink Bristle Wash135'})
  for key,value in params.items():ET.SubElement(root,'param',{'name':key}).text=value
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGB',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGB',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
 class BristleWash135(unittest.TestCase):
  def test_noncanonical_modes_rejected_without_losing_wash(self):
   for action in (' 1 ','garbage'):
@@ -36,7 +36,7 @@ class BristleWash135(unittest.TestCase):
     if action is None:
      for node in list(root):
       if node.get('name')=='PaintOpAction':root.remove(node)
-    metadata=PngImagePlugin.PngInfo();metadata.add_text('preset',ET.tostring(root,encoding='unicode'));output=io.BytesIO();image.save(output,format='PNG',pnginfo=metadata)
+    metadata=PngImagePlugin.PngInfo();metadata.add_text('version','5.0');metadata.add_text('preset',ET.tostring(root,encoding='unicode'));output=io.BytesIO();image.save(output,format='PNG',pnginfo=metadata)
     path=Path(tmp)/'mode.kpp';path.write_bytes(output.getvalue());c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR})
     self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['behavior']['rendering']['accumulation'],'directOver')
  def native(self,tmp,action='2',extra=None):

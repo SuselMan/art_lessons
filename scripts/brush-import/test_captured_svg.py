@@ -115,7 +115,7 @@ class CapturedSvgTests(unittest.TestCase):
   from brush_contract import Catalog
   from krita_import import convert_krita
   xml='<Preset paintopid="paintbrush" name="Own bundled SVG"><param name="brush_definition">&lt;Brush type="svg_brush" filename="own.svg" scale="1" ratio="1"/&gt;</param></Preset>'
-  info=PngImagePlugin.PngInfo();info.add_text('preset',xml);stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',xml);stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    path=Path(tmp)/'own.bundle'
    with zipfile.ZipFile(path,'w')as archive:archive.writestr('paintoppresets/own.kpp',stream.getvalue());archive.writestr('brushes/own.svg',SVG)
@@ -136,7 +136,7 @@ class CapturedSvgTests(unittest.TestCase):
   from krita_import import preset
   import xml.etree.ElementTree as ET
   root=ET.Element('Preset',{'paintopid':'paintbrush','name':'Own embedded SVG'});ET.SubElement(root,'param',{'name':'brush_definition'}).text='<Brush type="svg_brush" filename="own.svg" scale="1" ratio="1"/>';ET.SubElement(ET.SubElement(root,'resources'),'resource',{'filename':'own.svg','md5sum':hashlib.md5(SVG).hexdigest()}).text=base64.b64encode(SVG).decode()
-  info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    record=preset(stream.getvalue(),'own.kpp',Catalog(Path(tmp)),{});self.assertIn('mask',record['descriptor']['tip']);self.assertNotIn('color',record['descriptor']['tip'])
  def test_decoder_timeout_is_explicit_recoverable_import_error(self):
@@ -155,7 +155,7 @@ class CapturedSvgTests(unittest.TestCase):
   from brush_contract import Catalog
   from krita_import import preset
   xml='<Preset paintopid="paintbrush" name="Own SVG"><param name="brush_definition">&lt;Brush type="svg_brush" filename="own.svg" scale="1" ratio="1" brushApplication="1"/&gt;</param></Preset>'
-  info=PngImagePlugin.PngInfo();info.add_text('preset',xml);data=io.BytesIO();Image.new('RGBA',(2,2)).save(data,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',xml);data=io.BytesIO();Image.new('RGBA',(2,2)).save(data,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    d=preset(data.getvalue(),'own.kpp',Catalog(Path(tmp)),{'own.svg':SVG})['descriptor'];self.assertNotIn('color',d['tip']);self.assertIn('mask',d['tip'])
 if __name__=='__main__':unittest.main()

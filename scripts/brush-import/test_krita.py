@@ -297,7 +297,7 @@ class KritaTests(unittest.TestCase):
                 original=Image.open(io.BytesIO(kpp(engine='colorsmudge')))
                 root=E.fromstring(original.info['preset'])
                 for key,value in params.items(): E.SubElement(root,'param',{'name':key}).text=value
-                meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
                 p=Path(tmp)/'Rates.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
                 c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
                 self.assertEqual(c.skipped,[])
@@ -378,7 +378,7 @@ class KritaTests(unittest.TestCase):
             original=Image.open(io.BytesIO(kpp()));root=E.fromstring(original.info['preset'])
             child='<Brush type="auto_brush" spacing="0.5"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>'
             for name,value in [('MaskingBrush/Enabled','true'),('MaskingBrush/MasterSizeCoeff','0.5'),('MaskingBrush/Preset/brush_definition',child)]:E.SubElement(root,'param',{'name':name}).text=value
-            meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
             p=Path(tmp)/'Mask.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
             c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
             dual=c.brushes[0]['descriptor']['behavior']['dual']
@@ -405,7 +405,7 @@ class KritaTests(unittest.TestCase):
         import xml.etree.ElementTree as E
         original=Image.open(io.BytesIO(kpp()));root=E.fromstring(original.info['preset'])
         for key,value in [('PressureScatter','true'),('ScatterValue','0.8'),('Scattering/AxisX','false'),('Scattering/AxisY','true'),('ScatterSensor','<params id="pressure"/>')]:E.SubElement(root,'param',{'name':key}).text=value
-        meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+        meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'Scatter.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
             c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c);d=c.brushes[0]['descriptor']

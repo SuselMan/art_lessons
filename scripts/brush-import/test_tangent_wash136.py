@@ -11,7 +11,7 @@ PARAMS=json.loads((Path(__file__).parent/'fixtures/tangent_wash136_controls.json
 def authored(action='2',extra=None):
  root=ET.Element('Preset',{'name':'Own Tangent136 derivative','paintopid':'tangentnormal'})
  for k,v in{**PARAMS,'PaintOpAction':action,**(extra or{})}.items():ET.SubElement(root,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));b=io.BytesIO();Image.new('RGB',(2,2),'red').save(b,format='PNG',pnginfo=info);return b.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));b=io.BytesIO();Image.new('RGB',(2,2),'red').save(b,format='PNG',pnginfo=info);return b.getvalue()
 class TangentWash136(unittest.TestCase):
  def test_point_sharpness_wash_uses_version209(self):
   definition='<Brush type="auto_brush" spacing="0.1"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" spikes="2" diameter="1" id="default" antialiasEdges="0"/></Brush>'

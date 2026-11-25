@@ -22,7 +22,7 @@ def authored(params=None, name='Independent marker'):
             'EraserMode':'false', **(params or {})}
     body=''.join('<param name="'+key+'"><![CDATA['+value+']]></param>' for key,value in values.items() if value is not None)
     xml='<Preset name="'+name+'" paintopid="roundmarker">'+body+'</Preset>'
-    meta=PngImagePlugin.PngInfo();meta.add_text('preset',xml)
+    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',xml)
     result=io.BytesIO();Image.new('L',(2,2)).save(result,format='PNG',pnginfo=meta)
     return result.getvalue()
 

@@ -17,7 +17,7 @@ def genuine187(patch=None):
  for k,v in params.items():
   kind='bool'if v in('true','false')else'double'if k.endswith(('Value','Coeff'))else'int'if k.endswith(('curveMode','PaintOpAction'))else'string'
   ET.SubElement(root,'param',name=k,type=kind).text=v
- meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),(255,255,255,255)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
+ meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),(255,255,255,255)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 
 class ChildAbsoluteSize187Tests(unittest.TestCase):
  def imported(self,tmp,patch=None):

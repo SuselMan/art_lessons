@@ -33,6 +33,7 @@ class HatchingTests(unittest.TestCase):
     def test_text_icc_metadata_does_not_abort_bundle(self):
         source=Image.open(io.BytesIO(kpp(engine='hatchingbrush')))
         metadata=PngImagePlugin.PngInfo()
+        metadata.add_text('version','5.0')
         metadata.add_text('preset',source.info['preset'])
         metadata.add_text('icc_profile','legacy text, not an ICC profile')
         output=io.BytesIO();source.save(output,format='PNG',pnginfo=metadata)

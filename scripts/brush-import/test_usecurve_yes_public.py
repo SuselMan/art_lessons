@@ -19,7 +19,7 @@ def typed(raw, name, value):
     node=next((p for p in root.findall('param') if p.get('name')==name),None)
     if node is None: node=ET.SubElement(root,'param',name=name)
     node.set('type','bytearray');node.text=base64.b64encode(value).decode('ascii')
-    info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'))
+    info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'))
     out=io.BytesIO();image.save(out,format='PNG',pnginfo=info);return out.getvalue()
 
 class UseCurveYesPublic(unittest.TestCase):
@@ -93,7 +93,7 @@ class UseCurveYesPublic(unittest.TestCase):
         raw=typed(raw,'PressureSize',b'true')
         image=Image.open(io.BytesIO(raw));image.load();root=ET.fromstring(image.info['preset'])
         next(p for p in root.findall('param') if p.get('name')=='PressureSize').text='dHJ1ZQ==!'
-        info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'))
+        info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'))
         output=io.BytesIO();image.save(output,format='PNG',pnginfo=info)
         for bundle in (False,True):
             brushes,skipped=self.load(output.getvalue(),bundle=bundle)

@@ -11,7 +11,7 @@ PARAMS=json.loads((Path(__file__).parent/'fixtures/particle_wash134_controls.jso
 def authored(action='2',extra=None):
  params={**PARAMS,'PaintOpAction':action,**(extra or{})};root=ET.Element('Preset',{'paintopid':'particlebrush','name':'Own Particle Wash134 derivative'})
  for k,v in params.items():ET.SubElement(root,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
 class ParticleWash134(unittest.TestCase):
  def native(self,tmp,action='2',extra=None):
   raw=authored(action,extra);path=Path(tmp)/'Own.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(path,c);self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);return c,raw

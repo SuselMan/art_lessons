@@ -32,6 +32,7 @@ def typed_action(payload):
     action.set('type', 'bytearray')
     action.text = payload
     meta = PngImagePlugin.PngInfo()
+    meta.add_text('version', '5.0')
     meta.add_text('preset', ET.tostring(root, encoding='unicode'))
     output = io.BytesIO()
     image.save(output, format='PNG', pnginfo=meta)
@@ -46,6 +47,7 @@ def typed_mask(payload):
     mask.set('type', 'bytearray')
     mask.text = payload
     meta = PngImagePlugin.PngInfo()
+    meta.add_text('version', '5.0')
     meta.add_text('preset', ET.tostring(root, encoding='unicode'))
     output = io.BytesIO()
     image.save(output, format='PNG', pnginfo=meta)

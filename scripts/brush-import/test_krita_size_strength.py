@@ -12,7 +12,7 @@ def authored(params):
     definition=params.pop('brush_definition','<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="100"/></Brush>')
     text='<Preset name="Authored" paintopid="paintbrush"><param name="brush_definition"><![CDATA['+definition+']]></param>'
     text+=''.join('<param name="'+k+'"><![CDATA['+v+']]></param>'for k,v in params.items())+'</Preset>'
-    meta=PngImagePlugin.PngInfo();meta.add_text('preset',text);out=io.BytesIO();Image.new('L',(2,2)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
+    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',text);out=io.BytesIO();Image.new('L',(2,2)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 
 class SizeStrengthTests(unittest.TestCase):
     def brush(self,params,skipped=False):
