@@ -30,3 +30,24 @@ class PixelTextureEnabledQt872(unittest.TestCase):
     encoded=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
     p=Path(tmp)/'off.kpp';p.write_bytes(kpp(engine='paintbrush',resources='<param name="Texture/Pattern/Enabled" type="'+kind+'">'+encoded+'</param>'))
     c=Catalog(Path(tmp)/'out');convert_krita(p,c);self.assertEqual(c.skipped,[]);self.assertNotIn('texture',c.brushes[0]['descriptor'])
+
+ def test_texture_qt_flags_match_canonical_true_without_losing_effect(self):
+  image=Image.new('RGBA',(2,2));image.putdata([(0,0,0,0),(100,50,70,80),(200,90,10,170),(255,255,255,255)])
+  png=io.BytesIO();image.save(png,format='PNG')
+  for key in ('Invert','UseSoftTexturing','isRandomOffsetX','isRandomOffsetY','AutoInvertOnErase'):
+   for mode in ('1','2','3'):
+    for action in ('1','2'):
+     with self.subTest(key=key,mode=mode,action=action),tempfile.TemporaryDirectory() as tmp:
+      expected=None;ids=[];off=None
+      for i,(kind,value) in enumerate((('string','true'),('string','no'),('string',' false '),('bytearray','yes'),('bytearray',' 0 '),('string','false'))):
+       encoded=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+       xml=('<param name="PaintOpAction">'+action+'</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+            '<param name="Texture/Pattern/TexturingMode">'+mode+'</param><param name="Texture/Pattern/'+key+'" type="'+kind+'">'+encoded+'</param>')
+       raw=kpp(engine='paintbrush',resources=xml);p=Path(tmp)/f'{i}.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/f'out{i}');convert_krita(p,c,{'a.png':png.getvalue()})
+       self.assertEqual(c.skipped,[]);d=copy.deepcopy(c.brushes[0]['descriptor']);ids.append(d.pop('id'));assets={k:(c.output/a['file']).read_bytes()for k,a in c.assets.items()}
+       if value=='false':off=(d,assets)
+       elif expected is None:expected=(d,assets)
+       else:self.assertEqual((d,assets),expected)
+      self.assertEqual(len(set(ids)),len(ids))
+      # Soft has no material field in 2/3; test its active alpha mode only.
+      if key!='UseSoftTexturing' or mode=='1':self.assertNotEqual(expected,off)
