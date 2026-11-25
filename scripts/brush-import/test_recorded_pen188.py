@@ -35,3 +35,14 @@ class RecordedPen188Tests(unittest.TestCase):
   sensor='<params id="sensorslist"><ChildSensor id="rotation"/><ChildSensor id="pressure"/></params>'
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp,'Size',sensor,{'SizecommonCurve':'0,1;1,0;'});self.assertEqual(c.skipped,[]);expr=c.brushes[0]['descriptor']['behavior']['modulations']['size'][0]['combine'];self.assertEqual(expr['constant'],.5);self.assertEqual([v['control']for v in expr['scaling']],['pressure']);self.assertEqual([v['control']for v in expr['additive']],['barrelRotation']);self.assertEqual(expr['additive'][0]['curve']['kind'],'uniform');self.assertGreater(expr['additive'][0]['curve']['samples'][0],expr['additive'][0]['curve']['samples'][-1])
+
+class RecordedPenBitmap188Tests(unittest.TestCase):
+ def test_public_bitmap_integer_sampling_with_tangential_pressure(self):
+  from test_krita import kpp
+  from krita_import import preset
+  image=Image.new('L',(4,4),128);raw=io.BytesIO();image.save(raw,format='PNG')
+  definition='<Brush type="png_brush" filename="mask.png" brushApplication="0"/>'
+  data=kpp(definition,resources='<param name="PressureFlow">true</param><param name="FlowUseCurve">true</param><param name="FlowSensor"><![CDATA[<params id="tangentialpressure"/>]]></param>')
+  with tempfile.TemporaryDirectory() as tmp:
+   record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':raw.getvalue()});d=record['descriptor']
+   self.assertEqual(d['version'],188);self.assertTrue(recorded_pen188_scope(d));self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('imageSampling',d['tip']);self.assertEqual(d['behavior']['modulations']['flow'][0]['control'],'tangentialPressure')

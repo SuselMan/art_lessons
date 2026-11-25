@@ -21,3 +21,9 @@ it('uses recorded barrel rotation in Flow after codec roundtrip',()=>{
  const sample=(twist:number)=>{const d=unpackDabs(packDabs([dab(twist,1)]))[0];return behaviorStampsForDab(b,d,beginBrushBehavior(d),[1,0,0])[0].flowScale}
  expect(sample(0)).toBeCloseTo(.5);expect(sample(90)).toBeCloseTo(.75)
 })
+
+it('preserves recorded pen response and alpha-tip geometry across replay with image sampling',()=>{
+ const b=recordedPen188();b.tip.imageSampling={kind:'integer-pyramid',signal:'inverse-gray',sourceRect:{x:0,y:0,width:4,height:4}}
+ const point=dab(90,.75),replayed=unpackDabs(packDabs([point]))[0],a=behaviorStampsForDab(b,point,beginBrushBehavior(point),[1,0,0])[0],z=behaviorStampsForDab(b,replayed,beginBrushBehavior(replayed),[1,0,0])[0]
+ expect(z.size).toBeCloseTo(a.size);expect(z.angle).toBeCloseTo(a.angle);expect(b.tip.imageSampling.sourceRect.width).toBe(4)
+})

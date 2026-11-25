@@ -11,7 +11,7 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
  if(!obj(value)||value.version!==188||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.tip)||!obj(value.behavior)||!usesRecordedPen188Controls(value.behavior))return false
  if(['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>value[k]!==undefined))return false
  const tip=value.tip,b=value.behavior,r=b.rendering
- if(!['round','procedural','bitmap'].includes(typeof tip.kind==='string'?tip.kind:'')||['animation','color','material','imageSampling','autoNoise','autoShape','alphaThreshold'].some(k=>tip[k]!==undefined))return false
+ if(!['round','procedural','bitmap'].includes(typeof tip.kind==='string'?tip.kind:'')||['animation','color','material','autoNoise','autoShape','alphaThreshold'].some(k=>tip[k]!==undefined))return false
  if(tip.profile!==undefined&&(!obj(tip.profile)||tip.profile.kind!=='standard'||tip.profile.shape!=='ellipse'))return false
  if(!keys(b,['version','rendering','spacing','rotation','modulations','speedInput'])||!obj(r)||!keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])||r.mode!=='buildUp'||r.accumulation!=='directOver'||r.blendMode!=='normal'||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0||(r.burntEdgesMode??'multiply')!=='multiply'||r.opacityCeiling!==undefined&&r.opacityCeiling!=='uniform')return false
  if(b.speedInput!==undefined&&(!obj(b.speedInput)||!keys(b.speedInput,['version','space','maximum','estimator'])||b.speedInput.version!==1||b.speedInput.space!=='view'||b.speedInput.maximum!==30||b.speedInput.estimator!=='grafettoEMA30ms'))return false

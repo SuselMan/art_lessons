@@ -9,3 +9,8 @@ it('old ordinary complete record stays valid and unchanged without new channels'
 it('188 orphan and inherited timing/render envelopes remain strict',()=>{for(const patch of[{opacityCeiling:'accumulate'},{burntEdgesMode:'screen'}]){const l=recordedPen188Library();Object.assign(l.brushes[0].descriptor.behavior!.rendering!,patch);expect(isBrushLibrary(l)).toBe(false)}const l=recordedPen188Library();delete l.brushes[0].descriptor.behavior!.modulations;expect(isBrushLibrary(l)).toBe(false)})
 
 it('admits Flow with recorded pen while rejecting unrelated slots',()=>{const l=recordedPen188Library(),d=l.brushes[0].descriptor;d.behavior!.modulations!.flow=d.behavior!.modulations!.size;delete d.behavior!.modulations!.size;expect(isBrushLibrary(l)).toBe(true)})
+
+it('admits recorded pen with bounded static inverse-gray bitmap pyramid',()=>{
+ const l=recordedPen188Library(),d=l.brushes[0].descriptor;d.tip.imageSampling={kind:'integer-pyramid',signal:'inverse-gray',sourceRect:{x:0,y:0,width:4,height:4}}
+ expect(isBrushLibrary(l)).toBe(true);d.tip.imageSampling.sourceRect.width=5;expect(isBrushLibrary(l)).toBe(false)
+})

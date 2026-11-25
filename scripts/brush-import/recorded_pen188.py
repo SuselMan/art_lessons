@@ -6,7 +6,7 @@ def recorded_pen188_scope(d):
  if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=188 or d.get('model')!='stamp'or type(d.get('paperInteraction'))not in(int,float)or d['paperInteraction']!=0 or not isinstance(d.get('tip'),dict)or not isinstance(d.get('behavior'),dict)or not uses_recorded_pen188_controls(d['behavior']):return False
  if any(k in d for k in('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
  tip=d['tip'];b=d['behavior'];r=b.get('rendering')
- if tip.get('kind')not in('round','procedural','bitmap')or any(k in tip for k in('animation','color','material','imageSampling','autoNoise','autoShape','alphaThreshold')):return False
+ if tip.get('kind')not in('round','procedural','bitmap')or any(k in tip for k in('animation','color','material','autoNoise','autoShape','alphaThreshold')):return False
  if 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'or tip['profile'].get('shape')!='ellipse'):return False
  if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
