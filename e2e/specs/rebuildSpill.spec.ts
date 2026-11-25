@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client'
 import { randomUUID } from 'node:crypto'
 
 import { activeLayerId, createRoom, drawStroke, joinRoom, waitForOperations, waitForRoomReady } from '../support/room'
+import { madeSettleProgress } from '../support/settleProgress'
 
 async function instrumentSettle(page: Page) {
   await page.evaluate((enableGpuTiming) => {
@@ -176,7 +177,7 @@ async function settled(page: Page) {
       if (state.rebuildLayers.length === 0 && !state.settle && state.queued.length === 0) return
       const now = Date.now()
       const current = { job: state.jobId, next: state.settle?.next ?? 0, queued: state.queued.length }
-      if (previous && (current.queued < previous.queued || (current.job !== null && current.job === previous.job && current.next > previous.next))) progressed = now
+      if (previous && madeSettleProgress(previous, current)) progressed = now
       previous = current
       if (now - started >= 900_000) throw new Error('settle exceeded absolute 15 minute limit')
       if (now - progressed >= 90_000) throw new Error('settle made no observable progress for 90 seconds')
