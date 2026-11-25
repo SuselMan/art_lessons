@@ -133,3 +133,16 @@ class Smudge193Tests(unittest.TestCase):
                 image=Image.new('RGBA',(3,7),(30,80,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="normal.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
                 c=Catalog(Path(tmp)/str(app));d=preset(native193(mode='normal',tip='<Brush type="png_brush" filename="normal.png" brushApplication="'+str(app)+'" spacing=".1"/>',extra=resource),'Normal.kpp',c,{})['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['version'],193);self.assertEqual(d['tip']['sourceGeometry'],{'version':1,'width':3,'height':7});self.assertEqual(d['mixer']['colorRateComposite'],'normal');self.assertNotIn('imageSampling',d['tip']);validate_smudge193_portable(d,{a:v['size']for a,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
             image=Image.new('RGB',(3,7),(64,64,64));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="opaque.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>';c=Catalog(Path(tmp)/'opaque');raw=native193(mode='normal',tip='<Brush type="png_brush" filename="opaque.png" brushApplication="0" spacing=".1"/>',extra=resource);d=preset(raw,'OldMask.kpp',c,{})['descriptor'];self.assertLess(d['version'],193);self.assertEqual(d['tip']['imageSampling']['sourceRect']['width'],3);self.assertEqual(d['tip']['imageSampling']['sourceRect']['height'],7);self.assertNotIn('sourceGeometry',d['tip'])
+
+class CompoundScatter193Tests(unittest.TestCase):
+    def test_native_compound_scatter_is_retained(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import preset
+        extra='<param name="PressureScatter">true</param><param name="ScatterValue">5</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+        with TemporaryDirectory() as folder:
+            result=preset(native193(extra=extra),'scatter.kpp',Catalog(Path(folder)),{})
+        d=result['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['scatter']['radius'],5)
+        self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+        self.assertFalse(any(n['status']=='unsupported' for n in result['compatibility']))

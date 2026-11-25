@@ -35,6 +35,14 @@ def scope193(d,*,clock195=False):
     flat=d.get('flowByPressure')
     if not isinstance(flat,list)or len(flat)<2 or any(not isinstance(p,list)or len(p)!=2 or not unit(p[0])or type(p[1])not in(int,float)or p[1]!=1 for p in flat):return False
     if any(obj(b.get(k))and any(target in b[k]for target in('flow','softness','sharpness'))for k in('dynamics','modulations')):return False
+    def scatter_policies(v):
+        if isinstance(v,dict):return ([v] if isinstance(v.get('combine'),dict) and v['combine'].get('policy')=='native-scatter-v1' else [])+[c for x in v.values() for c in scatter_policies(x)]
+        return [c for x in v for c in scatter_policies(x)] if isinstance(v,list) else []
+    policies=scatter_policies(d)
+    if policies:
+        controls=b.get('modulations',{}).get('scatter',[]) if obj(b.get('modulations')) else []
+        scatter=d.get('scatter')
+        if len(policies)!=1 or not isinstance(controls,list) or len(controls)!=1 or controls[0] is not policies[0] or not obj(scatter) or type(scatter.get('radius')) not in(int,float) or not 0<=scatter['radius']<=5 or policies[0]['combine'].get('constant')!=scatter['radius']:return False
     return True
 
 def validate_smudge193(d,parent=None):

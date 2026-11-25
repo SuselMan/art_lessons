@@ -1422,7 +1422,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         checked=size_checked if option=='Size' else _canonical_not_checkable(params,option) or enabled(params.get('Pressure'+option,params.get(option+'UseCurve','false')))
         if not checked:
             continue
-        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and engine=='paintbrush'and depth==0 and _allow_texture_material and not enabled(params.get('MaskingBrush/Enabled')))
+        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and (engine=='paintbrush'or engine=='colorsmudge'and COMPONENT193.get())and depth==0 and _allow_texture_material and not enabled(params.get('MaskingBrush/Enabled')))
         if controls:
             # Keep pressure in the canonical curves so dab spacing sees size
             # pressure before sampling; remaining sensors modulate the stamps.
@@ -2328,7 +2328,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('masking.clockRead','Child Size reads recorded primary F64 sourceTime with its authored periodic transfer; no child timer, wire channel or native random-order identity is added.','supported'))
     scatter_controls=behavior.get('modulations',{}).get('scatter',[])
     if any(c.get('combine',{}).get('policy')=='native-scatter-v1'for c in scatter_controls):
-        if depth or engine!='paintbrush' or d.get('model')!='stamp' or behavior.get('dual') or any(k in d for k in('mixer','spray','bristle','sketch','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Native scatter expression requires root Pixel')
+        if depth or not (engine=='paintbrush'and d.get('model')=='stamp' or engine=='colorsmudge'and COMPONENT193.get()and d.get('model')=='mixer') or behavior.get('dual') or any(k in d for k in('spray','bristle','sketch','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Native scatter expression requires root Pixel or whole Color Smudge193')
         d['version']=max(d['version'],148)
     if behavior.get('dual',{}).get('brush',{}).get('tip',{}).get('animation') is not None and behavior['dual']['blendMode']in('hardMixSofterPhotoshop','hardMixPhotoshopAlpha'):
         from animated_alpha_child184 import validate_animated_alpha_child184
