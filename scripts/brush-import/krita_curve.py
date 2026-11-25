@@ -1,6 +1,6 @@
 """Curve paintop history paths; uses common opacity and sensor import."""
 from native_timing195 import clock_enabled, TIMING195
-import base64,io,math
+import base64,io,math,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
@@ -28,7 +28,13 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
     if erase and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
-        v=numeric(params.get('Curve/'+key),default)
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        if node is not None and node.get('type')=='bytearray':
+            text=_qt_guard_text(node).strip(' \t\r\n\v\f')
+            if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported typed Curve numeric encoding: '+key)
+            v=float(text)
+        else:v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
         return v
     def qt_curve_int(key,default,low,high):
