@@ -128,6 +128,9 @@ def lower194(data,root,params,name,catalog,external,resource):
    attrs.pop('type')
   if density_qt and k in ('PressureOffset scale','Offset scaleUseCurve') and attrs.get('type')=='bytearray':
    attrs.pop('type')
+  elif density_qt and (k.startswith('Offset scale') or k in ('CustomOffset scale','CurveOffset scale')) and attrs.get('type')=='bytearray':
+   # Outer reader already decoded these; private preflight expects XML text.
+   attrs.pop('type')
   if density_qt and k in ('PressureDensity','DensityUseCurve') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   elif density_qt and (k.startswith('Density') or k in ('CustomDensity','CurveDensity')) and attrs.get('type')=='bytearray':
