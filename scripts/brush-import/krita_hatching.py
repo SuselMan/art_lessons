@@ -7,7 +7,7 @@ from brush_contract import finalize_identity,compatibility
 
 
 def hatching_preset(data,root,params,name,catalog,external):
-    from krita_import import preset,enabled,numeric,size_like_controls
+    from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
@@ -62,9 +62,16 @@ def hatching_preset(data,root,params,name,catalog,external):
     if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Hatching timed input is not implemented')
-    erase=params.get('CompositeOp','normal')=='erase'
-    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
-    if erase and (wash or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Hatching Erase224 requires ordinary Build-up root')
+    erase_nodes=[p for p in root.findall('param') if p.get('name')=='EraserMode']
+    if len(erase_nodes)>1:raise ValueError('Duplicate Hatching EraserMode is unsupported')
+    erase_node=erase_nodes[0] if erase_nodes else None
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Hatching EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
+    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
+    if erase and (wash or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Hatching Erase224 requires ordinary Build-up root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
@@ -113,6 +120,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.text='1'
         if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+        if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
         if node.get('name') in texture_qt_normalized:
