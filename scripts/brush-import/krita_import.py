@@ -1438,6 +1438,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['sizeByPressure']=scaled_curve(d['sizeByPressure'],size_strength)
         notes.append(compatibility('SizeStrength','Checked native SizeValue retained once as per-dab size multiplier, including constant UseCurve=false.','supported'))
     color_decoded=[]
+    axis_color_targets=[]
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
         if not enabled(params.get('Pressure'+option)): continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
@@ -1447,7 +1448,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
                 and (strength==1 or option in ('s','v') or (option=='h' and len(sensors)==1 and sensors[0].get('id') in ('fuzzy','fuzzystroke')))
                 and numeric(params.get(option+'curveMode'),0)==0 and sensors
-                and all(sensor.get('id') in supported_color_sensors for sensor in sensors)):
+                and all(sensor.get('id') in supported_color_sensors or len(sensors)==1 and sensor.get('id') in ('xtilt','ytilt') and engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' for sensor in sensors)):
             local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
             if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
                 if option=='h' and len(sensors)>1:
@@ -1473,6 +1474,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     else:controls[0]['curve']=[[x,(1-strength)/2+strength*strength*y]for x,y in curve]
                 notes.extend(local)
                 behavior.setdefault('colorAdjustment',{})[target]=controls[0]
+                if len(sensors)==1 and sensors[0].get('id') in ('xtilt','ytilt'):axis_color_targets.append(target)
                 color_decoded.append('Pressure'+option)
                 notes.append(compatibility('hsvAdjustment.'+option,'Per-dab signed HSV adjustment retains supported sensor combinations; U8 colorspace quantization and vendor random sequence remain approximate.'))
     ratio_decoded=False
@@ -2396,10 +2398,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del d['tip']['alphaThreshold']['alignment']
+    tilt215=False
     if engine=='paintbrush' and depth==0 and d['version'] in (27,28,64,68,80) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
+            tilt215=True
             notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity, flow, ratio, scatter, softness, sharpness, spacing, mirror and rotation scaling; native device input and rendered strokes require comparison.'))
+    if axis_color_targets and not tilt215:
+        for target in axis_color_targets:behavior['colorAdjustment'].pop(target,None)
+        if not behavior['colorAdjustment']:del behavior['colorAdjustment']
+        notes.append(compatibility('hsvTilt','Axis tilt color response outside revision 215 scope is unsupported.','unsupported'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:

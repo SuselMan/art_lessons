@@ -79,3 +79,12 @@ it('applies the axis sensor before native scaling rotation',async()=>{
  const angle=(tiltX:number)=>{const d={...dab,tiltX};return brushRotationOffset(composition,d,beginBrushBehavior(d))}
  expect(angle(0)).toBeCloseTo(-2*Math.PI);expect(angle(30)).toBeCloseTo(-Math.PI);expect(angle(60)).toBeCloseTo(0)
 })
+
+it('applies axis tilt to HSV color adjustment on the emitted stamp',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,behavior:{version:2 as const,colorAdjustment:{saturation:{control:'kritaTiltX' as const,minimum:0,jitter:0}}}}
+ const color=(tiltX:number)=>{const d={...dab,tiltX};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[.8,.2,.1])[0].color}
+ const saturated=color(0),neutral=color(30),gray=color(60)
+ expect(saturated[0]-saturated[2]).toBeGreaterThan(neutral[0]-neutral[2]);expect(gray[0]).toBeCloseTo(gray[1]);expect(gray[1]).toBeCloseTo(gray[2])
+})
