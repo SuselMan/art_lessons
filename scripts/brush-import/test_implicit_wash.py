@@ -9,6 +9,13 @@ from test_krita import kpp
 
 
 class ImplicitWashTests(unittest.TestCase):
+    def test_implicit_wash_does_not_hide_duplicate_parameters(self):
+        for engine in ('sketchbrush', 'spraybrush'):
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
+                duplicate = '<param name="CompositeOp">normal</param>'
+                with self.assertRaisesRegex(ValueError, 'Duplicate Krita parameter'):
+                    preset(kpp(engine=engine, implicit_action=True, resources=duplicate), 'duplicate.kpp', Catalog(Path(tmp)), {})
+
     def test_missing_action_is_rejected_for_each_engine(self):
         for engine in ('curvebrush', 'gridbrush'):
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:

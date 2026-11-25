@@ -629,6 +629,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine not in ('paintbrush', 'colorsmudge', 'roundmarker', 'spraybrush', 'sketchbrush', 'hairybrush', 'curvebrush', 'hatchingbrush', 'gridbrush', 'particlebrush', 'experimentbrush', 'deformbrush', 'filter', 'duplicate', 'mypaintbrush', 'tangentnormal', 'dynabrush'):
         raise ValueError('Unsupported Krita paint engine: '+str(engine))
     params = {p.get('name'): p.text or '' for p in root.findall('param')}
+    if len(params) != len(root.findall('param')):
+        raise ValueError('Duplicate Krita parameter')
     # These Krita paintops read an absent PaintOpAction as Wash. Their
     # Grafetto adapters otherwise assume BuildUp, so do not silently change
     # composition while the full implicit-Wash path is not implemented.
@@ -666,8 +668,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
             params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
-    if len(params) != len(root.findall('param')):
-        raise ValueError('Duplicate Krita parameter')
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
