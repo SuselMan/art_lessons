@@ -121,6 +121,24 @@ def lower194(data,root,params,name,catalog,external,resource):
     n=float(weight)
     if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray random rotation weight outside0..1')
     values['ShapeDynamics/randomRotationWeight']=str(n)
+ # Krita uses getBool/getDouble for cursor-follow. Require a finite explicit
+ # weight for newly admitted spellings: native absent weight is zero whereas
+ # the historical adapter's missing-weight default is one.
+ follow_cursor_changed=False
+ if random_size_qt and 'ShapeDynamics/followCursor' in values:
+  key='ShapeDynamics/followCursor';value=values[key]
+  if not isinstance(value,str):raise ValueError('Unsupported Spray follow cursor boolean type')
+  original=next((p for p in root.findall('param') if p.get('name')==key),None)
+  follow_cursor_changed=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
+  if follow_cursor_changed:
+   values[key]='false' if value.lower() in ('','0','false') else 'true'
+   if values[key]=='true':
+    weight=values.get('ShapeDynamics/followCursorWeigth')
+    if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
+     raise ValueError('Noncanonical Spray follow cursor requires explicit finite weight')
+    n=float(weight)
+    if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow cursor weight outside0..1')
+    values['ShapeDynamics/followCursorWeigth']=str(n)
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -202,6 +220,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if random_size_qt and (k=='ShapeDynamics/fixedRotation' or k=='ShapeDynamics/fixedAngle' and values.get('ShapeDynamics/fixedRotation')=='true') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if random_rotation_changed and k in ('ShapeDynamics/randomRotation','ShapeDynamics/randomRotationWeight') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if follow_cursor_changed and k in ('ShapeDynamics/followCursor','ShapeDynamics/followCursorWeigth') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
