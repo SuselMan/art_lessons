@@ -954,6 +954,9 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        if isinstance(d,dict) and d.get('version')==231:
+            from pixel_pressurein231 import pixel_pressurein231_scope
+            if depth or not pixel_pressurein231_scope(d):raise ValueError('Invalid Pixel PressureIn231 scope')
         if isinstance(d,dict) and d.get('version')==230:
             from pixel_darken230 import pixel_darken230_scope
             if depth or not pixel_darken230_scope(d):raise ValueError('Invalid Pixel Darken230 scope')

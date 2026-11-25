@@ -44,6 +44,9 @@ def validate_independent_mask190(d,parent=None):
     whole=parent if parent is not None else d
     active=isinstance(whole,dict)and whole.get('version')==190
     behavior=d.get('behavior');dual=behavior.get('dual')if isinstance(behavior,dict)else None
+    if parent is None and d.get('version')==231:
+        from pixel_pressurein231 import pixel_pressurein231_scope
+        if pixel_pressurein231_scope(d):return False
     if d.get('version')==190 or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
         if not active or not independent_mask190_scope(whole)or parent is not None and whole['behavior']['dual']['brush']is not d:raise ValueError('Invalid native independent mask190 role')
     return active and independent_mask190_scope(whole)

@@ -491,7 +491,7 @@ def raster(data, name, brush=False, svg_policy=None):
     return image
 
 
-def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False):
+def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False):
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
     allow_recorded_pen=allow_recorded_pen or COMPONENT190.get()
     if not enabled(params.get(option+'UseCurve','true')):
@@ -534,7 +534,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     # Grafetto has no perspective assistant; the native default input is 1.
     # Preserve the authored curve even though the input itself is constant.
     supported['perspective']='perspective'
-    if COMPONENT190.get():supported['pressurein']='pressureIn'
+    if COMPONENT190.get() or allow_pressure_in:supported['pressurein']='pressureIn'
     if allow_time:supported['time']='time'
     if allow_recorded_pen:supported.update(rotation='barrelRotation',tangentialpressure='tangentialPressure')
     for node in sensors:
@@ -1428,7 +1428,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         checked=size_checked if option=='Size' else _canonical_not_checkable(params,option) or enabled(params.get('Pressure'+option,params.get(option+'UseCurve','false')))
         if not checked:
             continue
-        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and (engine=='paintbrush'or engine=='colorsmudge'and COMPONENT193.get())and depth==0 and (_allow_texture_material or _SOURCE_SCOPE.get() in (('tangentnormal',None),('tangentnormal','1'))) and not enabled(params.get('MaskingBrush/Enabled')))
+        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and (engine=='paintbrush'or engine=='colorsmudge'and COMPONENT193.get())and depth==0 and (_allow_texture_material or _SOURCE_SCOPE.get() in (('tangentnormal',None),('tangentnormal','1'))) and not enabled(params.get('MaskingBrush/Enabled')),allow_pressure_in=engine=='paintbrush' and depth==0 and option in ('Size','Opacity','Flow') and not COMPONENT190.get() and not enabled(params.get('MaskingBrush/Enabled')) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and xml(params.get(option+'Sensor') or '<params id="pressure"/>').get('id')=='pressurein')
+>>>>>>> adb57ed0d (Support Pixel pressure-in gesture history)
         if controls:
             # Keep pressure in the canonical curves so dab spacing sees size
             # pressure before sampling; remaining sensors modulate the stamps.
@@ -2421,6 +2422,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         for target in axis_color_targets:behavior['colorAdjustment'].pop(target,None)
         if not behavior['colorAdjustment']:del behavior['colorAdjustment']
         notes.append(compatibility('hsvTilt','Axis tilt color response outside revision 215 scope is unsupported.','unsupported'))
+    pressurein_controls=[(key,c) for key,items in behavior.get('modulations',{}).items() for c in items if c.get('control')=='pressureIn']
+    if pressurein_controls and not COMPONENT190.get():
+        old_version=d['version'];d['version']=231
+        from pixel_pressurein231 import pixel_pressurein231_scope
+        if old_version<188 and pixel_pressurein231_scope(d):
+            note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
+            notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+        else:
+            d['version']=old_version
+            for key,c in pressurein_controls:
+                behavior['modulations'][key].remove(c)
+                if not behavior['modulations'][key]:del behavior['modulations'][key]
+            if not behavior['modulations']:del behavior['modulations']
+            note=compatibility('pressureIn231','PressureIn outside closed root231 scope is unsupported.','unsupported');notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if darken230:
         control,strength,local=darken230
         control['strength']=-strength

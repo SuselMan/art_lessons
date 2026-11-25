@@ -225,3 +225,12 @@ class PixelPerspective872Tests(RandomOptionTests):
             with self.subTest(option=option):
                 record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="perspective"><curve>0,0;1,0.4;</curve></params>'})
                 self.assertFalse(any(n['status']=='unsupported' and option in n['feature'] and 'perspective' in n['detail'] for n in record['compatibility']))
+
+class PixelPressureIn231Tests(RandomOptionTests):
+    def test_public_pressurein_for_size_opacity_and_flow(self):
+        for option in ('Size','Opacity','Flow'):
+            with self.subTest(option=option):
+                record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="pressurein"><curve>0,0;1,1;</curve></params>'})
+                d=record['descriptor'];self.assertEqual(d['version'],231)
+                self.assertEqual(d['behavior']['modulations'][option.lower()][0]['control'],'pressureIn')
+                self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
