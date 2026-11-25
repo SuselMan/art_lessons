@@ -148,3 +148,14 @@ class IndependentMask190Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    c=convert.Catalog(Path(tmp)/'old');convert_krita(original/'Authored187188.bundle',c);self.assertEqual(c.skipped,[]);self.assertEqual(c.write(),expected)
 if __name__=='__main__':unittest.main()
+
+class IndependentCompoundScatterTests(unittest.TestCase):
+ def test_root_and_child_strength_five_roundtrip(self):
+  sensors='<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>'
+  patch={'PressureScatter':'true','ScatterValue':'5','ScattercurveMode':'1','ScatterSensor':sensors,'MaskingBrush/Preset/PressureScatter':'true','MaskingBrush/Preset/ScatterValue':'5','MaskingBrush/Preset/ScattercurveMode':'1','MaskingBrush/Preset/ScatterSensor':sensors}
+  with tempfile.TemporaryDirectory() as tmp:
+   _,c=native(tmp,patch);self.assertEqual(c.skipped,[]);root=c.brushes[0]['descriptor'];child=root['behavior']['dual']['brush']
+   for d in (root,child):
+    self.assertEqual(d['scatter']['radius'],5);self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+   lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+   p=Path(tmp)/'scatter.grafetto-brushes.json';p.write_text(json.dumps(env));o=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)

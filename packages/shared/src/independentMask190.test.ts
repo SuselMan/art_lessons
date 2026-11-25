@@ -66,3 +66,11 @@ it('accepts root perspective but still restricts pressure-in to masking roles',(
  expect(isBrushLibrary(library192(brush))).toBe(true)
  brush.behavior!.modulations!.size![0].control='pressureIn';expect(isBrushLibrary(library192(brush))).toBe(false)
 })
+import{childSize187}from'./childAbsoluteSize187.testFixture.js'
+import{scatter148}from'./sensorScatter148.testFixture.js'
+it('admits compound Scatter separately for both 190 components',()=>{
+ const root=childSize187(),child=root.behavior!.dual!.brush;root.version=child.version=190;root.tip={kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'};child.tip={...root.tip}
+ const scatter=scatter148();for(const d of [root,child]){d.scatter=structuredClone(scatter.scatter);d.behavior!.scatter=structuredClone(scatter.behavior!.scatter);d.behavior!.modulations={scatter:structuredClone(scatter.behavior!.modulations!.scatter)}}
+ expect(isBrushLibrary(library192(root))).toBe(true)
+ child.scatter!.radius=3;expect(isBrushLibrary(library192(root))).toBe(false)
+})

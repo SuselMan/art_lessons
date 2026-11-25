@@ -223,3 +223,8 @@ it.each(['incremental','random']as const)('191 reuses existing legacy129 %s time
  const whole=run(4);expect(run(1)).toEqual(whole);expect(whole.out.map(s=>s.mask).every(id=>root.tip.animation!.frames.some(frame=>frame===id))).toBe(true)
  if(mode==='incremental')expect(new Set(whole.out.map(s=>s.mask)).size).toBe(2)
 })
+it('applies compound Scatter strength independently in both mask roles',()=>{
+ const {root,child,primary,execution}=pair(),leaf={control:'pressure' as const,minimum:0,jitter:0,curve:[[0,.2],[1,.2]] as [number,number][]}
+ for(const d of [root,child]){d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0};d.behavior!.scatter={countJitter:0,bothAxes:true,placement:'xyUniform'};d.behavior!.modulations={scatter:[{control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:5,scaling:[leaf,leaf],additive:[]}}]}}
+ for(const [brush,ctx] of [[root,primary],[child,execution]] as const){const input=point(),state=beginBrushBehavior(input,ctx),stamp=behaviorStampsForDab(brush,input,state,[1,1,1])[0];expect(Math.abs(stamp.x-input.x)).toBeLessThanOrEqual(8);expect(Math.abs(stamp.y-input.y)).toBeLessThanOrEqual(8);expect(Math.abs(stamp.x-input.x)+Math.abs(stamp.y-input.y)).toBeGreaterThan(0)}
+})

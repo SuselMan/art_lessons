@@ -25,6 +25,14 @@ def component190(d,root=False,revision=190):
     def strict(v):
         if isinstance(v,dict):return ('control'not in v or isinstance(v['control'],str))and all(strict(x)for k,x in v.items()if k!='dual')
         return not isinstance(v,list)or all(strict(x)for x in v)
+    def policies(v):
+        if isinstance(v,dict):return ([v] if isinstance(v.get('combine'),dict) and v['combine'].get('policy')=='native-scatter-v1' else [])+[c for k,x in v.items() if k!='dual' for c in policies(x)]
+        return [c for x in v for c in policies(x)] if isinstance(v,list) else []
+    controls=policies(b)
+    if controls:
+        allowed=b.get('modulations',{}).get('scatter',[]) if isinstance(b.get('modulations'),dict) else []
+        scatter=d.get('scatter')
+        if len(controls)!=1 or not isinstance(allowed,list) or len(allowed)!=1 or controls[0] is not allowed[0] or not isinstance(scatter,dict) or type(scatter.get('radius')) not in(int,float) or not 0<=scatter['radius']<=5 or controls[0]['combine'].get('constant')!=scatter['radius']:return False
     return strict(b)
 def independent_mask190_scope(d):
     if not component190(d,True):return False
