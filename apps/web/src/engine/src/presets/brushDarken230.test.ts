@@ -1,0 +1,18 @@
+import {expect,it} from 'vitest'
+import {digitalBrushFromPreset} from './digitalBrushPresets'
+import {beginBrushBehavior,behaviorStampsForDab} from './brushBehavior'
+import {packDabs,unpackDabs,type Dab} from '@grafetto/shared'
+const dab:Dab={x:10,y:10,size:20,pressure:0,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0}
+it('applies single pressure Darken to actual Pixel stamp colors with stored strength',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'));brush.version=230;brush.behavior={version:2,dynamics:{brightness:{control:'pressure',minimum:0,jitter:0,strength:-.5}}}
+ const draw=(pressure:number)=>behaviorStampsForDab(brush,{...dab,pressure},beginBrushBehavior(dab),[.8,.4,.2])[0].color
+ for(const [v,expected] of draw(0).map((v,i)=>[v,[.8,.4,.2][i]]))expect(v).toBeCloseTo(expected);for(const [v,expected] of draw(1).map((v,i)=>[v,[.4,.2,.1][i]]))expect(v).toBeCloseTo(expected)
+ const before=JSON.stringify(brush);brush.version=27;expect(draw(1)[0]).toBeCloseTo(.4);brush.version=230;expect(JSON.stringify(brush)).toBe(before)
+})
+
+it('replays recorded pressures with identical Darken colors across chunks',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'));brush.version=230;brush.behavior={version:2,dynamics:{brightness:{control:'pressure',minimum:0,jitter:0,strength:-1}}}
+ const points=[dab,{...dab,x:12,pressure:.5,t:1},{...dab,x:14,pressure:1,t:2}]
+ const run=(chunk:number)=>{let state=beginBrushBehavior(dab),result:number[][]=[];for(let i=0;i<points.length;i+=chunk){state=structuredClone(state);for(const point of unpackDabs(packDabs(points.slice(i,i+chunk))))result.push(behaviorStampsForDab(brush,point,state,[.8,.4,.2])[0].color)}return result}
+ expect(run(1)).toEqual(run(3));expect(run(3)[2][0]).toBe(0)
+})

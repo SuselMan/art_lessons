@@ -1,4 +1,5 @@
 import {hasBristleErase226Scope} from './brushBristle.js'
+import {hasPixelDarken230Scope} from './brushDarken230.js'
 import {hasKritaTilt215Controls,hasKritaTilt215Scope,hasSketchTilt194Scope,hasSmudgeTilt193Scope,hasFilterTilt192Scope,hasCloneTiltScope,hasTangentTiltScope,hasStationaryRateTiltScope} from './brushKritaTilt215.js'
 import{hasNativePixel202Scope}from'./nativePixel202.js'
 export{hasNativePixel202Scope}from'./nativePixel202.js'
@@ -548,6 +549,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
+    if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===208&&(maskRoot!==undefined||!hasGridWash137Scope(d)))return false
     if(d.version===207&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false

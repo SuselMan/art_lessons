@@ -203,3 +203,12 @@ class DabProgressTests(unittest.TestCase):
             validate_portable_dynamics([dict(c,minimum=0,jitter=0)])
         for c in [{'control':'dabProgress','period':0,'periodic':False},{'control':'strokeRandom','randomStream':-1},{'control':'pressure','period':1,'periodic':False},{'control':'random','randomStream':0},{'control':'dabProgress','period':True,'periodic':False}]:
             with self.assertRaises(ValueError): validate_portable_dynamics([dict(c,minimum=0,jitter=0)])
+
+class PixelDarken230Tests(RandomOptionTests):
+    def test_public_pressure_darken_strength(self):
+        for strength in ('0.5','1'):
+            record=self.brush({'PressureDarken':'true','DarkenValue':strength,'DarkenUseCurve':'true','DarkenSensor':'<params id="pressure"/>'})
+            d=record['descriptor'];self.assertEqual(d['version'],230)
+            self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-float(strength))
+            self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+            self.assertTrue(any(w.startswith('darken230:') for w in record['warnings']))

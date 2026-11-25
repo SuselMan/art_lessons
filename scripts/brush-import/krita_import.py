@@ -1868,7 +1868,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('SmudgeRateCurve','Native smudge-rate natural-cubic response compiled to256-sample transfer; sensor normalization remains subject to calibration.'))
     if engine=='colorsmudge' and enabled(params.get('PressureSoftness')):
         notes.append(compatibility('softnessDynamics','Native Color Smudge requests dab softness1.0; saved Pixel Softness controls do not modify its mask.','supported'))
-    darken_decoded=False
+    darken_decoded=False;darken230=None
     if engine=='paintbrush' and enabled(params.get('PressureDarken')) and enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1);local=[]
         controls=size_like_controls(params,'Darken',local,allow_time=timed_input)
@@ -1880,6 +1880,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             behavior.setdefault('dynamics',{})['brightness']=combined
             notes.extend(local);darken_decoded=True
             notes.append(compatibility('darken','Pressure and fuzzy responses combine before native darkening; random stream, color space and byte rounding remain approximate.'))
+        elif (depth==0 and not COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and controls[0].get('control')=='pressure' and controls[0].get('jitter')==0 and not any(n['status']=='unsupported' for n in local) and 'combine' not in controls[0] and 'strength' not in controls[0] and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
+            darken230=(controls[0],strength,local)
+            darken_decoded=True
         elif (COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and not any(n['status']=='unsupported' for n in local)
                 and 'combine' not in controls[0] and 'strength' not in controls[0]
                 and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
@@ -2412,6 +2415,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         for target in axis_color_targets:behavior['colorAdjustment'].pop(target,None)
         if not behavior['colorAdjustment']:del behavior['colorAdjustment']
         notes.append(compatibility('hsvTilt','Axis tilt color response outside revision 215 scope is unsupported.','unsupported'))
+    if darken230:
+        control,strength,local=darken230
+        control['strength']=-strength
+        behavior.setdefault('dynamics',{})['brightness']=control
+        old_version=d['version'];d['version']=230
+        from pixel_darken230 import pixel_darken230_scope
+        if old_version<188 and pixel_darken230_scope(d):
+            notes.extend(local)
+            note=compatibility('darken230','Pressure and strength drive native RGB darkening; ICC and byte rounding require comparison.')
+            notes.append(note);warnings.extend(n['feature']+': '+n['detail'] for n in [*local,note] if n['status']!='supported')
+        else:
+            d['version']=old_version;del behavior['dynamics']['brightness']
+            if not behavior['dynamics']:del behavior['dynamics']
+            note=compatibility('darken230','Pressure Darken outside the closed root230 scope is not implemented.','unsupported')
+            notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
