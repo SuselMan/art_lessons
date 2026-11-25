@@ -9,6 +9,11 @@ it('the versioned hatching shader applies noise before hatching coverage',()=>{c
 import{createBrushStampFragment}from'../raster/brushBehaviorShaders'
 const h:BrushHatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true}
 const c={angle:1,cross:1,separation:1,thickness:1}
+it('clamps zero nominal thickness to one pixel for every sensor value',()=>{
+ expect(isBrushHatching({...h,thickness:0})).toBe(true)
+ expect(isBrushHatching({...h,thickness:-.1})).toBe(false)
+ for(const value of [0,.5,1])expect(hatchingPlacement({...h,thickness:0},{...c,thickness:value}).thickness).toBe(1)
+})
 it('always draws configured unchecked cross passes but gates checked ones',()=>{expect(hatchingPlacement({...h,style:'perpendicular'},c).angles).toEqual([Math.PI/2,0]);expect(hatchingPlacement({...h,style:'perpendicular',dynamics:{cross:[]}},{...c,cross:.5}).angles).toEqual([0]);expect(hatchingPlacement({...h,style:'minusPlus',dynamics:{cross:[]}},{...c,cross:.5}).angles).toEqual([-Math.PI/4,0])})
 it('moire replaces the base hatch and uses the cross sensor angle',()=>{expect(hatchingPlacement({...h,style:'moire'},c).angles[0]).toBeCloseTo(-10*Math.PI/180);expect(hatchingPlacement({...h,style:'moire',dynamics:{cross:[]}},{...c,cross:.25}).angles).toEqual([Math.PI/2])})
 it('uses native closed-upper dyadic separation intervals',()=>{const b={...h,dynamics:{separation:[]}};expect([0,.25,.5,.75,1].map(separation=>hatchingPlacement(b,{...c,separation}).separation)).toEqual([16,16,8,4,2])})

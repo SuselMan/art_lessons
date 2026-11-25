@@ -171,7 +171,9 @@ def hatching_preset(data,root,params,name,catalog,external):
         intervals=2 if separation_fallback else number('separationintervals',2,2,7)
     if int(intervals)!=intervals:raise ValueError('Hatching separation intervals must be integer')
     # initializeTwin reads each origin with getDouble's zero default.
-    h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',1,.1,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
+    # initializeTwin reads a missing thickness as zero. The native renderer
+    # rounds the scaled result and clamps its painted width to at least one.
+    h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',0,0,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
     notes=[];dynamics={}
     for option,key in [('Angle','angle'),('Crosshatching','cross'),('Separation','separation'),('Thickness','thickness')]:
         if not enabled(params.get('Pressure'+option)):continue
