@@ -1,5 +1,5 @@
 """Authored native-grid textures, independently known expected asset bytes."""
-import io
+import base64,io,json
 from pathlib import Path
 import tempfile
 import unittest
@@ -93,7 +93,7 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['periodPx'],3000);self.assertEqual(t['patternSize'],{'width':2048,'height':3})
             self.assertTrue(any(n['feature']=='textureResolution' and n['status']=='unsupported' for n in b['compatibility']))
 
-    def test_extended_modes_are_versioned_and_legacy_smudge_is_rejected(self):
+    def test_extended_modes_are_versioned_for_pixel_and_legacy_smudge(self):
         for code,mode in [(4,'darken'),(5,'overlay'),(8,'linearDodge'),(9,'linearBurn')]:
             for soft in ['false','true']:
                 with tempfile.TemporaryDirectory() as tmp:
@@ -102,7 +102,9 @@ class TextureImportTests(unittest.TestCase):
                     self.assertGreaterEqual(b['descriptor']['version'],75)
                     self.assertFalse(any(n['feature']=='textureApplication'and n['status']=='unsupported'for n in b['compatibility']))
             with tempfile.TemporaryDirectory() as tmp:
-                self.imported(tmp,{'Texture/Pattern/TexturingMode':str(code)},engine='colorsmudge',rejected=True)
+                root=Path(tmp);b,t,asset,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':str(code)},engine='colorsmudge');d=b['descriptor']
+                self.assertEqual(d['version'],191);self.assertEqual(t['application'],{'mode':mode,'soft':False});self.assertEqual(d['mixer']['source'],'previousCanvas');self.assertNotIn('algorithm',d['mixer'])
+                lib={'schemaVersion':1,'brushes':[b],'assets':[asset],'skipped':[]};env={'library':lib,'assets':{asset['id']:base64.b64encode(raw).decode()}};path=root/'brush.json';path.write_text(json.dumps(env));out=convert.Catalog(root/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,[b]);self.assertEqual(list(out.assets.values()),[asset])
 
     def test_erase_invert_is_baked_before_neutral_remap(self):
         with tempfile.TemporaryDirectory() as tmp:
