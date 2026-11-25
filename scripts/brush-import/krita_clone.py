@@ -19,9 +19,10 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     # DuplicateOp::paintAt constructs and applies Size, Opacity and Rotation;
     # copied Pixel Flow settings are never consumed by the native paintop.
-    from native_ignored_options import strip_unused_native_flow,strip_unused_native_scatter
+    from native_ignored_options import strip_unused_native_flow,strip_unused_native_scatter,strip_unused_clone_mask_options
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_scatter=strip_unused_native_scatter(transformed)
+    ignored_mask_options=strip_unused_clone_mask_options(transformed)
     # DuplicateOp constructs KisBrushBasedPaintOp with TextureFlags=None:
     # LIGHTNESS and GRADIENT are converted to SUBTRACT before preprocessing.
     from brush_numeric import qt_text_int
@@ -94,6 +95,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
+    if ignored_mask_options:ignored.append(compatibility('nativeIgnored.clonePixelMaskOptions','Native DuplicateOp does not consume Pixel Ratio, Softness, Sharpness or dynamic Spacing; original settings remain in source identity.','supported'))
     if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))
     if texture_enabled and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
     if ignored_flow:ignored.append(compatibility('nativeIgnored.cloneFlow','Native DuplicateOp does not construct or apply a Flow option; original setting remains in source identity.','supported'))

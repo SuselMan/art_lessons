@@ -157,3 +157,14 @@ class CloneTests(unittest.TestCase):
             r=preset(kpp(engine='duplicate',resources=base+'<param name="Texture/Pattern/AutoInvertOnErase">true</param>'),'clone.kpp',Catalog(Path(folder)/'b'),{'pattern.png':png.getvalue()});b=r['descriptor']
             self.assertEqual({k:v for k,v in a.items() if k!='id'},{k:v for k,v in b.items() if k!='id'});self.assertNotIn('eraseId',b['texture'])
             self.assertTrue(any(n['feature']=='nativeIgnored.cloneTextureAutoInvert' for n in r['compatibility']))
+
+    def test_native_clone_ignores_foreign_mask_dynamics(self):
+        cases=['','<param name="Duplicateop/CloneFromProjection">true</param>','<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/ResetSourcePoint">true</param>']
+        groups=[('Ratio','<param name="RatioValue">.25</param>'),('Softness','<param name="SoftnessValue">.25</param>'),('Sharpness','<param name="SharpnessValue">.5</param><param name="Sharpness/alignoutline">true</param>'),('Spacing','<param name="SpacingValue">.25</param><param name="Spacing/Isotropic">true</param>')]
+        for source in cases:
+            for option,extra in groups:
+                params='<param name="Pressure'+option+'">true</param><param name="'+option+'UseCurve">true</param><param name="'+option+'Sensor">not xml</param>'+extra
+                with self.subTest(source=source,option=option):
+                    a=self.convert(source);b=self.convert(source+params)
+                    self.assertEqual({k:v for k,v in a['descriptor'].items() if k!='id'},{k:v for k,v in b['descriptor'].items() if k!='id'})
+                    self.assertTrue(any(n['feature']=='nativeIgnored.clonePixelMaskOptions' and n['status']=='supported' for n in b['compatibility']))

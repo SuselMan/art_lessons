@@ -59,3 +59,10 @@ AutoInvertOnErase не меняет текстуру normal OVER: Krita вклю
 только при эффективном erase, который этот Clone scope не поддерживает.
 Нормализация выполняется в приватной копии; исходный KPP и identity сохранены.
 Python-проверки разных кодировок отложены.
+
+DuplicateOp создаёт `KisDabShape(scale, 1, rotation)`, передаёт в fetchDab
+softness=1 и вызывает `effectiveSpacing(scale)` без динамической Spacing option;
+Sharpness postprocessing он не подключает. Скопированные Pixel-настройки Ratio,
+Softness, Sharpness и динамической Spacing поэтому исключаются из приватного
+моста новых Clone-импортов. Базовая форма и spacing brush_definition сохраняются.
+Проверка KPP четырёх вариантов источника отложена вместе с Python-тестами.
