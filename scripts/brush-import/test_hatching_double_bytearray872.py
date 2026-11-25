@@ -1,0 +1,24 @@
+"""Hatching angle and origin use decoded QVariant QByteArray doubles."""
+import base64,tempfile,unittest
+from pathlib import Path
+from brush_contract import Catalog
+from krita_import import preset
+from test_krita import kpp
+
+class HatchingDoubleByteArray(unittest.TestCase):
+    def test_typed_angle_and_origin_match_plain_input(self):
+        for key,value in [('angle','45'),('origin_x','17.5'),('origin_y',' -9e-1 ')]:
+            with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
+                encoded=base64.b64encode(value.encode()).decode()
+                common='<param name="PaintOpAction">1</param><param name="Hatching/separation">6</param><param name="Hatching/thickness">1</param>'
+                typed=common+f'<param name="Hatching/{key}" type="bytearray">{encoded}</param>'
+                plain=common+f'<param name="Hatching/{key}">{value}</param>'
+                a=preset(kpp(engine='hatchingbrush',resources=typed),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
+                b=preset(kpp(engine='hatchingbrush',resources=plain),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
+                self.assertNotEqual(a['id'],b['id']);a.pop('id');b.pop('id');self.assertEqual(a,b)
+    def test_invalid_typed_numeric_encoding_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            encoded=base64.b64encode(b'not-a-number').decode()
+            data=kpp(engine='hatchingbrush',resources=f'<param name="Hatching/origin_x" type="bytearray">{encoded}</param>')
+            with self.assertRaisesRegex(ValueError,'typed Hatching numeric encoding'):
+                preset(data,'bad.kpp',Catalog(Path(tmp)),{})

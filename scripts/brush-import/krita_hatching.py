@@ -153,7 +153,13 @@ def hatching_preset(data,root,params,name,catalog,external):
     for key in ('scatter','rotation'):d['behavior'].pop(key,None)
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
-        value=numeric(params.get('Hatching/'+key),default)
+        node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
+        if key in ('angle','origin_x','origin_y') and node is not None and node.get('type')=='bytearray':
+            text=_qt_guard_text(node).strip(' \t\r\n\v\f')
+            if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
+            value=float(text)
+        else:value=numeric(params.get('Hatching/'+key),default)
         if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Hatching setting outside bounded range: '+key)
         return value
     style='none'
