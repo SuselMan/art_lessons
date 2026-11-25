@@ -1,14 +1,31 @@
 """Self-authored nativeKPP, notvendor/nativeGUIpixelproof."""
-import copy,tempfile,json,base64,unittest
+import copy,tempfile,json,base64,unittest,zipfile
 from pathlib import Path
 from test_krita import kpp
 from krita_import import convert_krita
 from brush_contract import Catalog
 from convert import portable_bundle,validate_portable_profile
 class Unsharp159(unittest.TestCase):
+ def test_public_kpp_factory_fallback_and_root_precedence(self):
+  nested='<param name="Filter/configuration"><![CDATA[<params><param name="halfSize">9</param><param name="amount">2</param><param name="threshold">3</param><param name="lightnessOnly">false</param></params>]]></param>'
+  explicit='<filterconfig><param name="halfSize">4</param><param name="amount">1.5</param><param name="threshold">2</param><param name="lightnessOnly">false</param></filterconfig>'
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp)
+   for mode in ('copy','multiply'):
+    for smudge in (False,True):
+     for label,config,expected in [('nested',nested,(1,.5,0,True)),('root',nested+explicit,(4,1.5,2,False))]:
+      for bundle in (False,True):
+       with self.subTest(mode=mode,smudge=smudge,label=label,bundle=bundle):
+        raw=kpp(engine='filter',mode=mode,resources='<param name="Filter/id">unsharp</param><param name="Filter/smudgeMode">'+str(smudge).lower()+'</param>'+config)
+        stem='%s-%s-%s-%s'%(mode,smudge,label,bundle);path=root/(stem+('.bundle'if bundle else'.kpp'))
+        if bundle:
+         with zipfile.ZipFile(path,'w')as z:z.writestr('paintoppresets/own.kpp',raw)
+        else:path.write_bytes(raw)
+        cat=Catalog(root/('out-'+stem));convert_krita(path,cat);self.assertEqual(cat.skipped,[])
+        f=cat.brushes[0]['descriptor']['filter'];self.assertEqual((f['radiusX'],f['amount'],f['threshold'],f['lightnessOnly']),expected)
  def record(self,root,light=True,smudge=True,amount=.5,threshold=0,radius=1):
-  config='<params><param name="halfSize">'+str(radius)+'</param><param name="amount">'+str(amount)+'</param><param name="threshold">'+str(threshold)+'</param><param name="lightnessOnly">'+str(light).lower()+'</param></params>'
-  file=root/'Own159.kpp';file.write_bytes(kpp(engine='filter',mode='copy',resources='<param name="Filter/id">unsharp</param><param name="Filter/smudgeMode">'+str(smudge).lower()+'</param><param name="Filter/configuration"><![CDATA['+config+']]></param>'));cat=Catalog(root/'native');convert_krita(file,cat);return cat
+  config='<filterconfig><param name="halfSize">'+str(radius)+'</param><param name="amount">'+str(amount)+'</param><param name="threshold">'+str(threshold)+'</param><param name="lightnessOnly">'+str(light).lower()+'</param></filterconfig>'
+  file=root/'Own159.kpp';file.write_bytes(kpp(engine='filter',mode='copy',resources='<param name="Filter/id">unsharp</param><param name="Filter/smudgeMode">'+str(smudge).lower()+'</param>'+config));cat=Catalog(root/'native');convert_krita(file,cat);return cat
  def test_nativebothbranches_fullportable_zero_and16radius(self):
   for light in[False,True]:
    for radius in[0,16]:

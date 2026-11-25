@@ -33,11 +33,10 @@ def _legacy_filter_preset(data,root,params,name,catalog,external):
     config={}
     authored_configs=root.findall('filterconfig')
     if len(authored_configs)>1:raise ValueError('Duplicate Filter configuration')
-    # Krita reconstructs registered Gaussian configuration from the root
-    # filterconfig on KPP load, replacing the copied Filter/configuration.
-    # An absent root is an empty factory configuration, and its processImpl
-    # reads the radius defaults (5, 5).
-    cfg=authored_configs[0] if authored_configs else None if kind=='gaussian' else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+    # Krita reconstructs registered Gaussian and Unsharp configuration from
+    # root filterconfig on KPP load, replacing copied Filter/configuration.
+    # An absent root is an empty factory config; processImpl reads defaults.
+    cfg=authored_configs[0] if authored_configs else None if kind in ('gaussian','unsharp') else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
     if cfg is not None:
         config={p.get('name'):p.text or ''for p in cfg.iter('param')}
         if len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
