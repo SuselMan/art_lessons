@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import {
   activeLayerId, createRoom, drawStroke, INK, joinRoom, maxDarknessOverContent,
-  operations, waitForOperations, waitForRoomReady,
+  waitForOperations, waitForRoomReady,
 } from '../support/room'
 import { slow } from '../support/pace'
 
@@ -10,9 +10,9 @@ import { slow } from '../support/pace'
  *
  *  Every hundredth operation, a client bakes the room's layers into an image
  *  and uploads it (#149 epic, SNAPSHOT_SEQ_INTERVAL). After that, joining does
- *  not replay the whole history: the server withholds the operations the
- *  stored pixels already account for, and the joiner restores those pixels
- *  directly. It is the difference between a two-hour lesson opening in three
+ *  not repaint the whole history: the joiner restores stored pixels directly.
+ *  Covered operations may still be loaded separately for undo history.
+ *  It is the difference between a two-hour lesson opening in three
  *  seconds and in thirty.
  *
  *  It is also the part of the system with the worst failure mode. #369 and
@@ -72,18 +72,47 @@ test.describe('rejoining a room that has a snapshot', () => {
     const student = await browser.newContext()
     const studentPage = await student.newPage()
     try {
+      // Observe actual restoration and replay calls, not the log: history
+      // backfill legitimately adds covered strokes without repainting them.
+      await studentPage.addInitScript(() => {
+        const w = globalThis as typeof globalThis & {
+          __snapshotTest: { restored: Array<{ layer: string; seq: number | undefined }>; replayed: number[] }
+        }
+        w.__snapshotTest = { restored: [], replayed: [] }
+        let current: typeof globalThis.__engine
+        Object.defineProperty(globalThis, '__engine', {
+          configurable: true,
+          get: () => current,
+          set: (engine: typeof current) => {
+            current = engine
+            if (!engine) return
+            const restore = engine.restoreLayerFromSnapshot.bind(engine)
+            engine.restoreLayerFromSnapshot = (...args) => {
+              w.__snapshotTest.restored.push({ layer: args[0], seq: args[2] })
+              return restore(...args)
+            }
+            const append = engine.appendOperation.bind(engine)
+            engine.appendOperation = (...args) => {
+              if (args[0].type === 'stroke' && args[0].seq !== undefined) w.__snapshotTest.replayed.push(args[0].seq)
+              return append(...args)
+            }
+          },
+        })
+      })
       await joinRoom(studentPage, roomId)
       const layer = await activeLayerId(studentPage)
 
       // The picture is there.
       expect(await maxDarknessOverContent(studentPage, layer)).toBeGreaterThan(INK)
 
-      // And it did not arrive as a hundred strokes. This is the assertion that
-      // distinguishes "the snapshot worked" from "the snapshot was ignored and
-      // the log carried everything anyway" — which looks identical on screen
-      // and is the whole point of the mechanism.
-      const replayed = (await operations(studentPage)).filter(op => op.type === 'stroke').length
-      expect(replayed).toBeLessThan(100)
+      // A successful-looking canvas must actually come from the stored layer,
+      // without repainting the snapshot-covered prefix on top of those pixels.
+      const evidence = await studentPage.evaluate(() => (globalThis as typeof globalThis & {
+        __snapshotTest: { restored: Array<{ layer: string; seq: number | undefined }>; replayed: number[] }
+      }).__snapshotTest)
+      const restored = evidence.restored.find(entry => entry.layer === layer)
+      expect(restored?.seq).toBeGreaterThanOrEqual(100)
+      expect(evidence.replayed.filter(seq => seq <= restored!.seq!)).toEqual([])
     } finally {
       await student.close()
     }
