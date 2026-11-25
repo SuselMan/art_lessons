@@ -4,7 +4,12 @@ from pathlib import Path
 from brush_contract import Catalog
 from krita_import import preset
 from krita_tilt215 import scope,validate_tilt215
-from test_krita import kpp
+from test_krita import kpp as base_kpp
+
+def kpp(*args, **kwargs):
+ # The tilt fixture supplies SizeSensor itself; avoid duplicating the default.
+ kwargs['default_size_sensor']='name="SizeSensor"' not in kwargs.get('resources','')
+ return base_kpp(*args, **kwargs)
 
 class KritaTilt215(unittest.TestCase):
  def test_versioned_clone_tilt_kpp(self):
@@ -92,7 +97,7 @@ class KritaTilt215(unittest.TestCase):
    self.assertEqual(d['version'],215);self.assertTrue(scope(d))
    self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'kritaTiltY')
  def test_hatching_axes_kpp(self):
-  options=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Angle','xtilt'),('Crosshatching','ytilt'),('Separation','xtilt'),('Thickness','ytilt')))
+  options='<param name="Hatching/separationintervals">2</param>'+''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Angle','xtilt'),('Crosshatching','ytilt'),('Separation','xtilt'),('Thickness','ytilt')))
   with tempfile.TemporaryDirectory() as tmp:
    d=preset(kpp(engine='hatchingbrush',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
    self.assertEqual(d['version'],215);self.assertTrue(scope(d))
