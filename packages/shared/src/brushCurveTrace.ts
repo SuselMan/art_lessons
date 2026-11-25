@@ -55,6 +55,6 @@ export function hasCurveErase225Scope(v:unknown):boolean {
 export function hasCurveWash227Scope(v:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  if(!obj(v)||v.version!==227||v.model!=='stamp'||v.paperInteraction!==0||!isBrushCurveTrace(v.curveTrace)||v.curveTrace.version!==2||!obj(v.tip)||v.tip.kind!=='round'||v.tip.profile!==undefined||!obj(v.behavior)||!obj(v.behavior.rendering))return false
- const b=v.behavior,r=b.rendering
+ const b=v.behavior,r=b.rendering as Record<string,unknown>
  return !['spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&b.erase!==true&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
