@@ -1,6 +1,6 @@
 ---
 layer: server
-summary: тестовые данные повторного импорта кистей
+summary: повторный импорт кистей
 ---
 
 These test-only fixtures are generated from one self-authored Color Smudge KPP
