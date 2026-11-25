@@ -218,3 +218,10 @@ class PixelDarken230Tests(RandomOptionTests):
         d=record['descriptor'];self.assertEqual(d['version'],230)
         c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('off',-.5))
         self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelPerspective872Tests(RandomOptionTests):
+    def test_public_flow_and_size_like_accept_perspective_curve(self):
+        for option in ('Flow','Ratio','Spacing','Softness','Sharpness'):
+            with self.subTest(option=option):
+                record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="perspective"><curve>0,0;1,0.4;</curve></params>'})
+                self.assertFalse(any(n['status']=='unsupported' and option in n['feature'] and 'perspective' in n['detail'] for n in record['compatibility']))

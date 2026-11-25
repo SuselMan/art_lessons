@@ -531,8 +531,10 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     controls=[]
     source_ids=[]
     supported={'pressure':'pressure','declination':'tiltElevation','xtilt':'tiltX','ytilt':'tiltY','ascension':'azimuth','speed':'speed','drawingangle':'direction','fuzzy':'random','fuzzystroke':'strokeRandom','fade':'dabProgress','distance':'distance'}
-    if COMPONENT190.get():supported.update(pressurein='pressureIn',perspective='perspective')
-    elif allow_recorded_pen:supported['perspective']='perspective'
+    # Grafetto has no perspective assistant; the native default input is 1.
+    # Preserve the authored curve even though the input itself is constant.
+    supported['perspective']='perspective'
+    if COMPONENT190.get():supported['pressurein']='pressureIn'
     if allow_time:supported['time']='time'
     if allow_recorded_pen:supported.update(rotation='barrelRotation',tangentialpressure='tangentialPressure')
     for node in sensors:
@@ -1585,7 +1587,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true')) and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
             and -1<=strength<=1 and 1<=len(rotation_sensors)<=16
-            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else('rotation','tangentialpressure')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
+            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
         controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled')))
         if len(controls)==len(rotation_sensors):
             additive=[{**c,**({'control':'tiltDirection'}if node.get('id')=='ascension'else{})} for node,c in zip(rotation_sensors,controls) if node.get('id') in ('fuzzy','fuzzystroke','ascension','rotation')]
@@ -1598,7 +1600,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if (not rotation_decoded and depth==0 and enabled(params.get('PressureRotation'))and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1 and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
             and 1<=len(rotation_sensors)<=16 and sum(node.get('id')=='drawingangle'for node in rotation_sensors)==1
-            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else())for node in rotation_sensors)):
+            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else('perspective',))for node in rotation_sensors)):
         local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input)
         if len(controls)==len(rotation_sensors)and not any(n['status']=='unsupported'for n in local):
             index=next(i for i,node in enumerate(rotation_sensors)if node.get('id')=='drawingangle');node=rotation_sensors[index]
