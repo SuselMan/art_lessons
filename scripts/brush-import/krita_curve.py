@@ -31,9 +31,15 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
         return v
-    history=number('strokeHistorySize',12,2,300)
-    if int(history)!=history:raise ValueError('Curve history must be an integer')
-    width=number('lineWidth',1,.1,1000)
+    def qt_curve_int(key,default,low,high):
+        from brush_numeric import qt_text_int
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        if node is None:return default
+        value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+        if not low<=value<=high:raise ValueError('Curve '+key+' outside bounded native integer range')
+        return value
+    history=qt_curve_int('strokeHistorySize',12,2,300)
+    width=qt_curve_int('lineWidth',1,1,1000)
     def qt_curve_bool(key):
         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
         value=_qt_guard_text(node)
