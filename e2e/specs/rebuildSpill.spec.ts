@@ -204,7 +204,10 @@ async function hashes(page: Page, layerId: string) {
   }, layerId)
 }
 
-test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
+// The compact variant uses a single bounded tile and does not cover tile boundaries.
+for (const compact of [false, true]) {
+test(`five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills${compact ? ' (compact single tile)' : ''}`, { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
+  test.skip(compact && process.env.E2E_WATERCOLOR_COMPACT !== '1', 'Set E2E_WATERCOLOR_COMPACT=1 for the compact fixture')
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
   // Keep the original scenario budget after extending the gate deadline.
   test.setTimeout(idleBaseline ? 3_615_000 : 3_525_000)
@@ -214,7 +217,20 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
   let baselinePages: Page[] = []
   let baselineSaved = false
   try {
-    const roomId = await createRoom(page, 'QA five watercolor cache histories')
+    let roomId: string
+    if (compact) {
+      await page.goto(process.env.E2E_ENTRY_URL || '/create')
+      await page.locator('form input[type="text"]').first().fill('QA compact watercolor cache histories')
+      // Custom is the sixth selectable size card; the following card is disabled.
+      await page.locator('[class*="sizeCards"] > div').nth(5).click()
+      const dimensions = page.locator('form input[type="number"]')
+      await dimensions.nth(0).fill('512')
+      await dimensions.nth(1).fill('512')
+      await page.locator('form button[type="submit"]').click()
+      await page.waitForURL(/\/room\/[^/]+$/)
+      roomId = new URL(page.url()).pathname.split('/').pop()!
+      expect(roomId).toBeTruthy()
+    } else roomId = await createRoom(page, 'QA five watercolor cache histories')
     await waitForRoomReady(page)
     const layerId = await activeLayerId(page)
     const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1400, height: 900 } })
@@ -251,11 +267,11 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
       const ack = await donor.socket.timeout(10_000).emitWithAck('operation', {
         id, type: 'stroke', strokeId: id, washId: donor.washId, userId: donor.userId, layerId, timestamp: Date.now(),
         tool: 'watercolor', preset: 'normal:55:60:PB29:round', color: [0.1 + i * 0.1, 0.2, 0.5],
-        dabs: Array.from({ length: 8 }, (_, n) => ({ x: 780 + i * 10 + n * 16, y: y + n * 4, pressure: 0.8, tiltX: 0, tiltY: 0, size: 40, aspectRatio: 1, angle: 0, opacity: 0.5, t: n * 20 })),
+        dabs: Array.from({ length: 8 }, (_, n) => ({ x: (compact ? 150 : 780) + i * 10 + n * 16, y: y + n * 4, pressure: 0.8, tiltX: 0, tiltY: 0, size: 40, aspectRatio: 1, angle: 0, opacity: 0.5, t: n * 20 })),
       }) as { ok: boolean }
       expect(ack.ok).toBe(true)
     }
-    await Promise.all(donors.map((_, i) => paint(i, 1100 + i * 30)))
+    await Promise.all(donors.map((_, i) => paint(i, (compact ? 150 : 1100) + i * 30)))
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
     await Promise.all([page, peer].map(settled))
     const firstWash = await page.evaluate(() => window.__engine!.getOperations().find(o => o.type === 'stroke' && o.tool === 'watercolor')!)
@@ -306,7 +322,7 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     // This is a correctness gate, not a responsiveness measurement. On the
     // software renderer a rebuild can hold the page thread for many minutes.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __qaRebuildGate: { held: boolean } }).__qaRebuildGate.held), { timeout: 900_000 }).toBe(true)
-    await paint(firstDonor, 1350)
+    await paint(firstDonor, compact ? 350 : 1350)
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
     await page.evaluate(() => { (window as unknown as { __qaRebuildGate: { released: boolean } }).__qaRebuildGate.released = true })
     await Promise.all([page, peer].map(settled))
@@ -347,3 +363,4 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     for (const context of contexts) await context.close()
   }
 })
+}
