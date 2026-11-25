@@ -96,3 +96,11 @@ it('keeps Deform constructor spacing independent of axis-driven Size',async()=>{
  const input=dab160(),profile=brush.behavior!.spacing!,at=(tiltY:number)=>{const d={...input,tiltY};return{stamp:behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0],step:brushSourceSpacingAxes(brush,d,beginBrushBehavior(d),profile,1,0,80).x}}
  const a=at(0),b=at(30);expect(b.stamp.size).toBeCloseTo(a.stamp.size/2);expect(b.step).toBe(a.step)
 })
+
+it('applies tilt to the stamp texture-strength factor',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,behavior:{version:2 as const,modulations:{grainDepth:[{control:'kritaTiltY' as const,minimum:0,jitter:0}]}}}
+ const strength=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].grainDepth}
+ expect(strength(0)).toBe(1);expect(strength(30)).toBe(.5);expect(strength(-60)).toBe(0)
+})

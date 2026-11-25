@@ -12,6 +12,8 @@
 осевые датчики находятся в модуляциях size/opacity/flow/ratio/scatter/softness/sharpness либо в динамике
 spacing/mirror, в scaling-группе Rotation или в одиночном датчике HSV и проходят
 узкую проверку. HSV с осевым датчиком вне этого scope отклоняется с диагностикой.
+Сила альфа-текстуры поддерживает оси для режимов Multiply и Subtract без
+отдельной erase-текстуры; Lightness, Gradient и остальные режимы ещё открыты.
 Для root Deform current-source без таймера и широкого шага предусмотрены Size,
 Opacity и scaling-группа Rotation; для старых сохранённых Deform-кистей и
 отложенных сочетаний прежний путь не меняется.

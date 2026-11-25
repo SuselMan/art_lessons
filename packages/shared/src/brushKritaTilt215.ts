@@ -11,13 +11,15 @@ export function hasKritaTilt215Controls(value:unknown):boolean{return controls(v
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
- if(!deform&&(d.model!=='stamp'||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
+ if(!deform&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
+ if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract'].includes(String(d.texture.application.mode))||d.texture.eraseId!==undefined||d.texture.material!==undefined))return false
  const b=d.behavior,t=d.tip
  if(obj(t.alphaThreshold)&&t.alphaThreshold.alignment!==undefined)return false
  if(Object.keys(b).some(k=>!(deform?['version','modulations','rendering','spacing','rotation','speedInput']:['version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment']).includes(k))||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
  const m=obj(b.modulations)?b.modulations:{},found=controls(d,names)
- if(Object.keys(m).some(k=>!(deform?['size','opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness']).includes(k)))return false
- const allowed=['size','opacity','flow','roundness','scatter','softness','sharpness'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
+ if(m.grainDepth!==undefined&&d.texture===undefined)return false
+ if(Object.keys(m).some(k=>!(deform?['size','opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
+ const allowed=['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
  if(!deform)for(const profile of [b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.colorAdjustment))for(const c of Object.values(b.colorAdjustment))if(obj(c)&&names.includes(String(c.control)))allowed.push(c)

@@ -22,3 +22,11 @@ it('admits current-source untimed Deform and rejects its old-source or unrelated
  d.deform!.sourcePolicy='canonical-begin-v1';expect(isBrushLibrary(l)).toBe(false);delete d.deform!.sourcePolicy
  d.behavior!.modulations!.scatter=[{control:'kritaTiltX',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits bounded alpha texture with axis strength, excludes erase and material modes',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any,id='asset:'+'b'.repeat(64)
+ ;(l.assets as any[]).push({id,size:2,file:'b'.repeat(64)+'.bin'});d.texture={id,periodPx:2,strength:.8,application:{mode:'multiply',soft:false}}
+ d.behavior.modulations.grainDepth=[{control:'kritaTiltX',minimum:0,jitter:0}]
+ expect(isBrushLibrary(l)).toBe(true);d.texture.application.mode='subtract';expect(isBrushLibrary(l)).toBe(true)
+ d.texture.application.mode='overlay';expect(isBrushLibrary(l)).toBe(false);d.texture.application.mode='multiply';d.texture.eraseId=id;expect(isBrushLibrary(l)).toBe(false)
+})

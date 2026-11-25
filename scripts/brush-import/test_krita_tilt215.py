@@ -7,6 +7,15 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_alpha_texture_strength_kpp(self):
+  import io
+  from PIL import Image
+  out=io.BytesIO();Image.new('L',(2,2),128).save(out,format='PNG')
+  options='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">grain.png</param><param name="PressureTexture/Strength/">true</param><param name="Texture/Strength/Sensor"><![CDATA[<params id="ytilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{'grain.png':out.getvalue()})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'kritaTiltY')
  def test_deform_current_source_kpp(self):
   options='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
   with tempfile.TemporaryDirectory() as tmp:
