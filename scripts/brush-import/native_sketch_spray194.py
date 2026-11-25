@@ -1,6 +1,6 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
 from native_timing195 import clock_enabled
-import base64,copy,io,math,xml.etree.ElementTree as ET
+import base64,copy,io,math,re,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
@@ -104,6 +104,23 @@ def lower194(data,root,params,name,catalog,external,resource):
   from brush_numeric import qt_text_int
   original=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
   values['ShapeDynamics/fixedAngle']=str(qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray'))
+ # A newly admitted randomRotation boolean must not pick our legacy .5
+ # default: native getDouble returns 0 for a missing/invalid weight.
+ random_rotation_changed=False
+ if random_size_qt and 'ShapeDynamics/randomRotation' in values:
+  key='ShapeDynamics/randomRotation';value=values[key]
+  if not isinstance(value,str):raise ValueError('Unsupported Spray random rotation boolean type')
+  original=next((p for p in root.findall('param') if p.get('name')==key),None)
+  random_rotation_changed=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
+  if random_rotation_changed:
+   values[key]='false' if value.lower() in ('','0','false') else 'true'
+   if values[key]=='true':
+    weight=values.get('ShapeDynamics/randomRotationWeight')
+    if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
+     raise ValueError('Noncanonical Spray random rotation requires explicit finite weight')
+    n=float(weight)
+    if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray random rotation weight outside0..1')
+    values['ShapeDynamics/randomRotationWeight']=str(n)
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -183,6 +200,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if random_size_qt and k=='ShapeDynamics/randomSize' and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if random_size_qt and (k=='ShapeDynamics/fixedRotation' or k=='ShapeDynamics/fixedAngle' and values.get('ShapeDynamics/fixedRotation')=='true') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if random_rotation_changed and k in ('ShapeDynamics/randomRotation','ShapeDynamics/randomRotationWeight') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
