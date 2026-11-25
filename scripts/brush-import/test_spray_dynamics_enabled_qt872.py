@@ -18,8 +18,23 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
       p.set('type','bytearray');p.text=base64.b64encode(value.encode()).decode();raw=png_preset(node)
      path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
      self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics']['randomSize'],expected)
+ def test_new_enabled_allows_fixed_rotation(self):
+  import math
+  for enabled in ('yes','no','YES',' false '):
+   for typed in (False,True):
+    with self.subTest(enabled=enabled,typed=typed),tempfile.TemporaryDirectory() as tmp:
+     raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':enabled,'ShapeDynamics/randomSize':'true','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'45'})
+     if typed:
+      node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+      for p in node.findall('param'):
+       if p.get('name') in ('ShapeDynamics/enabled','ShapeDynamics/fixedRotation','ShapeDynamics/fixedAngle'):
+        p.set('type','bytearray');p.text=base64.b64encode((p.text or '').encode()).decode()
+      raw=png_preset(node)
+     path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']['spray']['dynamics']
+     self.assertTrue(d['randomSize']);self.assertAlmostEqual(d['fixedAngle'],math.pi/4)
  def test_new_enabled_scope_rejects_active_other_controls(self):
-  for flag in ('fixedRotation','randomRotation','followCursor','followDrawingAngle'):
+  for flag in ('randomRotation','followCursor','followDrawingAngle'):
    with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
     raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'yes','ShapeDynamics/'+flag:'true'})
     path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
