@@ -7,6 +7,15 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_ratio_spacing_and_mirror_kpp(self):
+  options=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="xtilt"/>]]></param>' for option in ('Ratio','Spacing','Mirror'))
+  options+='<param name="HorizontalMirrorEnabled">true</param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['modulations']['roundness'][0]['control'],'kritaTiltX')
+   self.assertEqual(d['behavior']['spacing']['dynamics'][0]['control'],'kritaTiltX')
+   self.assertEqual(d['behavior']['mirror']['dynamics'][0]['control'],'kritaTiltX')
  def test_public_kpp_opacity_and_flow(self):
   extra=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Size','xtilt'),('Opacity','xtilt'),('Flow','ytilt')))
   with tempfile.TemporaryDirectory() as tmp:
@@ -16,8 +25,8 @@ class KritaTilt215(unittest.TestCase):
    self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
    self.assertEqual(d['behavior']['modulations']['flow'][0]['control'],'kritaTiltY')
    validate_tilt215(d,0)
-   for change in ('version','roundness','nested'):
+   for change in ('version','grainDepth','nested'):
     bad=copy.deepcopy(d)
     if change=='version':bad['version']=27
-    if change=='roundness':bad['behavior']['modulations']['roundness']=bad['behavior']['modulations'].pop('opacity')
+    if change=='grainDepth':bad['behavior']['modulations']['grainDepth']=bad['behavior']['modulations'].pop('opacity')
     with self.assertRaises(ValueError):validate_tilt215(bad,1 if change=='nested' else 0)

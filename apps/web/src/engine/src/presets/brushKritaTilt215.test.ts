@@ -28,3 +28,19 @@ it('propagates size axis tilt into both stamp diameter and sampling distance',as
  expect(tilted.stamp.size).toBeCloseTo(vertical.stamp.size/2)
  expect(tilted.axes.x).toBeCloseTo(vertical.axes.x/2)
 })
+
+it('applies axis response to ratio, spacing and mirroring',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab,brushSourceSpacingAxes}=await import('./brushBehavior')
+ const axis={control:'kritaTiltX' as const,minimum:0,jitter:0}
+ const base={...DIGITAL_BRUSHES[0],version:215,tip:{...DIGITAL_BRUSHES[0].tip,aspect:1,angle:0,rotation:'fixed' as const},scatter:undefined}
+ const stamp=(tiltX:number,behavior:any)=>{const d={...dab,tiltX};return behaviorStampsForDab({...base,behavior},d,beginBrushBehavior(d),[1,1,1])[0]}
+ const ratio={version:2 as const,modulations:{roundness:[axis]}}
+ expect(stamp(30,ratio).size).toBeCloseTo(stamp(0,ratio).size/2)
+ expect(stamp(30,ratio).aspect).toBeCloseTo(stamp(0,ratio).aspect*2)
+ const mirror={version:2 as const,mirror:{horizontal:true,vertical:false,value:1,dynamics:[axis]}}
+ expect(stamp(0,mirror).flipX).toBe(-1);expect(stamp(45,mirror).flipX).toBe(1)
+ const brush={...base,behavior:{version:2 as const}},spacing={mode:'diameter' as const,coefficient:.2,isotropic:true,dynamics:[axis]}
+ const step=(tiltX:number)=>{const d={...dab,tiltX};return brushSourceSpacingAxes(brush,d,beginBrushBehavior(d),spacing,1,0).x}
+ expect(step(30)).toBeCloseTo(step(0)/2)
+})

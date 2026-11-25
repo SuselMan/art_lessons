@@ -10,8 +10,10 @@ export function hasKritaTilt215Controls(value:unknown):boolean{return controls(v
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||d.model!=='stamp'||['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)||!obj(d.behavior)||!obj(d.tip))return false
  const b=d.behavior,t=d.tip
- if(Object.keys(b).some(k=>!['version','modulations','rendering','spacing'].includes(k))||['animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(b.modulations)||Object.keys(b.modulations).some(k=>!['size','opacity','flow'].includes(k)))return false
- const m=b.modulations,found=controls(d,names)
- const allowed=['size','opacity','flow'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
+ if(Object.keys(b).some(k=>!['version','modulations','rendering','spacing','mirror'].includes(k))||['animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
+ const m=obj(b.modulations)?b.modulations:{},found=controls(d,names)
+ if(Object.keys(m).some(k=>!['size','opacity','flow','roundness'].includes(k)))return false
+ const allowed=['size','opacity','flow','roundness'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
+ for(const profile of [b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY']).length===0
 }
