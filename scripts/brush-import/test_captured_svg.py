@@ -148,7 +148,7 @@ class CapturedSvgTests(unittest.TestCase):
  def test_spray_captured_svg_reuses_existing_rgba_cas(self):
   import xml.etree.ElementTree as ET
   from krita_spray_image import capture_spray_image
-  root=ET.Element('Preset');definition,size=capture_spray_image(root,'particle.svg',lambda name:SVG);self.assertEqual(size,(4,2));self.assertEqual(ET.fromstring(definition).get('brushApplication'),'1');self.assertEqual(len(root.find('resources')),1)
+  definition,size,(filename,payload)=capture_spray_image('particle.svg',lambda name:SVG);self.assertEqual(size,(4,2));self.assertEqual(ET.fromstring(definition).get('brushApplication'),'1');self.assertTrue(filename.endswith('.png'));self.assertTrue(payload.startswith(b'\x89PNG'))
  def test_svg_brush_integration_is_mask_not_color(self):
   import base64
   from PIL import Image,PngImagePlugin

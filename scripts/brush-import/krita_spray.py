@@ -52,7 +52,7 @@ def validate_spray_source146(d,depth=0):
 
 
 def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
-    from krita_import import preset, enabled, numeric, xml, native_transfer
+    from krita_import import preset, enabled, numeric, xml, native_transfer, _BundleResources, _pattern_bundle_resources
     from sketch_spray194 import COMPONENT194
     whole194=COMPONENT194.get()
     # KisSprayOpOptionData reads these flags via QVariant::toBool. Limit
@@ -89,7 +89,15 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         if shape_id in (2,3):width=height=1
         if image_shape:
             from krita_spray_image import capture_spray_image
-            base_params['brush_definition'],image_size=capture_spray_image(transformed,params.get('SprayShape/imageUrl',''),resolve_resource)
+            base_params['brush_definition'],image_size,(captured_name,captured_png)=capture_spray_image(params.get('SprayShape/imageUrl',''),resolve_resource)
+            # Trusted bytes are created locally after the original reference
+            # has been resolved. Pass them as an external overlay, never as an
+            # embedded XML resource subject to the root KPP version policy.
+            from pathlib import PurePosixPath
+            if any(PurePosixPath(key).name==captured_name for key in external):
+                raise ValueError('Conflicting captured Spray image resource')
+            external=_BundleResources(external,_pattern_bundle_resources(external))
+            external[captured_name]=captured_png
         else:
             definition=ET.Element('Brush',{'type':'auto_brush','spacing':'0.1','useAutoSpacing':'0','angle':'0'})
             ET.SubElement(definition,'MaskGenerator',{'diameter':str(max(width,height)),'type':'rect' if shape_id in (1,3) else 'circle','ratio':str(min(width,height)/max(width,height)),'id':'default','hfade':'1','vfade':'1','spikes':'2','antialiasEdges':'1'})

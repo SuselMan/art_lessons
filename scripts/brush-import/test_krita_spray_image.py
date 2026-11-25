@@ -19,7 +19,7 @@ def encoded(image):
     out=io.BytesIO();image.save(out,format='PNG');return out.getvalue()
 
 
-def kpp(reference='particle.png', *, embedded=None, md5=None, extra=None, shape=4):
+def kpp(reference='particle.png', *, embedded=None, md5=None, extra=None, shape=4, version='5.0'):
     root=ET.Element('Preset',{'paintopid':'spraybrush','name':'Own image shape fixture'})
     params={'PaintOpAction':'1','Spray/diameter':'100','Spray/scale':'1','Spray/particleCount':'1','SprayShape/enabled':'true','SprayShape/shape':str(shape),'SprayShape/width':'9','SprayShape/height':'3','SprayShape/imageUrl':reference}
     params.update(extra or {})
@@ -27,7 +27,7 @@ def kpp(reference='particle.png', *, embedded=None, md5=None, extra=None, shape=
     if embedded is not None:
         resources=ET.SubElement(root,'resources')
         ET.SubElement(resources,'resource',{'filename':'particle.png','md5sum':md5 or hashlib.md5(embedded).hexdigest()}).text=base64.b64encode(embedded).decode()
-    info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
+    info=PngImagePlugin.PngInfo();info.add_text('version',version);info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
 
 
 def read_original(catalog,descriptor):
@@ -39,6 +39,15 @@ def read_original(catalog,descriptor):
 
 
 class SprayImageImportTest(unittest.TestCase):
+    def test_legacy_external_image_does_not_enable_embedded_resources(self):
+        payload=encoded(Image.new('RGBA',(3,2),(20,80,160,100)))
+        with tempfile.TemporaryDirectory() as tmp:
+            c=Catalog(Path(tmp)/'legacy')
+            result=preset(kpp(version='2.2',embedded=b'ignored',md5='invalid'),'legacy.kpp',c,{'particle.png':payload})
+            self.assertEqual(read_original(c,result['descriptor'])[0],(3,2))
+            with self.assertRaisesRegex(ValueError,'checksum'):
+                preset(kpp(version='5.0',embedded=b'ignored',md5='invalid'),'modern.kpp',Catalog(Path(tmp)/'modern'),{'particle.png':payload})
+
     def test_embedded_rgba_retains_asymmetric_pixels_alpha_and_tight_crop(self):
         image=Image.new('RGBA',(4,2));pixels=[(255,0,0,255),(0,255,0,128),(0,0,255,0),(10,20,30,64),(1,2,3,255),(40,50,60,192),(70,80,90,32),(100,110,120,1)];image.putdata(pixels)
         with tempfile.TemporaryDirectory()as tmp:
