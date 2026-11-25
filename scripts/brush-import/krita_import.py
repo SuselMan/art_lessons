@@ -699,6 +699,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         option=pen_key[:-6] if pen_key.endswith('Sensor') else ''
         checked='true' if _canonical_not_checkable(params,option) else params.get('Pressure'+option,params.get(option+'UseCurve','false') if option in ('Opacity','Flow') else 'false')
         if not option or not enabled(checked)or not enabled(params.get(option+'UseCurve','true')):continue
+        if engine=='roundmarker' and pen_key=='SpacingSensor':
+            sensor_node=next((p for p in root.findall('param') if p.get('name')==pen_key),None)
+            if sensor_node is not None and sensor_node.get('type')=='bytearray':
+                try:pen_value=base64.b64decode(''.join(pen_value.split()),validate=True).decode('utf-8')
+                except (ValueError,UnicodeError):raise ValueError('Unsupported typed Round-marker SpacingSensor') from None
         if pen_value=='':
             # Krita's sensor pack resolves an empty definition to pressure.
             pen_value='<params id="pressure"/>'

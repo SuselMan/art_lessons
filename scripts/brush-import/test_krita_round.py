@@ -135,6 +135,13 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='roundMarkerSpacing' for n in row['compatibility']))
                 fixed=self.read({**options,'SpacingUseCurve':'false'})['descriptor']['behavior']['spacing']
                 self.assertNotIn('dynamics',fixed);self.assertAlmostEqual(fixed['coefficient'],profile['coefficient'])
+        for checked in ('true','no'):
+            with self.subTest(typed_sensor=checked),tempfile.TemporaryDirectory() as tmp:
+                source=Image.open(io.BytesIO(authored({'PressureSpacing':checked,'SpacingSensor':'<params id="pressure"/>'})))
+                root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='SpacingSensor');node.set('type','bytearray');node.text=base64.b64encode((node.text or '').encode()).decode()
+                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+                path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['dynamics'][0]['control'],'pressure')
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
