@@ -11,7 +11,7 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
  if(d.deform===undefined)return true
  const b=d.behavior,m=d.mixer,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(isBrushDeform(d.deform)&&d.deform.rotationBase!==undefined){
-  if(!record(b)||!record(d.tip)||typeof d.tip.angle!=='number')return false
+  if(!record(b)||!record(d.tip)||typeof d.tip.angle!=='number'||!Number.isFinite(d.tip.angle))return false
   const r=b.rotation
   if(r===undefined){
    if(d.deform.rotationConstant!==true)return false
