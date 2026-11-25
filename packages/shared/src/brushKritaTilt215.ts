@@ -10,10 +10,10 @@ export function hasKritaTilt215Controls(value:unknown):boolean{return controls(v
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||d.model!=='stamp'||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)||!obj(d.behavior)||!obj(d.tip))return false
  const b=d.behavior,t=d.tip
- if(Object.keys(b).some(k=>!['version','modulations','rendering','spacing','mirror','scatter'].includes(k))||['animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
+ if(Object.keys(b).some(k=>!['version','modulations','rendering','spacing','mirror','scatter','speedInput','softness'].includes(k))||['animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape'].some(k=>t[k]!==undefined)||b.modulations!==undefined&&!obj(b.modulations))return false
  const m=obj(b.modulations)?b.modulations:{},found=controls(d,names)
- if(Object.keys(m).some(k=>!['size','opacity','flow','roundness','scatter'].includes(k)))return false
- const allowed=['size','opacity','flow','roundness','scatter'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
+ if(Object.keys(m).some(k=>!['size','opacity','flow','roundness','scatter','softness'].includes(k)))return false
+ const allowed=['size','opacity','flow','roundness','scatter','softness'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
  for(const profile of [b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY']).length===0
 }

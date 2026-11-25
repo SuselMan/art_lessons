@@ -7,6 +7,13 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_softness_kpp_and_default_speed_input(self):
+  options='<param name="PressureSoftness">true</param><param name="SoftnessSensor"><![CDATA[<params id="ytilt"/>]]></param><param name="SoftnessValue">.8</param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['speedInput']['maximum'],30)
+   self.assertEqual(d['behavior']['modulations']['softness'][0]['control'],'kritaTiltY')
  def test_scatter_kpp(self):
   options='<param name="PressureScatter">true</param><param name="ScatterSensor"><![CDATA[<params id="ytilt"/>]]></param><param name="ScatterValue">.7</param>'
   with tempfile.TemporaryDirectory() as tmp:

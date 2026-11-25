@@ -12,10 +12,10 @@ def controls(value, names):
 def scope(d):
     if not isinstance(d,dict) or d.get('version')!=215 or d.get('model')!='stamp' or any(k in d for k in FORBIDDEN):return False
     b=d.get('behavior');tip=d.get('tip')
-    if not isinstance(b,dict) or not isinstance(tip,dict) or set(b)-{'version','modulations','rendering','spacing','mirror','scatter'} or any(k in tip for k in ('animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape')):return False
+    if not isinstance(b,dict) or not isinstance(tip,dict) or set(b)-{'version','modulations','rendering','spacing','mirror','scatter','speedInput','softness'} or any(k in tip for k in ('animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape')):return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-{'size','opacity','flow','roundness','scatter'}:return False
-    allowed=[c for key in ('size','opacity','flow','roundness','scatter') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter')) else []
+    if not isinstance(m,dict) or set(m)-{'size','opacity','flow','roundness','scatter','softness'}:return False
+    allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness')) else []
     for key in ('spacing','mirror'):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)
@@ -25,10 +25,11 @@ def scope(d):
 def upgrade_tilt215(d):
     old=controls(d,OLD)
     if not old:return False
+    old_version=d['version']
     for c in old:c['control']='kritaTiltX' if c['control']=='tiltX' else 'kritaTiltY'
     d['version']=215
     if scope(d):return True
-    d['version']=27
+    d['version']=old_version
     for c in old:c['control']='tiltX' if c['control']=='kritaTiltX' else 'tiltY'
     return False
 

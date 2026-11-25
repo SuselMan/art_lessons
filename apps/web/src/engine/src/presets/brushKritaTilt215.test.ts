@@ -55,3 +55,11 @@ it('uses axis tilt to scale deterministic scatter displacement',async()=>{
  expect(b.x-30).toBeCloseTo((a.x-30)/2);expect(b.y-40).toBeCloseTo((a.y-40)/2)
  expect(c.x).toBe(30);expect(c.y).toBe(40)
 })
+
+it('applies axis tilt to standard generator softness before mask rendering',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,tip:{kind:'procedural' as const,hardness:1,aspect:1,angle:0,rotation:'fixed' as const,profile:{kind:'standard' as const,shape:'ellipse' as const,horizontalFade:1,verticalFade:1,antialias:false}},behavior:{version:2 as const,softness:.8,modulations:{softness:[{control:'kritaTiltY' as const,minimum:0,jitter:0}]}}}
+ const softness=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].softnessScale}
+ expect(softness(0)).toBeCloseTo(.8);expect(softness(-30)).toBeCloseTo(.4);expect(softness(60)).toBe(0)
+})
