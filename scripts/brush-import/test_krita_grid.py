@@ -117,6 +117,16 @@ class GridTests(unittest.TestCase):
                 d=self.convert('<param name="ColorOption/useRandomHSV">'+flag+'</param>')['descriptor']
                 self.assertNotIn('hsv',d['grid'])
 
+    def test_canonical_hsv_uses_qt_integer_values(self):
+        import base64
+        for flag in ('true','1'):
+            for value,expected in (('1.5',0),('1e1',0),('garbage',0),(' 90 ',.5),('-180',-1)):
+                for typed in (False,True):
+                    with self.subTest(flag=flag,value=value,typed=typed):
+                        text=base64.b64encode(value.encode()).decode() if typed else value
+                        extra='<param name="ColorOption/useRandomHSV">'+flag+'</param><param name="ColorOption/hue"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+                        self.assertEqual(self.convert(extra)['descriptor']['grid']['hsv']['hue'],expected)
+
     def test_public_grid_hsv_qt_bytearray(self):
         import base64
         from krita_import import convert_krita
