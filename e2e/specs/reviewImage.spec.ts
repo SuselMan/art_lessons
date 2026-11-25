@@ -36,10 +36,12 @@ for (const [exitEarly, infinite] of [[false, false], [true, false], [false, true
 
     const receiver = await browser.newContext({ viewport: { width: 1400, height: 900 } })
     let releasePaper!: () => void
+    let paperBlocked = false
     const paperGate = new Promise<void>(resolve => { releasePaper = resolve })
     try {
       const review = await receiver.newPage()
       await review.route(url => url.pathname.startsWith('/paper/'), async route => {
+        paperBlocked = true
         await paperGate
         await route.continue()
       })
@@ -88,15 +90,16 @@ for (const [exitEarly, infinite] of [[false, false], [true, false], [false, true
       await review.screenshot({ path: testInfo.outputPath('early-review.png') })
 
       if (exitEarly) {
+        expect(paperBlocked, 'paper loading must be held for the early-exit check').toBe(true)
         await review.getByRole('button', { name: 'Annotations', exact: true }).click()
         await expect(image).toHaveCount(0)
-        await expect(review.locator('div[class*="spinner"]')).toBeVisible()
+        await expect(review.locator('picture[class*="spinner"]')).toBeVisible()
         expect(await review.evaluate(() => getComputedStyle(document.querySelector('canvas')!).pointerEvents)).toBe('none')
       }
       releasePaper()
       await waitForRoomReady(review)
       await expect(image).toHaveCount(0)
-      await expect(review.locator('div[class*="spinner"]')).toHaveCount(0)
+      await expect(review.locator('picture[class*="spinner"]')).toHaveCount(0)
       expect(await review.evaluate(() => window.__roomStore!.getState().viewport)).toEqual(viewport)
       expect(await review.evaluate(() => Object.values(window.__roomStore!.getState().annotations.items).filter(a => a.kind === 'text').map(a => a.text))).toEqual(['Check this edge'])
       expect((await operations(review)).filter(op => op.type === 'annotation_add')).toHaveLength(1)
