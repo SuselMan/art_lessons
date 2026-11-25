@@ -228,3 +228,13 @@ it('applies compound Scatter strength independently in both mask roles',()=>{
  for(const d of [root,child]){d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0};d.behavior!.scatter={countJitter:0,bothAxes:true,placement:'xyUniform'};d.behavior!.modulations={scatter:[{control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:5,scaling:[leaf,leaf],additive:[]}}]}}
  for(const [brush,ctx] of [[root,primary],[child,execution]] as const){const input=point(),state=beginBrushBehavior(input,ctx),stamp=behaviorStampsForDab(brush,input,state,[1,1,1])[0];expect(Math.abs(stamp.x-input.x)).toBeLessThanOrEqual(8);expect(Math.abs(stamp.y-input.y)).toBeLessThanOrEqual(8);expect(Math.abs(stamp.x-input.x)+Math.abs(stamp.y-input.y)).toBeGreaterThan(0)}
 })
+it('new axis-aware sequential policy matches native draw count without changing old replay',()=>{
+ for(const placement of ['xyUniform','pathUniform','normalUniform','disabled'] as const){
+  const {root,primary}=pair(),input=point(),behavior=root.behavior!
+  behavior.sequentialRandom={version:1,kind:'qt5Taus88',policy:'scatterAxes'}
+  if(placement!=='disabled'){root.scatter={count:1,radius:0,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0};behavior.scatter={countJitter:0,bothAxes:placement==='xyUniform',placement}}
+  const state=beginBrushBehavior(input,primary);behaviorStampsForDab(root,input,state,[1,1,1]);expect(state.sequentialRandom!.draws,placement).toBe(placement==='disabled'?0:placement==='xyUniform'?2:1)
+ }
+ const {root,primary}=pair(),input=point();root.behavior!.sequentialRandom={version:1,kind:'qt5Taus88',policy:'scatterXY'}
+ const state=beginBrushBehavior(input,primary);behaviorStampsForDab(root,input,state,[1,1,1]);expect(state.sequentialRandom!.draws).toBe(2)
+})

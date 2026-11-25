@@ -160,7 +160,7 @@ def validate_behavior190(b,dynamics_validator,*,native195=False):
     for key in('falloff','softness'):
         if key in b and not finite(b[key]):fail()
     if 'erase'in b and not boolean(b['erase']):fail()
-    if 'sequentialRandom'in b:obj(b['sequentialRandom'],{'version':lambda x:type(x)is int and x==1,'kind':enum('qt5Taus88'),'policy':enum('scatterXY')})
+    if 'sequentialRandom'in b:obj(b['sequentialRandom'],{'version':lambda x:type(x)is int and x==1,'kind':enum('qt5Taus88'),'policy':enum('scatterXY','scatterAxes')})
     if 'clockRead'in b:obj(b['clockRead'],{'version':lambda x:type(x)is int and x==1,'source':enum('primary')})
     if 'strokeInput'in b:obj(b['strokeInput'],{'version':lambda x:type(x)is int and x==1,'initialDirection':enum('cursorHistory')},{'fanCorners':lambda v:obj(v,{'stepDegrees':lambda x:integer(x,5,90)})})
     if 'speedInput'in b:obj(b['speedInput'],{'version':lambda x:type(x)is int and x==1,'space':enum('view'),'maximum':lambda x:finite(x,.001,1000),'estimator':enum('grafettoEMA30ms')})

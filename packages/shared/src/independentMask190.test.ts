@@ -74,3 +74,9 @@ it('admits compound Scatter separately for both 190 components',()=>{
  expect(isBrushLibrary(library192(root))).toBe(true)
  child.scatter!.radius=3;expect(isBrushLibrary(library192(root))).toBe(false)
 })
+it('restricts axis-aware random policy to a complete native mask role',()=>{
+ const root=childSize187(),child=root.behavior!.dual!.brush;root.version=child.version=190;root.tip={kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'};child.tip={...root.tip}
+ child.behavior!.sequentialRandom={version:1,kind:'qt5Taus88',policy:'scatterAxes'}
+ expect(isBrushLibrary(library192(root))).toBe(true)
+ const ordinary=scatter148();ordinary.behavior!.sequentialRandom={version:1,kind:'qt5Taus88',policy:'scatterAxes'};expect(isBrushLibrary(library192(ordinary))).toBe(false)
+})

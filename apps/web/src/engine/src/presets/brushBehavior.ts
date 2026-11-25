@@ -21,6 +21,7 @@ import {bristleGeometryStamps,bristleStamps,type BristleState} from './brushBris
 import {sketchStamps,type SketchState} from './brushSketch'
 import { sprayStamps,sprayRequestGeometry } from './brushSpray'
 import{brushTipColorPlanes}from'@grafetto/shared'
+import { sourceScatter } from './sourceScatter'
 import { brushRequestGeometry, placeBrushRequest } from './brushRequestGeometry'
 import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs, type BrushExecutionContext } from './brushExecutionContext'
 import { KritaPerStrokeRandomSource, KritaRandomSource, type KritaRandomSnapshot } from './nativeRandom'
@@ -606,9 +607,14 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     }
     if(!options.geometryOnly) {
       const snapshot=state.sequentialRandom ?? new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed).snapshot()
-      const placed=placeBrushRequest(geometry,dab.x,dab.y,scatter?.radius ?? 0,snapshot)
-      state.sequentialRandom=placed.snapshot
-      nativePosition=placed
+      if(behavior?.sequentialRandom?.policy==='scatterAxes') {
+        const source=KritaRandomSource.restore(snapshot),placement=behavior.scatter?.placement
+        const [x,y]=sourceScatter({x:dab.x,y:dab.y,angle:direction,width:geometry.maskWidth,height:geometry.maskHeight,checked:!!scatter,axisX:placement==='xyUniform'||placement==='pathUniform',axisY:placement==='xyUniform'||placement==='normalUniform'},source,()=>scatter?.radius??0)
+        state.sequentialRandom=source.snapshot();nativePosition={x,y}
+      } else {
+        const placed=placeBrushRequest(geometry,dab.x,dab.y,scatter?.radius ?? 0,snapshot)
+        state.sequentialRandom=placed.snapshot;nativePosition=placed
+      }
     }
   }
   const opacityScale = dynamic('opacity', 15) * (t ? 1 - t.opacity * (1 - taper) : 1)

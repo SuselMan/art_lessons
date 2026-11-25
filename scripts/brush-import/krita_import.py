@@ -2096,8 +2096,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         behavior.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
     if native_keyed(d): d['version']=32
     # Research readiness only: no CLI/stock default enables this capability.
-    if sequential_xy and depth==0 and sequential_xy_compatible(d):
-        behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterXY'}
+    if sequential_xy and depth==0 and sequential_xy_compatible(d,allow_axes=COMPONENT190.get()):
+        behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes' if COMPONENT190.get() else 'scatterXY'}
         d['version']=33
     if behavior.get('strokeInput'): d['version']=34
     def source_clock(value):

@@ -17,7 +17,7 @@ def exact_number(value, expected):
     return type(value) in (int,float) and value==expected
 
 
-def compatible(brush):
+def compatible(brush, *, allow_axes=False):
     if not isinstance(brush,dict): return False
     v,s,tip=brush.get('behavior'),brush.get('scatter'),brush.get('tip')
     if not isinstance(v,dict) or not isinstance(s,dict) or not isinstance(tip,dict): return False
@@ -30,7 +30,7 @@ def compatible(brush):
             or any(truthy(tip.get(k)) for k in ('mask','animation','material','alphaThreshold'))): return False
     if any(not exact_number(s.get(k),value) for k,value in [('count',1),('scale',1),('sizeJitter',0),('angleJitter',0),('flowJitter',0)]): return False
     scatter=v.get('scatter',{})
-    if (not isinstance(scatter,dict) or scatter.get('placement')!='xyUniform' or not truthy(scatter.get('bothAxes'))
+    if (not isinstance(scatter,dict) or (scatter.get('placement') not in ('xyUniform','pathUniform','normalUniform') or bool(scatter.get('bothAxes'))!=(scatter.get('placement')=='xyUniform') if allow_axes else scatter.get('placement')!='xyUniform' or not truthy(scatter.get('bothAxes')))
             or not exact_number(scatter.get('countJitter'),0) or not exact_number(scatter.get('roundnessJitter') if scatter.get('roundnessJitter') is not None else 0,0)): return False
     rotation=v.get('rotation')
     if truthy(rotation):
