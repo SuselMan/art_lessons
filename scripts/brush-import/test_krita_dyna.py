@@ -1,4 +1,4 @@
-import copy,json,tempfile,unittest
+import base64,copy,json,tempfile,unittest
 from pathlib import Path
 from PIL import Image,PngImagePlugin
 from brush_contract import Catalog
@@ -6,6 +6,19 @@ from krita_import import convert_krita
 from convert import portable_bundle
 
 class DynaImport(unittest.TestCase):
+ def test_diameter_uses_qt_integer_then_quint16(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for index,(text,typed,expected) in enumerate((('3',False,3),('3.0',False,None),('65539',False,3),('3',True,3),('3.0',True,None))):
+    with self.subTest(text=text,typed=typed):
+     value=base64.b64encode(text.encode()).decode() if typed else text
+     attr=' type="bytearray"' if typed else ''
+     info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter"'+attr+'>'+value+'</param></Preset>')
+     path=root/(str(index)+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
+     catalog=Catalog(root/('out-'+str(index)));convert_krita(path,catalog)
+     if expected is None:self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+     else:self.assertFalse(catalog.skipped);self.assertEqual(catalog.brushes[0]['descriptor']['dyna']['diameter'],expected)
+
  def test_unsupported_qt_boolean_flags_are_not_silently_discarded(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)

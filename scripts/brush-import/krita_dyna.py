@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
 from native_timing195 import clock_enabled, _native_bool
+from brush_numeric import qt_text_int
 
 def dyna_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,preset_preview
@@ -18,7 +19,11 @@ def dyna_preset(data,root,params,name,catalog,external):
     if number('Dyna/action',0)!=0 or _native_bool(params,'Dyna/enableLine'):raise ValueError('DynaDraw supports the circle action only')
     # Legacy Krita reads an absent diameter as zero; zero is outside the
     # supported polygon profile and must not silently become a visible circle.
-    mass=number('Dyna/mass',0);drag=number('Dyna/drag',0);diameter=number('Dyna/diameter',0)
+    mass=number('Dyna/mass',0);drag=number('Dyna/drag',0)
+    diameter_node=next((n for n in reversed(root.findall('param')) if n.get('name')=='Dyna/diameter'),None)
+    if diameter_node is not None and diameter_node.get('type') not in (None,'bytearray'):
+        raise ValueError('Unsupported DynaDraw diameter encoding')
+    diameter=qt_text_int(params.get('Dyna/diameter','0'),bytearray=diameter_node is not None and diameter_node.get('type')=='bytearray') & 0xffff
     if not all(math.isfinite(v) for v in (mass,drag,diameter)) or not 0<=mass<=1 or not 0<=drag<=1 or int(diameter)!=diameter or not 3<=diameter<=32:raise ValueError('DynaDraw values outside bounded range')
     # Krita 3 (plugins/paintops/dynadraw/dyna_brush.cpp, drawSegment) draws the
     # circle at the previous filtered position and, with the native second
