@@ -36,6 +36,13 @@ class HatchingDoubleByteArray(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             data=kpp(engine='hatchingbrush',resources='<param name="Hatching/separation" type="bytearray">MA==</param>')
             with self.assertRaisesRegex(ValueError,'separation'):preset(data,'bad.kpp',Catalog(Path(tmp)),{})
+    def test_empty_typed_numeric_converts_to_zero(self):
+        for key in ('angle','origin_x','origin_y','thickness'):
+            with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
+                extra=f'<param name="Hatching/{key}" type="bytearray"></param>'
+                h=preset(kpp(engine='hatchingbrush',resources=extra),'empty.kpp',Catalog(Path(tmp)),{})['descriptor']['hatching']
+                actual=h['origin'][0 if key=='origin_x' else 1] if key.startswith('origin_') else h[key]
+                self.assertEqual(actual,0)
     def test_typed_intervals_follow_plain_integer_and_fallback(self):
         for value in ('2','5','0','8',' +3 '):
             with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:

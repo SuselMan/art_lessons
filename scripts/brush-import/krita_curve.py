@@ -31,9 +31,9 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
         if node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
-            if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Curve numeric encoding: '+key)
-            v=float(text)
+            v=float(text) if text else 0
         else:v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
         return v

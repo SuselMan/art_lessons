@@ -7,7 +7,7 @@ from test_krita import kpp
 
 class CurveOpacityByteArray(unittest.TestCase):
     def test_decoded_opacity_matches_plain_input(self):
-        for value in ('0','0.7','  +.5  ','1e-1'):
+        for value in ('','0','0.7','  +.5  ','1e-1'):
             with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
                 nodes='<param name="Curve/lineWidth">4</param><param name="Curve/strokeHistorySize">3</param>'
                 encoded=base64.b64encode(value.encode()).decode()
