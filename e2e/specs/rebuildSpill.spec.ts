@@ -5,14 +5,41 @@ import { randomUUID } from 'node:crypto'
 import { activeLayerId, createRoom, drawStroke, joinRoom, waitForOperations, waitForRoomReady } from '../support/room'
 
 async function instrumentSettle(page: Page) {
-  await page.evaluate(() => {
-    const e = window.__engine as unknown as { _settleQueue: { advance(): void; current: { next: number; ops: unknown[] } | null } }
+  await page.evaluate((enableGpuTiming) => {
+    const e = window.__engine as unknown as { gl: WebGLRenderingContext; _settleQueue: { advance(): void; current: { next: number; ops: unknown[] } | null } }
     const queue = e._settleQueue
     const advance = queue.advance
     const ownAdvance = Object.getOwnPropertyDescriptor(queue, 'advance')
+    const ext = enableGpuTiming ? e.gl.getExtension('EXT_disjoint_timer_query') : null
+    type TimerQuery = NonNullable<ReturnType<NonNullable<typeof ext>['createQueryEXT']>>
+    const pending: Array<{ query: TimerQuery; next: number | null; total: number | null; at: number }> = []
+    const gpu = {
+      mode: !enableGpuTiming ? 'disabled' : ext ? 'enabled-timing-perturbs-scheduling' : 'unavailable',
+      disjoint: 0, skippedBusy: 0, skippedCapacity: 0, pending: 0,
+      samples: [] as Array<{ at: number; next: number | null; total: number | null; nanoseconds: number }>,
+    }
+    const collect = () => {
+      if (!ext || e.gl.isContextLost()) return
+      if (e.gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+        gpu.disjoint++
+        for (const entry of pending.splice(0)) ext.deleteQueryEXT(entry.query)
+      } else {
+        for (let i = pending.length - 1; i >= 0; i--) {
+          const entry = pending[i]
+          if (!ext.getQueryObjectEXT(entry.query, ext.QUERY_RESULT_AVAILABLE_EXT)) continue
+          gpu.samples.push({ at: entry.at, next: entry.next, total: entry.total,
+            nanoseconds: ext.getQueryObjectEXT(entry.query, ext.QUERY_RESULT_EXT) as number })
+          if (gpu.samples.length > 512) gpu.samples.shift()
+          ext.deleteQueryEXT(entry.query)
+          pending.splice(i, 1)
+        }
+      }
+      gpu.pending = pending.length
+    }
     const probe = {
       rafCount: 0, rafLast: 0, rafMaxGapMs: 0, rafId: 0,
       steps: [] as Array<{ at: number; durationMs: number; next: number | null; total: number | null }>,
+      gpu, collect,
       stop: () => {},
     }
     const frame = () => {
@@ -27,7 +54,22 @@ async function instrumentSettle(page: Page) {
       const job = queue.current
       const next = job?.next ?? null
       const total = job?.ops.length ?? null
+      collect()
+      let query: TimerQuery | null = null
+      if (ext && !e.gl.isContextLost()) {
+        if (pending.length >= 128) gpu.skippedCapacity++
+        else if (ext.getQueryEXT(ext.TIME_ELAPSED_EXT, ext.CURRENT_QUERY_EXT)) gpu.skippedBusy++
+        else {
+          query = ext.createQueryEXT()
+          if (query) ext.beginQueryEXT(ext.TIME_ELAPSED_EXT, query)
+        }
+      }
       try { return advance.call(queue) } finally {
+        if (query && ext) {
+          ext.endQueryEXT(ext.TIME_ELAPSED_EXT)
+          pending.push({ query, next, total, at })
+          gpu.pending = pending.length
+        }
         // Bounded history avoids turning diagnostics into an unbounded workload.
         probe.steps.push({ at, durationMs: performance.now() - at, next, total })
         if (probe.steps.length > 512) probe.steps.shift()
@@ -35,12 +77,13 @@ async function instrumentSettle(page: Page) {
     }
     probe.stop = () => {
       cancelAnimationFrame(probe.rafId)
+      if (ext) for (const entry of pending.splice(0)) ext.deleteQueryEXT(entry.query)
       if (ownAdvance) Object.defineProperty(queue, 'advance', ownAdvance)
       else delete (queue as { advance?: () => void }).advance
     }
     Object.assign(window, { __qaSettleTiming: probe })
     probe.rafId = requestAnimationFrame(frame)
-  })
+  }, process.env.E2E_WATERCOLOR_GPU_TIMING === '1')
 }
 
 async function startBaseline(page: Page) {
@@ -85,6 +128,7 @@ async function settled(page: Page) {
   try {
     await expect.poll(async () => {
       const state = await page.evaluate(() => {
+        ;(window as unknown as { __qaSettleTiming?: { collect(): void } }).__qaSettleTiming?.collect()
         const e = window.__engine as unknown as {
           _rebuildJobs: Map<string, unknown>
           _settle: { next: number; ops: unknown[]; raf: number } | null
@@ -256,6 +300,16 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     expect(await hashes(late, layerId)).toEqual(await hashes(page, layerId))
   } finally {
     if (baselinePages.length && !baselineSaved) await saveBaseline(baselinePages)
+    if (process.env.E2E_WATERCOLOR_GPU_TIMING === '1') {
+      const gpu = await Promise.all([page, ...contexts.flatMap(context => context.pages())].map(p => p.evaluate(() => {
+        const probe = (window as unknown as { __qaSettleTiming?: { collect(): void; gpu: unknown } }).__qaSettleTiming
+        probe?.collect()
+        return probe?.gpu ?? null
+      }).catch(error => ({ error: String(error) }))))
+      await test.info().attach('watercolor gpu timing diagnostic', {
+        body: JSON.stringify(gpu, null, 2), contentType: 'application/json',
+      })
+    }
     await Promise.all([page, ...contexts.flatMap(context => context.pages())].map(p => p.evaluate(() => {
       (window as unknown as { __qaSettleTiming?: { stop(): void } }).__qaSettleTiming?.stop()
     }).catch(() => {})))
