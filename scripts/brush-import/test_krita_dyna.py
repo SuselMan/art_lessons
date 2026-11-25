@@ -18,8 +18,8 @@ class DynaImport(unittest.TestCase):
      if diameter=='3':self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
      else:self.assertFalse(catalog.brushes);self.assertIn('DynaDraw values outside bounded range',str(catalog.skipped))
 
- def test_native_two_circles_and_alias_are_not_silently_discarded(self):
-  cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',True),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',True)]
+ def test_native_two_circles_uses_only_historical_spelling(self):
+  cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCirles">no</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',False),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',False)]
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
    for i,(fields,two) in enumerate(cases):

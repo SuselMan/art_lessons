@@ -3,7 +3,7 @@ import io,math
 from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
-from native_timing195 import clock_enabled
+from native_timing195 import clock_enabled, _native_bool
 
 def dyna_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,preset_preview
@@ -11,9 +11,9 @@ def dyna_preset(data,root,params,name,catalog,external):
     def number(key,default):
         try:return float(params.get(key,default))
         except (ValueError,TypeError,OverflowError):raise ValueError('Invalid DynaDraw value: '+key)from None
-    # Krita 3 serialized the native option with this misspelling. Treat either
-    # spelling as enabled when they conflict so the second circle is never lost.
-    two_circles=any(enabled(params.get(key)) for key in ('Dyna/useTwoCirles','Dyna/useTwoCircles'))
+    # Krita 3 reads only the historically misspelled key; the correctly
+    # spelled property does not activate the second circle.
+    two_circles=_native_bool(params,'Dyna/useTwoCirles')
     if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
     if number('Dyna/action',0)!=0 or enabled(params.get('Dyna/enableLine')):raise ValueError('DynaDraw supports the circle action only')
     # Legacy Krita reads an absent diameter as zero; zero is outside the

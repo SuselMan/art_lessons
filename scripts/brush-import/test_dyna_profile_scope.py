@@ -80,7 +80,7 @@ class DynaProfileScope(unittest.TestCase):
  def test_native_two_circle_presets_reach_the_catalog(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp)
-   for index,fields in enumerate(('<param name="Dyna/useTwoCirles">true</param>','<param name="Dyna/useTwoCircles">true</param>')):
+   for index,fields in enumerate(('<param name="Dyna/useTwoCirles">true</param>',)):
     with self.subTest(fields=fields):
      path=root/f'{index}.kpp';info=PngImagePlugin.PngInfo()
      info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/action">0</param><param name="Dyna/diameter">3</param>'+fields+'</Preset>')
