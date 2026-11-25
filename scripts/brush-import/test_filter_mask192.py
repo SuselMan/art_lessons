@@ -41,6 +41,23 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_blur_without_root_filterconfig_uses_krita_factory_defaults(self):
+        nested='<param name="Filter/configuration"><![CDATA[<params><param name="halfWidth">12</param><param name="halfHeight">12</param></params>]]></param>'
+        explicit='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="strength">100</param></filterconfig>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            descriptors=[]
+            for label,extra in (('nested',nested),('empty',''),('root',nested+explicit)):
+                path=root/(label+'.kpp');path.write_bytes(kpp(engine='filter',resources='<param name="Filter/id">blur</param>'+extra))
+                catalog=Catalog(root/('out-'+label));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[])
+                descriptors.append(catalog.brushes[0]['descriptor'])
+            for d in descriptors[:2]:
+                self.assertEqual(d['filter']['kind'],'softBlur')
+                self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(5,5))
+            self.assertEqual(descriptors[2]['filter']['kind'],'hardBlur')
+            self.assertEqual((descriptors[2]['filter']['radiusX'],descriptors[2]['filter']['radiusY']),(10,10))
+            self.assertNotEqual(descriptors[0]['id'],descriptors[2]['id'])
     def test_hard_circular_blur_radius_10(self):
         config='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="shape">0</param><param name="strength">100</param><param name="rotate">0</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:

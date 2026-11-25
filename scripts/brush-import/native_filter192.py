@@ -27,7 +27,10 @@ def lower_filter192(data,root,params,name,catalog,external):
     if params.get('Filter/id')=='blur':
         configs=root.findall('filterconfig')
         if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+        # KisFilterOpSettings::fromXML overwrites the nested property with a
+        # freshly constructed configuration read from the root filterconfig.
+        # When the root is absent, Blur reads its own native defaults instead.
+        cfg=configs[0] if configs else None
         config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
         if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
         if set(config)-{'halfWidth','halfHeight','shape','rotate','strength','lockAspect'}:raise ValueError('Unknown Blur setting')
