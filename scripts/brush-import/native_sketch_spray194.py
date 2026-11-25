@@ -86,6 +86,10 @@ def lower194(data,root,params,name,catalog,external,resource):
    if key in values:
     original=next((p for p in root.findall('param') if p.get('name')==key),None)
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
+ # Modern native read() defaults missing ShapeDynamics/enabled to false;
+ # do not inherit the unrelated SprayShape/enabled field in this scope.
+ if spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and 'ShapeDynamics/enabled' not in params:
+  values['ShapeDynamics/enabled']='false'
  # ShapeDynamics 2.3 uses getBool for enabled and its individual switches.
  # New typed/noncanonical enabled admits bounded size, rotation and follow controls.
  shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
