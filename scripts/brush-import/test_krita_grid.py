@@ -40,6 +40,26 @@ class GridTests(unittest.TestCase):
             extra='<param name="PaintOpAction">1</param><param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param><param name="ColorOption/sampleInputColor" type="bytearray">'+value+'</param>'
             path=root/'grid.kpp';path.write_bytes(kpp(engine='gridbrush',resources=extra));c=Catalog(root/'out');convert_krita(path,c)
             self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertTrue(d['grid']['sampleInput']);self.assertEqual(d['mixer']['source'],'previousCanvas')
+    def test_random_opacity_uses_qt_string_boolean(self):
+        import base64
+        for value in ('true','yes','no','YES',' false ','1'):
+            for typed in (False,True):
+                with self.subTest(value=value,typed=typed):
+                    text=base64.b64encode(value.encode()).decode() if typed else value
+                    flag='<param name="ColorOption/useRandomOpacity"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+                    self.assertTrue(self.convert(flag)['descriptor']['grid']['randomOpacity'])
+        for value in ('','0','false','FALSE'):
+            with self.subTest(value=value):
+                self.assertFalse(self.convert('<param name="ColorOption/useRandomOpacity">'+value+'</param>')['descriptor']['grid']['randomOpacity'])
+
+    def test_public_qt_bytearray_random_opacity_is_retained(self):
+        import base64
+        from krita_import import convert_krita
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);value=base64.b64encode(b'no').decode()
+            extra='<param name="PaintOpAction">1</param><param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param><param name="ColorOption/useRandomOpacity" type="bytearray">'+value+'</param>'
+            path=root/'grid.kpp';path.write_bytes(kpp(engine='gridbrush',resources=extra));c=Catalog(root/'out');convert_krita(path,c)
+            self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['grid']['randomOpacity'])
     def test_plain_foreground_grid_stays_supported(self):
         a=self.convert();self.assertNotIn('source',a['descriptor']['mixer']);self.assertEqual(a['descriptor']['mixer']['load'],1)
     def test_background_hsv_and_invalid_shape_rejected(self):

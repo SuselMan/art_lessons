@@ -67,7 +67,7 @@ def grid_preset(data,root,params,name,catalog,external):
     d['mixer']={'load':0 if sample else 1,'initialLoad':0,'pickup':1 if sample else 0,'strength':1}
     if sample:d['mixer']['source']='previousCanvas'
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}}
-    d['grid']={'version':1,'width':width,'height':height,'scale':scale,'offset':[number('horizontalOffset',0,-1e9,1e9),number('verticalOffset',0,-1e9,1e9)],'division':int(division),'pressureDivision':_native_bool(params,'Grid/pressureDivision'),'border':[number('verticalBorder',0,0,1000),number('horizontalBorder',0,0,1000)],'randomBorder':_native_bool(params,'Grid/randomBorder'),'shape':int(shape),'sampleInput':sample,'colorPerCell':enabled(params.get('ColorOption/colorPerParticle')),'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}
+    d['grid']={'version':1,'width':width,'height':height,'scale':scale,'offset':[number('horizontalOffset',0,-1e9,1e9),number('verticalOffset',0,-1e9,1e9)],'division':int(division),'pressureDivision':_native_bool(params,'Grid/pressureDivision'),'border':[number('verticalBorder',0,0,1000),number('horizontalBorder',0,0,1000)],'randomBorder':_native_bool(params,'Grid/randomBorder'),'shape':int(shape),'sampleInput':sample,'colorPerCell':enabled(params.get('ColorOption/colorPerParticle')),'randomOpacity':_native_bool(params,'ColorOption/useRandomOpacity')}
     for key,native in [('fillBackground','fillBackground'),('mixBackground','mixBgColor')]:
         if enabled(params.get('ColorOption/'+native)):d['grid'][key]=True
     if enabled(params.get('ColorOption/useRandomHSV')):
