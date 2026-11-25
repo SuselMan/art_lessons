@@ -7,6 +7,36 @@ from native_timing195 import native_timing,clock_enabled,TIMING195
 from timing195_corpus import corpus195,write_bundle195
 
 class NativeTiming195Tests(unittest.TestCase):
+    def test_clone_timer_diagnostic_follows_public_canonical_and_alias_paths(self):
+        import io,xml.etree.ElementTree as ET
+        from PIL import Image
+        from native_mask190 import png_preset
+        raw=next(data for name,engine,data in corpus195() if name=='host-default-duplicate')
+        node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+        flag=next(p for p in node.findall('param') if p.get('name')=='PaintOpSettings/isAirbrushing')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ('canonical','alias','no-timer'):
+                flag.set('name','AirbrushOption/isAirbrushing' if kind=='alias' else 'PaintOpSettings/isAirbrushing')
+                flag.text='false' if kind=='no-timer' else 'true'
+                path=root/(kind+'.kpp');path.write_bytes(png_preset(node))
+                catalog=Catalog(root/('out-'+kind));convert_krita(path,catalog)
+                if kind=='alias':
+                    self.assertEqual(catalog.brushes,[])
+                    self.assertEqual(len(catalog.skipped),1)
+                    self.assertIn('Clone timers unsupported',str(catalog.skipped[0]))
+                    continue
+                self.assertEqual(catalog.skipped,[])
+                record=catalog.brushes[0]
+                note=next(n for n in record['compatibility'] if n['feature']=='clone')
+                if kind=='canonical':
+                    self.assertEqual(record['descriptor']['version'],195)
+                    self.assertIn('timing',record['descriptor']['behavior'])
+                    self.assertIn('nonpainting refresh only',note['detail'])
+                    self.assertNotIn('No timer',note['detail'])
+                else:
+                    self.assertNotIn('timing',record['descriptor']['behavior'])
+                    self.assertIn('No timer',note['detail'])
     def test_canonical_native_bundle_all_family_roles_and_default_rates(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp);path=root/'original.bundle';write_bundle195(path);c=Catalog(root/'out');convert_krita(path,c)
