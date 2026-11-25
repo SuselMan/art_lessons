@@ -37,9 +37,16 @@ class ChildAbsoluteSize187Tests(unittest.TestCase):
     bad=copy.deepcopy(env);change(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad));o=convert.Catalog(Path(tmp)/('negative'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(p,o)
     self.assertEqual(list(o.output.iterdir()),[])
- def test_native_locked_other_target_airbrush_and_foreign_parent_stay_declined(self):
-  for patch in[{'MaskingBrush/Preset/SizeSensor':'<params id="drawingangle" lockedAngleMode="1"/>'},{'PressureRotation':'false'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'},{'MaskingBrush/Preset/PressureSize':'false','MaskingBrush/Preset/PressureOpacity':'true','MaskingBrush/Preset/OpacitySensor':'<params id="drawingangle"/>'}]:
-   with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:self.assertTrue(self.imported(tmp,patch).skipped)
+ def test_current_locked_angle_other_target_and_independent_parent(self):
+  cases=[({'MaskingBrush/Preset/SizeSensor':'<params id="drawingangle" lockedAngleMode="1"/>'},189,'size',True),({'PressureRotation':'false'},190,'size',False),({'MaskingBrush/Preset/PressureSize':'false','MaskingBrush/Preset/PressureOpacity':'true','MaskingBrush/Preset/OpacitySensor':'<params id="drawingangle"/>'},190,'opacity',False)]
+  for patch,version,target,locked in cases:
+   with self.subTest(patch=patch),tempfile.TemporaryDirectory() as tmp:
+    c=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];ch=d['behavior']['dual']['brush'];self.assertEqual((d['version'],ch['version']),(version,version));self.assertFalse(independent_child_absolute_size187_scope(d))
+    expression=ch['behavior']['modulations'][target][0]['combine'];self.assertEqual(expression['absolute']['curve'],[[0,0],[1,1]]);self.assertIs(expression['absolute']['locked'],locked)
+    if target=='size':self.assertEqual(expression['constant'],.5);self.assertEqual(ch['sizeByPressure'],[[0,.5],[1,.5]])
+    self.assertEqual(ch['behavior']['strokeInput']['initialDirection'],'cursorHistory')
+    lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(tmp)/'current.json';p.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
+  with tempfile.TemporaryDirectory() as tmp:self.assertTrue(self.imported(tmp,{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'}).skipped)
  @unittest.skipUnless(os.environ.get('OLD120_BASELINE'), 'Historical baseline requires OLD120_BASELINE')
  def test_old120_whole_record_identity_is_unchanged(self):
   expected=json.loads(Path(os.environ['OLD120_BASELINE']).read_text())
