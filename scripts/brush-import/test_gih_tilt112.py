@@ -28,6 +28,8 @@ class Tilt112(unittest.TestCase):
       c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'own.gih':data})
       self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation']
       self.assertEqual((a['mode'],a['rank'],a['roundingPolicy']),(mode,rank,'qt5-half-up-v1'))
+      note=next(n for n in c.brushes[0]['compatibility'] if n['feature']=='gihTilt')
+      self.assertEqual(note['status'],'approximate');self.assertIn('does not overflow',note['detail'])
    with self.assertRaises(ValueError):gih(pipe(mode,6,3).replace(b'rank0:6',b'rank0:3'))
  def test_single_actual_frame_collapses_static_without_unused_rank_policy_or_false_tilt_claim(self):
   with tempfile.TemporaryDirectory()as tmp:
