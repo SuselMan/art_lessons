@@ -1696,7 +1696,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             erase_alpha=None
             if COMPONENT191.get()and texture_mode in(2,3)and enabled(params.get(prefix+'AutoInvertOnErase')):
                 erase_compiled=preprocess_texture(authored_pattern,**{**tone,'invert':not tone['invert']},preserve_alpha=True)
-                erase_pattern=erase_compiled.getchannel('R');erase_alpha=erase_compiled.getchannel('A')
+                # Opaque grayscale/RGB patterns have no alpha channel and the
+                # preserving preprocessor returns an L image. Mirror the
+                # normal material path's implicit-opaque representation.
+                erase_pattern=erase_compiled.getchannel('R') if erase_compiled.mode=='RGBA' else erase_compiled
+                erase_alpha=erase_compiled.getchannel('A') if erase_compiled.mode=='RGBA' else Image.new('L',erase_compiled.size,255)
             width,height=mask.size
             pot=max(2,1<<(max(width,height)-1).bit_length())
             padded=Image.new('L',(pot,pot));padded.paste(mask,(0,0))
