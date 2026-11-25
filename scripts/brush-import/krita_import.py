@@ -647,6 +647,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
         if engine=='gridbrush' and pen_key=='OpacitySensor':continue
         if engine=='spraybrush' and pen_key=='SpacingSensor':continue
+        # DuplicateOp does not read these options. Its adapter discards them,
+        # so even malformed unused sensor XML must not affect import.
+        if engine=='duplicate' and pen_key in ('FlowSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','SpacingSensor'):continue
         if pen_key=='RotationSensor' and (engine in ('hatchingbrush','curvebrush') or engine=='sketchbrush' and enabled(params.get('Sketch/simpleMode'))):continue
         if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush') and pen_key=='MirrorSensor':continue
         option=pen_key[:-6] if pen_key.endswith('Sensor') else ''
