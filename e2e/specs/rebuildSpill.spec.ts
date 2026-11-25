@@ -10,6 +10,8 @@ async function settled(page: Page) {
   // queued operation, and both participants may be blocked independently.
   let first: unknown
   let last: unknown
+  const samples: unknown[] = []
+  let polls = 0
   try {
     await expect.poll(async () => {
       const state = await page.evaluate(() => {
@@ -20,7 +22,9 @@ async function settled(page: Page) {
           _strokeLayerId: string | null
           _opDrainRaf: number
           _wcAsyncFinish: boolean
-          _wcCanonical: { pending: boolean }
+          _wcCanonical: { pending: boolean; queuedRequestCount: number; frame: number }
+          _wcAsyncError: unknown
+          _destroyed: boolean
           _unsettledLayers: Set<string>
           _contextLost: boolean
           gl: WebGLRenderingContext
@@ -31,17 +35,20 @@ async function settled(page: Page) {
           queued: e._opQueue.map(({ op }) => ({ type: op.type, tool: op.tool, strokeId: op.strokeId })),
           strokeLayerId: e._strokeLayerId, opDrainRaf: e._opDrainRaf,
           asyncFinish: e._wcAsyncFinish, canonicalPending: e._wcCanonical.pending,
+          canonicalCount: e._wcCanonical.queuedRequestCount, canonicalFrame: e._wcCanonical.frame,
+          asyncError: e._wcAsyncError ? String(e._wcAsyncError) : null, destroyed: e._destroyed,
           unsettledLayers: [...e._unsettledLayers], visibility: document.visibilityState,
           contextLost: e._contextLost || e.gl.isContextLost(),
         }
       })
       first ??= state
       last = state
+      if (polls++ % 10 === 0 && samples.length < 16) samples.push(state)
       return state.rebuildLayers.length === 0 && !state.settle && state.queued.length === 0
     }, { timeout: 90_000 }).toBe(true)
   } catch (error) {
     await test.info().attach('rebuild-spill settle state', {
-      body: JSON.stringify({ first, last }, null, 2), contentType: 'application/json',
+      body: JSON.stringify({ first, samples, last }, null, 2), contentType: 'application/json',
     })
     throw error
   }
