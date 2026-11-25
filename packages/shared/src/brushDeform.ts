@@ -13,6 +13,14 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
  return isBrushDeform(d.deform)&&(d.deform.sourcePolicy===undefined||stationary||d.version===145||hasDeformTimer160Scope(d,policy))&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined)&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
 }
 
+/** Root current-source Deform with native spacing beyond the old100 bound. */
+export function hasDeformWide214Scope(value:unknown):boolean {
+ const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(!obj(value)||value.version!==214||!isDeformDescriptor(value)||!obj(value.deform)||value.deform.sourcePolicy!==undefined||!obj(value.tip)||value.tip.kind!=='round'||!obj(value.behavior))return false
+ const b=value.behavior,s=b.spacing
+ return b.timing===undefined&&b.erase===undefined&&obj(s)&&Object.keys(s).every(k=>['mode','coefficient','isotropic'].includes(k))&&s.mode==='diameter'&&s.isotropic===true&&typeof s.coefficient==='number'&&Number.isFinite(s.coefficient)&&s.coefficient>100&&s.coefficient<=500
+}
+
 /** Transaction-source opt-in; old current-data Deform remains unchanged. */
 export function hasDeformOldData145Scope(value:unknown,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(value,policy)

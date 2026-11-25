@@ -954,6 +954,9 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        if isinstance(d,dict) and d.get('version')==214:
+            from deform_wide214 import deform_wide214_scope
+            if depth or not deform_wide214_scope(d):raise ValueError('Invalid Deform214 wide-spacing scope')
         if isinstance(d,dict)and d.get('version')==202:
             from native_pixel202 import scope202
             from independent_mask190 import validate_mask190_portable
@@ -1247,7 +1250,7 @@ def portable_bundle(path,catalog):
             if (not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','dynamics','isotropic','axisScale','angleOffset'}
                     or spacing.get('mode') not in ('diameter','kritaAuto')
                     or type(spacing.get('coefficient')) not in (int,float) or not math.isfinite(spacing['coefficient'])
-                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=100
+                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=(500 if d.get('version')==214 else 100)
                     or ('isotropic' in spacing and type(spacing['isotropic']) is not bool)):
                 raise ValueError('Invalid portable spacing profile')
             if 'axisScale' in spacing:

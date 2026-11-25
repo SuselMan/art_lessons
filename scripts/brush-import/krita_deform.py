@@ -1,5 +1,5 @@
 """Current-data deformation through the shared canvas sampling contract."""
-from native_timing195 import clock_enabled
+from native_timing195 import clock_enabled,TIMING195
 import io,math
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
@@ -24,7 +24,8 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         return value
     diameter=number('Brush/diameter',20,1,1000);scale=number('Brush/scale',1,.01,10);aspect=number('Brush/aspect',1,.01,1)
     spacing=number('Brush/spacing',.3,.001,10)/(2*scale)
-    if spacing>100:raise ValueError('Deform spacing exceeds common sampler bound')
+    wide_spacing=spacing>100
+    if wide_spacing and (spacing>500 or old_data or timer or TIMING195.get() or any(str(params.get(key,'')).lower() not in ('','false','0') for key in ('Krita/erase','EraserMode','MaskingBrush/Enabled','Deform/useOldData','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Deform wide spacing requires ordinary root current-data scope')
     mode=number('Deform/deformAction',1,1,8)
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
@@ -37,7 +38,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     ET.SubElement(transformed,'param',name='brush_definition').text=f'<Brush type="auto_brush" spacing="0.1" angle="{angle}"><MaskGenerator type="circle" ratio="{aspect}" hfade="1" vfade="1" diameter="{diameter*scale}"/></Brush>'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     result=preset(out.getvalue(),name,catalog,external,timed_input=timer,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
-    d.update(version=51,model='mixer',category='wet',paperInteraction=0,flow=1)
+    d.update(version=214 if wide_spacing else 51,model='mixer',category='wet',paperInteraction=0,flow=1)
     d['flowByPressure']=[[0,1],[1,1]]
     d['tip'].pop('profile',None);d['tip']['kind']='round'
     for key in ('scatter','texture','wet'):d.pop(key,None)
@@ -58,6 +59,10 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         note=compatibility('deform','Frozen canonical stroke-BEGIN source. Current destination COPY/OVER remains per request. Sampling capped at512px and2048 world pixels; singular/oversized requests skipped. Native rounding, density RNG and rotation details remain functionally qualified; timers rejected.')
     if timer:note=compatibility('deformTimer160','Existing canonical-BEGIN OLD source; static native Airbrush uses common81 F64 author distance/time requests and constructor spacing independent of pressure Size. Moving and stationary requests share accumulators; replay never retimes. Native RNG/U8 identity remains qualified.','supported')
     if timer and d['version']==165:note=compatibility('deformRate165','Checked native Rate pressure/off factors and strength modulate existing81 time interval only; native constructor spacing/fixed baseScale and canonical OLD145 source remain. Movement and time share accumulators; factor0 suspends time without disabling distance requests. Recorded F64 events replay without retiming, no fuzzy/combined sensors/native pixel identity.','supported')
+    if wide_spacing:
+        from deform_wide214 import deform_wide214_scope
+        if not deform_wide214_scope(d):raise ValueError('Deform214 outside closed wide-spacing scope')
+        note=compatibility('deformWideSpacing214','Native constructor spacing is retained for bounded large spacing/scale ratios, including the diameter<=2 fallback. Current-source and untimed root only; native pixel/LOD identity remains qualified.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ('kritaEngine','standardMaskProfile','autoSpacing')]+[note]
     if not timer and enabled(params.get('PressureRate')):result['compatibility'].append(compatibility('ignoredInactiveRate','Krita uses Rate only when native airbrushing is enabled.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']

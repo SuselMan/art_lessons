@@ -117,7 +117,7 @@ export interface BrushImportJob {
 export const BRUSH_BLEND_MODES: readonly BrushBlendMode[] = ['normal','multiply','screen','overlay','darken','lighten','colorBurn','linearBurn','colorDodge','add','subtract','difference','exclusion','softLight','hardLight','divide','linearLight','vividLight','pinLight','hardMix','darkerColor','lighterColor','hue','saturation','color','luminosity','hardMixPhotoshop','kritaHardMix']
 
 /** Fail closed, including unknown keys, before a descriptor reaches the GPU. */
-export function isBrushBehavior(value: unknown): value is BrushBehavior {
+export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false): value is BrushBehavior {
   const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
   const n = (v: unknown, min = 0, max = 1): boolean => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
   const keys = (v: Record<string, unknown>, allowed: string[]): boolean => Object.keys(v).every(k => allowed.includes(k))
@@ -155,7 +155,7 @@ export function isBrushBehavior(value: unknown): value is BrushBehavior {
   const speed=value.speedInput
   if(speed!==undefined && (!obj(speed)||!keys(speed,['version','space','maximum','estimator'])||speed.version!==1||speed.space!=='view'||!n(speed.maximum,.001,1000)||speed.estimator!=='grafettoEMA30ms'))return false
   if (value.spacing !== undefined && (!obj(value.spacing) || !keys(value.spacing,['mode','coefficient','dynamics','isotropic','axisScale','angleOffset'])
-    || !['kritaAuto','diameter'].includes(String(value.spacing.mode)) || !n(value.spacing.coefficient,value.spacing.mode==='diameter'?0:.001,100)
+    || !['kritaAuto','diameter'].includes(String(value.spacing.mode)) || !n(value.spacing.coefficient,value.spacing.mode==='diameter'?0:.001,allowWideDeformSpacing&&value.spacing.mode==='diameter'?500:100)
     || (value.spacing.isotropic !== undefined && typeof value.spacing.isotropic !== 'boolean')
     || (value.spacing.axisScale !== undefined && (!obj(value.spacing.axisScale) || !keys(value.spacing.axisScale,['x','y']) || !n(value.spacing.axisScale.x,Number.MIN_VALUE,2) || !n(value.spacing.axisScale.y,Number.MIN_VALUE,2)))
     || (value.spacing.angleOffset !== undefined && !n(value.spacing.angleOffset,-Math.PI,Math.PI))
