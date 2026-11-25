@@ -12,13 +12,17 @@ from brush_contract import finalize_identity,compatibility
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True):
     from krita_import import preset,enabled,numeric,_qt_guard_text
     if type(_allow_initialization)is not bool:raise ValueError('Private Bristle initialization origin must be boolean')
-    # Native painting mode is BuildUp only for 1; 0 and 3 resolve to Wash.
-    # Route these known numeric spellings through the existing closed Wash135
-    # admission and retain all of its erase, ink and geometry guards.
-    if params.get('PaintOpAction') in ('0','3'):
-        params={**params,'PaintOpAction':'2'}
-    if params.get('PaintOpAction','1') not in ('1','2'):
-        raise ValueError('Unsupported noncanonical Bristle painting mode')
+    # The native getInt branch selects Build-up only for 1. Decode the
+    # supported canonical decimal QString/QByteArray encodings and send every
+    # other integer through the existing closed Wash135 admission.
+    action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+    if action_node is not None:
+        action=_qt_guard_text(action_node)
+        if not re.fullmatch(r'[+-]?[0-9]+',action):
+            raise ValueError('Unsupported noncanonical Bristle painting mode')
+        if len(action.lstrip('+-'))>10 or not -(2**31)<=int(action)<2**31:
+            raise ValueError('Unsupported noncanonical Bristle painting mode')
+        params={**params,'PaintOpAction':'1' if int(action)==1 else '2'}
     ink_enabled=enabled(params.get('HairyInk/enabled'))
     soak=ink_enabled and enabled(params.get('HairyInk/soak'))
     if soak and(params.get('PaintOpAction','1')!='1'or enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal directOver untimed input')

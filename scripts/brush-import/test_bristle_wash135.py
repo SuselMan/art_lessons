@@ -23,12 +23,17 @@ class BristleWash135(unittest.TestCase):
  def test_noncanonical_integer_modes_use_closed_native_wash(self):
   with tempfile.TemporaryDirectory() as tmp:
    rows=[]
-   for action in ('0','2','3'):
+   for action in ('0','2','3','4','-1'):
     root=Path(tmp)/action;root.mkdir();c,raw=self.native(str(root),action);d=copy.deepcopy(c.brushes[0]['descriptor']);self.assertTrue(bristle_wash135_scope(d));self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);d.pop('id');rows.append(d)
-   self.assertEqual(rows[0],rows[1]);self.assertEqual(rows[2],rows[1])
-  for action in ('0','3'):
+   for row in rows:self.assertEqual(row,rows[1])
+  for action in ('0','3','4','-1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'ink.kpp';path.write_bytes(authored(action,{'HairyInk/enabled':'true','HairyInk/soak':'true'}));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_qbytearray_action_uses_decoded_integer(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   source=Image.open(io.BytesIO(authored('4')));root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='PaintOpAction');node.set('type','bytearray');node.text=base64.b64encode(b'4').decode()
+   info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=info)
+   path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=Catalog(Path(tmp)/'native');convert_krita(path,catalog,{'own.gbr':GBR});self.assertEqual(catalog.skipped,[]);self.assertTrue(bristle_wash135_scope(catalog.brushes[0]['descriptor']))
  def test_absent_mode_and_explicit_buildup_remain_direct(self):
   for action in (None,'1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
