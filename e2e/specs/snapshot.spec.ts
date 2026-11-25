@@ -80,16 +80,20 @@ test.describe('rejoining a room that has a snapshot', () => {
         }
         w.__snapshotTest = { restored: [], replayed: [] }
         let current: typeof window.__engine
+        const observed = new WeakSet<NonNullable<typeof current>>()
         Object.defineProperty(globalThis, '__engine', {
           configurable: true,
           get: () => current,
           set: (engine: typeof current) => {
             current = engine
-            if (!engine) return
+            if (!engine || observed.has(engine)) return
+            observed.add(engine)
             const restore = engine.restoreLayerFromSnapshot.bind(engine)
             engine.restoreLayerFromSnapshot = (...args) => {
-              w.__snapshotTest.restored.push({ layer: args[0], seq: args[2] })
-              return restore(...args)
+              const record = () => { w.__snapshotTest.restored.push({ layer: args[0], seq: args[2] }) }
+              const result = restore(...args)
+              if (result) return result.then(record)
+              record()
             }
             const append = engine.appendOperation.bind(engine)
             engine.appendOperation = (...args) => {
@@ -110,9 +114,9 @@ test.describe('rejoining a room that has a snapshot', () => {
       const evidence = await studentPage.evaluate(() => (globalThis as typeof globalThis & {
         __snapshotTest: { restored: Array<{ layer: string; seq: number | undefined }>; replayed: number[] }
       }).__snapshotTest)
-      const restored = evidence.restored.find(entry => entry.layer === layer)
-      expect(restored?.seq).toBeGreaterThanOrEqual(100)
-      expect(evidence.replayed.filter(seq => seq <= restored!.seq!)).toEqual([])
+      const restoredSeq = Math.max(0, ...evidence.restored.filter(entry => entry.layer === layer).map(entry => entry.seq ?? 0))
+      expect(restoredSeq).toBeGreaterThanOrEqual(100)
+      expect(evidence.replayed.filter(seq => seq <= restoredSeq)).toEqual([])
     } finally {
       await student.close()
     }
