@@ -1267,8 +1267,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
             if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
-            if (application==2 and engine in ('paintbrush','colorsmudge') and adjustment_active) or (application==3 and engine in('paintbrush','colorsmudge')):
-                gray,mask=lightness_planes(image,definition)
+            gray_png_mask=kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
+            if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or gray_png_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
+                if application==2 and gray_png_mask:
+                    # KisPngBrush classifies opaque gray PNG as MASK. An explicit
+                    # LIGHTNESSMAP still reaches the lightness dab path, but
+                    # KisColorfulBrush ignores adjustments for MASK resources.
+                    gray=image.convert('L')
+                    mask=Image.new('L',image.size,255)
+                else:
+                    gray,mask=lightness_planes(image,definition)
                 if application==3:gradient_gray=[gray]
                 else:material_gray=[gray]
             elif stamp_images:

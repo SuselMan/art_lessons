@@ -21,6 +21,20 @@ def gbr(gray,alpha):
 
 
 class LightnessImportTests(unittest.TestCase):
+    def test_explicit_lightness_on_opaque_gray_png_ignores_image_adjustments(self):
+        for application in ('brushApplication="2"', 'preserveLightness="1"'):
+            with self.subTest(application=application), tempfile.TemporaryDirectory() as tmp:
+                definition=f'<Brush type="png_brush" filename="tip.png" {application} AdjustmentVersion="2" BrightnessAdjustment="0.5" ContrastAdjustment="0.5"/>'
+                image=Image.new('L',(2,2));image.putdata([0,64,128,255])
+                path=Path(tmp)/'gray.kpp';path.write_bytes(kpp(definition))
+                c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'tip.png':png(image)})
+                self.assertEqual(c.skipped,[])
+                entry=c.brushes[0];tip=entry['descriptor']['tip']
+                self.assertEqual(tip['material']['kind'],'lightness')
+                self.assertFalse(any(n['feature']=='brushApplication' and n['status']=='unsupported' for n in entry['compatibility']))
+                self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),bytes([255]*4))
+                self.assertEqual((c.output/c.assets[tip['material']['gray']]['file']).read_bytes(),bytes([0,64,128,255]))
+
     def test_static_gray_and_alpha_have_same_bounds_and_independent_cas(self):
         with tempfile.TemporaryDirectory() as tmp:
             definition='<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>'
