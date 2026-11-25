@@ -7,6 +7,25 @@ from test_krita import kpp
 from convert import portable_bundle,validate_portable_profile
 
 class PixelColorMix197(unittest.TestCase):
+    def test_public_disabled_mix_distinguishes_unknown_from_known_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for source in ('plain','future_source','gradient','uniform_random','total_random','pattern','lockedpattern'):
+                with self.subTest(source=source):
+                    path=root/(source+'.kpp')
+                    path.write_bytes(kpp(resources='<param name="PaintOpAction">2</param><param name="PressureMix">false</param><param name="ColorSource/Type">'+source+'</param>'))
+                    catalog=Catalog(root/('output-'+source));convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    row=catalog.brushes[0]
+                    self.assertNotIn('colorMix',row['descriptor']['behavior'])
+                    notes=[n for n in row['compatibility'] if n['feature']=='colorSource']
+                    if source in ('plain','future_source'):
+                        self.assertEqual(notes,[])
+                    else:
+                        self.assertEqual(len(notes),1)
+                        self.assertEqual(notes[0]['status'],'unsupported')
+                        self.assertIn('not retained',notes[0]['detail'])
+
     def test_plain_wash_pressure_captures_mix_and_rejects_other_roles(self):
         xml='<param name="PaintOpAction">2</param><param name="ColorSource/Type">plain</param><param name="PressureMix">true</param><param name="MixValue">.8</param><param name="MixUseCurve">true</param><param name="MixSensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'
         with tempfile.TemporaryDirectory() as tmp:
