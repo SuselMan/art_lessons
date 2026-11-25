@@ -15,6 +15,11 @@ function library(): BrushLibrary {
 }
 
 describe('brush library contract', () => {
+  it('accepts single-sensor scatter through the native strength five',()=>{
+    const data=library(),d=data.brushes[0].descriptor
+    d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0}
+    expect(isBrushLibrary(data)).toBe(true);d.scatter.radius=5.01;expect(isBrushLibrary(data)).toBe(false)
+  })
   it('validates and retains the bounded paired erase texture',()=>{
     const data=library(),d=data.brushes[0].descriptor,eraseId=`asset:${'b'.repeat(64)}`as const
     data.assets.push({id:eraseId,size:2,file:'b'.repeat(64)+'.bin'});d.version=77

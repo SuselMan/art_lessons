@@ -932,7 +932,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || Object.keys(t.offset).some(key => !['x','y','randomX','randomY'].includes(key)))) return false
     }
     if (d.scatter !== undefined && (!record(d.scatter) || !numberIn(d.scatter.count, 1, 32) || !Number.isInteger(d.scatter.count)
-      || !numberIn(d.scatter.radius, 0, 4) || !numberIn(d.scatter.scale, 0.01, 2)
+      || !numberIn(d.scatter.radius, 0, 5) || !numberIn(d.scatter.scale, 0.01, 2)
       || !numberIn(d.scatter.sizeJitter, 0, 1) || !numberIn(d.scatter.angleJitter, 0, 1) || !numberIn(d.scatter.flowJitter, 0, 1))) return false
     if (d.wet !== undefined && (!record(d.wet) || !numberIn(d.wet.edge, 0, 1) || !numberIn(d.wet.mottle, 0, 1)
       || !numberIn(d.wet.granulation, 0, 1) || typeof d.wet.glaze !== 'boolean'

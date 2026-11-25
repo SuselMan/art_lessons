@@ -203,7 +203,7 @@ def validate_descriptor190_primitives(d,asset_sizes,*,texture191=False,native195
         if not isinstance(v,dict)or set(v)-required.keys()-optional.keys()or any(k not in v or not test(v[k])for k,test in required.items())or any(k in v and not test(v[k])for k,test in optional.items()):fail()
         return True
     if 'flowSpan'in d and not finite(d['flowSpan'],.01,1):fail()
-    if 'scatter'in d:obj(d['scatter'],{'count':lambda x:integer(x,1,32),'radius':lambda x:finite(x,0,4),'scale':lambda x:finite(x,.01,2),'sizeJitter':finite,'angleJitter':finite,'flowJitter':finite})
+    if 'scatter'in d:obj(d['scatter'],{'count':lambda x:integer(x,1,32),'radius':lambda x:finite(x,0,5),'scale':lambda x:finite(x,.01,2),'sizeJitter':finite,'angleJitter':finite,'flowJitter':finite})
     if 'wet'in d:obj(d['wet'],{'edge':finite,'mottle':finite,'granulation':finite,'glaze':lambda x:type(x)is bool},{'model':lambda x:type(x)is int and x in(1,2),'bloom':finite,'feather':finite})
     tip=d['tip'];bounds=tip.get('maskBounds')
     if bounds is not None:

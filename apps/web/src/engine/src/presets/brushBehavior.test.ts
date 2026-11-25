@@ -12,6 +12,13 @@ const color: [
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
 describe('v2 logical brush state', () => {
+  it('retains native single-sensor scatter strength five and replays its placement',()=>{
+    const input={...dabs[0],pressure:1},source={...DIGITAL_BRUSHES[0],scatter:{count:1,radius:4,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2 as const,scatter:{countJitter:0,bothAxes:true,placement:'xyUniform' as const},modulations:{scatter:[{control:'pressure' as const,minimum:0,jitter:0}]}}}
+    const large={...source,scatter:{...source.scatter,radius:5}},smallStamp=behaviorStampsForDab(source,input,beginBrushBehavior(input),color)[0],largeStamp=behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]
+    expect(largeStamp.x-input.x).toBeCloseTo((smallStamp.x-input.x)*1.25)
+    expect(largeStamp.y-input.y).toBeCloseTo((smallStamp.y-input.y)*1.25)
+    expect(behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]).toEqual(largeStamp)
+  })
   it('scales a legacy SmudgeRadius compound before the final clamp', () => {
     const input={...dabs[0],pressure:1,tiltX:0,tiltY:0}, state=beginBrushBehavior(input)
     const control={control:'off' as const,minimum:0,jitter:0,combine:{mode:'sum' as const,constant:.01,scaling:[{control:'pressure' as const,minimum:0,jitter:0},{control:'tiltElevation' as const,minimum:0,jitter:0}],additive:[]}}

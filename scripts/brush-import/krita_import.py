@@ -1625,7 +1625,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if controls:behavior['mirror']['dynamics']=controls
             notes.append(compatibility('mirror','One size-like response controls enabled horizontal/vertical mask flips at threshold0.5, before texture. Original mask/material channels retained; subpixel hot-spot rounding can differ.'))
     if enabled(params.get('PressureScatter')):
-        amount=clamp(numeric(params.get('ScatterValue',params.get('Scattering/Amount')),1),0,4)
+        amount=clamp(numeric(params.get('ScatterValue',params.get('Scattering/Amount')),1),0,5)
         x=enabled(params.get('Scattering/AxisX','true'));y=enabled(params.get('Scattering/AxisY','true'))
         if x or y:
             d['scatter']={'count':1,'radius':amount,'scale':1,'sizeJitter':0,'angleJitter':0,'flowJitter':0}
