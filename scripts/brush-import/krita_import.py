@@ -674,6 +674,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 value=params.get(flag_name)
                 if isinstance(value,str) and value.lower() not in ('','0','false'):
                     params[flag_name]='true'
+            # Strength is checkable and its sensor pack also uses getBool for
+            # UseCurve. Preserve Qt's noncanonical true strings in both roles.
+            for flag_name in ('PressureTexture/Strength/','Texture/Strength/UseCurve'):
+                value=params.get(flag_name)
+                if isinstance(value,str) and value.lower() not in ('','0','false'):
+                    params[flag_name]='true'
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.

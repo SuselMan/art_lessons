@@ -60,3 +60,35 @@ class PixelTextureEnabledQt872(unittest.TestCase):
       self.assertEqual(len(set(ids)),len(ids))
       # Soft has no material field in 2/3; test its active alpha mode only.
       if key!='UseSoftTexturing' or mode=='1':self.assertNotEqual(expected,off)
+
+ def test_strength_and_curve_qt_true_retain_scalar_and_dynamics(self):
+  image=Image.new('L',(2,2));image.putdata([0,64,128,255]);png=io.BytesIO();image.save(png,format='PNG')
+  for flag in ('PressureTexture/Strength/','Texture/Strength/UseCurve'):
+   for mode in ('1','2','3'):
+    for action in ('1','2'):
+     with self.subTest(flag=flag,mode=mode,action=action),tempfile.TemporaryDirectory() as tmp:
+      expected=None;ids=[]
+      for i,(kind,value) in enumerate((('string','true'),('string','no'),('string',' false '),('bytearray','yes'),('bytearray',' 0 '))):
+       encoded=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+       checks={name:('string','true')for name in ('PressureTexture/Strength/','Texture/Strength/UseCurve')};checks[flag]=(kind,encoded)
+       options=''.join('<param name="'+key+'" type="'+typ+'">'+val+'</param>'for key,(typ,val) in checks.items())
+       xml=('<param name="PaintOpAction">'+action+'</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+            '<param name="Texture/Pattern/TexturingMode">'+mode+'</param><param name="Texture/Strength/Value">.37</param>'
+            '<param name="Texture/Strength/Sensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'+options)
+       raw=kpp(engine='paintbrush',resources=xml);p=Path(tmp)/f'{i}.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/f'out{i}');convert_krita(p,c,{'a.png':png.getvalue()})
+       self.assertEqual(c.skipped,[]);d=copy.deepcopy(c.brushes[0]['descriptor']);ids.append(d.pop('id'))
+       self.assertEqual(d['texture']['strength'],.37);self.assertTrue(d['behavior']['modulations']['grainDepth'])
+       assets={k:(c.output/a['file']).read_bytes()for k,a in c.assets.items()}
+       if expected is None:expected=(d,assets)
+       else:self.assertEqual((d,assets),expected)
+      self.assertEqual(len(set(ids)),len(ids))
+
+ def test_strength_false_and_curve_false_remain_distinct(self):
+  image=Image.new('L',(2,2),128);png=io.BytesIO();image.save(png,format='PNG')
+  for checked,usecurve,scalar,modulated in (('false','true',1,False),('true','false',.37,False),('true','true',.37,True)):
+   with self.subTest(checked=checked,usecurve=usecurve),tempfile.TemporaryDirectory() as tmp:
+    xml=('<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+         '<param name="PressureTexture/Strength/">'+checked+'</param><param name="Texture/Strength/UseCurve">'+usecurve+'</param><param name="Texture/Strength/Value">.37</param>')
+    p=Path(tmp)/'test.kpp';p.write_bytes(kpp(engine='paintbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+    self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['texture']['strength'],scalar)
+    self.assertEqual(bool(d['behavior'].get('modulations',{}).get('grainDepth')),modulated)
