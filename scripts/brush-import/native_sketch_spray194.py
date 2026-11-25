@@ -73,11 +73,19 @@ def lower194(data,root,params,name,catalog,external,resource):
  sample_source_value=params.get('ColorOption/sampleInputColor','')
  sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
  if spray_opacity_qt:
-  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor'):
+  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in values:
     value=values[key]
     if not isinstance(value,str):raise ValueError('Unsupported Spray color boolean type')
     values[key]='false' if value.lower() in ('','0','false') else 'true'
+ # KisColorOptionData reads the active HSV channels using QVariant::toInt.
+ # Values have been decoded once already; preserve the native Qt text type.
+ if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true':
+  from brush_numeric import qt_text_int
+  for key in ('ColorOption/hue','ColorOption/saturation','ColorOption/value'):
+   if key in values:
+    original=next((p for p in root.findall('param') if p.get('name')==key),None)
+    values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -150,7 +158,9 @@ def lower194(data,root,params,name,catalog,external,resource):
    # reads sensor XML before its own bytearray decoder, so retain decoded
    # text as QString rather than decoding it twice or parsing base64 as XML.
    attrs.pop('type')
-  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor') and attrs.get('type')=='bytearray':
+  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
