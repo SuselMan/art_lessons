@@ -32,3 +32,10 @@ it('picker and gallery agree on fixed and dynamic MyPaint erasers without changi
  const before=JSON.stringify([fixed,mixed,forced]);owned.records=[fixed,mixed,forced]
  try{expect([fixed,mixed,forced].map(galleryBrushRole)).toEqual(['eraser','drawing','eraser']);expect(pickerImportedBrushes('eraser')).toEqual([fixed,forced]);expect(pickerImportedBrushes()).toEqual([mixed]);expect(JSON.stringify([fixed,mixed,forced])).toBe(before);fixed.descriptor.mypaint!.settings[0].base=.5;expect(galleryBrushRole(fixed)).toBe('drawing')}finally{owned.records=[]}
 })
+it('keeps externally flagged MyPaint erasers with dynamic eraser mappings in drawing',async()=>{
+ const {galleryBrushRole,MYPAINT_SCHEMA}=await import('@grafetto/shared')
+ const dynamic=record('Dynamic external eraser','imported-127bbbbbbbbbbbbbbbbbbbbbb',156)
+ dynamic.descriptor.mypaint={version:1,kernel:'libmypaint-1.6.1',baseRadius:4,erase:true,settings:[{id:MYPAINT_SCHEMA.settings.find(s=>s.name==='eraser')!.id,base:0,inputs:[{id:0,points:[[0,-1],[1,0]]}]}]}
+ const before=JSON.stringify(dynamic);owned.records=[dynamic]
+ try{expect(galleryBrushRole(dynamic)).toBe('drawing');expect(pickerImportedBrushes()).toEqual([dynamic]);expect(pickerImportedBrushes('eraser')).toEqual([]);expect(JSON.stringify(dynamic)).toBe(before)}finally{owned.records=[]}
+})
