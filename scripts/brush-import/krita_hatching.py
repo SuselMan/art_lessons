@@ -165,6 +165,10 @@ def hatching_preset(data,root,params,name,catalog,external):
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
             value=float(text) if text else 0
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and not _qt_guard_text(node).strip():
+            # Present empty QString converts to zero; only missing properties
+            # use the read function's explicit default.
+            value=0
         else:value=numeric(params.get('Hatching/'+key),default)
         if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Hatching setting outside bounded range: '+key)
         return value

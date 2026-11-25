@@ -43,6 +43,15 @@ class HatchingDoubleByteArray(unittest.TestCase):
                 h=preset(kpp(engine='hatchingbrush',resources=extra),'empty.kpp',Catalog(Path(tmp)),{})['descriptor']['hatching']
                 actual=h['origin'][0 if key=='origin_x' else 1] if key.startswith('origin_') else h[key]
                 self.assertEqual(actual,0)
+    def test_empty_qstring_is_distinct_from_missing_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            common='<param name="PaintOpAction">1</param>'
+            def read(extra,name):return preset(kpp(engine='hatchingbrush',resources=common+extra),name,Catalog(Path(tmp)/name),{})['descriptor']['hatching']
+            self.assertEqual(read('','missing')['angle'],-60)
+            for i,value in enumerate(('','   ')):
+                self.assertEqual(read(f'<param name="Hatching/angle">{value}</param>',f'angle{i}')['angle'],0)
+                with self.assertRaisesRegex(ValueError,'separation'):
+                    read(f'<param name="Hatching/separation">{value}</param>',f'sep{i}')
     def test_typed_intervals_follow_plain_integer_and_fallback(self):
         for value in ('2','5','0','8',' +3 '):
             with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
