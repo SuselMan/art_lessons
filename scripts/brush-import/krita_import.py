@@ -1743,7 +1743,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raw_color_rate=float(params.get('ColorRateValue',1))
         except (ValueError,TypeError):
             raise ValueError('Invalid raw native ColorRateValue')
-        if not math.isfinite(raw_color_rate) or not 0<=raw_color_rate<=1:
+        if not math.isfinite(raw_color_rate) or enabled(params.get('PressureColorRate')) and not 0<=raw_color_rate<=1:
             raise ValueError('Raw native ColorRateValue outside0..1')
         color_rate=raw_color_rate if enabled(params.get('PressureColorRate')) else 0
         try:
