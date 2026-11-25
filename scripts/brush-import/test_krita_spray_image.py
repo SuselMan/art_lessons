@@ -112,10 +112,8 @@ class SprayImageImportTest(unittest.TestCase):
         data=base64.b64decode(fixture['sourceKppBase64'],validate=True)
         self.assertEqual(hashlib.sha256(data).hexdigest(),fixture['sourceSha256'])
         with tempfile.TemporaryDirectory()as tmp:
-            with self.assertRaisesRegex(ValueError, 'Implicit Krita Wash'):
-                preset(data,'legacy.kpp',Catalog(Path(tmp)/'public'),{})
-            # The public importer refuses implicit Wash. The private adapter
-            # now emits geometry v2; existing v1 data must retain its identity.
+            # The private adapter emits geometry v2; existing v1 data must
+            # retain its identity independently of public importer support.
             from krita_spray import spray_preset
             image=Image.open(io.BytesIO(data));root=ET.fromstring(image.info['preset'])
             params={node.get('name'):node.text or '' for node in root.findall('param')}

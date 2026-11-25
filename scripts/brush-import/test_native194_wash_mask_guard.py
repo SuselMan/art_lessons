@@ -25,9 +25,9 @@ class WashMaskGuardTests(unittest.TestCase):
                                 else:path.write_bytes(raw)
                                 catalog=convert.Catalog(Path(tmp)/('out'+suffix))
                                 convert_krita(path,catalog)
-                                if action is None:
+                                if action is None and timer=='true':
                                     self.assertIn('Implicit Krita Wash',str(catalog.skipped))
-                                elif action=='2' and mask!='false':
+                                elif action in ('2',None) and mask!='false':
                                     self.assertIn('Native Sketch/Spray Wash with masking brush is unsupported',str(catalog.skipped))
                                 else:
                                     self.assertEqual(catalog.skipped,[])

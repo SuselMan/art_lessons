@@ -630,8 +630,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # These Krita paintops read an absent PaintOpAction as Wash. Their
     # Grafetto adapters otherwise assume BuildUp, so do not silently change
     # composition while the full implicit-Wash path is not implemented.
-    if engine in ('sketchbrush', 'curvebrush', 'gridbrush', 'spraybrush') and 'PaintOpAction' not in params:
+    if engine in ('curvebrush', 'gridbrush') and 'PaintOpAction' not in params:
         raise ValueError('Implicit Krita Wash for '+engine+' is not supported')
+    if engine in ('sketchbrush', 'spraybrush') and 'PaintOpAction' not in params:
+        if depth or any(clock_enabled(params, k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
+            raise ValueError('Implicit Krita Wash with timer or nested brush is not supported')
+        params['PaintOpAction']='2'
     native_source_time=False
     for pen_key,pen_value in params.items():
         if TIMING195.get()and pen_key=='RateSensor':continue
@@ -2794,7 +2798,9 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
         if root.get('paintopid') in ('sketchbrush','spraybrush'):
             original_params={p.get('name'):p.text or '' for p in root.findall('param')}
             mask=original_params.get('MaskingBrush/Enabled','')
-            if original_params.get('PaintOpAction')=='2' and mask.lower() not in ('','false','0'):
+            if 'PaintOpAction' not in original_params and any(clock_enabled(native_params(root), k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
+                raise ValueError('Implicit Krita Wash with timer is not supported')
+            if original_params.get('PaintOpAction','2')=='2' and mask.lower() not in ('','false','0'):
                 raise ValueError('Native Sketch/Spray Wash with masking brush is unsupported')
         if root.get('paintopid')=='paintbrush':
             rotation_params={p.get('name'):p.text or '' for p in root.findall('param')}
