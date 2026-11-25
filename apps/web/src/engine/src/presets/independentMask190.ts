@@ -46,11 +46,11 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
 }
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
-  if (root.version !== 190 && root.version !== 191 && root.version !== 195 && root.version !== 212) return execution
+  if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')
-  // The195 roots own a child of its own revision family. The child role
+  // The194/195/212 roots own a child of its own revision family. The child role
   // carries that revision, so the child descriptor and its role agree.
-  const childVersion=root.version===195||root.version===212?(root.behavior.dual.brush.version as 190|191):undefined
+  const childVersion=root.version===194||root.version===195||root.version===212?(root.behavior.dual.brush.version as 190|191):undefined
   return { ...execution, maskRole190: { ...execution!.maskRole190!,...(childVersion?{version:childVersion}:{}),role: 'child' } }
 }
 

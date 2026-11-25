@@ -1,6 +1,6 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
 from native_timing195 import clock_enabled
-import base64,copy,io,xml.etree.ElementTree as ET
+import base64,copy,io,math,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
@@ -62,6 +62,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  if erase:composite='normal'
  action=params.get('PaintOpAction','1')
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
+ # Krita freehand creates the masking renderer only for indirect Wash; BuildUp
+ # never paints the child, so a canonical mask is lowered only for Wash.
+ masking=enabled(params.get('MaskingBrush/Enabled'))and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
  if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
   values['PressureLine width']='true'
@@ -73,7 +76,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    if enabled(v):ignored.append(k)
    values[k]='false'
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
-  if clock_enabled(params, k):ignored.append(k)
+  if clock_enabled(params, k)and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
  if definition.get('type')=='kis_text_brush':
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -127,6 +130,26 @@ def lower194(data,root,params,name,catalog,external,resource):
   # Only a genuinely consumed mask colour source needs the BEGIN snapshot.
   if family['particle'].get('image'):d['tip'].pop('sourceGeometry',None)
   if family['color'].get('sampleInput'):family['color']['sourcePolicy']='canonical-begin-v1'
+ if masking:
+  from curve_transfer import scaled_curve
+  from independent_mask190 import MODES
+  from krita_import import numeric
+  child,child_result,text_warning_child=lower_masking_child194(root,params,name,catalog,resources)
+  dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
+  if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
+  if enabled(params.get('MaskingBrush/UseMasterSize','true')):
+   ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+   if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
+   child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+  else:
+   size=child_result.get('sourceDefaults',{}).get('sizePx')
+   if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
+   dual['sizePolicy']={'kind':'resource','diameter':size}
+  b['dual']=dual
+  finalize_identity(child,data+b'\0MaskingBrush/Preset/')
+  result['compatibility'].extend({**note,'feature':'masking.'+note['feature']}for note in child_result['compatibility'])
+  if text_warning_child:result['compatibility'].append(compatibility('masking.nativeText194',text_warning_child))
+  result['compatibility'].append(compatibility('maskingBrush194','Native Sketch/Spray Wash masking child retained as an independent GrayA mask component with accumulated creamy composite, separate cursor/state and ten factory mask operations; no Qt/ICC/U8/native RNG or pixel identity claim.','supported'))
  validate194(d)
  from krita_tilt215 import upgrade_sketch194
  if upgrade_sketch194(d):

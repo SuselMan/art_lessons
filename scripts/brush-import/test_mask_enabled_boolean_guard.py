@@ -116,15 +116,21 @@ class MaskEnabledBooleanGuard(unittest.TestCase):
                 self.assertFalse(any('Unsupported noncanonical MaskingBrush/Enabled' in str(row) for row in out.skipped))
 
     def test_sketch_spray_wash_existing_guard(self):
+        child = '<Brush type="auto_brush"><MaskGenerator type="circle" diameter="16" ratio="1"/></Brush>'
         for engine in ('sketchbrush', 'spraybrush'):
             for value in ('true', 'yes'):
                 with self.subTest(engine=engine, value=value), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / 'test.kpp'
-                    path.write_bytes(native194(engine=engine, params={'PaintOpAction': '2', 'MaskingBrush/Enabled': value}))
+                    path.write_bytes(native194(engine=engine, params={'PaintOpAction': '2', 'MaskingBrush/Enabled': value, 'MaskingBrush/Preset/brush_definition': child}))
                     out = Catalog(Path(tmp) / 'out')
                     convert_krita(path, out)
-                    self.assertFalse(out.brushes)
-                    self.assertIn('Native Sketch/Spray Wash with masking brush is unsupported', out.skipped[0]['reasons'][0])
+                    if value == 'true':
+                        self.assertEqual(out.skipped, [])
+                        self.assertEqual(len(out.brushes), 1)
+                        self.assertIn('dual', out.brushes[0]['descriptor']['behavior'])
+                    else:
+                        self.assertFalse(out.brushes)
+                        self.assertIn('Unsupported noncanonical or timed MaskingBrush/Enabled', out.skipped[0]['reasons'][0])
 
     def test_private_adapter_does_not_inherit_public_guard(self):
         with tempfile.TemporaryDirectory() as tmp:

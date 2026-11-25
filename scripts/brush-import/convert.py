@@ -571,7 +571,7 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
         if gradient and 'positionDynamics' in foreground:validate_portable_dynamics(foreground['positionDynamics'])
 
 
-def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None):
+def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
     def hue_policies(v):
         if isinstance(v,dict):return ([v]if isinstance(v.get('combine'),dict)and v['combine'].get('policy')=='native-hue-v1'else[])+[c for key,child in v.items() if key!='brush' for c in hue_policies(child)]
         return [c for child in v for c in hue_policies(child)]if isinstance(v,list)else[]
@@ -712,6 +712,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     elif native195Root is not None:
         from independent_mask190 import component190
         if parent is not native195Root or native195Root.get('version')!=195 or native195Root.get('behavior',{}).get('dual',{}).get('brush')is not descriptor or descriptor.get('version')not in(190,191)or not component190(descriptor,False,descriptor['version']):raise ValueError('Invalid actual195 child component authority')
+        mask190=True
+    elif native194Root is not None:
+        from independent_mask190 import component190
+        if parent is not native194Root or native194Root.get('version')!=194 or native194Root.get('behavior',{}).get('dual',{}).get('brush')is not descriptor or descriptor.get('version')!=190 or not component190(descriptor,False,190):raise ValueError('Invalid actual194 child component authority')
         mask190=True
     elif native195:mask190=True
     elif sketchSpray194:

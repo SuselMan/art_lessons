@@ -559,7 +559,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if (this.imageStamp) gl.deleteProgram(this.imageStamp.program)
     this.imageStamp = undefined
   }
-  /** Stage the independent child mask for the Particle Wash path. */
+  /** One independent secondary mask owner: the child paints its own tile and
+   * the primary composite reads it back as the secondary coverage. The same
+   * owner serves the ordinary Pixel path and the Sketch/Spray194 Wash path. */
   private paintIndependentSecondary(target:BrushTarget,brush:BrushDescriptor,dabs:readonly Dab[],preset:PencilPreset,pressure:BrushPressureSettings,scratch:BehaviorScratch,finish:boolean,endpoint:(Dab&{baseSize:number})|undefined,execution:BrushExecutionContext|undefined,effectiveErase:boolean,mask190:boolean,maskResourceRoot190:BrushDescriptor|undefined):{secondaryState?:{scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer};secondaryDirty:BrushBounds|undefined}{
     const behavior=brush.behavior!
     const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
@@ -615,7 +617,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1i(c.u_secondaryCoverage,6)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
-      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===195||brush.version===212)?1:0)
+      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
       const wet=brush.wet
       const wrapSurface=(v:number,p:number):number=>((v%p)+p)%p
       gl.uniform4f(c.u_surface,wet?.granulation??0,wet?.mottle??0,wet?.bloom??0,wet?.feather??0)
@@ -688,7 +690,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
   }
   /** Same shared request owner; one existing no-ink AA line, not one Wash per hair. */
-  private paintBristleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,pressure:BrushPressureSettings,accepted:()=>void,sketchMask?:ReturnType<typeof prepareSketchMask>):void{
+  private paintBristleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,pressure:BrushPressureSettings,accepted:()=>void,sketchMask?:ReturnType<typeof prepareSketchMask>,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
     const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',kernel=direct194?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(!program194||program194!==this.nativeComposite194)throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
@@ -722,13 +724,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               tile.buffer.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
               request.buffer.copyRegionInto(entry.coverage,0,request.buffer.height-region.height,region.x,bottom,region.width,region.height)
               const patch={minX:region.originX,minY:region.originY,maxX:region.originX+region.width,maxY:region.originY+region.height}
-              this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,undefined,this.nativeComposite194,opacity*state.opacity)
+              this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,secondaryState,this.nativeComposite194,opacity*state.opacity)
             }else{
               entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
               kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch?undefined:color)
             }
           }
-          if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity)
+          if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
         }
         target.markContentPainted(bounds)
       }catch(error){failed=true;failure=error}
@@ -913,7 +915,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
-      this.paintBristleWash(target,dabs,brush,state,color,scratch,sketch194?1:preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},sketchMask)
+      // A Sketch/Spray194 Wash root owns an independent secondary mask. The
+      // child paints its own tile and the primary composite reads it back.
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      this.paintBristleWash(target,dabs,brush,state,color,scratch,sketch194?1:preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},sketchMask,secondary.secondaryState)
+      if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(particleWash){
@@ -925,11 +931,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     if(sprayWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Spray Wash requires its tiled stroke target')
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.sprayRequestPainter!.paint(target,dabs,brush,state,color,pressure,preset.sizeMultiplier,{
         accepted:()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},
         tile:tile=>{const entry=scratch.getOrCreate(tile.buffer);return{coverage:entry.coverage,previous:scratch.brushCeiling(tile.buffer)}},
-        present:(tile,bounds)=>{const entry=scratch.getOrCreate(tile.buffer);this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity)},
+        present:(tile,bounds)=>{const entry=scratch.getOrCreate(tile.buffer);this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondary.secondaryState)},
       },spray146?scratch.canonicalSource:undefined,undefined,nativePlan194?.spray)
+      if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     scratch.brushBehavior=state
@@ -944,19 +952,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       dabs=dabs.flatMap(dab=>curveInputRequests(dab,input))
       if(finish)dabs.push(...finishCurveInput(input))
     }
-    const independent = behavior.dual?.sampling === 'independent' ? behavior.dual.brush : undefined
-    const secondaryState = independent ? scratch.brushSecondary() : undefined
-    let secondaryDirty: BrushBounds | undefined
-    if (independent && secondaryState) {
-      const secondaryTarget: BrushTarget={
-        resolveForPaint:bounds=>target.resolveForPaint(bounds).map(tile=>({...tile,buffer:secondaryState.tile(tile.buffer)})),
-        // Includes the child's old + new provisional tail, even on finish()
-        // or when centreline resampling emits no new secondary dab.
-        markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
-      }
-      const child={...independent,behavior:independent.behavior??{version:2 as const}}
-      this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
-    }
+    // One independent secondary mask owner, shared with the Sketch/Spray194
+    // Wash branches above. The child paints its own tile; the primary
+    // composite reads it back as the secondary coverage.
+    const {secondaryState,secondaryDirty}=this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
 
     const accumulation=behavior.rendering?.accumulation
     // Source ellipse geometry remains on each stamp. Allocation uses native

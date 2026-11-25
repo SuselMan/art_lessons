@@ -110,7 +110,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     if(role.particle212Snapshot!==expected.particle212Snapshot||role.needTime!==expected.needTime||role.needSpeed!==expected.needSpeed||role.needRandom!==expected.needRandom||role.needGradient!==expected.needGradient)throw Error('Particle212 child role policy changed')
     assertBrushExecutionContext(child,execution)
   }
-  const nativeMask=(primary.version===190||primary.version===191||primary.version===195||primary.version===212)&&execution?.maskRole190?.rootId===primary.id
+  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212)&&execution?.maskRole190?.rootId===primary.id
   const sourceAware=child.behavior?.strokeInput!==undefined
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
   if(sourceAware||primary.version===212)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)

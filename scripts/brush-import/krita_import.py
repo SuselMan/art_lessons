@@ -2836,15 +2836,22 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                 raise ValueError('KPP must be a bounded PNG')
             source.load()  # PNG text chunks may follow IDAT.
             root=xml(source.info.get('preset',''))
-        # Freehand Wash uses the masking painter for both native families;
-        # the 194/195 bridge currently drops the mask. Refuse before wrappers.
+        # Freehand Wash uses the masking painter for both native families. The
+        # 194 bridge lowers a canonical enabled mask as an independent dual; a
+        # noncanonical boolean, a typed value or an independent timer cannot.
         if root.get('paintopid') in ('sketchbrush','spraybrush'):
             original_params={p.get('name'):p.text or '' for p in root.findall('param')}
             mask=original_params.get('MaskingBrush/Enabled','')
-            if 'PaintOpAction' not in original_params and any(clock_enabled(native_params(root), k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
+            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
+            typed=mask_node is not None and mask_node.get('type')=='bytearray'
+            timer=any(clock_enabled(native_params(root), k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
+            if 'PaintOpAction' not in original_params and timer:
                 raise ValueError('Implicit Krita Wash with timer is not supported')
             if original_params.get('PaintOpAction','2')=='2' and mask.lower() not in ('','false','0'):
-                raise ValueError('Native Sketch/Spray Wash with masking brush is unsupported')
+                if 'PaintOpAction' not in original_params:
+                    raise ValueError('Implicit Krita Wash with masking brush is unsupported')
+                if typed or timer or mask.lower() not in ('true','1'):
+                    raise ValueError('Unsupported noncanonical or timed MaskingBrush/Enabled for native Sketch/Spray Wash')
         if root.get('paintopid')=='paintbrush':
             rotation_params={p.get('name'):p.text or '' for p in root.findall('param')}
             mask=rotation_params.get('MaskingBrush/Enabled')
