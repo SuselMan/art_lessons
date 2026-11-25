@@ -1,6 +1,6 @@
 """Real authored mixed native bundles, not common-parser mocks."""
 from pathlib import Path
-import copy,io,json,struct,tempfile,unittest,zipfile
+import copy,io,json,math,struct,tempfile,unittest,zipfile
 from unittest.mock import patch
 from PIL import Image
 from brush_contract import Catalog
@@ -24,7 +24,7 @@ def failed_shared_and_new():
  return kpp(definition('shared.gbr'),resources=''.join('<param name="'+key+'"><![CDATA['+value+']]></param>'for key,value in params.items()))
 def bundle(path):
  with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED)as z:
-  for name,data in [('paintoppresets/a-accepted.kpp',accepted()),('paintoppresets/b-rejected.kpp',failed_sketch()),('paintoppresets/c-nested.kpp',failed_nested()),('paintoppresets/d-valid.myb',json.dumps({'version':3,'settings':{}}).encode()),('paintoppresets/e-rejected.myb',json.dumps({'version':3,'settings':{'not_a_mypaint_setting':{}}}).encode()),('brushes/shared.gbr',A),('brushes/failed.gbr',B)]:z.writestr(name,data)
+  for name,data in [('paintoppresets/a-accepted.kpp',accepted()),('paintoppresets/b-rejected.kpp',failed_sketch()),('paintoppresets/c-nested.kpp',failed_nested()),('paintoppresets/d-valid.myb',json.dumps({'version':3,'settings':{'radius_logarithmic':{'base_value':2,'inputs':{}}}}).encode()),('paintoppresets/e-rejected.myb',json.dumps({'version':3,'settings':{'not_a_mypaint_setting':{}}}).encode()),('brushes/shared.gbr',A),('brushes/failed.gbr',B)]:z.writestr(name,data)
 class NativePresetRollbackTests(unittest.TestCase):
  def test_bundle_preserves_shared_cas_and_removes_new_child_cas(self):
   with tempfile.TemporaryDirectory()as tmp:
@@ -52,7 +52,7 @@ class NativePresetRollbackTests(unittest.TestCase):
     key=asset(*args,**kwargs);created.append((key,catalog.assets[key]['file']));return key
    with patch.object(catalog,'asset',side_effect=track):convert_krita(path,catalog)
    new=[(key,name)for key,name in created if key not in shared];self.assertTrue(new);manifest=catalog.write()
-   self.assertEqual(len(catalog.brushes),2);self.assertEqual([b['source']for b in catalog.brushes],['a-accepted.kpp','d-valid.myb']);self.assertEqual(catalog.brushes[0],expected);self.assertEqual(len(catalog.skipped),3);self.assertEqual(catalog.assets,shared)
+   self.assertEqual(len(catalog.brushes),2);self.assertEqual([b['source']for b in catalog.brushes],['a-accepted.kpp','d-valid.myb']);self.assertEqual(catalog.brushes[0],expected);self.assertAlmostEqual(catalog.brushes[1]['descriptor']['mypaint']['baseRadius'],math.exp(2));self.assertEqual(len(catalog.skipped),3);self.assertEqual(catalog.assets,shared)
    for key,asset in shared.items():self.assertEqual((catalog.output/asset['file']).read_bytes(),raw[key])
    for key,name in new:self.assertNotIn(key,catalog.assets);self.assertFalse((catalog.output/name).exists())
    self.assertEqual(keep.read_text(),'do not delete');self.assertEqual(manifest['assets'],list(shared.values()))
