@@ -1,6 +1,6 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
 from native_timing195 import clock_enabled
-import copy,io,xml.etree.ElementTree as ET
+import base64,copy,io,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
@@ -45,6 +45,9 @@ def lower194(data,root,params,name,catalog,external,resource):
   if (engine=='sketchbrush' and k in ('PressureOffset scale','Offset scaleUseCurve','PressureLine width','Line widthUseCurve')
       and attrs.get('type')=='bytearray' and v in ('true','false','1','0')):
    attrs.pop('type')
+  # This value was decoded by the public reader. Preserve its QByteArray type
+  # and restore its encoding for the private Pixel reader's own decode.
+  if engine=='sketchbrush' and k=='Sketch/lineWidth' and attrs.get('type')=='bytearray':v=base64.b64encode(v.encode('utf-8')).decode('ascii')
   ET.SubElement(node,'param',attrs).text=v
  private=png_preset(node)
  def resolve(key):

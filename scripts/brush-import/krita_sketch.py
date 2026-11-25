@@ -122,12 +122,15 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if not simple and d['sketch']['distanceOpacity']:d['sketch']['distanceOpacityPolicy']='generic-clamp-v1'
     notes=[];controls={}
     for option,key in [('Line width','width'),('Offset scale','offset'),('Density','probability')]:
-        if key=='width' and nonpositive_width:continue # native max(.9, factor * nonpositive width)
         if not enabled(params.get('Pressure'+option)):continue
         local=[];values=size_like_controls(params,option,local,allow_time=True)
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Sketch '+option+' sensor combination')
         value=number(option+'Value',1,0,1)
         if value!=1:values.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,value],[1,value]]})
+        # Keep sensor evaluation and RNG-source accesses while forcing the
+        # same zero product before native's .9 minimum-width clamp.
+        if key=='width' and nonpositive_width and values:
+            values.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,0],[1,0]]})
         if len(values)>4:raise ValueError('Sketch sensor count limit')
         if values:controls[key]=values
         notes+=local
