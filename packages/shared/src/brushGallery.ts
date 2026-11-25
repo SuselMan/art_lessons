@@ -1,4 +1,5 @@
-import type { ImportedBrush } from './brushes.js'
+import type { BrushDescriptor, ImportedBrush } from './brushes.js'
+import { MYPAINT_SCHEMA } from './mypaintSchema.js'
 export type BrushGalleryRole = 'drawing' | 'eraser' | 'smudge'
 export type BrushGalleryTab = 'library' | 'favorites' | 'uploads'
 export interface BrushGalleryItem {
@@ -12,8 +13,17 @@ export interface BrushGalleryItem {
   strokePreview?: string
 }
 export interface BrushGalleryPage { items: BrushGalleryItem[]; total: number; offset: number; limit: number }
+/** Partial and dynamic MyPaint erasers can also paint; keep those reachable as drawing brushes.
+ * This is a browsing role only: it never alters the immutable renderer settings. */
+export function descriptorBrushRole(brush: BrushDescriptor): BrushGalleryRole {
+  if (brush.behavior?.erase || brush.mypaint?.erase) return 'eraser'
+  const eraserId = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'eraser')!.id
+  const eraser = brush.mypaint?.settings.find(setting => setting.id === eraserId)
+  if (eraser && eraser.base >= 1 && eraser.inputs.length === 0) return 'eraser'
+  return brush.model === 'mixer' ? 'smudge' : 'drawing'
+}
 export function galleryBrushRole(brush: ImportedBrush): BrushGalleryRole {
-  return brush.descriptor.behavior?.erase ? 'eraser' : brush.descriptor.model === 'mixer' ? 'smudge' : 'drawing'
+  return descriptorBrushRole(brush.descriptor)
 }
 
 export const NATIVE_GALLERY_BRUSHES = [
