@@ -216,3 +216,5 @@ it('admits explicit Krita tilt for native Rate while preserving old controls and
  d.behavior!.modulations.size![0].control='kritaTiltY';expect(isBrushLibrary(library(d))).toBe(false)
  d.behavior!.modulations.size![0].control='tiltX';d.behavior!.timing.rateDynamics![0].control='tiltX';expect(isBrushLibrary(library(d))).toBe(true)
 })
+
+it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})
