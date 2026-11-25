@@ -7,7 +7,7 @@ from brush_contract import finalize_identity,compatibility
 
 
 def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
-    from krita_import import preset,enabled,numeric,size_like_controls
+    from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     if 'PaintOpAction' in params and params['PaintOpAction'] != '1':
         raise ValueError('Unsupported Curve PaintOpAction (Wash is not supported)')
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
@@ -19,9 +19,14 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         raw_interval=500/rate
         if not math.isfinite(raw_interval)or raw_interval>320000000000:raise ValueError('Curve167 interval outside existing81 clock bound')
         interval=max(1,math.floor(raw_interval))
-    erase=params.get('CompositeOp','normal')=='erase'
-    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
-    if erase and (timer or any(clock_enabled(params,k)for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Curve EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
+    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
+    if erase and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
         v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
@@ -33,6 +38,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if erase:
         for node in transformed.findall('param'):
             if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+            if node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     # In Qt5, QVariant(QString/QByteArray) converts all strings except empty,
     # 0 and case-insensitive false to true. Limit this
     # normalization to Curve's own checkable width/opacity controls in the
