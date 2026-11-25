@@ -125,6 +125,18 @@ it('continues a mask when WebGL1 ceiling fallback owns an extra plane',()=>{
  }finally{scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
 })
 
+it('rejects an oversized staging reservation before changing existing pixels',()=>{
+ const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,4096,4096),scratch=new RibbonStrokeScratch(pool,false)
+ o.painter['ctx'].particle212Staging=()=>({pool,authority:{gl,assertCurrent:()=>{}},maxBytes:256*1024*1024,reserve:bytes=>bytes<=256*1024*1024?()=>{}:undefined})
+ try{
+  const brush=particle134();brush.version=212;brush.behavior!.dual={...structuredClone(realSpray194.behavior!.dual!),sizePolicy:{kind:'resource',diameter:1}}
+  const dab={...dab134(20),y:20,sourceSize:17,sourceScale:1,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5},tile=target.resolveForPaint({minX:0,minY:0,maxX:1,maxY:1})[0].buffer,revision=tile.contentRevision
+  o.painter.prepareRecordedStampResources(brush);o.painter.prepareParticleWash()
+  expect(()=>o.painter.paint(target,[dab],{sizeMultiplier:1}as PencilPreset,{brush,pressure:{size:true,opacity:true}},[.8,.2,.1],scratch,undefined,mask190RootExecution(brush,brushExecutionContext({version:1,sequentialSeed:0,strokeSeed:1})))).toThrow('budget unavailable')
+  expect(tile.contentRevision).toBe(revision);expect(scratch.brushBehavior).toBeUndefined();expect(pool.bytes.live).toBe(0);expect(o.acquire).not.toHaveBeenCalled()
+ }finally{scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
+})
+
 it('retains Particle reservation when pin cleanup fails during setup',()=>{
  const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,64,64),scratch=new RibbonStrokeScratch(pool,false)
  let failing=true,releases=0
