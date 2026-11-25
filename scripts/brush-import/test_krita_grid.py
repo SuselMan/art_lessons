@@ -32,6 +32,14 @@ class GridTests(unittest.TestCase):
             with self.subTest(value=value):
                 d=self.convert('<param name="ColorOption/sampleInputColor">'+value+'</param>')['descriptor']
                 self.assertFalse(d['grid']['sampleInput']);self.assertNotIn('source',d['mixer'])
+    def test_public_grid_qt_bytearray_sample_is_not_lost(self):
+        import base64
+        from krita_import import convert_krita
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);value=base64.b64encode(b'no').decode()
+            extra='<param name="PaintOpAction">1</param><param name="Grid/gridWidth">20</param><param name="Grid/gridHeight">20</param><param name="Grid/divisionLevel">0</param><param name="Grid/scale">1</param><param name="ColorOption/sampleInputColor" type="bytearray">'+value+'</param>'
+            path=root/'grid.kpp';path.write_bytes(kpp(engine='gridbrush',resources=extra));c=Catalog(root/'out');convert_krita(path,c)
+            self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertTrue(d['grid']['sampleInput']);self.assertEqual(d['mixer']['source'],'previousCanvas')
     def test_plain_foreground_grid_stays_supported(self):
         a=self.convert();self.assertNotIn('source',a['descriptor']['mixer']);self.assertEqual(a['descriptor']['mixer']['load'],1)
     def test_background_hsv_and_invalid_shape_rejected(self):
