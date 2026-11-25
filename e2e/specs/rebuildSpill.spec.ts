@@ -210,7 +210,7 @@ test(`five watercolor authors survive undo, late continuation, redo and fresh re
   test.skip(compact && process.env.E2E_WATERCOLOR_COMPACT !== '1', 'Set E2E_WATERCOLOR_COMPACT=1 for the compact fixture')
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
   // Keep the original scenario budget after extending the gate deadline.
-  test.setTimeout(idleBaseline ? 3_615_000 : 3_525_000)
+  test.setTimeout(idleBaseline ? 4_470_000 : 4_380_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
@@ -270,6 +270,7 @@ test(`five watercolor authors survive undo, late continuation, redo and fresh re
         dabs: Array.from({ length: 8 }, (_, n) => ({ x: (compact ? 150 : 780) + i * 10 + n * 16, y: y + n * 4, pressure: 0.8, tiltX: 0, tiltY: 0, size: 40, aspectRatio: 1, angle: 0, opacity: 0.5, t: n * 20 })),
       }) as { ok: boolean }
       expect(ack.ok).toBe(true)
+      return id
     }
     await Promise.all(donors.map((_, i) => paint(i, (compact ? 150 : 1100) + i * 30)))
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
@@ -322,8 +323,13 @@ test(`five watercolor authors survive undo, late continuation, redo and fresh re
     // This is a correctness gate, not a responsiveness measurement. On the
     // software renderer a rebuild can hold the page thread for many minutes.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __qaRebuildGate: { held: boolean } }).__qaRebuildGate.held), { timeout: 900_000 }).toBe(true)
-    await paint(firstDonor, compact ? 350 : 1350)
-    await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
+    const continuationId = await paint(firstDonor, compact ? 350 : 1350)
+    // Require this particular continuation as well as the original count.
+    // This correctness wait does not measure renderer responsiveness.
+    await Promise.all([page, peer].map(p => expect.poll(() => p.evaluate(id => {
+      const strokes = window.__engine!.getOperations().filter(op => op.type === 'stroke')
+      return strokes.length >= 6 && strokes.some(op => op.id === id)
+    }, continuationId), { timeout: 900_000, message: 'waiting for the continuation and 6 stroke operations' }).toBe(true)))
     await page.evaluate(() => { (window as unknown as { __qaRebuildGate: { released: boolean } }).__qaRebuildGate.released = true })
     await Promise.all([page, peer].map(settled))
     for (const p of [page, peer]) expect(await p.evaluate(() => (window as unknown as { __qaSpill: { readsInRebuild: number } }).__qaSpill.readsInRebuild)).toBe(0)
