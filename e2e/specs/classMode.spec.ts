@@ -156,6 +156,20 @@ test.describe('class mode', () => {
       })
 
       await test.step('both draw, and their previews reach the teacher\'s grid', async () => {
+        for (const [page, start] of [[alice, [420, 320]], [bob, [420, 420]]] as const) {
+          // The assignment opens the teacher monitor over the student's canvas.
+          // Close it before drawing; readiness alone does not detect overlays.
+          const monitor = page.getByRole('region', { name: 'Watch teacher’s board' })
+          await expect(monitor).toBeVisible()
+          await monitor.getByRole('button', { name: 'Close viewer' }).click()
+          await expect(monitor).toHaveCount(0)
+          await expect.poll(() => page.evaluate(([x, y]) => {
+            const canvas = document.querySelector('canvas')
+            if (!canvas) return false
+            const box = canvas.getBoundingClientRect()
+            return document.elementFromPoint(box.x + x, box.y + y) === canvas
+          }, start)).toBe(true)
+        }
         await drawStroke(alice, [[420, 320], [820, 340]])
         await drawStroke(bob, [[420, 420], [820, 440]])
         await waitForOperations(alice, 'stroke', 1)
