@@ -34,6 +34,10 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     history=number('strokeHistorySize',12,2,300)
     if int(history)!=history:raise ValueError('Curve history must be an integer')
     width=number('lineWidth',1,.1,1000)
+    def qt_curve_bool(key):
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        value=_qt_guard_text(node)
+        return value is not None and value.lower() not in ('','0','false')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     if erase:
         for node in transformed.findall('param'):
@@ -76,7 +80,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     d['sizeByPressure']=[[0,1],[1,1]]
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     # KisCurveOpOptionData::read uses getDouble without an explicit default.
-    trace={'version':2,'history':int(history),'smoothing':enabled(params.get('Curve/smoothing')),'connect':enabled(params.get('Curve/makeConnection')),'opacity':number('curvesOpacity',0,0,1)}
+    trace={'version':2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         if not enabled(params.get('Pressure'+option)):continue
