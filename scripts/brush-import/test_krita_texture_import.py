@@ -77,13 +77,14 @@ class TextureImportTests(unittest.TestCase):
 
     def test_unknown_application_keeps_explicit_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'12'})
+            # Pinned Krita enum 12 is HEIGHT; 16 is the first unknown mode.
+            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'16'})
             self.assertNotIn('application',t);self.assertNotIn('patternSize',t)
             self.assertTrue(any(n['feature']=='textureApplication' and n['status']=='unsupported' for n in b['compatibility']))
 
     def test_unhandled_texture_strength_remains_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'12','PressureTexture/Strength/':'true'})
+            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'16','PressureTexture/Strength/':'true'})
             self.assertTrue(any(n['feature']=='activeDynamics' and 'PressureTexture/Strength/' in n['detail'] for n in b['compatibility']))
 
     def test_resolution_cap_keeps_world_period(self):
