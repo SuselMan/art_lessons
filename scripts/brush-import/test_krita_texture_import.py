@@ -65,6 +65,16 @@ class TextureImportTests(unittest.TestCase):
                 self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
                 convert.validate_portable_profile(b['descriptor'])
 
+    def test_pressure_in_strength_keeps_gesture_maximum_control(self):
+        for mode in ('0','1'):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+                b,t,_,_=self.imported(tmp,{'Texture/Pattern/TexturingMode':mode,'PressureTexture/Strength/':'true','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="pressurein"><curve>0,0;1,1;</curve></params>'})
+                d=b['descriptor'];self.assertEqual(d['version'],231)
+                self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'pressureIn')
+                self.assertEqual(t['application']['mode'],'multiply' if mode=='0' else 'subtract')
+                convert.validate_portable_profile(d)
+                self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
+
     def test_unchecked_strength_ignores_stale_curve_and_constant(self):
         # Rock/Spread-Pattern/Water-Pattern keep an identity pressure curve in
         # XML while their native Strength checkbox is off. Hard subtract must

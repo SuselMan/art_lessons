@@ -8,3 +8,11 @@ it('admits static alpha bitmap with bounded source sampling and preserves unrela
  const l=make(),d=l.brushes[0].descriptor;d.tip={kind:'bitmap',mask:mask133,hardness:1,aspect:1,angle:0,rotation:'fixed',imageSampling:{kind:'integer-pyramid',signal:'inverse-gray',sourceRect:{x:0,y:0,width:4,height:4}}}
  expect(isBrushLibrary(l)).toBe(true);d.tip.imageSampling!.sourceRect.width=5;expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits ordinary alpha texture only when its strength uses PressureIn',()=>{
+ const l=make(),d=l.brushes[0].descriptor
+ d.texture={id:mask133,strength:.5,periodPx:4,patternSize:{width:4,height:4},application:{mode:'multiply',soft:false},offset:{x:0,y:0,randomX:false,randomY:false}}
+ d.behavior!.modulations!.grainDepth=[{control:'pressureIn',minimum:0,jitter:0}]
+ expect(isBrushLibrary(l)).toBe(true)
+ d.texture.application!.mode='darken';expect(isBrushLibrary(l)).toBe(false)
+})

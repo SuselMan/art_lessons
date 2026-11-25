@@ -1814,7 +1814,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('textureRandomOffset','Per-stroke pattern phase uses deterministic Grafetto RNG rather than Krita RNG.'))
             if enabled(params.get(prefix+'AutoInvertOnErase'))and erase_pattern is None:
                 notes.append(compatibility('textureEraseInvert','Automatic texture inversion on erasing is not implemented.','unsupported'))
-            controls=sensor_controls(params,'Texture/Strength/',notes,allow_time=timed_input) if texture_strength_enabled else []
+            texture_pressurein=(engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and not eraser and texture_mode in (0,1) and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))
+            controls=sensor_controls(params,'Texture/Strength/',notes,allow_time=timed_input,allow_pressure_in=texture_pressurein) if texture_strength_enabled else []
             if controls: behavior.setdefault('modulations',{})['grainDepth']=controls
             if texture_mode in(2,3) and any('combine'in c for c in controls):d['texture']['strength']=1
             if texture_mode in(2,3) and any(n['status']=='unsupported'and n['feature'].startswith('Texture/Strength/') for n in notes):raise ValueError('Unsupported Texture Lightness108 strength sensors')

@@ -25,3 +25,10 @@ it('replays pressure history with a bitmap alpha tip',()=>{
  const state=beginBrushBehavior(inputs[0]),samples=inputs.map(p=>behaviorStampsForDab(b,p,state,[1,0,0])[0].opacityScale)
  expect(samples[0]).toBeCloseTo(.25,4);expect(samples[1]).toBe(1);expect(samples[2]).toBe(1);expect(b.tip.mask).toBe('asset:'+'a'.repeat(64))
 })
+
+it('replays the maximum pressure as texture depth across chunk boundaries',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=231;b.behavior={version:2,modulations:{grainDepth:[{control:'pressureIn',minimum:0,jitter:0}]}}
+ const inputs=[{...dab,pressure:.25},{...dab,x:2,pressure:1},{...dab,x:3,pressure:.25}]
+ const run=(chunk:number)=>{let state=beginBrushBehavior(dab);const result:number[]=[];for(let i=0;i<inputs.length;i+=chunk){state=structuredClone(state);for(const p of unpackDabs(packDabs(inputs.slice(i,i+chunk))))result.push(behaviorStampsForDab(b,p,state,[1,0,0])[0].grainDepth)}return result}
+ expect(run(1)).toEqual(run(3));expect(run(3)[0]).toBeCloseTo(.25,4);expect(run(3).slice(1)).toEqual([1,1])
+})
