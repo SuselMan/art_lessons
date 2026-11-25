@@ -85,6 +85,21 @@ def lower194(data,root,params,name,catalog,external,resource):
    sensor=xml(values.get('DensitySensor') or '<params id="pressure"/>')
    if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
     raise ValueError('Noncanonical Sketch Density requires ordinary pressure sensor')
+ # Offset scale shares Density's native checkable curve reader. Reuse the
+ # ordinary root boundary and preserve the preflight guard for typed values.
+ if density_qt:
+  offset_changed=False
+  for key in ('PressureOffset scale','Offset scaleUseCurve'):
+   if key in values:
+    value=values[key]
+    if not isinstance(value,str):raise ValueError('Unsupported Sketch Offset scale boolean type')
+    original=next((p for p in root.findall('param') if p.get('name')==key),None)
+    offset_changed|=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
+    values[key]='false' if value.lower() in ('','0','false') else 'true'
+  if offset_changed and values.get('PressureOffset scale')=='true' and values.get('Offset scaleUseCurve','true')=='true':
+   sensor=xml(values.get('Offset scaleSensor') or '<params id="pressure"/>')
+   if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
+    raise ValueError('Noncanonical Sketch Offset scale requires ordinary pressure sensor')
  if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
   values['PressureLine width']='true'
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
@@ -110,6 +125,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   # behaviour of unrelated or noncanonical properties remain unchanged.
   if (engine=='sketchbrush' and k in ('PressureOffset scale','Offset scaleUseCurve','PressureLine width','Line widthUseCurve')
       and attrs.get('type')=='bytearray' and v in ('true','false','1','0')):
+   attrs.pop('type')
+  if density_qt and k in ('PressureOffset scale','Offset scaleUseCurve') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if density_qt and k in ('PressureDensity','DensityUseCurve') and attrs.get('type')=='bytearray':
    attrs.pop('type')
