@@ -15,6 +15,14 @@ def resources132():
 class ChildClock132(unittest.TestCase):
  def imported(self,tmp,patch=None,**options):
   params=params132();params.update(patch or{});raw=authored(params);path=Path(tmp)/'Own132.kpp';path.write_bytes(raw);catalog=convert.Catalog(Path(tmp)/'native');convert_krita(path,catalog,resources132(),**options);self.assertEqual(catalog.skipped,[]);return catalog,raw
+ def test_native195_child_time_is_preserved_and_portable(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c,_=self.imported(tmp);root=c.brushes[0]['descriptor'];child=root['behavior']['dual']['brush']
+   self.assertEqual((root['version'],child['version']),(195,190))
+   times=[v for v in child['behavior']['modulations']['size'] if v.get('control')=='time']
+   self.assertEqual(len(times),1);self.assertEqual((times[0]['period'],times[0]['periodic']),(6340,True))
+   env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}}
+   path=Path(tmp)/'native195.grafetto-brushes.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable195');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
  def test_default_API_preserves_active_time_fuzzy_pressure_child_and_subtract_Wash(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,raw=self.imported(tmp);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];self.assertEqual((d['version'],child['version']),(132,132));self.assertTrue(independent_child_clock132_pair(d));self.assertEqual(child['behavior']['clockRead'],{'version':1,'source':'primary'});self.assertNotIn('timing',child['behavior']);self.assertEqual(d['behavior']['dual']['blendMode'],'subtract');self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertIn('scatter',child);time=next(c for c in child['behavior']['modulations']['size']if c['control']=='time');self.assertEqual((time['period'],time['periodic']),(6340,True));self.assertEqual(time['curve']['samples'][0],1);self.assertIn('rotation',child['behavior']);self.assertFalse(any(n['status']=='unsupported'and n['feature']=='masking.SizeSensor'and 'sensor time'in n['detail']for n in c.brushes[0]['compatibility']));self.assertEqual(finalize_identity(copy.deepcopy(d),raw)['id'],d['id']);self.assertFalse(any('masking.SizeSensor: Unsupported Krita sensor time'in w for w in c.brushes[0]['warnings']))

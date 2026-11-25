@@ -238,3 +238,11 @@ it('new axis-aware sequential policy matches native draw count without changing 
  const {root,primary}=pair(),input=point();root.behavior!.sequentialRandom={version:1,kind:'qt5Taus88',policy:'scatterXY'}
  const state=beginBrushBehavior(input,primary);behaviorStampsForDab(root,input,state,[1,1,1]);expect(state.sequentialRandom!.draws).toBe(2)
 })
+it('stationary195 child uses captured sourceTime in independently sampled size and replay',()=>{
+ const {root,child}=pair();root.version=195;root.behavior!.timing={version:2,rate:20,hostRate:20,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
+ child.behavior!.modulations={size:[{control:'time',period:100,periodic:true,minimum:0,jitter:0}]}
+ const primary=mask190RootExecution(root,brushExecutionContext({version:1,sequentialSeed:1,strokeSeed:2}))!,execution=mask190ChildExecution(root,primary)!
+ const inputs=[0,25,50,75].map(sourceTime=>({...point(0,0),sourceTime,t:sourceTime}))
+ const run=(chunks:Dab[][])=>{const sampling:SecondarySamplingState={remaining:0},state=beginBrushBehavior(inputs[0],execution),emitted:Dab[]=[],sizes:number[]=[];for(const chunk of chunks)for(const dab of secondaryBrushDabs(root,child,chunk,sampling,true,undefined,execution)){emitted.push(dab);sizes.push(...behaviorStampsForDab(child,dab,state,[1,1,1]).map(s=>s.size))}return{emitted,sizes}}
+ const whole=run([inputs]);expect(run(inputs.map(d=>[d]))).toEqual(whole);expect(whole.emitted.map(d=>d.sourceTime)).toEqual(inputs.map(d=>d.sourceTime));expect(new Set(whole.sizes).size).toBeGreaterThan(1)
+})
