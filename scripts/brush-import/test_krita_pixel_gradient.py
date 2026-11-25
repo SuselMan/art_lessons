@@ -13,6 +13,7 @@ class PixelGradientTests(unittest.TestCase):
    d=c.brushes[0]['descriptor'];tip=d['tip'];self.assertEqual(d['version'],100)
    self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),bytes([255]*4))
    self.assertEqual((c.output/c.assets[tip['color']['gradient']['gray']]['file']).read_bytes(),bytes([0,64,128,255]))
+   self.assertIn('unadjusted gray',next(n['detail'] for n in c.brushes[0]['compatibility'] if n['feature']=='gradientTip'))
    convert.validate_portable_profile(d)
 
  def make(self,side=2,extra='',engine='paintbrush'):
