@@ -8,7 +8,7 @@ from native_mask190 import png_preset,text_resource
 from color_smudge193 import COMPONENT193,NATIVE_MODES,validate_smudge193
 
 def lower_smudge193(data,name,catalog,external,impl,options):
-    from krita_import import xml,enabled,numeric,preset_preview
+    from krita_import import xml,enabled,numeric,preset_preview,_qt_guard_text
     from independent_mask190 import COMPONENT190
     from texture_combinations191 import COMPONENT191
     from brush_contract import compatibility,finalize_identity
@@ -22,6 +22,9 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     # Only the private bridge substitutes foreground composite with normal. It
     # is restored as FOREGROUND ONLY after the existing native strategy parser.
     values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','FlowValue':'1','PressureFlow':'false','PressureSoftness':'false','PressureSharpness':'false','SoftnessValue':'1'}
+    curve_node=next((p for p in root.findall('param') if p.get('name')=='SizeUseCurve'),None)
+    size_curve=_qt_guard_text(curve_node)
+    if size_curve is not None and size_curve.lower() in ('yes','no'):values['SizeUseCurve']='true'
     resources=ChainMap({},external);definition=xml(values.get('brush_definition',''));text_warning=None
     if definition.get('type')=='kis_text_brush':
         definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -31,6 +34,8 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     for key,value in values.items():
         original=next((p for p in root.findall('param') if p.get('name')==key),None)
         attributes=dict(original.attrib) if original is not None else {'name':key}
+        if key=='SizeUseCurve' and size_curve is not None and size_curve.lower() in ('yes','no'):
+            attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value
     preview=preset_preview(image);preset_name=root.get('name')or name;bridge=png_preset(node)
     del image,root,node,params,values,definition
