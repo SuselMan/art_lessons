@@ -36,7 +36,17 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
   if(!record(d.texture))return false
   if(d.texture.material!==undefined||d.texture.eraseId!==undefined)return false
   const application=d.texture.application
-  if(!record(application)||!['multiply','subtract'].includes(String(application.mode))||typeof application.soft!=='boolean')return false
+  if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d))||typeof application.soft!=='boolean')return false
  }
  return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver')
+}
+
+/** Extended scalar texture clip for ordinary, non-noisy Hatching. */
+export function hasHatchingTexture222Scope(v:unknown):boolean {
+ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+ if(!obj(v)||v.version!==222||v.model!=='stamp'||v.paperInteraction!==0||!isBrushHatching(v.hatching)||!obj(v.texture)||!obj(v.tip)||!obj(v.behavior))return false
+ const t=v.texture,b=v.behavior,r=b.rendering,app=t.application,tip=v.tip
+ if(!obj(app)||!['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
+ if(['mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>tip[k]!==undefined))return false
+ return !['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)&&b.erase!==true&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

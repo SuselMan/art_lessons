@@ -110,7 +110,7 @@ class HatchingTextureTests(unittest.TestCase):
         self.assertEqual(texture['strength'], 1)
 
     def test_unsupported_texture_modes_are_refused_explicitly(self):
-        for mode in (4, 5):
+        for mode in (12, 13):
             with self.assertRaises(ValueError):
                 import_hatching(embedded_texture_params(mode=mode))
 
@@ -125,6 +125,14 @@ class HatchingTextureTests(unittest.TestCase):
         self.assertNotIn('texture', descriptor)
         self.assertFalse([note for note in result['compatibility'] if note['feature'] == 'texture'])
         self.assertFalse([note for note in result['compatibility'] if note['feature'] == 'hatchingTexture'])
+
+
+    def test_extended_texture_modes_keep_hatching_clip(self):
+        for raw,mode in [(4,'darken'),(5,'overlay'),(6,'colorDodge'),(7,'colorBurn'),(8,'linearDodge'),(9,'linearBurn'),(10,'hardMixPhotoshop'),(11,'hardMixSofterPhotoshop')]:
+            with self.subTest(mode=mode):
+                result=import_hatching(embedded_texture_params(mode=raw));d=result['descriptor']
+                self.assertEqual(d['version'],222);self.assertEqual(d['texture']['application']['mode'],mode)
+                self.assertEqual([n['status'] for n in result['compatibility'] if n['feature']=='hatchingTexture'],['approximate'])
 
 
 if __name__ == '__main__':

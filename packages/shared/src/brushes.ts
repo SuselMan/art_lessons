@@ -7,7 +7,7 @@ import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
 import {isCurveTraceDescriptor} from './brushCurveTrace.js'
-import {isHatchingDescriptor} from './brushHatching.js'
+import {hasHatchingTexture222Scope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope}from'./brushColorSmudge193.js'
@@ -100,6 +100,7 @@ import{isGridDescriptor,hasGridWash137Scope,type BrushGrid}from'./brushGrid.js'
 export type{BrushGrid}from'./brushGrid.js'
 export{hasGridWash137Scope,hasGridBeginIdentity137}from'./brushGrid.js'
 import{type BrushHatching}from'./brushHatching.js'
+export{hasHatchingTexture222Scope}from'./brushHatching.js'
 export type{BrushHatching}from'./brushHatching.js'
 import {type BrushCurveTrace}from'./brushCurveTrace.js'
 export type {BrushCurveTrace}from'./brushCurveTrace.js'
@@ -534,6 +535,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===222&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)))return false
@@ -918,7 +920,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if(record(t.application)&&['colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(t.application.mode))){
         const modern=Number(d.version)>=105&&d.model==='mixer'&&record(d.mixer)&&d.mixer.algorithm==='krita-mask'&&d.mixer.source==='previousCanvas'&&d.mixer.colorRateComposite===undefined&&d.mixer.paintThickness===undefined&&d.tip.kind==='bitmap'&&d.tip.animation===undefined&&d.tip.color===undefined&&d.tip.material===undefined&&record(d.behavior)&&d.behavior.dual===undefined&&d.behavior.erase!==true&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='normal'&&t.eraseId===undefined
         const pixel=Number(d.version)>=105&&d.model==='stamp'&&['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&record(d.behavior)&&(d.behavior.dual===undefined||mask190)
-        if(!texture191&&!pixel&&!modern&&!hasCloneTexture218Scope(d))return false
+        if(!texture191&&!pixel&&!modern&&!hasCloneTexture218Scope(d)&&!hasHatchingTexture222Scope(d))return false
       }
       if(record(t.application)&&['darken','overlay','linearDodge','linearBurn'].includes(String(t.application.mode))){
         const modern=Number(d.version)>=103&&d.model==='mixer'&&record(d.mixer)&&d.mixer.algorithm==='krita-mask'&&d.mixer.source==='previousCanvas'&&d.mixer.colorRateComposite===undefined&&d.mixer.paintThickness===undefined&&d.tip.kind==='bitmap'&&d.tip.animation===undefined&&d.tip.color===undefined&&d.tip.material===undefined&&record(d.behavior)&&d.behavior.dual===undefined&&d.behavior.erase!==true&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='normal'

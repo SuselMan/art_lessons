@@ -1,4 +1,4 @@
-import{hasCloneTexture218Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
+import{hasHatchingTexture222Scope,hasCloneTexture218Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSprayWash133Scope}from'../presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
 import{hasBristleWash135Scope,hasFilterBitmapMaskScope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
@@ -197,7 +197,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
       if(b!==brush||b.version<105)throw Error('Texture105 requires a root prepared brush')
       if(usesNativeFilterMask(b)&&mask190){/* Native Filter uses the existing scalar alpha texture shader. */}
       else if(b.model==='mixer')usesColorSmudgeTexture(b)
-      else if(!hasCloneTexture218Scope(b)&&(b.model!=='stamp'||b.behavior?.dual&&!mask190||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>b[k as keyof BrushDescriptor]!==undefined)))throw Error('Texture105 requires root Pixel or modern MASK')
+      else if(!hasCloneTexture218Scope(b)&&!hasHatchingTexture222Scope(b)&&(b.model!=='stamp'||b.behavior?.dual&&!mask190||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>b[k as keyof BrushDescriptor]!==undefined)))throw Error('Texture105 requires root Pixel or modern MASK')
     }
     if(b.bristle?.version===2&&b.bristle.ink.useSaturation){
       if(painter!=='stamp'||!b.bristle.saturationLookup)throw Error('Compiled Bristle saturation requires the stamp renderer')

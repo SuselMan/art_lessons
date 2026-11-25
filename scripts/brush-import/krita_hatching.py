@@ -63,7 +63,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Ordinary Build-up Hatching reads these same texture flags with Qt
     # getBool before forwarding them to its dab cache. Canonicalize only the
     # private Pixel bridge; the original KPP remains the identity source.
-    if family_qt_scope and texture_enabled and texture_mode in (0,1):
+    if family_qt_scope and texture_enabled and texture_mode in (0,1,4,5,6,7,8,9,10,11):
         params=dict(params)
         for key in (*texture_qt_keys,'Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve'):
             value=params.get(key)
@@ -85,8 +85,8 @@ def hatching_preset(data,root,params,name,catalog,external):
             if params.get(keyname) in ('yes','no'):params[keyname]='true'
     if texture_mode in (2,3) and not family_qt_scope and any(params.get(key) in ('yes','no') for option in ('Angle','Crosshatching','Thickness') for key in ('Pressure'+option,option+'UseCurve')):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
-    if texture_mode is not None and texture_mode not in (0,1,2,3):
-        raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only the native Multiply/Subtract alpha operations are supported')
+    if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
+        raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
     if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
         raise ValueError('Hatching texture erase inversion is not implemented')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
@@ -148,6 +148,10 @@ def hatching_preset(data,root,params,name,catalog,external):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
+    if texture_mode in (4,5,6,7,8,9,10,11):
+        from hatching_texture222 import hatching_texture222_scope
+        d['version']=222
+        if not hatching_texture222_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching Texture222 requires supported root alpha texture')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
     result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Procedural infinite lines clipped by the common tip replace native clipped DDA strokes. Pixel rounding/joins and non-subpixel endpoint rounding differ; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
     if 'texture' in d:

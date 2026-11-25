@@ -956,6 +956,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==222:
+            from hatching_texture222 import hatching_texture222_scope
+            if depth or not hatching_texture222_scope(d):raise ValueError('Invalid Hatching Texture222 scope')
         if isinstance(d,dict) and d.get('version') in (218,219,220,221):
             from clone_texture218 import clone_texture218_scope
             if depth or not clone_texture218_scope(d):raise ValueError('Invalid Clone Texture218 scope')
@@ -1247,7 +1250,7 @@ def portable_bundle(path,catalog):
             application=texture['application']
             if set(application)!={'mode','soft'} or type(application.get('soft'))is not bool:raise ValueError('Invalid Texture105 application')
             if depth or d['version']<105 or behavior.get('dual'):raise ValueError('Texture105 is root-only at revision105')
-            if d.get('model')=='stamp' and any(k in d and not (k=='clone' and d.get('version') in (218,219,220,221)) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
+            if d.get('model')=='stamp' and any(k in d and not (k=='clone' and d.get('version') in (218,219,220,221) or k=='hatching' and d.get('version')==222) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
         if d.get('model')=='mixer' and isinstance(texture,dict) and isinstance(texture.get('application'),dict) and texture['application'].get('mode')in('darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'):
             m=d.get('mixer',{});application=texture['application']
             if (depth or type(d.get('version'))!=int or d['version']<103 or set(application)!={'mode','soft'} or type(application['soft'])!=bool or m.get('algorithm')!='krita-mask' or m.get('source')!='previousCanvas' or m.get('colorRateComposite')is not None or m.get('paintThickness')is not None or tip.get('kind')!='bitmap' or any(k in tip for k in('animation','color','material')) or behavior.get('dual') or behavior.get('erase') or behavior.get('rendering',{}).get('blendMode')!='normal' or texture.get('eraseId')):
