@@ -14,7 +14,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     family_qt_scope=(params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     if family_qt_scope:
         params=dict(params)
-        for option in ('Angle','Crosshatching','Thickness'):
+        for option in ('Angle','Crosshatching','Separation','Thickness'):
             for key in ('Pressure'+option,option+'UseCurve'):
                 if key in params:
                     value=params[key]

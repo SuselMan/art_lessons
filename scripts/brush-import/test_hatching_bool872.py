@@ -31,6 +31,22 @@ class HatchingBoolean872(unittest.TestCase):
       path=Path(tmp)/'x.kpp';path.write_bytes(source(option,checked,'true',kind));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
       self.assertEqual(c.skipped,[])
       self.assertEqual(c.brushes[0]['descriptor']['hatching']['dynamics'],{'thickness':[{'control':'off','minimum':0,'jitter':0,'curve':[[0,0.5],[1,0.5]]}]})
+ def test_separation_qt_flags_require_valid_intervals(self):
+  for kind in (None,'bytearray'):
+   for checked,curve in (('true','true'),('yes','no'),('YES',' false '),(' false ','YES')):
+    with self.subTest(kind=kind,checked=checked,curve=curve),tempfile.TemporaryDirectory() as tmp:
+     raw=source('Separation',checked,curve,kind)
+     from PIL import Image,PngImagePlugin
+     import io,xml.etree.ElementTree as ET
+     image=Image.open(io.BytesIO(raw));node=ET.fromstring(image.info['preset'])
+     ET.SubElement(node,'param',name='Hatching/separationintervals').text='2'
+     metadata=PngImagePlugin.PngInfo();metadata.add_text('preset',ET.tostring(node,encoding='unicode'))
+     data=io.BytesIO();image.save(data,format='PNG',pnginfo=metadata)
+     path=Path(tmp)/'x.kpp';path.write_bytes(data.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+     self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['hatching']['dynamics']['separation'])
+   with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'bad.kpp';path.write_bytes(source('Separation','yes','yes',kind));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_false_remains_unchecked(self):
   for option in ('Angle','Crosshatching','Thickness'):
    with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:
