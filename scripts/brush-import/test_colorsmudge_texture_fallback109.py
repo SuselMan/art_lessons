@@ -48,13 +48,14 @@ class ColorSmudgeNativeTextureFallback109Tests(unittest.TestCase):
     # Schema-only stored historical grain control; no native reinterpretation
     # occurs on portable import and no historical real-export identity claimed.
     old=json.loads((Path(__file__).parent/'fixtures/smudge193_pre193_texture109.json').read_text());d=old['library']['brushes'][0]['descriptor'];d['texture'].pop('application');d['texture'].pop('patternSize');d['texture'].pop('offset');path=root/'old.grafetto-brushes.json';path.write_text(json.dumps(old));prior=Catalog(root/'old-portable');portable_bundle(path,prior);self.assertEqual(prior.brushes,old['library']['brushes'])
- def test_hatching_and_pixel_are_not_blanket_aliased_by_this_correction(self):
+ def test_hatching_and_pixel_apply_their_own_native_texture_rules(self):
   for engine in('paintbrush','hatchingbrush'):
    for raw in(2,3):
     with tempfile.TemporaryDirectory()as tmp:
      c,_=fixture(Path(tmp),raw,engine=engine)
-     # Pixel108 may independently add Lightness, or reject its own narrow
-     # combination. Either outcome must NOT be a ColorSmudge alias.
-     if not c.brushes:self.assertTrue(c.skipped);continue
-     b=c.brushes[0];self.assertFalse(any(n['feature']=='nativeTextureModeFallback'for n in b['compatibility']));self.assertNotEqual(b['descriptor'].get('texture',{}).get('application',{}).get('mode'),'subtract')
-     if engine=='hatchingbrush':self.assertNotIn('texture',b['descriptor']);self.assertTrue(any(n['feature']=='textureApplication'and n['status']=='unsupported'for n in b['compatibility']))
+     self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);b=c.brushes[0];d=b['descriptor'];notes=[n for n in b['compatibility'] if n['feature']=='nativeTextureModeFallback']
+     if engine=='paintbrush':
+      self.assertEqual(notes,[]);self.assertEqual(d['texture']['material']['kind'],'lightness' if raw==2 else 'gradient');self.assertNotEqual(d['texture'].get('application',{}).get('mode'),'subtract')
+     else:
+      self.assertEqual(d['texture']['application']['mode'],'subtract');self.assertEqual(len(notes),1);self.assertEqual(notes[0]['status'],'supported');self.assertIn('Hatching',notes[0]['detail']);self.assertNotIn('material',d['texture'])
+     m=c.write();env={'library':m,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in m['assets']}};path=Path(tmp)/'own.json';path.write_text(json.dumps(env));out=Catalog(Path(tmp)/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,[b]);self.assertEqual(out.assets,c.assets)
