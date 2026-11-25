@@ -9,6 +9,17 @@ class GridTests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as d:return preset(data,'test.kpp',Catalog(Path(d)),{})
     def test_legacy_diameter_and_point_source(self):
         a=self.convert('<param name="ColorOption/sampleInputColor">true</param>');self.assertEqual(a['descriptor']['version'],48);self.assertEqual(a['sourceDefaults']['sizePx'],20);self.assertEqual(a['descriptor']['mixer']['source'],'previousCanvas');self.assertFalse(a['descriptor']['grid']['colorPerCell'])
+    def test_qt_true_eraser_values_are_rejected(self):
+        import base64
+        for value in ('true','yes','no','YES',' false ','1'):
+            for typed in (False,True):
+                with self.subTest(value=value,typed=typed):
+                    text=base64.b64encode(value.encode()).decode() if typed else value
+                    flag='<param name="EraserMode"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+                    with self.assertRaisesRegex(ValueError,'Grid eraser composition'):self.convert(flag)
+        for value in ('','0','false','FALSE'):
+            with self.subTest(value=value):
+                self.assertIn('grid',self.convert('<param name="EraserMode">'+value+'</param>')['descriptor'])
     def test_plain_foreground_grid_stays_supported(self):
         a=self.convert();self.assertNotIn('source',a['descriptor']['mixer']);self.assertEqual(a['descriptor']['mixer']['load'],1)
     def test_background_hsv_and_invalid_shape_rejected(self):

@@ -10,7 +10,9 @@ def grid_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,numeric,preset_preview
     native_wash=params.get('PaintOpAction','1')=='2'
     if native_wash and any(clock_enabled(params, k)for k in('Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Grid Wash137 eraser/timed input unsupported')
-    if enabled(params.get('EraserMode')):raise ValueError('Grid eraser composition is not implemented')
+    # QVariant QString/QByteArray boolean conversion treats e.g. yes/no as
+    # true; reject every enabled native eraser until Grid erase is lowered.
+    if _native_bool(params,'EraserMode'):raise ValueError('Grid eraser composition is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Grid supports normal compositing only')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Grid timed input is not implemented')
     # Native getInt() reads these serialized QString/QByteArray values as
