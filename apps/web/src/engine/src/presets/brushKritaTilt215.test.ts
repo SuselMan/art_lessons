@@ -1,0 +1,19 @@
+import {expect,it} from 'vitest'
+import {beginBrushBehavior,brushDynamicValue} from './brushBehavior'
+import type {Dab,BrushDynamic} from '@grafetto/shared'
+const dab:Dab={x:0,y:0,size:10,pressure:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0}
+it('uses native symmetric sixty-degree axes and preserves legacy tilt interpretation',()=>{
+ const value=(control:BrushDynamic['control'],x:number,y:number)=>brushDynamicValue({control,minimum:0,jitter:0},{...dab,tiltX:x,tiltY:y},beginBrushBehavior(dab),0)
+ for(const axis of ['kritaTiltX','kritaTiltY'] as const)for(const a of [-90,-60,-30,0,30,60,90])expect(value(axis,a,a)).toBeCloseTo(Math.max(0,1-Math.abs(a)/60))
+ expect(value('kritaTiltX',30,60)).toBe(.5);expect(value('kritaTiltY',30,60)).toBe(0)
+ expect(value('tiltX',0,0)).toBe(.5);expect(value('tiltY',30,-30)).toBeCloseTo(1/3)
+})
+
+it('applies the two axis responses to emitted opacity and flow',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,flowByPressure:[[0,1],[1,1]] as [number,number][],behavior:{version:2 as const,modulations:{opacity:[{control:'kritaTiltX' as const,minimum:0,jitter:0}],flow:[{control:'kritaTiltY' as const,minimum:0,jitter:0}]}}}
+ const input={...dab,tiltX:30,tiltY:-15}
+ const stamp=behaviorStampsForDab(brush,input,beginBrushBehavior(input),[1,1,1])[0]
+ expect(stamp.opacityScale).toBeCloseTo(.5);expect(stamp.flowScale).toBeCloseTo(.75)
+})

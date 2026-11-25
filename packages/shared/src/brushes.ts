@@ -1,3 +1,4 @@
+import {hasKritaTilt215Controls,hasKritaTilt215Scope} from './brushKritaTilt215.js'
 import{hasNativePixel202Scope}from'./nativePixel202.js'
 export{hasNativePixel202Scope}from'./nativePixel202.js'
 import {resolveStationary195Role,isStationary195Component,hasStationary195Scope,stationary195RateInputRequirements} from './brushStationary195.js'
@@ -533,6 +534,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false

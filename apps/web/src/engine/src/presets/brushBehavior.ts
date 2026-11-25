@@ -290,6 +290,8 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
   const turn = (a: number): number => ((a / (Math.PI * 2)) % 1 + 1) % 1
   const sensor = d.control==='barrelRotation'||d.control==='tangentialPressure'?recordedPen188Carrier(d.control,dab):d.control === 'strokeRandom' ? d.randomSource ? keyedStrokeValue(d.randomSource.key,state) : brushDabRandom(state.seed,0xd0000+(d.randomStream ?? 0)) : d.control === 'random' ? clamp(random) : d.control === 'pressure' ? dab.pressure : d.control === 'pressureIn' ? Math.max(state.maxPressure??0,dab.pressure) : d.control === 'perspective' ? 1
     : d.control === 'tiltElevation' ? 1-clamp(penTilt(dab).angle/(Math.PI/2))
+      : d.control === 'kritaTiltX' ? clamp(1-Math.abs(dab.tiltX)/60)
+      : d.control === 'kritaTiltY' ? clamp(1-Math.abs(dab.tiltY)/60)
       : d.control === 'tiltX' ? clamp((dab.tiltX+90)/180)
       : d.control === 'tiltY' ? clamp((dab.tiltY+90)/180)
       : d.control === 'azimuth' ? turn(penTilt(dab).azimuth)
