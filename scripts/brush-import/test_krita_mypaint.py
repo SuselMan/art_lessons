@@ -29,9 +29,10 @@ class MyPaintTests(unittest.TestCase):
     def test_bundle_raw_json(self):
         with tempfile.TemporaryDirectory()as tmp:
             path=Path(tmp)/'test.bundle'
-            with zipfile.ZipFile(path,'w')as z:z.writestr('paintoppresets/test.myb',json.dumps({'version':3,'settings':{}}))
+            with zipfile.ZipFile(path,'w')as z:z.writestr('paintoppresets/test.myb',json.dumps({'version':3,'settings':{'radius_logarithmic':{'base_value':2,'inputs':{}}}}))
             catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog)
             self.assertEqual(len(catalog.brushes),1);self.assertEqual(catalog.skipped,[])
+            self.assertAlmostEqual(catalog.brushes[0]['descriptor']['mypaint']['baseRadius'],math.exp(2))
     def test_rejections(self):
         for key,value in [('unknown',0),('paint_mode',1)]:
             with self.assertRaises(ValueError):self.convert({key:{'base_value':value,'inputs':{}}})
