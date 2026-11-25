@@ -93,3 +93,18 @@ class DeformNativeAspect(unittest.TestCase):
             self.assertAlmostEqual(brush['deform']['rotationBase'], -math.pi / 6)
             self.assertIs(brush['deform']['rotationConstant'], True)
             self.assertAlmostEqual(math.cos(brush['tip']['angle'] - brush['deform']['rotationBase']), -1)
+
+    def test_portable_dynamic_rotation_base_must_match_tip_angle(self):
+        import math
+        from canonical_effect_scopes import validate_canonical_effect_scopes
+        base = -math.pi / 6
+        descriptor = {'deform': {'rotationBase': base}, 'tip': {'angle': base},
+                      'behavior': {'rotation': {'follow': 0, 'random': 'none',
+                                   'composition': {'additive': [], 'scaling': [{'control': 'pressure'}]}}}}
+        validate_canonical_effect_scopes(descriptor)
+        descriptor['tip']['angle'] = base + 2 * math.pi
+        validate_canonical_effect_scopes(descriptor)
+        for angle in (base + .1, base - math.pi, base + 1):
+            with self.subTest(angle=angle), self.assertRaisesRegex(ValueError, 'does not match'):
+                descriptor['tip']['angle'] = angle
+                validate_canonical_effect_scopes(descriptor)

@@ -19,6 +19,8 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
    if(Math.abs(Math.cos(delta)+1)>1e-9||Math.abs(Math.sin(delta))>1e-9)return false
   }else{
    if(d.deform.rotationConstant!==undefined)return false
+   const delta=d.tip.angle-d.deform.rotationBase
+   if(Math.abs(Math.cos(delta)-1)>1e-9||Math.abs(Math.sin(delta))>1e-9)return false
    if(!record(r)||r.follow!==0||r.random!=='none'||!record(r.composition))return false
    const c=r.composition
    if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||c.scaling[0].control!=='pressure')return false

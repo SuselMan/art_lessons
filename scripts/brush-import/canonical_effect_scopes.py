@@ -19,6 +19,8 @@ def validate_canonical_effect_scopes(d,depth=0):
             if abs(math.cos(delta)+1)>1e-9 or abs(math.sin(delta))>1e-9:raise ValueError('Invalid Deform constant Rotation')
         else:
             if 'rotationConstant' in deform:raise ValueError('Deform dynamic Rotation cannot be constant')
+            delta=tip['angle']-base
+            if abs(math.cos(delta)-1)>1e-9 or abs(math.sin(delta))>1e-9:raise ValueError('Deform dynamic Rotation base does not match tip angle')
             composition=rotation.get('composition') if _record(rotation) else None
             scaling=composition.get('scaling') if _record(composition) else None
             if not _record(rotation) or rotation.get('follow')!=0 or rotation.get('random')!='none' or not _record(composition) or composition.get('absolute') is not None or composition.get('additive')!=[] or not isinstance(scaling,list) or len(scaling)!=1 or not _record(scaling[0]) or scaling[0].get('control')!='pressure':

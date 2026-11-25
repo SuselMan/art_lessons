@@ -19,3 +19,10 @@ it('requires an explicit base for the constant native degree path',()=>{
  expect(isBrushDeform({...deform(),rotationBase:0,rotationConstant:true})).toBe(true)
  expect(isBrushDeform({...deform(),rotationBase:0,rotationConstant:false})).toBe(false)
 })
+it('requires dynamic Rotation base to match the tip modulo one turn',()=>{
+ const d=descriptor(),base=-Math.PI/6
+ const dynamic={...d,deform:{...d.deform,rotationBase:base},tip:{kind:'round',aspect:1,angle:base},behavior:{...d.behavior,rotation:{follow:0,random:'none',composition:{strength:1,additive:[],scaling:[{control:'pressure'}]}}}}
+ expect(isDeformDescriptor(dynamic)).toBe(true)
+ expect(isDeformDescriptor({...dynamic,tip:{...dynamic.tip,angle:base+2*Math.PI}})).toBe(true)
+ for(const angle of [base+.1,base-Math.PI,base+1])expect(isDeformDescriptor({...dynamic,tip:{...dynamic.tip,angle}})).toBe(false)
+})
