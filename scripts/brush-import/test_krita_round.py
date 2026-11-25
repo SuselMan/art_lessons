@@ -1,10 +1,12 @@
 """Authored settings only; round-marker is never selected by preset name."""
+import base64
 import copy
 import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from PIL import Image, PngImagePlugin
 import convert
 from krita_import import convert_krita
@@ -89,6 +91,20 @@ class RoundMarkerTests(unittest.TestCase):
         stale=self.read({'SizeValue':'.2','SizeSensor':'not XML','SpacingValue':'.3'})['descriptor']
         self.assertEqual(stale['sizeByPressure'],[[0,1],[1,1]])
         self.assertEqual(stale['behavior']['spacing']['coefficient'],.1)
+
+    def test_auto_spacing_uses_qt_boolean_conversion(self):
+        for value,expected in [('yes',True),('no',True),(' false ',True),('FALSE',False),('0',False),('',False)]:
+            with self.subTest(value=value):
+                spacing=self.read({'useAutoSpacing':value,'autoSpacingCoeff':'.8'})['descriptor']['behavior']['spacing']
+                self.assertEqual(spacing['mode'],'kritaAuto' if expected else 'diameter')
+        for value,expected in [('no',True),('false',False)]:
+            with self.subTest(typed=value),tempfile.TemporaryDirectory() as tmp:
+                source=Image.open(io.BytesIO(authored({'useAutoSpacing':value,'autoSpacingCoeff':'.8'})))
+                root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='useAutoSpacing')
+                node.set('type','bytearray');node.text=base64.b64encode(value.encode()).decode()
+                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+                path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['mode'],'kritaAuto' if expected else 'diameter')
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true'},'PressureSpacing'),

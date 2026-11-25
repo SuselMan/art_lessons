@@ -22,7 +22,7 @@ def roundmarker_preset(data, root, params, name):
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
-    from native_timing195 import TIMING195
+    from native_timing195 import TIMING195, _native_bool
     if TIMING195.get():allowed.update(('PaintOpSettings/isAirbrushing','PaintOpSettings/rate','PaintOpSettings/ignoreSpacing','AirbrushOption/isAirbrushing','AirbrushOption/rate','PressureRate','RateSensor','RateValue','RateUseCurve'))
     unknown = sorted(set(params) - allowed)
     if unknown:
@@ -52,7 +52,7 @@ def roundmarker_preset(data, root, params, name):
     opacity = value('OpacityValue', 1, 0, 1)
     if value('FlowValue', 1, 0, 1) != 1:
         raise ValueError('Round-marker requires unit constant flow')
-    auto = is_enabled(params.get('useAutoSpacing'))
+    auto = _native_bool(params,'useAutoSpacing')
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
     if auto and 0 < coefficient < .001:
         raise ValueError('Round-marker auto-spacing coefficient below supported .001')
