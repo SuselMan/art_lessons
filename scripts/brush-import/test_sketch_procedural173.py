@@ -5,7 +5,7 @@ from brush_contract import Catalog,finalize_identity
 from krita_import import preset
 from convert import portable_bundle
 PIN='c2a38084b68cdc8f9956fac440af7948db3e9253'
-def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_application=None,distance=False,catalog=None):
+def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_application=None,distance=False,catalog=None,old_signal=None):
  # The older adapter runs against current dependencies; it is a mixed baseline.
  # Compare the complete descriptor while explicitly recording 194's changed
  # execution profile, flow policy and source resources. This does not prove
@@ -22,6 +22,8 @@ def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_applic
    test.assertNotIn('color',expected['tip']);planes=actual['tip']['color']['planes'];test.assertEqual(len(planes),3)
    for aid in planes:test.assertEqual((catalog.output/catalog.assets[aid]['file']).read_bytes(),bytes([255]*16))
    expected['tip']['color']=actual['tip']['color']
+ elif old_signal is not None:
+  test.assertEqual(expected['sketch']['maskSignal'],old_signal);test.assertEqual(actual['sketch']['maskSignal'],'native-dab-v1');expected['sketch']['maskSignal']='native-dab-v1'
  test.assertNotEqual(expected['id'],actual['id']);expected['id']=actual['id'];test.assertEqual(expected,actual)
  test.assertEqual(finalize_identity(copy.deepcopy(actual),raw)['id'],actual['id'])
  for key in ('name','source','preview','sourceDefaults'):test.assertEqual(old.get(key),new.get(key))
