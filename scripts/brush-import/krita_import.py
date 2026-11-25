@@ -658,12 +658,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
-    # Public root Pixel: KisTextureOptionData reads this with getBool(),
+    # Public root Pixel/Color Smudge: KisTextureOptionData reads this with getBool(),
     # whose QVariant string conversion treats e.g. "no" and " false " as
     # true. Normalize only the working copy; the original KPP remains the
     # source of descriptor identity.
-    if (engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
-            and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+    if (engine in ('paintbrush','colorsmudge') and depth==0 and _SOURCE_SCOPE.get() is not None
+            and _SOURCE_SCOPE.get()[0]==engine and _allow_texture_material
             and params.get('MaskingBrush/Enabled','false').lower() in ('','0','false')):
         value=params.get('Texture/Pattern/Enabled')
         if isinstance(value,str) and value.lower() not in ('','0','false'):
@@ -2425,9 +2425,9 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
     except ValueError: decoded_enabled=None
     try: decoded_mask=_qt_guard_text(mask_node)
     except ValueError: decoded_mask='true'
-    ordinary_pixel=node.get('paintopid')=='paintbrush' and (decoded_mask is None or decoded_mask.lower() in ('','0','false'))
+    ordinary_native=node.get('paintopid') in ('paintbrush','colorsmudge') and (decoded_mask is None or decoded_mask.lower() in ('','0','false'))
     candidate=(node.get('paintopid')in('paintbrush','colorsmudge') and
-               (isinstance(decoded_enabled,str) and decoded_enabled.lower() not in ('','0','false') if ordinary_pixel else enabled(params.get('Texture/Pattern/Enabled'))))
+               (isinstance(decoded_enabled,str) and decoded_enabled.lower() not in ('','0','false') if ordinary_native else enabled(params.get('Texture/Pattern/Enabled'))))
     height=candidate and numeric(params.get('Texture/Pattern/TexturingMode'),0)in(12,13,14,15)
     del image,node,params
     if not height:

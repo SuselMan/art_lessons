@@ -18,8 +18,8 @@ def lower_texture191(data,name,catalog,external,impl,options):
  mask_node=next((n for n in root.findall('param')if n.get('name')=='MaskingBrush/Enabled'),None)
  value=_qt_guard_text(enabled_node)
  mask=_qt_guard_text(mask_node)
- ordinary_pixel=root.get('paintopid')=='paintbrush' and (mask is None or mask.lower() in ('','0','false'))
- active=(value is not None and value.lower() not in ('','0','false')) if ordinary_pixel else enabled(params.get('Texture/Pattern/Enabled'))
+ ordinary_native=root.get('paintopid') in ('paintbrush','colorsmudge') and (mask is None or mask.lower() in ('','0','false'))
+ active=(value is not None and value.lower() not in ('','0','false')) if ordinary_native else enabled(params.get('Texture/Pattern/Enabled'))
  if not active:raise ValueError('Texture191 needs active native pattern')
  token=COMPONENT191.set(True)
  try:
