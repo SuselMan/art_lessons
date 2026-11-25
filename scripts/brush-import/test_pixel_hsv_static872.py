@@ -6,6 +6,28 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class PixelHSVStatic872(unittest.TestCase):
+ def test_qstring_usecurve_true_pressure(self):
+  for checked in ('true','no'):
+   for usecurve in ('yes','no'):
+    for option,target in (('h','hue'),('s','saturation'),('v','value')):
+     with self.subTest(checked=checked,usecurve=usecurve,option=option),tempfile.TemporaryDirectory() as tmp:
+      params=(f'<param name="PaintOpAction">1</param><param name="Pressure{option}">{checked}</param>'
+              f'<param name="{option}UseCurve" type="string">{usecurve}</param><param name="{option}Value">.5</param>'
+              f'<param name="{option}Sensor">&lt;params id="pressure"/&gt;</param>')
+      p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+      catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+      self.assertEqual(catalog.skipped,[])
+      response=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]
+      self.assertEqual(response['control'],'pressure')
+      self.assertNotEqual(response['curve']['samples'][0],response['curve']['samples'][-1])
+
+ def test_qstring_usecurve_other_sensor_rejected(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PaintOpAction">1</param><param name="Pressures">true</param><param name="sUseCurve">yes</param><param name="sSensor">&lt;params id="speed"/&gt;</param>'
+   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+   self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
+
  def test_qstring_checked_and_false_curve(self):
   for flag in ('yes','no'):
    for option,target in (('h','hue'),('s','saturation'),('v','value')):
