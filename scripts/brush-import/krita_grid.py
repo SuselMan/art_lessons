@@ -69,7 +69,7 @@ def grid_preset(data,root,params,name,catalog,external):
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}}
     d['grid']={'version':1,'width':width,'height':height,'scale':scale,'offset':[number('horizontalOffset',0,-1e9,1e9),number('verticalOffset',0,-1e9,1e9)],'division':int(division),'pressureDivision':_native_bool(params,'Grid/pressureDivision'),'border':[number('verticalBorder',0,0,1000),number('horizontalBorder',0,0,1000)],'randomBorder':_native_bool(params,'Grid/randomBorder'),'shape':int(shape),'sampleInput':sample,'colorPerCell':_native_bool(params,'ColorOption/colorPerParticle'),'randomOpacity':_native_bool(params,'ColorOption/useRandomOpacity')}
     for key,native in [('fillBackground','fillBackground'),('mixBackground','mixBgColor')]:
-        if enabled(params.get('ColorOption/'+native)):d['grid'][key]=True
+        if _native_bool(params,'ColorOption/'+native):d['grid'][key]=True
     if enabled(params.get('ColorOption/useRandomHSV')):
         hsv={}
         for key,divisor in [('hue',180),('saturation',100),('value',100)]:
