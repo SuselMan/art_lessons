@@ -153,3 +153,9 @@ it('replays initialized Bristle population from captured source size under tilt'
  const replay=()=>{const first={...dab141(0,0,1),sourceSize:4,tiltX:30},last={...dab141(8,10,1),sourceSize:4,tiltX:30},state=beginBrushBehavior(first);behaviorStampsForDab(brush,first,state,[1,1,1]);return{out:behaviorStampsForDab(brush,last,state,[1,1,1]),state}}
  const a=replay(),b=replay();expect(a.out.length).toBeGreaterThan(0);expect(a).toEqual(b);expect(a.state.bristle!.initialization!.side).toBe(4)
 })
+
+it('evaluates Krita axis input inside a combined pressure sensor response',()=>{
+ const d={...dab,pressure:.25,tiltX:30},axis={control:'kritaTiltX' as const,minimum:0,jitter:0},pressure={control:'pressure' as const,minimum:0,jitter:0}
+ const sensor={control:'off' as const,minimum:0,jitter:0,combine:{mode:'max' as const,scaling:[axis,pressure],additive:[]}}
+ expect(brushDynamicValue(sensor,d,beginBrushBehavior(d),0)).toBe(.5)
+})

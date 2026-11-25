@@ -36,6 +36,12 @@ def scope(d):
     if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform or is_bristle else {'size','opacity','grainDepth'} if is_hatch else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
     if 'grainDepth' in m and texture is None:return False
     allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth')) else []
+    if not (is_deform or is_curve or is_hatch or is_bristle):
+        for values in m.values():
+            if isinstance(values,list):
+                for entry in values:
+                    combo=entry.get('combine') if isinstance(entry,dict) else None
+                    if isinstance(combo,dict) and 'absolute' not in combo and isinstance(combo.get('scaling'),list):allowed.extend(c for c in combo['scaling'] if isinstance(c,dict) and c.get('control') in NEW)
     for key in (() if is_deform or is_curve or is_bristle else ('mirror',) if is_hatch else ('spacing','mirror')):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)

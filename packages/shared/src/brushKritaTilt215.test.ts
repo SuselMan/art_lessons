@@ -76,3 +76,8 @@ it('retains captured source-size admission for initialized Bristle 215',async()=
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
  expect(hasBrushSourceInputs(d,[dab141()])).toBe(true);expect(hasBrushSourceInputs(d,[{...dab141(),sourceSize:undefined}])).toBe(false)
 })
+
+it('admits axis sensor in a bounded combined Pixel response and rejects unrelated versions',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.behavior.modulations.opacity=[{control:'off',minimum:0,jitter:0,combine:{mode:'max',scaling:[{control:'kritaTiltX',minimum:0,jitter:0},{control:'pressure',minimum:0,jitter:0}],additive:[]}}]
+ expect(isBrushLibrary(l)).toBe(true);d.version=57;expect(isBrushLibrary(l)).toBe(false)
+})

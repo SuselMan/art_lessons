@@ -26,6 +26,7 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  if(m.grainDepth!==undefined&&d.texture===undefined)return false
  if(Object.keys(m).some(k=>!(deform||bristle?['size','opacity']:hatch?['size','opacity','grainDepth']:curve?['opacity']:['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth']).includes(k)))return false
  const allowed=['size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'].flatMap(k=>Array.isArray(m[k])?(m[k] as unknown[]).filter(c=>obj(c)&&names.includes(String(c.control))):[])
+ if(!deform&&!curve&&!hatch&&!bristle)for(const list of Object.values(m))if(Array.isArray(list))for(const entry of list)if(obj(entry)&&obj(entry.combine)&&entry.combine.absolute===undefined&&Array.isArray(entry.combine.scaling))allowed.push(...entry.combine.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(!deform&&!curve&&!bristle)for(const profile of hatch?[b.mirror]:[b.spacing,b.mirror])if(obj(profile)&&Array.isArray(profile.dynamics))allowed.push(...profile.dynamics.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(b.colorAdjustment))for(const c of Object.values(b.colorAdjustment))if(obj(c)&&names.includes(String(c.control)))allowed.push(c)

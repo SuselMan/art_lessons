@@ -2399,7 +2399,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         else:
             d['version']=old_version;del d['tip']['alphaThreshold']['alignment']
     tilt215=False
-    if engine=='paintbrush' and depth==0 and d['version'] in (27,28,29,30,31,64,68,75,77,78,79,80,105) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
+    if engine=='paintbrush' and depth==0 and d['version'] in (27,28,29,30,31,57,58,59,60,64,68,75,77,78,79,80,105) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             tilt215=True
