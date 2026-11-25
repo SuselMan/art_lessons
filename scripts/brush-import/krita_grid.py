@@ -55,7 +55,7 @@ def grid_preset(data,root,params,name,catalog,external):
     try:scale=float(params['Grid/scale'])
     except (TypeError,ValueError):raise ValueError('Invalid Grid scale; zero/native conversion is unsupported') from None
     if not math.isfinite(scale) or not .01<=scale<=10:raise ValueError('Grid scale outside bounded range')
-    width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,16)
+    width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,25)
     if int(division)!=division:raise ValueError('Grid division must be integer')
     diameter=numeric(params.get('Grid/diameter'),width)or width
     if not math.isfinite(diameter)or not 1<=diameter<=1000:raise ValueError('Grid diameter outside1..1000')
