@@ -72,3 +72,10 @@ it('applies axis tilt to native alpha threshold strength',async()=>{
  const result=(tiltY:number)=>{const d={...dab,tiltY},stamp=behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0];return brushAlphaThreshold(.5,{...threshold,value:brushAlphaThresholdValue(threshold,stamp.sharpnessScale)})}
  expect(result(0)).toBe(1);expect(result(60)).toBe(0)
 })
+
+it('applies the axis sensor before native scaling rotation',async()=>{
+ const {brushRotationOffset}=await import('./brushBehavior')
+ const composition={strength:1,additive:[],scaling:[{control:'kritaTiltX' as const,minimum:0,jitter:0}]}
+ const angle=(tiltX:number)=>{const d={...dab,tiltX};return brushRotationOffset(composition,d,beginBrushBehavior(d))}
+ expect(angle(0)).toBeCloseTo(-2*Math.PI);expect(angle(30)).toBeCloseTo(-Math.PI);expect(angle(60)).toBeCloseTo(0)
+})

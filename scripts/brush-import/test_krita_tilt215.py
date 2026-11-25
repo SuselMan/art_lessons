@@ -7,6 +7,12 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_rotation_kpp(self):
+  options='<param name="PressureRotation">true</param><param name="RotationSensor"><![CDATA[<params id="xtilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['rotation']['composition']['scaling'][0]['control'],'kritaTiltX')
  def test_sharpness_kpp(self):
   options='<param name="PressureSharpness">true</param><param name="SharpnessSensor"><![CDATA[<params id="xtilt"/>]]></param><param name="SharpnessValue">.8</param>'
   with tempfile.TemporaryDirectory() as tmp:
