@@ -47,3 +47,8 @@ Darken, Overlay, Linear Dodge/Burn, Color Dodge/Burn и два Photoshop Hard Mi
 Они используют подготовленный stampEffects shader до обычной Clone-композиции;
 MockGL проверил все восемь кодов и отдельно несколько режимов Healing. Нативное
 U8-округление и пиксельное сравнение с Krita пока не подтверждены.
+
+Clone не передаёт базовому Krita dab cache флаги Lightness/Gradient. Поэтому
+сохранённые режимы Texture 2 и 3 Krita переводит в Subtract до обработки
+паттерна; новый импорт делает то же и сохраняет исходный KPP как identity.
+Python-проверка PNG с альфой и QVariant-bytearray отложена.

@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
-    from krita_import import preset,enabled
+    from krita_import import preset,enabled,_qt_guard_text
     reset_value=params.get('Duplicateop/ResetSourcePoint','false')
     if not isinstance(reset_value,str) or reset_value not in ('true','false','1','0','yes','no',''):
         raise ValueError('Unsupported Clone ResetSourcePoint boolean')
@@ -22,6 +22,14 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_scatter
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_scatter=strip_unused_native_scatter(transformed)
+    # DuplicateOp constructs KisBrushBasedPaintOp with TextureFlags=None:
+    # LIGHTNESS and GRADIENT are converted to SUBTRACT before preprocessing.
+    from brush_numeric import qt_text_int
+    texture_node=next((n for n in reversed(transformed.findall('param')) if n.get('name')=='Texture/Pattern/TexturingMode'),None)
+    texture_mode=qt_text_int(_qt_guard_text(texture_node),bytearray=texture_node.get('type')=='bytearray') if texture_node is not None and enabled(params.get('Texture/Pattern/Enabled')) else 0
+    fallback_mode=texture_mode if enabled(params.get('Texture/Pattern/Enabled')) and texture_mode in (2,3) else None
+    if fallback_mode is not None:
+        texture_node.attrib.pop('type',None);texture_node.text='1'
     for node in list(transformed):
         if node.get('name')in('CompositeOp','PaintOpAction','paintop'):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
@@ -64,6 +72,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
     if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
+    if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
     if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))
     if enabled(params.get('Texture/Pattern/Enabled')) and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
     if ignored_flow:ignored.append(compatibility('nativeIgnored.cloneFlow','Native DuplicateOp does not construct or apply a Flow option; original setting remains in source identity.','supported'))

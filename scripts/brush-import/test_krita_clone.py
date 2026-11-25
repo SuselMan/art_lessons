@@ -111,3 +111,16 @@ class CloneTests(unittest.TestCase):
                 with self.subTest(mode=mode,healing=healing),tempfile.TemporaryDirectory() as folder:
                     d=preset(kpp(engine='duplicate',resources=params),'clone.kpp',Catalog(Path(folder)),{'pattern.png':data.getvalue()})['descriptor']
                     self.assertEqual(d['version'],221 if healing else 218);self.assertEqual(d['texture']['application']['mode'],mode)
+
+    def test_texture_lightness_gradient_fall_back_to_native_subtract(self):
+        import io,base64
+        from PIL import Image
+        image=Image.new('RGBA',(2,2));image.putdata([(0,0,0,0),(0,0,0,128),(255,255,255,255),(80,80,80,255)]);data=io.BytesIO();image.save(data,format='PNG')
+        for raw,kind in [('1',None),('2',None),('3',None),(base64.b64encode(b'2').decode(),'bytearray'),(base64.b64encode(b'3').decode(),'bytearray')]:
+            attr='' if kind is None else ' type="bytearray"'
+            params='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode"'+attr+'>'+raw+'</param>'
+            with self.subTest(raw=raw,kind=kind),tempfile.TemporaryDirectory() as folder:
+                catalog=Catalog(Path(folder));r=preset(kpp(engine='duplicate',resources=params),'clone.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
+                self.assertEqual(d['version'],218);self.assertEqual(d['texture']['application']['mode'],'subtract');self.assertNotIn('material',d['texture'])
+                plane=(catalog.output/catalog.assets[d['texture']['id']]['file']).read_bytes();self.assertEqual(plane[:4],bytes([255,127,255,80]))
+                self.assertEqual(any(n['feature']=='nativeTextureModeFallback' and n['status']=='supported' for n in r['compatibility']),raw!='1')
