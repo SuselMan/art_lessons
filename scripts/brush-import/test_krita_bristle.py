@@ -102,6 +102,19 @@ class BristleTests(unittest.TestCase):
         ink=d['bristle']['ink'];self.assertEqual(len(ink['depletion']),4)
         self.assertEqual(ink['pressureWeight'],.25);self.assertEqual(ink['inkDepletionWeight'],70)
         self.assertTrue(ink['useOpacity']);self.assertFalse(ink['useSaturation'])
+    def test_disabled_out_of_range_weights_normalize_but_enabled_reject(self):
+        base='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param>'
+        for key,output in [('pressureWeights','pressureWeight'),('bristleLengthWeights','bristleLengthWeight'),('bristleInkAmountWeight','bristleInkAmountWeight'),('inkDepletionWeight','inkDepletionWeight')]:
+            for value in ('-1','101'):
+                param=f'<param name="HairyInk/{key}">{value}</param>'
+                with self.subTest(key=key,value=value):
+                    row=self.convert(base+'<param name="HairyInk/useWeights">false</param>'+param)
+                    self.assertFalse(row['descriptor']['bristle']['ink']['useWeights'])
+                    self.assertEqual(row['descriptor']['bristle']['ink'][output],50 if output=='inkDepletionWeight' else .5)
+                    self.assertTrue(any(n['feature']=='nativeIgnored.bristleWeights' for n in row['compatibility']))
+                    with self.assertRaisesRegex(ValueError,'Bristle ink setting outside bounded range'):
+                        self.convert(base+'<param name="HairyInk/useWeights">true</param>'+param)
+
     def test_invalid_amount_remains_explicit(self):
         for key,value in [('inkAmount','1'),('inkAmount','65537')]:
             with self.assertRaises(ValueError):self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/'+key+'">'+value+'</param>')

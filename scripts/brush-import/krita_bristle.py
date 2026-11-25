@@ -83,19 +83,30 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         amount=int(amount)
         curve=native_transfer(params.get('HairyInk/inkDepletionCurve','0,0;1,1;'),amount)
         samples=curve['samples'] if isinstance(curve,dict) else [i/(amount-1) for i in range(amount)]
+        use_weights=enabled(params.get('HairyInk/useWeights'))
+        ignored_weights=[]
         def ink_number(key,default,lo,hi):
             value=numeric(params.get('HairyInk/'+key),default)
-            if not math.isfinite(value) or not lo<=value<=hi:raise ValueError('Bristle ink setting outside bounded range: '+key)
+            if not math.isfinite(value):raise ValueError('Bristle ink setting outside bounded range: '+key)
+            if not lo<=value<=hi:
+                if use_weights:raise ValueError('Bristle ink setting outside bounded range: '+key)
+                # Native unweighted ink never reads these values. Preserve
+                # existing in-range descriptors, normalize only ignored values
+                # that the portable contract cannot represent.
+                ignored_weights.append(key)
+                return default
             return value
         d['version']=72
         d['bristle']['version']=2
         d['bristle']['ink']={'depletion':[struct.unpack('f',struct.pack('f',v))[0] for v in samples],
             'useOpacity':enabled(params.get('HairyInk/useOpacity','true')),'useSaturation':enabled(params.get('HairyInk/useSaturation')),
-            'useWeights':enabled(params.get('HairyInk/useWeights')),
+            'useWeights':use_weights,
             'pressureWeight':ink_number('pressureWeights',50,0,100)/100,
             'bristleLengthWeight':ink_number('bristleLengthWeights',50,0,100)/100,
             'bristleInkAmountWeight':ink_number('bristleInkAmountWeight',50,0,100)/100,
             'inkDepletionWeight':ink_number('inkDepletionWeight',50,0,100)}
+        if ignored_weights:
+            result['compatibility'].append(compatibility('nativeIgnored.bristleWeights','Disabled native ink weights outside portable bounds are ignored and normalized: '+', '.join(ignored_weights)+'.','supported'))
     if ink_enabled and d['bristle']['ink']['useSaturation']:
         from captured_bristle import install_bristle
         lookup,_quality=install_bristle(d['bristle']['ink'],catalog)
