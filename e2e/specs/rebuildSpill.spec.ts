@@ -140,8 +140,8 @@ async function hashes(page: Page, layerId: string) {
 }
 
 test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
-  // Preserve the scenario's existing 180 s budget in addition to the idle probe.
-  test.setTimeout(270_000)
+  const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
+  test.setTimeout(idleBaseline ? 270_000 : 180_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
@@ -156,11 +156,13 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     const peer = await context.newPage()
     await joinRoom(peer, roomId, 'Raster witness')
     await Promise.all([page, peer].map(instrumentSettle))
-    baselinePages = [page, peer]
-    await Promise.all(baselinePages.map(startBaseline))
-    await new Promise(resolve => setTimeout(resolve, 90_000))
-    await saveBaseline(baselinePages)
-    baselineSaved = true
+    if (idleBaseline) {
+      baselinePages = [page, peer]
+      await Promise.all(baselinePages.map(startBaseline))
+      await new Promise(resolve => setTimeout(resolve, 90_000))
+      await saveBaseline(baselinePages)
+      baselineSaved = true
+    }
     const box = (await page.locator('canvas').first().boundingBox())!
     await drawStroke(page, [[box.width / 2 - 80, box.height / 2], [box.width / 2 + 80, box.height / 2]], { size: 30 })
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke')))
