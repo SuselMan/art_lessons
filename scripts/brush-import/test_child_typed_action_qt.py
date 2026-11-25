@@ -60,7 +60,9 @@ class TypedAction(unittest.TestCase):
             root=ET.fromstring(Image.open(io.BytesIO(typed(raw))).text['preset'])
             next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled').text='false'
             with tempfile.TemporaryDirectory() as tmp:
-                c=convert(png_preset(root),Path(tmp));self.assertEqual(c.skipped,[]);self.assertNotIn('dual',c.brushes[0]['descriptor']['behavior'])
+                # Without active MaskingBrush, the existing bridge does not
+                # decode typed Wash; do not silently import it as BuildUp.
+                c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1);self.assertIn('typed Pixel PaintOpAction Wash',str(c.skipped[0]))
         with tempfile.TemporaryDirectory() as tmp:
             c=convert(typed(mixed('Rotation','yes','no',False,True),'%%%'),Path(tmp));self.assertEqual(len(c.skipped),1)
         root=ET.fromstring(Image.open(io.BytesIO(typed(mixed('Rotation','yes','no',False,True)))).text['preset']);ET.SubElement(root,'param',name='PaintOpAction').text='2'
