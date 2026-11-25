@@ -11,6 +11,17 @@ def pipe(dimensions,actual=None):
  header='%d ncells:%d dim:%d '%(count,count,len(dimensions))+' '.join('rank%d:%d sel%d:%s'%(i,rank,i,mode)for i,(mode,rank)in enumerate(dimensions))
  return ('Own\n'+header+'\n').encode()+b''.join(frame(i%100)for i in range(actual))
 class Dimensions113(unittest.TestCase):
+ def test_rank_one_constant_pressure_and_incremental_axes(self):
+  for mode in ('constant','pressure','incremental'):
+   for dims in ([('pressure',2),(mode,1)],[(mode,1),('pressure',2)]):
+    with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
+     c=self.imported(tmp,dims,2);a=c.brushes[0]['descriptor']['tip']['animation']
+     self.assertEqual(a['dimensions'],[{'mode':m,'rank':r} for m,r in dims])
+     data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode() for aid,asset in c.assets.items()}}
+     path=Path(tmp)/'rank-one.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out)
+     self.assertEqual(out.brushes,c.brushes)
+  for mode in ('angular','xtilt','ytilt','velocity','random'):
+   with self.subTest(mode=mode),self.assertRaises(ValueError):gih(pipe([('pressure',2),(mode,1)]))
  def imported(self,tmp,dims,actual):
   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(dims,actual)});self.assertEqual(c.skipped,[]);return c
  def test_genuine_two_three_four_dimensions_and_single_EOF_default_API(self):

@@ -7,6 +7,15 @@ const frames:NonNullable<BrushDescriptor['tip']['animation']>['frames']=['a','b'
 function brush(dimensions:Dim[]):BrushDescriptor{const angular=dimensions.some(d=>d.mode==='angular'),tilt=dimensions.some(d=>d.mode==='xtilt'||d.mode==='ytilt');return{...digitalBrushFromPreset('hard-round'),version:113,tip:{kind:'bitmap',mask:frames[0],animation:{mode:'dimensions',dimensions,frames,...(angular?{cursorPolicy:'first-request-v1'}:{}),...(tilt?{roundingPolicy:'qt5-half-up-v1'}:{})},hardness:1,aspect:1,angle:0,rotation:'fixed'},scatter:undefined,behavior:{version:2,...(angular?{strokeInput:{version:1,initialDirection:'cursorHistory'}}:{}),speedInput:{version:1,space:'view',maximum:30,estimator:'grafettoEMA30ms'},rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}}
 const d:Dab={x:0,y:0,pressure:1,normalizedSpeed:0,size:10,tiltX:-2,tiltY:0,sourceAngle:0,aspectRatio:1,angle:0,opacity:1,t:0}
 describe('113 runtime signed tensor selection',()=>{
+ it('selects correctly with a one-frame constant, pressure or incremental axis',()=>{
+  for(const mode of ['constant','pressure','incremental'] as const){
+   for(const dimensions of [[{mode,rank:1},{mode:'pressure' as const,rank:2}],[{mode:'pressure' as const,rank:2},{mode,rank:1}]]){
+    const b=brush(dimensions);b.tip.animation!.frames=frames.slice(0,2)
+    expect(brushAnimationIndex(b.tip,1,7,0,0)).toBe(0)
+    expect(brushAnimationIndex(b.tip,1,7,0,1)).toBe(1)
+   }
+  }
+ })
  it('adds signed strides before ONE uint32/actual EOF modulo',()=>{
   const b=brush([{mode:'pressure',rank:2},{mode:'xtilt',rank:3}]);expect(brushAnimationIndex(b.tip,1,9,0,1,0,0,-2,0)).toBe(1)
   // Raw terms 3 + (-2) = 1; per-axis unsigned/modulo gives 2, a distinct wrong frame.
