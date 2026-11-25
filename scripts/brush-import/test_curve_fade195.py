@@ -16,7 +16,7 @@ class CurveFade195Tests(unittest.TestCase):
             root=Path(tmp)
             for option,key in (('Line width','width'),('Curves opacity','opacity')):
                 baseline=None
-                for label,typed,value in (('canonical',False,'true'),('string-yes',False,'yes'),('string-no',False,'no'),('bytes-yes',True,'yes'),('bytes-no',True,'no')):
+                for label,typed,value in (('canonical',False,'true'),('string-yes',False,'yes'),('string-no',False,'no'),('bytes-yes',True,'yes'),('bytes-no',True,'no'),('upper',False,'YES'),('space',False,' false '),('bytes-space',True,' false ')):
                     with self.subTest(option=option,label=label):
                         node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
                         for prop,val in (('Pressure'+option,value),(option+'UseCurve',value),(option+'Sensor','<params id="pressure"><curve>0,0;1,1;</curve></params>')):
