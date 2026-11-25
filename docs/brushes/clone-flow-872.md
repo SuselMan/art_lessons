@@ -73,3 +73,7 @@ CloneFromProjection и CorrectPerspective) читаются через QVariant:
 остальные по умолчанию false. Указанный CorrectPerspective Krita игнорирует;
 новые импорты сохраняют это поведение и исходную идентичность KPP. Проверки
 множества Qt-кодировок добавлены, но Python-тесты пока отложены.
+
+Size, Opacity, Rotation и унаследованный Mirror читают флаги и режимы датчиков
+через Qt QVariant; новый импорт нормализует QString/QByteArray в приватном
+мосте, не меняя исходный KPP. Текущие Python-проверки этих кодировок отложены.

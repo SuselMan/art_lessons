@@ -182,3 +182,24 @@ class CloneTests(unittest.TestCase):
                     elif key=='CloneFromProjection':self.assertEqual(c.get('source')=='projectionCanvas',active)
                     else:self.assertEqual(any(n['feature']=='nativeIgnored.cloneCorrectPerspective' for n in r['compatibility']),active)
         self.assertTrue(self.convert()['descriptor']['clone']['moveSourcePoint'])
+
+    def test_native_clone_sensor_qt_boolean_spelling(self):
+        import base64,copy
+        controls=[('PressureSize','<param name="SizeUseCurve">true</param><param name="SizeValue">.5</param>'),('SizeUseCurve','<param name="PressureSize">true</param><param name="SizeValue">.5</param>'),('OpacityUseCurve',''),('PressureRotation','<param name="RotationUseCurve">true</param>'),('RotationUseCurve','<param name="PressureRotation">true</param>'),('PressureMirror','<param name="HorizontalMirrorEnabled">true</param>'),('HorizontalMirrorEnabled','<param name="PressureMirror">true</param>'),('VerticalMirrorEnabled','<param name="PressureMirror">true</param>')]
+        for flag,extra in controls:
+            expected=None
+            for kind,value in [('string','true'),('string','no'),('string',' false '),('bytearray','yes'),('bytearray',' 0 ')]:
+                raw=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
+                with self.subTest(flag=flag,kind=kind,value=value):
+                    r=self.convert(extra+'<param name="'+flag+'" type="'+kind+'">'+raw+'</param>');d=copy.deepcopy(r['descriptor']);d.pop('id')
+                    if expected is None:expected=d
+                    else:self.assertEqual(d,expected)
+
+    def test_native_clone_sensor_qt_integers(self):
+        import base64,copy
+        sensor='<![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]>'
+        for raw,kind,expected in [('1.5','string','0'),('4294967296','string','0'),('+001','string','1'),(base64.b64encode(b' 1 ').decode(),'bytearray','1')]:
+            results=[]
+            for typ,text in [(kind,raw),('string',expected)]:
+                r=self.convert('<param name="PressureSize">true</param><param name="SizeSensor">'+sensor+'</param><param name="SizecurveMode" type="'+typ+'">'+text+'</param>');d=copy.deepcopy(r['descriptor']);d.pop('id');results.append(d)
+            self.assertEqual(results[0],results[1])

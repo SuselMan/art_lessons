@@ -33,6 +33,23 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     # LIGHTNESS and GRADIENT are converted to SUBTRACT before preprocessing.
     from brush_numeric import qt_text_int
     nodes={n.get('name'):n for n in transformed.findall('param')}
+    # These are the actual DuplicateOp curve consumers and the inherited
+    # mirror postprocessor. Normalize the private bridge, not the KPP.
+    for option in ('Size','Opacity','Rotation','Mirror','Texture/Strength/'):
+        for key in ('Pressure'+option,option+'UseCurve',option+'UseSameCurve','Custom'+option):
+            node=nodes.get(key)
+            if node is None:continue
+            value=_qt_guard_text(node)
+            node.attrib.pop('type',None);node.text='true' if value.lower() not in ('','0','false') else 'false'
+        node=nodes.get(option+'curveMode')
+        if node is not None:
+            value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+            node.attrib.pop('type',None);node.text=str(value)
+    for key in ('HorizontalMirrorEnabled','VerticalMirrorEnabled'):
+        node=nodes.get(key)
+        if node is None:continue
+        value=_qt_guard_text(node)
+        node.attrib.pop('type',None);node.text='true' if value.lower() not in ('','0','false') else 'false'
     enabled_node=nodes.get('Texture/Pattern/Enabled')
     raw_enabled=_qt_guard_text(enabled_node)
     texture_enabled=isinstance(raw_enabled,str) and raw_enabled.lower() not in ('','0','false')
