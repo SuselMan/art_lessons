@@ -112,6 +112,7 @@ def lower194(data,root,params,name,catalog,external,resource):
   value=values['ShapeDynamics/randomSize']
   if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
   values['ShapeDynamics/randomSize']='false' if value.lower() in ('','0','false') else 'true'
+ fixed_angle_folded=False
  # ShapeDynamics fixedRotation is also Qt bool; its active angle is getInt.
  if random_size_qt and 'ShapeDynamics/fixedRotation' in values:
   value=values['ShapeDynamics/fixedRotation']
@@ -121,9 +122,14 @@ def lower194(data,root,params,name,catalog,external,resource):
   from brush_numeric import qt_text_int
   original=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
   native_angle=qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray') & 0xffff
-  # Krita stores this value in quint16 before any weighted rotation/follow
-  # interpolation. Reducing modulo 360 would change those interpolations.
-  if native_angle>360:raise ValueError('Spray quint16 fixed angle outside supported 0..360')
+  # Only reduce turns when Krita does not interpolate this angle with
+  # another angle; otherwise modulo reduction changes the interpolation.
+  if native_angle>360:
+   for flag in ('randomRotation','followCursor','followDrawingAngle'):
+    v=params.get('ShapeDynamics/'+flag,'')
+    if not isinstance(v,str) or v.lower() not in ('','0','false'):
+     raise ValueError('Spray quint16 fixed angle with interpolation is unsupported')
+   native_angle%=360;fixed_angle_folded=True
   values['ShapeDynamics/fixedAngle']=str(native_angle)
  # A newly admitted randomRotation boolean must not pick our legacy .5
  # default: native getDouble returns 0 for a missing/invalid weight.
@@ -339,5 +345,6 @@ def lower194(data,root,params,name,catalog,external,resource):
  if ignored:result['compatibility'].append(compatibility('ignoredNative194','Native consumer does not instantiate these copied Pixel options: '+', '.join(sorted(set(ignored))), 'supported'))
  result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch','spraySourceTiming','sprayCurveAA')]
  result['compatibility'].append(compatibility('sketchSpray194','Whole native masks, per-request source inputs, selected composite and PaintingMode retained. Original mask/particle geometry and native selector call boundary remain independent; Qt/ICC/U8/native RNG/line pixel identity is not claimed.'))
+ if fixed_angle_folded:result['compatibility'].append(compatibility('sprayFixedAngleTurns','Krita quint16 angle reduced modulo a full turn only when random/follow interpolation is disabled. Native floating-point and rasterization identity are not claimed.'))
  if text_warning:result['compatibility'].append(compatibility('nativeText194',text_warning))
  image=Image.open(io.BytesIO(data));image.load();result.update(name=root.get('name')or name,preview=preset_preview(image));result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];finalize_identity(d,data);return result
