@@ -40,7 +40,7 @@ def roundmarker_preset(data, root, params, name):
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
         raise ValueError('Conflicting round-marker engine parameter')
-    if params.get('CompositeOp', 'normal') != 'normal' or any(is_enabled(params.get(key)) for key in ('EraserMode', 'Krita/erase')):
+    if params.get('CompositeOp', 'normal') != 'normal' or _native_bool(params,'EraserMode') or is_enabled(params.get('Krita/erase')):
         raise ValueError('Round-marker supports only normal non-eraser compositing')
 
     def value(key, default, low, high):

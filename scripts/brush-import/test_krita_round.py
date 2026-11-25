@@ -106,6 +106,18 @@ class RoundMarkerTests(unittest.TestCase):
                 path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['mode'],'kritaAuto' if expected else 'diameter')
 
+    def test_noncanonical_eraser_flag_is_not_silently_ignored(self):
+        for value in ('yes','no',' TRUE ','2'):
+            with self.subTest(value=value):self.assertIn('non-eraser',self.read({'EraserMode':value},fail=True))
+        for value in ('','false','0'):
+            with self.subTest(value=value):self.assertIn('descriptor',self.read({'EraserMode':value}))
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Image.open(io.BytesIO(authored({'EraserMode':'no'})));root=ET.fromstring(source.info['preset'])
+            node=next(n for n in root.findall('param') if n.get('name')=='EraserMode');node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+            path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+            self.assertEqual(catalog.brushes,[]);self.assertIn('non-eraser',catalog.skipped[0]['reasons'][0])
+
     def test_size_checked_and_curve_flags_use_qt_boolean(self):
         for checked in ('yes','no'):
             for curve in ('yes','no'):
