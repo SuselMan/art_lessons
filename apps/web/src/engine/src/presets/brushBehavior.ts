@@ -237,6 +237,12 @@ function penTilt(dab:Dab): {angle:number;azimuth:number} {
   const x=Math.tan(dab.tiltX*Math.PI/180),y=Math.tan(dab.tiltY*Math.PI/180)
   return {angle:Math.atan(Math.hypot(x,y)),azimuth:Math.atan2(y,x)}
 }
+/** KisPaintInformation::tiltElevation, with the native 60-degree axes. */
+function kritaTiltElevation(dab:Dab):number {
+  const x=clamp(dab.tiltX/60,-1,1),y=clamp(dab.tiltY/60,-1,1)
+  const lesser=Math.min(Math.abs(x),Math.abs(y))
+  return Math.acos(Math.min(1,Math.hypot(x,y)/Math.sqrt(1+lesser*lesser)))/(Math.PI*.5)
+}
 function keyedStrokeValue(key: string, state: BrushBehaviorState): number {
   const seeds=state.execution?.brushRandom
   if (!seeds) throw Error('Keyed brush source requires an explicit gesture context')
@@ -290,6 +296,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
   const speed = prev ? travel / Math.max(1, dab.t - prev.t) : 0
   const turn = (a: number): number => ((a / (Math.PI * 2)) % 1 + 1) % 1
   const sensor = d.control==='barrelRotation'||d.control==='tangentialPressure'?recordedPen188Carrier(d.control,dab):d.control === 'strokeRandom' ? d.randomSource ? keyedStrokeValue(d.randomSource.key,state) : brushDabRandom(state.seed,0xd0000+(d.randomStream ?? 0)) : d.control === 'random' ? clamp(random) : d.control === 'pressure' ? dab.pressure : d.control === 'pressureIn' ? Math.max(state.maxPressure??0,dab.pressure) : d.control === 'perspective' ? 1
+    : d.control === 'kritaTiltElevation' ? kritaTiltElevation(dab)
     : d.control === 'tiltElevation' ? 1-clamp(penTilt(dab).angle/(Math.PI/2))
       : d.control === 'kritaTiltX' ? clamp(1-Math.abs(dab.tiltX)/60)
       : d.control === 'kritaTiltY' ? clamp(1-Math.abs(dab.tiltY)/60)

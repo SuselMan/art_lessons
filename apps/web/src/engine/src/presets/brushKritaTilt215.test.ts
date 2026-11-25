@@ -129,3 +129,11 @@ it('routes axis strength into the texture clip of a Hatching stamp',async()=>{
  const stamp=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0]}
  expect(stamp(0).grainDepth).toBe(1);expect(stamp(30).grainDepth).toBe(.5);expect(stamp(30).hatching).toEqual(stamp(0).hatching)
 })
+
+it('uses Krita elevation normalization for both degree axes while preserving legacy records',async()=>{
+ const {sourceSensorValue}=await import('./sourceSensors')
+ const native=(xTilt:number,yTilt:number)=>sourceSensorValue({id:'tiltElevation'},{pressure:1,maxPressure:1,tangentialPressure:0,speed:0,drawingAngle:0,lockedDrawingAngle:0,rotation:0,xTilt,yTilt,tiltDirectionOffset:0,perspective:1,time:0,dabSequence:0,distance:0,hover:false})
+ const actual=(control:'kritaTiltElevation'|'tiltElevation',x:number,y:number)=>{const d={...dab,tiltX:x,tiltY:y};return brushDynamicValue({control,minimum:0,jitter:0},d,beginBrushBehavior(d),0)}
+ for(const [x,y] of [[0,0],[30,0],[-30,30],[60,0],[60,60],[-90,15]])expect(actual('kritaTiltElevation',x,y)).toBeCloseTo(native(x,y),12)
+ expect(actual('kritaTiltElevation',60,0)).toBe(0);expect(actual('tiltElevation',60,0)).toBeCloseTo(1/3)
+})

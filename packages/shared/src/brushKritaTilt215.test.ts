@@ -51,3 +51,8 @@ it('admits Hatching alpha texture with axis strength and rejects non-native mode
  d.hatching={version:1,angle:0,separation:8,thickness:4,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true};d.texture={id,periodPx:2,strength:.8,application:{mode:'multiply',soft:false}}
  expect(isBrushLibrary(l)).toBe(true);d.texture.application.mode='subtract';expect(isBrushLibrary(l)).toBe(true);d.texture.application.mode='overlay';expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('requires explicit 215 authority for native tilt elevation',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.behavior.modulations.opacity[0].control='kritaTiltElevation';expect(isBrushLibrary(l)).toBe(true)
+ d.version=27;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior.modulations.opacity.push({control:'tiltElevation',minimum:0,jitter:0});expect(isBrushLibrary(l)).toBe(false)
+})

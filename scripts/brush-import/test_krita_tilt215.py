@@ -7,6 +7,14 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_declination_kpp_for_pixel_deform_curve_and_hatching(self):
+  cases=(('paintbrush','Size','behavior','modulations','size'),('deformbrush','Size','behavior','modulations','size'),('curvebrush','Line width','curveTrace','dynamics','width'),('hatchingbrush','Thickness','hatching','dynamics','thickness'))
+  for engine,option,section,group,key in cases:
+   options='<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="declination"/>]]></param>'
+   with self.subTest(engine=engine),tempfile.TemporaryDirectory() as tmp:
+    d=preset(kpp(engine=engine,resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+    self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+    self.assertEqual(d[section][group][key][0]['control'],'kritaTiltElevation')
  def test_hatching_texture_strength_kpp(self):
   from test_krita_hatching_texture import embedded_texture_params
   options=embedded_texture_params()+'<param name="Texture/Strength/Sensor"><![CDATA[<params id="ytilt"/>]]></param>'

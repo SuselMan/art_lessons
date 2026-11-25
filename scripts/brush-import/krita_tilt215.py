@@ -1,7 +1,7 @@
 """Root Pixel size/opacity/flow axis tilt, retaining old descriptor semantics."""
 import math
-NEW = ('kritaTiltX', 'kritaTiltY')
-OLD = ('tiltX', 'tiltY')
+NEW = ('kritaTiltX', 'kritaTiltY', 'kritaTiltElevation')
+OLD = ('tiltX', 'tiltY', 'tiltElevation')
 FORBIDDEN = ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')
 
 def controls(value, names):
@@ -54,11 +54,11 @@ def upgrade_tilt215(d):
     old=controls(d,OLD)
     if not old:return False
     old_version=d['version']
-    for c in old:c['control']='kritaTiltX' if c['control']=='tiltX' else 'kritaTiltY'
+    for c in old:c['control']={'tiltX':'kritaTiltX','tiltY':'kritaTiltY','tiltElevation':'kritaTiltElevation'}[c['control']]
     d['version']=215
     if scope(d):return True
     d['version']=old_version
-    for c in old:c['control']='tiltX' if c['control']=='kritaTiltX' else 'tiltY'
+    for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
 def validate_tilt215(d,depth):

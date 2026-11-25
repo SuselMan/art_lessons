@@ -3,7 +3,7 @@ import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
-const names=['kritaTiltX','kritaTiltY']
+const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
 function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  if(Array.isArray(value))return value.flatMap(v=>controls(v,wanted))
  if(!obj(value))return []
@@ -30,5 +30,5 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  if(curve&&obj(d.curveTrace)&&obj(d.curveTrace.dynamics))for(const value of Object.values(d.curveTrace.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(hatch&&obj(d.hatching)&&obj(d.hatching.dynamics))for(const value of Object.values(d.hatching.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
  if((curve||hatch)&&controls(d,['time','distance','dabProgress','strokeRandom','random']).length)return false
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY']).length===0
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
