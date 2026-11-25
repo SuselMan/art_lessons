@@ -19,6 +19,20 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     from krita_import import preset,enabled,size_like_controls,gbr,gih,raster,xml,brush_application
     from sketch_spray194 import COMPONENT194
     whole194=COMPONENT194.get()
+    # Pinned KisSketchOpOptionData reads these with QVariant::toBool. Scope
+    # normalization to ordinary Build-up root input without a rotation sensor,
+    # because the earlier generic sensor preflight runs before this adapter.
+    bool_keys=('simpleMode','makeConnection','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antiAliasing')
+    ordinary=(params.get('PaintOpAction')=='1' and 'RotationSensor' not in params and
+              all(str(params.get(k,'')).lower() in ('','0','false') for k in
+                  ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    qt_sketch_true=set()
+    if ordinary:
+        params=dict(params)
+        for key in bool_keys:
+            field='Sketch/'+key;value=params.get(field)
+            if isinstance(value,str) and value.lower() not in ('','0','false'):
+                params[field]='true';qt_sketch_true.add(field)
     simple=enabled(params.get('Sketch/simpleMode'))
     mask_size=None;image_alpha=None;procedural=False;pipe174=False;pipe181=False;pipe182=False
     if not simple:
@@ -104,6 +118,8 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     for node in transformed.findall('param'):
         if timer and node.get('name')in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','PressureRate'):node.text='false'
         if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name') in qt_sketch_true:
+            node.attrib.pop('type',None);node.text='true'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     result=preset(out.getvalue(),name,catalog,private_external,_allow_texture_material=False,_adapter_private=True)
     d=result['descriptor'];d['version']=44 if simple else(114 if enabled(params.get('Sketch/distanceOpacity'))else 101)
