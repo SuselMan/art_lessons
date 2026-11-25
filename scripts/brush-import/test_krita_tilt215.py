@@ -7,6 +7,13 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_curve_line_width_and_curve_opacity(self):
+  options=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Line width','xtilt'),('Curves opacity','ytilt')))
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='curvebrush',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['curveTrace']['dynamics']['width'][0]['control'],'kritaTiltX')
+   self.assertEqual(d['curveTrace']['dynamics']['opacity'][0]['control'],'kritaTiltY')
  def test_alpha_texture_strength_kpp(self):
   import io
   from PIL import Image

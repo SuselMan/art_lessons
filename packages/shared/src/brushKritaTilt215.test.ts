@@ -31,3 +31,10 @@ it('admits alpha texture modes and erase resource with axis strength, excludes m
  for(const mode of ['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop']){d.texture.application.mode=mode;expect(isBrushLibrary(l)).toBe(true)}
  d.texture.application.mode='multiply';d.texture.eraseId=id;expect(isBrushLibrary(l)).toBe(true);d.texture.material={kind:'lightness',alpha:id};expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits untimed Curve width axis sensor and rejects legacy and timer policies',async()=>{
+ const {library167}=await import('./curveHostTimer167.testFixture')
+ const l=library167(),d=l.brushes[0].descriptor;d.version=215;delete d.behavior!.timing;d.curveTrace!.dynamics={width:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ d.version=53;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior!.timing={version:1,rate:40,ignoreDistanceSpacing:true};expect(isBrushLibrary(l)).toBe(false)
+})

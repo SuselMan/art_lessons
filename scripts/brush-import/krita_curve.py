@@ -101,5 +101,14 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if not curve_host_timer167_scope(d):raise ValueError('Curve167 outside closed static root scope')
         result['compatibility'].append(compatibility('curveHostTimer167','Native host callback period max(1,floor(500/nativeRate)); every real input restarts its deadline. Existing BASIC curve input/history/path renderer retained; initial paintAt is anchor only. Author81 records F64 requests; replay never retimes. Event-loop lateness, Qt pixels and native RNG sequence not identical.','supported'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
+    if not timer and not TIMING195.get():
+        from krita_tilt215 import upgrade_tilt215
+        if upgrade_tilt215(d):
+            handled={name for name,key in (('PressureLine width','width'),('PressureCurves opacity','opacity')) if any(c.get('control') in ('kritaTiltX','kritaTiltY') for c in dynamics.get(key,[]))}
+            for item in result['compatibility']:
+                if item['feature']=='activeDynamics':item['detail']=', '.join(v for v in item['detail'].split(', ') if v not in handled)
+            result['compatibility']=[item for item in result['compatibility'] if item['feature']!='activeDynamics' or item['detail']]
+            result['compatibility'].append(compatibility('curveTilt215','Krita axis tilt normalization is retained for Curve line width, curve opacity and global opacity; native input and rasterization require comparison.'))
+            result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)
     return result

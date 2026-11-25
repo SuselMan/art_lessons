@@ -15,23 +15,34 @@ def scope(d):
     if not isinstance(b,dict) or not isinstance(tip,dict):return False
     from deform_wide214 import deform_wide214_scope
     is_deform=deform_wide214_scope({**d,'version':214,'behavior':{**b,'spacing':{'mode':'diameter','coefficient':250,'isotropic':True}}})
-    if not is_deform and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
+    curve=d.get('curveTrace');render=b.get('rendering')
+    is_curve=(d.get('model')=='stamp' and isinstance(curve,dict) and set(curve)<={'version','history','smoothing','connect','opacity','dynamics'} and curve.get('version')==2 and type(curve.get('history')) is int and 2<=curve['history']<=128 and type(curve.get('smoothing')) is bool and type(curve.get('connect')) is bool and type(curve.get('opacity')) in (int,float) and 0<=curve['opacity']<=1 and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='curveTrace') and 'scatter' not in d)
+    if not is_deform and not is_curve and (d.get('model')!='stamp' or any(k in d for k in FORBIDDEN if k!='texture')):return False
     texture=d.get('texture')
     if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material' in texture):return False
-    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
+    allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
     if set(b)-allowed_behavior or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
     if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
+    if not isinstance(m,dict) or set(m)-({'size','opacity'} if is_deform else {'opacity'} if is_curve else {'size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth'}):return False
     if 'grainDepth' in m and texture is None:return False
     allowed=[c for key in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow','roundness','scatter','softness','sharpness','grainDepth')) else []
-    for key in (() if is_deform else ('spacing','mirror')):
+    for key in (() if is_deform or is_curve else ('spacing','mirror')):
         profile=b.get(key)
         if isinstance(profile,dict) and isinstance(profile.get('dynamics'),list):allowed.extend(c for c in profile['dynamics'] if isinstance(c,dict) and c.get('control') in NEW)
     rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None
     if isinstance(composition,dict) and isinstance(composition.get('scaling'),list):allowed.extend(c for c in composition['scaling'] if isinstance(c,dict) and c.get('control') in NEW)
     color=b.get('colorAdjustment')
     if isinstance(color,dict):allowed.extend(c for c in color.values() if isinstance(c,dict) and c.get('control') in NEW)
+    if is_curve:
+        dynamics=curve.get('dynamics')
+        if isinstance(dynamics,dict):
+            if set(dynamics)-{'width','opacity'}:return False
+            for value in dynamics.values():
+                if isinstance(value,list):allowed.extend(c for c in value if isinstance(c,dict) and c.get('control') in NEW)
+                else:return False
+        elif dynamics is not None:return False
+        if controls(d,('time','distance','dabProgress','strokeRandom','random')):return False
     found=controls(d,NEW)
     return bool(found) and len(found)==len(allowed) and not controls(d,OLD)
 

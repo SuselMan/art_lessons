@@ -104,3 +104,11 @@ it('applies tilt to the stamp texture-strength factor',async()=>{
  const strength=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].grainDepth}
  expect(strength(0)).toBe(1);expect(strength(30)).toBe(.5);expect(strength(-60)).toBe(0)
 })
+
+it('applies axis tilt to Curve path line width',async()=>{
+ const {curve167,dab167}=await import('../../../../../../packages/shared/src/curveHostTimer167.testFixture')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush=curve167();brush.version=215;delete brush.behavior!.timing;brush.curveTrace!.connect=true;brush.curveTrace!.dynamics={width:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ const width=(tiltX:number)=>{const first={...dab167(0,0),tiltX},second={...dab167(10,10),tiltX},state=beginBrushBehavior(first);behaviorStampsForDab(brush,first,state,[1,1,1]);return behaviorStampsForDab(brush,second,state,[1,1,1])[0].size}
+ expect(width(30)).toBeCloseTo(width(0)/2)
+})
