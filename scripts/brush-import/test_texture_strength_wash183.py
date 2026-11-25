@@ -25,6 +25,12 @@ class TextureStrengthWash183Tests(unittest.TestCase):
     path=root/(kind+'.json');path.write_text(json.dumps(bad));out=Catalog(root/kind)
     with self.subTest(kind=kind),self.assertRaises(ValueError):portable_bundle(path,out)
     self.assertFalse(out.brushes);self.assertFalse(out.assets);self.assertFalse(list(out.output.iterdir()))
- def test_native_time_fuzzy_andnonstrengthfade_reject(self):
-  for sensor in('<params id="fuzzy"/>','<params id="time" duration="8"/>','<params id="drawingangle"/>'):
-   with self.subTest(sensor=sensor),tempfile.TemporaryDirectory()as tmp,self.assertRaises(ValueError):fixture(Path(tmp),{'PaintOpAction':'2','Texture/Pattern/TexturingMode':'3','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':sensor})
+ def test_native191_expands_strength_inputs_with_explicit_controls(self):
+  for sensor,control in [('fuzzy','random'),('time','time'),('drawingangle','off')]:
+   with self.subTest(sensor=sensor),tempfile.TemporaryDirectory()as tmp:
+    root=Path(tmp);c,m,_=fixture(root,{'PaintOpAction':'2','Texture/Pattern/TexturingMode':'3','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="'+sensor+'" duration="8"/>'});d=m['brushes'][0]['descriptor'];self.assertEqual(d['version'],191);self.assertEqual(d['texture']['material']['kind'],'gradient');self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+    dynamic=d['behavior']['modulations']['grainDepth'][0];self.assertEqual(dynamic['control'],control)
+    if sensor=='time':self.assertEqual((dynamic['period'],dynamic['periodic']),(8,False))
+    elif sensor=='drawingangle':self.assertEqual(dynamic['combine']['absolute']['locked'],False);self.assertEqual(d['behavior']['strokeInput']['initialDirection'],'cursorHistory')
+    else:self.assertFalse(any(n['feature']=='Texture/Strength/Sensor' and n['status']=='unsupported' for n in m['brushes'][0]['compatibility']))
+    env,out=portable(root,c,m);self.assertEqual(out.brushes,m['brushes']);self.assertEqual(out.assets,c.assets)
