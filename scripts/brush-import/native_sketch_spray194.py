@@ -120,7 +120,11 @@ def lower194(data,root,params,name,catalog,external,resource):
  if random_size_qt and values.get('ShapeDynamics/fixedRotation')=='true' and 'ShapeDynamics/fixedAngle' in values:
   from brush_numeric import qt_text_int
   original=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
-  values['ShapeDynamics/fixedAngle']=str(qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray'))
+  native_angle=qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray') & 0xffff
+  # Krita stores this value in quint16 before any weighted rotation/follow
+  # interpolation. Reducing modulo 360 would change those interpolations.
+  if native_angle>360:raise ValueError('Spray quint16 fixed angle outside supported 0..360')
+  values['ShapeDynamics/fixedAngle']=str(native_angle)
  # A newly admitted randomRotation boolean must not pick our legacy .5
  # default: native getDouble returns 0 for a missing/invalid weight.
  random_rotation_changed=False

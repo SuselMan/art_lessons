@@ -9,7 +9,7 @@ from test_sketch_spray194 import native194
 
 class SprayFixedRotationQt872(unittest.TestCase):
  def test_fixed_rotation_qt_flags_and_angles(self):
-  for flag,angle,expected in [('true','45',45),('yes','45',45),('no','-90',-90),('YES','1.5',0),(' false ','1e2',0),('false','45',0)]:
+  for flag,angle,expected in [('true','45',45),('yes','45',45),('no','65536',0),('YES','1.5',0),(' false ','1e2',0),('false','45',0)]:
    for typed in (False,True):
     with self.subTest(flag=flag,angle=angle,typed=typed),tempfile.TemporaryDirectory() as tmp:
      raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/fixedRotation':flag,'ShapeDynamics/fixedAngle':angle})
@@ -21,3 +21,13 @@ class SprayFixedRotationQt872(unittest.TestCase):
       raw=png_preset(node)
      path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
      self.assertEqual(c.skipped,[]);self.assertAlmostEqual(c.brushes[0]['descriptor']['spray']['dynamics']['fixedAngle'],math.radians(expected))
+ def test_quint16_angle_outside_supported_range_is_rejected(self):
+  for angle in ('-90','-1','361','65535'):
+   for typed in (False,True):
+    with self.subTest(angle=angle,typed=typed),tempfile.TemporaryDirectory() as tmp:
+     raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/fixedRotation':'true','ShapeDynamics/fixedAngle':angle})
+     if typed:
+      node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle')
+      p.set('type','bytearray');p.text=base64.b64encode(angle.encode()).decode();raw=png_preset(node)
+     path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+     self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
