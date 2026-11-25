@@ -70,11 +70,20 @@ def lower194(data,root,params,name,catalog,external,resource):
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
  if density_qt:
+  density_changed=False
   for key in ('PressureDensity','DensityUseCurve'):
    if key in values:
     value=values[key]
     if not isinstance(value,str):raise ValueError('Unsupported Sketch Density boolean type')
-    values[key]='false' if value.lower() in ('','0','false') else 'true'
+    normalized='false' if value.lower() in ('','0','false') else 'true'
+    density_changed|=value.lower() not in ('','0','false','1','true')
+    values[key]=normalized
+  # The earlier generic preflight did not see noncanonical checked flags.
+  # Only the ordinary pressure sensor is safe without rerunning that preflight.
+  if density_changed and values.get('PressureDensity')=='true' and values.get('DensityUseCurve','true')=='true':
+   sensor=xml(values.get('DensitySensor') or '<params id="pressure"/>')
+   if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
+    raise ValueError('Noncanonical Sketch Density requires ordinary pressure sensor')
  if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
   values['PressureLine width']='true'
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
