@@ -4,7 +4,7 @@ export interface BrushParticle{version:1;count:number;iterations:number;gravity:
 export function isBrushParticle(v:unknown):v is BrushParticle{
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const p=v as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=16384&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,2)&&n(p.scaleY,0,2)
+ return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=16384&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,10)&&n(p.scaleY,0,10)
 }
 export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
