@@ -1,4 +1,4 @@
-"""Public import rejects four source-confirmed checked-flag losses."""
+"""Public import retains or rejects checked flags without silent loss."""
 import copy
 import tempfile
 import unittest
@@ -39,7 +39,13 @@ class PressureBoolGuard(unittest.TestCase):
                         with self.subTest(role=role,value=value,typed=typed_checked,bundle=bundle):
                             raw,flag=self.make(role,value,typed_checked=typed_checked)
                             brushes,skipped=self.load(raw,resources132() if role=='child' else None,bundle)
-                            self.assertEqual(len(brushes),int(bundle));self.assertIn('Unsupported noncanonical '+flag,str(skipped))
+                            if role=='sketch':
+                                # Qt treats QString/QByteArray yes and no as true.
+                                self.assertEqual(skipped,[]);self.assertEqual(len(brushes),1+int(bundle))
+                                result=next(b for b in brushes if b['source']==('bad.kpp' if bundle else 'one.kpp'))
+                                self.assertEqual(result['descriptor']['sketch']['dynamics']['width'][0]['control'],'pressure')
+                            else:
+                                self.assertEqual(len(brushes),int(bundle));self.assertIn('Unsupported noncanonical '+flag,str(skipped))
                             self.assertIsNone(_SOURCE_SCOPE.get())
 
     def test_canonical_and_disabled_curve_controls(self):
@@ -90,8 +96,13 @@ class PressureBoolGuard(unittest.TestCase):
                                   ('sketch','Line widthValue',(('.5',True),('1',False)))):
             for value,expected in values:
                 raw,flag=self.make(role,'yes',usecurve='false',**{field:value})
-                _,skipped=self.load(raw)
-                self.assertEqual('Unsupported noncanonical '+flag in str(skipped),expected)
+                brushes,skipped=self.load(raw)
+                if role=='sketch':
+                    self.assertEqual(skipped,[]);self.assertEqual(len(brushes),1)
+                    dynamics=brushes[0]['descriptor']['sketch'].get('dynamics',{}).get('width')
+                    if value=='.5':self.assertEqual(dynamics,[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}])
+                    else:self.assertIsNone(dynamics)
+                else:self.assertEqual('Unsupported noncanonical '+flag in str(skipped),expected)
         raw,flag=self.make('scatter','yes',usecurve='false',**{'Scattering/AxisX':'false','Scattering/AxisY':'false'})
         self.assertNotIn('Unsupported noncanonical '+flag,str(self.load(raw)[1]))
 
