@@ -18,6 +18,10 @@ async function settled(page: Page) {
           _settle: { next: number; ops: unknown[]; raf: number } | null
           _opQueue: Array<{ op: { type: string; tool?: string; strokeId?: string } }>
           _strokeLayerId: string | null
+          _opDrainRaf: number
+          _wcAsyncFinish: boolean
+          _wcCanonical: { pending: boolean }
+          _unsettledLayers: Set<string>
           _contextLost: boolean
           gl: WebGLRenderingContext
         }
@@ -25,7 +29,10 @@ async function settled(page: Page) {
           at: performance.now(), rebuildLayers: [...e._rebuildJobs.keys()],
           settle: e._settle ? { next: e._settle.next, total: e._settle.ops.length, raf: e._settle.raf } : null,
           queued: e._opQueue.map(({ op }) => ({ type: op.type, tool: op.tool, strokeId: op.strokeId })),
-          strokeLayerId: e._strokeLayerId, contextLost: e._contextLost || e.gl.isContextLost(),
+          strokeLayerId: e._strokeLayerId, opDrainRaf: e._opDrainRaf,
+          asyncFinish: e._wcAsyncFinish, canonicalPending: e._wcCanonical.pending,
+          unsettledLayers: [...e._unsettledLayers], visibility: document.visibilityState,
+          contextLost: e._contextLost || e.gl.isContextLost(),
         }
       })
       first ??= state
