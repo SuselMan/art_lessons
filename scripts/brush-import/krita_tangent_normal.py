@@ -6,7 +6,14 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 def tangent_normal_preset(data,root,params,name,catalog,external):
-    from krita_import import preset,enabled
+    from krita_import import preset,enabled,_qt_guard_text
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Tangent EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    if erase_flag and (params.get('PaintOpAction')!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Texture/Pattern/Enabled'))):
+        raise ValueError('Tangent EraserMode requires ordinary untextured Build-up root')
     def number(key,default,low,high,integer=False):
         value=float(params.get('Tangent/'+key,default))
         if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
@@ -20,6 +27,12 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     # new closed Wash scope from original native flags before descriptor lowering.
     if native_wash and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Tangent Wash136 timed painting unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
+    if erase_flag:
+        composite=next((p for p in transformed.findall('param') if p.get('name')=='CompositeOp'),None)
+        if composite is None:composite=ET.SubElement(transformed,'param',name='CompositeOp')
+        composite.attrib.pop('type',None);composite.text='erase'
+        for node in transformed.findall('param'):
+            if node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     ignored_flow=False
     if native_wash:
         from native_ignored_options import strip_unused_native_flow
