@@ -86,6 +86,15 @@ def lower194(data,root,params,name,catalog,external,resource):
    if key in values:
     original=next((p for p in root.findall('param') if p.get('name')==key),None)
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
+ # Modern Spray ShapeDynamics/randomSize is separately checkable via Qt.
+ # Restrict this lowering to a canonical enabled flag; other versions and
+ # noncanonical enabled values require their own source-path analysis.
+ shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
+ random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and params.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and shape_enabled_node.get('type')!='bytearray')
+ if random_size_qt and 'ShapeDynamics/randomSize' in values:
+  value=values['ShapeDynamics/randomSize']
+  if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
+  values['ShapeDynamics/randomSize']='false' if value.lower() in ('','0','false') else 'true'
  # Sketch Density uses the same checkable Qt curve option. Limit the
  # normalized path to an explicit ordinary, unmasked, untimed Build-up.
  density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
@@ -161,6 +170,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if random_size_qt and k=='ShapeDynamics/randomSize' and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
