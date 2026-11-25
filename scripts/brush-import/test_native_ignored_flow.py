@@ -37,6 +37,8 @@ class NativeIgnoredFlowTests(unittest.TestCase):
                         expected['bristle']['initialization']={'resizePolicy':'source-area143-v1','sourceSide':4,'sourceMask':'asset:5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b','sourceBounds':{'x':0,'y':0,'width':4,'height':4},'rotation':[65536,0]}
                     elif family=='hatching':
                         expected['hatching']['dynamics']={'thickness':[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}]}
+                    elif family=='curve':
+                        expected['opacityByPressure']=[[0,0],[1,1]]
                     elif family=='sketch':
                         self.assertEqual(expected['version'],44);expected['version']=194;expected['opacityByPressure']=[[0,0],[1,1]]
                         expected['behavior']['strokeInput']={'version':1,'initialDirection':'cursorHistory'};expected['sketch']['composite']='normal'
