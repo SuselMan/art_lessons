@@ -6,6 +6,25 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class PixelHSVStatic872(unittest.TestCase):
+ def test_qstring_checked_and_false_curve(self):
+  for flag in ('yes','no'):
+   for option,target in (('h','hue'),('s','saturation'),('v','value')):
+    with self.subTest(flag=flag,option=option),tempfile.TemporaryDirectory() as tmp:
+     params=(f'<param name="PaintOpAction">1</param><param name="Pressure{option}" type="string">{flag}</param>'
+             f'<param name="{option}UseCurve" type="string">FALSE</param><param name="{option}Value">.25</param>')
+     p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+     catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+     self.assertEqual(catalog.skipped,[])
+     value=.5 if option=='h' else .4375
+     self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]['curve'],[[0,value],[1,value]])
+
+ def test_noncanonical_checked_with_dynamic_curve_is_rejected(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PaintOpAction">1</param><param name="Pressures">no</param><param name="sUseCurve">true</param>'
+   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+   self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
+
  def test_qbytearray_static_controls_and_value(self):
   def item(key,value):
    encoded=base64.b64encode(value.encode()).decode()

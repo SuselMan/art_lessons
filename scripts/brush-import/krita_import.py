@@ -1534,15 +1534,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if static_scope and typed_hsv and not byte_hsv and (enabled(params.get('Pressure'+option)) or hsv_nodes.get('Pressure'+option) is not None and hsv_nodes['Pressure'+option].get('type')=='bytearray'):
             raise ValueError('Unsupported typed HSV encoding: '+option)
         byte_checked=byte_hsv and decoded_hsv.get('Pressure'+option,'').lower() not in ('','false','0')
+        checked_node=hsv_nodes.get('Pressure'+option)
+        qt_checked=(static_scope and simple_hsv_types and checked_node is not None
+                    and checked_node.get('type') in (None,'string')
+                    and (checked_node.text or '').lower() not in ('','false','0'))
         if static_scope and byte_hsv and not byte_checked:continue
-        if not enabled(params.get('Pressure'+option)) and not byte_checked: continue
+        if not enabled(params.get('Pressure'+option)) and not byte_checked and not qt_checked: continue
         # With a checked option and UseCurve=false Krita evaluates no sensors.
         # Hue's rotation-like result is zero; S/V use the stored strength in
         # sizeLikeValue and once more around neutral in KisHSVOption::apply.
+        curve_value=params.get(option+'UseCurve') if simple_hsv_types else decoded_hsv.get(option+'UseCurve')
         if (static_scope and (simple_hsv_types or byte_checked)
-                and (params.get(option+'UseCurve') in ('false','0') if simple_hsv_types else decoded_hsv.get(option+'UseCurve') in ('false','0'))):
+                and isinstance(curve_value,str) and curve_value.lower() in ('','false','0')):
             raw_strength=params.get(option+'Value',1) if simple_hsv_types else decoded_hsv.get(option+'Value','1')
-            if not simple_hsv_types and (not isinstance(raw_strength,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw_strength.strip())):raw_strength=None
+            newly_normalized=not simple_hsv_types or not enabled(params.get('Pressure'+option)) or curve_value not in ('false','0')
+            if newly_normalized and option+'Value' in hsv_nodes and (not isinstance(raw_strength,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw_strength.strip())):raw_strength=None
             try: strength=float(raw_strength)
             except (TypeError,ValueError): strength=float('nan')
             if math.isfinite(strength) and 0<=strength<=1:
@@ -1553,6 +1559,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 continue
         if static_scope and byte_hsv and byte_checked:
             raise ValueError('Unsupported active typed HSV outside static scope: '+option)
+        if qt_checked and not enabled(params.get('Pressure'+option)):
+            raise ValueError('Unsupported noncanonical active HSV outside static scope: '+option)
         if not enabled(params.get('Pressure'+option)):continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
         sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
