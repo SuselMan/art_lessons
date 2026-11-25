@@ -55,6 +55,10 @@ def lower_smudge193(data,name,catalog,external,impl,options):
             if not b[field]:b.pop(field)
     for ignored in('softness','falloff'):b.pop(ignored,None)
     validate_smudge193(d)
+    from krita_tilt215 import upgrade_smudge193
+    if upgrade_smudge193(d):
+        validate_smudge193(d)
+        result['compatibility'].append(compatibility('smudgeTilt193','Krita tilt normalization is retained in the native Color Smudge193 renderer; input-device and raster differences require comparison.'))
     bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
     if bad:raise ValueError('Unlowered native Smudge193 settings: '+', '.join(bad))
     result['compatibility'].append(compatibility('colorSmudge193','Whole native Color Smudge keeps existing legacy/modern/unshaded-height feedback. Captured composite applies only to foreground Color Rate; final transfer is unchanged. Native Pixel Flow/Softness/Sharpness are ignored. Original tip geometry, per-request selectors and captured source inputs remain independent. Qt/ICC/U8/native RNG identity is not claimed.','supported'))

@@ -7,6 +7,15 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_native_smudge_tilt193(self):
+  from test_color_smudge193 import native193
+  from krita_tilt215 import smudge193_scope,validate_tilt215
+  extra='<param name="SmudgeRateSensor"><![CDATA[<params id="xtilt"/>]]></param><param name="ColorRateSensor"><![CDATA[<params id="declination"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(native193(extra=extra),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],193);self.assertTrue(smudge193_scope(d));validate_tilt215(d,0)
+   self.assertEqual(d['mixer']['pickupDynamics'][0]['control'],'kritaTiltX')
+   self.assertEqual(d['mixer']['foreground']['dynamics'][0]['control'],'kritaTiltElevation')
  def test_native_sketch_and_spray_tilt194_portable(self):
   from test_sketch_spray194 import native194,check_portable
   from krita_tilt215 import sketch194_scope

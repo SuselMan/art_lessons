@@ -181,3 +181,10 @@ it('replays native Spray194 generated stamps through packed tilt dabs',async()=>
  const run=(packets:typeof inputs)=>{const state=beginBrushBehavior(packets[0],e);return packets.flatMap(p=>behaviorStampsForDab(b,p,state,[1,0,0]))}
  const direct=run(inputs),replayed=run(unpackDabs(packDabs(inputs)) as typeof inputs);expect(direct.length).toBeGreaterThan(0);expect(replayed).toEqual(direct)
 })
+
+it('applies native tilt to Smudge foreground-rate factors',async()=>{
+ const {resolveColorSmudgeRate}=await import('./colorSmudge')
+ const controls=[{control:'kritaTiltX' as const,minimum:0,jitter:0}]
+ const rate=(tiltX:number)=>{const d={...dab,tiltX};return resolveColorSmudgeRate(.8,controls,(c)=>brushDynamicValue(c,d,beginBrushBehavior(d),0))}
+ expect(rate(0)).toBeCloseTo(.8);expect(rate(30)).toBeCloseTo(.4);expect(rate(60)).toBe(0)
+})

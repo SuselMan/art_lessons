@@ -3,6 +3,7 @@ import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
 import {isBristleDescriptor,hasBristleResize141Scope,hasBristleSource143Scope} from './brushBristle.js'
 import {hasSketchSpray194Scope} from './brushSketchSpray194.js'
+import {hasColorSmudge193Scope} from './brushColorSmudge193.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -21,6 +22,19 @@ export function hasSketchTilt194Scope(d:unknown):boolean {
  }
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(d.sketch)&&obj(d.sketch.dynamics))for(const v of Object.values(d.sketch.dynamics))if(Array.isArray(v))allowed.push(...v.filter(c=>obj(c)&&names.includes(String(c.control))))
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
+/** Existing Smudge193 capability with explicit source sensor names. */
+export function hasSmudgeTilt193Scope(d:unknown):boolean {
+ if(!obj(d)||!hasColorSmudge193Scope(d)||!obj(d.behavior)||!obj(d.mixer))return false
+ const b=d.behavior,m=d.mixer,found=controls(d,names),allowed:Record<string,unknown>[]=[]
+ const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
+ for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity','roundness','scatter','grainDepth'])add(table[k])
+ for(const p of [b.spacing,b.mirror])if(obj(p))add(p.dynamics)
+ if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
+ add(m.pickupDynamics);if(obj(m.sampling))add(m.sampling.radiusDynamics)
+ if(obj(m.foreground)){add(m.foreground.dynamics);if(obj(m.foreground.gradient)){add(m.foreground.gradient.dynamics);add(m.foreground.gradient.positionDynamics)}}
+ if(obj(m.paintThickness))add(m.paintThickness.dynamics)
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 export function hasKritaTilt215Scope(d:unknown):boolean {

@@ -99,7 +99,40 @@ def upgrade_sketch194(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def smudge193_scope(d):
+    from color_smudge193 import scope193
+    if not scope193(d):return False
+    b=d['behavior'];m=d['mixer'];allowed=[]
+    def add(v):
+        values=v if isinstance(v,list) else [v]
+        allowed.extend(c for c in values if isinstance(c,dict) and c.get('control') in NEW)
+    for table in (b.get('dynamics'),b.get('modulations')):
+        if isinstance(table,dict):
+            for key in ('size','opacity','roundness','scatter','grainDepth'):add(table.get(key))
+    for profile in (b.get('spacing'),b.get('mirror')):
+        if isinstance(profile,dict):add(profile.get('dynamics'))
+    rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None
+    if isinstance(composition,dict):add(composition.get('scaling'))
+    add(m.get('pickupDynamics'));sampling=m.get('sampling')
+    if isinstance(sampling,dict):add(sampling.get('radiusDynamics'))
+    foreground=m.get('foreground')
+    if isinstance(foreground,dict):
+        add(foreground.get('dynamics'));gradient=foreground.get('gradient')
+        if isinstance(gradient,dict):add(gradient.get('dynamics'));add(gradient.get('positionDynamics'))
+    thickness=m.get('paintThickness')
+    if isinstance(thickness,dict):add(thickness.get('dynamics'))
+    found=controls(d,NEW)
+    return bool(found) and len(found)==len(allowed) and not controls(d,OLD)
+
+def upgrade_smudge193(d):
+    old=controls(d,OLD)
+    if not old:return False
+    for c in old:c['control']={'tiltX':'kritaTiltX','tiltY':'kritaTiltY','tiltElevation':'kritaTiltElevation'}[c['control']]
+    if smudge193_scope(d):return True
+    for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
+    return False
+
 def validate_tilt215(d,depth):
     found=controls(d,NEW)
-    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d))):
+    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

@@ -93,3 +93,9 @@ it('admits explicitly named native tilt sensors in existing Sketch and Spray194'
   d.behavior.modulations.size.push({control:'kritaTiltY',minimum:0,jitter:0});expect(isBrushLibrary(l)).toBe(false)
  }
 })
+
+it('admits explicitly named sensors in Smudge193 sampling and paint rates',async()=>{
+ const {filter147}=await import('./filterSmudge147.testFixture'),{library192}=await import('./filterMask192.testFixture')
+ const d=filter147();delete d.filter;d.version=193;d.mixer={load:0,initialLoad:0,strength:1,pickup:.6,smearAlpha:true,source:'previousCanvas',colorRateComposite:'normal',pickupDynamics:[{control:'kritaTiltX',minimum:0,jitter:0}],foreground:{rate:.7,dynamics:[{control:'kritaTiltElevation',minimum:0,jitter:0}]}}
+ expect(isBrushLibrary(library192(d))).toBe(true);d.mixer.pickupDynamics![0].control='tiltX';expect(isBrushLibrary(library192(d))).toBe(false)
+})
