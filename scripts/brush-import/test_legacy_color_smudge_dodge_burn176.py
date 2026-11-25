@@ -27,12 +27,15 @@ class LegacyDodgeBurn176Tests(unittest.TestCase):
      with self.subTest(key=key),self.assertRaises(ValueError):convert.portable_bundle(path,dest)
      self.assertEqual(dest.brushes,[]);self.assertEqual(dest.assets,{});self.assertEqual(list(dest.output.iterdir()),[])
 
- def test_native_combinations_promote_whole193_and_timers_remain_closed(self):
+ def test_native_combinations_promote_and_preserve_timer_contract(self):
   for extra in('<param name="SmudgeRateMode">1</param>','<param name="MergedPaint">true</param>','<param name="PressureGradient">true</param>','<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
     r=Path(tmp);p=r/'bad.kpp';p.write_bytes(kpp(engine='colorsmudge',mode='dodge',resources='<param name="SmudgeRateUseNewEngine">false</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">1</param>'+extra));out=convert.Catalog(r/'out')
     convert_krita(p,out,{})
-    if 'isAirbrushing'in extra:
+    if 'PaintOpSettings/isAirbrushing' in extra:
+     self.assertEqual(out.skipped,[]);self.assertEqual(len(out.brushes),1);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['timing']['version'],2);self.assertEqual(d['behavior']['timing']['rate'],20);self.assertEqual(d['behavior']['timing']['hostRate'],1);self.assertEqual(d['mixer']['colorRateComposite'],'dodge')
+     lib=out.write();env={'library':lib,'assets':{aid:base64.b64encode((out.output/a['file']).read_bytes()).decode() for aid,a in out.assets.items()}};path=r/'timer.json';path.write_text(json.dumps(env));portable=convert.Catalog(r/'portable');convert.portable_bundle(path,portable);self.assertEqual(portable.brushes,out.brushes);self.assertEqual(portable.assets,out.assets)
+    elif 'isAirbrushing'in extra:
      self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(len(out.skipped),1);self.assertIn('DodgeBurn176',str(out.skipped[0]))
     else:
      self.assertEqual(out.skipped,[]);self.assertEqual(len(out.brushes),1);d=out.brushes[0]['descriptor'];self.assertIn(d['version'],(178,193))
