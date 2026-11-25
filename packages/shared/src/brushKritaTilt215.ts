@@ -12,9 +12,23 @@ import {resolveStationary195Role} from './brushStationary195.js'
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
 function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
- if(Array.isArray(value))return value.flatMap(v=>controls(v,wanted))
- if(!obj(value))return []
- return [...(wanted.includes(String(value.control))?[value]:[]),...Object.values(value).flatMap(v=>controls(v,wanted))]
+ // Geometry arrays are not sensor graphs. Child descriptors are validated by
+ // the library walker; never traverse them from the parent's sensor scan.
+ const result:Record<string,unknown>[]=[],stack:unknown[]=[value],seen=new Set<object>()
+ let budget=50000
+ while(stack.length){
+  if(--budget<0)return [...result,{control:'__sensor_scan_limit__'}]
+  const v=stack.pop()
+  if(!v||typeof v!=='object'||seen.has(v))continue
+  seen.add(v)
+  if(Array.isArray(v)){if(v.length>budget-stack.length)return [...result,{control:'__sensor_scan_limit__'}];for(const child of v)stack.push(child);continue}
+  if(!obj(v))continue
+  if(wanted.includes(String(v.control)))result.push(v)
+  const keys=Object.keys(v)
+  if(keys.length>budget-stack.length)return [...result,{control:'__sensor_scan_limit__'}]
+  for(const key of keys)if(key!=='hairs'&&key!=='dual')stack.push(v[key])
+ }
+ return result
 }
 export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,names).length>0}
 /** Existing 194 renderer with explicitly named new sensors; old controls keep their law. */
@@ -26,7 +40,7 @@ export function hasSketchTilt194Scope(d:unknown):boolean {
  }
  if(obj(b.rotation)&&obj(b.rotation.composition)&&Array.isArray(b.rotation.composition.scaling))allowed.push(...b.rotation.composition.scaling.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(obj(d.sketch)&&obj(d.sketch.dynamics))for(const v of Object.values(d.sketch.dynamics))if(Array.isArray(v))allowed.push(...v.filter(c=>obj(c)&&names.includes(String(c.control))))
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 /** Existing Smudge193 capability with explicit source sensor names. */
 export function hasSmudgeTilt193Scope(d:unknown):boolean {
@@ -39,7 +53,7 @@ export function hasSmudgeTilt193Scope(d:unknown):boolean {
  add(m.pickupDynamics);if(obj(m.sampling))add(m.sampling.radiusDynamics)
  if(obj(m.foreground)){add(m.foreground.dynamics);if(obj(m.foreground.gradient)){add(m.foreground.gradient.dynamics);add(m.foreground.gradient.positionDynamics)}}
  if(obj(m.paintThickness))add(m.paintThickness.dynamics)
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 export function hasFilterTilt192Scope(d:unknown):boolean {
  if(!obj(d)||!hasFilterMask192Scope(d)||!obj(d.behavior))return false
@@ -48,7 +62,7 @@ export function hasFilterTilt192Scope(d:unknown):boolean {
  for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','grainDepth'])add(table[k])
  if(obj(b.mirror))add(b.mirror.dynamics)
  if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 /** Clone source/repair revisions retain their renderer and source authority. */
 export function hasCloneTiltScope(d:unknown):boolean {
@@ -57,7 +71,7 @@ export function hasCloneTiltScope(d:unknown):boolean {
  const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
  for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
  if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 /** Preserve the established Tangent Normal rendering revision and RGB calculation. */
 export function hasTangentTiltScope(d:unknown):boolean {
@@ -66,7 +80,7 @@ export function hasTangentTiltScope(d:unknown):boolean {
  const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
  for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
  if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
 /** Rate is evaluated at author time; the recorded requests retain their timing. */
 export function hasStationaryRateTiltScope(d:unknown):boolean {
@@ -74,7 +88,7 @@ export function hasStationaryRateTiltScope(d:unknown):boolean {
  const role=resolveStationary195Role(d)
  if(!role||!['pixel','smudge','sketch','spray','particle','deform','tangentNormal'].includes(role.family))return false
  const found=controls(d,names),rate=controls(d.behavior.timing.rateDynamics,names)
- return found.length>0&&found.length===rate.length
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===rate.length
 }
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
@@ -99,5 +113,5 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  if(curve&&obj(d.curveTrace)&&obj(d.curveTrace.dynamics))for(const value of Object.values(d.curveTrace.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
  if(hatch&&obj(d.hatching)&&obj(d.hatching.dynamics))for(const value of Object.values(d.hatching.dynamics))if(Array.isArray(value))allowed.push(...value.filter(c=>obj(c)&&names.includes(String(c.control))))
  if((curve||hatch||bristle)&&controls(d,['time','distance','dabProgress','strokeRandom','random']).length)return false
- return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+ return found.length>0&&found.every(c=>c.control!=='__sensor_scan_limit__')&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
