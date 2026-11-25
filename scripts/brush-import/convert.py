@@ -698,7 +698,12 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==203:
         from bristle_wash135 import bristle_wash135_scope
         if parent is not None or not bristle_wash135_scope(descriptor):raise ValueError('Invalid Bristle Wash203 scope')
-    if descriptor.get('version')==202:
+    whole212=parent if parent is not None else descriptor
+    from native_particle_mask212 import particle_mask212_scope
+    particle212=particle_mask212_scope(whole212) and (parent is None and descriptor is whole212 or parent is whole212 and whole212['behavior']['dual']['brush'] is descriptor)
+    if descriptor.get('version')==212 and not particle212:raise ValueError('Invalid Particle mask212 scope')
+    if particle212:mask190=True
+    elif descriptor.get('version')==202:
         from native_pixel202 import scope202
         if parent is not None or not scope202(descriptor):raise ValueError('Invalid native202 scope')
         mask190=True
@@ -986,6 +991,14 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==214:
             from deform_wide214 import deform_wide214_scope
             if depth or not deform_wide214_scope(d):raise ValueError('Invalid Deform214 wide-spacing scope')
+        if isinstance(d,dict)and d.get('version')==212:
+            from native_particle_mask212 import particle_mask212_scope
+            from independent_mask190 import validate_mask190_portable
+            def role212(value,owner):
+                whole=owner if owner is not None else value
+                return particle_mask212_scope(whole) and (owner is None or whole['behavior']['dual']['brush'] is value)
+            validate_mask190_portable(d,asset_sizes,lambda value,parent=None,**_:validate_portable_profile(value,parent=parent),validate_portable_dynamics,parent,role_validator=role212,native195=True)
+            return
         if isinstance(d,dict)and d.get('version')==202:
             from native_pixel202 import scope202
             from independent_mask190 import validate_mask190_portable

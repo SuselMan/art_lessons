@@ -2,7 +2,7 @@ import{dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
 import { independentChildFan190Requests, type IndependentChildFan190State } from '../input/independentChildFan190'
-import { mask190Role } from './independentMask190'
+import { mask190Role,mask190RootExecution,mask190ChildExecution } from './independentMask190'
 import{assertRecordedPen188Values,recordedPen188Carrier}from './recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,interpolatePenInput}from'@grafetto/shared'
 import{hasSketchGih174Scope,hasSketchPressureGih181Scope,hasSketchAngularGih182Scope}from'@grafetto/shared'
@@ -102,10 +102,18 @@ export interface SecondarySamplingState { childFan?:IndependentChildFan190State;
 /** Resample the recorded centreline using the child's own source geometry.
  * The bounded segment loop and independent phase survive network chunks. */
 export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescriptor, dabs: readonly Dab[], state: SecondarySamplingState, sizePressure=true, endpoint?: Dab & {baseSize:number}, execution?: BrushExecutionContext): Dab[] {
-  const nativeMask=(primary.version===190||primary.version===191||primary.version===195)&&execution?.maskRole190?.rootId===primary.id
+  if(primary.version===212){
+    const role=execution?.maskRole190
+    if(JSON.stringify(primary.behavior?.dual?.brush)!==JSON.stringify(child)||!role||role.role!=='child'||role.version!==190||role.childId!==child.id||role.rootId!==primary.id)throw Error('Particle212 requires bound child role')
+    const rootExecution=mask190RootExecution(primary,{...execution,maskRole190:undefined})!
+    const expected=mask190ChildExecution(primary,rootExecution)!.maskRole190!
+    if(role.particle212Snapshot!==expected.particle212Snapshot||role.needTime!==expected.needTime||role.needSpeed!==expected.needSpeed||role.needRandom!==expected.needRandom||role.needGradient!==expected.needGradient)throw Error('Particle212 child role policy changed')
+    assertBrushExecutionContext(child,execution)
+  }
+  const nativeMask=(primary.version===190||primary.version===191||primary.version===195||primary.version===212)&&execution?.maskRole190?.rootId===primary.id
   const sourceAware=child.behavior?.strokeInput!==undefined
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
-  if(sourceAware)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,role:'primary'}}:execution)
+  if(sourceAware||primary.version===212)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)
   const capture=sourceAware?((dab:Dab):void=>{
     const previous=state.sourceCursor
     const angle=previous?sourceDrawingDirection(previous,dab,previous.angle):dab.sourceAngle

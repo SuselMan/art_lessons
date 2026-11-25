@@ -1,4 +1,4 @@
-import{hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
+import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{alignPixelMask}from'../presets/pixelAlignment'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
 import{hasBristleNativePointCoverage,hasBristleSoak139Scope,hasBristleWash135Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasExperimentCurrentPattern158Scope,hasFilterBitmapMaskScope,hasFilterGaussian153Scope,hasFilterMask192Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
@@ -172,6 +172,37 @@ export class BrushBehaviorPainter {
   private sprayBatch?:SprayShapeBatch
   private circleStamp?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private previewBounds = new WeakMap<BrushBehaviorState,BrushBounds>()
+  /** WIP staging helper: structuredClone changes state identity, while the
+   * provisional tail's bounds are owned by this Painter rather than scratch. */
+  particle212CopyPreviewBounds(source:BehaviorScratch,staged:BehaviorScratch):void {
+    const copy=(from:BrushBehaviorState|undefined,to:BrushBehaviorState|undefined)=>{
+      if(!from||!to)return
+      const bounds=this.previewBounds.get(from)
+      if(bounds)this.previewBounds.set(to,{...bounds});else this.previewBounds.delete(to)
+    }
+    copy(source.brushBehavior,staged.brushBehavior)
+    const a=source as BehaviorScratch&{particle212PeekSecondary?:()=>{scratch:BehaviorScratch}|undefined},b=staged as BehaviorScratch&{particle212PeekSecondary?:()=>{scratch:BehaviorScratch}|undefined}
+    copy(a.particle212PeekSecondary?.()?.scratch.brushBehavior,b.particle212PeekSecondary?.()?.scratch.brushBehavior)
+  }
+  /** WIP staged binding handoff; public finish must still stage its writes. */
+  particle212AdoptStageBinding(staged:BehaviorScratch,live:BehaviorScratch,target:BrushTarget):void {
+    const binding=this.bindings.get(staged)
+    if(!binding||!hasParticleMask212Candidate(binding.brush)||!live.brushBehavior)throw Error('Particle212 staged binding unavailable')
+    this.bindings.set(live,{...binding,target})
+  }
+  particle212PrepareStageBinding(staged:BehaviorScratch,live:BehaviorScratch,target:BrushTarget):()=>void {
+    const binding=this.bindings.get(staged)
+    if(!binding||!hasParticleMask212Candidate(binding.brush)||!staged.brushBehavior)throw Error('Particle212 staged binding unavailable')
+    const next={...binding,target}
+    return ()=>{this.bindings.set(live,next)}
+  }
+  particle212StageFinish(live:BehaviorScratch,target:BrushTarget,staged:BehaviorScratch,endpoint?:Dab & {baseSize:number}):void {
+    const binding=this.bindings.get(live)
+    if(!binding||!hasParticleMask212Candidate(binding.brush))throw Error('Particle212 live binding unavailable')
+    this.particle212CopyPreviewBounds(live,staged)
+    this.paint(target,[],binding.preset,binding.brush,binding.pressure,binding.color,staged,true,endpoint,binding.execution,binding.effectiveErase,binding.runtime,undefined,undefined,undefined,true)
+  }
+  particle212EndBinding(live:BehaviorScratch):void {this.bindings.delete(live)}
   private bindings = new WeakMap<BehaviorScratch, {
     execution?: BrushExecutionContext
     effectiveErase:boolean
@@ -472,6 +503,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
   finish(scratch: BehaviorScratch, endpoint?: Dab & {baseSize:number}): void {
     const b = this.bindings.get(scratch); if (!b)return
+    if(b.brush.version===212)throw Error('Particle212 finish requires staged orchestration')
     this.paint(b.target, [], b.preset, b.brush, b.pressure, b.color, scratch, true, endpoint, b.execution,b.effectiveErase,b.runtime,undefined,undefined,b.maskResourceRoot190)
     if(b.runtime?.capability==='filterSmudge147'||b.runtime?.capability==='spray146'||b.runtime?.capability==='cloneProjection149'||b.runtime?.capability==='cloneHealing152'){
       // END closes this source lifetime; duplicate END has no binding to dispatch.
@@ -527,6 +559,34 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if (this.imageStamp) gl.deleteProgram(this.imageStamp.program)
     this.imageStamp = undefined
   }
+  /** One independent secondary mask owner: the child paints its own tile and
+   * the primary composite reads it back as the secondary coverage. The same
+   * owner serves the ordinary Pixel path and the Sketch/Spray194 Wash path. */
+  private paintIndependentSecondary(target:BrushTarget,brush:BrushDescriptor,dabs:readonly Dab[],preset:PencilPreset,pressure:BrushPressureSettings,scratch:BehaviorScratch,finish:boolean,endpoint:(Dab&{baseSize:number})|undefined,execution:BrushExecutionContext|undefined,effectiveErase:boolean,mask190:boolean,maskResourceRoot190:BrushDescriptor|undefined):{secondaryState?:{scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer};secondaryDirty:BrushBounds|undefined}{
+    const behavior=brush.behavior!
+    const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
+    if(!independent)return {secondaryDirty:undefined}
+    const secondaryState=scratch.brushSecondary()
+    let secondaryDirty:BrushBounds|undefined
+    const secondaryTarget:BrushTarget={
+      resolveForPaint:bounds=>target.resolveForPaint(bounds).map(tile=>({...tile,buffer:secondaryState.tile(tile.buffer)})),
+      // Includes the child's old + new provisional tail, even on finish()
+      // or when centreline resampling emits no new secondary dab.
+      markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
+    }
+    const child={...independent,behavior:independent.behavior??{version:2 as const}}
+    this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
+    return {secondaryState,secondaryDirty}
+  }
+  /** A changing mask can reveal or hide earlier coverage without a new
+   * primary dab. Recompose that region from the frozen original and coverage. */
+  private presentSecondaryDirty(target:TiledLayerBuffer,bounds:BrushBounds,brush:BrushDescriptor,state:BrushBehaviorState,scratch:BehaviorScratch,secondaryState:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
+    for(const tile of target.resolveForPaint(bounds)){
+      const entry=scratch.getOrCreate(tile.buffer)
+      this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondaryState)
+    }
+    target.markContentPainted(bounds)
+  }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0):void{
@@ -557,7 +617,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1i(c.u_secondaryCoverage,6)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
-      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===195)?1:0)
+      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===195||brush.version===212)?1:0)
       const wet=brush.wet
       const wrapSurface=(v:number,p:number):number=>((v%p)+p)%p
       gl.uniform4f(c.u_surface,wet?.granulation??0,wet?.mottle??0,wet?.bloom??0,wet?.feather??0)
@@ -588,7 +648,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One existing Particle solver request, staged before physical tile recovery.
    * The SAME owner/snapshot planes and charged request scratch as Spray133. */
-  private paintParticleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,accepted:()=>void):void{
+  private paintParticleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,accepted:()=>void,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
     const kernel=this.requestWash!,current=kernel.captureCurrent(),batch=this.sprayBatch!
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
@@ -621,7 +681,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
             kernel.transfer(request.buffer,previous,entry.coverage,region,1,step.average,brush.sketch?undefined:color)
           }
-          this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity)
+          this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
         }
         target.markContentPainted(bounds)
       }catch(error){failed=true;failure=error}
@@ -713,7 +773,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number,
     number
-  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor): void {
+  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
     execution=mask190RootExecution(brush,execution)
@@ -766,7 +826,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
     if(bristleWash||sketchWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
     const particleWash=!!brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
-    if(particleWash&&(!hasParticleWash134Scope(brush)||effectiveErase))throw Error('Invalid Particle Wash134 scope')
+    if(particleWash&&(!(hasParticleWash134Scope(brush)||privateParticle212Stage&&hasParticleMask212Candidate(brush))||effectiveErase))throw Error('Invalid Particle Wash134 scope')
     if(particleWash){if(!this.requestWash||!this.sprayBatch)throw Error('Particle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sprayBatch.assertPrepared()}
     const sprayWash=!!brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(sprayWash&&(!usesNativeSketchSpray(brush)&&!hasSprayWash133Scope(brush)||!isBrushSpray(brush.spray)||!usesNativeSketchSpray(brush)&&effectiveErase))throw Error('Invalid Spray Wash133 scope')
@@ -783,7 +843,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const tangentLine195=(brush.version===195||brush.version===209)&&!!brush.tangentNormal?.sharpnessChecked
     const requestBatch=tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
-      for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190)}
+      for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
       return
     }
     if(brush.bristle?.version===2){if(!this.bristleRequests)throw Error('Bristle ink profile is not prepared');if(brush.bristle.soak)this.bristleRequests.assertInkPrepared(brush.bristle.ink,!brush.bristle.antialias&&!brush.bristle.compositing,true);else this.bristleRequests.assertInkPrepared(brush.bristle.ink,!brush.bristle.antialias&&!brush.bristle.compositing)}
@@ -860,7 +920,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     if(particleWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Particle Wash requires its tiled stroke target')
-      this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})})
+      const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},secondary.secondaryState)
+      if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(sprayWash){

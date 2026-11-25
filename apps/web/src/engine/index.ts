@@ -1812,6 +1812,19 @@ export class PencilEngine implements PencilEngineAPI {
   private _gpuBudget = typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 1
     && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) <= 4
     ? GPU_BUDGET_TOUCH_BYTES : Infinity
+  // Experimental Particle212 reservations cover the staged peak as well as
+  // the scratch pool already counted by _washGpuBytes.
+  private _particle212ReservedBytes=0
+  protected _particle212StagingOwner():{pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}{
+    const authority=this._captureParticle212ContextAuthority(),ceiling=256*1024*1024
+    return {pool:this._ribbonScratchPool,authority,maxBytes:ceiling,reserve:bytes=>{
+      authority.assertCurrent()
+      if(!Number.isSafeInteger(bytes)||bytes<0)throw Error('Invalid Particle212 reservation')
+      if(bytes>ceiling-this._particle212ReservedBytes||Number.isFinite(this._gpuBudget)&&this._washGpuBytes()+this._particle212ReservedBytes+bytes>this._gpuBudget)return undefined
+      this._particle212ReservedBytes+=bytes;let held=true
+      return ()=>{if(held){held=false;this._particle212ReservedBytes-=bytes}}
+    }}
+  }
   /** (§17.70) A rebuild's step is running: the cache is the job's own. */
   private _inJobStep = false
   /** Synchronous historical-source frames never own live queues/presentation. */
@@ -2190,6 +2203,15 @@ export class PencilEngine implements PencilEngineAPI {
   private _minmaxExt: { MAX_EXT: number } | null = null
   // (#494) The digital brush's stamp model, its tips and textures — see
   // BrushPainter.ts. Its programs are built by _initGL, like every other one.
+  /** Capture the current WebGL and brush preparation generation. */
+  protected _captureParticle212ContextAuthority():{gl:WebGLRenderingContext;assertCurrent:()=>void} {
+    const gl=this.gl,generation=this._brushPreparationGeneration
+    const assertCurrent=()=>{
+      if(this._destroyed||this._contextLost||this.gl!==gl||gl.isContextLost()||this._brushPreparationGeneration!==generation)throw Error('Particle212 context or preparation retired')
+    }
+    assertCurrent()
+    return {gl,assertCurrent}
+  }
   private _brushPreparationGeneration = 0
   private _brushPreparationPreset?: string
   private readonly _brushPreparation = new BrushPreparation()
@@ -3078,6 +3100,7 @@ export class PencilEngine implements PencilEngineAPI {
     // (#494) The digital brush — see BrushPainter.ts; its programs are
     // built by _initGL below too.
     this._brush = new BrushPainter({
+      particle212Staging:()=>this._particle212StagingOwner(),
       openCanonicalBegin:(target,binding,capability)=>this._openCanonicalBegin(target,binding,capability),
       openLayeredCanonicalBegin:(target,binding,projection,capability)=>this._openLayeredCanonicalBegin(target,binding,projection,capability),
       acquireSprayScratch:(width,height)=>this._smudge.leaseSprayScratch(width,height),
@@ -6267,6 +6290,8 @@ export class PencilEngine implements PencilEngineAPI {
     for (const job of this._rebuildJobs.values()) if (job.timer) clearTimeout(job.timer)
     this._rebuildJobs.clear()
     this._washBoundaries.clear() // (§17.55) their textures went with the context
+    // Retire dead scratch leases before initGL creates a new lease epoch.
+    this._smudge.forget()
     this._contextLost = false
     this._initGL()
     this._wakeGridResources()
@@ -6283,7 +6308,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._tipBuf = null
     this._tipBufPool.forget()
     this._area.forget() // (#155, #446) its scratch pool and selection mask died with the context
-    this._smudge.forget() // same reasoning, see #14 — its pool, imprints and replay chunks
     this._ribbonStrokeScratch?.forget() // same reasoning — pooled GL objects are dead too
     this._ribbonStrokeScratch = null
     // Context loss took the wash's buffers too; drop the handles without

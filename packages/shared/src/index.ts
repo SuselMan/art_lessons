@@ -67,3 +67,6 @@ export {isTangentNormalDescriptor} from './brushTangentNormal.js'
 export {texture191SmudgeCore} from './brushTextureCombinations191.js'
 
 export * from './brushGallery.js'
+
+// Native Particle Wash with an independent mask.
+export {hasParticleMask212Candidate} from './particleMask212.js'

@@ -6,6 +6,43 @@ from PIL import Image
 from native_mask190 import png_preset,text_resource
 from sketch_spray194 import COMPONENT194,NATIVE_MODES,validate194
 
+def lower_masking_child194(root,params,name,catalog,resources):
+ """Lower the native Pixel masking component of a Sketch/Spray Wash pair.
+
+ The child reuses the ordinary Pixel component parser under the190 context,
+ exactly like the native190 pair; only the whole194 parent is new.  The seven
+ masking UI options and the absent child clock are enforced before lowering."""
+ from krita_import import enabled,xml,_preset_impl
+ from independent_mask190 import COMPONENT190
+ prefix='MaskingBrush/Preset/'
+ child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
+ if not child_params:raise ValueError('Missing native masking component')
+ if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
+ options7={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter'}
+ for key,value in child_params.items():
+  if key.startswith('Pressure')and enabled(value)and key[8:]not in options7:raise ValueError('Active option outside native masking UI: '+key)
+ if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
+ node=ET.Element('Preset',{'paintopid':'paintbrush','name':(root.get('name')or name)+' masking component'})
+ for key,value in child_params.items():
+  original=next((p for p in root.findall('param')if p.get('name')==prefix+key),None)
+  attrs=dict(original.attrib)if original is not None else{}
+  attrs['name']=key
+  ET.SubElement(node,'param',attrs).text=value
+ for record in root:
+  if record.tag!='param':node.append(copy.deepcopy(record))
+ warning=None;definition=xml(child_params.get('brush_definition')or'<Brush/>')
+ if definition.get('type')=='kis_text_brush':
+  definition,warning=text_resource(definition,resources)
+  next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
+ token=COMPONENT190.set(True)
+ try:
+  result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_native_sampling_candidate=None,_primary_clock_read=False,_default_input_policy=None)
+ finally:COMPONENT190.reset(token)
+ bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
+ if bad:raise ValueError('Unlowered native194 masking component options: '+', '.join(bad))
+ child=result['descriptor'];child['version']=190
+ return child,result,warning
+
 def lower194(data,root,params,name,catalog,external,resource):
  from krita_import import enabled,xml,preset_preview
  from independent_mask190 import COMPONENT190
