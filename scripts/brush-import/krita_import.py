@@ -1810,7 +1810,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 radius=clamp(radius,0,3) if enabled(params.get('PressureSmudgeRadius')) else 0
                 d['mixer']['sampling']={'mode':'maskMean' if modern else 'adaptiveMean','radius':min(radius,1) if modern else radius}
                 if enabled(params.get('PressureSmudgeRadius')):
-                    controls=size_like_controls(params,'SmudgeRadius',notes,allow_time=timed_input)
+                    # Krita's v1 read callback divides the option strength by
+                    # 100 before combining sensors and clamping. Keep that
+                    # normalized strength inside compound.constant as well as
+                    # in sampling.radius; the raw serialized value would clamp
+                    # a sum too early and understate the resulting radius.
+                    radius_params=params
+                    if numeric(params.get('SmudgeRadiusVersion'),1)<2 and radius<=1:
+                        radius_params={**params,'SmudgeRadiusValue':str(radius)}
+                    controls=size_like_controls(radius_params,'SmudgeRadius',notes,allow_time=timed_input)
                     if controls: d['mixer']['sampling']['radiusDynamics']=controls
                 notes.append(compatibility('colorSmudge','Legacy normal ALPHAMASK dulling uses adaptive uniform Halton sampling and optional foreground:1024-tap cap, bounded512px gather and premultiplied RGBA8/convergence metric differ from native colours.'))
             else:

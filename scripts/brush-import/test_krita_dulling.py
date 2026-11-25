@@ -7,6 +7,20 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class DullingImportTests(unittest.TestCase):
+    def test_legacy_radius_strength_is_normalized_before_compound_sensor_clamp(self):
+        sensor='<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="declination"/></params>'
+        extra={'SmudgeRadiusValue':'1','SmudgeRadiusVersion':'1','SmudgeRadiusUseCurve':'true','SmudgeRadiuscurveMode':'1','SmudgeRadiusSensor':sensor}
+        for modern in ('false','true'):
+            with self.subTest(modern=modern):
+                extra['SmudgeRateUseNewEngine']=modern
+                sampling=self.brush(extra)['descriptor']['mixer']['sampling']
+                self.assertEqual(sampling['radius'],.01)
+                combine=sampling['radiusDynamics'][0]['combine'];self.assertEqual(combine['mode'],'sum');self.assertEqual(combine['constant'],.01)
+                self.assertEqual([c['control'] for c in combine['scaling']],['pressure','tiltElevation'])
+                extra['SmudgeRadiusValue']='20'
+                sampling=self.brush(extra)['descriptor']['mixer']['sampling'];self.assertEqual(sampling['radius'],.2)
+                self.assertEqual(sampling['radiusDynamics'][0]['combine']['constant'],.2)
+                extra['SmudgeRadiusValue']='1'
     def brush(self,extra):
         params={'SmudgeRateMode':'1','PressureColorRate':'false','ColorRateValue':'.5','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusValue':'.41',**extra}
         with tempfile.TemporaryDirectory() as tmp:
