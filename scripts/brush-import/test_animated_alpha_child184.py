@@ -17,10 +17,14 @@ class AnimatedAlphaChild184Tests(unittest.TestCase):
      if selector=='pressure':self.assertEqual(a['rank'],2)
      for right,aid in enumerate(a['frames']):self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes(255 if(x>=2)==bool(right)else 0 for y in range(4)for x in range(4)))
      lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};p=Path(tmp)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(tmp)/'roundtrip');portable_bundle(p,out);self.assertEqual(out.brushes,[record]);self.assertEqual(out.write()['assets'],lib['assets'])
- def test_native_rejects_random_angular_and_unequal_instead_of_flattening(self):
+ def test_native_random_angular_and_unequal_keep_animation(self):
   for selector,dims in [('random',(4,4)),('angular',(4,4)),('incremental',(8,4))]:
    with self.subTest(selector=selector,dims=dims),tempfile.TemporaryDirectory()as tmp:
-    with self.assertRaises(ValueError):preset(self.raw(),'Own184.kpp',Catalog(Path(tmp)/'native'),{'own184.gih':pipe174(selector,dims=dims)})
+    root=Path(tmp);c=Catalog(root/'native');record=preset(self.raw(),'Own184.kpp',c,{'own184.gih':pipe174(selector,dims=dims)});c.brushes.append(record);d=record['descriptor'];a=d['behavior']['dual']['brush']['tip']['animation']
+    self.assertEqual(d['version'],185 if selector=='random' else 190);self.assertEqual(a['mode'],selector);self.assertEqual(len(a['frames']),2)
+    if selector=='angular':self.assertEqual(a['rank'],2);self.assertEqual(a['cursorPolicy'],'first-request-v1')
+    if dims!=(4,4):self.assertEqual([(f['sourceWidth'],f['sourceHeight']) for f in a['geometry']['frames']],[(4,4),dims])
+    lib=c.write();env={'library':lib,'assets':{v['id']:base64.b64encode((c.output/v['file']).read_bytes()).decode() for v in lib['assets']}};p=root/'portable.json';p.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(p,out);self.assertEqual(out.brushes,[record]);self.assertEqual(out.write()['assets'],lib['assets'])
  def test_existing_generic_all_selectors_whole_record_unchanged(self):
   pin='552830b280f00842b535e9dc5580f11da0c9f9a4';ns={'__name__':'baseline_import'};code=subprocess.check_output(['git','show',pin+':scripts/brush-import/krita_import.py']);exec(compile(code,'krita_import.py','exec'),ns)
   for mode in('multiply','subtract','darken'):

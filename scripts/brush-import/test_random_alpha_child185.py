@@ -20,4 +20,17 @@ class RandomAlphaChild185Tests(unittest.TestCase):
    for mode in('constant','incremental','pressure','random'):
     if mode=='random'and blend.startswith('hard_mix'):continue
     with self.subTest(blend=blend,mode=mode),tempfile.TemporaryDirectory()as tmp:
-     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};self.assertEqual(preset(raw,'Old.kpp',Catalog(Path(tmp)/'new'),res),ns['preset'](raw,'Old.kpp',Catalog(Path(tmp)/'old'),res))
+     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};new=preset(raw,'Old.kpp',Catalog(Path(tmp)/'new'),res);old=ns['preset'](raw,'Old.kpp',Catalog(Path(tmp)/'old'),res)
+     if blend.startswith('hard_mix'):
+      # Pixel Opacity/Flow are not-checkable in Krita and default to pressure.
+      # Preserve comparison of every other field against the prior importer.
+      for before,after in ((old['descriptor'],new['descriptor']),(old['descriptor']['behavior']['dual']['brush'],new['descriptor']['behavior']['dual']['brush'])):
+       for key in ('opacityByPressure','flowByPressure'):
+        self.assertEqual(before[key],[[0,1],[1,1]]);self.assertEqual(after[key],[[0,0],[1,1]]);before[key]=after[key]
+       self.assertNotEqual(before['id'],after['id']);before['id']=after['id']
+      features={'OpacityCurve','FlowCurve','masking.OpacityCurve','masking.FlowCurve'}
+      added=[x for x in new['compatibility'] if x['feature'] in features];self.assertEqual({x['feature'] for x in added},features);self.assertTrue(all(x['status']=='approximate' for x in added))
+      new['compatibility']=[x for x in new['compatibility'] if x['feature'] not in features]
+      added=[x for x in new['warnings'] if x.split(':',1)[0] in features];self.assertEqual({x.split(':',1)[0] for x in added},features)
+      new['warnings']=[x for x in new['warnings'] if x.split(':',1)[0] not in features]
+     self.assertEqual(new,old)
