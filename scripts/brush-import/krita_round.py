@@ -19,6 +19,9 @@ def roundmarker_preset(data, root, params, name):
         'SpacingcurveMode', 'autoSpacingCoeff', 'diameter', 'paintop', 'spacing',
         'useAutoSpacing', 'SizecommonCurve', 'SpacingcommonCurve', 'lodUserAllowed',
         'runtimeCanvasMirroredX', 'runtimeCanvasMirroredY', 'runtimeCanvasRotation',
+        # Copied Flow option is not constructed by KisRoundMarkerOp.
+        'FlowSensor', 'FlowUseCurve', 'FlowUseSameCurve', 'FlowcommonCurve',
+        'FlowcurveMode', 'CustomFlow', 'CurveFlow',
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
@@ -35,7 +38,7 @@ def roundmarker_preset(data, root, params, name):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate'))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key=='PressureFlow'))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -55,7 +58,7 @@ def roundmarker_preset(data, root, params, name):
     diameter = value('diameter', 30, .01, 10000)
     spacing = value('spacing', .02, 0, 100)
     opacity = value('OpacityValue', 1, 0, 1)
-    if value('FlowValue', 1, 0, 1) != 1:
+    if TIMING195.get() and value('FlowValue', 1, 0, 1) != 1:
         raise ValueError('Round-marker requires unit constant flow')
     auto = _native_bool(params,'useAutoSpacing')
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
@@ -96,6 +99,8 @@ def roundmarker_preset(data, root, params, name):
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
+    if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowValue','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
+        notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct or apply a Flow option; copied Flow settings do not affect this paintop.','supported'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
