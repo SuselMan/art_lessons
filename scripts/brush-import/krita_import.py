@@ -322,8 +322,8 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        pressure_stride=dim==1 and sel0=='pressure' and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not pressure_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        sensor_stride=dim==1 and sel0 in('pressure','velocity') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'
@@ -366,14 +366,14 @@ def gih(data, preserve_color=False):
         product=math.prod(v['rank'] for v in dimensions)
         if product>256 or decoded_count>product:
             raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
-    if pressure_stride and dimensions is None:
+    if sensor_stride and dimensions is None:
         # The uint32 wrap and the selector cycle both disappear modulo the
         # actual frame count when it divides 2**32 and stride*rank=ncells.
         # Signed overflow in Krita's multiplication is undefined and is not
         # claimed as equivalent; only its defined input domain is supported.
         if decoded_count & (decoded_count-1) or count%decoded_count:
-            raise ValueError('Strided GIH pressure requires a power-of-two actual frame count dividing ncells')
-        if len(set(frame_channels))!=1:raise ValueError('Strided GIH pressure requires uniform frame channels')
+            raise ValueError('Strided GIH sensor selection requires a power-of-two actual frame count dividing ncells')
+        if len(set(frame_channels))!=1:raise ValueError('Strided GIH sensor selection requires uniform frame channels')
         stride=count//rank
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
@@ -387,7 +387,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or pressure_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
