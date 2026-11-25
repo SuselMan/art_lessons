@@ -45,9 +45,17 @@ class HatchingTests(unittest.TestCase):
     def test_missing_origin_axes_default_independently_to_zero(self):
         for extra,expected in [('',[0,0]),('<param name="Hatching/origin_x">12</param>',[12,0]),('<param name="Hatching/origin_y">-7</param>',[0,-7]),('<param name="Hatching/origin_x">12</param><param name="Hatching/origin_y">-7</param>',[12,-7])]:
             with self.subTest(extra=extra):self.assertEqual(self.convert(extra)['descriptor']['hatching']['origin'],expected)
-    def test_missing_intervals_with_checked_separation_is_rejected(self):
-        with self.assertRaisesRegex(ValueError,'checked separation without valid integer intervals'):
+    def test_invalid_intervals_leave_checked_separation_unchanged(self):
+        for value in (None,'0','1','-1','8'):
+            with self.subTest(value=value):
+                interval='' if value is None else '<param name="Hatching/separationintervals">'+value+'</param>'
+                row=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param>'+interval)
+                self.assertNotIn('separation',row['descriptor']['hatching'].get('dynamics',{}))
+                self.assertTrue(any(n['feature']=='hatchingSeparationFallback' for n in row['compatibility']))
+        with self.assertRaisesRegex(ValueError,'explicit separation'):
             self.convert('<param name="PressureSeparation">true</param>')
+        with self.assertRaises(ValueError):
+            self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param><param name="SeparationSensor"><![CDATA[<params id="fuzzy"/>]]></param>')
         explicit=self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">2</param>')['descriptor']['hatching']
         self.assertEqual(explicit['intervals'],2);self.assertIn('separation',explicit['dynamics'])
         for value in ('','garbage','2.0','2e0'):
@@ -67,8 +75,9 @@ class HatchingTests(unittest.TestCase):
             with self.subTest(flag=flag),self.assertRaisesRegex(ValueError,'noncanonical separation flag'):
                 self.convert('<param name="PressureSeparation">'+flag+'</param>')
         for flag in ('true','1'):
-            with self.subTest(flag=flag),self.assertRaisesRegex(ValueError,'without valid integer intervals'):
-                self.convert('<param name="PressureSeparation">'+flag+'</param>')
+            with self.subTest(flag=flag):
+                d=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']
+                self.assertNotIn('separation',d.get('dynamics',{}))
         for flag in ('false','0'):
             with self.subTest(flag=flag):
                 d=self.convert('<param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']

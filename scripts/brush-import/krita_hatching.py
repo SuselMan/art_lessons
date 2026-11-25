@@ -52,10 +52,19 @@ def hatching_preset(data,root,params,name,catalog,external):
     checked=params.get('PressureSeparation')
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')
+    separation_fallback=False
     if enabled(checked):
         raw_intervals=params.get('Hatching/separationintervals')
-        if not isinstance(raw_intervals,str) or not re.fullmatch(r'[+-]?[0-9]+',raw_intervals.strip()):
+        if raw_intervals is None:
+            separation_fallback=True
+        elif not isinstance(raw_intervals,str) or not re.fullmatch(r'[+-]?[0-9]+',raw_intervals.strip()):
             raise ValueError('Hatching checked separation without valid integer intervals is unsupported')
+        else:
+            interval_value=int(raw_intervals.strip())
+            if not -(2**31)<=interval_value<2**31:raise ValueError('Hatching separation intervals outside Qt int')
+            separation_fallback=interval_value<2 or interval_value>7
+        if separation_fallback and not params.get('Hatching/separation'):
+            raise ValueError('Hatching invalid intervals require explicit separation')
     wash=params.get('PaintOpAction','1')=='2'
     if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing')):
         raise ValueError('Hatching Wash223 requires an unmasked, non-erase, untimed root')
@@ -151,7 +160,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     if not enabled(params.get('Hatching/bool_nocrosshatching','true')):
         for key,value in [('perpendicular','perpendicular'),('minusthenplus','minusPlus'),('plusthenminus','plusMinus'),('moirepattern','moire')]:
             if enabled(params.get('Hatching/bool_'+key)):style=value;break
-    intervals=number('separationintervals',2,2,7)
+    intervals=2 if separation_fallback else number('separationintervals',2,2,7)
     if int(intervals)!=intervals:raise ValueError('Hatching separation intervals must be integer')
     # initializeTwin reads each origin with getDouble's zero default.
     h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',1,.1,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
@@ -160,6 +169,14 @@ def hatching_preset(data,root,params,name,catalog,external):
         if not enabled(params.get('Pressure'+option)):continue
         local=[];controls=size_like_controls(params,option,local,allow_time=True)
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Hatching '+option+' sensors')
+        if option=='Separation' and separation_fallback:
+            # Native still evaluates the sensor before returning the unchanged
+            # spacing. Restrict this lowering to pressure/constant sensors so
+            # skipping it cannot change random sensor state for other options.
+            if any(c.get('control') not in ('pressure','off') or c.get('combine') or c.get('randomSource') or c.get('jitter',0)!=0 for c in controls):
+                raise ValueError('Hatching invalid separation intervals require pressure or constant sensor')
+            notes.append(compatibility('hatchingSeparationFallback','Native intervals outside 2..7 leave the separation unchanged; deterministic sensor output is unused.','supported'))
+            continue
         v=numeric(params.get(option+'Value'),1)
         if not math.isfinite(v)or not 0<=v<=1:raise ValueError('Hatching option value outside0..1')
         if v!=1:controls.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,v],[1,v]]})
