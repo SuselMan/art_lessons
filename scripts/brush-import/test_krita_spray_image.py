@@ -83,10 +83,11 @@ class SprayImageImportTest(unittest.TestCase):
             c=Catalog(Path(tmp));d=preset(kpp(embedded=payload,extra={'Spray/scale':'2','SprayShape/proportional':'true','ShapeDynamicsVersion':'1','ShapeDynamics/enabled':'true','ShapeDynamics/fixedRotation':'true','ShapeDynamics/fixedAngle':'90','ShapeDynamics/randomSize':'true'}),'geometry.kpp',c,{})['descriptor']
             self.assertEqual((d['spray']['particle']['width'],d['spray']['particle']['height']),(9,3));self.assertTrue(d['spray']['particle']['proportional']);self.assertEqual(d['spray']['scale'],2);self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.pi/2);self.assertTrue(d['spray']['dynamics']['randomSize']);self.assertEqual(read_original(c,d)[0],(4,2))
 
-    def test_source_flags_never_opt_image_into_native_original87(self):
+    def test_source_flags_retained_for_native194_image(self):
         payload=encoded(Image.new('RGBA',(2,2),'red'))
         with tempfile.TemporaryDirectory()as tmp:
-            r=preset(kpp(embedded=payload,extra={'ColorOption/sampleInputColor':'true','ColorOption/mixBgColor':'true','ColorOption/fillBackground':'true'}),'flags.kpp',Catalog(Path(tmp)),{});d=r['descriptor'];self.assertFalse(any(n['feature']=='spraySourceTiming'for n in r['compatibility']));self.assertEqual(d['version'],76);self.assertNotIn('sourcePolicy',d['spray']['color']);self.assertTrue(d['spray']['particle']['image'])
+            c=Catalog(Path(tmp));r=preset(kpp(embedded=payload,extra={'ColorOption/sampleInputColor':'true','ColorOption/mixBgColor':'true','ColorOption/fillBackground':'true'}),'flags.kpp',c,{});d=r['descriptor'];self.assertEqual(d['version'],194);self.assertTrue(scope194(d));color=d['spray']['color'];self.assertEqual(color['sourcePolicy'],'canonical-begin-v1');self.assertTrue(color['sampleInput']);self.assertTrue(color['mixBackground']);self.assertTrue(color['fillBackground']);self.assertTrue(d['spray']['particle']['image']);self.assertEqual(read_original(c,d)[0],(2,2))
+            validate194_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
 
     def test_erase_image_retains_pixels_and_scoped_composite(self):
         image=Image.new('RGBA',(2,2));pixels=[(255,0,0,255),(0,255,0,128),(0,0,255,0),(10,20,30,64)];image.putdata(pixels);payload=encoded(image)
