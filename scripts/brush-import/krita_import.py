@@ -86,6 +86,7 @@ def xml(data):
 
 # Retain original engine through adapters that construct private Pixel presets.
 _SOURCE_SCOPE = ContextVar('krita_canonical_source_scope', default=None)
+_LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=False)
 
 
 def _canonical_not_checkable(params, option):
@@ -846,9 +847,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             selected = match(key for key in pool if key not in named_set)
         return selected
     # Native 2.2 presets resolve linked resources externally; only 5.0
-    # interprets the embedded resource element. Synthetic internal PNGs do
-    # not carry a version and retain their existing adapter behaviour.
-    for resource in ([] if image.info.get('version')=='2.2' else root.findall('./resources/resource')):
+    # interprets the embedded resource element. Carry the root policy through
+    # synthetic adapters and mask PNGs even if their metadata is absent/5.0.
+    for resource in ([] if _LEGACY_RESOURCE_POLICY.get() or image.info.get('version')=='2.2' else root.findall('./resources/resource')):
         filename = resource.get('filename') or resource.get('name', '')
         if not filename or len(resource.text or '') > MAX_XML:
             raise ValueError('Invalid embedded Krita resource')
@@ -2873,7 +2874,8 @@ def preset(data,name,catalog,external,depth=0,**options):
         # KisPaintOpPreset::loadFromDevice accepts precisely these PNG text
         # versions. Keep this on the public input boundary: internal adapters
         # generate synthetic PNGs which are not independent KPP resources.
-        if source.info.get('version') not in ('2.2','5.0'):
+        source_version=source.info.get('version')
+        if source_version not in ('2.2','5.0'):
             raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
         root=xml(source.info.get('preset',''))
     _reject_active_usecurve_yes(root)
@@ -2896,9 +2898,11 @@ def preset(data,name,catalog,external,depth=0,**options):
                 raise ValueError('Unsupported noncanonical Pixel PaintOpAction; native Wash is not silently approximated')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
+    resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
     try:
         return _preset_scoped(data,name,catalog,external,depth,**options)
     finally:
+        _LEGACY_RESOURCE_POLICY.reset(resource_token)
         _SOURCE_SCOPE.reset(token)
 
 

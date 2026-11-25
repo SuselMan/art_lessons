@@ -39,6 +39,23 @@ class KritaTests(unittest.TestCase):
                 if version not in ('2.2','5.0'):
                     self.assertIn('KPP version',catalog.skipped[0]['reasons'][0])
 
+    def test_legacy_resource_policy_survives_adapters_and_is_reset(self):
+        mask='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
+        cases=[('paintbrush',''),('paintbrush','<param name="PaintOpSettings/isAirbrushing">true</param>'),('paintbrush',mask),('duplicate',''),('spraybrush','<param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>')]
+        invalid='<resources><resource filename="x.gbr" md5sum="invalid">AA==</resource></resources>'
+        for engine,extra in cases:
+            with self.subTest(engine=engine,extra=extra),tempfile.TemporaryDirectory() as tmp:
+                source=Image.open(io.BytesIO(kpp(engine=engine,resources=extra)));source.load()
+                xml_text=source.info['preset'].replace('</Preset>',invalid+'</Preset>')
+                results=[]
+                for version in ('2.2','5.0'):
+                    meta=PngImagePlugin.PngInfo();meta.add_text('version',version);meta.add_text('preset',xml_text)
+                    path=Path(tmp)/(version+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=meta)
+                    catalog=convert.Catalog(Path(tmp)/('out'+version));convert_krita(path,catalog);results.append(catalog)
+                self.assertEqual(len(results[0].brushes),1,results[0].skipped)
+                self.assertEqual(results[1].brushes,[])
+                self.assertIn('checksum',results[1].skipped[0]['reasons'][0])
+
     def test_entity_rejection_is_case_insensitive_with_bounded_scan(self):
         from krita_import import xml
         self.assertEqual(xml('<Preset><param name="safe">ok</param></Preset>').tag,'Preset')
