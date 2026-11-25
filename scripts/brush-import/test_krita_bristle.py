@@ -115,6 +115,17 @@ class BristleTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,'Bristle ink setting outside bounded range'):
                         self.convert(base+'<param name="HairyInk/useWeights">true</param>'+param)
 
+    def test_active_weights_use_native_integer_fields(self):
+        base='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param><param name="HairyInk/useWeights">true</param>'
+        for value,expected in [('0',0),('50',0),('99',0),('100',1)]:
+            options=''.join(f'<param name="HairyInk/{key}">{value}</param>' for key in ('pressureWeights','bristleLengthWeights','bristleInkAmountWeight','inkDepletionWeight'))
+            with self.subTest(value=value):
+                ink=self.convert(base+options)['descriptor']['bristle']['ink']
+                self.assertEqual([ink[k] for k in ('pressureWeight','bristleLengthWeight','bristleInkAmountWeight')],[expected]*3)
+                self.assertEqual(ink['inkDepletionWeight'],int(value))
+        with self.assertRaisesRegex(ValueError,'Noncanonical active Bristle integer weight'):
+            self.convert(base+'<param name="HairyInk/pressureWeights">50.5</param>')
+
     def test_invalid_amount_remains_explicit(self):
         for key,value in [('inkAmount','1'),('inkAmount','65537')]:
             with self.assertRaises(ValueError):self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/'+key+'">'+value+'</param>')

@@ -3,7 +3,7 @@
 Soaking is staged behind the canonical-BEGIN139 palette contract. No per-frame or per-tile random selection.
 """
 from native_timing195 import clock_enabled,TIMING195
-import io,math,hashlib
+import io,math,hashlib,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
@@ -105,6 +105,23 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
             'bristleLengthWeight':ink_number('bristleLengthWeights',50,0,100)/100,
             'bristleInkAmountWeight':ink_number('bristleInkAmountWeight',50,0,100)/100,
             'inkDepletionWeight':ink_number('inkDepletionWeight',50,0,100)}
+        if use_weights:
+            # Krita getInt() reads integer properties; the first three int
+            # percentages are then divided by 100.0 and assigned to quint8 in
+            # KisHairyProperties. Restrict this lowering to canonical integer
+            # text until typed QVariant edge cases are independently checked.
+            for key in ('pressureWeights','bristleLengthWeights','bristleInkAmountWeight','inkDepletionWeight'):
+                raw=params.get('HairyInk/'+key)
+                if raw is not None and (not isinstance(raw,str) or re.fullmatch(r'[+-]?[0-9]+',raw.strip()) is None):
+                    raise ValueError('Noncanonical active Bristle integer weight: '+key)
+                if raw is not None:
+                    text=raw.strip();digits=text.lstrip('+-').lstrip('0') or '0'
+                    if len(digits)>3 or not 0<=(-1 if text.startswith('-') else 1)*int(digits)<=100:
+                        raise ValueError('Bristle ink setting outside bounded range: '+key)
+            ink=d['bristle']['ink']
+            for key in ('pressureWeight','bristleLengthWeight','bristleInkAmountWeight'):
+                ink[key]=math.trunc(ink[key])
+            result['compatibility'].append(compatibility('bristleNativeWeightedIntegers','Native weighted Bristle stores the first three integer percentages divided by100 in unsigned integer fields; the retained values are truncated before opacity and saturation.','supported'))
         if ignored_weights:
             result['compatibility'].append(compatibility('nativeIgnored.bristleWeights','Disabled native ink weights outside portable bounds are ignored and normalized: '+', '.join(ignored_weights)+'.','supported'))
     if ink_enabled and d['bristle']['ink']['useSaturation']:
