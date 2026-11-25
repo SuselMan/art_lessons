@@ -20,4 +20,4 @@ class RandomAlphaChild185Tests(unittest.TestCase):
    for mode in('constant','incremental','pressure','random'):
     if mode=='random'and blend.startswith('hard_mix'):continue
     with self.subTest(blend=blend,mode=mode),tempfile.TemporaryDirectory()as tmp:
-     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');old=ns['preset'](raw,'Old.kpp',old_catalog,res);new=preset(raw,'Old.kpp',new_catalog,res);old184.assert_historical_portable_and_new_scope(self,old,old_catalog,new,new_catalog,blend,mode,tmp)
+     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');old=ns['preset'](raw,'Old.kpp',old_catalog,res);new=preset(raw,'Old.kpp',new_catalog,res);old184.assert_historical_portable_and_new_scope(self,old,old_catalog,new,new_catalog,blend,mode,tmp,raw)

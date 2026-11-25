@@ -2,10 +2,10 @@ import unittest,tempfile,json,base64,copy,subprocess
 from pathlib import Path
 from test_krita import kpp
 from test_sketch_gih174 import pipe174
-from brush_contract import Catalog
+from brush_contract import Catalog,finalize_identity
 from krita_import import preset
 from convert import portable_bundle
-def assert_historical_portable_and_new_scope(test,old,old_catalog,new,new_catalog,mode,selector,tmp):
+def assert_historical_portable_and_new_scope(test,old,old_catalog,new,new_catalog,mode,selector,tmp,source):
  """Keep exact pinned records portable while validating deliberately new imports."""
  old_before=copy.deepcopy(old);old_catalog.brushes.append(old)
  lib=old_catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((old_catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
@@ -17,6 +17,36 @@ def assert_historical_portable_and_new_scope(test,old,old_catalog,new,new_catalo
  test.assertEqual(child['tip']['animation']['mode'],selector)
  test.assertEqual(child['tip']['animation']['frames'],old_child['tip']['animation']['frames'])
  test.assertEqual(d['opacityByPressure'],[[0,0],[1,1]]);test.assertEqual(d['flowByPressure'],[[0,0],[1,1]])
+ # Compare the entire descriptor after explicitly enumerating known changes.
+ # The alphaDarken -> directOver difference is not proven equivalent to Krita.
+ expected=copy.deepcopy(old['descriptor']);expected_child=expected['behavior']['dual']['brush']
+ test.assertEqual(expected['version'],184 if mode.startswith('hard_mix') else 27)
+ test.assertEqual(expected_child['version'],91 if selector in ('constant','pressure') else 27)
+ test.assertEqual(expected_child['behavior']['rendering']['accumulation'],'alphaDarken')
+ test.assertEqual(child['behavior']['rendering']['accumulation'],'alphaDarken' if mode.startswith('hard_mix') else 'directOver')
+ if not mode.startswith('hard_mix'):
+  expected['version']=190;expected_child['version']=190;expected_child['behavior']['rendering']['accumulation']='directOver'
+ for key in ('opacityByPressure','flowByPressure'):
+  test.assertEqual(expected[key],[[0,1],[1,1]]);test.assertEqual(expected_child[key],[[0,1],[1,1]])
+  test.assertEqual(child[key],[[0,0],[1,1]]);expected[key]=[[0,0],[1,1]];expected_child[key]=[[0,0],[1,1]]
+ test.assertNotEqual(expected_child['id'],child['id']);expected_child['id']=child['id']
+ expected['id']=d['id'];test.assertEqual(expected,d)
+ test.assertEqual(finalize_identity(copy.deepcopy(d),source)['id'],d['id'])
+ for key in ('name','source','preview','sourceDefaults'):test.assertEqual(old.get(key),new.get(key))
+ old_notes=[x for x in old['compatibility'] if not(mode in ('multiply','subtract','darken') and x['feature']=='maskingBrush')]
+ added={'OpacityCurve','FlowCurve','masking.OpacityCurve','masking.FlowCurve'}|({'masking190'} if not mode.startswith('hard_mix') else set())
+ test.assertEqual([x for x in new['compatibility'] if x['feature'] not in added],old_notes)
+ test.assertEqual({x['feature'] for x in new['compatibility'] if x['feature'] in added},added)
+ # Current generic190 flattens and deduplicates child warnings; compatibility
+ # retains their masking.* labels. This known diagnostic discrepancy is
+ # asserted as-is, not treated as native equivalence or as a desired outcome.
+ if not mode.startswith('hard_mix'):
+  root_added=[x['feature']+': '+x['detail'] for x in new['compatibility'] if x['feature'] in ('OpacityCurve','FlowCurve') and x['status']!='supported']
+  legacy=[w.removeprefix('masking.') for w in old['warnings'] if not w.startswith('maskingBrush:')]
+  expected_warnings=list(dict.fromkeys(legacy[:2]+root_added+legacy[2:]))
+ else:
+  expected_warnings=old['warnings'][:2]+[x['feature']+': '+x['detail'] for x in new['compatibility'] if x['feature'] in ('OpacityCurve','FlowCurve') and x['status']!='supported']+old['warnings'][2:4]+[x['feature']+': '+x['detail'] for x in new['compatibility'] if x['feature'] in ('masking.OpacityCurve','masking.FlowCurve') and x['status']!='supported']+old['warnings'][4:]
+ test.assertEqual(new['warnings'],expected_warnings)
  for aid in child['tip']['animation']['frames']:
   test.assertEqual((new_catalog.output/new_catalog.assets[aid]['file']).read_bytes(),(old_catalog.output/old_catalog.assets[aid]['file']).read_bytes())
  new_catalog.brushes.append(new);lib=new_catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((new_catalog.output/a['file']).read_bytes()).decode()for a in lib['assets']}}
@@ -47,7 +77,7 @@ class AnimatedAlphaChild184Tests(unittest.TestCase):
   for mode in('multiply','subtract','darken'):
    for selector in('constant','incremental','pressure','random'):
     with self.subTest(mode=mode,selector=selector),tempfile.TemporaryDirectory()as tmp:
-     raw=self.raw(mode);resources={'own184.gih':pipe174(selector)};old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');old=ns['preset'](raw,'Old.kpp',old_catalog,resources);new=preset(raw,'Old.kpp',new_catalog,resources);assert_historical_portable_and_new_scope(self,old,old_catalog,new,new_catalog,mode,selector,tmp)
+     raw=self.raw(mode);resources={'own184.gih':pipe174(selector)};old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');old=ns['preset'](raw,'Old.kpp',old_catalog,resources);new=preset(raw,'Old.kpp',new_catalog,resources);assert_historical_portable_and_new_scope(self,old,old_catalog,new,new_catalog,mode,selector,tmp,raw)
  def test_static168_and_original151_old_portable_and_new_curves(self):
   from test_dual_mask168 import DualMask168Tests
   from PIL import Image
