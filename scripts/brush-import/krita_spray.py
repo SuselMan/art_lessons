@@ -153,7 +153,13 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     d['spacing']=max(.000001,min(2,spacing));behavior['spacing']={'mode':'diameter','coefficient':spacing,'isotropic':True}
     behavior['rendering']['accumulation']='directOver'
     biased=enabled(params.get('Spray/radialDistributionCenterBiased','true'))
-    radial=params.get('Spray/radialDistributionType') or ('gaussian' if enabled(params.get('Spray/gaussianDistribution')) else 'uniform')
+    radial=params.get('Spray/radialDistributionType','')
+    radial_fallback=radial not in ('uniform','gaussian','clusterBased','curveBased')
+    if radial_fallback:
+        legacy=params.get('Spray/gaussianDistribution','false')
+        if not ordinary and str(legacy).lower() not in ('','false','0','true','1'):
+            raise ValueError('Unsupported Spray legacy gaussian boolean')
+        radial='gaussian' if enabled(legacy) else 'uniform'
     def curve_pdf(prefix,polar):
         repeat=int(number(prefix+'CurveRepeat',1,1,32));transfer=native_transfer(params.get(prefix+'Curve','0,0;1,1;'),4097)
         vals=[i/4096 for i in range(4097)] if isinstance(transfer,list) else transfer['samples']
@@ -170,9 +176,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         amount=number('Spray/radialDistributionClusteringAmount',0,-100,100)
         pdf=lambda x:2*x if amount==0 else 2*x*math.exp(-((x if amount>0 else 1-x)*abs(amount))**2/2)
     elif radial=='curveBased':pdf=curve_pdf('Spray/radialDistribution',True)
-    else:raise ValueError('Unsupported Spray radial distribution')
     angular=params.get('Spray/angularDistributionType','uniform')
-    if angular not in ('uniform','curveBased'):raise ValueError('Unsupported Spray angular distribution')
+    angular_fallback=angular not in ('uniform','curveBased')
+    if angular_fallback:angular='uniform'
     active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false')))
     # Pinned Krita chooses the property namespace by the version value for
     # both timed and untimed imports, defaulting a missing version to 2.2.
@@ -217,6 +223,8 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     result['descriptor']=finalize_identity(d,data);result['sourceDefaults']['sizePx']=diameter
     note=compatibility('spray','Independent area/particle geometry, count/density (bounded4096 particles per dab), inverse-CDF distributions, particle dynamics and colour retained. Grafetto RNG, raster AA, image-pipe selection and colour rounding differ from native Krita.')
     result['compatibility']=[n for n in result['compatibility'] if n['feature']!='kritaEngine']+[note]
+    if (radial_fallback and params.get('Spray/radialDistributionType')) or angular_fallback:
+        result['compatibility'].append(compatibility('sprayDistributionFallback','Unknown radial distribution uses the legacy Gaussian flag; unknown angular distribution uses uniform, as in Krita.','supported'))
     if enabled(params.get('PressureSpacing')) or enabled(params.get('Spacing/Isotropic')):
         result['compatibility'].append(compatibility('nativeIgnored.spraySpacingOption','Spray uses its own fixed Spray/spacing; the copied generic Spacing option is not consumed.','supported'))
     if behavior['rendering']['accumulation']=='alphaDarken':result['compatibility'].append(compatibility('sprayWash','Particles OVER into one logical request image, then creamy alpha-darken into stroke-owned coverage; captured stroke opacity composites once. Bounded tile-region scratch preserves large clouds and image-pipe colours. Native ICC/RNG/U8 identity is not claimed.','approximate'))

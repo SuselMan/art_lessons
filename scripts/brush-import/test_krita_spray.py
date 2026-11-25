@@ -124,7 +124,17 @@ class SprayTest(unittest.TestCase):
             self.assertEqual(any(n['feature']=='spraySourceTiming'and n['status']=='approximate'for n in b['compatibility']),key=='sampleInputColor')
     def test_filesystem_image_not_followed(self):
         with self.assertRaisesRegex(ValueError,'image shape'):self.convert('<param name="SprayShape/shape">4</param>')
-    def test_invalid_distribution_rejected(self):
-        with self.assertRaisesRegex(ValueError,'radial distribution'):self.convert('<param name="Spray/radialDistributionType">bad</param>')
+    def test_unknown_distributions_use_native_fallback(self):
+        param=lambda key,value:f'<param name="Spray/{key}">{value}</param>'
+        for legacy,expected in [('false','uniform'),('true','gaussian')]:
+            flag=param('gaussianDistribution',legacy)
+            unknown=param('radialDistributionType','bad')+param('angularDistributionType','bad')+flag
+            canonical=param('radialDistributionType',expected)+param('angularDistributionType','uniform')+flag
+            for importer in (self.convert,lambda extra: public_preset(self.make(extra),'public.kpp',Catalog(Path(tmp)),{})):
+                with tempfile.TemporaryDirectory() as tmp:
+                    actual=importer(unknown);reference=importer(canonical)
+                    self.assertEqual(actual['descriptor']['spray']['radial'],reference['descriptor']['spray']['radial'])
+                    self.assertEqual(actual['descriptor']['spray']['angular'],reference['descriptor']['spray']['angular'])
+                    self.assertTrue(any(n['feature']=='sprayDistributionFallback' for n in actual['compatibility']))
     def test_no_probability_rejected(self):
         with self.assertRaisesRegex(ValueError,'probability mass'):inverse_cdf(lambda x:0)
