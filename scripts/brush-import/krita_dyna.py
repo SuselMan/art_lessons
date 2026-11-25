@@ -7,7 +7,7 @@ from native_timing195 import clock_enabled, _native_bool
 
 def dyna_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,preset_preview
-    if params.get('CompositeOp','normal')!='normal' or enabled(params.get('EraserMode')) or enabled(params.get('Krita/erase')) or any(clock_enabled(params,k)for k in ('AirbrushOption/isAirbrushing','PaintOpSettings/isAirbrushing')):raise ValueError('DynaDraw composition or timer is unsupported')
+    if params.get('CompositeOp','normal')!='normal' or _native_bool(params,'EraserMode') or enabled(params.get('Krita/erase')) or any(clock_enabled(params,k)for k in ('AirbrushOption/isAirbrushing','PaintOpSettings/isAirbrushing')):raise ValueError('DynaDraw composition or timer is unsupported')
     def number(key,default):
         try:return float(params.get(key,default))
         except (ValueError,TypeError,OverflowError):raise ValueError('Invalid DynaDraw value: '+key)from None
@@ -15,7 +15,7 @@ def dyna_preset(data,root,params,name,catalog,external):
     # spelled property does not activate the second circle.
     two_circles=_native_bool(params,'Dyna/useTwoCirles')
     if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
-    if number('Dyna/action',0)!=0 or enabled(params.get('Dyna/enableLine')):raise ValueError('DynaDraw supports the circle action only')
+    if number('Dyna/action',0)!=0 or _native_bool(params,'Dyna/enableLine'):raise ValueError('DynaDraw supports the circle action only')
     # Legacy Krita reads an absent diameter as zero; zero is outside the
     # supported polygon profile and must not silently become a visible circle.
     mass=number('Dyna/mass',0);drag=number('Dyna/drag',0);diameter=number('Dyna/diameter',0)

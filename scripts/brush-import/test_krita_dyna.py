@@ -6,6 +6,18 @@ from krita_import import convert_krita
 from convert import portable_bundle
 
 class DynaImport(unittest.TestCase):
+ def test_unsupported_qt_boolean_flags_are_not_silently_discarded(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for key in ('EraserMode','Dyna/enableLine'):
+    for value in ('false','0','no','yes'):
+     with self.subTest(key=key,value=value):
+      info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter">3</param><param name="'+key+'">'+value+'</param></Preset>')
+      path=root/(key.replace('/','-')+'-'+value+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
+      catalog=Catalog(root/('out-'+key.replace('/','-')+'-'+value));convert_krita(path,catalog)
+      if value in ('false','0'):self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
+      else:self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+
  def test_missing_diameter_does_not_become_visible_circle(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
