@@ -1869,6 +1869,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='colorsmudge' and enabled(params.get('PressureSoftness')):
         notes.append(compatibility('softnessDynamics','Native Color Smudge requests dab softness1.0; saved Pixel Softness controls do not modify its mask.','supported'))
     darken_decoded=False;darken230=None
+    if engine=='paintbrush' and depth==0 and not COMPONENT190.get() and enabled(params.get('PressureDarken')) and not enabled(params.get('DarkenUseCurve','true')):
+        strength=numeric(params.get('DarkenValue'),1)
+        if 0<=strength<=1 and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness'):
+            darken230=({'control':'off','minimum':0,'jitter':0},strength,[]);darken_decoded=True
     if engine=='paintbrush' and enabled(params.get('PressureDarken')) and enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1);local=[]
         controls=size_like_controls(params,'Darken',local,allow_time=timed_input)
@@ -2423,7 +2427,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         from pixel_darken230 import pixel_darken230_scope
         if old_version<188 and pixel_darken230_scope(d):
             notes.extend(local)
-            note=compatibility('darken230','Pressure and strength drive native RGB darkening; ICC and byte rounding require comparison.')
+            note=compatibility('darken230','Pressure or a constant strength drives native RGB darkening; ICC and byte rounding require comparison.')
             notes.append(note);warnings.extend(n['feature']+': '+n['detail'] for n in [*local,note] if n['status']!='supported')
         else:
             d['version']=old_version;del behavior['dynamics']['brightness']

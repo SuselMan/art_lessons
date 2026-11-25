@@ -3,6 +3,6 @@ import {isBrushLibrary} from './brushes'
 import {library133} from './sprayWash133.testFixture'
 const make=()=>{const l=library133(),d=l.brushes[0].descriptor;delete d.spray;d.version=230;d.tip={kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'};d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'},dynamics:{brightness:{control:'pressure',minimum:0,jitter:0,strength:-.5}}};return l}
 it('admits closed pressure Darken and rejects unrelated or nested policies',()=>{
- const l=make();expect(isBrushLibrary(l)).toBe(true)
+ const l=make();expect(isBrushLibrary(l)).toBe(true);l.brushes[0].descriptor.behavior!.dynamics!.brightness!.control='off';expect(isBrushLibrary(l)).toBe(true)
  for(const mutate of [(d:any)=>d.behavior.dynamics.brightness.control='speed',(d:any)=>d.behavior.dynamics.brightness.strength=1,(d:any)=>d.texture={},(d:any)=>d.behavior.colorAdjustment={},(d:any)=>delete d.behavior.dynamics.brightness]){const x=make();mutate(x.brushes[0].descriptor);expect(isBrushLibrary(x)).toBe(false)}
 })

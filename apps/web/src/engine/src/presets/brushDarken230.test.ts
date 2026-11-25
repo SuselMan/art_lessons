@@ -16,3 +16,8 @@ it('replays recorded pressures with identical Darken colors across chunks',()=>{
  const run=(chunk:number)=>{let state=beginBrushBehavior(dab),result:number[][]=[];for(let i=0;i<points.length;i+=chunk){state=structuredClone(state);for(const point of unpackDabs(packDabs(points.slice(i,i+chunk))))result.push(behaviorStampsForDab(brush,point,state,[.8,.4,.2])[0].color)}return result}
  expect(run(1)).toEqual(run(3));expect(run(3)[2][0]).toBe(0)
 })
+
+it('applies checked static Darken independent of pressure',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=230;b.behavior={version:2,dynamics:{brightness:{control:'off',minimum:0,jitter:0,strength:-.5}}}
+ for(const pressure of [0,.5,1]){const stamp=behaviorStampsForDab(b,{...dab,pressure},beginBrushBehavior(dab),[.8,.4,.2])[0];expect(stamp.color[0]).toBeCloseTo(.4);expect(stamp.color[1]).toBeCloseTo(.2)}
+})

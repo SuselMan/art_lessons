@@ -212,3 +212,9 @@ class PixelDarken230Tests(RandomOptionTests):
             self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-float(strength))
             self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
             self.assertTrue(any(w.startswith('darken230:') for w in record['warnings']))
+
+    def test_public_static_darken_ignores_sensor(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'false','DarkenSensor':'<params id="pressure"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('off',-.5))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))

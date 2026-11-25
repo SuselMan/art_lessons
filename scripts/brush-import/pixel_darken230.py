@@ -1,4 +1,4 @@
-"""Closed Pixel Darken pressure: preserve old records and reject other policies."""
+"""Closed Pixel Darken pressure/constant: preserve old records and reject other policies."""
 import math
 
 def pixel_darken230_scope(d):
@@ -9,4 +9,4 @@ def pixel_darken230_scope(d):
     r=b.get('rendering');dynamics=b.get('dynamics')
     if set(b)-{'version','rendering','modulations','dynamics','spacing','rotation','speedInput'} or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation') not in ('directOver','alphaDarken') or not isinstance(dynamics,dict) or set(dynamics)!={'brightness'}:return False
     c=dynamics['brightness'];strength=c.get('strength') if isinstance(c,dict) else None
-    return isinstance(c,dict) and c.get('control')=='pressure' and type(strength) in (int,float) and math.isfinite(strength) and -1<=strength<=0 and 'combine' not in c and c.get('jitter')==0
+    return isinstance(c,dict) and c.get('control') in ('pressure','off') and type(strength) in (int,float) and math.isfinite(strength) and -1<=strength<=0 and 'combine' not in c and c.get('jitter')==0
