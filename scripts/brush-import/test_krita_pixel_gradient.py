@@ -5,6 +5,16 @@ import convert
 from krita_import import convert_krita
 from test_krita import kpp
 class PixelGradientTests(unittest.TestCase):
+ def test_opaque_gray_mask_ignores_image_adjustments_for_gradient(self):
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp);p=root/'gray.kpp';p.write_bytes(kpp('<Brush type="png_brush" filename="tip.png" brushApplication="3" AdjustmentVersion="2" BrightnessAdjustment="0.5" ContrastAdjustment="0.5"/>'))
+   image=Image.new('L',(2,2));image.putdata([0,64,128,255]);raw=io.BytesIO();image.save(raw,format='PNG')
+   c=convert.Catalog(root/'out');convert_krita(p,c,{'tip.png':raw.getvalue()});self.assertEqual(c.skipped,[])
+   d=c.brushes[0]['descriptor'];tip=d['tip'];self.assertEqual(d['version'],100)
+   self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),bytes([255]*4))
+   self.assertEqual((c.output/c.assets[tip['color']['gradient']['gray']]['file']).read_bytes(),bytes([0,64,128,255]))
+   convert.validate_portable_profile(d)
+
  def make(self,side=2,extra='',engine='paintbrush'):
   with tempfile.TemporaryDirectory()as tmp:
    p=Path(tmp)/'Gradient.kpp';p.write_bytes(kpp('<Brush type="png_brush" filename="tip.png" brushApplication="3" AdjustmentVersion="2"/>',resources=extra,engine=engine))
