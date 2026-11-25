@@ -6,8 +6,8 @@ from krita_import import convert_krita
 import convert
 class Gaussian153(unittest.TestCase):
  def native(self,root,x=16,y=0):
-  params='<params><param name="horizRadius">'+str(x)+'</param><param name="vertRadius">'+str(y)+'</param></params>'
-  p=root/'Own153.kpp';p.write_bytes(kpp(engine='filter',resources='<param name="Filter/id">gaussian blur</param><param name="Filter/smudgeMode">true</param><param name="Filter/configuration"><![CDATA['+params+']]></param>',mode='copy'));out=convert.Catalog(root/'out');convert_krita(p,out,{});return out
+  params='<filterconfig><param name="horizRadius">'+str(x)+'</param><param name="vertRadius">'+str(y)+'</param></filterconfig>'
+  p=root/'Own153.kpp';p.write_bytes(kpp(engine='filter',resources='<param name="Filter/id">gaussian blur</param><param name="Filter/smudgeMode">true</param>'+params,mode='copy'));out=convert.Catalog(root/'out');convert_krita(p,out,{});return out
  def test_native_radii_policy_and_portable_closed_beforeoutputs(self):
   with tempfile.TemporaryDirectory()as t:
    r=Path(t);out=self.native(r);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],153);self.assertEqual(d['filter']['spatialPolicy'],'gaussian-halo-v1');self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(16,0))

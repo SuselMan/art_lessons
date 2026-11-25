@@ -1,5 +1,5 @@
 """Authored native Filter KPP/CAS, expanded forms and strict portable gates."""
-import base64,copy,io,json,struct,tempfile,unittest
+import base64,copy,io,json,struct,tempfile,unittest,zipfile
 from pathlib import Path
 from PIL import Image
 from test_krita import kpp
@@ -41,6 +41,22 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_gaussian_factory_fallback_in_public_expanded_bundle(self):
+        nested='<param name="Filter/configuration"><![CDATA[<params><param name="horizRadius">12</param><param name="vertRadius">13</param></params>]]></param>'
+        root_config='<filterconfig><param name="horizRadius">2</param><param name="vertRadius">3</param></filterconfig>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for label,config,expected in [('nested',nested,(5,5)),('root',nested+root_config,(2,3))]:
+                raw=kpp(engine='filter',mode='multiply',resources='<param name="Filter/id">gaussian blur</param><param name="Filter/smudgeMode">true</param>'+config)
+                for bundle in (False,True):
+                    with self.subTest(label=label,bundle=bundle):
+                        path=root/(label+str(bundle)+('.bundle' if bundle else '.kpp'))
+                        if bundle:
+                            with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                        else:path.write_bytes(raw)
+                        catalog=Catalog(root/('out-'+label+str(bundle)));convert_krita(path,catalog)
+                        self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d))
+                        self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),expected)
     def test_blur_without_root_filterconfig_uses_krita_factory_defaults(self):
         nested='<param name="Filter/configuration"><![CDATA[<params><param name="halfWidth">12</param><param name="halfHeight">12</param></params>]]></param>'
         explicit='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="strength">100</param></filterconfig>'
