@@ -3,7 +3,8 @@ import tempfile,unittest
 from pathlib import Path
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import preset,convert_krita
+from convert import validate_portable_profile
 from particle_wash134 import particle_wash134_scope
 # The Krita uniform property Particle/iterations allows 1..300. The 16384 point
 # budget (count*iterations) is the load bound and is NOT relaxed here, so a
@@ -30,8 +31,21 @@ class ParticleIterations300(unittest.TestCase):
  def test_closed_scope_mirrors_the_same_ceiling_and_budget(self):
   for iterations in(200,201,300):
    count=safe_count(iterations);p={'version':1,'count':count,'iterations':iterations,'gravity':.906,'weight':.06,'scaleX':1,'scaleY':1}
-   d={'version':134,'model':'stamp','paperInteraction':0,'flow':1,'flowByPressure':[[0,0],[1,1]],'opacityByPressure':[[0,0],[1,1]],'tip':{'kind':'round','aspect':1,'hardness':1,'rotation':'fixed','angle':0},'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken'}},'particle':p}
+   d={'version':134,'model':'stamp','paperInteraction':0,'flow':1,'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'tip':{'kind':'round','aspect':1,'hardness':1,'rotation':'fixed','angle':0},'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken'}},'particle':p}
    self.assertTrue(particle_wash134_scope(d))
    d['particle']['iterations']=301;self.assertFalse(particle_wash134_scope(d))
    d['particle']['iterations']=iterations;d['particle']['count']=500;self.assertFalse(particle_wash134_scope(d))
+ def test_public_entries_allow_uniform_limit_for_both_paint_modes_and_timing(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for action in ('1','2'):
+    for timed in (False,True):
+     with self.subTest(action=action,timed=timed):
+      options='<param name="PaintOpAction">'+action+'</param><param name="Particle/count">10</param><param name="Particle/iterations">300</param>'
+      if timed:options+='<param name="PaintOpSettings/isAirbrushing">true</param>'
+      path=root/('%s-%s.kpp'%(action,timed));path.write_bytes(kpp(engine='particlebrush',resources=options))
+      catalog=Catalog(root/('out-%s-%s'%(action,timed)));convert_krita(path,catalog)
+      self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor']
+      self.assertEqual(d['particle']['iterations'],300);self.assertEqual('timing'in d['behavior'],timed)
+      if not timed:validate_portable_profile(d) # native195 already validates its whole role in convert_krita
 if __name__=='__main__':unittest.main()
