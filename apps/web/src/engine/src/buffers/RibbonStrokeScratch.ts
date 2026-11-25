@@ -856,6 +856,7 @@ export class RibbonStrokeScratch {
   }
 
   *spillWork(originOf: (tile: AccumulationBuffer) => { originX: number; originY: number } | null): Generator<void, SpilledScratch | null, void> {
+    if(this._brushSecondary)return null // Mask coverage needs replay; it is not represented by SpilledScratch.
     if(this.filterSmudge147State)return null // Mutable T requires full BEGIN replay, never shared/spilled.
     if (this.diffusePending || this.pendingComposite.size) return null
     const tiles: SpilledScratch['tiles'] = []
