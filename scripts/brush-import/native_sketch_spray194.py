@@ -73,7 +73,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  sample_source_value=params.get('ColorOption/sampleInputColor','')
  sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
  if spray_opacity_qt:
-  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor'):
+  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor'):
    if key in values:
     value=values[key]
     if not isinstance(value,str):raise ValueError('Unsupported Spray color boolean type')
@@ -150,7 +150,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    # reads sensor XML before its own bytearray decoder, so retain decoded
    # text as QString rather than decoding it twice or parsing base64 as XML.
    attrs.pop('type')
-  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor') and attrs.get('type')=='bytearray':
+  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
