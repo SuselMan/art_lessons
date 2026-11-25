@@ -40,7 +40,7 @@ class HatchingBoolean872(unittest.TestCase):
      import io,xml.etree.ElementTree as ET
      image=Image.open(io.BytesIO(raw));node=ET.fromstring(image.info['preset'])
      ET.SubElement(node,'param',name='Hatching/separationintervals').text='2'
-     metadata=PngImagePlugin.PngInfo();metadata.add_text('preset',ET.tostring(node,encoding='unicode'))
+     metadata=PngImagePlugin.PngInfo();metadata.add_text('version','5.0');metadata.add_text('preset',ET.tostring(node,encoding='unicode'))
      data=io.BytesIO();image.save(data,format='PNG',pnginfo=metadata)
      path=Path(tmp)/'x.kpp';path.write_bytes(data.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(path,c)
      self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['hatching']['dynamics']['separation'])
