@@ -35,6 +35,18 @@ class PixelEraserModeTest(unittest.TestCase):
                 result=self.imported(tmp,'normal',extra)
                 self.assertEqual(result.brushes,[]);self.assertTrue(result.skipped)
 
+    def test_native_qvariant_encodings_and_duplicate_flags(self):
+        for kind,text in [('string','true'),('internal','true'),('bool','true'),('bytearray','dHJ1ZQ==')]:
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
+                result=self.imported(tmp,'normal',f'<param name="EraserMode" type="{kind}">{text}</param>')
+                self.assertEqual(result.skipped,[])
+                self.assertTrue(result.brushes[0]['descriptor']['behavior']['erase'])
+        for values in [('true','false'),('false','true')]:
+            with self.subTest(values=values),tempfile.TemporaryDirectory() as tmp:
+                result=self.imported(tmp,'normal',''.join(f'<param name="EraserMode">{v}</param>' for v in values))
+                self.assertEqual(result.brushes,[])
+                self.assertIn('Duplicate Krita parameter',result.skipped[0]['reasons'][0])
+
     def test_auto_invert_texture_matches_existing_erase_path(self):
         from test_krita_texture_import import TextureImportTests
         fixture=TextureImportTests()

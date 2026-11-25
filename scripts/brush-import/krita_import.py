@@ -2885,11 +2885,15 @@ def preset(data,name,catalog,external,depth=0,**options):
     _reject_active_usecurve_yes(root)
     _reject_active_pressure_bool(root)
     params={p.get('name'):p.text or '' for p in root.findall('param')}
+    if len(params)!=len(root.findall('param')):
+        raise ValueError('Duplicate Krita parameter')
     engine=root.get('paintopid') or ''
     if engine=='paintbrush':
         erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
         erase_text=_qt_guard_text(erase_node)
-        if erase_node is not None and (erase_node.get('type') not in (None,'bytearray') or erase_text.lower() not in ('','0','1','false','true')):
+        # fromXML treats bytearray specially; every other type attribute,
+        # including the native writer's "internal", becomes a QString.
+        if erase_node is not None and erase_text.lower() not in ('','0','1','false','true'):
             raise ValueError('Unsupported Pixel EraserMode encoding')
         if enabled(erase_text):
             nodes={p.get('name'):p for p in root.findall('param')}
