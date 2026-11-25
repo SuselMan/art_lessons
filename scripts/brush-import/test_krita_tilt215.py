@@ -8,15 +8,16 @@ from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
  def test_public_kpp_opacity_and_flow(self):
-  extra=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Opacity','xtilt'),('Flow','ytilt')))
+  extra=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Size','xtilt'),('Opacity','xtilt'),('Flow','ytilt')))
   with tempfile.TemporaryDirectory() as tmp:
    d=preset(kpp(resources=extra),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
    self.assertEqual(d['version'],215);self.assertTrue(scope(d))
    self.assertEqual(d['behavior']['modulations']['opacity'][0]['control'],'kritaTiltX')
+   self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
    self.assertEqual(d['behavior']['modulations']['flow'][0]['control'],'kritaTiltY')
    validate_tilt215(d,0)
-   for change in ('version','size','nested'):
+   for change in ('version','roundness','nested'):
     bad=copy.deepcopy(d)
     if change=='version':bad['version']=27
-    if change=='size':bad['behavior']['modulations']['size']=bad['behavior']['modulations'].pop('opacity')
+    if change=='roundness':bad['behavior']['modulations']['roundness']=bad['behavior']['modulations'].pop('opacity')
     with self.assertRaises(ValueError):validate_tilt215(bad,1 if change=='nested' else 0)

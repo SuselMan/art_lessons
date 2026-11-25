@@ -17,3 +17,14 @@ it('applies the two axis responses to emitted opacity and flow',async()=>{
  const stamp=behaviorStampsForDab(brush,input,beginBrushBehavior(input),[1,1,1])[0]
  expect(stamp.opacityScale).toBeCloseTo(.5);expect(stamp.flowScale).toBeCloseTo(.75)
 })
+
+it('propagates size axis tilt into both stamp diameter and sampling distance',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab,brushSourceSpacingAxes}=await import('./brushBehavior')
+ const profile={mode:'diameter' as const,coefficient:.2,isotropic:true}
+ const brush={...DIGITAL_BRUSHES[0],version:215,tip:{...DIGITAL_BRUSHES[0].tip,aspect:1,angle:0,rotation:'fixed' as const},scatter:undefined,behavior:{version:2 as const,modulations:{size:[{control:'kritaTiltX' as const,minimum:0,jitter:0}]}}}
+ const values=(tiltX:number)=>{const input={...dab,tiltX};return {stamp:behaviorStampsForDab(brush,input,beginBrushBehavior(input),[1,1,1])[0],axes:brushSourceSpacingAxes(brush,input,beginBrushBehavior(input),profile,1,0)}}
+ const vertical=values(0),tilted=values(30)
+ expect(tilted.stamp.size).toBeCloseTo(vertical.stamp.size/2)
+ expect(tilted.axes.x).toBeCloseTo(vertical.axes.x/2)
+})

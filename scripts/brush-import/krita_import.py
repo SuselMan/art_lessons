@@ -2399,7 +2399,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='paintbrush' and depth==0 and d['version']==27 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
-            notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for opacity and flow; native device input and rendered strokes require comparison.'))
+            notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity and flow; native device input and rendered strokes require comparison.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:

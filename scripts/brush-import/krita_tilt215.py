@@ -1,4 +1,4 @@
-"""Root Pixel opacity/flow axis tilt, retaining old descriptor semantics."""
+"""Root Pixel size/opacity/flow axis tilt, retaining old descriptor semantics."""
 NEW = ('kritaTiltX', 'kritaTiltY')
 OLD = ('tiltX', 'tiltY')
 FORBIDDEN = ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')
@@ -14,8 +14,8 @@ def scope(d):
     b=d.get('behavior');tip=d.get('tip')
     if not isinstance(b,dict) or not isinstance(tip,dict) or set(b)-{'version','modulations','rendering','spacing'} or any(k in tip for k in ('animation','color','material','imageSampling','alphaThreshold','autoNoise','autoShape')):return False
     m=b.get('modulations',{})
-    if not isinstance(m,dict) or set(m)-{'opacity','flow'}:return False
-    allowed=[c for key in ('opacity','flow') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('opacity','flow')) else []
+    if not isinstance(m,dict) or set(m)-{'size','opacity','flow'}:return False
+    allowed=[c for key in ('size','opacity','flow') for c in m.get(key,[]) if isinstance(c,dict) and c.get('control') in NEW] if all(isinstance(m.get(k,[]),list) for k in ('size','opacity','flow')) else []
     found=controls(d,NEW)
     return bool(found) and len(found)==len(allowed) and not controls(d,OLD)
 
