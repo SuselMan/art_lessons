@@ -46,3 +46,17 @@ class HatchingTextureQt872(unittest.TestCase):
       p=Path(tmp)/f'{i}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out{i}');convert_krita(p,c,{'a.png':png.getvalue()})
       self.assertEqual(c.skipped,[]);d=copy.deepcopy(c.brushes[0]['descriptor']);identity=d.pop('id');assets={k:(c.output/a['file']).read_bytes()for k,a in c.assets.items()};rows.append((identity,d,assets))
      self.assertNotEqual(rows[0][0],rows[1][0]);self.assertEqual(rows[0][1:],rows[1][1:])
+
+ def test_false_enable_and_false_strength_remain_inactive(self):
+  png=io.BytesIO();Image.new('L',(2,2),128).save(png,format='PNG')
+  for flag in ('Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve'):
+   with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
+    values={'Texture/Pattern/Enabled':'true','PressureTexture/Strength/':'true','Texture/Strength/UseCurve':'true'};values[flag]='false'
+    options=''.join('<param name="'+key+'">'+value+'</param>'for key,value in values.items())
+    xml=('<param name="PaintOpAction">1</param><param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Strength/Value">.37</param>'+options)
+    p=Path(tmp)/'sample.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+    self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+    if flag=='Texture/Pattern/Enabled':self.assertNotIn('texture',d)
+    else:
+     self.assertEqual(d['texture']['strength'],1 if flag=='PressureTexture/Strength/' else .37)
+     self.assertNotIn('grainDepth',d['behavior'].get('modulations',{}))
