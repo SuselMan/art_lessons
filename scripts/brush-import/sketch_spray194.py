@@ -54,7 +54,7 @@ def scope194(d,*,clock195=False):
  # The old metadata primitive intentionally excludes Shape4. Validate the same
  # particle schema after checking its one IMAGE flag, without a descriptor proxy.
  p=metadata.get('particle')
- if not obj(p)or'image'in p and p['image']is not True:return False
+ if not obj(p)or'image'in p and (p['image']is not True or p.get('shape')!='tip'):return False
  metadata['particle']={k:v for k,v in p.items()if k!='image'}
  return _spray133_metadata(metadata)
 def validate194(d,parent=None):
