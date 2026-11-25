@@ -61,7 +61,7 @@ def grid_preset(data,root,params,name,catalog,external):
     if not math.isfinite(diameter)or not 1<=diameter<=1000:raise ValueError('Grid diameter outside1..1000')
     shape=numeric(params.get('GridShape/shape'),0)
     if not math.isfinite(shape)or shape!=int(shape)or not 0<=shape<=4:raise ValueError('Unknown Grid shape')
-    sample=enabled(params.get('ColorOption/sampleInputColor'))
+    sample=_native_bool(params,'ColorOption/sampleInputColor')
     d=descriptor(data,'');d.update(version=48,model='mixer',category='wet'if sample else'paint',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['mixer']={'load':0 if sample else 1,'initialLoad':0,'pickup':1 if sample else 0,'strength':1}

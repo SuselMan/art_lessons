@@ -20,6 +20,18 @@ class GridTests(unittest.TestCase):
         for value in ('','0','false','FALSE'):
             with self.subTest(value=value):
                 self.assertIn('grid',self.convert('<param name="EraserMode">'+value+'</param>')['descriptor'])
+    def test_sample_input_uses_qt_string_boolean(self):
+        import base64
+        for value in ('true','yes','no','YES',' false ','1'):
+            for typed in (False,True):
+                with self.subTest(value=value,typed=typed):
+                    text=base64.b64encode(value.encode()).decode() if typed else value
+                    flag='<param name="ColorOption/sampleInputColor"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+                    d=self.convert(flag)['descriptor'];self.assertTrue(d['grid']['sampleInput']);self.assertEqual(d['mixer']['source'],'previousCanvas')
+        for value in ('','0','false','FALSE'):
+            with self.subTest(value=value):
+                d=self.convert('<param name="ColorOption/sampleInputColor">'+value+'</param>')['descriptor']
+                self.assertFalse(d['grid']['sampleInput']);self.assertNotIn('source',d['mixer'])
     def test_plain_foreground_grid_stays_supported(self):
         a=self.convert();self.assertNotIn('source',a['descriptor']['mixer']);self.assertEqual(a['descriptor']['mixer']['load'],1)
     def test_background_hsv_and_invalid_shape_rejected(self):
