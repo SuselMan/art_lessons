@@ -7,7 +7,7 @@ from krita_import import convert_krita
 
 class PixelActionNoncanonical(unittest.TestCase):
     def test_public_kpp_and_bundle_reject_noncanonical_values(self):
-        cases=[('zero','0',None),('three','3',None),('invalid','nonsense',None),('fraction','1.5',None),('byte-three',base64.b64encode(b'3').decode(),'bytearray'),('byte-two',base64.b64encode(b'2').decode(),'bytearray')]
+        cases=[('zero','0',None),('three','3',None),('invalid','nonsense',None),('fraction','1.5',None),('byte-three',base64.b64encode(b'3').decode(),'bytearray')]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for label,value,kind in cases:
@@ -29,3 +29,18 @@ class PixelActionNoncanonical(unittest.TestCase):
                 options='' if value is None else '<param name="PaintOpAction">'+value+'</param>'
                 path=root/(label+'.kpp');path.write_bytes(kpp(resources=options));catalog=Catalog(root/('out-'+label));convert_krita(path,catalog)
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['rendering']['accumulation'],expected)
+    def test_qbytearray_wash_is_supported_in_kpp_and_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);value=base64.b64encode(b'2').decode()
+            for timed,bundle in ((False,False),(True,False),(False,True)):
+                with self.subTest(timed=timed,bundle=bundle):
+                    options='<param name="PaintOpAction" type="bytearray">'+value+'</param>'
+                    if timed:options+='<param name="PaintOpSettings/isAirbrushing">true</param>'
+                    raw=kpp(resources=options);name=f'{timed}-{bundle}';path=root/(name+('.bundle' if bundle else '.kpp'))
+                    if bundle:
+                        with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                    else:path.write_bytes(raw)
+                    catalog=Catalog(root/('out-'+name));convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor']
+                    self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+                    if timed:self.assertIn('timing',d['behavior'])
