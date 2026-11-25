@@ -37,9 +37,37 @@ class Merged178(unittest.TestCase):
   for mode in MODES+('multiply','screen'):
    for flag in('absent','false')+ (('true',)if mode in('multiply','screen')else()):
     with self.subTest(mode=mode,flag=flag),tempfile.TemporaryDirectory()as tmp:
-     r=Path(tmp);p=r/'Own.kpp';p.write_bytes(raw(mode,''if flag=='absent'else'<param name="MergedPaint">'+flag+'</param>'));out=convert.Catalog(r/'out');convert_krita(p,out,{});self.assertEqual(record(out),expected[mode+'/'+flag])
+     r=Path(tmp);p=r/'Own.kpp';p.write_bytes(raw(mode,''if flag=='absent'else'<param name="MergedPaint">'+flag+'</param>'));out=convert.Catalog(r/'out');convert_krita(p,out,{})
+     current=record(out);old=copy.deepcopy(expected[mode+'/'+flag]);new_brush=current['brushes'][0];old_brush=old['brushes'][0];new_desc=new_brush['descriptor'];old_desc=old_brush['descriptor']
+     # Krita treats Color Smudge opacity as not-checkable and defaults it to
+     # pressure, unlike this complete pre-178 snapshot. Check the exact known
+     # transition; retain whole-record and resource checks for all other fields.
+     self.assertEqual(old_desc['opacityByPressure'],[[0,1],[1,1]])
+     self.assertEqual(new_desc['opacityByPressure'],[[0,0],[1,1]])
+     self.assertNotEqual(new_desc['id'],old_desc['id'])
+     old_desc['opacityByPressure']=new_desc['opacityByPressure'];old_desc['id']=new_desc['id']
+     opacity_notes=[x for x in new_brush['compatibility'] if x['feature']=='OpacityCurve']
+     self.assertEqual(len(opacity_notes),1)
+     self.assertEqual(opacity_notes[0]['status'],'approximate')
+     new_brush['compatibility']=[x for x in new_brush['compatibility'] if x['feature']!='OpacityCurve']
+     opacity_warnings=[x for x in new_brush['warnings'] if x.startswith('OpacityCurve:')]
+     self.assertEqual(len(opacity_warnings),1)
+     new_brush['warnings']=[x for x in new_brush['warnings'] if not x.startswith('OpacityCurve:')]
+     self.assertEqual(current,old)
  def test_native_incompatible_active_options_stay_preoutput_denied(self):
   for mode in MODES:
-   for extra in('<param name="SmudgeRateMode">1</param>','<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="AirbrushOption/isAirbrushing">true</param>'):
+   for extra in('<param name="AirbrushOption/isAirbrushing">true</param>',):
     with self.subTest(mode=mode,extra=extra),tempfile.TemporaryDirectory()as tmp:
      r=Path(tmp);p=r/'bad.kpp';p.write_bytes(raw(mode,'<param name="MergedPaint">true</param>'+extra));out=convert.Catalog(r/'out');convert_krita(p,out,{});self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(len(out.skipped),1)
+ def test_native_expanded_sampling_and_canonical_timer(self):
+  for mode in MODES:
+   for option in ('sampling','timer'):
+    with self.subTest(mode=mode,option=option),tempfile.TemporaryDirectory() as tmp:
+     r=Path(tmp);p=r/'Own.kpp';extra='<param name="SmudgeRateMode">1</param>' if option=='sampling' else '<param name="PaintOpSettings/isAirbrushing">true</param>'
+     p.write_bytes(raw(mode,'<param name="MergedPaint">true</param>'+extra));out=convert.Catalog(r/'native');convert_krita(p,out,{})
+     self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['mixer']['source'],'projectionCanvas')
+     if option=='sampling':
+      self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['sampling'],{'mode':'adaptiveMean','radius':0});self.assertEqual(d['mixer']['colorRateComposite'],{'dodge':'colorDodge','burn':'colorBurn'}.get(mode,mode))
+     else:
+      self.assertEqual(d['version'],195);self.assertEqual(d['mixer']['colorRateComposite'],mode);self.assertEqual(d['behavior']['timing']['version'],2)
+     env={'library':out.write(),'assets':{aid:base64.b64encode((out.output/a['file']).read_bytes()).decode() for aid,a in out.assets.items()}};path=r/'out.grafetto-brushes.json';path.write_text(json.dumps(env));dest=convert.Catalog(r/'portable');convert.portable_bundle(path,dest);self.assertEqual(dest.brushes,out.brushes)
