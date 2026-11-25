@@ -19,6 +19,18 @@ class HatchingBoolean872(unittest.TestCase):
     for checked,curve,kind in (('true','true',None),('yes','no',None),('no','yes','string'),('yes','no','internal'),('no','yes','bytearray')):
      root=Path(tmp)/str(len(rows));root.mkdir();raw=source(option,checked,curve,kind);p=root/'x.kpp';p.write_bytes(raw);c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(finalize_identity(copy.deepcopy(d),raw)['id'],d['id']);rows.append(d['hatching']['dynamics'][key]);env={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};f=root/'portable.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
     self.assertTrue(rows[0]);self.assertTrue(all(row==rows[0] for row in rows))
+ def test_qt_other_string_values_keep_sensor_dynamics(self):
+  for option,key in (('Angle','angle'),('Crosshatching','cross'),('Thickness','thickness')):
+   for kind in (None,'bytearray'):
+    for checked,curve in (('YES','YES'),(' false ',' false '),('0 ','NO'),('unexpected',' ')):
+     with self.subTest(option=option,kind=kind,checked=checked,curve=curve),tempfile.TemporaryDirectory() as tmp:
+      path=Path(tmp)/'x.kpp';path.write_bytes(source(option,checked,curve,kind));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+      self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['hatching']['dynamics'][key])
+    for checked in ('','0','FALSE','FaLsE'):
+     with self.subTest(option=option,kind=kind,checked=checked),tempfile.TemporaryDirectory() as tmp:
+      path=Path(tmp)/'x.kpp';path.write_bytes(source(option,checked,'true',kind));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+      self.assertEqual(c.skipped,[])
+      self.assertEqual(c.brushes[0]['descriptor']['hatching']['dynamics'],{'thickness':[{'control':'off','minimum':0,'jitter':0,'curve':[[0,0.5],[1,0.5]]}]})
  def test_false_remains_unchecked(self):
   for option in ('Angle','Crosshatching','Thickness'):
    with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:

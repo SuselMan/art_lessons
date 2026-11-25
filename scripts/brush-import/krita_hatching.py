@@ -8,7 +8,7 @@ from brush_contract import finalize_identity,compatibility
 
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls
-    # Qt5 converts QString and QByteArray yes/no to true. Limit this to
+    # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
     family_qt_scope=(params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
@@ -16,7 +16,10 @@ def hatching_preset(data,root,params,name,catalog,external):
         params=dict(params)
         for option in ('Angle','Crosshatching','Thickness'):
             for key in ('Pressure'+option,option+'UseCurve'):
-                if params.get(key) in ('yes','no'):params[key]='true'
+                if key in params:
+                    value=params[key]
+                    if not isinstance(value,str):raise ValueError('Unsupported Hatching boolean type: '+key)
+                    params[key]='false' if value.lower() in ('','0','false') else 'true'
         # Unchecked thickness has a different native factor, so a Qt-true
         # spelling must never fall through as an unchecked option.
         value=params.get('PressureThickness')
