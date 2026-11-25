@@ -22,3 +22,13 @@ class CloneTests(unittest.TestCase):
             self.assertEqual({k:v for k,v in a.items()if k!='id'},{k:v for k,v in b.items()if k!='id'})
             self.assertFalse(any(n['feature']=='nativeIgnored.cloneCorrectPerspective'for n in pair[0]['compatibility']))
             self.assertTrue(any(n['feature']=='nativeIgnored.cloneCorrectPerspective'and n['status']=='supported'for n in pair[1]['compatibility']))
+
+    def test_native_clone_ignores_flow_for_all_source_strategies(self):
+        flow='<param name="FlowValue">0.2</param><param name="PressureFlow">true</param><param name="FlowUseCurve">true</param><param name="FlowSensor">not xml</param>'
+        cases=['','<param name="Duplicateop/CloneFromProjection">true</param>','<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/ResetSourcePoint">true</param>']
+        for extra in cases:
+            with self.subTest(extra=extra):
+                baseline=self.convert(extra);changed=self.convert(extra+flow);a,b=baseline['descriptor'],changed['descriptor']
+                self.assertNotEqual(a['id'],b['id']);self.assertEqual({k:v for k,v in a.items() if k!='id'},{k:v for k,v in b.items() if k!='id'})
+                self.assertEqual(b['flow'],1);self.assertEqual(b['flowByPressure'],[[0,1],[1,1]])
+                self.assertTrue(any(n['feature']=='nativeIgnored.cloneFlow' and n['status']=='supported' for n in changed['compatibility']))
