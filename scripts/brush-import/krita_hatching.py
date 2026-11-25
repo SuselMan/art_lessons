@@ -46,10 +46,27 @@ def hatching_preset(data,root,params,name,catalog,external):
     # operations Multiply/Subtract are implemented for this family. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
     # Erase inversion is refused explicitly.
-    texture_enabled=enabled(params.get('Texture/Pattern/Enabled')) or params.get('Texture/Pattern/Enabled') in ('yes','no')
+    raw_texture_enabled=params.get('Texture/Pattern/Enabled')
+    texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if family_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
     texture_qt_keys=('Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase')
     texture_qt_normalized=set()
+    texture_qt_ints={}
+    # Ordinary Build-up Hatching reads these same texture flags with Qt
+    # getBool before forwarding them to its dab cache. Canonicalize only the
+    # private Pixel bridge; the original KPP remains the identity source.
+    if family_qt_scope and texture_enabled and texture_mode in (0,1):
+        params=dict(params)
+        for key in (*texture_qt_keys,'Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve'):
+            value=params.get(key)
+            if isinstance(value,str) and value.lower() not in ('','false','0'):
+                params[key]='true';texture_qt_normalized.add(key)
+        from brush_numeric import qt_text_int
+        original_nodes={node.get('name'):node for node in root.findall('param')}
+        for option in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight'):
+            key='Texture/Pattern/'+option
+            if key in params:
+                texture_qt_ints[key]=str(qt_text_int(params[key],bytearray=original_nodes[key].get('type')=='bytearray'))
     if texture_mode in (2,3):
         params=dict(params)
         for key in texture_qt_keys:
@@ -74,6 +91,8 @@ def hatching_preset(data,root,params,name,catalog,external):
             node.attrib.pop('type',None);node.text='1'
         if node.get('name') in texture_qt_normalized:
             node.attrib.pop('type',None);node.text='true'
+        if node.get('name') in texture_qt_ints:
+            node.attrib.pop('type',None);node.text=texture_qt_ints[node.get('name')]
         if texture_enabled and node.get('name') in ('Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve') and params.get(node.get('name')) in ('yes','no'):
             node.attrib.pop('type',None);node.text='true'
         # Family-specific dynamics are decoded below, outside the temporary Pixel adapter.
