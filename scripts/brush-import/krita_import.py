@@ -1519,6 +1519,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     axis_color_targets=[]
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
         if not enabled(params.get('Pressure'+option)): continue
+        hsv_nodes={p.get('name'):p for p in root.findall('param') if p.get('name') in ('Pressure'+option,option+'UseCurve',option+'Value')}
+        simple_hsv_types=all(p.get('type') in (None,'string','internal') for p in hsv_nodes.values())
         # With a checked option and UseCurve=false Krita evaluates no sensors.
         # Hue's rotation-like result is zero; S/V use the stored strength in
         # sizeLikeValue and once more around neutral in KisHSVOption::apply.
@@ -1527,7 +1529,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
                 and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
                 and params.get('CompositeOp','normal')=='normal'
-                and not d['tip'].get('color') and params.get(option+'UseCurve') in ('false','0')):
+                and simple_hsv_types and not d['tip'].get('color') and params.get(option+'UseCurve') in ('false','0')):
             try: strength=float(params.get(option+'Value',1))
             except (TypeError,ValueError): strength=float('nan')
             if math.isfinite(strength) and 0<=strength<=1:

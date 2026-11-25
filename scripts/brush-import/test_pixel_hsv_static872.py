@@ -6,6 +6,27 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class PixelHSVStatic872(unittest.TestCase):
+ def test_bytearray_flags_are_not_interpreted_as_plain_text(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PaintOpAction">1</param><param name="Pressures">true</param><param name="sUseCurve" type="bytearray">false</param>'
+   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+   self.assertEqual(catalog.skipped,[])
+   brush=catalog.brushes[0]
+   self.assertNotIn('saturation',brush['descriptor']['behavior'].get('colorAdjustment',{}))
+   self.assertTrue(any(n['status']=='unsupported' for n in brush['compatibility']))
+
+ def test_absent_values_and_simultaneous_options(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PaintOpAction">1</param>' + ''.join(
+    f'<param name="Pressure{opt}">true</param><param name="{opt}UseCurve">false</param>' for opt in ('h','s','v'))
+   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+   self.assertEqual(catalog.skipped,[])
+   adjustment=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment']
+   self.assertEqual({key:value['curve'] for key,value in adjustment.items()},
+                    {'hue':[[0,.5],[1,.5]],'saturation':[[0,1],[1,1]],'value':[[0,1],[1,1]]})
+
  def test_public_import_constants(self):
   for option,target in (('h','hue'),('s','saturation'),('v','value')):
    for strength in (0,.25,1):
