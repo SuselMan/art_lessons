@@ -7,12 +7,16 @@ from brush_contract import descriptor,finalize_identity,compatibility
 
 
 def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
-    from krita_import import enabled,numeric,preset_preview
-    if enabled(params.get('EraserMode')):raise ValueError('Particle eraser is not implemented')
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Particle supports normal compositing only')
+    from krita_import import enabled,numeric,preset_preview,_qt_guard_text
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','false','0','true','1'):raise ValueError('Unsupported Particle EraserMode encoding')
+    erase=enabled(erase_text) or params.get('CompositeOp','normal')=='erase'
+    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Particle supports normal or erase compositing only')
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
     action=params.get('PaintOpAction','2')
     if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
+    if erase and (action!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Krita/erase'))):raise ValueError('Particle Erase232 requires unmasked untimed Build-up')
     flag=params.get('MaskingBrush/Enabled','').strip().lower()
     if flag not in ('','false','0','true','1'):raise ValueError('Unknown Particle masking brush flag')
     # Krita's freehand renderer only instantiates the mask under indirect
@@ -37,6 +41,10 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
+    if erase:
+        from particle_erase232 import particle_erase232_scope
+        d['version']=232;d['behavior']['erase']=True
+        if not particle_erase232_scope(d):raise ValueError('Invalid Particle Erase232 scope')
     if action=='2':
         if enabled(params.get('Krita/erase')):raise ValueError('Particle Wash134 eraser is not implemented')
         from particle_wash134 import particle_wash134_scope
@@ -51,6 +59,7 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if d['version']==157:note=compatibility('particleTimer157','Static root native Particle timer uses existing author F64 clock; moving inputs remain one native solver request, stationary inputs use elapsed81 timing. Replay consumes recorded requests without retiming. Source-time/RNG order is functionally qualified, not native sequence identity.','supported')
     if d['version']==163:note=compatibility('particleRate163','Checked native Rate pressure/constant factors and strength use existing author clock81 interval=(1000/baseRate)/factor; zero factor disables painting until native periodic timing refresh. Moving Particle inputs remain one request and do not refresh/spend/reset stationary timing; recorded F64 requests replay without retiming. No fuzzy/combined sensors or native sequence identity claim.','supported')
     if d['version']==166:note=compatibility('particleWashTimer166','Native Airbrush/checked Rate schedule existing author81 requests independently of indirect Wash. Each complete additive Particle request uses existing134 unit-opacity Wash kernel, captured external opacity once; moving bypass and stationary partial accumulator retained. Recorded sourceTime/RNG requests replay without retiming; no native RNG/U8 identity claim.','supported')
+    if d['version']==232:note=compatibility('particleErase232','Each request first accumulates bilinear particle coverage, then erases through the captured brush role. Native particle position, U8 rounding and exact pixels are not claimed.','approximate')
     im=Image.open(io.BytesIO(data));im.load()
     notes=[note]
     if ignored_mask:notes.append(compatibility('nativeIgnored.particleBuildUpMask','Krita freehand applies its masking brush only in indirect painting; BuildUp paints without the copied mask.','supported'))

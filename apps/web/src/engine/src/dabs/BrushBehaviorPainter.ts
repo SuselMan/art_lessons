@@ -1,4 +1,4 @@
-import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope}from'@grafetto/shared'
+import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope,hasParticleErase232Scope}from'@grafetto/shared'
 import{alignPixelMask}from'../presets/pixelAlignment'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
 import{hasBristleNativePointCoverage,hasBristleSoak139Scope,hasBristleWash135Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasExperimentCurrentPattern158Scope,hasFilterBitmapMaskScope,hasFilterGaussian153Scope,hasFilterMask192Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
@@ -780,6 +780,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const mask190=mask190Role(brush,execution)!==undefined
     if(mask190){if(execution!.maskRole190!.role==='primary')maskResourceRoot190=brush;else if(!maskResourceRoot190||maskResourceRoot190.id!==execution!.maskRole190!.rootId||maskResourceRoot190.behavior?.dual?.brush.id!==brush.id)throw Error('Missing validated whole Mask190 resource owner')}
     assertRecordedPen188Inputs(brush,dabs,endpoint,mask190)
+    if(brush.version===232&&(!hasParticleErase232Scope(brush)||!effectiveErase))throw Error('Invalid Particle Erase232 scope')
     if(!mask190)assertAnimatedAlphaChild184Ready(brush,effectiveErase)
     const textureWash180=!usesNativePixelMaterials(brush)&&assertTextureGradientWash180Scope(brush)
     if(textureWash180&&effectiveErase)throw Error('Texture Gradient Wash180 erase is outside scope')
