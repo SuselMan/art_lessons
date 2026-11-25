@@ -86,11 +86,19 @@ def lower194(data,root,params,name,catalog,external,resource):
    if key in values:
     original=next((p for p in root.findall('param') if p.get('name')==key),None)
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
- # Modern Spray ShapeDynamics/randomSize is separately checkable via Qt.
- # Restrict this lowering to a canonical enabled flag; other versions and
- # noncanonical enabled values require their own source-path analysis.
+ # ShapeDynamics 2.3 uses getBool for enabled and its individual switches.
+ # New typed/noncanonical enabled is limited to random-size-only dynamics.
  shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
- random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and params.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and shape_enabled_node.get('type')!='bytearray')
+ shape_value=params.get('ShapeDynamics/enabled','')
+ shape_enabled_new=bool(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
+ if shape_enabled_new:
+  values['ShapeDynamics/enabled']='false' if shape_value.lower() in ('','0','false') else 'true'
+  if values['ShapeDynamics/enabled']=='true':
+   for flag in ('fixedRotation','randomRotation','followCursor','followDrawingAngle'):
+    v=params.get('ShapeDynamics/'+flag,'')
+    if not isinstance(v,str) or v.lower() not in ('','0','false'):
+     raise ValueError('Noncanonical Spray ShapeDynamics enabled requires random-size-only controls')
+ random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
  if random_size_qt and 'ShapeDynamics/randomSize' in values:
   value=values['ShapeDynamics/randomSize']
   if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
@@ -231,6 +239,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  if shape_enabled_new and k=='ShapeDynamics/enabled' and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if random_size_qt and k=='ShapeDynamics/randomSize' and attrs.get('type')=='bytearray':
    attrs.pop('type')
