@@ -23,25 +23,34 @@ def imported(root,extra=None,**flags):
 class LegacyTiming129(unittest.TestCase):
  def test_default_existingpolicy_genuine_option_controls_and_original_id(self):
   with tempfile.TemporaryDirectory()as tmp:
-   c,raw=imported(Path(tmp));self.assertEqual(len(c.brushes),1);self.assertFalse(c.skipped);b=c.brushes[0];d=b['descriptor'];self.assertEqual(d['version'],129);self.assertTrue(legacy_smudge_timing_scope(d));self.assertEqual(d['behavior']['timing'],{'version':1,'rate':100.13,'ignoreDistanceSpacing':False});self.assertEqual(len(d['tip']['animation']['frames']),7);self.assertEqual(d['tip']['animation']['mode'],'random');self.assertIn('grafettoSourceTime-v1',json.dumps(d['behavior']));seed={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(raw).hexdigest(),'rendering':{k:v for k,v in d.items()if k!='id'}};self.assertEqual(d['id'],'imported-'+hashlib.sha256(json.dumps(seed,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()[:24])
+   c,raw=imported(Path(tmp),timed_input=True);self.assertEqual(len(c.brushes),1);self.assertFalse(c.skipped);b=c.brushes[0];d=b['descriptor'];self.assertEqual(d['version'],129);self.assertTrue(legacy_smudge_timing_scope(d));self.assertEqual(d['behavior']['timing'],{'version':1,'rate':100.13,'ignoreDistanceSpacing':False});self.assertEqual(len(d['tip']['animation']['frames']),7);self.assertEqual(d['tip']['animation']['mode'],'random');self.assertIn('grafettoSourceTime-v1',json.dumps(d['behavior']));seed={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(raw).hexdigest(),'rendering':{k:v for k,v in d.items()if k!='id'}};self.assertEqual(d['id'],'imported-'+hashlib.sha256(json.dumps(seed,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()[:24])
  def test_explicit_false_and_private_legacy_remain_exact_default_preset(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);c,raw=imported(root/'off',timed_input=False);legacy=preset(raw,'Own129.kpp',Catalog(root/'direct'),{'own129.gih':pipe()});self.assertEqual(c.brushes,[legacy]);self.assertNotIn('timing',legacy['descriptor']['behavior']);self.assertNotIn('grafettoSourceTime-v1',json.dumps(legacy))
- def test_foreign_modern_projection_rate_or_disabled_conditions_do_not_auto_enable(self):
-  for extra in [{'MergedPaint':'true'},{'SmudgeRateUseNewEngine':'true'},{'PressureRate':'true'},{'PaintOpSettings/ignoreSpacing':'true'},{'PaintOpSettings/isAirbrushing':'false'},{'Pressureh':'true','hValue':'1','hUseCurve':'true','hSensor':'<params id="pressure"/>'},{'MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'1','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="20"/></Brush>','MaskingBrush/Preset/SizeUseCurve':'false'}]:
-   with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
+ def test_new_host195_covers_formerly_excluded_cases_and_keeps_private_baseline(self):
+  cases=[({'MergedPaint':'true'},'projection'),({'SmudgeRateUseNewEngine':'true'},'modern'),({'PressureRate':'true'},'rate'),({'PaintOpSettings/ignoreSpacing':'true'},'ignore'),({'PaintOpSettings/isAirbrushing':'false'},'off'),({'Pressureh':'true','hValue':'1','hUseCurve':'true','hSensor':'<params id="pressure"/>'},'hue'),({'MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'1','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="20"/></Brush>','MaskingBrush/Preset/SizeUseCurve':'false'},'child')]
+  for extra,case in cases:
+   with self.subTest(case=case),tempfile.TemporaryDirectory()as tmp:
     root=Path(tmp);a,_=imported(root/'a',extra);b,_=imported(root/'b',extra,timed_input=False)
-    if extra.get('PaintOpSettings/isAirbrushing')=='false':self.assertEqual(a.brushes,b.brushes);self.assertEqual(a.skipped,b.skipped)
-    else:
-     # Public193 refuses new unsupported timer families; explicit private old
-     # callers retain the previous timer-disabled diagnostic record.
-     self.assertEqual(a.brushes,[]);self.assertEqual(len(a.skipped),1);self.assertEqual(len(b.brushes),1);self.assertNotIn('timing',b.brushes[0]['descriptor']['behavior'])
+    self.assertEqual(len(b.brushes),1);self.assertNotIn('timing',b.brushes[0]['descriptor']['behavior'])
+    if case=='off':self.assertEqual(a.brushes,b.brushes);self.assertEqual(a.skipped,b.skipped);continue
+    if case=='child':self.assertEqual(a.brushes,[]);self.assertEqual(len(a.skipped),1);continue
+    self.assertEqual(a.skipped,[]);self.assertEqual(len(a.brushes),1);d=a.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(len(d['tip']['animation']['frames']),7);self.assertEqual(d['tip']['animation']['mode'],'random')
+    timing=d['behavior']['timing'];self.assertEqual((timing['version'],timing['rate'],timing['hostRate']),(2,100.13,100.13));self.assertEqual(timing['ignoreDistanceSpacing'],case=='ignore')
+    if case=='projection':self.assertEqual(d['mixer']['source'],'projectionCanvas')
+    if case=='modern':self.assertEqual(d['mixer']['algorithm'],'krita-mask')
+    if case=='rate':self.assertEqual(timing['rateDynamics'][0]['control'],'pressure')
+    if case=='hue':self.assertIn('hue',d['behavior']['colorAdjustment'])
+    lib=a.write();payload={'library':lib,'assets':{v['id']:base64.b64encode((a.output/v['file']).read_bytes()).decode() for v in lib['assets']}};path=root/'roundtrip.json';path.write_text(json.dumps(payload));out=Catalog(root/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,a.brushes)
+ def test_public_default_routes_to_native_host195(self):
+  with tempfile.TemporaryDirectory()as tmp:
+   c,_=imported(Path(tmp));self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False});self.assertEqual(len(d['tip']['animation']['frames']),7);self.assertEqual(d['tip']['animation']['mode'],'random')
  def test_private_origin_full_record_identity_equals_explicit_legacy(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);raw=authored();resources={'own129.gih':pipe()};a=preset(raw,'Own129.kpp',Catalog(root/'a'),resources,_allow_texture_material=False,_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY);b=preset(raw,'Own129.kpp',Catalog(root/'b'),resources,_allow_texture_material=False,timed_input=False);self.assertEqual(a,b);self.assertNotIn('timing',a['descriptor']['behavior'])
  def test_portable_closed_scope_and_preoutput_rejections(self):
   with tempfile.TemporaryDirectory()as tmp:
-   root=Path(tmp);c,_=imported(root/'native');manifest=c.write();payload={'library':manifest,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in manifest['assets']}};f=root/'own.grafetto-brushes.json';f.write_text(json.dumps(payload));positive=Catalog(root/'positive');portable_bundle(f,positive);self.assertEqual(positive.brushes,c.brushes)
+   root=Path(tmp);c,_=imported(root/'native',timed_input=True);manifest=c.write();payload={'library':manifest,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in manifest['assets']}};f=root/'own.grafetto-brushes.json';f.write_text(json.dumps(payload));positive=Catalog(root/'positive');portable_bundle(f,positive);self.assertEqual(positive.brushes,c.brushes)
    for case in ['revision128','projection','modern','rateDynamics','ignoreSpacing','dualNull','cloneNull','tipColorNull','mixerRole','paper','wetEdges','burntEdges','renderMode','colorAdjustment','edgeBleed','grain','missingTiming']:
     bad=copy.deepcopy(payload);d=bad['library']['brushes'][0]['descriptor']
     if case=='revision128':d['version']=128
