@@ -35,9 +35,9 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
             if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
     # In Qt5, QVariant(QString/QByteArray) converts literal yes/no to true. Limit this
     # normalization to Curve's own checkable width/opacity controls in the
-    # ordinary untimed no-mask path; keep the original KPP for identity.
+    # ordinary untimed or native195 no-mask path; keep original KPP for identity.
     inactive=('','false','0')
-    if not timer and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
+    if not timer and all(str(params.get(k,'')).lower() in inactive for k in (('MaskingBrush/Enabled',) if TIMING195.get() else ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
         params=dict(params)
         keys={prefix+option+suffix for option in ('Line width','Curves opacity') for prefix,suffix in (('Pressure',''),('','UseCurve'))}
         for node in transformed.findall('param'):
