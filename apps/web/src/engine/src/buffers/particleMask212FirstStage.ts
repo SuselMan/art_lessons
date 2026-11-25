@@ -30,8 +30,7 @@ class BoundedFirstStageTarget extends TiledLayerBuffer {
  }
 }
 
-/** Experimental first-request sandbox. It publishes nothing and does not yet
- * provide ownership transfer; callers must discard it after investigation. */
+/** First-request sandbox; the separate commit coordinator transfers ownership. */
 export function createParticle212FirstStage(
  live:TiledLayerBuffer,tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>,scratch:RibbonStrokeScratch,pool:RibbonScratchPool,
  authority:{gl:WebGLRenderingContext;assertCurrent:()=>void},maxBytes:number,allowExisting=false,
@@ -79,8 +78,7 @@ export function createParticle212FirstStage(
  }
 }
 
-/** WIP continuation sandbox for resident, simple Wash planes only. It does not
- * publish; unsupported additional planes fail closed and require replay. */
+/** Continuation sandbox for supported resident Wash planes. Other planes fail closed. */
 export function createParticle212ContinuationStage(
  live:TiledLayerBuffer,tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>,scratch:RibbonStrokeScratch,pool:RibbonScratchPool,
  authority:{gl:WebGLRenderingContext;assertCurrent:()=>void},maxBytes:number,

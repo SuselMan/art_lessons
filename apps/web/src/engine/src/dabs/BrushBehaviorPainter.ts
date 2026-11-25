@@ -559,9 +559,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if (this.imageStamp) gl.deleteProgram(this.imageStamp.program)
     this.imageStamp = undefined
   }
-  /** One independent secondary mask owner: the child paints its own tile and
-   * the primary composite reads it back as the secondary coverage. The same
-   * owner serves the ordinary Pixel path and the Sketch/Spray194 Wash path. */
+  /** Stage the independent child mask for the Particle Wash path. */
   private paintIndependentSecondary(target:BrushTarget,brush:BrushDescriptor,dabs:readonly Dab[],preset:PencilPreset,pressure:BrushPressureSettings,scratch:BehaviorScratch,finish:boolean,endpoint:(Dab&{baseSize:number})|undefined,execution:BrushExecutionContext|undefined,effectiveErase:boolean,mask190:boolean,maskResourceRoot190:BrushDescriptor|undefined):{secondaryState?:{scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer};secondaryDirty:BrushBounds|undefined}{
     const behavior=brush.behavior!
     const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined

@@ -2,8 +2,7 @@ import type {AccumulationBuffer} from './AccumulationBuffer'
 import type {RibbonStrokeScratch} from './RibbonStrokeScratch'
 import type {createParticle212FirstStage} from './particleMask212FirstStage'
 
-/** WIP restricted first-request handoff. Not a public Painter entry: metadata,
- * cross-owner reentrancy and rollback-failure recovery remain unresolved. */
+/** Restricted first-request handoff with quarantine on rollback failure. */
 export function commitParticle212FirstStage(
  liveScratch:RibbonStrokeScratch,stage:ReturnType<typeof createParticle212FirstStage>,rollbackErrors:unknown[],
 ):readonly AccumulationBuffer[] {
