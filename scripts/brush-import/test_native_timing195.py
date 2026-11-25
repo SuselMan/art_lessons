@@ -129,6 +129,32 @@ class NativeTiming195Tests(unittest.TestCase):
         self.assertEqual(native_timing({},'deformbrush')[0],{'version':2,'rate':20,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
         t,_=native_timing({'PressureRate':'true','RateSensor':'<params id="unknown"/>'},'duplicate');self.assertNotIn('rateDynamics',t)
         with self.assertRaises(ValueError):native_timing({'PressureRate':'true','RateSensor':'<params id="unknown"/>'},'deformbrush')
+    def test_rate_qvariant_yes_no_keep_dynamics(self):
+        base={'PressureRate':'true','RateUseCurve':'true','RateSensor':'<params id="pressure"/>'}
+        expected=native_timing(base,'paintbrush')[0]['rateDynamics']
+        self.assertTrue(expected)
+        for checked in ('true','yes','no'):
+            for curve in ('true','yes','no'):
+                with self.subTest(checked=checked,curve=curve):
+                    params={**base,'PressureRate':checked,'RateUseCurve':curve}
+                    self.assertEqual(native_timing(params,'paintbrush')[0]['rateDynamics'],expected)
+        self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'false','RateUseCurve':'yes'},'paintbrush')[0])
+        self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'no'},'duplicate')[0])
+
+    def test_public_rate_qvariant_bytearray_matches_true(self):
+        import base64
+        from test_krita import kpp
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);expected=None
+            for label,value,typed in [('true','true',False),('yes','yes',False),('no','no',True),('yes-bytearray','yes',True)]:
+                flag=lambda key: '<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+ (base64.b64encode(value.encode()).decode() if typed else value) +'</param>'
+                options='<param name="PaintOpSettings/isAirbrushing">true</param>'+flag('PressureRate')+flag('RateUseCurve')+'<param name="RateSensor"><![CDATA[<params id="pressure"/>]]></param>'
+                path=root/(label+'.kpp');path.write_bytes(kpp(resources=options));c=Catalog(root/label);convert_krita(path,c)
+                self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195)
+                controls=d['behavior']['timing']['rateDynamics']
+                if expected is None:expected=controls
+                else:self.assertEqual(controls,expected)
+
     def test_legacy_explicit_false_and_noncanonical_alias_are_not_promoted(self):
         from test_krita import kpp
         with tempfile.TemporaryDirectory()as tmp:

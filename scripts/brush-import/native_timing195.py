@@ -68,6 +68,14 @@ def native_timing(params,engine):
             'updateSpacingBetweenDabs':_native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs')}
     validate_native_intervals(timing)
     notes=[]
+    # Krita's checkable Rate sensor uses QVariant::toBool. In the public
+    # 195 path bytearray values have already been decoded by native_params.
+    # Keep this normalization local to the two Rate booleans and known
+    # yes/no values; other noncanonical controls retain their existing guards.
+    if engine in RATE_ENGINES:
+        params=dict(params)
+        for key in ('PressureRate','RateUseCurve'):
+            if params.get(key) in ('yes','no'):params[key]='true'
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
     if engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
