@@ -9,3 +9,13 @@ it('Move establishes its origin without painting or advancing counter',()=>{cons
 it('counter Grow and Shrink use squared count, swirl uses degrees',()=>{expect(deformRequest({...g,counter:true},dab,stamp,1,{counter:2},1)?.factor).toBe(1.04);expect(deformRequest({...g,mode:2,counter:true},dab,stamp,1,{counter:2},1)?.factor).toBe(.96);expect(deformRequest({...g,mode:3,counter:true},dab,stamp,1,{counter:2},1)?.factor).toBeCloseTo(Math.PI/90)})
 it('bounds the entire source before allocating and skips singular Shrink',()=>{expect(deformRequest({...g,mode:2,amount:1},dab,stamp,1,{counter:1},1)).toBeUndefined();const r=deformRequest({...g,mode:2,amount:.9},dab,stamp,1,{counter:1},1)!;expect(r.source.minX).toBeLessThan(r.bounds.minX);expect(r.source.maxX).toBeGreaterThan(r.bounds.maxX);expect(deformRequest(g,dab,{...stamp,size:10000},1,{counter:1},1)).toBeUndefined()})
 it('jitter changes the mask centre but preserves the source centre',()=>{const a=deformRequest({...g,jitter:1},dab,stamp,1,{counter:1},4)!;expect(a.sourceX).toBe(32);expect(a.sourceY).toBe(32);expect([a.x,a.y]).not.toEqual([32,32]);expect(a).toEqual(deformRequest({...g,jitter:1},dab,stamp,1,{counter:1},4))})
+
+it('preserves native Deform width and scaled height across the Krita aspect range',()=>{
+ for(const aspect of [.01,.5,1,1.5,2]){const r=deformRequest({...g,nativeAspect:aspect},dab,stamp,1,{counter:1},4)!;expect(r.radiusX).toBeCloseTo(20);expect(r.radiusY).toBeCloseTo(20*aspect)}
+})
+
+it('rotates the native ellipse bounds while keeping source radius tied to diameter',()=>{
+ const r=deformRequest({...g,nativeAspect:2,baseScale:2},dab,{...stamp,angle:Math.PI/2},1,{counter:1},4)!
+ expect(r.radiusX).toBeCloseTo(20);expect(r.radiusY).toBeCloseTo(40);expect(r.referenceRadius).toBeCloseTo(10)
+ expect(r.bounds.maxX-r.bounds.minX).toBeGreaterThan(r.bounds.maxY-r.bounds.minY)
+})

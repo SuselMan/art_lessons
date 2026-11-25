@@ -4,3 +4,9 @@ const deform=()=>({version:1,mode:1,amount:.05,counter:false,bilinear:false,dens
 const descriptor=()=>({version:145,model:'mixer',deform:{...deform(),sourcePolicy:'canonical-begin-v1'},mixer:{source:'previousCanvas'},paperInteraction:0,behavior:{version:2,rendering:{accumulation:'directOver',blendMode:'normal',wetEdges:0,burntEdges:0}}})
 it('145 opt-in accepts only canonical BEGIN source while current-data descriptors remain unchanged',()=>{const d=descriptor();expect(hasDeformOldData145Scope(d)).toBe(true);expect(isDeformDescriptor({...d,version:51,deform:deform()})).toBe(true);expect(hasDeformOldData145Scope({...d,version:51,deform:deform()})).toBe(false);for(const version of[51,144,146])expect(isDeformDescriptor({...d,version})).toBe(false);expect(isBrushDeform({...deform(),sourcePolicy:'current'})).toBe(false)})
 it('145 keeps native root mixer boundaries and rejects erase/timer/dual/foreign families',()=>{const d=descriptor();for(const extra of[{behavior:{...d.behavior,erase:true}},{grid:{}},{bristle:{}},{texture:{}},{mixer:{source:'projectionCanvas'}},{behavior:{...d.behavior,timing:{}}},{behavior:{...d.behavior,dual:{}}},{behavior:{...d.behavior,rendering:{...d.behavior.rendering,accumulation:'alphaDarken'}}}])expect(hasDeformOldData145Scope({...d,...extra})).toBe(false)})
+
+it('validates native Deform aspect without expanding unrelated brush tips',()=>{
+ for(const aspect of [.01,.5,1,1.5,2])expect(isBrushDeform({...deform(),nativeAspect:aspect})).toBe(true)
+ for(const aspect of [0,2.01,NaN,Infinity])expect(isBrushDeform({...deform(),nativeAspect:aspect})).toBe(false)
+ const d=descriptor();const withAspect={...d,deform:{...d.deform,nativeAspect:2},tip:{kind:'round',aspect:1}};expect(isDeformDescriptor(withAspect)).toBe(true);expect(isDeformDescriptor({...withAspect,tip:{...withAspect.tip,aspect:2}})).toBe(false)
+})

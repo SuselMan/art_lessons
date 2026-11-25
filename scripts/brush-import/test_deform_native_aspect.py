@@ -1,0 +1,38 @@
+"""The native Deform width is diameter; height is diameter times aspect."""
+import tempfile
+import unittest
+from pathlib import Path
+from brush_contract import Catalog
+from krita_import import convert_krita
+from test_krita import kpp
+
+
+class DeformNativeAspect(unittest.TestCase):
+    def test_full_ui_range_preserves_aspect_and_diameter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for aspect in (.01, .5, 1, 1.5, 2):
+                with self.subTest(aspect=aspect):
+                    path = root / (str(aspect) + '.kpp')
+                    path.write_bytes(kpp(engine='deformbrush', resources='<param name="Brush/diameter">40</param><param name="Brush/aspect">' + str(aspect) + '</param>'))
+                    catalog = Catalog(root / ('out-' + str(aspect)))
+                    convert_krita(path, catalog)
+                    self.assertEqual(catalog.skipped, [])
+                    brush = catalog.brushes[0]
+                    self.assertEqual(brush['descriptor']['deform'].get('nativeAspect', 1), aspect)
+                    self.assertEqual(brush['descriptor']['tip']['aspect'], 1)
+                    self.assertEqual(brush['sourceDefaults']['sizePx'], 40)
+
+    def test_old_data_and_timed_public_scopes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for timed in (False, True):
+                options = '<param name="Brush/aspect">1.5</param><param name="Deform/useOldData">true</param>'
+                if timed:
+                    options += '<param name="PaintOpSettings/isAirbrushing">true</param>'
+                path = root / (str(timed) + '.kpp')
+                path.write_bytes(kpp(engine='deformbrush', resources=options))
+                catalog = Catalog(root / ('out-' + str(timed)))
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                self.assertEqual(catalog.brushes[0]['descriptor']['deform']['nativeAspect'], 1.5)
