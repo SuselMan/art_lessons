@@ -80,6 +80,12 @@ def lower194(data,root,params,name,catalog,external,resource):
  # The native reader also uses getDouble without fallback for jitter amount.
  if spray_opacity_qt and 'Spray/jitterMoveAmount' not in params:
   values['Spray/jitterMoveAmount']='0'
+ # Krita stores getInt(SPRAY_DIAMETER) in a quint16.  Preserve its integer
+ # conversion and narrowing for explicit values; zero remains unsupported.
+ if spray_opacity_qt and 'Spray/diameter' in params:
+  from brush_numeric import qt_text_int
+  original=next((p for p in root.findall('param') if p.get('name')=='Spray/diameter'),None)
+  values['Spray/diameter']=str(qt_text_int(params['Spray/diameter'],bytearray=original is not None and original.get('type')=='bytearray') & 0xffff)
  # Shape geometry is read with QVariant::toInt, not floating-point parsing.
  # Missing dimensions and native zero-size handling remain separate work.
  if spray_opacity_qt and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
@@ -279,6 +285,8 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and k in ('SprayShape/width','SprayShape/height') and attrs.get('type')=='bytearray' and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
+   attrs.pop('type')
+  if spray_opacity_qt and k=='Spray/diameter' and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if shape_enabled_new and k=='ShapeDynamics/enabled' and attrs.get('type')=='bytearray':
    attrs.pop('type')
