@@ -18,3 +18,10 @@ it('retains pressure history for author spacing geometry',()=>{
  const a=brushSourceSpacingAxes(b,dab,state,profile,1,0);brushSourceSpacingAxes(b,{...dab,pressure:1,x:2},state,profile,1,0);const c=brushSourceSpacingAxes(b,{...dab,x:3},state,profile,1,0)
  expect(a.x).toBeCloseTo(1);expect(c.x).toBeCloseTo(4)
 })
+
+it('replays pressure history with a bitmap alpha tip',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=231;b.tip={kind:'bitmap',mask:'asset:'+'a'.repeat(64),hardness:1,aspect:1,angle:0,rotation:'fixed'};b.behavior={version:2,modulations:{opacity:[{control:'pressureIn',minimum:0,jitter:0}]}}
+ const inputs=unpackDabs(packDabs([{...dab,pressure:.25},{...dab,x:2,pressure:1},{...dab,x:3,pressure:.25}]))
+ const state=beginBrushBehavior(inputs[0]),samples=inputs.map(p=>behaviorStampsForDab(b,p,state,[1,0,0])[0].opacityScale)
+ expect(samples[0]).toBeCloseTo(.25,4);expect(samples[1]).toBe(1);expect(samples[2]).toBe(1);expect(b.tip.mask).toBe('asset:'+'a'.repeat(64))
+})

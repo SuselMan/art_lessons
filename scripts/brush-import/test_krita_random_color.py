@@ -244,3 +244,13 @@ class PixelDarkenBitmap230Tests(unittest.TestCase):
             record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
             self.assertEqual(d['version'],230);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
             self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-.5)
+
+class PixelPressureInBitmap231Tests(unittest.TestCase):
+    def test_public_bitmap_pressurein_is_retained(self):
+        img=Image.new('L',(4,4),128);buf=io.BytesIO();img.save(buf,format='PNG')
+        definition='<Brush type="png_brush" filename="mask.png" brushApplication="0"/>'
+        data=kpp(definition,resources='<param name="PressureOpacity">true</param><param name="OpacityUseCurve">true</param><param name="OpacitySensor"><![CDATA[<params id="pressurein"/>]]></param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
+            self.assertEqual(d['version'],231);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
+            self.assertEqual(d['behavior']['modulations']['opacity'][0]['control'],'pressureIn')
