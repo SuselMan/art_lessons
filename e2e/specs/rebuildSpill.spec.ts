@@ -4,6 +4,45 @@ import { randomUUID } from 'node:crypto'
 
 import { activeLayerId, createRoom, drawStroke, joinRoom, waitForOperations, waitForRoomReady } from '../support/room'
 
+async function instrumentSettle(page: Page) {
+  await page.evaluate(() => {
+    const e = window.__engine as unknown as { _settleQueue: { advance(): void; current: { next: number; ops: unknown[] } | null } }
+    const queue = e._settleQueue
+    const advance = queue.advance
+    const ownAdvance = Object.getOwnPropertyDescriptor(queue, 'advance')
+    const probe = {
+      rafCount: 0, rafLast: 0, rafMaxGapMs: 0, rafId: 0,
+      steps: [] as Array<{ at: number; durationMs: number; next: number | null; total: number | null }>,
+      stop: () => {},
+    }
+    const frame = () => {
+      const now = performance.now()
+      if (probe.rafLast) probe.rafMaxGapMs = Math.max(probe.rafMaxGapMs, now - probe.rafLast)
+      probe.rafLast = now
+      probe.rafCount++
+      probe.rafId = requestAnimationFrame(frame)
+    }
+    queue.advance = function () {
+      const at = performance.now()
+      const job = queue.current
+      const next = job?.next ?? null
+      const total = job?.ops.length ?? null
+      try { return advance.call(queue) } finally {
+        // Bounded history avoids turning diagnostics into an unbounded workload.
+        probe.steps.push({ at, durationMs: performance.now() - at, next, total })
+        if (probe.steps.length > 512) probe.steps.shift()
+      }
+    }
+    probe.stop = () => {
+      cancelAnimationFrame(probe.rafId)
+      if (ownAdvance) Object.defineProperty(queue, 'advance', ownAdvance)
+      else delete (queue as { advance?: () => void }).advance
+    }
+    Object.assign(window, { __qaSettleTiming: probe })
+    probe.rafId = requestAnimationFrame(frame)
+  })
+}
+
 async function settled(page: Page) {
   // Preserve the settling assertion, but capture which owner is stuck. A
   // boolean alone cannot distinguish a live GPU settle from a rebuild or a
@@ -39,6 +78,7 @@ async function settled(page: Page) {
           asyncError: e._wcAsyncError ? String(e._wcAsyncError) : null, destroyed: e._destroyed,
           unsettledLayers: [...e._unsettledLayers], visibility: document.visibilityState,
           contextLost: e._contextLost || e.gl.isContextLost(),
+          timing: (window as unknown as { __qaSettleTiming?: unknown }).__qaSettleTiming ?? null,
         }
       })
       first ??= state
@@ -81,6 +121,7 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     contexts.push(context)
     const peer = await context.newPage()
     await joinRoom(peer, roomId, 'Raster witness')
+    await Promise.all([page, peer].map(instrumentSettle))
     const box = (await page.locator('canvas').first().boundingBox())!
     await drawStroke(page, [[box.width / 2 - 80, box.height / 2], [box.width / 2 + 80, box.height / 2]], { size: 30 })
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke')))
@@ -168,10 +209,14 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     contexts.push(lateContext)
     const late = await lateContext.newPage()
     await joinRoom(late, roomId, 'Fresh replay witness')
+    await instrumentSettle(late)
     await waitForOperations(late, 'operation_redo')
     await settled(late)
     expect(await hashes(late, layerId)).toEqual(await hashes(page, layerId))
   } finally {
+    await Promise.all([page, ...contexts.flatMap(context => context.pages())].map(p => p.evaluate(() => {
+      (window as unknown as { __qaSettleTiming?: { stop(): void } }).__qaSettleTiming?.stop()
+    }).catch(() => {})))
     for (const socket of sockets) socket.disconnect()
     for (const request of requests) await request.dispose()
     for (const context of contexts) await context.close()
