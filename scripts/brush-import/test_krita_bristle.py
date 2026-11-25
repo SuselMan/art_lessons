@@ -92,6 +92,18 @@ class BristleTests(unittest.TestCase):
     def test_density_is_checked(self):
         with self.assertRaisesRegex(ValueError,'density'):self.convert('<param name="HairyBristle/density">101</param>')
 
+    def test_signed_bristle_random_is_preserved_in_ink_and_noink(self):
+        for ink in (False,True):
+            extra='<param name="HairyBristle/random">-3</param>'
+            if ink:extra+='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param>'
+            with self.subTest(ink=ink):
+                descriptor=self.convert(extra)['descriptor']
+                self.assertEqual(descriptor['bristle']['random'],-3)
+                import convert
+                convert.validate_portable_profile(descriptor)
+        with self.assertRaisesRegex(ValueError,'random'):
+            self.convert('<param name="HairyBristle/random">-101</param>')
+
     def test_aliased_alpha_winner_is_admitted_separately_from_legacy(self):
         b=self.convert('<param name="HairyBristle/useCompositing">false</param>',aa=False)['descriptor']
         self.assertEqual(b['version'],143);self.assertFalse(b['bristle']['antialias']);self.assertFalse(b['bristle']['compositing'])

@@ -19,7 +19,7 @@ def bristle_soak139_scope(d):
             if key in seen:return False
             seen.add(key)
     if set(h)-{'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak'}or not _int(h.get('version'),2,2)or not isinstance(ink,dict):return False
-    if not all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))or not _num(h.get('scale'),0,10)or not _num(h.get('shear'),-10,10)or not _num(h.get('random'),0,100):return False
+    if not all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))or not _num(h.get('scale'),0,10)or not _num(h.get('shear'),-10,10)or not _num(h.get('random'),-100,100):return False
     if set(ink)!={'depletion','useOpacity','useSaturation','useWeights','pressureWeight','bristleLengthWeight','bristleInkAmountWeight','inkDepletionWeight'}or not isinstance(ink.get('depletion'),list)or not 1<=len(ink['depletion'])<=65536 or not all(_num(v,0,1)for v in ink['depletion'])or not all(type(ink.get(k))is bool for k in('useOpacity','useSaturation','useWeights'))or not all(_num(ink.get(k),0,1)for k in('pressureWeight','bristleLengthWeight','bristleInkAmountWeight'))or not _num(ink.get('inkDepletionWeight'),0,100):return False
     if ink['useSaturation']:
         v=h.get('saturationLookup')
@@ -60,7 +60,7 @@ def _ordinary_initialization_scope(d,minimum):
     h,b,t=d['bristle'],d['behavior'],d['tip'];r=b.get('rendering')
     return(_int(d.get('version'),minimum,float('inf'))and d.get('model')=='stamp'and _num(d.get('paperInteraction'),0,0)
       and set(h)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','initialization'}and _int(h.get('version'),1,1)
-      and _num(h.get('scale'),-10,10)and _num(h.get('shear'),-10,10)and _num(h.get('random'),0,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))
+      and _num(h.get('scale'),-10,10)and _num(h.get('shear'),-10,10)and _num(h.get('random'),-100,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))
       and not any(k in d for k in('mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'))
       and not set(t)-{'kind','hardness','aspect','rotation','angle'}and t.get('kind')=='round'and _num(t.get('hardness'),1,1)and _num(t.get('aspect'),1,1)and t.get('rotation')=='fixed'and _num(t.get('angle'),0,0)
       and _int(b.get('version'),2,2)and not set(b)-{'version','rendering','modulations','rotation','strokeInput','speedInput'}

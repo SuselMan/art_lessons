@@ -13,7 +13,7 @@ def bristle_wash135_scope(d):
       and type(h.get('version'))is int and h['version']==1 and h.get('antialias')is True and h.get('compositing') is (d.get('version')==203)
       and set(h)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'}
       and isinstance(h.get('hairs'),list)and 1<=len(h['hairs'])<=4096 and all(isinstance(v,list)and len(v)==3 and num(v[0],-.5,.5)and num(v[1],-.5,.5)and num(v[2],0,1)for v in h['hairs'])
-      and num(h.get('scale'),0,10)and num(h.get('shear'),-10,10)and num(h.get('random'),0,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected'))
+      and num(h.get('scale'),0,10)and num(h.get('shear'),-10,10)and num(h.get('random'),-100,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected'))
       and not any(k in d for k in('mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'))
       and set(t)=={'kind','aspect','hardness','rotation','angle'}and t.get('kind')=='round'and num(t.get('aspect'),1,1)and num(t.get('hardness'),1,1)and t.get('rotation')=='fixed'and num(t.get('angle'),0,0)
       and b.get('version')==2 and not set(b)-{'version','rendering','modulations','rotation','strokeInput','speedInput'}
