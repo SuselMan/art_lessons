@@ -141,12 +141,24 @@ class NativeTiming195Tests(unittest.TestCase):
         self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'false','RateUseCurve':'yes'},'paintbrush')[0])
         self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'no'},'duplicate')[0])
 
+    def test_rate_qvariant_noncanonical_string_semantics(self):
+        base={'PressureRate':'true','RateUseCurve':'true','RateSensor':'<params id="pressure"/>'}
+        expected=native_timing(base,'paintbrush')[0]['rateDynamics']
+        for key in ('PressureRate','RateUseCurve'):
+            for value in ('YES','NO',' false ','0 ',' ','2','unexpected'):
+                with self.subTest(key=key,value=value):
+                    self.assertEqual(native_timing({**base,key:value},'paintbrush')[0]['rateDynamics'],expected)
+            for value in ('','0','false','FALSE','FaLsE'):
+                with self.subTest(key=key,value=value):
+                    self.assertNotIn('rateDynamics',native_timing({**base,key:value},'paintbrush')[0])
+        self.assertEqual(native_timing({'PressureRate':'true','RateSensor':'<params id="pressure"/>'},'paintbrush')[0]['rateDynamics'],expected)
+
     def test_public_rate_qvariant_bytearray_matches_true(self):
         import base64
         from test_krita import kpp
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);expected=None
-            for label,value,typed in [('true','true',False),('yes','yes',False),('no','no',True),('yes-bytearray','yes',True)]:
+            for label,value,typed in [('true','true',False),('yes','yes',False),('no','no',True),('yes-bytearray','yes',True),('upper','YES',False),('spaced',' false ',False),('spaced-bytearray',' false ',True)]:
                 flag=lambda key: '<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+ (base64.b64encode(value.encode()).decode() if typed else value) +'</param>'
                 options='<param name="PaintOpSettings/isAirbrushing">true</param>'+flag('PressureRate')+flag('RateUseCurve')+'<param name="RateSensor"><![CDATA[<params id="pressure"/>]]></param>'
                 path=root/(label+'.kpp');path.write_bytes(kpp(resources=options));c=Catalog(root/label);convert_krita(path,c)
