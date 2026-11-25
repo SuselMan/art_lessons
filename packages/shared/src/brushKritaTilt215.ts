@@ -1,7 +1,7 @@
 import {isDeformDescriptor} from './brushDeform.js'
 import {isCurveTraceDescriptor} from './brushCurveTrace.js'
 import {isHatchingDescriptor} from './brushHatching.js'
-import {isBristleDescriptor} from './brushBristle.js'
+import {isBristleDescriptor,hasBristleResize141Scope,hasBristleSource143Scope} from './brushBristle.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -16,7 +16,7 @@ export function hasKritaTilt215Scope(d:unknown):boolean {
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
  const curve=d.model==='stamp'&&obj(d.curveTrace)&&d.curveTrace.version===2&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
  const hatch=d.model==='stamp'&&obj(d.hatching)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid'].every(k=>d[k]===undefined)&&isHatchingDescriptor(d)
- const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&d.bristle.initialization===undefined&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
+ const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&(d.bristle.initialization===undefined||hasBristleResize141Scope(d)||hasBristleSource143Scope(d))&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
  if(!deform&&!curve&&!hatch&&!bristle&&(d.model!=='stamp'||['mixer','wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
  if(d.texture!==undefined&&(!obj(d.texture)||!obj(d.texture.application)||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(d.texture.application.mode))||d.texture.material!==undefined))return false
  const b=d.behavior,t=d.tip

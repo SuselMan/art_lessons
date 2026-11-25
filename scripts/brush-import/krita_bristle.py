@@ -154,7 +154,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         else:
             result['compatibility'].append(compatibility('bristleInitialization','Legacy fixed imported hairs retained: non-full density, masking/private origin or Wash is outside ordinary141 initialization. Toolbar resizing stretches these hairs rather than rebuilding the native mask population.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
-    if d['version'] in (45,66) and not TIMING195.get():
+    if d['version'] in (45,66,141,143) and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             result['compatibility'].append(compatibility('bristleTilt215','Krita axis tilt normalization is retained for size, opacity and rotation on fixed-hair Bristle. Native device input and hair rasterization require comparison.'))

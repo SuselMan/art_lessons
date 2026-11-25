@@ -68,3 +68,11 @@ it('admits fixed-hair Bristle axes while preserving separate initialization and 
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
  d.version=45;expect(isBrushLibrary(l)).toBe(false);d.version=215;(d.bristle as any).initialization={resizePolicy:'mask-population-v1',sourceSide:8};expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('retains captured source-size admission for initialized Bristle 215',async()=>{
+ const {library141,dab141}=await import('./bristleInitialization141.testFixture')
+ const {hasBrushSourceInputs}=await import('./brushes')
+ const l=library141(),d=l.brushes[0].descriptor;d.version=215;d.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+ expect(hasBrushSourceInputs(d,[dab141()])).toBe(true);expect(hasBrushSourceInputs(d,[{...dab141(),sourceSize:undefined}])).toBe(false)
+})

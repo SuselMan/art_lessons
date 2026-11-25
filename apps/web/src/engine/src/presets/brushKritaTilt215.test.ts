@@ -145,3 +145,11 @@ it('applies axis size to fixed Bristle hair trajectories',async()=>{
  const run=(tiltX:number)=>{const a={...dab135(0,0,1),tiltX},b={...dab135(10,10,1),tiltX},state=beginBrushBehavior(a);behaviorStampsForDab(brush,a,state,[1,1,1]);return behaviorStampsForDab(brush,b,state,[1,1,1])}
  const a=run(0),b=run(30);expect(a.length).toBe(2);expect(b[1].y+3).toBeCloseTo((a[1].y+3)/2)
 })
+
+it('replays initialized Bristle population from captured source size under tilt',async()=>{
+ const {bristle141,dab141}=await import('../../../../../../packages/shared/src/bristleInitialization141.testFixture')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush=bristle141();brush.version=215;brush.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ const replay=()=>{const first={...dab141(0,0,1),sourceSize:4,tiltX:30},last={...dab141(8,10,1),sourceSize:4,tiltX:30},state=beginBrushBehavior(first);behaviorStampsForDab(brush,first,state,[1,1,1]);return{out:behaviorStampsForDab(brush,last,state,[1,1,1]),state}}
+ const a=replay(),b=replay();expect(a.out.length).toBeGreaterThan(0);expect(a).toEqual(b);expect(a.state.bristle!.initialization!.side).toBe(4)
+})
