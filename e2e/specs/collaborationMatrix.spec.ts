@@ -22,7 +22,7 @@ for (const count of [2, 5, 10, 20]) {
     // Multiple software-rendered browser contexts compete for CPU/GPU time:
     // allow the budget to grow with participant count without weakening the
     // convergence and undo/redo assertions below.
-    test.setTimeout(Math.max(240_000, 60_000 + count * 45_000))
+    test.setTimeout(count >= 10 ? 180_000 + count * 60_000 : Math.max(240_000, 60_000 + count * 45_000))
     await createRoom(page, `QA ${count} participants`)
     await waitForRoomReady(page)
     const roomId = new URL(page.url()).pathname.split('/').pop()!
@@ -65,13 +65,17 @@ for (const count of [2, 5, 10, 20]) {
           }, { message: 'same operations must produce the same pixels' }).toBeLessThan(0.03)
         }
       }
+      const waitForHistory = async (p: Page, type: 'operation_undo' | 'operation_redo'): Promise<void> => {
+        await expect.poll(async () => (await operations(p)).filter(op => op.type === type).length,
+          { timeout: 120_000, message: `waiting for ${count} ${type} operation(s)` }).toBeGreaterThanOrEqual(count)
+      }
       await comparePixels()
       // Every author cancels their own stroke while the others do the same.
       await Promise.all(pages.map(p => p.evaluate(() => window.__engine!.undo())))
-      await Promise.all(pages.map(p => waitForOperations(p, 'operation_undo', count)))
+      await Promise.all(pages.map(p => waitForHistory(p, 'operation_undo')))
       await comparePixels()
       await Promise.all(pages.map(p => p.evaluate(() => window.__engine!.redo())))
-      await Promise.all(pages.map(p => waitForOperations(p, 'operation_redo', count)))
+      await Promise.all(pages.map(p => waitForHistory(p, 'operation_redo')))
       await comparePixels()
       for (const p of pages) expect(await p.evaluate(() => window.__engine!.gpuInfo().contextLost)).toBe(false)
     } finally {
