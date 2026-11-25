@@ -234,3 +234,13 @@ class PixelPressureIn231Tests(RandomOptionTests):
                 d=record['descriptor'];self.assertEqual(d['version'],231)
                 self.assertEqual(d['behavior']['modulations'][option.lower()][0]['control'],'pressureIn')
                 self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelDarkenBitmap230Tests(unittest.TestCase):
+    def test_public_bitmap_alpha_mask_keeps_pressure_darken(self):
+        img=Image.new('L',(4,4),128);buf=io.BytesIO();img.save(buf,format='PNG')
+        definition='<Brush type="png_brush" filename="mask.png" brushApplication="0"/>'
+        data=kpp(definition,resources='<param name="PressureDarken">true</param><param name="DarkenValue">0.5</param><param name="DarkenUseCurve">true</param><param name="DarkenSensor"><![CDATA[<params id="pressure"/>]]></param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
+            self.assertEqual(d['version'],230);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
+            self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-.5)

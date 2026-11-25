@@ -21,3 +21,9 @@ it('applies checked static Darken independent of pressure',()=>{
  const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=230;b.behavior={version:2,dynamics:{brightness:{control:'off',minimum:0,jitter:0,strength:-.5}}}
  for(const pressure of [0,.5,1]){const stamp=behaviorStampsForDab(b,{...dab,pressure},beginBrushBehavior(dab),[.8,.4,.2])[0];expect(stamp.color[0]).toBeCloseTo(.4);expect(stamp.color[1]).toBeCloseTo(.2)}
 })
+
+it('carries alpha mask unchanged while applying Darken and replaying old bitmap inputs',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=230;b.tip={kind:'bitmap',mask:'asset:'+'a'.repeat(64),hardness:1,aspect:1,angle:0,rotation:'fixed'};b.behavior={version:2,dynamics:{brightness:{control:'pressure',minimum:0,jitter:0,strength:-.5}}}
+ const input=unpackDabs(packDabs([{...dab,pressure:1}]))[0],stamp=behaviorStampsForDab(b,input,beginBrushBehavior(input),[.8,.4,.2])[0];expect(b.tip.mask).toBe('asset:'+'a'.repeat(64));expect(stamp.color[0]).toBeCloseTo(.4)
+ const old=structuredClone(b);old.version=27;expect(behaviorStampsForDab(old,input,beginBrushBehavior(input),[.8,.4,.2])[0]).toEqual(stamp)
+})
