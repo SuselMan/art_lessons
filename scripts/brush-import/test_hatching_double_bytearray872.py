@@ -22,3 +22,17 @@ class HatchingDoubleByteArray(unittest.TestCase):
             data=kpp(engine='hatchingbrush',resources=f'<param name="Hatching/origin_x" type="bytearray">{encoded}</param>')
             with self.assertRaisesRegex(ValueError,'typed Hatching numeric encoding'):
                 preset(data,'bad.kpp',Catalog(Path(tmp)),{})
+    def test_typed_dimensions_preserve_positive_and_zero_values(self):
+        for key,value in [('separation','6.5'),('thickness','1.5'),('thickness','0')]:
+            with self.subTest(key=key,value=value),tempfile.TemporaryDirectory() as tmp:
+                encoded=base64.b64encode(value.encode()).decode()
+                common='<param name="PaintOpAction">1</param>'
+                typed=common+f'<param name="Hatching/{key}" type="bytearray">{encoded}</param>'
+                plain=common+f'<param name="Hatching/{key}">{value}</param>'
+                a=preset(kpp(engine='hatchingbrush',resources=typed),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
+                b=preset(kpp(engine='hatchingbrush',resources=plain),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
+                self.assertNotEqual(a['id'],b['id']);a.pop('id');b.pop('id');self.assertEqual(a,b)
+    def test_zero_typed_separation_remains_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data=kpp(engine='hatchingbrush',resources='<param name="Hatching/separation" type="bytearray">MA==</param>')
+            with self.assertRaisesRegex(ValueError,'separation'):preset(data,'bad.kpp',Catalog(Path(tmp)),{})
