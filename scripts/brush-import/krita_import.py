@@ -2708,6 +2708,13 @@ def _reject_active_usecurve_yes(root):
     engine=root.get('paintopid')
     candidates=[]
     if engine=='paintbrush':
+        # Pixel Opacity and Flow are NotCheckable in Krita. QVariant strings
+        # such as 'no' or ' true ' are true, but enabled() cannot represent
+        # them; fail closed rather than silently dropping the active curve.
+        for option in ('Opacity','Flow'):
+            value=text(option+'UseCurve')
+            if value is not None and value.lower() not in ('','0','false') and not enabled(value):
+                raise ValueError('Unsupported noncanonical '+option+'UseCurve')
         if yes('SizeUseCurve') and qt_true('PressureSize'): candidates.append('Size')
         candidates.extend(('Opacity','Flow'))  # NotCheckable in native Pixel
         child_option='MaskingBrush/Preset/Size'

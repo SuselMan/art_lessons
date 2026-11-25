@@ -100,4 +100,26 @@ class UseCurveYesPublic(unittest.TestCase):
             self.assertIn('Unsupported malformed typed PressureSize',str(skipped))
             self.assertEqual(len(brushes),int(bundle))
 
+    def test_pixel_notcheckable_noncanonical_qt_truth_is_never_silently_dropped(self):
+        for option in ('Opacity','Flow'):
+            for value in ('yes','no','00',' true '):
+                raw=authored({option+'UseCurve':value,option+'Sensor':'<params id="pressure"/>'})
+                for bundle in (False,True):
+                    with self.subTest(option=option,value=value,bundle=bundle):
+                        brushes,skipped=self.load(raw,bundle=bundle)
+                        self.assertEqual(len(brushes),int(bundle))
+                        self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped))
+                typed_raw=typed(authored({option+'UseCurve':'true'}),option+'UseCurve',value.encode())
+                brushes,skipped=self.load(typed_raw)
+                self.assertEqual(brushes,[])
+                self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped))
+
+    def test_canonical_typed_true_keeps_pressure_curve(self):
+        for option in ('Size','Opacity','Flow'):
+            raw=typed(authored({'Pressure'+option:'true',option+'UseCurve':'true'}),option+'UseCurve',b'true')
+            for bundle in (False,True):
+                brushes,skipped=self.load(raw,bundle=bundle)
+                self.assertEqual(skipped,[])
+                self.assertEqual(brushes[0]['descriptor'][option.lower()+'ByPressure'],[[0,0],[1,1]])
+
 if __name__=='__main__':unittest.main()
