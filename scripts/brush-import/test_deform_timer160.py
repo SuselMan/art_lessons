@@ -11,7 +11,8 @@ class DeformTimer160Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as tmp:return preset(raw,'deform.kpp',Catalog(Path(tmp)),{},timed_input=timed,_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY if default else None)
     def test_native_checked_timer_canonical_old_source_and_default(self):
         p='<param name="Deform/useOldData">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">100.13</param>'
-        a=self.make(p,timed=True);self.assertEqual(a,self.make(p,default=True));d=a['descriptor'];self.assertEqual(d['version'],160);self.assertTrue(deform_timer160_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);self.assertEqual(d['deform']['sourcePolicy'],'canonical-begin-v1')
+        a=self.make(p,timed=True);d=a['descriptor'];self.assertEqual(d['version'],160);self.assertTrue(deform_timer160_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);self.assertEqual(d['deform']['sourcePolicy'],'canonical-begin-v1')
+        current=self.make(p,default=True)['descriptor'];self.assertEqual(current['version'],195);self.assertEqual(current['deform'],d['deform']);self.assertEqual(current['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
         with self.assertRaisesRegex(ValueError,'timed'):self.make(p)
     def test_false_true_untimed_preserve_complete_historical51_145_records(self):
         for p,v in [('',51),('<param name="Deform/useOldData">true</param>',145)]:
