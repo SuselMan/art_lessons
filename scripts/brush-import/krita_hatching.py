@@ -37,6 +37,15 @@ def hatching_preset(data,root,params,name,catalog,external):
                 raise ValueError('Hatching texture fallback has unsupported boolean: '+key)
             if (key.startswith('Pressure') or key.endswith('UseCurve')) and value in ('yes','no') and key not in ('PressureTexture/Strength/','Texture/Strength/UseCurve'):
                 raise ValueError('Hatching texture fallback has unsupported sensor boolean: '+key)
+    # Hatching option and preference booleans are read with getBool in
+    # Krita, independently of texture mode and painting action.  Normalize
+    # the local copy only; the original bytes still determine brush identity.
+    params=dict(params)
+    for flag in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
+        key='Hatching/bool_'+flag
+        value=params.get(key)
+        if isinstance(value,str) and value.lower() not in ('','false','0'):
+            params[key]='true'
     checked=params.get('PressureSeparation')
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')
