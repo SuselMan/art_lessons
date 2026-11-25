@@ -38,7 +38,10 @@ class Scatter148Tests(unittest.TestCase):
     with self.assertRaises(ValueError):portable_bundle(p,c)
     self.assertEqual(c.brushes,[]);self.assertEqual(list((Path(folder)/'output').rglob('*.bin')),[])
  def test_native_outside_strength_bound_preserves_truthful_old_fallback(self):
-  d=self.native('4.5');self.assertNotEqual(d['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in d['compatibility']))
+  d=self.native('5.1');self.assertNotEqual(d['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in d['compatibility']))
+ def test_native_compound_maximum_five(self):
+  d=self.native('5')['descriptor'];self.assertGreaterEqual(d['version'],148);self.assertEqual(d['scatter']['radius'],5)
+  self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
  def test_private_adapter_origin_does_not_gain_new_policy(self):
   from pathlib import Path
   from tempfile import TemporaryDirectory

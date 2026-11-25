@@ -569,7 +569,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
                 else 'Distance follows canonical centreline length in world pixels; native input-curve subdivision may differ.'if name=='distance'else 'Sensor '+name+' uses recorded Grafetto input; curve interpolation requires vendor calibration.'))
     if compound and controls:
         constant=numeric(params.get(option+'Value',params.get('Scattering/Amount')if option=='Scatter'and allow_scatter_policy else None),1)
-        if not 0<=constant<=(4 if option=='Scatter'and allow_scatter_policy else 1):
+        if not 0<=constant<=(5 if option=='Scatter'and allow_scatter_policy else 1):
             notes.append(compatibility(option+'SensorCombination','Nonunit option strength with a combined response requires constant-before-clamp execution; not approximated.','unsupported'))
             return []
         scaling=[control for control,name in zip(controls,source_ids)if name not in additive_ids and name!='drawingangle']
