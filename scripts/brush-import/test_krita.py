@@ -383,10 +383,25 @@ class KritaTests(unittest.TestCase):
             self.assertFalse(any(n['feature']=='activeDynamics' for n in c.brushes[0]['compatibility']))
 
     def test_native_krita_composite_identifiers(self):
-        for source,target in [('linear light','linearLight'),('hard mix','kritaHardMix'),('darker color','darkerColor')]:
+        for source,target in [('linear light','linearLight'),('hard mix','kritaHardMix'),('darker color','darkerColor'),('inverse_subtract','linearBurn')]:
             with tempfile.TemporaryDirectory() as tmp:
                 p=Path(tmp)/'Mode.kpp';p.write_bytes(kpp(mode=source));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
                 self.assertEqual(c.brushes[0]['descriptor']['behavior']['rendering']['blendMode'],target)
+
+    def test_inverse_subtract_uses_sdr_linear_burn_in_both_painting_modes(self):
+        for action in ('1','2'):
+            descriptors=[]
+            for mode in ('inverse_subtract','linear_burn'):
+                with tempfile.TemporaryDirectory() as tmp:
+                    p=Path(tmp)/'Mode.kpp'
+                    p.write_bytes(kpp(mode=mode, resources=f'<param name="PaintOpAction">{action}</param>'))
+                    catalog=convert.Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    brush=catalog.brushes[0]
+                    self.assertFalse(any(n['feature']=='blendMode' and n['status']=='unsupported' for n in brush['compatibility']))
+                    descriptor=brush['descriptor'].copy();descriptor.pop('id')
+                    descriptors.append(descriptor)
+            self.assertEqual(*descriptors)
 
     def test_rejects_xml_entities_and_bad_gbr(self):
         with self.assertRaises(ValueError):xml('<!DOCTYPE a [<!ENTITY x "bad">]><a>&x;</a>')
