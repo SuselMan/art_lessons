@@ -1560,6 +1560,29 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if static_scope and byte_hsv and byte_checked:
             raise ValueError('Unsupported active typed HSV outside static scope: '+option)
         if qt_checked and not enabled(params.get('Pressure'+option)):
+            # Admit a single ordinary pressure sensor through the existing HSV
+            # curve machinery. Other noncanonical dynamic cases stay rejected.
+            relevant={option+'UseCurve',option+'Value',option+'Sensor',option+'UseSameCurve',option+'commonCurve',option+'curveMode','Curve'+option,'Custom'+option}
+            nodes=[p for p in root.findall('param') if p.get('name') in relevant]
+            raw=params.get(option+'Value','1')
+            safe_types=all(p.get('type') in (None,'string','internal') for p in nodes)
+            numeric_text=isinstance(raw,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw.strip()) is not None
+            if safe_types and numeric_text and params.get(option+'UseCurve') in ('true','1'):
+                strength=float(raw)
+                node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
+                if math.isfinite(strength) and 0<=strength<=1 and node.get('id')=='pressure' and numeric(params.get(option+'curveMode'),0)==0:
+                    local=[];controls=sensor_controls(params,option,local)
+                    if len(controls)==1 and controls[0].get('control')=='pressure' and not any(n['status']=='unsupported' for n in local):
+                        curve=controls[0].get('curve')
+                        if isinstance(curve,dict):
+                            curve['samples']=[.5+strength*(x-.5) if option=='h' else (1-strength)/2+strength*strength*x for x in curve['samples']]
+                        elif isinstance(curve,list):
+                            controls[0]['curve']=[[x,.5+strength*(y-.5) if option=='h' else (1-strength)/2+strength*strength*y] for x,y in curve]
+                        else:raise ValueError('Unsupported pressure HSV curve: '+option)
+                        behavior.setdefault('colorAdjustment',{})[target]=controls[0]
+                        color_decoded.append('Pressure'+option);notes.extend(local)
+                        notes.append(compatibility('hsvQtPressure.'+option,'Qt-true checked flag retains single pressure HSV response; native U8/ICC color remains approximate.'))
+                        continue
             raise ValueError('Unsupported noncanonical active HSV outside static scope: '+option)
         if not enabled(params.get('Pressure'+option)):continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')

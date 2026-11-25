@@ -20,10 +20,24 @@ class PixelHSVStatic872(unittest.TestCase):
 
  def test_noncanonical_checked_with_dynamic_curve_is_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
-   params='<param name="PaintOpAction">1</param><param name="Pressures">no</param><param name="sUseCurve">true</param>'
+   params='<param name="PaintOpAction">1</param><param name="Pressures">no</param><param name="sUseCurve">true</param><param name="sSensor">&lt;params id="speed"/&gt;</param>'
    p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
    catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
    self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
+
+ def test_noncanonical_checked_with_pressure_curve(self):
+  for flag in ('yes','no'):
+   for option,target in (('h','hue'),('s','saturation'),('v','value')):
+    with self.subTest(flag=flag,option=option),tempfile.TemporaryDirectory() as tmp:
+     params=(f'<param name="PaintOpAction">1</param><param name="Pressure{option}">{flag}</param>'
+             f'<param name="{option}UseCurve">true</param><param name="{option}Value">.5</param>'
+             f'<param name="{option}Sensor">&lt;params id="pressure"/&gt;</param>')
+     p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
+     catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+     self.assertEqual(catalog.skipped,[])
+     response=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]
+     self.assertEqual(response['control'],'pressure')
+     self.assertNotEqual(response['curve']['samples'][0],response['curve']['samples'][-1])
 
  def test_qbytearray_static_controls_and_value(self):
   def item(key,value):
