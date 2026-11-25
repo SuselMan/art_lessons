@@ -111,3 +111,11 @@ it('admits ordinary Clone axes and rejects projection or reset authorities',()=>
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
  d.version=54;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.clone.resetSourcePoint=true;expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('keeps Clone projection, healing and reset authorities with explicit tilt names',()=>{
+ for(const version of [149,152,213]){
+  const l=library(),d=l.brushes[0].descriptor as any;d.version=version;d.behavior.rendering={mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'};delete d.behavior.modulations.opacity;d.behavior.modulations.size=[{control:'kritaTiltX',minimum:0,jitter:0}]
+  d.clone=version===149?{version:1,moveSourcePoint:true,source:'projectionCanvas',sourcePolicy:'canonical-begin-v1'}:version===152?{version:1,moveSourcePoint:true,sourcePolicy:'canonical-begin-v1',healing:'lab-ratio-v1'}:{version:1,moveSourcePoint:true,resetSourcePoint:true}
+  expect(isBrushLibrary(l),String(version)).toBe(true);d.behavior.modulations.size[0].control='tiltX';expect(isBrushLibrary(l),String(version)).toBe(true)
+ }
+})

@@ -127,5 +127,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if d['version']==54 and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):result['compatibility'].append(compatibility('cloneTilt215','Krita tilt normalization is retained for Size, Opacity and Rotation in ordinary Clone; native input and source sampling require comparison.'))
+    elif d['version'] in (149,152,200,213) and not TIMING195.get():
+        from krita_tilt215 import upgrade_clone_versioned
+        if upgrade_clone_versioned(d):result['compatibility'].append(compatibility('cloneTiltVersioned','Krita tilt normalization is retained with the existing Clone source/repair capability; native input and source sampling require comparison.'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
     return result

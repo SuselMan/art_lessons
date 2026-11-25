@@ -7,6 +7,15 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_versioned_clone_tilt_kpp(self):
+  from krita_tilt215 import clone_versioned_scope,validate_tilt215
+  axis='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
+  for setting,version in (('Duplicateop/CloneFromProjection',149),('Duplicateop/Healing',152),('Duplicateop/ResetSourcePoint',213)):
+   options=axis+'<param name="'+setting+'">true</param>'
+   with self.subTest(setting=setting),tempfile.TemporaryDirectory() as tmp:
+    d=preset(kpp(engine='duplicate',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+    self.assertEqual(d['version'],version);self.assertTrue(clone_versioned_scope(d));validate_tilt215(d,0)
+    self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'kritaTiltX')
  def test_ordinary_clone_tilt_kpp(self):
   options='<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="xtilt"/>]]></param>'
   with tempfile.TemporaryDirectory() as tmp:

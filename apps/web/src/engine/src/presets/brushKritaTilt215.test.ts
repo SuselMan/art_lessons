@@ -209,3 +209,12 @@ it('retains ordinary captured Clone source and axis-sensitive stamp size on repl
  const inputs=[0,30].map((tiltX,i)=>({...dab,x:i*10,tiltX})),run=(list:typeof inputs)=>list.map(p=>behaviorStampsForDab(brush,p,beginBrushBehavior(p,execution),[1,0,0])[0])
  const direct=run(inputs);expect(direct[1].size).toBeCloseTo(direct[0].size/2);expect(run(unpackDabs(packDabs(inputs)) as typeof inputs)).toEqual(direct)
 })
+
+it('keeps Clone projection source requirements with new axis sensor names',async()=>{
+ const {spray133}=await import('../../../../../../packages/shared/src/sprayWash133.testFixture')
+ const {assertBrushExecutionContext,brushExecutionContext}=await import('./brushExecutionContext')
+ const brush=spray133();delete brush.spray;brush.version=149;brush.clone={version:1,moveSourcePoint:true,source:'projectionCanvas',sourcePolicy:'canonical-begin-v1'};brush.behavior!.rendering!.accumulation='directOver';brush.behavior!.modulations={size:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ const clone={x:3,y:4,offsetX:-2,offsetY:1}
+ expect(()=>assertBrushExecutionContext(brush,brushExecutionContext(undefined,{version:1,clone}))).toThrow('projection')
+ expect(()=>assertBrushExecutionContext(brush,brushExecutionContext(undefined,{version:1,clone,projection:[]}))).not.toThrow()
+})

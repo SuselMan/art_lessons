@@ -48,6 +48,15 @@ export function hasFilterTilt192Scope(d:unknown):boolean {
  if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
  return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
 }
+/** Clone source/repair revisions retain their renderer and source authority. */
+export function hasCloneTiltScope(d:unknown):boolean {
+ if(!obj(d)||![149,152,200,213].includes(Number(d.version))||!obj(d.clone)||!isCloneDescriptor(d)||!obj(d.behavior))return false
+ const b=d.behavior,found=controls(d,names),allowed:Record<string,unknown>[]=[]
+ const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
+ for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
+ if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
