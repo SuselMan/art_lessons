@@ -75,9 +75,14 @@ class TangentWash136(unittest.TestCase):
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
  def test_native_outside_closed_branch_has_no_published_outputs(self):
-  for extra in[{'Tangent/directionType':'2'},{'PaintOpSettings/isAirbrushing':'true'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
+  for extra in[{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with tempfile.TemporaryDirectory()as tmp:
     file=Path(tmp)/'Own.kpp';file.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(file,c);self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
+
+ def test_stationary_host_timer_uses_expanded195_scope(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c,_=self.native(tmp,extra={'PaintOpSettings/isAirbrushing':'true'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['behavior']['timing'],{'version':2,'rate':20,'hostRate':20,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
+   file=Path(tmp)/'stationary.json';file.write_text(json.dumps({'library':c.write(),'assets':{}}));out=Catalog(Path(tmp)/'portable');portable_bundle(file,out);self.assertEqual(out.brushes,c.brushes)
 
 class TangentRotationWash217(unittest.TestCase):
  def test_native_wash_roundtrip(self):
