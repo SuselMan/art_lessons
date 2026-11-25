@@ -568,7 +568,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
                 else 'Without a perspective assistant, native Krita supplies a constant 1; the authored response curve remains active.'if name=='perspective'
                 else 'Distance follows canonical centreline length in world pixels; native input-curve subdivision may differ.'if name=='distance'else 'Sensor '+name+' uses recorded Grafetto input; curve interpolation requires vendor calibration.'))
     if compound and controls:
-        constant=numeric(params.get(option+'Value',params.get('Scattering/Amount')if option=='Scatter'and allow_scatter_policy else None),1)
+        constant=numeric(params.get(option+'Value',params.get('Scattering/Amount')if option=='Scatter'and allow_scatter_policy else None),5 if option=='Scatter'and allow_scatter_policy else 1)
         if not 0<=constant<=(5 if option=='Scatter'and allow_scatter_policy else 1):
             notes.append(compatibility(option+'SensorCombination','Nonunit option strength with a combined response requires constant-before-clamp execution; not approximated.','unsupported'))
             return []
@@ -1625,7 +1625,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if controls:behavior['mirror']['dynamics']=controls
             notes.append(compatibility('mirror','One size-like response controls enabled horizontal/vertical mask flips at threshold0.5, before texture. Original mask/material channels retained; subpixel hot-spot rounding can differ.'))
     if enabled(params.get('PressureScatter')):
-        amount=clamp(numeric(params.get('ScatterValue',params.get('Scattering/Amount')),1),0,5)
+        amount=clamp(numeric(params.get('ScatterValue',params.get('Scattering/Amount')),5),0,5)
         x=enabled(params.get('Scattering/AxisX','true'));y=enabled(params.get('Scattering/AxisY','true'))
         if x or y:
             d['scatter']={'count':1,'radius':amount,'scale':1,'sizeJitter':0,'angleJitter':0,'flowJitter':0}

@@ -51,3 +51,18 @@ class Scatter148Tests(unittest.TestCase):
   params='<param name="PressureScatter">true</param><param name="ScatterValue">4</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
   with TemporaryDirectory()as folder:r=preset(kpp(resources=params),'private.kpp',Catalog(Path(folder)),{},_allow_texture_material=False)
   self.assertNotEqual(r['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in r['compatibility']))
+ def test_missing_scatter_strength_uses_krita_maximum(self):
+  from pathlib import Path
+  from tempfile import TemporaryDirectory
+  from test_krita import kpp
+  from brush_contract import Catalog
+  from krita_import import preset
+  base='<param name="PressureScatter">true</param>'
+  sensors='<param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+  with TemporaryDirectory() as folder:
+   for extra in ('',sensors):
+    d=preset(kpp(resources=base+extra),'default.kpp',Catalog(Path(folder)),{})['descriptor']
+    self.assertEqual(d['scatter']['radius'],5)
+    if extra:self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+   d=preset(kpp(resources=base+sensors+'<param name="Scattering/Amount">2</param>'),'alias.kpp',Catalog(Path(folder)),{})['descriptor']
+   self.assertEqual(d['scatter']['radius'],2);self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],2)
