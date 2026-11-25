@@ -12,6 +12,18 @@ import convert
 def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra=''):
     return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode)
 class Smudge193Tests(unittest.TestCase):
+    def test_eraser_mode_overrides_composite_with_qt_encodings(self):
+        for composite,kind,text in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
+            with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
+                flag=f'<param name="EraserMode" type="{kind}">{text}</param>'
+                actual=preset(native193(mode=composite,extra=flag),'actual.kpp',Catalog(Path(tmp)/'a'),{})
+                expected=preset(native193(mode='erase'),'expected.kpp',Catalog(Path(tmp)/'b'),{})
+                a=actual['descriptor'].copy();b=expected['descriptor'].copy();a.pop('id');b.pop('id');self.assertEqual(a,b)
+                self.assertEqual(a['mixer']['colorRateComposite'],'erase');self.assertTrue(a['behavior']['erase'])
+    def test_eraser_mode_rejects_unhandled_boolean_and_timer(self):
+        for extra in ('<param name="EraserMode">yes</param>','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>','<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>'):
+            with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError):preset(native193(mode='normal',extra=extra),'bad.kpp',Catalog(Path(tmp)),{})
     def test_embedded_pattern_bytearray_survives_native_bridge(self):
         pattern=io.BytesIO();Image.new('L',(4,4),128).save(pattern,format='PNG')
         encoded=base64.b64encode(base64.b64encode(pattern.getvalue())).decode()

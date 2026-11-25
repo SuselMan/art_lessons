@@ -17,8 +17,11 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','MaskingBrush/Enabled')):raise ValueError('Smudge193 excludes new timer families and non-native dual')
     if numeric(params.get('SmudgeRateMode'),0)not in(0,1):raise ValueError('Unknown native Color Smudge strategy')
     raw_mode=params.get('CompositeOp','normal');composite=NATIVE_MODES.get(raw_mode)
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):raise ValueError('Unsupported Color Smudge EraserMode encoding')
+    if enabled(erase_text)or enabled(params.get('Krita/erase')):composite='erase'
     if composite is None:raise ValueError('Unknown native Color Smudge composite: '+raw_mode)
-    if enabled(params.get('EraserMode'))or enabled(params.get('Krita/erase')):composite='erase'
     # Only the private bridge substitutes foreground composite with normal. It
     # is restored as FOREGROUND ONLY after the existing native strategy parser.
     values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','FlowValue':'1','PressureFlow':'false','PressureSoftness':'false','PressureSharpness':'false','SoftnessValue':'1'}
@@ -34,6 +37,7 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     for key,value in values.items():
         original=next((p for p in root.findall('param') if p.get('name')==key),None)
         attributes=dict(original.attrib) if original is not None else {'name':key}
+        if key in ('CompositeOp','EraserMode','Krita/erase'):attributes.pop('type',None)
         if key=='SizeUseCurve' and size_curve is not None and size_curve.lower() in ('yes','no'):
             attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value

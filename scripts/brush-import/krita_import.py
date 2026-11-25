@@ -2591,13 +2591,15 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         return _preset_without_smudge193(data,name,catalog,external,depth,**options)
     keys={'PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','CompositeOp','SmudgeRateMode','SmudgeRadiusValue','SmudgeRadiusVersion'}
     params={n.get('name'):n.text or''for n in node.findall('param') if n.get('name') in keys}
+    erase_node=next((n for n in node.findall('param') if n.get('name')=='EraserMode'),None)
+    erase_flag=enabled(_qt_guard_text(erase_node))
     del image,node
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))and(options.get('_allow_texture_material',True)is False or options.get('_default_input_policy')!=DEFAULT_NATIVE_INPUT_POLICY):
         # Explicit private/direct legacy callers keep their old timer-disable
         # contract; this is not public admission to a new193 timer family.
         return _preset_without_smudge193(data,name,catalog,external,depth,**options)
     from color_smudge193 import NATIVE_MODES
-    if params.get('CompositeOp','normal')not in NATIVE_MODES:raise ValueError('Unknown native Color Smudge composite')
+    if not erase_flag and params.get('CompositeOp','normal')not in NATIVE_MODES:raise ValueError('Unknown native Color Smudge composite')
     try:strategy=float(params.get('SmudgeRateMode','0'))
     except(ValueError,TypeError):raise ValueError('Unknown native Color Smudge strategy')from None
     if strategy not in(0,1):raise ValueError('Unknown native Color Smudge strategy')
@@ -2606,6 +2608,7 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         except(ValueError,TypeError):raise ValueError('Invalid raw native Color Smudge radius')from None
         if radius_version not in(1,2)or not math.isfinite(radius)or not 0<=radius<=(300 if radius_version==1 else 3):raise ValueError('Raw native Color Smudge radius outside bounded native range')
     def legacy():
+        if erase_flag:raise ValueError('Whole native Color Smudge193 required for EraserMode')
         result=_preset_without_smudge193(data,name,catalog,external,depth,**options);d=result['descriptor'];m=d.get('mixer',{})
         tip=d.get('tip',{})
         # Future static imports need original dimensions even when the old
@@ -2888,6 +2891,16 @@ def preset(data,name,catalog,external,depth=0,**options):
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
     engine=root.get('paintopid') or ''
+    if engine=='colorsmudge':
+        nodes={p.get('name'):p for p in root.findall('param')}
+        erase_text=_qt_guard_text(nodes.get('EraserMode'))
+        if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+            raise ValueError('Unsupported Color Smudge EraserMode encoding')
+        if enabled(erase_text):
+            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                value=_qt_guard_text(nodes.get(flag))
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
     if engine=='paintbrush':
         erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
         erase_text=_qt_guard_text(erase_node)
