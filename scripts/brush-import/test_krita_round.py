@@ -106,6 +106,24 @@ class RoundMarkerTests(unittest.TestCase):
                 path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['mode'],'kritaAuto' if expected else 'diameter')
 
+    def test_size_checked_and_curve_flags_use_qt_boolean(self):
+        for checked in ('yes','no'):
+            for curve in ('yes','no'):
+                with self.subTest(checked=checked,curve=curve):
+                    d=self.read({'PressureSize':checked,'SizeUseCurve':curve,'SizeUseSameCurve':'no','SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})['descriptor']
+                    self.assertLess(d['sizeByPressure']['samples'][0],d['sizeByPressure']['samples'][-1])
+        for key in ('PressureSpacing','PressureOpacity','PressureFlow'):
+            with self.subTest(key=key):self.assertIn(key,self.read({key:'no'},fail=True))
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Image.open(io.BytesIO(authored({'SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})))
+            root=ET.fromstring(source.info['preset'])
+            for node in root.findall('param'):
+                if node.get('name') in ('PressureSize','SizeUseCurve','SizeUseSameCurve'):
+                    node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+            path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+            self.assertEqual(catalog.skipped,[]);curve=catalog.brushes[0]['descriptor']['sizeByPressure']['samples'];self.assertLess(curve[0],curve[-1])
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true'},'PressureSpacing'),
                            ({'PressureOpacity':'true'},'PressureOpacity'),({'PressureFlow':'true'},'PressureFlow'),

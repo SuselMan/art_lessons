@@ -28,9 +28,14 @@ def roundmarker_preset(data, root, params, name):
     if unknown:
         raise ValueError('Unsupported round-marker parameters: ' + ', '.join(unknown))
     is_enabled = lambda value: str(value).lower() in ('true', '1')
+    # Native Size is checkable and its flags are QVariant booleans. Work on a
+    # local decoded copy; the original KPP bytes still determine identity.
+    params=dict(params)
+    for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve'):
+        if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key, value in params.items() if key.startswith('Pressure') and is_enabled(value) and key!='PressureSize' and not(TIMING195.get()and key=='PressureRate'))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key!='PressureSize' and not(TIMING195.get()and key=='PressureRate'))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
