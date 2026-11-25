@@ -56,3 +56,8 @@ it('requires explicit 215 authority for native tilt elevation',()=>{
  const l=library(),d=l.brushes[0].descriptor as any;d.behavior.modulations.opacity[0].control='kritaTiltElevation';expect(isBrushLibrary(l)).toBe(true)
  d.version=27;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior.modulations.opacity.push({control:'tiltElevation',minimum:0,jitter:0});expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits the native axis sensor with existing Gaussian and rectangular mask profiles',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.tip.profile={kind:'gaussian',fade:.5,antialias:false};expect(isBrushLibrary(l)).toBe(true)
+ d.tip.kind='procedural';d.tip.profile={kind:'gaussian2D',shape:'rectangle',horizontalFade:.5,verticalFade:.5,antialias:false};expect(isBrushLibrary(l)).toBe(true)
+})
