@@ -19,8 +19,9 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     # DuplicateOp::paintAt constructs and applies Size, Opacity and Rotation;
     # copied Pixel Flow settings are never consumed by the native paintop.
-    from native_ignored_options import strip_unused_native_flow
+    from native_ignored_options import strip_unused_native_flow,strip_unused_native_scatter
     ignored_flow=strip_unused_native_flow(transformed)
+    ignored_scatter=strip_unused_native_scatter(transformed)
     for node in list(transformed):
         if node.get('name')in('CompositeOp','PaintOpAction','paintop'):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
@@ -56,6 +57,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.')
     ignored=[]
+    if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))
+    if enabled(params.get('Texture/Pattern/Enabled')):ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))
     if ignored_flow:ignored.append(compatibility('nativeIgnored.cloneFlow','Native DuplicateOp does not construct or apply a Flow option; original setting remains in source identity.','supported'))
     if ignored_perspective:ignored.append(compatibility('nativeIgnored.cloneCorrectPerspective','KDE/krita 41bef33e41ebf15d394096d275c49c7c52b25f9a kis_duplicateop.cpp144-179 comments out perspective correction; active180-188 always copies OLD source. Checked setting retained in original source identity; no homography or canvas perspective-grid support is claimed.','supported'))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]+ignored;result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)

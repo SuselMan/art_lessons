@@ -32,3 +32,11 @@ class CloneTests(unittest.TestCase):
                 self.assertNotEqual(a['id'],b['id']);self.assertEqual({k:v for k,v in a.items() if k!='id'},{k:v for k,v in b.items() if k!='id'})
                 self.assertEqual(b['flow'],1);self.assertEqual(b['flowByPressure'],[[0,1],[1,1]])
                 self.assertTrue(any(n['feature']=='nativeIgnored.cloneFlow' and n['status']=='supported' for n in changed['compatibility']))
+
+    def test_native_clone_ignores_scatter_for_healing_and_plain(self):
+        scatter='<param name="PressureScatter">true</param><param name="ScatterValue">4</param><param name="ScatterSensor">not xml</param>'
+        for extra in ('','<param name="Duplicateop/Healing">true</param>'):
+            with self.subTest(extra=extra):
+                a,b=self.convert(extra),self.convert(extra+scatter)
+                self.assertEqual({k:v for k,v in a['descriptor'].items() if k!='id'},{k:v for k,v in b['descriptor'].items() if k!='id'})
+                self.assertTrue(any(n['feature']=='nativeIgnored.cloneScatter' and n['status']=='supported' for n in b['compatibility']))
