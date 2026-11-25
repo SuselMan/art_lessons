@@ -91,6 +91,14 @@ class BristleTests(unittest.TestCase):
 
     def test_density_is_checked(self):
         with self.assertRaisesRegex(ValueError,'density'):self.convert('<param name="HairyBristle/density">101</param>')
+    def test_zero_density_is_an_empty_fixed_population(self):
+        d=self.convert('<param name="HairyBristle/density">0</param>')['descriptor']
+        self.assertEqual(d['bristle']['hairs'],[])
+        self.assertNotIn('initialization',d['bristle'])
+        from convert import validate_portable_profile
+        validate_portable_profile(d)
+        with self.assertRaisesRegex(ValueError,'Zero-density'):
+            self.convert('<param name="HairyBristle/density">0</param><param name="HairyInk/enabled">true</param>')
 
     def test_signed_bristle_random_is_preserved_in_ink_and_noink(self):
         for ink in (False,True):

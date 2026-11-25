@@ -52,6 +52,9 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         result['compatibility'].append(compatibility('bristleProceduralSource','Standard circular or rectangular procedural source rasterized at authored size and angle with deterministic per-pixel density and attenuation; Krita random sequence and raster rounding may differ.'))
     density=numeric(params.get('HairyBristle/density'),100)/100
     if not math.isfinite(density) or not 0<=density<=1:raise ValueError('Bristle density outside0..100')
+    zero_density=density==0
+    if zero_density and (ink_enabled or params.get('PaintOpAction','1')!='1' or erase or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+        raise ValueError('Zero-density Bristle requires ordinary unmasked Build-up without ink or erase')
     mask_side=mask.width
     expansion=mask_side/side
     if expansion!=1 and ink_enabled and mask_side>256:raise ValueError('Expanded rotated Bristle ink initialization exceeds256px')
@@ -60,9 +63,10 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         for xx in range(mask_side):
             alpha=mask.getpixel((xx,yy))/255
             random=int.from_bytes(hashlib.sha256(f'{xx},{yy}'.encode()).digest()[:4],'big')/2**32
-            if alpha>0 and random<=density:hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
+            if not zero_density and alpha>0 and random<=density:hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
     population_limit=4096 if ink_enabled else 8192
-    if not 0<len(hairs)<=population_limit:raise ValueError(f'Bristle population outside1..{population_limit}; reduce source mask/density')
+    if len(hairs)>population_limit or not hairs and not zero_density:raise ValueError(f'Bristle population outside1..{population_limit}; reduce source mask/density')
+    if zero_density:result['compatibility'].append(compatibility('bristleZeroDensity','Zero density is represented as no hairs; Krita uses a seeded random comparison including its zero endpoint, so exact random-sequence parity is not claimed.'))
     def number(key,default,lo,hi):
         v=numeric(params.get('HairyBristle/'+key),default)
         if not math.isfinite(v) or not lo<=v<=hi:raise ValueError('Bristle setting outside bounded range: '+key)
