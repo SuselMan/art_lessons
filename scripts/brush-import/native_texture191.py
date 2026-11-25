@@ -9,12 +9,18 @@ from texture_combinations191 import COMPONENT191,texture191_scope
 from native_mask190 import lower_pair,png_preset,text_resource
 
 def lower_texture191(data,name,catalog,external,impl,options):
- from krita_import import xml,enabled,compatibility
+ from krita_import import xml,enabled,compatibility,_qt_guard_text
  from brush_contract import finalize_identity
  image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
  if root.get('paintopid')not in('paintbrush','colorsmudge'):raise ValueError('Texture191 only existing native Pixel/ColorSmudge')
  params={n.get('name'):n.text or''for n in root.findall('param')}
- if not enabled(params.get('Texture/Pattern/Enabled')):raise ValueError('Texture191 needs active native pattern')
+ enabled_node=next((n for n in root.findall('param')if n.get('name')=='Texture/Pattern/Enabled'),None)
+ mask_node=next((n for n in root.findall('param')if n.get('name')=='MaskingBrush/Enabled'),None)
+ value=_qt_guard_text(enabled_node)
+ mask=_qt_guard_text(mask_node)
+ ordinary_pixel=root.get('paintopid')=='paintbrush' and (mask is None or mask.lower() in ('','0','false'))
+ active=(value is not None and value.lower() not in ('','0','false')) if ordinary_pixel else enabled(params.get('Texture/Pattern/Enabled'))
+ if not active:raise ValueError('Texture191 needs active native pattern')
  token=COMPONENT191.set(True)
  try:
   if enabled(params.get('MaskingBrush/Enabled')):

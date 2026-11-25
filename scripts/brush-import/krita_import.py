@@ -658,6 +658,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
+    # Public root Pixel: KisTextureOptionData reads this with getBool(),
+    # whose QVariant string conversion treats e.g. "no" and " false " as
+    # true. Normalize only the working copy; the original KPP remains the
+    # source of descriptor identity.
+    if (engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
+            and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+            and params.get('MaskingBrush/Enabled','false').lower() in ('','0','false')):
+        value=params.get('Texture/Pattern/Enabled')
+        if isinstance(value,str) and value.lower() not in ('','0','false'):
+            params['Texture/Pattern/Enabled']='true'
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.
@@ -2380,7 +2390,15 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
     image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
     keys={'Texture/Pattern/Enabled','Texture/Pattern/TexturingMode'}
     params={n.get('name'):n.text or''for n in node.findall('param') if n.get('name') in keys}
-    candidate=node.get('paintopid')in('paintbrush','colorsmudge')and enabled(params.get('Texture/Pattern/Enabled'))
+    enabled_node=next((n for n in node.findall('param') if n.get('name')=='Texture/Pattern/Enabled'),None)
+    mask_node=next((n for n in node.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
+    try: decoded_enabled=_qt_guard_text(enabled_node)
+    except ValueError: decoded_enabled=None
+    try: decoded_mask=_qt_guard_text(mask_node)
+    except ValueError: decoded_mask='true'
+    ordinary_pixel=node.get('paintopid')=='paintbrush' and (decoded_mask is None or decoded_mask.lower() in ('','0','false'))
+    candidate=(node.get('paintopid')in('paintbrush','colorsmudge') and
+               (isinstance(decoded_enabled,str) and decoded_enabled.lower() not in ('','0','false') if ordinary_pixel else enabled(params.get('Texture/Pattern/Enabled'))))
     height=candidate and numeric(params.get('Texture/Pattern/TexturingMode'),0)in(12,13,14,15)
     del image,node,params
     if not height:
