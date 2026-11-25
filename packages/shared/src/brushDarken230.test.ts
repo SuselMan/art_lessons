@@ -13,3 +13,5 @@ it('accepts bounded alpha bitmap and retained integer sampling, not colour mater
 })
 
 it('admits speed-driven Darken within the closed Pixel230 scope',()=>{const l=make();l.brushes[0].descriptor.behavior!.dynamics!.brightness!.control='speed';expect(isBrushLibrary(l)).toBe(true)})
+
+it('admits distance with its required period',()=>{const l=make(),c=l.brushes[0].descriptor.behavior!.dynamics!.brightness!;c.control='distance';c.period=10;c.periodic=false;expect(isBrushLibrary(l)).toBe(true);delete c.period;expect(isBrushLibrary(l)).toBe(false)})

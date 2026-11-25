@@ -33,3 +33,10 @@ it('applies captured normalized speed to Darken with stable recorded replay',()=
  const run=(speed:number)=>{const p=unpackDabs(packDabs([{...dab,normalizedSpeed:speed}]))[0];return behaviorStampsForDab(b,p,beginBrushBehavior(p),[.8,.4,.2])[0].color}
  expect(run(0)[0]).toBeCloseTo(.8);expect(run(1)[0]).toBeCloseTo(.4)
 })
+
+it('uses world distance for Darken consistently across recorded chunks',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=230;b.behavior={version:2,dynamics:{brightness:{control:'distance',minimum:0,jitter:0,strength:-.5,period:10,periodic:false}}}
+ const points=[dab,{...dab,x:15,t:1},{...dab,x:20,t:2}]
+ const run=(n:number)=>{let state=beginBrushBehavior(dab),colors:number[]=[];for(let i=0;i<points.length;i+=n){state=structuredClone(state);for(const p of unpackDabs(packDabs(points.slice(i,i+n))))colors.push(behaviorStampsForDab(b,p,state,[.8,.4,.2])[0].color[0])}return colors}
+ expect(run(1)).toEqual(run(3));expect(run(3)[0]).toBeCloseTo(.8);expect(run(3)[1]).toBeCloseTo(.6);expect(run(3)[2]).toBeCloseTo(.4)
+})

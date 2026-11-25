@@ -7,5 +7,5 @@ export function hasPixelDarken230Scope(value:unknown):boolean {
  if(['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>value[k]!==undefined))return false
  if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation))||!obj(d)||Object.keys(d).some(k=>k!=='brightness')||!obj(d.brightness))return false
  const c=d.brightness
- return ['pressure','speed','off'].includes(String(c.control))&&typeof c.strength==='number'&&Number.isFinite(c.strength)&&c.strength>=-1&&c.strength<=0&&c.combine===undefined&&c.jitter===0
+ return ['pressure','speed','distance','off'].includes(String(c.control))&&typeof c.strength==='number'&&Number.isFinite(c.strength)&&c.strength>=-1&&c.strength<=0&&c.combine===undefined&&c.jitter===0
 }

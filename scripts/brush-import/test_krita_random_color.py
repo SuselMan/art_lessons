@@ -261,3 +261,10 @@ class PixelDarkenSpeed230Tests(RandomOptionTests):
         d=record['descriptor'];self.assertEqual(d['version'],230)
         c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('speed',-.5))
         self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelDarkenDistance230Tests(RandomOptionTests):
+    def test_public_distance_darken_retains_period(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'true','DarkenSensor':'<params id="distance" length="30" periodic="0"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength'],c['period']),('distance',-.5,30))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
