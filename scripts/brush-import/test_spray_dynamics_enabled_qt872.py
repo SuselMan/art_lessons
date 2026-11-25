@@ -53,7 +53,17 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
       path=Path(tmp)/'x.kpp';path.write_bytes(native194('spraybrush',params=params));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
       if weight=='.25':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics']['radialAngle'],.25)
       else:self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
- def test_new_enabled_scope_rejects_active_other_controls(self):
+ def test_new_enabled_requires_valid_follow_angle_weight(self):
+  for enabled in ('yes','no'):
+   for follow in ('true','yes'):
+    for weight in (None,'bad','.25'):
+     with self.subTest(enabled=enabled,follow=follow,weight=weight),tempfile.TemporaryDirectory() as tmp:
+      params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':enabled,'ShapeDynamics/followDrawingAngle':follow}
+      if weight is not None:params['ShapeDynamics/followDrawingAngleWeigth']=weight
+      path=Path(tmp)/'x.kpp';path.write_bytes(native194('spraybrush',params=params));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+      if weight=='.25':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics']['pathAngle'],.25)
+      else:self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_new_enabled_rejects_follow_angle_without_weight(self):
   for flag in ('followDrawingAngle',):
    with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
     raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'yes','ShapeDynamics/'+flag:'true'})
