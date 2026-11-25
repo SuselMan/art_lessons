@@ -30,10 +30,12 @@ class BristleWash135(unittest.TestCase):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'ink.kpp';path.write_bytes(authored(action,{'HairyInk/enabled':'true','HairyInk/soak':'true'}));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_qbytearray_action_uses_decoded_integer(self):
-  with tempfile.TemporaryDirectory() as tmp:
-   source=Image.open(io.BytesIO(authored('4')));root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='PaintOpAction');node.set('type','bytearray');node.text=base64.b64encode(b'4').decode()
-   info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=info)
-   path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=Catalog(Path(tmp)/'native');convert_krita(path,catalog,{'own.gbr':GBR});self.assertEqual(catalog.skipped,[]);self.assertTrue(bristle_wash135_scope(catalog.brushes[0]['descriptor']))
+  for action in ('1','4'):
+   with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
+    source=Image.open(io.BytesIO(authored(action)));root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='PaintOpAction');node.set('type','bytearray');node.text=base64.b64encode(action.encode()).decode()
+    info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=info)
+    path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=Catalog(Path(tmp)/'native');convert_krita(path,catalog,{'own.gbr':GBR});self.assertEqual(catalog.skipped,[])
+    descriptor=catalog.brushes[0]['descriptor'];self.assertEqual(bristle_wash135_scope(descriptor),action!='1');self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'directOver' if action=='1' else 'alphaDarken')
  def test_absent_mode_and_explicit_buildup_remain_direct(self):
   for action in (None,'1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:

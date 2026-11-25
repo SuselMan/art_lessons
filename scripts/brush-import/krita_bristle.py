@@ -41,7 +41,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_mirror=strip_unused_native_mirror(transformed)
     for node in transformed.findall('param'):
-        if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name')=='PaintOpAction':node.attrib.pop('type',None);node.text='1'
         if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
