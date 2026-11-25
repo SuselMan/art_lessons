@@ -12,9 +12,9 @@ class SprayMissingWeightQt872(unittest.TestCase):
     params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/'+flag:'true'}
     path=Path(tmp)/'x.kpp';path.write_bytes(native194('spraybrush',params=params));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
     self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics'][key],0)
- def test_new_qt_true_still_requires_explicit_weight(self):
+ def test_new_qt_true_missing_weight_is_zero(self):
   for flag in ('randomRotation','followCursor','followDrawingAngle'):
    with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
     params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/'+flag:'yes'}
     path=Path(tmp)/'x.kpp';path.write_bytes(native194('spraybrush',params=params));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
-    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics'][{'randomRotation':'randomAngle','followCursor':'radialAngle','followDrawingAngle':'pathAngle'}[flag]],0)

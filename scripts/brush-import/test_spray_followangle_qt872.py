@@ -22,7 +22,7 @@ class SprayFollowDrawingAngleQt872(unittest.TestCase):
      path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
      self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics']['pathAngle'],expected)
  def test_noncanonical_enabled_requires_explicit_valid_weight(self):
-  for weight in (None,'','bad','nan','1_0','1.1'):
+  for weight in ('','bad','nan','1_0','1.1'):
    with self.subTest(weight=weight),tempfile.TemporaryDirectory() as tmp:
     params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/followDrawingAngle':'yes'}
     if weight is not None:params['ShapeDynamics/followDrawingAngleWeigth']=weight

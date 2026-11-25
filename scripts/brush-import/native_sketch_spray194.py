@@ -128,13 +128,13 @@ def lower194(data,root,params,name,catalog,external,resource):
   if random_rotation_changed:
    values[key]='false' if value.lower() in ('','0','false') else 'true'
    if values[key]=='true':
-    weight=values.get('ShapeDynamics/randomRotationWeight')
+    weight=values.get('ShapeDynamics/randomRotationWeight','0')
     if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray random rotation requires explicit finite weight')
+     raise ValueError('Noncanonical Spray random rotation requires finite weight')
     n=float(weight)
     if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray random rotation weight outside0..1')
     values['ShapeDynamics/randomRotationWeight']=str(n)
- # Krita uses getBool/getDouble for cursor-follow. Require a finite explicit
+ # Krita uses getBool/getDouble for cursor-follow. Require a finite
  # weight for newly admitted spellings: native absent weight is zero whereas
  # the historical adapter's missing-weight default is one.
  follow_cursor_changed=False
@@ -146,14 +146,14 @@ def lower194(data,root,params,name,catalog,external,resource):
   if follow_cursor_changed:
    values[key]='false' if value.lower() in ('','0','false') else 'true'
    if values[key]=='true':
-    weight=values.get('ShapeDynamics/followCursorWeigth')
+    weight=values.get('ShapeDynamics/followCursorWeigth','0')
     if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray follow cursor requires explicit finite weight')
+     raise ValueError('Noncanonical Spray follow cursor requires finite weight')
     n=float(weight)
     if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow cursor weight outside0..1')
     values['ShapeDynamics/followCursorWeigth']=str(n)
  # The native drawing-angle follower is also getBool/getDouble. As with
- # followCursor, require the explicit weight for newly admitted Qt spellings.
+ # followCursor, use native zero for a missing weight in newly admitted Qt spellings.
  follow_angle_changed=False
  if random_size_qt and 'ShapeDynamics/followDrawingAngle' in values:
   key='ShapeDynamics/followDrawingAngle';value=values[key]
@@ -163,9 +163,9 @@ def lower194(data,root,params,name,catalog,external,resource):
   if follow_angle_changed:
    values[key]='false' if value.lower() in ('','0','false') else 'true'
    if values[key]=='true':
-    weight=values.get('ShapeDynamics/followDrawingAngleWeigth')
+    weight=values.get('ShapeDynamics/followDrawingAngleWeigth','0')
     if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray follow drawing angle requires explicit finite weight')
+     raise ValueError('Noncanonical Spray follow drawing angle requires finite weight')
     n=float(weight)
     if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow drawing angle weight outside0..1')
     values['ShapeDynamics/followDrawingAngleWeigth']=str(n)
