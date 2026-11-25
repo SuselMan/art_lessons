@@ -9,6 +9,14 @@ class DeformTimer160Tests(unittest.TestCase):
     def make(self,extra='',timed=False,default=False):
         raw=kpp(engine='deformbrush',mode='copy',resources=extra)
         with tempfile.TemporaryDirectory()as tmp:return preset(raw,'deform.kpp',Catalog(Path(tmp)),{},timed_input=timed,_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY if default else None)
+    def test_legacy_movement_paint_is_host_only_with_explicit_override(self):
+        legacy='<param name="Deform/useMovementPaint">true</param>'
+        d=self.make(legacy,default=True)['descriptor'];self.assertEqual(d['version'],195)
+        self.assertEqual(d['behavior']['timing'],{'version':2,'rate':0,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False,'hostOnly':True})
+        disabled=self.make(legacy+'<param name="PaintOpSettings/isAirbrushing">false</param>',default=True)['descriptor']
+        self.assertNotIn('timing',disabled['behavior'])
+        active=self.make(legacy+'<param name="PaintOpSettings/isAirbrushing">true</param>',default=True)['descriptor']
+        self.assertNotIn('hostOnly',active['behavior']['timing']);self.assertEqual(active['behavior']['timing']['rate'],20)
     def test_native_checked_timer_canonical_old_source_and_default(self):
         p='<param name="Deform/useOldData">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">100.13</param>'
         a=self.make(p,timed=True);d=a['descriptor'];self.assertEqual(d['version'],160);self.assertTrue(deform_timer160_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);self.assertEqual(d['deform']['sourcePolicy'],'canonical-begin-v1')

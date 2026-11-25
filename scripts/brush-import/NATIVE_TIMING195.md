@@ -10,13 +10,19 @@ Explicit `timed_input=False`/`True` retain the historical Python entry policies.
 Previously stored descriptors are not rewritten.
 
 `behavior.timing` is `{version:2, rate, hostRate, ignoreDistanceSpacing,
-updateSpacingBetweenDabs, rateDynamics?}`. Canonical `PaintOpSettings/rate`, when
+updateSpacingBetweenDabs, rateDynamics?, hostOnly?}`. Canonical `PaintOpSettings/rate`, when
 present, sets both rates. When absent, the native settings host resolves1Hz and
 `KisAirbrushOptionData::read` resolves20Hz. `updateSpacingBetweenDabs` defaults to
 false. Rates are finite0..1000; positive `floor(1000/rate)` and
 `floor(500/hostRate)` must fit signed32 milliseconds. Host rate0 represents the
 native LONG_TIME case and schedules no stationary callback. The same bounds and
 strict booleans apply to portable records.
+
+Legacy Deform `useMovementPaint` without an explicit `isAirbrushing` enables
+only the host timer. `hostOnly:true` records that policy with paintop rate0 and
+no Rate dynamics; the refresh-only scheduler avoids inventing stationary paint
+requests. An explicit modern flag takes precedence. Native callback and spacing
+timing remain to be verified.
 
 The callback role derives from the actual family payload, never from a public
 policy selector:

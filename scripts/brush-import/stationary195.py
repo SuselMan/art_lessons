@@ -17,7 +17,8 @@ def obj(value,required,optional=None):
     return True
 
 def validate_timing195(t,dynamics):
-    obj(t,{'version':exact(2),'rate':number(0,1000),'hostRate':number(0,1000),'ignoreDistanceSpacing':boolean,'updateSpacingBetweenDabs':boolean},{'rateDynamics':lambda x:isinstance(x,list)and 1<=len(x)<=4})
+    obj(t,{'version':exact(2),'rate':number(0,1000),'hostRate':number(0,1000),'ignoreDistanceSpacing':boolean,'updateSpacingBetweenDabs':boolean},{'rateDynamics':lambda x:isinstance(x,list)and 1<=len(x)<=4,'hostOnly':exact(True)})
+    if t.get('hostOnly') and (t['rate']!=0 or 'rateDynamics'in t):raise ValueError('Host-only timer cannot schedule paintop requests')
     from native_timing195 import validate_native_intervals
     validate_native_intervals(t)
     if 'rateDynamics'in t:dynamics(t['rateDynamics'])
@@ -28,6 +29,7 @@ def role195(d,parent=None):
     if len(keys)>1 or 'clockRead'in b:raise ValueError('Conflicting native195 consumers')
     family=keys[0]if keys else'smudge'if d.get('model')=='mixer'else'pixel'
     if 'timing'not in b:raise ValueError('Native195 requires canonical host timing')
+    if isinstance(b.get('timing'),dict)and b['timing'].get('hostOnly') is True and family!='deform':raise ValueError('Host-only timer requires Deform')
     if family!='pixel'and 'dual'in b:raise ValueError('Native195 child belongs only to Pixel')
     if family=='pixel'and'dual'in b:
         dual=b['dual'];child=dual.get('brush')if isinstance(dual,dict)else None

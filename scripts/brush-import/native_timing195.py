@@ -92,11 +92,14 @@ def native_timing(params,engine):
     return timing,notes
 
 
-def lower_timing195(data,node,params,name,catalog,external,impl,options):
+def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_only=False):
     from brush_contract import compatibility,finalize_identity
     engine=node.get('paintopid')
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
-    timing,notes=native_timing(params,engine)
+    timing,notes=native_timing({**params,'PressureRate':'false'} if host_only else params,engine)
+    if host_only:
+        if engine!='deform':raise ValueError('Host-only timer requires Deform')
+        timing['rate']=0;timing['hostOnly']=True
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
     finally:TIMING195.reset(token)

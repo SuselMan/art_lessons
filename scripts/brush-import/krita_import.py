@@ -3020,7 +3020,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
     # Wrappers inspect preset metadata before reaching the main decoder.
     PngImagePlugin.MAX_TEXT_CHUNK = MAX_XML
     PngImagePlugin.MAX_TEXT_MEMORY = MAX_XML * 2
-    from native_timing195 import TIMING195,lower_timing195,native_params
+    from native_timing195 import TIMING195,lower_timing195,native_params,_native_bool
     # Inspect the original root before wrappers can reinterpret its engine or
     # short-circuit a checked Rotation with an unrecognised boolean.
     if not depth:
@@ -3078,6 +3078,12 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
     if not depth and not TIMING195.get() and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
         image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
         params=native_params(node)
+        if node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' in params and params['PaintOpSettings/isAirbrushing'].lower() not in ('','0','false','1','true'):
+            raise ValueError('Unsupported Deform isAirbrushing encoding')
+        host_only=(node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' not in params and _native_bool(params,'Deform/useMovementPaint'))
+        if host_only:
+            del image
+            return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
         if enabled(params.get('PaintOpSettings/isAirbrushing')):
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))

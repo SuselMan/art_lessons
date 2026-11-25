@@ -28,6 +28,15 @@ function pixel(): BrushDescriptor {
 const library = (d: BrushDescriptor): BrushLibrary => ({ schemaVersion: 1, assets: [], skipped: [], brushes: [{ name: 'Authored195', source: 'own.kpp', warnings: [], descriptor: d }] })
 
 describe('whole root Stationary195 admission', () => {
+  it('admits Deform host-only refresh and rejects invalid recipients or rates', () => {
+    const l=library160(),d=l.brushes[0].descriptor
+    d.version=195;d.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(d)).toEqual({family:'deform',callback:'refreshOnly'})
+    expect(isBrushLibrary(l)).toBe(true)
+    const p=pixel();p.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(p)).toBeNull()
+    d.behavior!.timing={...timing(),hostOnly:true};expect(isBrushLibrary(l)).toBe(false)
+  })
   it('admits a real full Pixel and preserves its literal identity', () => {
     const d = pixel(), before = JSON.stringify(d)
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'effective' })

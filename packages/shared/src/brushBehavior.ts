@@ -48,6 +48,8 @@ export interface BrushBehavior {
     hostRate: number
     updateSpacingBetweenDabs: boolean
     ignoreDistanceSpacing: boolean
+    /** Legacy Deform host timer refreshes spacing but has no paintop timer. */
+    hostOnly?: true
     rateDynamics?: BrushDynamic[]
   }
   /** View/widget coordinates per millisecond; EMA is Grafetto's approximation
@@ -139,9 +141,10 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false):
   if(timing!==undefined){
     if(!obj(timing)||(timing.version!==1&&timing.version!==2))return false
     const fields=timing.version===2
-      ? ['version','rate','hostRate','updateSpacingBetweenDabs','ignoreDistanceSpacing','rateDynamics']
+      ? ['version','rate','hostRate','updateSpacingBetweenDabs','ignoreDistanceSpacing','rateDynamics','hostOnly']
       : ['version','rate','ignoreDistanceSpacing','rateDynamics']
     if(!keys(timing,fields)||!n(timing.rate,0,1000)||typeof timing.ignoreDistanceSpacing!=='boolean')return false
+    if(timing.hostOnly!==undefined&&(timing.version!==2||timing.hostOnly!==true||timing.rate!==0||timing.rateDynamics!==undefined))return false
     // Native UI caps the positive rate; zero is its disabled/sentinel value.
     // Nonzero QTimer intervals must remain representable by native signed int.
     if(timing.version===2&&(!n(timing.hostRate,0,1000)||typeof timing.updateSpacingBetweenDabs!=='boolean'

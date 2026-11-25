@@ -114,7 +114,8 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
   }
   if (!valid) return null
   if ((family === 'mypaint' || variant === 'roundMarker') && b.timing.rateDynamics !== undefined) return null
-  const callback = variant === 'roundMarker' ? 'refreshOnly' : callbacks[family]
+  if (b.timing.hostOnly === true && family !== 'deform') return null
+  const callback = variant === 'roundMarker' || b.timing.hostOnly === true ? 'refreshOnly' : callbacks[family]
   return { family, callback, ...(variant ? { variant } : {}) }
 }
 
