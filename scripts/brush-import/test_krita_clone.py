@@ -74,3 +74,15 @@ class CloneTests(unittest.TestCase):
             catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=params),'projection.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
             self.assertEqual(d['version'],219);self.assertEqual(d['clone']['source'],'projectionCanvas');self.assertEqual(d['texture']['application']['mode'],'subtract')
             catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)
+
+    def test_native_reset_with_texture(self):
+        import io
+        from PIL import Image
+        from convert import portable_bundle
+        import json,base64
+        image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
+        params='<param name="Duplicateop/ResetSourcePoint">true</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">0</param>'
+        with tempfile.TemporaryDirectory() as folder:
+            catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=params),'reset.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
+            self.assertEqual(d['version'],220);self.assertTrue(d['clone']['resetSourcePoint']);self.assertEqual(d['texture']['application']['mode'],'multiply')
+            catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)

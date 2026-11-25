@@ -32,7 +32,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     finally:CLONE_RADIAL200.reset(token)
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
-    texture_candidate=allow_reset and bool(d.get('texture')) and not healing and not reset
+    texture_candidate=allow_reset and bool(d.get('texture')) and not healing
     if healing and any(k in d for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
@@ -55,14 +55,14 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         d['version']=213;d['clone']['resetSourcePoint']=True
     if texture_candidate:
         from clone_texture218 import clone_texture218_scope
-        d['version']=219 if projection else 218
+        d['version']=220 if reset else 219 if projection else 218
         if not clone_texture218_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Clone Texture218 requires supported scalar alpha texture')
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads frozen pre-stroke layer, NORMAL OVER per dab. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. NORMAL OVER and transparent source semantics unchanged; ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
-    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.')
+    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
     if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))
     if enabled(params.get('Texture/Pattern/Enabled')) and not texture_candidate:ignored.append(compatibility('cloneTexture','Native Clone applies texture in its brush dab cache, but the Clone renderer currently drops it; texture was not reproduced.','unsupported'))

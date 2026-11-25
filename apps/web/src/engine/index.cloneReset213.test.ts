@@ -31,3 +31,13 @@ it('uses the snapped BEGIN and leaves the previous legacy offset intact across b
   engine.setPencil(old);engine['_onStart'](pointerSample(40,13));expect(start.mock.calls[2][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-7})
  }finally{engine.destroy()}
 })
+it('captures a fresh offset on each textured Reset220 gesture',async()=>{
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine);engine.initLayer('ink');engine.setActiveLayer('ink');engine.setTool('digitalBrush')
+  const b=filter147(),id=`asset:${'e'.repeat(64)}` as const;delete b.filter;delete b.mixer;b.id='imported-220220220220220220220220';b.version=220;b.model='stamp';b.clone={version:1,moveSourcePoint:true,resetSourcePoint:true};b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode:'multiply',soft:false}}
+  const library={schemaVersion:1 as const,assets:[{id,size:8,file:`${'e'.repeat(64)}.bin`}],skipped:[],brushes:[{name:'Textured reset',source:'own',warnings:[],descriptor:b}]};expect(isBrushLibrary(library)).toBe(true);installBrushLibrary(library);engine.setPencil(`brush:${b.id}@220`);engine['_cloneSource']={x:3,y:4};engine['_cloneOffset']=undefined
+  const a=engine['_captureAuthorStart'](pointerSample(10,20),0)!.brushSource!,z=engine['_captureAuthorStart'](pointerSample(20,30),1)!.brushSource!
+  expect(a.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16});expect(z.clone).toEqual({x:3,y:4,offsetX:-17,offsetY:-26});expect(hasValidBrushSourceContext({tool:'digitalBrush',strokeId:createBrushSourceNonce('clone_012345',a),brushSource:a})).toBe(true)
+ }finally{engine.destroy()}
+})

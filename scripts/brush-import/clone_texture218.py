@@ -2,11 +2,12 @@
 import math
 
 def clone_texture218_scope(d):
-    if not isinstance(d,dict) or d.get('version') not in (218,219) or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
+    if not isinstance(d,dict) or d.get('version') not in (218,219,220) or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     c=d.get('clone');t=d.get('texture');b=d.get('behavior');tip=d.get('tip')
     if not all(isinstance(v,dict) for v in (c,t,b,tip)):return False
     if c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
     if d['version']==218 and set(c)!={'version','moveSourcePoint'}:return False
+    if d['version']==220 and (set(c)!={'version','moveSourcePoint','resetSourcePoint'} or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True):return False
     if d['version']==219 and (set(c)!={'version','moveSourcePoint','source','sourcePolicy'} or c.get('source')!='projectionCanvas' or c.get('sourcePolicy')!='canonical-begin-v1'):return False
     app=t.get('application');r=b.get('rendering')
     if not isinstance(app,dict) or set(app)!={'mode','soft'} or app.get('mode') not in ('multiply','subtract') or type(app.get('soft')) is not bool:return False

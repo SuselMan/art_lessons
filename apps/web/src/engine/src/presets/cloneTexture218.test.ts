@@ -54,3 +54,9 @@ it('sends textured coverage and frozen source to projection Clone',()=>{
  expect(frozen.assertCurrent).toHaveBeenCalled();expect(uniform.mock.calls.some(([location,code])=>location.name==='u_textureApplication'&&code===2)).toBe(true);expect(clone).toHaveBeenCalledTimes(1);expect(clone.mock.calls[0][2]).toBe(coverage);expect(clone.mock.calls[0][9]).toBe(frozen);expect(draw.mock.invocationCallOrder[0]).toBeLessThan(clone.mock.invocationCallOrder[0])
  }finally{clone.mockRestore();uniform.mockRestore();draw.mockRestore();painter.destroy()}
 })
+it('admits textured Reset220 with its exact reset contract',()=>{
+ const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'e'.repeat(64)}` as const;b.version=220;b.clone={version:1,moveSourcePoint:true,resetSourcePoint:true};delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode:'multiply',soft:false}};l.assets=[{id,size:8,file:`${'e'.repeat(64)}.bin`}]
+ expect(isBrushLibrary(l)).toBe(true);expect(brushPreparationResources(b)).toEqual(expect.arrayContaining([expect.objectContaining({id,grain:true})]))
+ b.version=213;expect(isBrushLibrary(l)).toBe(false);b.version=218;expect(isBrushLibrary(l)).toBe(false);b.version=220;b.clone.moveSourcePoint=false;expect(isBrushLibrary(l)).toBe(false)
+})
