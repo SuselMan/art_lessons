@@ -36,7 +36,7 @@ def _legacy_filter_preset(data,root,params,name,catalog,external):
     # Krita reconstructs these registered filter configurations from the root
     # filterconfig on KPP load, replacing copied Filter/configuration. An
     # absent root is an empty factory config; each filter reads its defaults.
-    cfg=authored_configs[0] if authored_configs else None if kind in ('gaussian','unsharp','desaturate','posterize') else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
+    cfg=authored_configs[0] if authored_configs else None if kind in ('gaussian','unsharp','desaturate','posterize','invert') else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
     if cfg is not None:
         config={p.get('name'):p.text or ''for p in cfg.iter('param')}
         if len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
