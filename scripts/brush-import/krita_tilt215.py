@@ -194,7 +194,36 @@ def upgrade_clone_versioned(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def tangent_versioned_scope(d):
+    if not isinstance(d,dict) or d.get('version') not in (56,136,206,207,209) or d.get('model')!='stamp' or d.get('paperInteraction')!=0 or not isinstance(d.get('tangentNormal'),dict) or not isinstance(d.get('behavior'),dict) or not isinstance(d.get('tip'),dict):return False
+    b=d['behavior'];t=d['tip'];normal=d['tangentNormal'];render=b.get('rendering')
+    if any(k in d for k in FORBIDDEN if k not in ('tangentNormal','texture')) or any(k in t for k in ('color','material')) or any(k in b for k in ('dual','wetMix','colorAdjustment')) or not isinstance(render,dict):return False
+    if d['version']!=56:
+        from tangent_wash136 import tangent_wash136_scope
+        if not tangent_wash136_scope(d):return False
+    elif render.get('accumulation')!='directOver':return False
+    if normal.get('version')!=1 or normal.get('direction') not in ('tilt','direction','mix'):return False
+    allowed=[]
+    def add(v):
+        values=v if isinstance(v,list) else [v]
+        allowed.extend(x for x in values if isinstance(x,dict) and x.get('control') in NEW)
+    for table in (b.get('dynamics'),b.get('modulations')):
+        if isinstance(table,dict):
+            for key in ('size','opacity'):add(table.get(key))
+    rotation=b.get('rotation');composition=rotation.get('composition') if isinstance(rotation,dict) else None
+    if isinstance(composition,dict):add(composition.get('scaling'))
+    found=controls(d,NEW)
+    return bool(found) and len(found)==len(allowed) and not controls(d,OLD)
+
+def upgrade_tangent_versioned(d):
+    old=controls(d,OLD)
+    if not old:return False
+    for c in old:c['control']={'tiltX':'kritaTiltX','tiltY':'kritaTiltY','tiltElevation':'kritaTiltElevation'}[c['control']]
+    if tangent_versioned_scope(d):return True
+    for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
+    return False
+
 def validate_tilt215(d,depth):
     found=controls(d,NEW)
-    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d))):
+    if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d) or tangent_versioned_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

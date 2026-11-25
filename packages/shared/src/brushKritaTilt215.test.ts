@@ -119,3 +119,10 @@ it('keeps Clone projection, healing and reset authorities with explicit tilt nam
   expect(isBrushLibrary(l),String(version)).toBe(true);d.behavior.modulations.size[0].control='tiltX';expect(isBrushLibrary(l),String(version)).toBe(true)
  }
 })
+it('keeps Tangent Normal revision and confines new tilt sensors to supported dynamics',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any;d.version=56;d.tangentNormal={version:1,direction:'tilt',channels:[0,2,4],elevationSensitivity:1,mix:.5};d.behavior.rendering={mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
+ expect(isBrushLibrary(l)).toBe(true)
+ d.behavior.modulations.opacity[0].control='tiltX';expect(isBrushLibrary(l)).toBe(true)
+ d.behavior.modulations.size=[{control:'kritaTiltY',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(false)
+ delete d.behavior.modulations.size;d.behavior.modulations.opacity[0].control='kritaTiltX';d.behavior.modulations.flow=[{control:'kritaTiltY',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(false)
+})

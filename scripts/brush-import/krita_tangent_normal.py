@@ -1,5 +1,5 @@
 """Tangent Normal uses the ordinary mask/sensors with RGB vector encoding."""
-from native_timing195 import clock_enabled
+from native_timing195 import clock_enabled, TIMING195
 import io,math
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
@@ -49,6 +49,8 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         if enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or not tangent_wash136_scope(d):raise ValueError('Tangent Wash136 requires root static standard alpha generator')
         if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','Native Tangent Normal applies Opacity, not Flow; unused captured Flow settings do not alter the new Wash output.','supported'))
         result['compatibility'].append(compatibility('tangentNormalWash','Existing ordinary alpha-darken uses previous-pixel RGB feedback for each changing normal, pressure opacity per placed dab and captured global opacity once. No native ICC/U8/filter identity or composited-vector renormalization is claimed.'))
+    from krita_tilt215 import upgrade_tangent_versioned
+    if not TIMING195.get():upgrade_tangent_versioned(d)
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)
     return result

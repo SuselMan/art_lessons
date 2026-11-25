@@ -6,6 +6,7 @@ import {hasSketchSpray194Scope} from './brushSketchSpray194.js'
 import {hasColorSmudge193Scope} from './brushColorSmudge193.js'
 import {hasFilterMask192Scope} from './brushFilterMask192.js'
 import {isCloneDescriptor} from './brushClone.js'
+import {isTangentNormalDescriptor} from './brushTangentNormal.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
@@ -51,6 +52,15 @@ export function hasFilterTilt192Scope(d:unknown):boolean {
 /** Clone source/repair revisions retain their renderer and source authority. */
 export function hasCloneTiltScope(d:unknown):boolean {
  if(!obj(d)||![149,152,200,213].includes(Number(d.version))||!obj(d.clone)||!isCloneDescriptor(d)||!obj(d.behavior))return false
+ const b=d.behavior,found=controls(d,names),allowed:Record<string,unknown>[]=[]
+ const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
+ for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
+ if(obj(b.rotation)&&obj(b.rotation.composition))add(b.rotation.composition.scaling)
+ return found.length>0&&found.length===allowed.length&&controls(d,['tiltX','tiltY','tiltElevation']).length===0
+}
+/** Preserve the established Tangent Normal rendering revision and RGB calculation. */
+export function hasTangentTiltScope(d:unknown):boolean {
+ if(!obj(d)||![56,136,206,207,209].includes(Number(d.version))||!obj(d.tangentNormal)||!obj(d.behavior)||!isTangentNormalDescriptor(d))return false
  const b=d.behavior,found=controls(d,names),allowed:Record<string,unknown>[]=[]
  const add=(v:unknown)=>{const list=Array.isArray(v)?v:[v];allowed.push(...list.filter((c):c is Record<string,unknown>=>obj(c)&&names.includes(String(c.control))))}
  for(const table of [b.dynamics,b.modulations])if(obj(table))for(const k of ['size','opacity'])add(table[k])
