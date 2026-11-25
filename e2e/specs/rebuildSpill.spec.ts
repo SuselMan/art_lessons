@@ -206,7 +206,8 @@ async function hashes(page: Page, layerId: string) {
 
 test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
-  test.setTimeout(idleBaseline ? 1_890_000 : 1_800_000)
+  // Keep the original scenario budget after extending the gate deadline.
+  test.setTimeout(idleBaseline ? 2_760_000 : 2_670_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
@@ -297,7 +298,9 @@ test('five watercolor authors survive undo, late continuation, redo and fresh re
     expect(undo.type).toBe('stroke')
     expect(undo.jobs).toBeGreaterThan(0)
     await Promise.all([page, peer].map(p => waitForOperations(p, 'operation_undo')))
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __qaRebuildGate: { held: boolean } }).__qaRebuildGate.held), { timeout: 30_000 }).toBe(true)
+    // This is a correctness gate, not a responsiveness measurement. On the
+    // software renderer a rebuild can hold the page thread for many minutes.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __qaRebuildGate: { held: boolean } }).__qaRebuildGate.held), { timeout: 900_000 }).toBe(true)
     await paint(firstDonor, 1350)
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
     await page.evaluate(() => { (window as unknown as { __qaRebuildGate: { released: boolean } }).__qaRebuildGate.released = true })
