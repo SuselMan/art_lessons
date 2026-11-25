@@ -1,3 +1,4 @@
+import{hasCurveWash227Scope}from'@grafetto/shared'
 import{hasHatchingTexture222Scope,hasCloneTexture218Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSprayWash133Scope}from'../presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
@@ -149,7 +150,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'))capabilities.add('compositeEffects')
   if(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')capabilities.add('greater198')
   if(brush.experiment||brush.dyna){capabilities.add('polygonFill');capabilities.add('sketchLines')}
-  if(bristleWash||usesNativeSketchSpray(brush)&&brush.sketch&&brush.behavior?.rendering?.accumulation==='alphaDarken')capabilities.add('bristleWash')
+  if(bristleWash||hasCurveWash227Scope(brush)||usesNativeSketchSpray(brush)&&brush.sketch&&brush.behavior?.rendering?.accumulation==='alphaDarken')capabilities.add('bristleWash')
   if(particleWash)capabilities.add('requestWash')
   else if(brush.particle){capabilities.add('sketchLines');capabilities.add('sprayShapes')}
   if(brush.clone)capabilities.add('cloneBrush')

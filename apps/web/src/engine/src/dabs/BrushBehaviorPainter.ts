@@ -1,3 +1,4 @@
+import{hasCurveWash227Scope}from'@grafetto/shared'
 import{hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{alignPixelMask}from'../presets/pixelAlignment'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
@@ -646,11 +647,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       for(const stamp of stamps){const half=(stamp.segmentLength??0)*.5,radius=stamp.size*sizeMultiplier*.5+1,rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius;bounds.minX=Math.min(bounds.minX,stamp.x-rx);bounds.minY=Math.min(bounds.minY,stamp.y-ry);bounds.maxX=Math.max(bounds.maxX,stamp.x+rx);bounds.maxY=Math.max(bounds.maxY,stamp.y+ry)}
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
-      let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,failed=false,failure:unknown
+      let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,curveRequest:typeof request,curvePath:typeof request,failed=false,failure:unknown
       try{
         if(!this.ctx.acquireSprayScratch)throw Error('Bristle request scratch owner is unavailable')
         request=this.ctx.acquireSprayScratch(Math.min(512,dimensions.w),Math.min(512,dimensions.h));request.assertCurrent();current()
         if(request.buffer.width>512||request.buffer.height>512)throw Error('Bristle Wash lease exceeds512')
+        if(brush.curveTrace){curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curvePath=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curveRequest.assertCurrent();curvePath.assertCurrent()}
         const opacity=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*(stamps[0].opacityScale??1))
         const step=direct194?undefined:advanceWashOpacity(working.washOpacity??={average:0,maximum:0},opacity)
         const placed=stamps.map(stamp=>({...stamp,radius:stamp.size*sizeMultiplier*.5,flow:stamp.flowScale,ceiling:1,pressure:dab.pressure}))
@@ -658,7 +660,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         for(const tile of tiles){
           const entry=scratch.getOrCreate(tile.buffer),previous=scratch.brushCeiling(tile.buffer)
           for(const region of sprayWashRegions(bounds,tile,request.buffer.width,request.buffer.height)){
-            current();request.assertCurrent();batch.assertPrepared();batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??true,brush.bristle?!brush.bristle.compositing:false)
+            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??true,brush.bristle?!brush.bristle.compositing:false)
             const bottom=tile.buffer.height-region.y-region.height
             if(direct194){
               tile.buffer.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
@@ -674,7 +676,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         target.markContentPainted(bounds)
       }catch(error){failed=true;failure=error}
-      finally{try{request?.release()}catch(error){if(!failed){failed=true;failure=error}}}
+      finally{for(const lease of [curvePath,curveRequest,request])try{lease?.release()}catch(error){if(!failed){failed=true;failure=error}}}
       if(failed)throw failure
     }
   }
@@ -764,7 +766,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
-    if(bristleWash||sketchWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
+    const curveWash=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='alphaDarken'
+    if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase))throw Error('Invalid Curve Wash227 scope')
+    if(bristleWash||sketchWash||curveWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
     const particleWash=!!brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(particleWash&&(!hasParticleWash134Scope(brush)||effectiveErase))throw Error('Invalid Particle Wash134 scope')
     if(particleWash){if(!this.requestWash||!this.sprayBatch)throw Error('Particle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sprayBatch.assertPrepared()}
@@ -883,6 +887,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const trace=state.curveTrace??={points:[],ordinal:0},input=trace.input??={}
       dabs=dabs.flatMap(dab=>curveInputRequests(dab,input))
       if(finish)dabs.push(...finishCurveInput(input))
+    }
+    if(curveWash){
+      this.protectTextures(['g:cloud','g:grit'])
+      if(!(target instanceof TiledLayerBuffer))throw Error('Curve Wash requires its tiled stroke target')
+      this.paintBristleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})})
+      return
     }
     const independent = behavior.dual?.sampling === 'independent' ? behavior.dual.brush : undefined
     const secondaryState = independent ? scratch.brushSecondary() : undefined

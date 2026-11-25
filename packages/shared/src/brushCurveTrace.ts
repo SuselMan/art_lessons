@@ -40,7 +40,7 @@ export function isCurveTraceDescriptor(d:Record<string,unknown>,policy?:BrushStr
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(d.curveTrace===undefined)return true
  if(!record(d.tip))return false
- return !(!isBrushCurveTrace(d.curveTrace)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||(!stationary&&d.behavior.timing!==undefined&&!hasCurveHostTimer167Scope(d,policy))||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'||d.behavior.rendering.blendMode!=='normal')
+ return !(!isBrushCurveTrace(d.curveTrace)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||(!stationary&&d.behavior.timing!==undefined&&!hasCurveHostTimer167Scope(d,policy))||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasCurveWash227Scope(d)||d.behavior.rendering.blendMode!=='normal')
 }
 
 /** Curve source-over request coverage can be composited as an eraser. */
@@ -49,4 +49,12 @@ export function hasCurveErase225Scope(v:unknown):boolean {
  if(!obj(v)||v.version!==225||!isCurveTraceDescriptor(v)||!obj(v.behavior)||!obj(v.behavior.rendering))return false
  const b=v.behavior,r=b.rendering
  return b.erase===true&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='directOver'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
+}
+
+/** Ordinary Curve request-level Wash. */
+export function hasCurveWash227Scope(v:unknown):boolean {
+ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+ if(!obj(v)||v.version!==227||v.model!=='stamp'||v.paperInteraction!==0||!isBrushCurveTrace(v.curveTrace)||v.curveTrace.version!==2||!obj(v.tip)||v.tip.kind!=='round'||v.tip.profile!==undefined||!obj(v.behavior)||!obj(v.behavior.rendering))return false
+ const b=v.behavior,r=b.rendering
+ return !['spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&b.erase!==true&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

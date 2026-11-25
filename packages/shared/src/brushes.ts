@@ -7,7 +7,7 @@ export {resolveStationary195Role,isStationary195Component,hasStationary195Scope,
 import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
-import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
+import {isCurveTraceDescriptor,hasCurveErase225Scope,hasCurveWash227Scope} from './brushCurveTrace.js'
 import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,type SketchSprayComposite194}from'./brushSketchSpray194.js'
@@ -41,7 +41,7 @@ export{hasPixelAlphaDual170Scope,assertPixelAlphaDual170Scope}from'./brushDualMa
 import{hasPixelAlphaDual168Scope}from'./brushDualMask168.js'
 export{hasPixelAlphaDual168Scope,assertPixelAlphaDual168Scope}from'./brushDualMask168.js'
 import{hasCurveHostTimer167Scope}from'./brushCurveTrace.js'
-export{hasCurveHostTimer167Scope,curveHostInterval167}from'./brushCurveTrace.js'
+export{hasCurveHostTimer167Scope,curveHostInterval167,hasCurveWash227Scope}from'./brushCurveTrace.js'
 import{hasSketchImageAlpha162Scope,hasSketchProcedural173Scope,hasSketchGih174Scope,hasSketchPressureGih181Scope,hasSketchAngularGih182Scope}from'./brushSketch.js'
 export{hasSketchImageAlpha162Scope,hasSketchProcedural173Scope,hasSketchGih174Scope,hasSketchPressureGih181Scope,hasSketchAngularGih182Scope}from'./brushSketch.js'
 import{hasSketchTimer161Scope}from'./brushSketch.js'
@@ -536,6 +536,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===227&&(maskRoot!==undefined||!hasCurveWash227Scope(d)))return false
     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false
     if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
     if(d.version===224&&(maskRoot!==undefined||!hasHatchingErase224Scope(d)))return false

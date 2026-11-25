@@ -8,7 +8,8 @@ from brush_contract import finalize_identity,compatibility
 
 def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import preset,enabled,numeric,size_like_controls
-    if 'PaintOpAction' in params and params['PaintOpAction'] != '1':
+    wash=params.get('PaintOpAction','1')=='2'
+    if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Unsupported Curve PaintOpAction (Wash is not supported)')
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
     if timer or clock_enabled(params, 'AirbrushOption/isAirbrushing'):
@@ -21,6 +22,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         interval=max(1,math.floor(raw_interval))
     erase=params.get('CompositeOp','normal')=='erase'
     if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
+    if wash and (timer or erase or any(clock_enabled(params,k)for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Wash227 requires ordinary root')
     if erase and (timer or any(clock_enabled(params,k)for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
         v=numeric(params.get('Curve/'+key),default)
@@ -79,6 +81,10 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         notes+=local
     if dynamics:trace['dynamics']=dynamics
     d['curveTrace']=trace
+    if wash:
+        from curve_wash227 import curve_wash227_scope
+        d['version']=227;d['behavior']['rendering']['accumulation']='alphaDarken'
+        if not curve_wash227_scope(d):raise ValueError('Curve Wash227 requires ordinary root')
     if erase:
         from curve_erase225 import curve_erase225_scope
         d['version']=225;d['behavior']['erase']=True
@@ -110,7 +116,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if not curve_host_timer167_scope(d):raise ValueError('Curve167 outside closed static root scope')
         result['compatibility'].append(compatibility('curveHostTimer167','Native host callback period max(1,floor(500/nativeRate)); every real input restarts its deadline. Existing BASIC curve input/history/path renderer retained; initial paintAt is anchor only. Author81 records F64 requests; replay never retimes. Event-loop lateness, Qt pixels and native RNG sequence not identical.','supported'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
-    if not timer and not erase and not TIMING195.get():
+    if not timer and not erase and not wash and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             handled={name for name,key in (('PressureLine width','width'),('PressureCurves opacity','opacity')) if any(c.get('control') in ('kritaTiltX','kritaTiltY') for c in dynamics.get(key,[]))}
