@@ -53,10 +53,12 @@ class PixelGradientWash138(unittest.TestCase):
     root=Path(tmp);f=root/'p.json';f.write_text(json.dumps({'library':bad,'assets':payload}));c=convert.Catalog(root/'out')
     with self.assertRaises(ValueError):convert.portable_bundle(f,c)
     self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
- def test_native_timer_and_private_origin_cannot_acquire_new_scope(self):
-  for key in ['PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing']:
-   with tempfile.TemporaryDirectory()as tmp:
-    c,_,_=self.native(Path(tmp),extra='<param name="'+key+'">true</param>');self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertEqual(c.assets,{})
+ def test_native_canonical_timer_and_closed_alias_private_origin(self):
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp);c,_,_=self.native(root,extra='<param name="PaintOpSettings/isAirbrushing">true</param>');self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['tip']['color']['gradient']['sampling'],'filteredGray-v1');self.assertEqual(d['behavior']['timing'],{'version':2,'rate':20.0,'hostRate':1.0,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
+   lib=c.write();payload={a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in lib['assets']};self.assertEqual(self.portable(lib,payload),1)
+  with tempfile.TemporaryDirectory()as tmp:
+   c,_,_=self.native(Path(tmp),extra='<param name="AirbrushOption/isAirbrushing">true</param>');self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertEqual(c.assets,{})
   with tempfile.TemporaryDirectory()as tmp:
    raw,assets=self.authored();c=convert.Catalog(Path(tmp)/'out')
    with self.assertRaisesRegex(ValueError,'Wash138'):preset(raw,'Own.kpp',c,assets,_allow_texture_material=False)
