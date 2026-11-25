@@ -2,8 +2,9 @@
 import unittest,copy,json,base64,hashlib,tempfile
 from pathlib import Path
 import convert
-from test_krita_foreground import LegacyForegroundTests
-class ColorSmudgeImportTests(LegacyForegroundTests):
+import test_krita_foreground as foreground_fixture
+class ColorSmudgeImportTests(unittest.TestCase):
+    brush = foreground_fixture.LegacyForegroundTests.brush
     def test_photoshop_hard_mix_is_foreground_only_modern_capability(self):
         for definition in [None,'<Brush type="png_brush" filename="tip.png" brushApplication="1"/>']:
             extra={'SmudgeRateUseNewEngine':'true','CompositeOp':'hard_mix_photoshop'}
