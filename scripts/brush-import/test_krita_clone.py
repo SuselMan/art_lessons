@@ -53,3 +53,12 @@ class CloneTests(unittest.TestCase):
                 catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=extra),'clone.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
                 self.assertEqual(d['version'],218);self.assertEqual(d['texture']['application']['mode'],'multiply' if mode=='0' else 'subtract')
                 catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};path=Path(folder)/'portable.json';path.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)
+
+    def test_native_clone_texture_strength_dynamics(self):
+        import io
+        from PIL import Image
+        image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
+        params='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="PressureTexture/Strength/">true</param><param name="Texture/Strength/Value">.5</param><param name="Texture/Strength/UseCurve">true</param><param name="Texture/Strength/curveMode">1</param><param name="Texture/Strength/Sensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+        with tempfile.TemporaryDirectory() as folder:
+            d=preset(kpp(engine='duplicate',resources=params),'clone.kpp',Catalog(Path(folder)),{'pattern.png':data.getvalue()})['descriptor']
+            self.assertEqual(d['version'],218);self.assertEqual(d['texture']['strength'],.5);self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['combine']['constant'],.5)

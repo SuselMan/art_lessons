@@ -47,6 +47,6 @@ export function hasCloneTexture218Scope(value:unknown):boolean {
  if(Object.keys(c).length!==2||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
  if(!['round','bitmap','procedural'].includes(String(tip.kind))||obj(tip.profile)&&tip.profile.kind!=='standard')return false
  if(['mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>value[k]!==undefined)||['color','material','animation','autoNoise','autoShape','imageSampling'].some(k=>tip[k]!==undefined))return false
- if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true||['dynamics','modulations'].some(k=>obj(b[k])&&(b[k] as Record<string,unknown>).grainDepth!==undefined))return false
+ if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true)return false
  return obj(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

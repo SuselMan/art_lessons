@@ -12,5 +12,4 @@ def clone_texture218_scope(d):
     if tip.get('kind') not in ('round','bitmap','procedural') or isinstance(tip.get('profile'),dict) and tip['profile'].get('kind')!='standard':return False
     if any(k in tip for k in ('color','material','animation','autoNoise','autoShape','imageSampling')):return False
     if any(k in b for k in ('dual','timing','wetMix','taper','grain')) or b.get('erase') is True:return False
-    if any(isinstance(b.get(k),dict) and 'grainDepth' in b[k] for k in ('dynamics','modulations')):return False
     return isinstance(r,dict) and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal' and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0
