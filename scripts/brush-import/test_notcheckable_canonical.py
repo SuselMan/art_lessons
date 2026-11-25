@@ -122,7 +122,10 @@ class CanonicalNotCheckable(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir='/dev/shm') as tmp:
             root=Path(tmp)
             d=direct_spray(raw,'test.kpp',Catalog(root/'direct'),{})['descriptor']
-            self.assertEqual(d['id'],'imported-1f4c03b9504ed623ff6b1724')
+            # Spray geometry revision 2 changes the descriptor and its identity.
+            self.assertEqual(d['spray']['version'],2)
+            self.assertNotEqual(d['id'],'imported-1f4c03b9504ed623ff6b1724')
+            self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id'])
             self.assertEqual(d['flowByPressure'],[[0,1],[1,1]])
             self.assertEqual(d['opacityByPressure'],[[0,1],[1,1]])
             self.assertIsNone(_SOURCE_SCOPE.get())
