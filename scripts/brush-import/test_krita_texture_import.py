@@ -55,6 +55,16 @@ class TextureImportTests(unittest.TestCase):
             self.assertLess(controls[0]['curve']['samples'][128],.3)
             self.assertFalse(any(n['feature']=='activeDynamics' and 'PressureTexture/Strength/' in n['detail'] for n in b['compatibility']))
 
+    def test_perspective_strength_retains_no_assistant_curve(self):
+        for mode in ('0','1'):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+                b,t,_,_=self.imported(tmp,{'Texture/Pattern/TexturingMode':mode,'PressureTexture/Strength/':'true','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="perspective"><curve>0,0;1,.4;</curve></params>'})
+                control=b['descriptor']['behavior']['modulations']['grainDepth'][0]
+                self.assertEqual(control['control'],'perspective');self.assertAlmostEqual(control['curve']['samples'][-1],.4)
+                self.assertAlmostEqual(t['strength'],.5)
+                self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
+                convert.validate_portable_profile(b['descriptor'])
+
     def test_unchecked_strength_ignores_stale_curve_and_constant(self):
         # Rock/Spread-Pattern/Water-Pattern keep an identity pressure curve in
         # XML while their native Strength checkbox is off. Hard subtract must

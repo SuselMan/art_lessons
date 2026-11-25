@@ -15,3 +15,9 @@ it('applies the perspective response to sharpness without an assistant',()=>{
  expect(sample(dab).sharpnessScale).toBeCloseTo(.4)
  expect(sample(unpackDabs(packDabs([dab]))[0]).sharpnessScale).toBeCloseTo(.4)
 })
+
+it('retains the no-assistant perspective response in texture depth on replay',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'));brush.behavior={version:2,modulations:{grainDepth:[{control:'perspective',minimum:0,jitter:0,curve:[[0,0],[1,.4]]}]}}
+ const sample=(point:Dab)=>behaviorStampsForDab(brush,point,beginBrushBehavior(point),[.8,.4,.2])[0].grainDepth
+ expect(sample(dab)).toBeCloseTo(.4);expect(sample(unpackDabs(packDabs([dab]))[0])).toBeCloseTo(.4)
+})
