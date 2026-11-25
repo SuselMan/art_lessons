@@ -27,3 +27,9 @@ it('carries alpha mask unchanged while applying Darken and replaying old bitmap 
  const input=unpackDabs(packDabs([{...dab,pressure:1}]))[0],stamp=behaviorStampsForDab(b,input,beginBrushBehavior(input),[.8,.4,.2])[0];expect(b.tip.mask).toBe('asset:'+'a'.repeat(64));expect(stamp.color[0]).toBeCloseTo(.4)
  const old=structuredClone(b);old.version=27;expect(behaviorStampsForDab(old,input,beginBrushBehavior(input),[.8,.4,.2])[0]).toEqual(stamp)
 })
+
+it('applies captured normalized speed to Darken with stable recorded replay',()=>{
+ const b=structuredClone(digitalBrushFromPreset('hard-round'));b.version=230;b.behavior={version:2,speedInput:{version:1,space:'view',maximum:30,estimator:'grafettoEMA30ms'},dynamics:{brightness:{control:'speed',minimum:0,jitter:0,strength:-.5}}}
+ const run=(speed:number)=>{const p=unpackDabs(packDabs([{...dab,normalizedSpeed:speed}]))[0];return behaviorStampsForDab(b,p,beginBrushBehavior(p),[.8,.4,.2])[0].color}
+ expect(run(0)[0]).toBeCloseTo(.8);expect(run(1)[0]).toBeCloseTo(.4)
+})

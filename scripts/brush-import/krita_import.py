@@ -1886,7 +1886,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             behavior.setdefault('dynamics',{})['brightness']=combined
             notes.extend(local);darken_decoded=True
             notes.append(compatibility('darken','Pressure and fuzzy responses combine before native darkening; random stream, color space and byte rounding remain approximate.'))
-        elif (depth==0 and not COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and controls[0].get('control')=='pressure' and controls[0].get('jitter')==0 and not any(n['status']=='unsupported' for n in local) and 'combine' not in controls[0] and 'strength' not in controls[0] and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
+        elif (depth==0 and not COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and controls[0].get('control') in ('pressure','speed') and controls[0].get('jitter')==0 and not any(n['status']=='unsupported' for n in local) and 'combine' not in controls[0] and 'strength' not in controls[0] and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
             darken230=(controls[0],strength,local)
             darken_decoded=True
         elif (COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and not any(n['status']=='unsupported' for n in local)
@@ -2443,7 +2443,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         from pixel_darken230 import pixel_darken230_scope
         if old_version<188 and pixel_darken230_scope(d):
             notes.extend(local)
-            note=compatibility('darken230','Pressure or a constant strength drives native RGB darkening; ICC and byte rounding require comparison.')
+            note=compatibility('darken230','Pressure, speed or constant strength drives RGB darkening; speed smoothing, ICC and byte rounding require native comparison.')
             notes.append(note);warnings.extend(n['feature']+': '+n['detail'] for n in [*local,note] if n['status']!='supported')
         else:
             d['version']=old_version;del behavior['dynamics']['brightness']

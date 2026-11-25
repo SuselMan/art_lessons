@@ -254,3 +254,10 @@ class PixelPressureInBitmap231Tests(unittest.TestCase):
             record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
             self.assertEqual(d['version'],231);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
             self.assertEqual(d['behavior']['modulations']['opacity'][0]['control'],'pressureIn')
+
+class PixelDarkenSpeed230Tests(RandomOptionTests):
+    def test_public_speed_darken_retains_strength(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'true','DarkenSensor':'<params id="speed"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('speed',-.5))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
