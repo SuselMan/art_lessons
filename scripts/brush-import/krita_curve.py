@@ -75,7 +75,8 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     for key in ('rotation','scatter','spacing'):d['behavior'].pop(key,None)
     d['sizeByPressure']=[[0,1],[1,1]]
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    trace={'version':2,'history':int(history),'smoothing':enabled(params.get('Curve/smoothing')),'connect':enabled(params.get('Curve/makeConnection')),'opacity':number('curvesOpacity',1,0,1)}
+    # KisCurveOpOptionData::read uses getDouble without an explicit default.
+    trace={'version':2,'history':int(history),'smoothing':enabled(params.get('Curve/smoothing')),'connect':enabled(params.get('Curve/makeConnection')),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         if not enabled(params.get('Pressure'+option)):continue

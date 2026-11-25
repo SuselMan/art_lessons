@@ -15,6 +15,12 @@ class CurveTests(unittest.TestCase):
         a=self.convert();self.assertEqual(a['descriptor']['version'],53);self.assertEqual(a['descriptor']['curveTrace']['history'],12);self.assertEqual(a['sourceDefaults']['sizePx'],4);self.assertEqual(a['descriptor']['sizeByPressure'],[[0,1],[1,1]])
     def test_active_sensor_import(self):
         a=self.convert('<param name="PressureLine width">true</param><param name="Line widthUseCurve">false</param><param name="Line widthValue">0.5</param>');self.assertEqual(a['descriptor']['curveTrace']['dynamics']['width'][0]['curve'],[[0,.5],[1,.5]])
+    def test_missing_curves_opacity_defaults_to_zero(self):
+        history='<param name="Curve/strokeHistorySize">3</param><param name="Curve/makeConnection">true</param>'
+        for extra,opacity in [('',0),('<param name="Curve/curvesOpacity">0</param>',0),('<param name="Curve/curvesOpacity">0.7</param>',.7)]:
+            with self.subTest(extra=extra):
+                trace=self.convert(history+extra)['descriptor']['curveTrace']
+                self.assertEqual(trace['opacity'],opacity);self.assertTrue(trace['connect'])
     def test_history_and_timer_are_bounded(self):
         with self.assertRaisesRegex(ValueError,'[hH]istory'):self.convert('<param name="Curve/strokeHistorySize">1</param>')
         for size in (128,129,300):
