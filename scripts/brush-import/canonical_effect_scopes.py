@@ -6,15 +6,19 @@ def _number(v,lo,hi):return type(v)in(int,float)and math.isfinite(v)and lo<=v<=h
 
 def validate_canonical_effect_scopes(d,depth=0):
     deform=d.get('deform');f=d.get('filter')
+    if _record(deform) and 'rotationConstant' in deform and (deform['rotationConstant'] is not True or 'rotationBase' not in deform):
+        raise ValueError('Invalid Deform constant Rotation flag')
     if _record(deform) and 'rotationBase' in deform:
         base=deform['rotationBase'];tip=d.get('tip');behavior=d.get('behavior')
         if not _number(base,-2*math.pi,2*math.pi) or not _record(tip) or not _number(tip.get('angle'),-2*math.pi,2*math.pi) or not _record(behavior):
             raise ValueError('Invalid Deform Rotation base')
         rotation=behavior.get('rotation')
         if rotation is None:
+            if deform.get('rotationConstant') is not True:raise ValueError('Deform constant Rotation must be explicit')
             delta=tip['angle']-base
             if abs(math.cos(delta)+1)>1e-9 or abs(math.sin(delta))>1e-9:raise ValueError('Invalid Deform constant Rotation')
         else:
+            if 'rotationConstant' in deform:raise ValueError('Deform dynamic Rotation cannot be constant')
             composition=rotation.get('composition') if _record(rotation) else None
             scaling=composition.get('scaling') if _record(composition) else None
             if not _record(rotation) or rotation.get('follow')!=0 or rotation.get('random')!='none' or not _record(composition) or composition.get('absolute') is not None or composition.get('additive')!=[] or not isinstance(scaling,list) or len(scaling)!=1 or not _record(scaling[0]) or scaling[0].get('control')!='pressure':
@@ -39,7 +43,7 @@ def validate_canonical_effect_scopes(d,depth=0):
     if _record(deform)and 'sourcePolicy'in deform:
         b=d.get('behavior');m=d.get('mixer');r=b.get('rendering')if _record(b)else None
         if(depth or type(d.get('version'))is not int or d['version']!=145 or deform.get('sourcePolicy')!='canonical-begin-v1'
-           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase'}or type(deform.get('version'))is not int or deform['version']!=1
+           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'}or type(deform.get('version'))is not int or deform['version']!=1
            or 'nativeAspect'in deform and not _number(deform['nativeAspect'],.01,2) or 'rotationBase'in deform and not _number(deform['rotationBase'],-2*math.pi,2*math.pi) or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
            or d.get('model')!='mixer'or not _record(m)or m.get('source')!='previousCanvas'or any(k in m for k in('algorithm','sampling','foreground','paintThickness'))
            or any(k in d for k in('experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','mypaint','tangentNormal','filter'))or not _number(d.get('paperInteraction'),0,0)

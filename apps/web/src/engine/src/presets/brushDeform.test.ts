@@ -1,5 +1,5 @@
 import{expect,it}from'vitest'
-import type{BrushDeform,Dab}from'@grafetto/shared'
+import{packDabs,unpackDabs,type BrushDeform,type Dab}from'@grafetto/shared'
 import{deformRequest}from'./brushDeform'
 import type{BehaviorStamp}from'./brushBehavior'
 const g:BrushDeform={version:1,mode:1,amount:.2,counter:false,bilinear:true,density:1,jitter:0,baseScale:1}
@@ -25,4 +25,9 @@ it('converts normalized native RotationOption radians as QTransform degrees',()=
   const r=deformRequest({...g,nativeAspect:1.5,rotationBase:base},dab,{...stamp,angle:base+dynamic},1,{counter:1},4)!
   expect(r.angle).toBeCloseTo(base-native*Math.PI/180,12)
  }
+})
+
+it('checked Rotation without curve is fixed for input and serialized replay regardless of dab angle',()=>{
+ const base=-Math.PI/6, expected=base-Math.PI*Math.PI/180
+ for(const inputAngle of [-2,0,1.7]){const raw={...dab,angle:inputAngle};const replay=unpackDabs(packDabs([raw]))[0];for(const point of [raw,replay]){const r=deformRequest({...g,nativeAspect:1.5,rotationBase:base,rotationConstant:true},point,{...stamp,angle:point.angle},1,{counter:1},4)!;expect(r.angle).toBeCloseTo(expected,12)}}
 })

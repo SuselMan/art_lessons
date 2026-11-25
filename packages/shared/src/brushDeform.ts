@@ -1,10 +1,10 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{isNativePressureRateTiming}from'./brushBehavior.js'
-export interface BrushDeform{version:1;sourcePolicy?:'canonical-begin-v1';mode:1|2|3|4|5|6|7|8;amount:number;counter:boolean;bilinear:boolean;density:number;jitter:number;baseScale:number;nativeAspect?:number;rotationBase?:number}
+export interface BrushDeform{version:1;sourcePolicy?:'canonical-begin-v1';mode:1|2|3|4|5|6|7|8;amount:number;counter:boolean;bilinear:boolean;density:number;jitter:number;baseScale:number;nativeAspect?:number;rotationBase?:number;rotationConstant?:true}
 export function isBrushDeform(value:unknown):value is BrushDeform{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(v).every(k=>['version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase'].includes(k))&&v.version===1&&(v.sourcePolicy===undefined||v.sourcePolicy==='canonical-begin-v1')&&Number.isInteger(v.mode)&&n(v.mode,1,8)&&n(v.amount,0,1)&&n(v.density,0,1)&&n(v.jitter,0,10)&&n(v.baseScale,.01,10)&&(v.nativeAspect===undefined||n(v.nativeAspect,.01,2))&&(v.rotationBase===undefined||n(v.rotationBase,-2*Math.PI,2*Math.PI))&&typeof v.counter==='boolean'&&typeof v.bilinear==='boolean'
+ return Object.keys(v).every(k=>['version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'].includes(k))&&v.version===1&&(v.sourcePolicy===undefined||v.sourcePolicy==='canonical-begin-v1')&&Number.isInteger(v.mode)&&n(v.mode,1,8)&&n(v.amount,0,1)&&n(v.density,0,1)&&n(v.jitter,0,10)&&n(v.baseScale,.01,10)&&(v.nativeAspect===undefined||n(v.nativeAspect,.01,2))&&(v.rotationBase===undefined||n(v.rotationBase,-2*Math.PI,2*Math.PI))&&(v.rotationConstant===undefined||(v.rotationConstant===true&&v.rotationBase!==undefined))&&typeof v.counter==='boolean'&&typeof v.bilinear==='boolean'
 }
 export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
@@ -14,9 +14,11 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
   if(!record(b)||!record(d.tip)||typeof d.tip.angle!=='number')return false
   const r=b.rotation
   if(r===undefined){
+   if(d.deform.rotationConstant!==true)return false
    const delta=d.tip.angle-d.deform.rotationBase
    if(Math.abs(Math.cos(delta)+1)>1e-9||Math.abs(Math.sin(delta))>1e-9)return false
   }else{
+   if(d.deform.rotationConstant!==undefined)return false
    if(!record(r)||r.follow!==0||r.random!=='none'||!record(r.composition))return false
    const c=r.composition
    if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||c.scaling[0].control!=='pressure')return false

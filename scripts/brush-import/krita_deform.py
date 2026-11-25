@@ -73,7 +73,9 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if aspect!=1:d['deform']['nativeAspect']=aspect
     # Deform adds RotationOption's normalized radians to the degree-valued
     # static rotation before QTransform interprets the sum as degrees.
-    if enabled(params.get('PressureRotation')):d['deform']['rotationBase']=-angle_rad
+    if enabled(params.get('PressureRotation')):
+        d['deform']['rotationBase']=-angle_rad
+        if not enabled(params.get('RotationUseCurve','true')):d['deform']['rotationConstant']=True
     if old_data:
         d['version']=145
         d['deform']['sourcePolicy']='canonical-begin-v1'
@@ -96,6 +98,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if not deform_wide214_scope(d):raise ValueError('Deform214 outside closed wide-spacing scope')
         note=compatibility('deformWideSpacing214','Native constructor spacing is retained for bounded large spacing/scale ratios, including the diameter<=2 fallback. Current-source and untimed root only; native pixel/LOD identity remains qualified.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ('kritaEngine','standardMaskProfile','autoSpacing')]+[note]
+    if enabled(raw_rotation):result['compatibility'].append(compatibility('deformRotation','Single pressure or constant Rotation uses the native degree path; canvas rotation and mirrored-canvas input have not been matched to Krita.'))
     if not timer and enabled(params.get('PressureRate')):result['compatibility'].append(compatibility('ignoredInactiveRate','Krita uses Rate only when native airbrushing is enabled.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)

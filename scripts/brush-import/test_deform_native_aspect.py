@@ -91,4 +91,5 @@ class DeformNativeAspect(unittest.TestCase):
             self.assertEqual(catalog.skipped, [])
             brush = catalog.brushes[0]['descriptor']
             self.assertAlmostEqual(brush['deform']['rotationBase'], -math.pi / 6)
+            self.assertIs(brush['deform']['rotationConstant'], True)
             self.assertAlmostEqual(math.cos(brush['tip']['angle'] - brush['deform']['rotationBase']), -1)

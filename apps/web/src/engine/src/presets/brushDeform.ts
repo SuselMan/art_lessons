@@ -17,7 +17,7 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  // that radian number to QTransform as degrees. Physical engine angles
  // use the opposite direction, hence the negation before wrapping.
  const dynamic=stamp.angle-(g.rotationBase??0),tau=2*Math.PI
- const nativeRotation=(((-dynamic%tau)+tau)%tau)
+ const nativeRotation=g.rotationConstant?Math.PI:(((-dynamic%tau)+tau)%tau)
  const angle=g.rotationBase===undefined?stamp.angle:g.rotationBase-nativeRotation*Math.PI/180
  const dx=previous?dab.x-previous.x:0,dy=previous?dab.y-previous.y:0,c=Math.cos(angle),s=Math.sin(angle),deltaX=c*dx+s*dy,deltaY=-s*dx+c*dy
  const sign=g.mode===1||g.mode===3?1:-1,factor=g.mode<=2?1+sign*(g.counter?count*count/100:g.amount):g.mode<=4?sign*(g.counter?count*Math.PI/180:g.amount*Math.PI):1,referenceRadius=Math.max(.001,dab.size/(2*g.baseScale)),radius=Math.max(radiusX,radiusY)

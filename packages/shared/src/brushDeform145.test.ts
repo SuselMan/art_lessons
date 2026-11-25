@@ -14,3 +14,8 @@ it('bounds the native degree-path rotation base',()=>{
  for(const angle of [-2*Math.PI,0,2*Math.PI])expect(isBrushDeform({...deform(),rotationBase:angle})).toBe(true)
  for(const angle of [-7,7,NaN,Infinity])expect(isBrushDeform({...deform(),rotationBase:angle})).toBe(false)
 })
+it('requires an explicit base for the constant native degree path',()=>{
+ expect(isBrushDeform({...deform(),rotationConstant:true})).toBe(false)
+ expect(isBrushDeform({...deform(),rotationBase:0,rotationConstant:true})).toBe(true)
+ expect(isBrushDeform({...deform(),rotationBase:0,rotationConstant:false})).toBe(false)
+})
