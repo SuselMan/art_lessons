@@ -55,6 +55,18 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     from krita_import import preset, enabled, numeric, xml, native_transfer
     from sketch_spray194 import COMPONENT194
     whole194=COMPONENT194.get()
+    # KisSprayOpOptionData reads these flags via QVariant::toBool. Limit
+    # normalization to ordinary root Build-up Spray without clock or mask;
+    # the original preset bytes still own the descriptor identity.
+    ordinary=(params.get('PaintOpAction')=='1' and
+              all(str(params.get(k,'')).lower() in ('','0','false') for k in
+                  ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    if ordinary:
+        params=dict(params)
+        for field in ('Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','Spray/radialDistributionCenterBiased','SprayShape/enabled','SprayShape/proportional'):
+            value=params.get(field)
+            if isinstance(value,str) and value.lower() not in ('','0','false'):
+                params[field]='true'
     def number(key,default,lo,hi):
         n=numeric(params.get(key),default)
         if not lo<=n<=hi:raise ValueError('Spray setting outside supported range: '+key)
