@@ -76,7 +76,8 @@ def lower194(data,root,params,name,catalog,external,resource):
     value=values[key]
     if not isinstance(value,str):raise ValueError('Unsupported Sketch Density boolean type')
     normalized='false' if value.lower() in ('','0','false') else 'true'
-    density_changed|=value.lower() not in ('','0','false','1','true')
+    original=next((p for p in root.findall('param') if p.get('name')==key),None)
+    density_changed|=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
     values[key]=normalized
   # The earlier generic preflight did not see noncanonical checked flags.
   # Only the ordinary pressure sensor is safe without rerunning that preflight.
@@ -111,6 +112,11 @@ def lower194(data,root,params,name,catalog,external,resource):
       and attrs.get('type')=='bytearray' and v in ('true','false','1','0')):
    attrs.pop('type')
   if density_qt and k in ('PressureDensity','DensityUseCurve') and attrs.get('type')=='bytearray':
+   attrs.pop('type')
+  elif density_qt and (k.startswith('Density') or k in ('CustomDensity','CurveDensity')) and attrs.get('type')=='bytearray':
+   # The outer reader already decoded these values. The bridge preflight
+   # reads sensor XML before its own bytearray decoder, so retain decoded
+   # text as QString rather than decoding it twice or parsing base64 as XML.
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')

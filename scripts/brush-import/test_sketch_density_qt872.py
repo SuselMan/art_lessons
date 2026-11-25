@@ -24,3 +24,14 @@ class SketchDensityQt872(unittest.TestCase):
    options='<param name="PaintOpAction">1</param><param name="Sketch/simpleMode">true</param><param name="PressureDensity">yes</param><param name="DensityUseCurve">yes</param><param name="DensitySensor"><![CDATA[<params id="time"/>]]></param>'
    path=Path(tmp)/'x.kpp';path.write_bytes(kpp(engine='sketchbrush',resources=options));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_typed_checked_flag_cannot_bypass_sensor_preflight(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   options='<param name="PaintOpAction">1</param><param name="Sketch/simpleMode">true</param><param name="PressureDensity" type="bytearray">dHJ1ZQ==</param><param name="DensitySensor"><![CDATA[<params id="time"/>]]></param>'
+   path=Path(tmp)/'x.kpp';path.write_bytes(kpp(engine='sketchbrush',resources=options));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_typed_pressure_sensor_is_not_decoded_twice(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   sensor=base64.b64encode(b'<params id="pressure"/>').decode()
+   options='<param name="PaintOpAction">1</param><param name="Sketch/simpleMode">true</param><param name="PressureDensity">yes</param><param name="DensityUseCurve">yes</param><param name="DensitySensor" type="bytearray">'+sensor+'</param>'
+   path=Path(tmp)/'x.kpp';path.write_bytes(kpp(engine='sketchbrush',resources=options));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+   self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['sketch']['dynamics']['probability'])
