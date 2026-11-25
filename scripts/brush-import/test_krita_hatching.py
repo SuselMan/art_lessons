@@ -41,7 +41,10 @@ class HatchingTests(unittest.TestCase):
             result=preset(output.getvalue(),'test.kpp',Catalog(Path(d)),{})
         self.assertIn('hatching',result['descriptor'])
     def test_world_configuration(self):
-        a=self.convert('<param name="Hatching/bool_nocrosshatching">false</param><param name="Hatching/bool_moirepattern">true</param><param name="Hatching/origin_x">12</param>');self.assertEqual(a['descriptor']['version'],47);self.assertEqual(a['descriptor']['hatching']['style'],'moire');self.assertEqual(a['descriptor']['hatching']['origin'],[12,50])
+        a=self.convert('<param name="Hatching/bool_nocrosshatching">false</param><param name="Hatching/bool_moirepattern">true</param><param name="Hatching/origin_x">12</param>');self.assertEqual(a['descriptor']['version'],47);self.assertEqual(a['descriptor']['hatching']['style'],'moire');self.assertEqual(a['descriptor']['hatching']['origin'],[12,0])
+    def test_missing_origin_axes_default_independently_to_zero(self):
+        for extra,expected in [('',[0,0]),('<param name="Hatching/origin_x">12</param>',[12,0]),('<param name="Hatching/origin_y">-7</param>',[0,-7]),('<param name="Hatching/origin_x">12</param><param name="Hatching/origin_y">-7</param>',[12,-7])]:
+            with self.subTest(extra=extra):self.assertEqual(self.convert(extra)['descriptor']['hatching']['origin'],expected)
     def test_missing_intervals_with_checked_separation_is_rejected(self):
         with self.assertRaisesRegex(ValueError,'checked separation without valid integer intervals'):
             self.convert('<param name="PressureSeparation">true</param>')
