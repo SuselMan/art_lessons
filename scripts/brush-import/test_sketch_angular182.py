@@ -50,6 +50,7 @@ class Angular182(unittest.TestCase):
  def test_closed_native_otherselectors_unequal_rgba_timer_dual_wash_reject(self):
   for raw,extra in[(pipe182('random'),''),(pipe182('velocity'),''),(pipe182('xtilt'),''),(pipe182(unequal=True),''),(pipe182(channels=4),''),(pipe182(),'<param name="PaintOpSettings/isAirbrushing">true</param>'),(pipe182(),'<param name="AirbrushOption/isAirbrushing">true</param>'),(pipe182(),'<param name="MaskingBrush/Enabled">true</param>'),(pipe182(),'<param name="PaintOpAction">2</param>')]:
    with tempfile.TemporaryDirectory()as t,self.assertRaises(ValueError):make182(Path(t),raw,extra)
+ @unittest.skipUnless(os.environ.get('ANGULAR182_OLD_RECORDS'), 'Historical baseline requires ANGULAR182_OLD_RECORDS')
  def test_old174181_whole_records_assets_unchanged(self):
   from test_sketch_pressure181 import make181
   from test_sketch_gih174 import SketchGih174Tests

@@ -40,6 +40,7 @@ class ChildAbsoluteSize187Tests(unittest.TestCase):
  def test_native_locked_other_target_airbrush_and_foreign_parent_stay_declined(self):
   for patch in[{'MaskingBrush/Preset/SizeSensor':'<params id="drawingangle" lockedAngleMode="1"/>'},{'PressureRotation':'false'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'},{'MaskingBrush/Preset/PressureSize':'false','MaskingBrush/Preset/PressureOpacity':'true','MaskingBrush/Preset/OpacitySensor':'<params id="drawingangle"/>'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:self.assertTrue(self.imported(tmp,patch).skipped)
+ @unittest.skipUnless(os.environ.get('OLD120_BASELINE'), 'Historical baseline requires OLD120_BASELINE')
  def test_old120_whole_record_identity_is_unchanged(self):
   expected=json.loads(Path(os.environ['OLD120_BASELINE']).read_text())
   with tempfile.TemporaryDirectory()as tmp:
