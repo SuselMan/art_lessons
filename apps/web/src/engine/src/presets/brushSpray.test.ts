@@ -9,6 +9,13 @@ const spray:BrushSpray={version:1,diameter:100,scale:1,aspect:1,angle:0,count:10
 const brush:BrushDescriptor={id:'test',version:42,model:'stamp',category:'scatter',tip:{kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0},paperInteraction:0,spacing:.25,flow:1,flowPer:'stamp',sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],pressureSmoothingPx:0,opacity:1,spray,behavior:{version:2}}
 const dab:Dab={x:0,y:0,size:100,angle:0,aspectRatio:1,pressure:.5,tiltX:0,tiltY:0,opacity:1,t:0}
 describe('Spray population',()=>{
+ it('uses one opacity sample per dab unless per-particle color is enabled',()=>{
+  const common={...spray,count:8,color:{...spray.color,randomOpacity:true,perParticle:false}}
+  const perDab=sprayStamps({...brush,spray:common},dab,12,0,0)
+  const perParticle=sprayStamps({...brush,spray:{...common,color:{...common.color,perParticle:true}}},dab,12,0,0)
+  expect(perDab).toHaveLength(8);expect(new Set(perDab.map(p=>p.flowScale)).size).toBe(1)
+  expect(perParticle).toHaveLength(8);expect(new Set(perParticle.map(p=>p.flowScale)).size).toBeGreaterThan(1)
+ })
  it('supports the native jitter endpoint without clamping placement',()=>{
   const zero={...brush,spray:{...spray,jitter:0}},four={...brush,spray:{...spray,jitter:4}},five={...brush,spray:{...spray,jitter:5}}
   expect(isBrushSpray(five.spray)).toBe(true);expect(isBrushSpray({...spray,jitter:5.01})).toBe(false)
