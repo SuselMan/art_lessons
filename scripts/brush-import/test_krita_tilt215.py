@@ -7,6 +7,13 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_hatching_texture_strength_kpp(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  options=embedded_texture_params()+'<param name="Texture/Strength/Sensor"><![CDATA[<params id="ytilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='hatchingbrush',resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'kritaTiltY')
  def test_hatching_axes_kpp(self):
   options=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="'+axis+'"/>]]></param>' for option,axis in (('Angle','xtilt'),('Crosshatching','ytilt'),('Separation','xtilt'),('Thickness','ytilt')))
   with tempfile.TemporaryDirectory() as tmp:

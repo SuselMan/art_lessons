@@ -121,3 +121,11 @@ it('applies axis tilt to Hatching separation and thickness',async()=>{
  const hatch=(tiltX:number)=>{const d={...dab,tiltX};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0].hatching!}
  expect(hatch(0).separation).toBe(2);expect(hatch(30).separation).toBe(8);expect(hatch(0).thickness).toBe(8);expect(hatch(30).thickness).toBe(4)
 })
+
+it('routes axis strength into the texture clip of a Hatching stamp',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,hatching:{version:1 as const,angle:0,separation:8,thickness:4,origin:[0,0] as [number,number],style:'none' as const,intervals:4,antialias:true,subpixel:true},behavior:{version:2 as const,modulations:{grainDepth:[{control:'kritaTiltY' as const,minimum:0,jitter:0}]}}}
+ const stamp=(tiltY:number)=>{const d={...dab,tiltY};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0]}
+ expect(stamp(0).grainDepth).toBe(1);expect(stamp(30).grainDepth).toBe(.5);expect(stamp(30).hatching).toEqual(stamp(0).hatching)
+})

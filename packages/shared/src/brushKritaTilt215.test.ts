@@ -44,3 +44,10 @@ it('admits axis-driven Hatching dynamics without new timer or texture authority'
  expect(hasKritaTilt215Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
  d.version=47;expect(isBrushLibrary(l)).toBe(false);d.version=215;d.behavior.timing={version:1,rate:20,ignoreDistanceSpacing:false};expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits Hatching alpha texture with axis strength and rejects non-native modes',()=>{
+ const l=library(),d=l.brushes[0].descriptor as any,id='asset:'+'c'.repeat(64);(l.assets as any[]).push({id,size:2,file:'c'.repeat(64)+'.bin'})
+ d.flow=1;d.behavior.rendering={mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'};d.behavior.modulations={grainDepth:[{control:'kritaTiltY',minimum:0,jitter:0}]}
+ d.hatching={version:1,angle:0,separation:8,thickness:4,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true};d.texture={id,periodPx:2,strength:.8,application:{mode:'multiply',soft:false}}
+ expect(isBrushLibrary(l)).toBe(true);d.texture.application.mode='subtract';expect(isBrushLibrary(l)).toBe(true);d.texture.application.mode='overlay';expect(isBrushLibrary(l)).toBe(false)
+})
