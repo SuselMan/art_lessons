@@ -36,3 +36,18 @@ class HatchingDoubleByteArray(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             data=kpp(engine='hatchingbrush',resources='<param name="Hatching/separation" type="bytearray">MA==</param>')
             with self.assertRaisesRegex(ValueError,'separation'):preset(data,'bad.kpp',Catalog(Path(tmp)),{})
+    def test_typed_intervals_follow_plain_integer_and_fallback(self):
+        for value in ('2','5','0','8',' +3 '):
+            with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
+                encoded=base64.b64encode(value.encode()).decode()
+                common='<param name="PaintOpAction">1</param><param name="Hatching/separation">6</param><param name="PressureSeparation">true</param>'
+                typed=common+f'<param name="Hatching/separationintervals" type="bytearray">{encoded}</param>'
+                plain=common+f'<param name="Hatching/separationintervals">{value}</param>'
+                a=preset(kpp(engine='hatchingbrush',resources=typed),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
+                b=preset(kpp(engine='hatchingbrush',resources=plain),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
+                self.assertNotEqual(a['id'],b['id']);a.pop('id');b.pop('id');self.assertEqual(a,b)
+    def test_typed_noninteger_active_intervals_remain_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            encoded=base64.b64encode(b'2.0').decode()
+            extra=f'<param name="PressureSeparation">true</param><param name="Hatching/separationintervals" type="bytearray">{encoded}</param>'
+            with self.assertRaises(ValueError):preset(kpp(engine='hatchingbrush',resources=extra),'bad.kpp',Catalog(Path(tmp)),{})

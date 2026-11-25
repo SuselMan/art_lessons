@@ -52,6 +52,12 @@ def hatching_preset(data,root,params,name,catalog,external):
     checked=params.get('PressureSeparation')
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')
+    interval_node=next((p for p in root.findall('param') if p.get('name')=='Hatching/separationintervals'),None)
+    if interval_node is not None and interval_node.get('type')=='bytearray':
+        interval_text=_qt_guard_text(interval_node).strip(' \t\r\n\v\f')
+        if enabled(checked) and not re.fullmatch(r'[+-]?[0-9]+',interval_text):
+            raise ValueError('Hatching checked separation without valid integer intervals is unsupported')
+        params['Hatching/separationintervals']=interval_text
     separation_fallback=False
     if enabled(checked):
         raw_intervals=params.get('Hatching/separationintervals')
