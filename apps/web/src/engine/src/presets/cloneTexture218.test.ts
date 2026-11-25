@@ -60,3 +60,10 @@ it('admits textured Reset220 with its exact reset contract',()=>{
  expect(isBrushLibrary(l)).toBe(true);expect(brushPreparationResources(b)).toEqual(expect.arrayContaining([expect.objectContaining({id,grain:true})]))
  b.version=213;expect(isBrushLibrary(l)).toBe(false);b.version=218;expect(isBrushLibrary(l)).toBe(false);b.version=220;b.clone.moveSourcePoint=false;expect(isBrushLibrary(l)).toBe(false)
 })
+import{hasCloneHealing152Scope}from'@grafetto/shared'
+it('admits scalar texture for local and projected Healing only in version221',()=>{
+ for(const projection of [false,true]){const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'f'.repeat(64)}` as const;b.version=221;b.clone={version:1,moveSourcePoint:true,healing:'lab-ratio-v1',sourcePolicy:'canonical-begin-v1',...(projection?{source:'projectionCanvas' as const}:{})};delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+  b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode:'multiply',soft:false}};l.assets=[{id,size:8,file:`${'f'.repeat(64)}.bin`}];expect(hasCloneHealing152Scope(b)).toBe(true);expect(isBrushLibrary(l)).toBe(true)
+  b.version=152;expect(isBrushLibrary(l)).toBe(false);b.version=221;b.clone.healing=undefined;expect(isBrushLibrary(l)).toBe(false)
+ }
+})

@@ -86,3 +86,17 @@ class CloneTests(unittest.TestCase):
             catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=params),'reset.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
             self.assertEqual(d['version'],220);self.assertTrue(d['clone']['resetSourcePoint']);self.assertEqual(d['texture']['application']['mode'],'multiply')
             catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)
+
+    def test_native_healing_with_texture(self):
+        import io
+        from PIL import Image
+        from convert import portable_bundle
+        import json,base64
+        image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
+        for projection in (False,True):
+            params=('<param name="Duplicateop/Healing">true</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">1</param>'+('<param name="Duplicateop/CloneFromProjection">true</param>' if projection else ''))
+            with self.subTest(projection=projection),tempfile.TemporaryDirectory() as folder:
+                catalog=Catalog(Path(folder)/'native');r=preset(kpp(engine='duplicate',resources=params),'healing.kpp',catalog,{'pattern.png':data.getvalue()});d=r['descriptor']
+                self.assertEqual(d['version'],221);self.assertEqual(d['clone']['healing'],'lab-ratio-v1');self.assertEqual(d['texture']['application']['mode'],'subtract')
+                self.assertEqual(d['clone'].get('source'),'projectionCanvas' if projection else None)
+                catalog.brushes.append(r);lib=catalog.write();env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}};p=Path(folder)/'portable.json';p.write_text(json.dumps(env));out=Catalog(Path(folder)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)

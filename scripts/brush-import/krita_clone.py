@@ -32,8 +32,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     finally:CLONE_RADIAL200.reset(token)
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
-    texture_candidate=allow_reset and bool(d.get('texture')) and not healing
-    if healing and any(k in d for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
+    texture_candidate=allow_reset and bool(d.get('texture')) and not (reset and healing)
+    if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
     d['clone']={'version':1,'moveSourcePoint':enabled(params.get('Duplicateop/MoveSourcePoint','true'))}
@@ -47,7 +47,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if radial_aa:d['version']=200
     if healing:
         from clone_healing152 import clone_healing152_scope
-        d['version']=152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
+        d['version']=221 if texture_candidate else 152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
         if not clone_healing152_scope(d):raise ValueError('Healing152 requires ordinary static root mask')
     if reset:
         if d['version']!=54 or d['clone']['moveSourcePoint'] is not True:
@@ -55,7 +55,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         d['version']=213;d['clone']['resetSourcePoint']=True
     if texture_candidate:
         from clone_texture218 import clone_texture218_scope
-        d['version']=220 if reset else 219 if projection else 218
+        d['version']=221 if healing else 220 if reset else 219 if projection else 218
         if not clone_texture218_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Clone Texture218 requires supported scalar alpha texture')
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads frozen pre-stroke layer, NORMAL OVER per dab. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
