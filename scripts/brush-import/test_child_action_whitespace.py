@@ -33,7 +33,10 @@ class ActionWhitespace(unittest.TestCase):
             c=convert(png_preset(duplicate),Path(tmp));self.assertEqual(len(c.skipped),1)
         next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled').text='false'
         with tempfile.TemporaryDirectory() as tmp:
-            c=convert(png_preset(root),Path(tmp));self.assertEqual(c.skipped,[]);self.assertNotIn('dual',c.brushes[0]['descriptor']['behavior'])
+            (Path(tmp)/'typed').mkdir();(Path(tmp)/'plain').mkdir()
+            c=convert(png_preset(root),Path(tmp)/'typed');self.assertEqual(c.skipped,[]);descriptor=c.brushes[0]['descriptor'];self.assertNotIn('dual',descriptor['behavior']);self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'alphaDarken')
+            plain=copy.deepcopy(root);action=next(p for p in plain.findall('param') if p.get('name')=='PaintOpAction');action.attrib.pop('type');action.text='2'
+            expected=convert(png_preset(plain),Path(tmp)/'plain');self.assertEqual(expected.skipped,[]);self.assertEqual({k:v for k,v in descriptor.items() if k!='id'},{k:v for k,v in expected.brushes[0]['descriptor'].items() if k!='id'})
     def test_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'test.bundle'

@@ -2815,8 +2815,6 @@ def preset(data,name,catalog,external,depth=0,**options):
             qt_text=action_text.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else action_text.strip()
             if not re.fullmatch(r'\+?0*1',qt_text) and action_text!='2':
                 raise ValueError('Unsupported noncanonical Pixel PaintOpAction; native Wash is not silently approximated')
-            if node.get('type')=='bytearray' and action_text=='2' and not (enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root)):
-                raise ValueError('Unsupported typed Pixel PaintOpAction Wash')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
     try:

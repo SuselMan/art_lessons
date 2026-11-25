@@ -166,7 +166,7 @@ class MaskEnabledBooleanGuard(unittest.TestCase):
                 out = Catalog(Path(tmp) / 'out')
                 convert_krita(path, out)
                 self.assertFalse(out.brushes)
-                expected = 'Unsupported typed Pixel PaintOpAction Wash' if source == b'2' else 'Unsupported noncanonical Pixel PaintOpAction'
+                expected = 'Unsupported noncanonical MaskingBrush/Enabled' if source == b'2' else 'Unsupported noncanonical Pixel PaintOpAction'
                 self.assertIn(expected, out.skipped[0]['reasons'][0])
         for payload in ('@@@', '/w=='):
             with self.subTest(payload=payload), tempfile.TemporaryDirectory() as tmp:
@@ -187,5 +187,5 @@ class MaskEnabledBooleanGuard(unittest.TestCase):
             out = Catalog(root / 'out')
             convert_krita(path, out)
             self.assertTrue(any(row['source'] == 'valid.kpp' for row in out.brushes))
-            self.assertTrue(any(row['name'] == 'wash' and 'Unsupported typed Pixel PaintOpAction Wash' in row['reasons'][0] for row in out.skipped))
+            self.assertTrue(any(row['name'] == 'wash' and 'Unsupported noncanonical MaskingBrush/Enabled' in row['reasons'][0] for row in out.skipped))
             self.assertFalse(any(row['name'] == 'buildup' and 'Unsupported noncanonical MaskingBrush/Enabled' in row['reasons'][0] for row in out.skipped))
