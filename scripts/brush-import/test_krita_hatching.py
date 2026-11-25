@@ -26,7 +26,8 @@ class HatchingTests(unittest.TestCase):
             with self.subTest(action=action):
                 result=self.convert(action)
                 self.assertEqual(result['descriptor']['behavior']['rendering']['accumulation'],'directOver')
-        for value in ('2','0','3','garbage'):
+        self.assertEqual(self.convert('<param name="PaintOpAction">2</param>')['descriptor']['behavior']['rendering']['accumulation'],'alphaDarken')
+        for value in ('0','3','garbage'):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError,'Hatching Wash or unrecognized painting mode'):
                 self.convert('<param name="PaintOpAction">'+value+'</param>')
     def test_text_icc_metadata_does_not_abort_bundle(self):

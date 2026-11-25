@@ -956,6 +956,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==223:
+            from hatching_wash223 import hatching_wash223_scope
+            if depth or not hatching_wash223_scope(d):raise ValueError('Invalid Hatching Wash223 scope')
         if isinstance(d,dict) and d.get('version')==222:
             from hatching_texture222 import hatching_texture222_scope
             if depth or not hatching_texture222_scope(d):raise ValueError('Invalid Hatching Texture222 scope')

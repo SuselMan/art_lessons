@@ -53,7 +53,10 @@ def hatching_preset(data,root,params,name,catalog,external):
         raw_intervals=params.get('Hatching/separationintervals')
         if not isinstance(raw_intervals,str) or not re.fullmatch(r'[+-]?[0-9]+',raw_intervals.strip()):
             raise ValueError('Hatching checked separation without valid integer intervals is unsupported')
-    if 'PaintOpAction' in params and params['PaintOpAction'] != '1':
+    wash=params.get('PaintOpAction','1')=='2'
+    if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing')):
+        raise ValueError('Hatching Wash223 requires an unmasked, non-erase, untimed root')
+    if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Hatching timed input is not implemented')
     if params.get('CompositeOp','normal')!='normal':raise ValueError('Hatching supports normal compositing only')
@@ -157,6 +160,11 @@ def hatching_preset(data,root,params,name,catalog,external):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
+    if wash:
+        from hatching_wash223 import hatching_wash223_scope
+        d['version']=223
+        d['behavior']['rendering']['accumulation']='alphaDarken'
+        if not hatching_wash223_scope(d):raise ValueError('Hatching Wash223 requires ordinary untextured root')
     if texture_mode in (4,5,6,7,8,9,10,11):
         from hatching_texture222 import hatching_texture222_scope
         d['version']=222
