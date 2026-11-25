@@ -37,6 +37,17 @@ class Selection91(unittest.TestCase):
    self.assertEqual(animation['mode'],'pressure')
    self.assertEqual(animation['rank'],2)
    self.assertEqual(len(animation['frames']),2)
+ def test_strided_pressure_rank_and_actual_counts(self):
+  for count,rank,actual in [(4,2,1),(4,2,2),(6,3,2),(8,4,4),(12,3,4),(16,4,8)]:
+   with self.subTest(count=count,rank=rank,actual=actual):
+    raw=pipe('pressure',count,actual).replace(('rank0:%d'%count).encode(),('rank0:%d'%rank).encode())
+    parsed=gih(raw);original=gih(pipe('pressure',count,actual))['frames']
+    self.assertEqual(parsed['selectorRank'],rank)
+    self.assertEqual([x.getpixel((0,0)) for x in parsed['frames']],
+                     [original[((count//rank)*i)%actual].getpixel((0,0)) for i in range(rank)])
+  for count,rank,actual in [(6,3,3),(8,4,3),(6,4,2)]:
+   raw=pipe('pressure',count,actual).replace(('rank0:%d'%count).encode(),('rank0:%d'%rank).encode())
+   with self.subTest(count=count,rank=rank,actual=actual),self.assertRaises(ValueError):gih(raw)
  def test_constant_and_eof_single_frame(self):
   for mode in ['constant','pressure']:
    for count in [1,2]:

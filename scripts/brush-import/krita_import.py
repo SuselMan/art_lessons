@@ -322,8 +322,8 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank')
-        pressure_stride_4_2=dim==1 and sel0=='pressure' and rank==2 and count==4 and params.get('ncells')=='4'
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not pressure_stride_4_2 and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        pressure_stride=dim==1 and sel0=='pressure' and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not pressure_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'
@@ -366,13 +366,18 @@ def gih(data, preserve_color=False):
         product=math.prod(v['rank'] for v in dimensions)
         if product>256 or decoded_count>product:
             raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
-    if pressure_stride_4_2 and dimensions is None:
-        # With four actual cells Krita's uint32(2 * pressureIndex) % 4
-        # is exactly represented by these two references, including negative
-        # signed indices. Other actual counts need a separate uint32 proof.
-        if decoded_count!=4:raise ValueError('Strided GIH pressure requires all four declared frames')
+    if pressure_stride and dimensions is None:
+        # The uint32 wrap and the selector cycle both disappear modulo the
+        # actual frame count when it divides 2**32 and stride*rank=ncells.
+        # Signed overflow in Krita's multiplication is undefined and is not
+        # claimed as equivalent; only its defined input domain is supported.
+        if decoded_count & (decoded_count-1) or count%decoded_count:
+            raise ValueError('Strided GIH pressure requires a power-of-two actual frame count dividing ncells')
         if len(set(frame_channels))!=1:raise ValueError('Strided GIH pressure requires uniform frame channels')
-        frames=[frames[0],frames[2]]
+        stride=count//rank
+        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
+            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
+        frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
     if dimensions is None and mode in('random','incremental') and rank not in(0,count):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
         # actual EOF frame count modulo. Repeated references encode the same
@@ -382,7 +387,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or pressure_stride_4_2) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or pressure_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1238,7 +1243,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['mode'] in ('constant','pressure'):d['version']=max(d['version'],91)
             if pipe['mode']=='velocity':d['version']=max(d['version'],92)
             if pipe['declaredCount']!=pipe['decodedCount']:
-                notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; retained actual frames as Krita does."))
+                notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; " + ('strided selector references those actual frames.' if pipe.get('selectorRank') else 'retained actual frames as Krita does.')))
             if pipe.get('zeroStrideSelection'):
                 reason='The missing ncells defaults to 0' if pipe['zeroStrideMissingCells'] else 'Krita clamps ncells:0 to 1'
                 notes.append(compatibility('gihZeroStride',reason+'; integer division by the declared rank gives a zero frame stride, so this pipe selects its first frame.','supported'))

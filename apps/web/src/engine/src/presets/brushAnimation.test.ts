@@ -115,6 +115,18 @@ describe('revision91 native pipe selectors',()=>{
       expect(selectedCells[brushAnimationIndex(b.tip,0,0,0,pressure)]).toBe(nativeCell)
     }
   })
+  it('preserves strided pressure frame selection for admitted EOF counts',()=>{
+    for(const [count,rank,actual] of [[4,2,1],[6,3,2],[8,4,4],[12,3,4],[16,4,8]]){
+      const b=selected('pressure',rank), stride=count/rank
+      b.tip.animation!.frames=Array.from({length:rank},(_,i)=>frames[(stride*i)%actual%frames.length])
+      for(const pressure of [-1,0,.25,.5,1,1.5,2]){
+        const raw=BigInt(Math.trunc(Math.fround(pressure)*(rank-1)+.5))
+        const native=Number(BigInt.asUintN(32,BigInt(stride)*raw)%BigInt(actual))
+        const selectedIndex=brushAnimationIndex(b.tip,0,0,0,pressure)
+        expect((stride*selectedIndex)%actual).toBe(native)
+      }
+    }
+  })
   it('agrees with recorded f32 at every half threshold and both neighboring floats',()=>{
     const b=selected('pressure',257)
     for(let i=0;i<256;i++){
