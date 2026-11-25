@@ -7,6 +7,12 @@ from krita_tilt215 import scope,validate_tilt215
 from test_krita import kpp
 
 class KritaTilt215(unittest.TestCase):
+ def test_scatter_kpp(self):
+  options='<param name="PressureScatter">true</param><param name="ScatterSensor"><![CDATA[<params id="ytilt"/>]]></param><param name="ScatterValue">.7</param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],215);self.assertTrue(scope(d))
+   self.assertEqual(d['behavior']['modulations']['scatter'][0]['control'],'kritaTiltY')
  def test_ratio_spacing_and_mirror_kpp(self):
   options=''.join('<param name="Pressure'+option+'">true</param><param name="'+option+'Sensor"><![CDATA[<params id="xtilt"/>]]></param>' for option in ('Ratio','Spacing','Mirror'))
   options+='<param name="HorizontalMirrorEnabled">true</param>'

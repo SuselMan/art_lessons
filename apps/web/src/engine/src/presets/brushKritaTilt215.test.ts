@@ -44,3 +44,14 @@ it('applies axis response to ratio, spacing and mirroring',async()=>{
  const step=(tiltX:number)=>{const d={...dab,tiltX};return brushSourceSpacingAxes(brush,d,beginBrushBehavior(d),spacing,1,0).x}
  expect(step(30)).toBeCloseTo(step(0)/2)
 })
+
+it('uses axis tilt to scale deterministic scatter displacement',async()=>{
+ const {DIGITAL_BRUSHES}=await import('./digitalBrushPresets')
+ const {behaviorStampsForDab}=await import('./brushBehavior')
+ const brush={...DIGITAL_BRUSHES[0],version:215,scatter:{count:1,radius:.7,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2 as const,scatter:{placement:'xyUniform' as const,bothAxes:true,countJitter:0},modulations:{scatter:[{control:'kritaTiltX' as const,minimum:0,jitter:0}]}}}
+ const stamp=(tiltX:number)=>{const d={...dab,x:30,y:40,tiltX};return behaviorStampsForDab(brush,d,beginBrushBehavior(d),[1,1,1])[0]}
+ const a=stamp(0),b=stamp(30),c=stamp(60)
+ expect(Math.hypot(a.x-30,a.y-40)).toBeGreaterThan(0)
+ expect(b.x-30).toBeCloseTo((a.x-30)/2);expect(b.y-40).toBeCloseTo((a.y-40)/2)
+ expect(c.x).toBe(30);expect(c.y).toBe(40)
+})
