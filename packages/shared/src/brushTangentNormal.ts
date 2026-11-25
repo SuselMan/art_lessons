@@ -14,14 +14,14 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   if(d.tangentNormal===undefined)return true
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const t=d.tangentNormal,b=d.behavior
-  return isTangentNormalOptions(t,stationary||d.version===209,d.version===216)
-    &&(d.version===216 ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation')    &&d.model==='stamp'&&d.paperInteraction===0
+  return isTangentNormalOptions(t,stationary||d.version===209,[216,217].includes(Number(d.version)))
+    &&([216,217].includes(Number(d.version)) ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation')    &&d.model==='stamp'&&d.paperInteraction===0
     &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet'].every(k=>d[k]===undefined)
     &&record(d.tip)&&d.tip.color===undefined&&d.tip.material===undefined
     &&record(b)&&b.version===2&&b.dual===undefined&&b.wetMix===undefined&&b.colorAdjustment===undefined
     &&['hue','saturation','brightness'].every(k=>!record(b.dynamics)||b.dynamics[k]===undefined)
     &&['hue','saturation','brightness'].every(k=>!record(b.modulations)||b.modulations[k]===undefined)
-    &&record(b.rendering)&&(b.rendering.accumulation==='directOver'||hasTangentNormalWash136Scope(d,policy))
+    &&record(b.rendering)&&(d.version===216 ? b.rendering.accumulation==='directOver' : d.version===217 ? hasTangentNormalWash136Scope(d,policy) : b.rendering.accumulation==='directOver'||hasTangentNormalWash136Scope(d,policy))
 }
 
 function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boolean {
@@ -37,7 +37,7 @@ function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boole
 export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(value,policy)
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),n=(v:unknown,a:number,b:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b
- if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.tangentNormal)||typeof value.tangentNormal.direction!=='string'||!isTangentNormalOptions(value.tangentNormal,stationary||value.version===209))return false
+ if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.tangentNormal)||typeof value.tangentNormal.direction!=='string'||!isTangentNormalOptions(value.tangentNormal,stationary||value.version===209,value.version===217))return false
  const t=value.tip,b=value.behavior,g=t.profile,r=b.rendering
  const bitmap=value.version===207,point=value.version===209
  const maskOk=bitmap?t.kind==='bitmap'&&typeof t.mask==='string'&&obj(t.maskBounds)&&obj(t.imageSampling)&&t.imageSampling.kind==='integer-pyramid'&&t.imageSampling.signal==='inverse-gray'&&Object.keys(t).every(k=>['kind','aspect','hardness','rotation','angle','mask','maskBounds','imageSampling'].includes(k)):t.kind==='procedural'&&obj(g)&&Object.keys(g).every(k=>['kind','shape','horizontalFade','verticalFade','antialias'].includes(k))&&g.kind==='standard'&&g.shape==='ellipse'&&n(g.horizontalFade,0,1)&&n(g.verticalFade,0,1)&&typeof g.antialias==='boolean'&&Object.keys(t).every(k=>['kind','aspect','hardness','rotation','angle','profile',...(point?['alphaThreshold']:[])].includes(k))&&(!point||obj(t.alphaThreshold)&&t.alphaThreshold.value===1&&t.alphaThreshold.softness===0&&value.tangentNormal.sharpnessChecked===true)

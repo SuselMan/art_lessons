@@ -956,9 +956,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
-        if isinstance(d,dict) and (d.get('version')==216 or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
+        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
             t=d.get('tangentNormal');b=d.get('behavior')
-            if depth or d.get('version')!=216 or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!='directOver':raise ValueError('Tangent Rotation216 requires root directOver')
+            if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
         if isinstance(d,dict) and d.get('version')==214:
             from deform_wide214 import deform_wide214_scope
             if depth or not deform_wide214_scope(d):raise ValueError('Invalid Deform214 wide-spacing scope')

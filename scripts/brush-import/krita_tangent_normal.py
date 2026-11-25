@@ -12,7 +12,6 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
         return int(value)if integer else value
     direction=number('directionType',0,0,3,True)
-    if direction==2 and params.get('PaintOpAction','1')=='2':raise ValueError('Tangent Rotation Wash unsupported')
     channels=[number('swizzle'+key,default,0,5,True)for key,default in [('Red',0),('Green',2),('Blue',4)]]
     elevation=number('elevationSensitivity',100,0,100)/100
     mix=number('mixValue',50,0,100)/100
@@ -44,7 +43,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         # Native paintAt applies Opacity, never the constructed Flow option.
         # New imports correct unused Flow only in this versioned Wash branch.
         point=d['tip'].get('kind')=='procedural' and d['tip'].get('alphaThreshold')=={'value':1,'softness':0} and enabled(params.get('PressureSharpness'))
-        d['version']=209 if point else 207 if d['tip'].get('kind')=='bitmap' else 206 if d['tip'].get('aspect')!=1 else 136;d['flow']=1;d['flowByPressure']=[[0,1],[1,1]]
+        d['version']=217 if direction==2 else 209 if point else 207 if d['tip'].get('kind')=='bitmap' else 206 if d['tip'].get('aspect')!=1 else 136;d['flow']=1;d['flowByPressure']=[[0,1],[1,1]]
         if point:d['tangentNormal']['sharpnessChecked']=True
         rendering['accumulation']='alphaDarken'
         if enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or not tangent_wash136_scope(d):raise ValueError('Tangent Wash136 requires root static standard alpha generator')

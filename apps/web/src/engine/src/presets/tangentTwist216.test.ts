@@ -11,3 +11,9 @@ it('uses recorded degrees with canvas rotation and rejects missing replay inputs
  expect(tangentNormalColor(brush.tangentNormal!,dab,0)).toEqual([1,128/255,0]);expect(tangentNormalColor(brush.tangentNormal!,dab,Math.PI/2)).toEqual([128/255,1,0]);expect(()=>assertRecordedPen188Inputs(brush,[{...dab,sourceTwist:undefined}])).toThrow()
  const old=tangent136();expect(isBrushLibrary(library136())).toBe(true);expect(old.tangentNormal!.direction).toBe('tilt')
 })
+it('renders rotation with the existing Wash scope and requires recorded pen data',()=>{
+ const library=library136(),brush=library.brushes[0].descriptor;brush.version=217;brush.tangentNormal!.direction='rotation'
+ expect(isBrushLibrary(library)).toBe(true)
+ const dab={...dab136(60),sourceTwist:90,sourceTangentialPressure:.5};expect(hasBrushSourceInputs(brush,[dab])).toBe(true);expect(tangentNormalColor(brush.tangentNormal!,dab,0)).toEqual([1,128/255,0]);expect(()=>assertRecordedPen188Inputs(brush,[{...dab,sourceTwist:undefined}])).toThrow()
+ brush.behavior!.rendering!.accumulation='directOver';expect(isBrushLibrary(library)).toBe(false)
+})
