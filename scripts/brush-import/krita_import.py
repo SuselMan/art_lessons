@@ -680,6 +680,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 value=params.get(flag_name)
                 if isinstance(value,str) and value.lower() not in ('','0','false'):
                     params[flag_name]='true'
+            # Krita reads these five fields with getInt, not getDouble.
+            # Preserve original bytes for identity while correcting the local
+            # QString/QByteArray conversion used by the texture compiler.
+            from brush_numeric import qt_text_int
+            nodes={node.get('name'):node for node in root.findall('param')}
+            for key in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight'):
+                field='Texture/Pattern/'+key
+                if field in params:
+                    params[field]=str(qt_text_int(params[field],bytearray=nodes[field].get('type')=='bytearray'))
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.
