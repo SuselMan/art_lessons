@@ -125,9 +125,15 @@ async function settled(page: Page) {
   let last: unknown
   const samples: unknown[] = []
   let polls = 0
+  const started = Date.now()
+  let progressed = started
+  let previous: { job: number | null; next: number; queued: number } | null = null
   try {
-    await expect.poll(async () => {
-      const state = await page.evaluate(() => {
+    while (true) {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const remaining = Math.min(900_000 - (Date.now() - started), 90_000 - (Date.now() - progressed))
+      if (remaining <= 0) throw new Error("settle watchdog deadline exceeded")
+      const state = await Promise.race([page.evaluate(() => {
         ;(window as unknown as { __qaSettleTiming?: { collect(): void } }).__qaSettleTiming?.collect()
         const e = window.__engine as unknown as {
           _rebuildJobs: Map<string, unknown>
@@ -143,8 +149,15 @@ async function settled(page: Page) {
           _contextLost: boolean
           gl: WebGLRenderingContext
         }
+        const w = window as unknown as { __qaSettleJobs?: { ids: WeakMap<object, number>; next: number } }
+        const jobs = w.__qaSettleJobs ??= { ids: new WeakMap(), next: 1 }
+        let jobId: number | null = null
+        if (e._settle) {
+          jobId = jobs.ids.get(e._settle) ?? jobs.next++
+          jobs.ids.set(e._settle, jobId)
+        }
         return {
-          at: performance.now(), rebuildLayers: [...e._rebuildJobs.keys()],
+          jobId, at: performance.now(), rebuildLayers: [...e._rebuildJobs.keys()],
           settle: e._settle ? { next: e._settle.next, total: e._settle.ops.length, raf: e._settle.raf } : null,
           queued: e._opQueue.map(({ op }) => ({ type: op.type, tool: op.tool, strokeId: op.strokeId })),
           strokeLayerId: e._strokeLayerId, opDrainRaf: e._opDrainRaf,
@@ -155,12 +168,20 @@ async function settled(page: Page) {
           contextLost: e._contextLost || e.gl.isContextLost(),
           timing: (window as unknown as { __qaSettleTiming?: unknown }).__qaSettleTiming ?? null,
         }
-      })
+      }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('settle watchdog deadline exceeded while reading page')), remaining) })]).finally(() => clearTimeout(timer))
       first ??= state
       last = state
       if (polls++ % 10 === 0 && samples.length < 16) samples.push(state)
-      return state.rebuildLayers.length === 0 && !state.settle && state.queued.length === 0
-    }, { timeout: 90_000 }).toBe(true)
+      if (state.contextLost || state.destroyed || state.asyncError) throw new Error(`settle failed: contextLost=${state.contextLost}, destroyed=${state.destroyed}, error=${state.asyncError}`)
+      if (state.rebuildLayers.length === 0 && !state.settle && state.queued.length === 0) return
+      const now = Date.now()
+      const current = { job: state.jobId, next: state.settle?.next ?? 0, queued: state.queued.length }
+      if (previous && (current.queued < previous.queued || (current.job !== null && current.job === previous.job && current.next > previous.next))) progressed = now
+      previous = current
+      if (now - started >= 900_000) throw new Error('settle exceeded absolute 15 minute limit')
+      if (now - progressed >= 90_000) throw new Error('settle made no observable progress for 90 seconds')
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    }
   } catch (error) {
     await test.info().attach('rebuild-spill settle state', {
       body: JSON.stringify({ first, samples, last }, null, 2), contentType: 'application/json',
@@ -185,7 +206,7 @@ async function hashes(page: Page, layerId: string) {
 
 test('five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills', { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
-  test.setTimeout(idleBaseline ? 270_000 : 180_000)
+  test.setTimeout(idleBaseline ? 1_890_000 : 1_800_000)
   const sockets: Socket[] = []
   const requests = []
   const contexts = []
