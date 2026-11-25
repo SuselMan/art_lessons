@@ -185,9 +185,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     # initializeTwin reads each origin with getDouble's zero default.
     # initializeTwin reads a missing thickness as zero. The native renderer
     # rounds the scaled result and clamps its painted width to at least one.
-    # initializeTwin calls getDouble without a default; absent angle is zero.
-    angle_default=0 if 'Hatching/angle' not in params else -60
-    h={'version':1,'angle':number('angle',angle_default,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',0,0,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
+    # Paintop angle comes from KisHatchingOptionsData, whose default is -60;
+    # initializeTwin reads a separate angle with a different default.
+    h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',0,0,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
     notes=[];dynamics={}
     for option,key in [('Angle','angle'),('Crosshatching','cross'),('Separation','separation'),('Thickness','thickness')]:
         if not enabled(params.get('Pressure'+option)):continue
