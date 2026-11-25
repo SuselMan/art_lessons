@@ -47,6 +47,6 @@ export function isCurveTraceDescriptor(d:Record<string,unknown>,policy?:BrushStr
 export function hasCurveErase225Scope(v:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  if(!obj(v)||v.version!==225||!isCurveTraceDescriptor(v)||!obj(v.behavior)||!obj(v.behavior.rendering))return false
- const b=v.behavior,r=b.rendering
+ const b=v.behavior,r=v.behavior.rendering as Record<string,unknown>
  return b.erase===true&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='directOver'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
