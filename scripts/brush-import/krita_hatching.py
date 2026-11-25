@@ -59,7 +59,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Hatching timed input is not implemented')
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Hatching supports normal compositing only')
+    erase=params.get('CompositeOp','normal')=='erase'
+    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
+    if erase and (wash or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Hatching Erase224 requires ordinary Build-up root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
@@ -107,6 +109,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     ignored_rotation=strip_unused_native_rotation(transformed)
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.text='1'
+        if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
         if node.get('name') in texture_qt_normalized:
@@ -160,6 +163,11 @@ def hatching_preset(data,root,params,name,catalog,external):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
+    if erase:
+        from hatching_erase224 import hatching_erase224_scope
+        d['version']=224
+        d['behavior']['erase']=True
+        if not hatching_erase224_scope(d):raise ValueError('Hatching Erase224 requires ordinary untextured root')
     if wash:
         from hatching_wash223 import hatching_wash223_scope
         d['version']=223

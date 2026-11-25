@@ -59,3 +59,13 @@ export function hasHatchingWash223Scope(v:unknown):boolean {
  if(['texture','mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>v.tip[k]!==undefined))return false
  return !['dual','timing','wetMix','taper','grain','mirror','colorAdjustment','colorMix'].some(k=>b[k]!==undefined)&&b.erase!==true&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='alphaDarken'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
+
+/** Ordinary untextured constant-pigment Hatching eraser. */
+export function hasHatchingErase224Scope(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,b=d.behavior
+ if(d.version!==224||!b||typeof b!=='object'||Array.isArray(b))return false
+ const behavior=b as Record<string,unknown>,r=behavior.rendering
+ if(!r||typeof r!=='object'||Array.isArray(r))return false
+ return behavior.erase===true&&hasHatchingWash223Scope({...d,version:223,behavior:{...behavior,erase:false,rendering:{...r,accumulation:'alphaDarken'}}})&&(r as Record<string,unknown>).accumulation==='directOver'
+}
