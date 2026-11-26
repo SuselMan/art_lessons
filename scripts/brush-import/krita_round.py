@@ -101,11 +101,11 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
-    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
+    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
     if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
         notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct a Flow sensor option; copied Flow dynamics do not affect this paintop. Constant FlowValue remains restricted to 1 pending host-path verification.','supported'))
     if not TIMING195.get() and any(k in params for k in ('PressureOpacity','OpacitySensor','OpacityUseCurve','OpacityUseSameCurve','OpacitycommonCurve','OpacitycurveMode','CustomOpacity','CurveOpacity')):
-        notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics do not affect this paintop. The global OpacityValue remains applied.','supported'))
+        notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics are ignored in the ordinary indirect path. Global OpacityValue host behavior and direct fallback remain unverified.','approximate'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),

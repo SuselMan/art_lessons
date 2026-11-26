@@ -166,7 +166,7 @@ class RoundMarkerTests(unittest.TestCase):
                 row=self.read({'OpacityValue':'.4','PressureOpacity':flag,'OpacityUseCurve':'true','OpacitySensor':'not xml'})
                 before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                 self.assertEqual(after,before);self.assertEqual(row['sourceDefaults']['opacity'],.4)
-                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerOpacity' and n['status']=='supported' for n in row['compatibility']))
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerOpacity' and n['status']=='approximate' for n in row['compatibility']))
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
