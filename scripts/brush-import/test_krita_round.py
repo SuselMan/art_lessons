@@ -134,6 +134,21 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='roundMarkerEraser' and n['status']=='approximate' for n in row['compatibility']))
                 validate_portable_profile(d)
 
+    def test_erase_composite_without_eraser_flag_retains_marker_coverage(self):
+        baseline=self.read({'EraserMode':'true'})['descriptor']
+        for flag in ('false','0',''):
+            with self.subTest(flag=flag):
+                row=self.read({'EraserMode':flag,'CompositeOp':'erase'});actual=dict(row['descriptor']);expected=dict(baseline)
+                actual.pop('id');expected.pop('id');self.assertEqual(actual,expected)
+                self.assertTrue(actual['behavior']['erase'])
+        self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':'destination-out'},fail=True))
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Image.open(io.BytesIO(authored({'EraserMode':'false','CompositeOp':'erase'})));root=ET.fromstring(source.info['preset'])
+            node=next(n for n in root.findall('param') if n.get('name')=='CompositeOp');node.set('type','bytearray');node.text=base64.b64encode(b'erase').decode()
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+            path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+            self.assertEqual(catalog.skipped,[]);self.assertTrue(catalog.brushes[0]['descriptor']['behavior']['erase'])
+
     def test_eraser_overrides_stored_composite(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']
         for mode in ('multiply','copy','unknown-mode'):
