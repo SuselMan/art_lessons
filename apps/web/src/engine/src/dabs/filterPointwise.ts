@@ -34,6 +34,13 @@ vec4 filterColorBalance(vec4 original,float preserveLuminosity){
  return vec4(clamp(adjusted,0.0,1.0)*alpha,alpha);
 }
 vec4 filterPointwise(vec4 original,vec4 settings){
+ if(settings.w>10.5){
+  vec4 bytes=floor(clamp(original,0.0,1.0)*255.0+0.5);float a=bytes.a;
+  vec3 rgb=a>0.0?min(vec3(255.0),vec3(p117nearest(bytes.r*255.0,a),p117nearest(bytes.g*255.0,a),p117nearest(bytes.b*255.0,a))):vec3(0.0);
+  float intensity=floor((rgb.r*30.0+rgb.g*59.0+rgb.b*11.0+50.0)/100.0);
+  return vec4(vec3(intensity>settings.x?original.a:0.0),original.a);
+ }
+
  if(settings.w>9.5)return floor(clamp(original.a,0.0,1.0)*255.0+0.5)<0.5?vec4(0.0):original;
  if(settings.w>7.5){
   vec3 rgb=original.a>0.0?clamp(original.rgb/original.a,0.0,1.0):vec3(0.0);

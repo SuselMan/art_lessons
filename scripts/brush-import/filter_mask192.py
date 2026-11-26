@@ -30,6 +30,8 @@ def scope192(d,*,clock195=False):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(type(x)is not int or not 0<=x<=2147483647 for x in f['seeds']):return False
     elif kind=='hsvSaturation':
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'amount'} or not _number(f.get('amount'),-1,1):return False
+    elif kind=='threshold':
+        if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common|{'threshold'} or type(f.get('threshold')) is not int or not -1<=f['threshold']<=255:return False
     elif kind in ('maximize','minimize','resetTransparent'):
         if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common:return False
     elif kind=='colorBalance':
