@@ -60,13 +60,21 @@ class Rank0Zero872(unittest.TestCase):
    c=imported(tmp,(2,'dim:1 ncells:2 rank0:0 sel0:angular'))
    self.assertEqual(c.skipped,[])
    record=c.brushes[0];d=record['descriptor']
-   self.assertEqual(d['tip']['animation']['mode'],'constant')
+   self.assertEqual(d['tip']['animation']['mode'],'dimensions')
+   self.assertEqual(d['tip']['animation']['dimensions'],[{'mode':'angular','rank':1},{'mode':'constant','rank':1}])
+   self.assertEqual(len(d['tip']['animation']['frames']),1)
    notes={n['feature']:n for n in record['compatibility']}
-   self.assertIn('gihRankZeroAngular',notes)
-   self.assertNotEqual(notes['gihRankZeroAngular']['status'],'supported')
-   self.assertNotIn('gihAngular',notes)
-   self.assertFalse(any(n.get('feature')=='gihAngular'and n.get('status')=='supported'for n in record['compatibility']))
+   self.assertEqual(notes['gihRankZeroAngular']['status'],'approximate')
    self.assertTrue(any('gihRankZeroAngular' in w for w in record['warnings']))
+ def test_rank_zero_angular_qt_true_special_flags_fail_closed(self):
+  raw=pipe(2,2,header(2,'rank0:0 sel0:angular'))
+  for key in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'):
+   for value in ('yes','no','1'):
+    for typed in (False,True):
+     with self.subTest(key=key,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
+      text=base64.b64encode(value.encode()).decode() if typed else value;flag='<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+      p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=flag));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+      self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_demoted_incremental_is_reported(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=imported(tmp,(2,'dim:1 ncells:2 sel0:incremental'))

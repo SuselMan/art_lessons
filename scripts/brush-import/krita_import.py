@@ -1201,6 +1201,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
+            # sanitize() demotes rank-zero Angular to Constant but the
+            # parasite keeps needsMovement. Reuse the existing functional
+            # Angular gate with a single retained first frame, for plain root
+            # alpha Pixel only. First-request policy remains approximate.
+            from native_timing195 import _native_bool
+            rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
+            restricted_flags=('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')
+            # getBool uses QVariant: nonempty values such as yes/no are true.
+            # Do not fall back to a constant pipe after losing a mask or clock.
+            if rank_zero_angular and engine=='paintbrush' and not depth and any(_native_bool(params,k) for k in restricted_flags):
+                raise ValueError('Unsupported rank-zero Angular GIH with active mask, texture, timer or erase')
+            rank_zero_gate=(rank_zero_angular and engine=='paintbrush' and not depth and _allow_texture_material
+                and not pipe['coloured'] and not eraser and params.get('CompositeOp','normal')=='normal')
+            if rank_zero_gate:
+                pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
                 native_application=brush_application(definition,pipe['frames'])
@@ -1287,7 +1302,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # needsMovement=true, so Krita still withholds painting until the
                 # pointer moves; Grafetto's constant pipe has no such gate.
                 if pipe['rankZeroDemotion']['declaredMode']=='angular':
-                    notes.append(compatibility('gihRankZeroAngular','Declared rank0 is 0 or absent, so Krita sanitize() demotes the angular selection to constant while the parasite keeps needsMovement=true and withholds painting until drawingDistance>=0.5. Grafetto emits a constant pipe without that movement gate, so this pipe is not equivalent to Krita and visual match is not proven.','unsupported'))
+                    notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and uses the existing per-attempt Angular gate, whose first request differs from native.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
                 else:
                     notes.append(compatibility('gihRankZeroSelection','Declared rank0 is 0 or absent, so Krita sanitize() demotes the incremental selection to constant to avoid a divide by zero; both Krita and Grafetto then retain the first frame.','approximate'))
             selection_note=('Tilt selection collapses to the single actual EOF frame; no selector policy is emitted.'if pipe['mode']in('xtilt','ytilt')and len(frames)==1 else'Captured degree-axis F32 chooses Qt5 half-up round(tilt/2*rank)+integer(rank/2), uint32 then actual frame modulo; explicit qt5-half-up-v1, not normalized or native-device precision identity.'if pipe['mode']in('xtilt','ytilt')else'All pipe frames retained; random selection uses deterministic Grafetto per-dab randomness rather than Krita RNG.' if pipe['mode']=='random' else 'Incremental pipe selection uses dab sequence modulo actual frame count.' if pipe['mode']=='incremental' else 'Constant pipe selection retains the first frame.' if pipe['mode']=='constant' else 'Pressure pipe selection uses captured float32 pressure, native signed-int truncation and uint32 modulo actual frame count; declared rank is retained. Native input precision is not claimed.' if pipe['mode']=='pressure' else 'Angular pipe selection uses captured DrawingAngle and explicit first-request-v1 per-attempt movement policy; see gihAngular qualification.' if pipe['mode']=='angular' else 'Velocity pipe selection uses captured normalized float32 speed and round(log(1+speed)/3*(declared rank-.5)), modulo actual frames; declared rank<=256. Grafetto view-space EMA/max30 input differs from native smoothing; no native float-bit identity is claimed.')
