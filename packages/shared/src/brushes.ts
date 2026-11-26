@@ -1,3 +1,4 @@
+import {hasPixelPenumbra248Scope} from './brushPixelPenumbra248.js'
 import {hasPixelInterpolation246Scope} from './brushPixelInterpolation246.js'
 import {hasPixelQuadratic245Scope} from './brushPixelQuadratic245.js'
 import {hasPixelGamma243Scope} from './brushPixelGamma243.js'
@@ -565,6 +566,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if((d.version===248||record(d.behavior)&&record(d.behavior.rendering)&&['penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPenumbra248Scope(d)))return false
     if((d.version===246||record(d.behavior)&&record(d.behavior.rendering)&&['interpolation','interpolation2x'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelInterpolation246Scope(d)))return false
     if(d.version===244&&(maskRoot!==undefined||!hasMyPaintTilt244Scope(d)))return false
     if((d.version===245||record(d.behavior)&&record(d.behavior.rendering)&&['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelQuadratic245Scope(d)))return false
