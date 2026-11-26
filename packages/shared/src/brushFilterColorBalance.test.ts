@@ -73,3 +73,11 @@ it('admits bounded native threshold only in its filter scope',()=>{
  expect(isBrushLibrary(library192(brush))).toBe(true)
  brush.filter.threshold=256;expect(isBrushLibrary(library192(brush))).toBe(false)
 })
+
+it('admits normalize only in a closed native filter descriptor',()=>{
+ const brush=filter192()
+ brush.filter={version:3,kind:'normalize',maskPolicy:'native-dab-v1',sourcePolicy:'canonical-begin-v1',smudgeMode:false,composite:'copy'}
+ expect(isBrushLibrary(library192(brush))).toBe(true)
+ const bad=structuredClone(brush);Object.assign(bad.filter!,{ignored:42})
+ expect(isBrushLibrary(library192(bad))).toBe(false)
+})

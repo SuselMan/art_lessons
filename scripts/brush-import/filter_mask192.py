@@ -32,7 +32,7 @@ def scope192(d,*,clock195=False):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'amount'} or not _number(f.get('amount'),-1,1):return False
     elif kind=='threshold':
         if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common|{'threshold'} or type(f.get('threshold')) is not int or not -1<=f['threshold']<=255:return False
-    elif kind in ('maximize','minimize','resetTransparent'):
+    elif kind in ('maximize','minimize','resetTransparent','normalize'):
         if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common:return False
     elif kind=='colorBalance':
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'shadows','midtones','highlights','preserveLuminosity'} or type(f.get('preserveLuminosity'))is not bool:return False

@@ -57,6 +57,9 @@ def lower_filter192(data,root,params,name,catalog,external):
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
+    elif params.get('Filter/id')=='normalize':
+        # Native Normalize ignores its filter configuration.
+        f={'version':3,'kind':'normalize'}
     elif params.get('Filter/id')=='resettransparent':
         # Krita ignores this filter's configuration.
         f={'version':3,'kind':'resetTransparent'}
@@ -168,6 +171,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
+    if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','Native channel extrema are approximated on unassociated sRGB U8; byte rounding, transparency, other color spaces and GPU pixels require comparison.'))

@@ -41,6 +41,17 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_normalize_public_import_and_portable_scope(self):
+        import convert
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for smudge in ('true','false'):
+                raw=kpp(engine='filter',resources='<param name="Filter/id">normalize</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="ignored">42</param></filterconfig>')
+                path=root/(smudge+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+smudge));convert_krita(path,c)
+                self.assertFalse(c.skipped);row=c.brushes[0];d=row['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],'normalize')
+                self.assertTrue(any(n['feature']=='normalizeFilter' and n['status']=='approximate' for n in row['compatibility']))
+                validate_filter192_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                bad=copy.deepcopy(d);bad['filter']['ignored']=42;self.assertFalse(scope192(bad))
     def test_threshold_root_config_factory_fallback_and_portable(self):
         import convert
         with tempfile.TemporaryDirectory() as tmp:
