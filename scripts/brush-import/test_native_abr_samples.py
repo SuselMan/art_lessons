@@ -15,6 +15,9 @@ class NativeAbrSamples(unittest.TestCase):
     def test_original_ordinal_and_native_inversion(self):
         im=krita_abr_sample(fixture(),2)
         self.assertEqual(im.size,(2,1));self.assertEqual(list(im.getdata()),[(255,255,255),(0,0,0)])
+    def test_native_ignores_trailing_sample_bytes(self):
+        body=record(sample(bytes([0,255]))+bytes(8));raw=struct.pack('>HH',6,1)+b'8BIMsamp'+struct.pack('>I',len(body))+body+b'8BIMdesc'+struct.pack('>I',4)+struct.pack('>I',16)
+        self.assertEqual(krita_abr_sample(raw,1).tobytes(),bytes([255,255,255,0,0,0]))
     def test_native_section_scan_has_no_implicit_padding(self):
         base=fixture();prefix=struct.pack('>HH',6,1);unrelated=b'8BIMjunk'+struct.pack('>I',1)+b'x'
         self.assertEqual(krita_abr_sample(prefix+unrelated+base[4:],2).size,(2,1))

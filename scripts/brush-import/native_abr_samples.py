@@ -31,6 +31,7 @@ def krita_abr_sample(data, ordinal):
             depth,compression=s.num('H'),s.num('B')
             if depth!=8:raise ValueError('Unsupported native ABR sample depth')
             pixels=read_pixels(s,right-left,bottom-top,depth,compression)
-            if s.pos!=len(s.data):raise ValueError('Unexpected native ABR sample trailing bytes')
+            # Krita seeks to the declared record end after decoding; bytes
+            # remaining in that record are not part of the sample pixels.
             return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
     raise ValueError('Missing native ABR sample section')
