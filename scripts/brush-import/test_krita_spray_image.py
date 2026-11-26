@@ -21,7 +21,7 @@ def encoded(image):
 
 def kpp(reference='particle.png', *, embedded=None, md5=None, extra=None, shape=4, version='5.0'):
     root=ET.Element('Preset',{'paintopid':'spraybrush','name':'Own image shape fixture'})
-    params={'PaintOpAction':'1','Spray/diameter':'100','Spray/scale':'1','Spray/particleCount':'1','SprayShape/enabled':'true','SprayShape/shape':str(shape),'SprayShape/width':'9','SprayShape/height':'3','SprayShape/imageUrl':reference}
+    params={'PaintOpAction':'1','Spray/diameter':'100','Spray/scale':'1','Spray/aspect':'1','Spray/particleCount':'1','SprayShape/enabled':'true','SprayShape/shape':str(shape),'SprayShape/width':'9','SprayShape/height':'3','SprayShape/imageUrl':reference}
     params.update(extra or {})
     for key,value in params.items():ET.SubElement(root,'param',{'name':key}).text=value
     if embedded is not None:

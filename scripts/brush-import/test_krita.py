@@ -15,6 +15,12 @@ def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, im
     definition=definition or '<Brush type="auto_brush" spacing="0.2" angle="0"><MaskGenerator type="circle" ratio="0.5" hfade="1" vfade="1"/></Brush>'
     if not implicit_action and engine in ('sketchbrush', 'curvebrush', 'particlebrush', 'gridbrush', 'spraybrush') and 'name="PaintOpAction"' not in resources:
         resources='<param name="PaintOpAction">1</param>'+resources
+    if engine == 'spraybrush':
+        # Synthetic fixtures must explicitly author positive native geometry;
+        # Krita's absent configuration fields resolve to zero, not defaults.
+        for key,value in (('Spray/diameter','100'),('Spray/scale','1'),('Spray/aspect','1')):
+            if f'name="{key}"' not in resources:
+                resources=f'<param name="{key}">{value}</param>'+resources
     size_use = '' if engine == 'duplicate' and 'name="SizeUseCurve"' in resources else '<param name="SizeUseCurve">true</param>'
     size_sensor = '<param name="SizeSensor"><![CDATA[<params id="pressure"><curve>0,0;0.5,0.2;1,1;</curve></params>]]></param>' if default_size_sensor and not (engine == 'duplicate' and 'name="SizeSensor"' in resources) else ''
     preset=f'<Preset name="QA Krita" paintopid="{engine}"><param name="brush_definition"><![CDATA[{definition}]]></param><param name="CompositeOp">{mode}</param>{size_use}{size_sensor}{resources}</Preset>'
