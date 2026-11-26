@@ -14,7 +14,7 @@ export function hasDyna210Scope(value:unknown):boolean{
  const base=['version','mass','drag','diameter']
  // version 1 admits exactly one circle; version 2 carries the native second circle flag.
  const shape=d.version===1?Object.keys(d).every(k=>base.includes(k)):d.version===2?Object.keys(d).every(k=>[...base,'twoCircles'].includes(k))&&typeof d.twoCircles==='boolean':false
- return shape&&n(d.mass,0,1)&&n(d.drag,0,1)&&Number.isInteger(d.diameter)&&n(d.diameter,3,32)
+ return shape&&n(d.mass,0,1)&&n(d.drag,0,1)&&Number.isInteger(d.diameter)&&(d.diameter===0||n(d.diameter,3,32))
  &&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&value.opacity===1&&one(value.sizeByPressure)&&one(value.flowByPressure)&&one(value.opacityByPressure)
  &&['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
