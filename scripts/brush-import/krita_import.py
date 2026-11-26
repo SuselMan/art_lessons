@@ -3158,6 +3158,8 @@ def preset(data,name,catalog,external,depth=0,**options):
             definition=xml(raw_definition)
         if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and definition.get('BrushVersion','1')=='1' and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
+        if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
+            finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)

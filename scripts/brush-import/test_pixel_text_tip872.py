@@ -9,6 +9,24 @@ from test_krita import kpp
 
 FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
 class PixelTextTip872(unittest.TestCase):
+ def test_shared_helper_ignores_predefined_fields_and_uses_native_spacing(self):
+  import xml.etree.ElementTree as ET
+  from native_mask190 import text_resource
+  base='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"'
+  plain,extra={},{}
+  a,_=text_resource(ET.fromstring(base+'/>'),plain)
+  b,_=text_resource(ET.fromstring(base+' scale="9" angle="2" useAutoSpacing="1" autoSpacingCoeff="7"/>'),extra)
+  self.assertEqual(a.attrib,b.attrib);self.assertEqual(plain,extra);self.assertEqual(a.get('spacing'),'1.0')
+  self.assertEqual(a.get('BrushVersion'),'1');self.assertNotIn('scale',a.attrib)
+ def test_filter_text_ignores_foreign_scale_and_preserves_identity(self):
+  with tempfile.TemporaryDirectory() as t:
+   sizes=[]
+   for i,scale in enumerate(('1','9')):
+    raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'" scale="'+scale+'"/>',engine='filter',mode='copy',resources='<param name="Filter/id">invert</param>')
+    path=Path(t)/(str(i)+'.kpp');path.write_bytes(raw);c=Catalog(Path(t)/('filter'+str(i)));convert_krita(path,c)
+    self.assertFalse(c.skipped);row=c.brushes[0];sizes.append(row['sourceDefaults']['sizePx'])
+    self.assertEqual(row['descriptor']['id'],finalize_identity(dict(row['descriptor']),raw,identity_revision='text-ignored-scale-v1')['id'])
+   self.assertEqual(sizes[0],sizes[1])
  def test_native_legacy_brush_version_doubles_text_size(self):
   with tempfile.TemporaryDirectory() as t:
    sizes=[]
