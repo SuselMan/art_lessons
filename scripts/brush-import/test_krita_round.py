@@ -314,6 +314,19 @@ class RoundMarkerTests(unittest.TestCase):
         self.assertIn('DarkenFuture',self.read({'DarkenFuture':'true'},fail=True))
         self.assertIn('non-neutral canvas transform',self.read({'PressureDarken':'true','runtimeCanvasMirroredX':'true'},fail=True))
 
+    def test_unused_texture_with_refresh_only_timer(self):
+        from convert import validate_portable_profile,validate_portable_dynamics
+        from stationary195 import validate_portable195
+        for erase in ('false','true'):
+            with self.subTest(erase=erase):
+                base={'EraserMode':erase,'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'5'}
+                reference=self.read(base);row=self.read({**base,'Texture/Pattern/Enabled':'yes','Texture/Pattern/PatternFileName':'missing.pat','PressureTexture/Strength/':'yes','Texture/Strength/Sensor':'not xml'})
+                before=dict(reference['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before);self.assertEqual(after['version'],195)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerTexture' for n in row['compatibility']))
+                validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
+        self.assertIn('Texture/Pattern/Future',self.read({'PaintOpSettings/isAirbrushing':'true','Texture/Pattern/Future':'true'},fail=True))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),

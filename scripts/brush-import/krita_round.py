@@ -76,7 +76,7 @@ def roundmarker_preset(data, root, params, name):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing','PressureScatter','PressureRotation','PressureMirror','PressureRatio','PressureSoftness','PressureSharpness') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','PressureTexture/Strength/','Pressureh','Pressures','Pressurev','PressureDarken')))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing','PressureScatter','PressureRotation','PressureMirror','PressureRatio','PressureSoftness','PressureSharpness','PressureTexture/Strength/') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','Pressureh','Pressures','Pressurev','PressureDarken')))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -157,7 +157,7 @@ def roundmarker_preset(data, root, params, name):
         notes.append(compatibility('nativeIgnored.roundMarkerScatter','Round Marker constructs no Scatter option; its scatter call is commented out in the indirect paint path; native195 host refresh remains nonpainting. Painter symmetry, canvas transforms, direct fallback and native result remain unverified.','approximate'))
     if (any(any(k in params for k in ('Pressure'+option,option+'Sensor',option+'UseCurve',option+'UseSameCurve',option+'Value',option+'commonCurve',option+'curveMode','Custom'+option,'Curve'+option)) for option in ignored_tip_options) or any(k in params for k in ('Sharpness/alignoutline','Sharpness/strength','Sharpness/softness'))):
         notes.append(compatibility('nativeIgnored.roundMarkerTipOptions','Round Marker draws circles directly and constructs no Ratio, Softness or Sharpness brush option in the ordinary indirect path. Canvas symmetry, outline, direct fallback and native result remain unverified.','approximate'))
-    if not TIMING195.get() and any(k in params for k in ignored_texture_keys):
+    if any(k in params for k in ignored_texture_keys):
         notes.append(compatibility('nativeIgnored.roundMarkerTexture','Round Marker draws directly using KisMarkerPainter and constructs no Texture option in the ordinary indirect path; copied settings do not texture the dab. Painter symmetry from canvas resources remains unsupported; outline, host/direct fallback and native result remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ignored_color_keys):
         notes.append(compatibility('nativeIgnored.roundMarkerHSV','Round Marker applies no h/s/v sensor option to its circle painter in the ordinary indirect path. Host paint-color selection, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
