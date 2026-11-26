@@ -1,0 +1,21 @@
+"""Public Pixel KPP: a null texture identity is disabled by Krita."""
+import tempfile,unittest
+from pathlib import Path
+from brush_contract import Catalog
+from krita_import import convert_krita
+from test_krita import kpp
+
+class NullTexture872(unittest.TestCase):
+ def convert(self,extra):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'x.kpp';path.write_bytes(kpp(resources='<param name="Texture/Pattern/Enabled">true</param>'+extra))
+   catalog=Catalog(root/'out');convert_krita(path,catalog);return catalog
+ def test_null_identity_and_orphaned_payload_disable_texture(self):
+  for extra in ('','<param name="Texture/Pattern/Pattern">not base64</param>'):
+   with self.subTest(extra=extra):
+    c=self.convert(extra);self.assertEqual(c.skipped,[]);row=c.brushes[0];self.assertNotIn('texture',row['descriptor']);self.assertTrue(any(n['feature']=='nullTexture' for n in row['compatibility']))
+ def test_nonempty_reference_is_not_treated_as_null(self):
+  for field in ('PatternFileName','Name','PatternMD5Sum','PatternMD5'):
+   with self.subTest(field=field):
+    c=self.convert('<param name="Texture/Pattern/'+field+'">missing</param>');self.assertEqual(len(c.skipped),1);self.assertEqual(c.brushes,[])
+if __name__=='__main__':unittest.main()
