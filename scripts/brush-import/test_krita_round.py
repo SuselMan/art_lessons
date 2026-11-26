@@ -217,6 +217,8 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertEqual(after,before)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerTexture' and n['status']=='approximate' for n in row['compatibility']))
         self.assertIn('non-neutral canvas transform',self.read({'Texture/Pattern/Enabled':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        for key in ('Texture/Pattern/FutureOption','Texture/Strength/FutureOption'):
+            with self.subTest(key=key):self.assertIn(key,self.read({key:'true'},fail=True))
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
