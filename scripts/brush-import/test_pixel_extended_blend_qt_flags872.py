@@ -1,4 +1,5 @@
-import base64,tempfile,unittest
+import base64,io,tempfile,unittest,xml.etree.ElementTree as ET
+from PIL import Image,PngImagePlugin
 from pathlib import Path
 from test_krita import kpp
 from brush_contract import Catalog
@@ -30,4 +31,16 @@ class PixelExtendedBlendQtFlags872(unittest.TestCase):
         text=base64.b64encode(value.encode()).decode() if typed else value;attr=' type="bytearray"' if typed else ''
         path=root/(str(index)+'.kpp');path.write_bytes(kpp(mode=mode,resources='<param name="'+key+'"'+attr+'>'+text+'</param>'));c=Catalog(root/('out'+str(index)));convert_krita(path,c);index+=1
         self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
+ def test_typed_composite_op_keeps_guard_and_valid_import(self):
+  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive')
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for index,mode in enumerate(modes):
+    for flag in ('false','yes'):
+     with self.subTest(mode=mode,flag=flag):
+      raw=kpp(mode=mode,resources='<param name="MaskingBrush/Enabled">'+flag+'</param>');image=Image.open(io.BytesIO(raw));xml=ET.fromstring(image.info['preset']);node=next(p for p in xml.findall('param') if p.get('name')=='CompositeOp')
+      node.set('type','bytearray');node.text=base64.b64encode(node.text.encode()).decode();meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(xml,encoding='unicode'));out=io.BytesIO();image.save(out,format='PNG',pnginfo=meta)
+      path=root/(str(index)+'-'+flag+'.kpp');path.write_bytes(out.getvalue());c=Catalog(root/('out-'+str(index)+'-'+flag));convert_krita(path,c)
+      if flag=='yes':self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+      else:self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
 if __name__=='__main__':unittest.main()
