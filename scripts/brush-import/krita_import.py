@@ -3128,7 +3128,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             from native_mask190 import text_resource,png_preset
             import copy
             text_root=copy.deepcopy(root)
-            clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':'2'})
+            clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':text_definition.get('BrushVersion','1')})
             if engine=='hairybrush' and clean.get('pipe')=='true':
                 utf16=clean.get('text','').encode('utf-16-be','surrogatepass');units=[utf16[i:i+2] for i in range(0,len(utf16),2)]
                 if units and units[0]!=min(units):raise ValueError('Bristle text pipe clone ordering requires separate verification')
@@ -3138,7 +3138,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             target.text=ET.tostring(lowered,encoding='unicode')
             if target.get('type')=='bytearray':target.text=base64.b64encode(target.text.encode()).decode()
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
-            result['descriptor']=finalize_identity(result['descriptor'],data)
+            result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
             result['preview']=preset_preview(source)
             note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
             if engine=='hairybrush' and clean.get('pipe')=='true':
