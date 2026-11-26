@@ -41,6 +41,20 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_channel_extrema_public_import_and_closed_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ('maximize','minimize'):
+                for smudge in ('true','false'):
+                    raw=kpp(engine='filter',resources='<param name="Filter/id">'+kind+'</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="unused">42</param></filterconfig>')
+                    path=root/(kind+smudge+'.kpp');path.write_bytes(raw)
+                    catalog=Catalog(root/('out-'+kind+smudge));convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],kind)
+                    import convert
+                    validate_filter192_portable(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                    self.assertTrue(any(x['feature']=='channelExtremaFilter' and x['status']=='approximate' for x in catalog.brushes[0]['compatibility']))
+                    bad=copy.deepcopy(d);bad['filter']['unused']=42;self.assertFalse(scope192(bad))
     def test_native_filter192_root_configuration_is_authoritative(self):
         choices=[('colorbalance','<param name="cyan_red_shadows">60</param>'),('hsvadjustment','<param name="type">0</param><param name="s">50</param><param name="compatibilityMode">false</param>'),('noise','<param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param>')]
         with tempfile.TemporaryDirectory() as tmp:
@@ -155,6 +169,17 @@ class Filter192Tests(unittest.TestCase):
             result=read(config);d=result['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['seeds'],[1,2,3,4]);self.assertTrue(any(x['feature']=='noiseFilter' and x['status']=='approximate' for x in result['compatibility']))
             for bad in (config.replace('>50<','>101<'),config.replace('seedRed','unknownSeed')):
                 with self.assertRaises(ValueError):read(bad)
+    def test_noise_missing_seeds_are_captured_and_reproducible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);raw=kpp(resources='<param name="Filter/id">noise</param><filterconfig><param name="seedRed">42</param></filterconfig>',engine='filter')
+            records=[]
+            for i in range(2):
+                path=root/(str(i)+'.kpp');path.write_bytes(raw);catalog=Catalog(root/('out'+str(i)));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);records.append(catalog.brushes[0])
+            self.assertEqual(records[0]['descriptor'],records[1]['descriptor'])
+            f=records[0]['descriptor']['filter'];self.assertEqual(f['seeds'][1],42);self.assertTrue(scope192(records[0]['descriptor']))
+            self.assertTrue(any(n['feature']=='noiseMissingSeeds' and n['status']=='approximate' for n in records[0]['compatibility']))
+            self.assertEqual(len(set(f['seeds'])),4)
     def test_hsv_saturation_native_mode_and_rejections(self):
         config='<filterconfig><param name="type">0</param><param name="h">0</param><param name="s">50</param><param name="v">0</param><param name="colorize">false</param><param name="compatibilityMode">false</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
