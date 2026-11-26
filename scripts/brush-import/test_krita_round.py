@@ -114,7 +114,7 @@ class RoundMarkerTests(unittest.TestCase):
 
     def test_noncanonical_eraser_flag_is_not_silently_ignored(self):
         for value in ('yes','no',' TRUE ','2'):
-            with self.subTest(value=value):self.assertIn('non-eraser',self.read({'EraserMode':value},fail=True))
+            with self.subTest(value=value):self.assertIn('canonical untimed eraser',self.read({'EraserMode':value},fail=True))
         for value in ('','false','0'):
             with self.subTest(value=value):self.assertIn('descriptor',self.read({'EraserMode':value}))
         with tempfile.TemporaryDirectory() as tmp:
@@ -122,7 +122,18 @@ class RoundMarkerTests(unittest.TestCase):
             node=next(n for n in root.findall('param') if n.get('name')=='EraserMode');node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
             meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
             path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-            self.assertEqual(catalog.brushes,[]);self.assertIn('non-eraser',catalog.skipped[0]['reasons'][0])
+            self.assertEqual(catalog.brushes,[]);self.assertIn('canonical untimed eraser',catalog.skipped[0]['reasons'][0])
+
+    def test_canonical_eraser_keeps_max_alpha_and_portable_scope(self):
+        from convert import validate_portable_profile
+        self.assertIn('compositing',self.read({'Krita/erase':'yes'},fail=True))
+        for flag in ('true','1'):
+            with self.subTest(flag=flag):
+                row=self.read({'EraserMode':flag,'OpacityValue':'.4'});d=row['descriptor']
+                self.assertTrue(d['behavior']['erase']);self.assertEqual(d['behavior']['rendering']['accumulation'],'maxAlpha')
+                self.assertEqual(d['tip']['profile']['kind'],'circleBand');self.assertEqual(row['sourceDefaults']['opacity'],.4)
+                self.assertTrue(any(n['feature']=='roundMarkerEraser' and n['status']=='approximate' for n in row['compatibility']))
+                validate_portable_profile(d)
 
     def test_size_checked_and_curve_flags_use_qt_boolean(self):
         for checked in ('yes','no'):
@@ -246,7 +257,7 @@ class RoundMarkerTests(unittest.TestCase):
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
-                           ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
+                           ({'CompositeOp':'multiply'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
                            ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter'),
                            ({'useAutoSpacing':'true','autoSpacingCoeff':'.0001'},'auto-spacing')]:

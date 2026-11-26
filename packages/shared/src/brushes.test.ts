@@ -121,6 +121,7 @@ describe('brush library contract', () => {
     expect(isBrushLibrary(data)).toBe(false)
     d.behavior={version:2,rendering:{accumulation:'maxAlpha',mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
     expect(isBrushLibrary(data)).toBe(true)
+    d.behavior.erase=true;expect(isBrushLibrary(data)).toBe(true);delete d.behavior.erase
     d.flow=.5;expect(isBrushLibrary(data)).toBe(false);d.flow=1
     d.opacityByPressure=[[0,0],[1,1]];expect(isBrushLibrary(data)).toBe(false);d.opacityByPressure=[[0,1],[1,1]]
     d.tip.aspect=2;expect(isBrushLibrary(data)).toBe(false);d.tip.aspect=1

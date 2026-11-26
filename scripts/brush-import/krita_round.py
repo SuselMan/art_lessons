@@ -81,8 +81,13 @@ def roundmarker_preset(data, root, params, name):
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
         raise ValueError('Conflicting round-marker engine parameter')
-    if params.get('CompositeOp', 'normal') != 'normal' or _native_bool(params,'EraserMode') or is_enabled(params.get('Krita/erase')):
-        raise ValueError('Round-marker supports only normal non-eraser compositing')
+    eraser_text=params.get('EraserMode','false')
+    eraser=_native_bool(params,'EraserMode')
+    # The first eraser scope is the ordinary canonical host flag only. Qt-true
+    # noncanonical encodings, child clocks, alternate composite and extension
+    # flags stay closed until their native host paths are independently traced.
+    if params.get('CompositeOp', 'normal') != 'normal' or _native_bool(params,'Krita/erase') or eraser and (TIMING195.get() or str(eraser_text).lower() not in ('true','1')):
+        raise ValueError('Round-marker supports only normal compositing and canonical untimed eraser')
 
     def value(key, default, low, high):
         try:
@@ -136,7 +141,9 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
+    if eraser:d['behavior']['erase']=True
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
+    if eraser:notes.append(compatibility('roundMarkerEraser','Canonical untimed EraserMode uses max-alpha marker coverage and the existing erase composite. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
         notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct a Flow sensor option; copied Flow dynamics do not affect this paintop. Constant FlowValue remains restricted to 1 pending host-path verification.','supported'))
     if not TIMING195.get() and any(k in params for k in ('PressureOpacity','OpacitySensor','OpacityUseCurve','OpacityUseSameCurve','OpacitycommonCurve','OpacitycurveMode','CustomOpacity','CurveOpacity')):
