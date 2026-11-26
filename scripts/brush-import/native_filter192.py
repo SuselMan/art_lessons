@@ -41,6 +41,9 @@ def lower_filter192(data,root,params,name,catalog,external):
         if not 1<=radius<=64 or height!=radius:raise ValueError('Unsupported Blur radius or aspect')
         if config.get('strength','0')=='100' and radius!=10:raise ValueError('Unsupported hard Blur radius')
         f={'version':3,'kind':'hardBlur' if config.get('strength','0')=='100' else 'softBlur','radiusX':radius,'radiusY':radius}
+    elif params.get('Filter/id')=='resettransparent':
+        # Krita ignores this filter's configuration.
+        f={'version':3,'kind':'resetTransparent'}
     elif params.get('Filter/id') in ('maximize','minimize'):
         # Both native filters ignore the entire filter configuration.
         f={'version':3,'kind':params['Filter/id']}
@@ -149,6 +152,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
+    if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','Native channel extrema are approximated on unassociated sRGB U8; byte rounding, transparency, other color spaces and GPU pixels require comparison.'))
     if f['kind']=='hardBlur':result['compatibility'].append(compatibility('hardBlurFilter','Native circular radius10 convolution with antialiased edge; color-space conversion and byte rounding remain approximate.'))
     if f['kind']=='softBlur':result['compatibility'].append(compatibility('softBlurFilter','Circular native Blur approximated by a separable Gaussian with matched variance; exact kernel shape and Qt rounding differ.'))

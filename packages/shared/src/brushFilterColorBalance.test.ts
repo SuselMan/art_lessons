@@ -58,3 +58,11 @@ it('admits native channel extrema with a closed descriptor',()=>{
   expect(isBrushLibrary(library192(bad))).toBe(false)
  }
 })
+
+it('admits resetTransparent only in a closed native filter descriptor',()=>{
+ const brush=filter192()
+ brush.filter={version:3,kind:'resetTransparent',maskPolicy:'native-dab-v1',sourcePolicy:'canonical-begin-v1',smudgeMode:false,composite:'copy'}
+ expect(isBrushLibrary(library192(brush))).toBe(true)
+ const bad=structuredClone(brush);Object.assign(bad.filter!,{ignored:42})
+ expect(isBrushLibrary(library192(bad))).toBe(false)
+})

@@ -34,6 +34,7 @@ vec4 filterColorBalance(vec4 original,float preserveLuminosity){
  return vec4(clamp(adjusted,0.0,1.0)*alpha,alpha);
 }
 vec4 filterPointwise(vec4 original,vec4 settings){
+ if(settings.w>9.5)return floor(clamp(original.a,0.0,1.0)*255.0+0.5)<0.5?vec4(0.0):original;
  if(settings.w>7.5){
   vec3 rgb=original.a>0.0?clamp(original.rgb/original.a,0.0,1.0):vec3(0.0);
   // Krita compares the stored unassociated U8 channels; quantize first so
