@@ -1373,7 +1373,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # guess equality from PIL output or ignore linked checksums.
                 if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or root.findall('./resources/resource'):
                     raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
-                match=re.fullmatch(r'(.+)_([1-9][0-9]*)(?:\.png)?',PurePosixPath(filename).name,re.IGNORECASE)
+                match=re.fullmatch(r'(.+)_([1-9][0-9]*)',PurePosixPath(filename).name,re.IGNORECASE)
                 if not match:raise ValueError('Unsupported Krita ABR sample name') from None
                 name,number=match.group(1),int(match.group(2))
                 pool={**{key:value for key,value in external.items() if key.lower().endswith('.abr')},**abr_external}

@@ -17,17 +17,21 @@ def krita_abr_sample(data, ordinal):
         if r.take(4)!=b'8BIM':raise ValueError('Invalid ABR section')
         tag=r.take(4);size=r.u32();body=r.take(size)
         if tag==b'samp':
-            samples=Reader(body);i=0
+            # Native find_sample_count_v6 scans the entire section before
+            # loading any member and requires every next position < file size.
+            samples=Reader(body);selected=None;count=0
             while samples.pos<len(body):
-                n=samples.u32();item=samples.take(n);samples.take((-n)%4);i+=1
-                if i!=ordinal:continue
-                s=Reader(item);s.take(37);s.take(10 if minor==1 else 264)
-                top,left,bottom,right=[s.num('i') for _ in range(4)]
-                depth,compression=s.num('H'),s.num('B')
-                if depth!=8:raise ValueError('Unsupported native ABR sample depth')
-                pixels=read_pixels(s,right-left,bottom-top,depth,compression)
-                if s.pos!=len(item):raise ValueError('Unexpected native ABR sample trailing bytes')
-                return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
-            raise ValueError('Missing native ABR sample ordinal')
+                n=samples.u32();item=samples.take(n);samples.take((-n)%4)
+                if r.pos-len(body)+samples.pos>=len(data):raise ValueError('ABR sample ends at or beyond EOF')
+                count+=1
+                if count==ordinal:selected=item
+            if selected is None:raise ValueError('Missing native ABR sample ordinal')
+            s=Reader(selected);s.take(37);s.take(10 if minor==1 else 264)
+            top,left,bottom,right=[s.num('i') for _ in range(4)]
+            depth,compression=s.num('H'),s.num('B')
+            if depth!=8:raise ValueError('Unsupported native ABR sample depth')
+            pixels=read_pixels(s,right-left,bottom-top,depth,compression)
+            if s.pos!=len(s.data):raise ValueError('Unexpected native ABR sample trailing bytes')
+            return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
         if r.pos<len(r.data):r.take((-size)%4)
     raise ValueError('Missing native ABR sample section')
