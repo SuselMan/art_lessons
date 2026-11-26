@@ -33,6 +33,12 @@ class PredefinedScale872(unittest.TestCase):
    self.assertEqual(row['sourceDefaults']['sizePx'],20)
    self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
    self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw,identity_revision='predefined-legacy-scale-v1')['id'],row['descriptor']['id'])
+ def test_ignored_invalid_definition_does_not_change_particle_import(self):
+  raw=kpp(engine='particlebrush',definition='<not-well-formed')
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0]
+   self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
  def test_independent_child_uses_corrected_resource_diameter(self):
   from test_independent_mask190 import PARAMS
   from test_krita_size_strength import authored

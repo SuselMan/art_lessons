@@ -3064,7 +3064,9 @@ def preset(data,name,catalog,external,depth=0,**options):
     try:
         result=_preset_scoped(data,name,catalog,external,depth,**options)
         # Apply after all adapters: several re-finalize the descriptor.
-        definition=xml(params['brush_definition']) if params.get('brush_definition') else None
+        # Only families confirmed to retain the predefined tip's defaults.
+        # Other engines may ignore the definition or replace its size.
+        definition=xml(params['brush_definition']) if engine in ('paintbrush','hatchingbrush') and params.get('brush_definition') else None
         if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and definition.get('BrushVersion','1')=='1' and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
         return result
