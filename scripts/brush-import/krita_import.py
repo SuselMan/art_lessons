@@ -3080,6 +3080,10 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
     if not depth and not TIMING195.get() and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
         image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
         params=native_params(node)
+        # Krita reads absent history as zero, then empties its points list
+        # before accessing first(). Do not silently invent a 12-point trace.
+        if node.get('paintopid')=='curvebrush' and 'Curve/strokeHistorySize' not in params:
+            raise ValueError('Unsupported Curve missing strokeHistorySize (native zero history)')
         if node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' in params and params['PaintOpSettings/isAirbrushing'].lower() not in ('','0','false','1','true'):
             raise ValueError('Unsupported Deform isAirbrushing encoding')
         host_only=(node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' not in params and _native_bool(params,'Deform/useMovementPaint'))
