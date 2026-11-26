@@ -112,17 +112,16 @@ class RoundMarkerTests(unittest.TestCase):
                 path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['mode'],'kritaAuto' if expected else 'diameter')
 
-    def test_noncanonical_eraser_flag_is_not_silently_ignored(self):
-        for value in ('yes','no',' TRUE ','2'):
-            with self.subTest(value=value):self.assertIn('canonical untimed eraser',self.read({'EraserMode':value},fail=True))
-        for value in ('','false','0'):
-            with self.subTest(value=value):self.assertIn('descriptor',self.read({'EraserMode':value}))
-        with tempfile.TemporaryDirectory() as tmp:
-            source=Image.open(io.BytesIO(authored({'EraserMode':'no'})));root=ET.fromstring(source.info['preset'])
-            node=next(n for n in root.findall('param') if n.get('name')=='EraserMode');node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
-            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
-            path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-            self.assertEqual(catalog.brushes,[]);self.assertIn('canonical untimed eraser',catalog.skipped[0]['reasons'][0])
+    def test_eraser_flag_uses_qt_boolean_for_strings_and_bytearrays(self):
+        for value,expected in (('yes',True),('no',True),(' TRUE ',True),('2',True),('',False),('false',False),('0',False)):
+            for typed in (False,True):
+                with self.subTest(value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
+                    source=Image.open(io.BytesIO(authored({'EraserMode':value})));root=ET.fromstring(source.info['preset'])
+                    if typed:
+                        node=next(n for n in root.findall('param') if n.get('name')=='EraserMode');node.set('type','bytearray');node.text=base64.b64encode(value.encode()).decode()
+                    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+                    path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior'].get('erase',False),expected)
 
     def test_canonical_eraser_keeps_max_alpha_and_portable_scope(self):
         from convert import validate_portable_profile
