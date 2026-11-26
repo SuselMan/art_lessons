@@ -201,3 +201,12 @@ it('rejects invalid Pixel243 before painter effects',()=>{
  const selected=structuredClone(brush);selected.version=243;selected.behavior!.rendering!.blendMode='gammaDark';const f=fixture(0,selected)
  expect(()=>f.paint([20])).toThrow('Invalid PixelGamma243 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
 })
+
+it('matches gamma formulas at SDR endpoints in the scalar reference',()=>{
+ const dark=(d:number,s:number)=>d===0?0:d===1?1:s===0?0:Math.pow(d,1/s)
+ const light=(d:number,s:number)=>d===0?0:d===1?1:Math.pow(d,s)
+ const illumination=(d:number,s:number)=>1-dark(1-d,1-s)
+ for(const [d,s,a,b,c] of [[0,0,0,0,0],[0,1,0,0,0],[1,0,1,1,1],[1,1,1,1,1],[.25,.5,.0625,.5,1-.75*.75]]){
+  expect(dark(d,s)).toBeCloseTo(a);expect(light(d,s)).toBeCloseTo(b);expect(illumination(d,s)).toBeCloseTo(c)
+ }
+})

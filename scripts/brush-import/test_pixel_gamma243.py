@@ -28,7 +28,12 @@ class PixelGamma243(unittest.TestCase):
     root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode=native));c=Catalog(root/'out');convert_krita(p,c)
     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],243);self.assertEqual(d['behavior']['rendering']['blendMode'],mode)
  def test_extended_modes_rejected_in_modern_smudge_and_burnt_edges(self):
-  from convert import validate_portable_profile
+  from convert import validate_portable_mixer,validate_portable_profile
+  from test_krita_color_smudge import ColorSmudgeImportTests
+  smudge=ColorSmudgeImportTests().brush({'SmudgeRateUseNewEngine':'true'}).brushes[0]['descriptor']
+  for mode in ('gammaDark','gammaLight','gammaIllumination'):
+   d=copy.deepcopy(smudge);d['mixer']['colorRateComposite']=mode
+   with self.assertRaises(ValueError):validate_portable_mixer(d)
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode='gamma_dark'));c=Catalog(root/'out');convert_krita(p,c);base=c.brushes[0]['descriptor']
    for mode in ('gammaDark','gammaLight','gammaIllumination'):
