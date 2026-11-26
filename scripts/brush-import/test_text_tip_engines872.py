@@ -72,3 +72,15 @@ class EngineTextTip872(unittest.TestCase):
    path=Path(t)/'portable.json';path.write_text(json.dumps(payload));out=Catalog(Path(t)/'out');portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
    raw=kpp('<Brush type="kis_text_brush" text="Wi" pipe="true" font="'+font+'"/>',engine='duplicate')
    with self.assertRaisesRegex(ValueError,'equal glyph geometry'):preset(raw,'x.kpp',Catalog(Path(t)/'bad'),{})
+
+ def test_tangent_text_pipe_keeps_equal_glyph_sequence(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="ABA" pipe="true" font="'+font+'"/>',engine='tangentnormal')
+   c=Catalog(Path(t)/'in');row=preset(raw,'x.kpp',c,{});a=row['descriptor']['tip']['animation']
+   self.assertEqual(a['mode'],'incremental');self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(a['frames'][0],a['frames'][1]);self.assertNotIn('geometry',a)
+   self.assertTrue(any(n['feature']=='tangentTextPipe' and n['status']=='approximate' for n in row['compatibility']))
+   c.brushes.append(row);payload={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
+   path=Path(t)/'portable.json';path.write_text(json.dumps(payload));out=Catalog(Path(t)/'out');portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+   raw=kpp('<Brush type="kis_text_brush" text="Wi" pipe="true" font="'+font+'"/>',engine='tangentnormal')
+   with self.assertRaisesRegex(ValueError,'equal glyph geometry'):preset(raw,'x.kpp',Catalog(Path(t)/'bad'),{})
