@@ -1375,9 +1375,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
                 match=re.fullmatch(r'(.+)_([1-9][0-9]*)',PurePosixPath(filename).name,re.IGNORECASE)
                 if not match:raise ValueError('Unsupported Krita ABR sample name') from None
-                name,number=match.group(1),int(match.group(2))
+                collection_name,number=match.group(1),int(match.group(2))
                 pool={**{key:value for key,value in external.items() if key.lower().endswith('.abr')},**abr_external}
-                candidates=[value for key,value in pool.items() if PurePosixPath(key).name.lower()==(name+'.abr').lower()]
+                candidates=[value for key,value in pool.items() if PurePosixPath(key).name.lower()==(collection_name+'.abr').lower()]
                 if len(candidates)!=1:raise ValueError('Missing or ambiguous Krita ABR collection') from None
                 value=candidates[0];raw=value() if callable(value) else value
                 from native_abr_samples import krita_abr_sample

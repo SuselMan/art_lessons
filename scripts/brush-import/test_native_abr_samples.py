@@ -46,6 +46,7 @@ class NativeAbrKpp(unittest.TestCase):
                 catalog=Catalog(root/('out'+str(is_bundle)))
                 convert_krita(path,catalog,None if is_bundle else {'own.abr':fixture()})
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),1)
+                self.assertEqual(catalog.brushes[0]['source'],'test.kpp')
                 self.assertTrue(any(n['feature']=='abrNativeSample' for n in catalog.brushes[0]['compatibility']))
     def test_png_suffix_is_not_invented(self):
         import tempfile
