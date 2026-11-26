@@ -9,6 +9,7 @@ const spray:BrushSpray={version:1,diameter:100,scale:1,aspect:1,angle:0,count:10
 const brush:BrushDescriptor={id:'test',version:42,model:'stamp',category:'scatter',tip:{kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0},paperInteraction:0,spacing:.25,flow:1,flowPer:'stamp',sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],pressureSmoothingPx:0,opacity:1,spray,behavior:{version:2}}
 const dab:Dab={x:0,y:0,size:100,angle:0,aspectRatio:1,pressure:.5,tiltX:0,tiltY:0,opacity:1,t:0}
 describe('Spray population',()=>{
+ it('collapses a zero-aspect spray area onto its rotated axis',()=>{const b={...brush,spray:{...spray,aspect:0,angle:Math.PI/2}};const stamps=sprayStamps(b,dab,12,0,0);expect(stamps).toHaveLength(1000);expect(stamps.every(p=>Math.abs(p.x)<1e-10&&Number.isFinite(p.y))).toBe(true)})
  it('uses one opacity sample per dab unless per-particle color is enabled',()=>{
   const common={...spray,count:8,color:{...spray.color,randomOpacity:true,perParticle:false}}
   const perDab=sprayStamps({...brush,spray:common},dab,12,0,0)
