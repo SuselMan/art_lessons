@@ -20,7 +20,7 @@ class DynaImport(unittest.TestCase):
  def test_diameter_uses_qt_integer_then_quint16(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
-   for index,(text,typed,expected) in enumerate((('3',False,3),('3.0',False,None),('65539',False,3),('3',True,3),('3.0',True,None))):
+   for index,(text,typed,expected) in enumerate((('3',False,3),('3.0',False,0),('65539',False,3),('3',True,3),('3.0',True,0))):
     with self.subTest(text=text,typed=typed):
      value=base64.b64encode(text.encode()).decode() if typed else text
      attr=' type="bytearray"' if typed else ''
@@ -51,8 +51,9 @@ class DynaImport(unittest.TestCase):
      info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param>'+node+'</Preset>')
      path=root/('diameter-'+str(diameter)+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
      catalog=Catalog(root/('out-'+str(diameter)));convert_krita(path,catalog)
-     if diameter=='3':self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
-     else:self.assertFalse(catalog.brushes);self.assertIn('DynaDraw values outside bounded range',str(catalog.skipped))
+     self.assertFalse(catalog.skipped);row=catalog.brushes[0]
+     self.assertEqual(row['descriptor']['dyna']['diameter'],3 if diameter=='3' else 0)
+     self.assertEqual(row['sourceDefaults']['sizePx'],3 if diameter=='3' else .01)
 
  def test_native_two_circles_uses_only_historical_spelling(self):
   cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCirles">no</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',False),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',False)]
