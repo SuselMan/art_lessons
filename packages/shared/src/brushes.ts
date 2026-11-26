@@ -549,6 +549,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)&&!hasFilterTilt192Scope(d)&&!hasCloneTiltScope(d)&&!hasTangentTiltScope(d)&&!hasStationaryRateTiltScope(d)))return false
+    if(d.version===235&&(maskRoot!==undefined||!hasDeformTimer160Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
@@ -964,7 +965,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       || (d.wet.model !== undefined && d.wet.model !== 1 && d.wet.model !== 2)
       || (d.wet.bloom !== undefined && !numberIn(d.wet.bloom, 0, 1)) || (d.wet.feather !== undefined && !numberIn(d.wet.feather, 0, 1)))) return false
     if (d.behavior !== undefined) {
-      if (!isBrushBehavior(d.behavior,d.version===214&&hasDeformWide214Scope(d))) return false
+      if (!isBrushBehavior(d.behavior,(d.version===214&&hasDeformWide214Scope(d)||d.version===235&&hasDeformTimer160Scope(d)))) return false
       if(d.behavior.clockRead!==undefined&&!mask190)return false
       if(!mask190&&d.behavior.dual&&(d.behavior.dual.brush.behavior?.clockRead!==undefined||d.behavior.dual.brush.version>=132&&hasTimeControl132(d.behavior.dual.brush.behavior))&&!isIndependentChildClock132Pair(d))return false
       if(!mask190&&d.behavior.rendering?.blendMode==='hardMixPhotoshop'&&(Number(d.version)<102||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false

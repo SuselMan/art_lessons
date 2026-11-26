@@ -9,6 +9,9 @@ class DeformTimer160Tests(unittest.TestCase):
     def make(self,extra='',timed=False,default=False):
         raw=kpp(engine='deformbrush',mode='copy',resources=extra)
         with tempfile.TemporaryDirectory()as tmp:return preset(raw,'deform.kpp',Catalog(Path(tmp)),{},timed_input=timed,_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY if default else None)
+    def test_wide_timed_old_source(self):
+        extra='<param name="Deform/useOldData">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="Brush/scale">.01</param><param name="Brush/spacing">5</param>'
+        d=self.make(extra,timed=True)['descriptor'];self.assertEqual(d['version'],235);self.assertEqual(d['behavior']['spacing']['coefficient'],250);self.assertTrue(deform_timer160_scope(d))
     def test_legacy_movement_paint_is_host_only_with_explicit_override(self):
         legacy='<param name="Deform/useMovementPaint">true</param>'
         d=self.make(legacy,default=True)['descriptor'];self.assertEqual(d['version'],195)

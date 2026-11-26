@@ -1000,6 +1000,8 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
             t=d.get('tangentNormal');b=d.get('behavior')
             if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
+        if isinstance(d,dict) and d.get('version')==235 and (depth or not deform_timer160_scope(d)):
+            raise ValueError('Invalid Deform235 wide timed scope')
         if isinstance(d,dict) and d.get('version')==214:
             from deform_wide214 import deform_wide214_scope
             if depth or not deform_wide214_scope(d):raise ValueError('Invalid Deform214 wide-spacing scope')
@@ -1304,7 +1306,7 @@ def portable_bundle(path,catalog):
             if (not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','dynamics','isotropic','axisScale','angleOffset'}
                     or spacing.get('mode') not in ('diameter','kritaAuto')
                     or type(spacing.get('coefficient')) not in (int,float) or not math.isfinite(spacing['coefficient'])
-                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=(500 if d.get('version')==214 else 100)
+                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=(500 if d.get('version') in (214,235) else 100)
                     or ('isotropic' in spacing and type(spacing['isotropic']) is not bool)):
                 raise ValueError('Invalid portable spacing profile')
             if 'axisScale' in spacing:

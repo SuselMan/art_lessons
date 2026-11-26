@@ -54,8 +54,9 @@ export function hasDeformTimer160Scope(value:unknown,_policy?:BrushStructurePoli
  if(!obj(value)||!Number.isInteger(value.version)||Number(value.version)<160||!obj(value.tip)||!obj(value.behavior)||!obj(value.mixer))return false
  const b=value.behavior,c=b.timing,t=value.tip,m=value.mixer,r=b.rendering,spacing=b.spacing
  if(!isNativePressureRateTiming(c,Number(value.version)>=165))return false
- if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>100||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
+ if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>(value.version===235?500:100)||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
  if(m.load!==0||m.initialLoad!==0||m.pickup!==1||m.strength!==1||typeof m.smearAlpha!=='boolean'||Object.keys(m).some(k=>!['load','initialLoad','pickup','strength','source','smearAlpha'].includes(k)))return false
  const behavior={...b};delete behavior.timing
+ if(value.version===235)return hasDeformWide214Scope({...value,version:214,behavior})&&obj(value.deform)&&value.deform.sourcePolicy==='canonical-begin-v1'
  return hasDeformOldData145Scope({...value,version:145,behavior})
 }
