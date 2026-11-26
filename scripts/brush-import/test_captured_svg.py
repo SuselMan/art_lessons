@@ -49,6 +49,17 @@ def stock_records(case, root):
  # native legacy predefined scale to the same source defaults.
  expected=copy.deepcopy(expected);case.assertEqual(expected['record']['sourceDefaults']['sizePx'],2)
  expected['record']['sourceDefaults']['sizePx']=4
+ # The preserved old input predates mandatory KPP version metadata. Keep its
+ # bytes and hash above for replay; re-encode a valid public input separately.
+ from krita_import import preset
+ with case.assertRaisesRegex(ValueError,'Unsupported or missing Krita KPP version'):
+  preset(raw,'historical.kpp',Catalog(root/'unversioned'),{'own.svg':resource})
+ from PIL import Image, PngImagePlugin
+ from brush_contract import finalize_identity
+ source=Image.open(io.BytesIO(raw));info=PngImagePlugin.PngInfo()
+ info.add_text('version','5.0');info.add_text('preset',source.info['preset'])
+ stream=io.BytesIO();source.save(stream,format='PNG',pnginfo=info);raw=stream.getvalue()
+ expected['record']['descriptor']=finalize_identity(expected['record']['descriptor'],raw)
  return historical, expected, raw, resource
 
 class CapturedSvgTests(unittest.TestCase):
