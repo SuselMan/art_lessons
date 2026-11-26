@@ -1,3 +1,4 @@
+import {hasPixelGamma243Scope} from './brushPixelGamma243.js'
 import {hasPixelParallel242Scope} from './brushPixelParallel242.js'
 import {hasPixelGeometricMean241Scope} from './brushPixelGeometricMean241.js'
 import {hasPixelArcTangent240Scope} from './brushPixelArcTangent240.js'
@@ -562,6 +563,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if((d.version===243||record(d.behavior)&&record(d.behavior.rendering)&&['gammaDark','gammaLight','gammaIllumination'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGamma243Scope(d)))return false
     if((d.version===242||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='parallel')&&(maskRoot!==undefined||!hasPixelParallel242Scope(d)))return false
     if((d.version===241||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='geometricMean')&&(maskRoot!==undefined||!hasPixelGeometricMean241Scope(d)))return false
     if((d.version===240||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='arcTangent')&&(maskRoot!==undefined||!hasPixelArcTangent240Scope(d)))return false
