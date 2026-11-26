@@ -22,8 +22,8 @@ describe('113 closed tensor admission',()=>{
   a.dimensions=[{mode:'pressure',rank:2},{mode:'constant',rank:1}];a.frames=[id,id]
   delete a.cursorPolicy;delete a.roundingPolicy;delete d.behavior!.strokeInput;delete d.behavior!.speedInput
   expect(isBrushLibrary(c)).toBe(true)
-  a.dimensions[1].mode='angular';a.cursorPolicy='first-request-v1';expect(isBrushLibrary(c)).toBe(false)
-  a.dimensions[1].mode='constant';delete a.cursorPolicy;a.frames.push(id);expect(isBrushLibrary(c)).toBe(false)
+  a.dimensions[1].rank=0;expect(isBrushLibrary(c)).toBe(false)
+  a.dimensions[1].rank=1;a.frames.push(id);expect(isBrushLibrary(c)).toBe(false)
  })
  it('admits single actual EOF frame and rejects shape/product/policy/downgrade',()=>{
   expect(isBrushLibrary(tensor())).toBe(true)
