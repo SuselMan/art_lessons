@@ -1,3 +1,4 @@
+export {hasPixelGeometricMean241Scope} from './brushPixelGeometricMean241.js'
 export {hasPixelArcTangent240Scope} from './brushPixelArcTangent240.js'
 export {hasPixelAdditiveSubtractive239Scope} from './brushPixelAdditiveSubtractive239.js'
 export {hasPixelNegation238Scope} from './brushPixelNegation238.js'
