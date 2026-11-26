@@ -105,3 +105,11 @@ it('rejects malformed Pixel237 before touching state',()=>{
  const selected=structuredClone(brush);selected.version=237;selected.behavior!.rendering!.blendMode='grainMerge';const f=fixture(0,selected)
  expect(()=>f.paint([20])).toThrow('Invalid PixelGrain237 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
 })
+it('accepts only closed root Pixel237 grain descriptors in shared library',async()=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ for(const mode of ['grainMerge','grainExtract'] as const){
+  const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=237;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+  const lib={schemaVersion:1,brushes:[{name:'grain',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]}
+  expect(isBrushLibrary(lib)).toBe(true);selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+ }
+})
