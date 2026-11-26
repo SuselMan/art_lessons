@@ -37,3 +37,5 @@ describe('115 captured dimension streams',()=>{
   flat.tip.animation={mode:'random',frames:frames.slice(0,3)};expect(brushAnimationIndex(flat.tip,1,5)).toBe(brushAnimationIndex(flat.tip,1,5,0,undefined,undefined,undefined,undefined,undefined,999))
  })
 })
+
+it('rank-one random axis remains zero without changing the other axis',()=>{for(const dims of [[{mode:'random',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'random',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const seed of [0,1,4294967295])for(let n=0;n<10;n++)expect(select(b,n,seed)).toBe(n%2)}})
