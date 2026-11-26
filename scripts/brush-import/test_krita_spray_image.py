@@ -154,6 +154,10 @@ class SprayImageImportTest(unittest.TestCase):
         self.assertEqual(finalize_identity(deepcopy(current),data)['id'],current['id'])
         self.assertNotEqual(current['id'],legacy['id'])
         comparable=deepcopy(current);comparable['spray']['version']=1;comparable['id']=legacy['id']
+        # The source omits colorPerParticle; the current native default is false.
+        self.assertIs(legacy['spray']['color']['perParticle'],True)
+        self.assertIs(comparable['spray']['color']['perParticle'],False)
+        comparable['spray']['color']['perParticle']=True
         self.assertEqual(comparable,legacy)
         self.assertEqual(actual['compatibility'],fixture['compatibility'])
 
