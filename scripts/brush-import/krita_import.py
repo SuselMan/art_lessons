@@ -319,6 +319,11 @@ def gih(data, preserve_color=False):
         if dim==1 and rank==0 and sel0=='velocity':
             demotion={'declaredMode':'velocity','declaredRank':0}
             sel0='constant'
+        # Finite tilt times rank zero and integer rank/2 both yield zero.
+        # Tilt modes do not enable the Angular needsMovement gate.
+        if dim==1 and rank==0 and sel0 in ('xtilt','ytilt'):
+            demotion={'declaredMode':sel0,'declaredRank':0}
+            sel0='constant'
         if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection
             # to constant, because selectPost() would divide by zero. The
@@ -1311,6 +1316,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and uses the existing per-attempt Angular gate, whose first request differs from native.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
                 elif pipe['rankZeroDemotion']['declaredMode']=='velocity':
                     notes.append(compatibility('gihRankZeroVelocity','For finite nonnegative native drawing speed Qt5 rounds the rank-zero velocity selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
+                elif pipe['rankZeroDemotion']['declaredMode'] in ('xtilt','ytilt'):
+                    notes.append(compatibility('gihRankZeroTilt','For finite native tilt Qt5 rounds the rank-zero tilt selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
                 else:
                     notes.append(compatibility('gihRankZeroSelection','Declared rank0 is 0 or absent, so Krita sanitize() demotes the incremental selection to constant to avoid a divide by zero; both Krita and Grafetto then retain the first frame.','approximate'))
             selection_note=('Tilt selection collapses to the single actual EOF frame; no selector policy is emitted.'if pipe['mode']in('xtilt','ytilt')and len(frames)==1 else'Captured degree-axis F32 chooses Qt5 half-up round(tilt/2*rank)+integer(rank/2), uint32 then actual frame modulo; explicit qt5-half-up-v1, not normalized or native-device precision identity.'if pipe['mode']in('xtilt','ytilt')else'All pipe frames retained; random selection uses deterministic Grafetto per-dab randomness rather than Krita RNG.' if pipe['mode']=='random' else 'Incremental pipe selection uses dab sequence modulo actual frame count.' if pipe['mode']=='incremental' else 'Constant pipe selection retains the first frame.' if pipe['mode']=='constant' else 'Pressure pipe selection uses captured float32 pressure, native signed-int truncation and uint32 modulo actual frame count; declared rank is retained. Native input precision is not claimed.' if pipe['mode']=='pressure' else 'Angular pipe selection uses captured DrawingAngle and explicit first-request-v1 per-attempt movement policy; see gihAngular qualification.' if pipe['mode']=='angular' else 'Velocity pipe selection uses captured normalized float32 speed and round(log(1+speed)/3*(declared rank-.5)), modulo actual frames; declared rank<=256. Grafetto view-space EMA/max30 input differs from native smoothing; no native float-bit identity is claimed.')
