@@ -768,7 +768,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # ordinary root Pixel with the canonical multiply mode and no mask.
     null_texture_candidate=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
         and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
-        and enabled(params.get('Texture/Pattern/Enabled')))
+        and enabled(params.get('Texture/Pattern/Enabled'))
+        and params.get('Texture/Pattern/TexturingMode','0')=='0'
+        and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
     null_texture_mask_node=next((p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled'),None) if null_texture_candidate else None
     null_texture_mask=_qt_guard_text(null_texture_mask_node) if null_texture_candidate else None
     null_texture=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None

@@ -23,4 +23,7 @@ class NullTexture872(unittest.TestCase):
    with self.subTest(flag=flag):
     c=self.convert('<param name="MaskingBrush/Enabled">'+flag+'</param>')
     for row in c.brushes:self.assertFalse(any(n['feature']=='nullTexture' for n in row['compatibility']))
+ def test_duplicate_mask_flags_rejected_at_public_boundary(self):
+  c=self.convert('<param name="MaskingBrush/Enabled">false</param><param name="MaskingBrush/Enabled">yes</param>')
+  self.assertEqual(c.brushes,[]);self.assertEqual(len(c.skipped),1);self.assertIn('Duplicate Krita parameter',c.skipped[0]['reasons'][0])
 if __name__=='__main__':unittest.main()
