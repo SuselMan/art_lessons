@@ -1,7 +1,7 @@
 import{mask190RootExecution}from'../presets/independentMask190'
 import{hasMyPaintTimer177Scope,isMyPaintDescriptor}from'../presets/stationary195Scopes'
 import type{BrushDescriptor,Dab}from'@grafetto/shared'
-import{MYPAINT_SCHEMA}from'@grafetto/shared'
+import{MYPAINT_SCHEMA,hasMyPaintTilt244Scope}from'@grafetto/shared'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{BehaviorScratch}from'./BrushBehaviorPainter'
@@ -13,6 +13,7 @@ type Mirror={pixels:Uint8Array;sources:{buffer:AccumulationBuffer;revision:numbe
 type State={mirror:Map<string,Mirror>;handle:number;execution?:BrushExecutionContext;previous?:Dab;finished?:boolean;opacity:number;destroy():void}
 type Tile={pointer:number;dirty:boolean;written:boolean;tx:number;ty:number}
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const myPaintTiltInput=(tilt:number,version:number)=>clamp(version===244?tilt:tilt/60,-1,1)
 /** Uses upstream brush dynamics AND tiled rasterizer. Q15 tile pages are
  * temporary within a paint call; canonical storage remains Grafetto's layers.
  * Quantize after every recorded input, independent of network batch sizes. */
@@ -43,6 +44,7 @@ export class MyPaintStrokePainter{
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
+  if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
   if(brush.version===195)execution=mask190RootExecution(brush,execution)
   if(brush.version===177||brush.version===195){
    if(!hasMyPaintTimer177Scope(brush))throw Error('Invalid MyPaint timer177 policy')
@@ -96,11 +98,12 @@ export class MyPaintStrokePainter{
   const quantize=()=>{for(const t of tiles.values())if(t.dirty){k.grafetto_quantize(t.pointer);t.dirty=false}}
   const apply=(dab:Dab,final=false)=>{
    const previous=state!.previous,dt=previous?Math.max(0,dab.sourceTime!-previous.sourceTime!)/1000:.015
+   const tiltX=myPaintTiltInput(dab.tiltX,brush.version),tiltY=myPaintTiltInput(dab.tiltY,brush.version)
    k.grafetto_base(state!.handle,3,Math.log(Math.max(.2,dab.size/2)))
    k.grafetto_begin(state!.handle)
    try{
-    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),1)
-    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),dt)
+    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)
+    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,tiltX,tiltY,dt)
    }finally{k.grafetto_end(state!.handle)}
    state!.previous={...dab};quantize()
   }
