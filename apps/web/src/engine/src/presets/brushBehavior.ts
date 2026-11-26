@@ -1,3 +1,4 @@
+import {hasPixelThin233Scope} from '@grafetto/shared'
 import{dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
@@ -470,6 +471,7 @@ export function advanceBrushAnimation(brush: BrushDescriptor, state: BrushBehavi
 /** One accepted request advances the native generic counter independently of
  * the existing callback/history/RNG cursor. Geometry probes own cloned states. */
 export function behaviorStampsForDab(brush:BrushDescriptor,dab:Dab,state:BrushBehaviorState,color:[number,number,number],options:Parameters<typeof behaviorStampsForDabCore>[4]={}):BehaviorStamp[]{
+  if(brush.version===233&&!hasPixelThin233Scope(brush))throw Error('Invalid Pixel233 scope')
   if(brush.version!==195||mask190Role(brush,state.execution)!=='primary')return behaviorStampsForDabCore(brush,dab,state,color,options)
   const role=state.execution!.maskRole190!.stationary195
   if(!role)throw Error('Missing stationary195 render counter role')
