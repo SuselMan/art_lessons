@@ -970,7 +970,9 @@ def portable_bundle(path,catalog):
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
             frames=d['tip']['animation']['frames']
             if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
-        if isinstance(d,dict) and (d.get('version')==236 or d.get('behavior',{}).get('rendering',{}).get('blendMode')=='allanon'):
+        allanon_behavior=d.get('behavior') if isinstance(d,dict) else None
+        allanon_render=allanon_behavior.get('rendering') if isinstance(allanon_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==236 or isinstance(allanon_render,dict) and allanon_render.get('blendMode')=='allanon'):
             from pixel_allanon236 import pixel_allanon236_scope
             if depth or not pixel_allanon236_scope(d):raise ValueError('Invalid PixelAllanon236 scope')
         if isinstance(d,dict) and d.get('version')==233:
