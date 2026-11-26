@@ -45,3 +45,12 @@ def channel(mode,src,dst):
             value=u8(inner if math.ceil(d/s)%2 else 1-inner)
         return value if mode=='divisive_modulo_continuous' else multiply_u8(value,src)
     raise ValueError('unknown modulo mode')
+
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode',choices=('modulo','modulo_shift','modulo_shift_continuous','divisive_modulo','divisive_modulo_continuous','modulo_continuous'))
+    parser.add_argument('src',type=int)
+    parser.add_argument('dst',type=int)
+    args=parser.parse_args()
+    print(channel(args.mode,args.src,args.dst))
