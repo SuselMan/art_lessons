@@ -232,6 +232,17 @@ class RoundMarkerTests(unittest.TestCase):
         self.assertIn('hFuture',self.read({'hFuture':'true'},fail=True))
         self.assertIn('non-neutral canvas transform',self.read({'Pressureh':'true','runtimeCanvasMirroredX':'true'},fail=True))
 
+    def test_unused_darken_option_does_not_change_marker(self):
+        baseline=self.read()
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'PressureDarken':flag,'DarkenUseCurve':'true','DarkenSensor':'not xml','DarkenValue':'.5'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerDarken' and n['status']=='approximate' for n in row['compatibility']))
+        self.assertIn('DarkenFuture',self.read({'DarkenFuture':'true'},fail=True))
+        self.assertIn('non-neutral canvas transform',self.read({'PressureDarken':'true','runtimeCanvasMirroredX':'true'},fail=True))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
