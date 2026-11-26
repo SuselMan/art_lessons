@@ -1567,7 +1567,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2718,6 +2718,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode')=='additiveSubtractive':
+        from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+        if d['version']!=27:raise ValueError('Additive Subtractive requires ordinary root Pixel239')
+        d['version']=239
+        if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Additive Subtractive outside closed Pixel239 scope')
+        notes.append(compatibility('additiveSubtractive239','Absolute difference of square roots uses the existing premultiplied SDR shell; native U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode')=='negation':
         from pixel_negation238 import pixel_negation238_scope
         if d['version']!=27:raise ValueError('Negation requires ordinary root Pixel238')

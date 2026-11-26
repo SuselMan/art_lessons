@@ -536,7 +536,7 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
     if 'colorRateComposite'in mixer:
         mode=mixer['colorRateComposite'];version=descriptor.get('version',0)
         modern=mixer.get('algorithm')in('krita-mask','krita-stamp')
-        valid=(legacy_color_smudge_dodge_burn176_scope(descriptor)if mode in('dodge','burn')else legacy_color_smudge_arithmetic175_scope(descriptor)if mode in('add','subtract')else legacy_color_smudge_minmax172_scope(descriptor)if mode in('darken','lighten')else legacy_color_smudge_overlay154_scope(descriptor)if mode=='overlay'else version>=88 and descriptor.get('behavior',{}).get('erase')is True and mixer.get('source')in('previousCanvas','projectionCanvas') if mode=='erase' else modern if mode=='hardMixPhotoshop' else modern and version>=82 if mode in('grainMerge','grainExtract','negation') else version>=83 and 'algorithm'not in mixer and (mixer.get('source')=='previousCanvas' or version>=85 and mixer.get('source')=='projectionCanvas') if mode in('multiply','screen') else False)
+        valid=(legacy_color_smudge_dodge_burn176_scope(descriptor)if mode in('dodge','burn')else legacy_color_smudge_arithmetic175_scope(descriptor)if mode in('add','subtract')else legacy_color_smudge_minmax172_scope(descriptor)if mode in('darken','lighten')else legacy_color_smudge_overlay154_scope(descriptor)if mode=='overlay'else version>=88 and descriptor.get('behavior',{}).get('erase')is True and mixer.get('source')in('previousCanvas','projectionCanvas') if mode=='erase' else modern if mode=='hardMixPhotoshop' else modern and version>=82 if mode in('grainMerge','grainExtract','negation','additiveSubtractive') else version>=83 and 'algorithm'not in mixer and (mixer.get('source')=='previousCanvas' or version>=85 and mixer.get('source')=='projectionCanvas') if mode in('multiply','screen') else False)
         if not(valid or texture191 or smudge193 or native195) or descriptor.get('behavior',{}).get('rendering',{}).get('blendMode')!='normal':raise ValueError('Invalid Color Smudge foreground composition')
     if 'algorithm' in mixer and (mixer['algorithm'] not in ('krita-mask','krita-stamp') or mixer.get('source') not in ('previousCanvas','projectionCanvas')): raise ValueError('Invalid Color Smudge algorithm')
     if not isinstance(descriptor.get('behavior',{}),dict): raise ValueError('Invalid portable mixer behavior')
@@ -801,7 +801,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     behavior=descriptor.get('behavior',{})
     if isinstance(behavior,dict):
         rendering=behavior.get('rendering',{})
-        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation'):raise ValueError('Extended composite is rendering-only')
+        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation'):raise ValueError('Extended composite is rendering-only')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='hardMixPhotoshop' and (descriptor['version']<102 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Photoshop Hard Mix requires root Pixel102')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='kritaHardMix' and (descriptor['version']<104 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Krita Hard Mix requires root Pixel104')
     filter_config=descriptor.get('filter')
@@ -974,6 +974,11 @@ def portable_bundle(path,catalog):
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
             frames=d['tip']['animation']['frames']
             if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
+        addsub_behavior=d.get('behavior') if isinstance(d,dict) else None
+        addsub_render=addsub_behavior.get('rendering') if isinstance(addsub_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==239 or isinstance(addsub_render,dict) and addsub_render.get('blendMode')=='additiveSubtractive'):
+            from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+            if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Invalid PixelAdditiveSubtractive239 scope')
         negation_behavior=d.get('behavior') if isinstance(d,dict) else None
         negation_render=negation_behavior.get('rendering') if isinstance(negation_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==238 or isinstance(negation_render,dict) and negation_render.get('blendMode')=='negation'):
