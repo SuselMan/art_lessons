@@ -21,6 +21,11 @@ class Dimensions113(unittest.TestCase):
      data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode() for aid,asset in c.assets.items()}}
      path=Path(tmp)/'rank-one.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out)
      self.assertEqual(out.brushes,c.brushes)
+ def test_rank_one_alpha_tensor_up_to_1024(self):
+  for dims in ([('pressure',1),('incremental',32),('xtilt',16)],[('xtilt',1),('pressure',32),('incremental',32)]):
+   with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
+    c=self.imported(tmp,dims,2);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}}
+    path=Path(tmp)/'wide.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
  def imported(self,tmp,dims,actual):
   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(dims,actual)});self.assertEqual(c.skipped,[]);return c
  def test_genuine_two_three_four_dimensions_and_single_EOF_default_API(self):

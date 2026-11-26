@@ -375,13 +375,12 @@ def gih(data, preserve_color=False):
             native_stride//=dimension['rank'];portable_stride//=dimension['rank']
             if (native_stride-portable_stride)%decoded_count:
                 raise ValueError('Unsupported GIH deferred ncells strides')
-    # The color/material GIH contracts currently admit at most 256 tensor
-    # cells and no surplus frames. Keep new rank-one descriptors within those
-    # shared bounds until all material paths support the wider alpha policy.
+    # Rank-one tensors retain the no-surplus invariant. Color/material
+    # authorities apply their own narrower product limits after decoding.
     if dimensions and any(v['rank']==1 for v in dimensions):
         product=math.prod(v['rank'] for v in dimensions)
-        if product>256 or decoded_count>product:
-            raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
+        if decoded_count>product:
+            raise ValueError('Rank-one GIH tensor exceeds frame bounds')
     if sensor_stride and dimensions is None:
         # The uint32 wrap and the selector cycle both disappear modulo the
         # actual frame count when it divides 2**32 and stride*rank=ncells.
