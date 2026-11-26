@@ -15,6 +15,10 @@ class NativeAbrSamples(unittest.TestCase):
     def test_original_ordinal_and_native_inversion(self):
         im=krita_abr_sample(fixture(),2)
         self.assertEqual(im.size,(2,1));self.assertEqual(list(im.getdata()),[(255,255,255),(0,0,0)])
+    def test_native_section_scan_has_no_implicit_padding(self):
+        base=fixture();prefix=struct.pack('>HH',6,1);unrelated=b'8BIMjunk'+struct.pack('>I',1)+b'x'
+        self.assertEqual(krita_abr_sample(prefix+unrelated+base[4:],2).size,(2,1))
+        with self.assertRaises(ValueError):krita_abr_sample(prefix+unrelated+bytes(3)+base[4:],2)
     def test_native_prescan_rejects_eof_and_later_broken_records(self):
         body=record(sample(bytes([0,255])))
         prefix=struct.pack('>HH',6,1)+b'8BIMsamp'
@@ -48,6 +52,19 @@ class NativeAbrKpp(unittest.TestCase):
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),1)
                 self.assertEqual(catalog.brushes[0]['source'],'test.kpp')
                 self.assertTrue(any(n['feature']=='abrNativeSample' for n in catalog.brushes[0]['compatibility']))
+    def test_missing_preset_name_uses_kpp_basename(self):
+        import io,tempfile
+        from pathlib import Path
+        from PIL import Image,PngImagePlugin
+        from brush_contract import Catalog
+        from krita_import import convert_krita
+        from test_krita import kpp
+        image=Image.open(io.BytesIO(kpp('<Brush type="abr_brush" filename="own_2"/>')));meta=PngImagePlugin.PngInfo()
+        meta.add_text('version',image.info['version']);meta.add_text('preset',image.info['preset'].replace(' name="QA Krita"',''))
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'named.kpp';image.save(path,format='PNG',pnginfo=meta);catalog=Catalog(root/'out')
+            convert_krita(path,catalog,{'own.abr':fixture()})
+            self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['name'],'named');self.assertEqual(catalog.brushes[0]['source'],'named.kpp')
     def test_png_suffix_is_not_invented(self):
         import tempfile
         from pathlib import Path

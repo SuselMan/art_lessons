@@ -33,5 +33,4 @@ def krita_abr_sample(data, ordinal):
             pixels=read_pixels(s,right-left,bottom-top,depth,compression)
             if s.pos!=len(s.data):raise ValueError('Unexpected native ABR sample trailing bytes')
             return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
-        if r.pos<len(r.data):r.take((-size)%4)
     raise ValueError('Missing native ABR sample section')
