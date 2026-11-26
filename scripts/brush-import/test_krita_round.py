@@ -129,7 +129,7 @@ class RoundMarkerTests(unittest.TestCase):
             for curve in ('yes','no'):
                 with self.subTest(checked=checked,curve=curve):
                     d=self.read({'PressureSize':checked,'SizeUseCurve':curve,'SizeUseSameCurve':'no','SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})['descriptor']
-                    self.assertLess(d['sizeByPressure']['samples'][0],d['sizeByPressure']['samples'][-1])
+                    self.assertEqual(d['sizeByPressure'],[[0,0],[1,.5]])
         for key in ('PressureOpacity',):
             with self.subTest(key=key):self.assertIn(key,self.read({key:'no'},fail=True))
         with tempfile.TemporaryDirectory() as tmp:
@@ -140,7 +140,7 @@ class RoundMarkerTests(unittest.TestCase):
                     node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
             meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
             path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-            self.assertEqual(catalog.skipped,[]);curve=catalog.brushes[0]['descriptor']['sizeByPressure']['samples'];self.assertLess(curve[0],curve[-1])
+            self.assertEqual(catalog.skipped,[]);curve=catalog.brushes[0]['descriptor']['sizeByPressure'];self.assertEqual(curve,[[0,0],[1,.5]])
 
     def test_spacing_pressure_and_constant_use_existing_spacing_profile(self):
         for auto in ('false','true'):

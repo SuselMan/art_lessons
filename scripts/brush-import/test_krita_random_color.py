@@ -118,7 +118,7 @@ class RandomOptionTests(unittest.TestCase):
         result=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hUseSameCurve':'false','hSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})
         control=result['descriptor']['behavior']['colorAdjustment']['hue']
         self.assertEqual(control['control'],'pressure')
-        samples=control['curve']['samples'];self.assertAlmostEqual(samples[0],.25);self.assertAlmostEqual(samples[-1],.75)
+        curve=control['curve'];self.assertEqual(curve,[[0,.25],[1,.75]])
         self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
         convert.validate_portable_profile(result['descriptor'])
 

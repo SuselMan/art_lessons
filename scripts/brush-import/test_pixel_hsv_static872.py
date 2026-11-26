@@ -19,7 +19,7 @@ class PixelHSVStatic872(unittest.TestCase):
       self.assertEqual(catalog.skipped,[])
       response=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]
       self.assertEqual(response['control'],'pressure')
-      self.assertNotEqual(response['curve']['samples'][0],response['curve']['samples'][-1])
+      self.assertLess(response['curve'][0][1],response['curve'][-1][1])
 
  def test_qstring_usecurve_other_sensor_rejected(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -59,7 +59,7 @@ class PixelHSVStatic872(unittest.TestCase):
      self.assertEqual(catalog.skipped,[])
      response=catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]
      self.assertEqual(response['control'],'pressure')
-     self.assertNotEqual(response['curve']['samples'][0],response['curve']['samples'][-1])
+     self.assertLess(response['curve'][0][1],response['curve'][-1][1])
 
  def test_qbytearray_static_controls_and_value(self):
   def item(key,value):
