@@ -1,0 +1,31 @@
+"""Public Pixel text tips use a captured immutable coverage bank."""
+import base64,io,json,tempfile,unittest,zipfile
+from pathlib import Path
+from PIL import Image
+from brush_contract import Catalog,finalize_identity
+from krita_import import convert_krita
+from convert import portable_bundle
+from test_krita import kpp
+
+FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+class PixelTextTip872(unittest.TestCase):
+ def test_public_static_pipe_and_portable(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for mode,expect_pipe in [('false',False),('TRUE',False),('true',True)]:
+    with self.subTest(mode=mode):
+     raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'" pipe="'+mode+'"/>')
+     path=root/(mode+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+mode));convert_krita(path,c)
+     self.assertEqual(c.skipped,[]);row=c.brushes[0];d=row['descriptor'];self.assertEqual(row['source'],path.name)
+     self.assertEqual(d.get('tip',{}).get('animation',{}).get('mode')=='incremental',expect_pipe)
+     self.assertEqual(d['id'],finalize_identity(dict(d),raw)['id'])
+     self.assertTrue(any(n['feature']=='pixelTextTip' and n['status']=='approximate' for n in row['compatibility']))
+     self.assertEqual(Image.open(io.BytesIO(base64.b64decode(row['preview'].split(',')[1]))).size,(2,2))
+     data={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
+     portable=root/(mode+'.json');portable.write_text(json.dumps(data));reopened=Catalog(root/('round'+mode));portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_bundle_and_unsupported_texture_do_not_drop_other_presets(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);p=root/'x.bundle';definition='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>'
+   with zipfile.ZipFile(p,'w') as z:
+    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/bad.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param>'))
+   c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(len(c.brushes),1);self.assertEqual(len(c.skipped),1)
