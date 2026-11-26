@@ -26,6 +26,13 @@ class Dimensions113(unittest.TestCase):
    with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
     c=self.imported(tmp,dims,2);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}}
     path=Path(tmp)/'wide.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+ def test_rank_one_wide_native_component_fails_closed(self):
+  from independent_mask190 import COMPONENT190
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');token=COMPONENT190.set(True)
+   try:convert_krita(p,c,{'own.gih':pipe([('pressure',1),('incremental',32),('xtilt',16)],2)})
+   finally:COMPONENT190.reset(token)
+   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('native component exceeds 256',str(c.skipped))
  def imported(self,tmp,dims,actual):
   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(dims,actual)});self.assertEqual(c.skipped,[]);return c
  def test_genuine_two_three_four_dimensions_and_single_EOF_default_API(self):
