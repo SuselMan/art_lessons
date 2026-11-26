@@ -9,8 +9,8 @@ from brush_contract import Catalog
 from color_smudge193 import scope193,NATIVE_MODES,COMPOSITES
 import convert
 
-def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra=''):
-    return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode)
+def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra='',default_size_sensor=True):
+    return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode,default_size_sensor=default_size_sensor)
 class Smudge193Tests(unittest.TestCase):
     def test_eraser_mode_overrides_composite_with_qt_encodings(self):
         for composite,kind,text in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
@@ -82,7 +82,7 @@ class Smudge193Tests(unittest.TestCase):
     def test_ignored_pixel_options_and_unknown_option_rejection(self):
         with tempfile.TemporaryDirectory()as tmp:
             extra='<param name="PressureFlow">true</param><param name="FlowValue">.2</param><param name="PressureSoftness">true</param><param name="PressureSharpness">true</param><param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="rotation"/>]]></param>'
-            d=preset(native193(extra=extra),'Own193.kpp',Catalog(Path(tmp)/'ok'),{})['descriptor'];self.assertEqual(d['flow'],1);self.assertNotIn('alphaThreshold',d['tip']);self.assertTrue(scope193(d))
+            d=preset(native193(extra=extra,default_size_sensor=False),'Own193.kpp',Catalog(Path(tmp)/'ok'),{})['descriptor'];self.assertEqual(d['flow'],1);self.assertNotIn('alphaThreshold',d['tip']);self.assertTrue(scope193(d))
             with self.assertRaises(ValueError):preset(native193(extra='<param name="PressureUnknown193">true</param>'),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
     def test_portable_whole_roundtrip_rejects_foreign_before_publication(self):
         with tempfile.TemporaryDirectory()as tmp:
