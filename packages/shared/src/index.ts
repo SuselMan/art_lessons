@@ -1,3 +1,4 @@
+export {hasGihRandom234Scope} from './brushGihRandom234.js'
 export {hasPixelThin233Scope} from './brushPixelThin233.js'
 export {brushSourcePatternAssetIds,operationBrushSourceAssetIds} from './brushSource.js'
 // @grafetto/shared — the contract between the web client and the server.

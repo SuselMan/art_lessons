@@ -965,6 +965,11 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        if isinstance(d,dict) and d.get('version')==234:
+            from gih_random234 import gih_random234_scope
+            if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
+            frames=d['tip']['animation']['frames']
+            if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
         if isinstance(d,dict) and d.get('version')==233:
             from pixel_thin233 import pixel_thin233_scope
             if depth or not pixel_thin233_scope(d):raise ValueError('Invalid Pixel233 thin auto-mask scope')
@@ -1206,7 +1211,7 @@ def portable_bundle(path,catalog):
                 if type(animation.get('rank')) is not int or not 1<=animation['rank']<=maximum:raise ValueError('Invalid portable GIH selector rank')
             elif animation['mode']not in('dimensions','angular','xtilt','ytilt')and 'rank'in animation:raise ValueError('Unexpected portable GIH rank')
             frames=animation['frames']
-            if not isinstance(frames,list) or not (1 if animation['mode']in('angular','dimensions')else 2)<=len(frames)<=(1024 if animation['mode']=='dimensions' else 256) or frames[0]!=tip.get('mask') or any(not isinstance(frame,str) or frame not in ids for frame in frames): raise ValueError('Missing portable animation asset')
+            if not isinstance(frames,list) or not (1 if animation['mode']in('angular','dimensions')else 2)<=len(frames)<=(1024 if animation['mode']=='dimensions' or d.get('version')==234 else 256) or frames[0]!=tip.get('mask') or any(not isinstance(frame,str) or frame not in ids for frame in frames): raise ValueError('Missing portable animation asset')
             if 'geometry'not in animation and len({asset_sizes[frame] for frame in frames})!=1: raise ValueError('Portable animation assets differ in size')
         if 'color' in tip:
             color=tip['color'];frames=tip.get('animation',{}).get('frames',[tip.get('mask')])
