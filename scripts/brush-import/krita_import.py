@@ -1028,6 +1028,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     d['version']=27
     child_drawing_angle=None
     source_size=None
+    predefined_legacy_scale_identity=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1391,6 +1392,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # Predefined tips saved by older Krita omit BrushVersion or use 1.
         # The native factory doubles only this exact version's scale.
         legacy_scale=2 if definition.get('BrushVersion','1')=='1' else 1
+        predefined_legacy_scale_identity=legacy_scale==2
         source_size=max(mask.size)*numeric(definition.get('scale'),1)*legacy_scale
         source_metric=mask.size
         if (COMPONENT193.get()or COMPONENT194.get())and d['tip'].get('kind')=='bitmap'and 'animation'not in d['tip']:
@@ -2654,7 +2656,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if not pixel_thin233_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Thin auto-mask outside closed root Pixel233 scope')
         note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; rendering/replay and native pixels require comparison.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
-    result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
+    result={'descriptor':finalize_identity(d,data,identity_revision='predefined-legacy-scale-v1' if predefined_legacy_scale_identity else None),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
         result['sourceDefaults']={'sizePx':clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
