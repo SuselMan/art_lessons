@@ -169,6 +169,17 @@ class Filter192Tests(unittest.TestCase):
             result=read(config);d=result['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['seeds'],[1,2,3,4]);self.assertTrue(any(x['feature']=='noiseFilter' and x['status']=='approximate' for x in result['compatibility']))
             for bad in (config.replace('>50<','>101<'),config.replace('seedRed','unknownSeed')):
                 with self.assertRaises(ValueError):read(bad)
+    def test_noise_missing_seeds_are_captured_and_reproducible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);raw=kpp(resources='<param name="Filter/id">noise</param><filterconfig><param name="seedRed">42</param></filterconfig>',engine='filter')
+            records=[]
+            for i in range(2):
+                path=root/(str(i)+'.kpp');path.write_bytes(raw);catalog=Catalog(root/('out'+str(i)));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);records.append(catalog.brushes[0])
+            self.assertEqual(records[0]['descriptor'],records[1]['descriptor'])
+            f=records[0]['descriptor']['filter'];self.assertEqual(f['seeds'][1],42);self.assertTrue(scope192(records[0]['descriptor']))
+            self.assertTrue(any(n['feature']=='noiseMissingSeeds' and n['status']=='approximate' for n in records[0]['compatibility']))
+            self.assertEqual(len(set(f['seeds'])),4)
     def test_hsv_saturation_native_mode_and_rejections(self):
         config='<filterconfig><param name="type">0</param><param name="h">0</param><param name="s">50</param><param name="v">0</param><param name="colorize">false</param><param name="compatibilityMode">false</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
