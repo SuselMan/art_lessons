@@ -2,7 +2,7 @@ import { isBrushCurve, type BrushCurve } from './brushCurves.js'
 /** Shared brush behavior schema; built-in defaults are normalized by the engine. */
 import type { BrushDescriptor } from './brushes.js'
 
-export type BrushBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'colorBurn' | 'linearBurn' | 'colorDodge' | 'add' | 'subtract' | 'difference' | 'exclusion' | 'softLight' | 'hardLight' | 'divide' | 'linearLight' | 'vividLight' | 'pinLight' | 'hardMix' | 'darkerColor' | 'lighterColor' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'hardMixPhotoshop' | 'kritaHardMix'
+export type BrushBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'colorBurn' | 'linearBurn' | 'colorDodge' | 'add' | 'subtract' | 'difference' | 'exclusion' | 'softLight' | 'hardLight' | 'divide' | 'linearLight' | 'vividLight' | 'pinLight' | 'hardMix' | 'darkerColor' | 'lighterColor' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'hardMixPhotoshop' | 'kritaHardMix' | 'allanon'
 export type BrushDualMaskMode=BrushBlendMode|'hardMixSofterPhotoshop'|'hardMixPhotoshopAlpha'
 export type BrushControl = 'pressureIn' | 'perspective' | 'barrelRotation' | 'tangentialPressure' | 'off' | 'pressure' | 'tilt' | 'speed' | 'fade' | 'direction' | 'initialDirection' | 'tiltElevation' | 'kritaTiltElevation' | 'tiltX' | 'tiltY' | 'kritaTiltX' | 'kritaTiltY' | 'azimuth' | 'tiltDirection' | 'random' | 'strokeRandom' | 'dabProgress' | 'time' | 'distance'
 export interface BrushDynamic {
@@ -116,7 +116,7 @@ export interface BrushImportJob {
   error?: string
 }
 
-export const BRUSH_BLEND_MODES: readonly BrushBlendMode[] = ['normal','multiply','screen','overlay','darken','lighten','colorBurn','linearBurn','colorDodge','add','subtract','difference','exclusion','softLight','hardLight','divide','linearLight','vividLight','pinLight','hardMix','darkerColor','lighterColor','hue','saturation','color','luminosity','hardMixPhotoshop','kritaHardMix']
+export const BRUSH_BLEND_MODES: readonly BrushBlendMode[] = ['normal','multiply','screen','overlay','darken','lighten','colorBurn','linearBurn','colorDodge','add','subtract','difference','exclusion','softLight','hardLight','divide','linearLight','vividLight','pinLight','hardMix','darkerColor','lighterColor','hue','saturation','color','luminosity','hardMixPhotoshop','kritaHardMix','allanon']
 
 /** Fail closed, including unknown keys, before a descriptor reaches the GPU. */
 export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false): value is BrushBehavior {
@@ -126,7 +126,7 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false):
   const blend = (v: unknown): boolean => BRUSH_BLEND_MODES.includes(v as BrushBlendMode)
   if (!obj(value) || value.version !== 2 || !keys(value,['version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorMix','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual'])) return false
   // Extended composition is not a grain, dual, wet-edge or wet-mix operator.
-  if([value.grain,value.dual,value.wetMix].some(v=>obj(v)&&Object.values(v).some(mode=>mode==='hardMixPhotoshop'||mode==='kritaHardMix')) || obj(value.rendering)&&(value.rendering.burntEdgesMode==='hardMixPhotoshop'||value.rendering.burntEdgesMode==='kritaHardMix'))return false
+  if([value.grain,value.dual,value.wetMix].some(v=>obj(v)&&Object.values(v).some(mode=>mode==='hardMixPhotoshop'||mode==='kritaHardMix'||mode==='allanon')) || obj(value.rendering)&&(value.rendering.burntEdgesMode==='hardMixPhotoshop'||value.rendering.burntEdgesMode==='kritaHardMix'||value.rendering.burntEdgesMode==='allanon'))return false
   const clock=value.clockRead
   if(clock!==undefined&&(!obj(clock)||!keys(clock,['version','source'])||clock.version!==1||clock.source!=='primary'))return false
   const random=value.sequentialRandom

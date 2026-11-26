@@ -1,3 +1,4 @@
+import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 import {hasGihRandom234Scope} from './brushGihRandom234.js'
 import {hasPixelThin233Scope} from './brushPixelThin233.js'
 import {hasBristleErase226Scope} from './brushBristle.js'
@@ -555,6 +556,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if((d.version===236||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='allanon')&&(maskRoot!==undefined||!hasPixelAllanon236Scope(d)))return false
     if(d.version===233&&(maskRoot!==undefined||!hasPixelThin233Scope(d)))return false
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false

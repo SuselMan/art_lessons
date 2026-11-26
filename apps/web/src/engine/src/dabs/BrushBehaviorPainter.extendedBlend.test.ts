@@ -77,3 +77,19 @@ it('sends stable stroke seed and world tile coordinates to the dissolve composit
  expect(values.filter(x=>x.name==='u_dissolveOrigin').map(x=>x.args)).toEqual([[0,0],[64,0]])
  const seeds=values.filter(x=>x.name==='u_dissolveSeed').map(x=>x.args[0]);expect(seeds).toHaveLength(2);expect(seeds[0]).toBe(seeds[1]);f.painter.destroy()
 })
+it('prepares and routes a closed Allanon236 pixel through its extended shader',()=>{
+ const selected=structuredClone(brush);selected.version=236;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode='allanon'
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===31)).toBe(true);expect(sources.some(s=>s.includes('if(mode>30.5) return (b+s)*0.5;'))).toBe(true);f.painter.destroy()
+})
+it('rejects Allanon236 outside root ordinary Pixel scope before state changes',()=>{
+ const selected=structuredClone(brush);selected.version=236;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode='allanon';selected.behavior!.erase=true
+ const f=fixture(0,selected);expect(()=>f.paint([20])).toThrow('Invalid PixelAllanon236 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+it('validates a root Allanon descriptor and rejects a changed version',async()=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.version=236;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode='allanon'
+ selected.id='imported-aaaaaaaaaaaaaaaa';const lib={schemaVersion:1,brushes:[{name:'Allanon',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]}
+ expect(isBrushLibrary(lib)).toBe(true);selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
