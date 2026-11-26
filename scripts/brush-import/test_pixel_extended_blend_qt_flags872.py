@@ -6,7 +6,7 @@ from brush_contract import Catalog
 from krita_import import convert_krita
 class PixelExtendedBlendQtFlags872(unittest.TestCase):
  def test_native_true_flags_rejected_before_lowering(self):
-  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination')
+  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid')
   keys=('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);index=0
@@ -19,7 +19,7 @@ class PixelExtendedBlendQtFlags872(unittest.TestCase):
         path=root/(str(index)+'.kpp');path.write_bytes(kpp(mode=mode,resources='<param name="'+key+'"'+attr+'>'+text+'</param>'));c=Catalog(root/('out'+str(index)));convert_krita(path,c);index+=1
         self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_native_false_flags_preserve_root_import(self):
-  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination')
+  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid')
   keys=('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);index=0
@@ -32,7 +32,7 @@ class PixelExtendedBlendQtFlags872(unittest.TestCase):
         path=root/(str(index)+'.kpp');path.write_bytes(kpp(mode=mode,resources='<param name="'+key+'"'+attr+'>'+text+'</param>'));c=Catalog(root/('out'+str(index)));convert_krita(path,c);index+=1
         self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
  def test_typed_composite_op_keeps_guard_and_valid_import(self):
-  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination')
+  modes=('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid')
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
    for index,mode in enumerate(modes):
