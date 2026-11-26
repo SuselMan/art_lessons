@@ -5,6 +5,16 @@ from brush_contract import Catalog,finalize_identity
 from krita_import import preset
 from convert import portable_bundle
 PIN='c2a38084b68cdc8f9956fac440af7948db3e9253'
+def load_legacy_sketch(revision,name):
+ # Historical adapters synthesize a private PNG without version metadata, but
+ # delegate to the current public reader which now requires it. Patch only
+ # this bridge's metadata while retaining the pinned adapter calculations.
+ source=subprocess.check_output(['git','show',revision+':scripts/brush-import/krita_sketch.py']).decode()
+ old="meta.add_text('preset',ET.tostring(transformed,encoding='unicode'))"
+ assert source.count(old)==1
+ source=source.replace(old,"meta.add_text('version','5.0');"+old)
+ namespace={'__name__':name};exec(compile(source,name+'.py','exec'),namespace)
+ return namespace
 def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_application=None,distance=False,catalog=None,old_signal=None):
  # The older adapter runs against current dependencies; it is a mixed baseline.
  # Compare the complete descriptor while explicitly recording 194's changed
@@ -46,7 +56,7 @@ class SketchProcedural173Tests(unittest.TestCase):
   # using the historical adapter and current dependency modules (mixed baseline).
   import io,xml.etree.ElementTree as ET
   from PIL import Image
-  old_adapter={'__name__':'legacy173'};exec(compile(subprocess.check_output(['git','show','11994a02d:scripts/brush-import/krita_sketch.py']),'legacy173.py','exec'),old_adapter)
+  old_adapter=load_legacy_sketch('11994a02d','legacy173')
   for shape in['rect','circle']:
    with tempfile.TemporaryDirectory()as tmp:
     root_path=Path(tmp);raw,current,current_catalog=self.make(root_path/'current',shape);new=current['descriptor'];self.assertEqual(new['version'],194);self.assertEqual(new['sketch']['maskSignal'],'native-dab-v1')
@@ -86,7 +96,7 @@ class SketchProcedural173Tests(unittest.TestCase):
     else:self.assertNotIn('softness',d['behavior'].get('modulations',{}))
     env={'library':c.write(),'assets':{}};p=root/'portable.json';p.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(p,out);self.assertEqual(out.brushes,[b])
  def test_old_simple_whole_record_unchanged(self):
-  ns={'__name__':'old'};exec(compile(subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_sketch.py']),'old.py','exec'),ns)
+  ns=load_legacy_sketch(PIN,'old')
   # Existing simple branch bypasses the new selector and original bytes stay authority.
   import io
   from PIL import Image
@@ -98,7 +108,7 @@ class SketchProcedural173Tests(unittest.TestCase):
  def test_old101_114_162_whole_records_equal_pinned_adapter(self):
   import test_sketch_image_alpha162 as fixture,io,xml.etree.ElementTree as ET
   from PIL import Image
-  ns={'__name__':'old'};exec(compile(subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_sketch.py']),'old.py','exec'),ns)
+  ns=load_legacy_sketch(PIN,'old')
   f=fixture.SketchImageAlpha162Tests();f.setUp()
   try:
    for application,extra in[(0,''),(0,'<param name="Sketch/distanceOpacity">true</param>'),(1,'')]:

@@ -1,3 +1,4 @@
+from test_sketch_procedural173 import load_legacy_sketch
 import unittest,tempfile,struct,json,base64,copy
 from pathlib import Path
 from test_krita import kpp
@@ -22,7 +23,7 @@ class Pressure181(unittest.TestCase):
    p=Path(tmp);current,current_catalog=make181(p/'current');current_d=current['descriptor'];self.assertEqual(current_d['version'],194);self.assertEqual(current_d['tip']['animation']['mode'],'pressure');self.assertEqual(current_d['tip']['animation']['rank'],3)
    # Preserve v181's strict historical portable checks using its old adapter
    # with current dependencies. This is a mixed, not standalone, baseline.
-   source=kpp('<Brush type="gbr_brush" filename="own181.gih" scale="1" ColorAsMask="1"/>',engine='sketchbrush');im=Image.open(io.BytesIO(source));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')};res={'own181.gih':pipe181()};old={'__name__':'sketch181'};exec(compile(subprocess.check_output(['git','show','d01464493:scripts/brush-import/krita_sketch.py']),'sketch181.py','exec'),old);c=Catalog(p/'native');b=old['sketch_preset'](source,root,params,'own181.kpp',c,res,lambda name:res[name]);c.brushes.append(b)
+   source=kpp('<Brush type="gbr_brush" filename="own181.gih" scale="1" ColorAsMask="1"/>',engine='sketchbrush');im=Image.open(io.BytesIO(source));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')};res={'own181.gih':pipe181()};old=load_legacy_sketch('d01464493','sketch181');c=Catalog(p/'native');b=old['sketch_preset'](source,root,params,'own181.kpp',c,res,lambda name:res[name]);c.brushes.append(b)
    d=b['descriptor'];self.assertTrue(sketch_pressure_gih181_scope(d));self.assertEqual(d['version'],181);self.assertEqual(d['tip']['animation']['mode'],'pressure');self.assertEqual(d['tip']['animation']['rank'],3)
    for i,aid in enumerate(d['tip']['animation']['frames']):self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes(255 if x==i else 0 for y in range(4)for x in range(4)))
    env={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode()for a,v in c.assets.items()}};f=p/'own.grafetto-brushes.json';f.write_text(json.dumps(env));out=Catalog(p/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes);self.assertEqual(out.assets,c.assets)

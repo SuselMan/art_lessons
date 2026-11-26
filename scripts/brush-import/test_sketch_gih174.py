@@ -1,3 +1,4 @@
+from test_sketch_procedural173 import load_legacy_sketch
 import unittest,tempfile,struct,json,base64,copy,subprocess,io
 from pathlib import Path
 from PIL import Image
@@ -20,7 +21,7 @@ class SketchGih174Tests(unittest.TestCase):
    current_lib=current_catalog.write();current_env={'library':current_lib,'assets':{aid:base64.b64encode((current_catalog.output/v['file']).read_bytes()).decode() for aid,v in current_catalog.assets.items()}};current_path=root_path/'current.json';current_path.write_text(json.dumps(current_env));current_out=Catalog(root_path/'current-out');portable_bundle(current_path,current_out);self.assertEqual(current_out.brushes,[current]);self.assertEqual(current_out.assets,current_catalog.assets)
    # Preserve v174 portable-negative tests using its old adapter with current
    # dependencies. This is a mixed baseline, not a complete old checkout.
-   ns={'__name__':'sketch174'};exec(compile(subprocess.check_output(['git','show','689c7bbc4:scripts/brush-import/krita_sketch.py']),'sketch174.py','exec'),ns);im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')};res={'own174.gih':pipe174()};c=Catalog(root_path/'in');b=ns['sketch_preset'](raw,root,params,'own174.kpp',c,res,lambda name:res[name]);c.brushes.append(b)
+   ns=load_legacy_sketch('689c7bbc4','sketch174');im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')};res={'own174.gih':pipe174()};c=Catalog(root_path/'in');b=ns['sketch_preset'](raw,root,params,'own174.kpp',c,res,lambda name:res[name]);c.brushes.append(b)
    d=b['descriptor'];self.assertEqual(d['version'],174);self.assertEqual(d['sketch']['maskSignal'],'gih-alpha-v1');self.assertEqual(d['sketch']['maskSize'],[4,4]);a=d['tip']['animation'];self.assertEqual(a['mode'],'incremental');self.assertEqual(len(a['frames']),2);self.assertEqual(len(c.assets),2)
    for right,aid in enumerate(a['frames']):self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes(255 if(x>=2)==bool(right)else 0 for y in range(4)for x in range(4)))
    m=c.write();env={'library':m,'assets':{x['id']:base64.b64encode((c.output/x['file']).read_bytes()).decode()for x in m['assets']}};p=Path(tmp)/'p.json';p.write_text(json.dumps(env));out=Catalog(Path(tmp)/'good');portable_bundle(p,out);self.assertEqual(out.brushes,[b])
@@ -55,7 +56,7 @@ class SketchGih174Tests(unittest.TestCase):
   for extra in ('<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="unknown-active-size"/>]]></param>'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp,self.assertRaises(ValueError):self.make(Path(tmp),pipe174(),extra)
  def test_old173_whole_native_record_equal_pinned_adapter(self):
-  ns={'__name__':'old'};exec(compile(subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_sketch.py']),'old.py','exec'),ns)
+  ns=load_legacy_sketch(PIN,'old')
   definition='<Brush type="auto_brush" density="1" randomness="0"><MaskGenerator id="default" type="rect" diameter="16" ratio=".5" hfade="1" vfade="1" spikes="2"/></Brush>';raw=kpp(definition,engine='sketchbrush');im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')}
   with tempfile.TemporaryDirectory()as tmp:
    from test_sketch_procedural173 import compare_sketch194_to_mixed_adapter
