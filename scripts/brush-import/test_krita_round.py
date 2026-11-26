@@ -327,6 +327,21 @@ class RoundMarkerTests(unittest.TestCase):
                 validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
         self.assertIn('Texture/Pattern/Future',self.read({'PaintOpSettings/isAirbrushing':'true','Texture/Pattern/Future':'true'},fail=True))
 
+    def test_unused_hsv_and_darken_with_refresh_only_timer(self):
+        from convert import validate_portable_profile,validate_portable_dynamics
+        from stationary195 import validate_portable195
+        base={'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'5'}
+        reference=self.read(base)
+        for option in ('h','s','v','Darken'):
+            with self.subTest(option=option):
+                row=self.read({**base,'Pressure'+option:'yes',option+'UseCurve':'true',option+'Sensor':'not xml',option+'Value':'.5'})
+                before=dict(reference['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before);self.assertEqual(after['version'],195)
+                feature='nativeIgnored.roundMarkerDarken' if option=='Darken' else 'nativeIgnored.roundMarkerHSV'
+                self.assertTrue(any(n['feature']==feature for n in row['compatibility']))
+                validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
+        self.assertIn('hFuture',self.read({**base,'hFuture':'true'},fail=True))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
