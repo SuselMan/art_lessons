@@ -44,3 +44,10 @@ export function hasMyPaintTimer177Scope(value:unknown,policy?:BrushStructurePoli
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  return obj(value)&&isMyPaintTimer177Header(value,policy)&&isMyPaintDescriptor(value,policy)
 }
+
+/** Native KPP direct tilt policy; old profiles retain their recorded conversion. */
+export function hasMyPaintTilt244Scope(value:unknown):boolean {
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const d=value as Record<string,unknown>, m=d.mypaint, b=d.behavior
+ return d.version===244&&!!m&&typeof m==='object'&&!Array.isArray(m)&&!('surfacePolicy' in m)&&!!b&&typeof b==='object'&&!Array.isArray(b)&&!('timing' in b)&&isMyPaintDescriptor(d)
+}

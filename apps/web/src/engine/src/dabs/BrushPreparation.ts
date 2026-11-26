@@ -1,3 +1,13 @@
+import {hasPixelPNorm247Scope} from '@grafetto/shared'
+import {hasPixelSoftVariants249Scope} from '@grafetto/shared'
+import {hasPixelPenumbra248Scope} from '@grafetto/shared'
+import {hasPixelInterpolation246Scope} from '@grafetto/shared'
+import {hasPixelQuadratic245Scope} from '@grafetto/shared'
+import {hasPixelGamma243Scope} from '@grafetto/shared'
+import {hasPixelParallel242Scope} from '@grafetto/shared'
+import {hasPixelGeometricMean241Scope} from '@grafetto/shared'
+import {hasPixelArcTangent240Scope} from '@grafetto/shared'
+import {hasPixelAdditiveSubtractive239Scope} from '@grafetto/shared'
 import {hasPixelNegation238Scope} from '@grafetto/shared'
 import {hasPixelGrain237Scope} from '@grafetto/shared'
 import {hasPixelAllanon236Scope} from '@grafetto/shared'
@@ -118,6 +128,16 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   resources: BrushPreparationResource[]
   capabilities: ('stamp' | 'wet' | 'stampImage' | 'wetImage' | 'stampCircleBand' | 'stampCurve' | 'stampEffects' | 'compositeEffects' | 'greater198' | 'native194'|'nativeSpray194' | 'wetCurve' | 'colorSmudge' | 'colorSmudgeTexture' | 'colorSmudgeForeground' | 'colorSmudgeLegacy' | 'colorSmudgeLegacyMinMax172' | 'colorSmudgeLegacyArithmetic175' | 'colorSmudgeLegacyDodgeBurn176' | 'colorSmudgeMean' | 'projectionCanvas' | 'sprayShapes'|'sprayImages'|'spraySources'|'sprayWash'|'requestWash'|'bristleWash'|'sketchLines'|'hatching'|'grid'|'polygonFill'|'canvasEffect'|'filterBrush'|'cloneBrush')[]
 } {
+  if((brush.version===247||['pNormA','pNormB'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPNorm247Scope(brush)||capturedErase))throw Error('Invalid PixelPNorm247 scope')
+  if((brush.version===249||['softLightIFS','softLightPegtop'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelSoftVariants249Scope(brush)||capturedErase))throw Error('Invalid PixelSoftVariants249 scope')
+  if((brush.version===248||['penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||capturedErase))throw Error('Invalid PixelPenumbra248 scope')
+  if((brush.version===246||['interpolation','interpolation2x'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelInterpolation246Scope(brush)||capturedErase))throw Error('Invalid PixelInterpolation246 scope')
+  if((brush.version===245||['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelQuadratic245Scope(brush)||capturedErase))throw Error('Invalid PixelQuadratic245 scope')
+  if((brush.version===243||['gammaDark','gammaLight','gammaIllumination'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGamma243Scope(brush)||capturedErase))throw Error('Invalid PixelGamma243 scope')
+  if((brush.version===242||brush.behavior?.rendering?.blendMode==='parallel')&&(!hasPixelParallel242Scope(brush)||capturedErase))throw Error('Invalid PixelParallel242 scope')
+  if((brush.version===241||brush.behavior?.rendering?.blendMode==='geometricMean')&&(!hasPixelGeometricMean241Scope(brush)||capturedErase))throw Error('Invalid PixelGeometricMean241 scope')
+  if((brush.version===240||brush.behavior?.rendering?.blendMode==='arcTangent')&&(!hasPixelArcTangent240Scope(brush)||capturedErase))throw Error('Invalid PixelArcTangent240 scope')
+  if((brush.version===239||brush.behavior?.rendering?.blendMode==='additiveSubtractive')&&(!hasPixelAdditiveSubtractive239Scope(brush)||capturedErase))throw Error('Invalid PixelAdditiveSubtractive239 scope')
   if((brush.version===238||brush.behavior?.rendering?.blendMode==='negation')&&(!hasPixelNegation238Scope(brush)||capturedErase))throw Error('Invalid PixelNegation238 scope')
   if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||capturedErase))throw Error('Invalid PixelGrain237 scope')
   if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||capturedErase))throw Error('Invalid PixelAllanon236 scope')
@@ -152,7 +172,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(usesVariableGih(brush.tip))prepareVariableGih(brush,mask190)
   const capabilities = new Set<'stamp' | 'wet' | 'stampImage' | 'wetImage' | 'stampCircleBand' | 'stampCurve' | 'stampEffects' | 'compositeEffects' | 'greater198' | 'native194'|'nativeSpray194' | 'wetCurve' | 'colorSmudge' | 'colorSmudgeTexture' | 'colorSmudgeForeground' | 'colorSmudgeLegacy' | 'colorSmudgeLegacyMinMax172' | 'colorSmudgeLegacyArithmetic175' | 'colorSmudgeLegacyDodgeBurn176' | 'colorSmudgeMean' | 'projectionCanvas' | 'sprayShapes'|'sprayImages'|'spraySources'|'sprayWash'|'requestWash'|'bristleWash'|'sketchLines'|'hatching'|'grid'|'polygonFill'|'canvasEffect'|'filterBrush'|'cloneBrush'>()
   if(usesNativeSketchSpray(brush)){capabilities.add('native194');if(brush.spray)capabilities.add('nativeSpray194')}
-  if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'))capabilities.add('compositeEffects')
+  if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'))capabilities.add('compositeEffects')
   if(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')capabilities.add('greater198')
   if(brush.experiment||brush.dyna){capabilities.add('polygonFill');capabilities.add('sketchLines')}
   if(bristleWash||usesNativeSketchSpray(brush)&&brush.sketch&&brush.behavior?.rendering?.accumulation==='alphaDarken')capabilities.add('bristleWash')

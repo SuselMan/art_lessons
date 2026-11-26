@@ -973,6 +973,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine == 'mypaintbrush':
         from mypaint_import import mypaint_preset
         if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Unsupported MyPaint composite/timing mode')
+        from native_timing195 import _native_bool
+        if any(_native_bool(params,k) and not clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Unsupported MyPaint timer boolean')
         timer177=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
         if clock_enabled(params, 'AirbrushOption/isAirbrushing')and not timer177:raise ValueError('Unsupported MyPaint composite/timing mode')
         if timer177 and(depth or not _allow_texture_material):raise ValueError('MyPaint177 requires root genuine KPP')
@@ -987,6 +989,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if timer177:
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
+        if not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+            result['descriptor']['version']=244
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)
         return with_resource_notes(result)
@@ -1567,7 +1571,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2718,6 +2722,66 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('pNormA','pNormB'):
+        from pixel_pnorm247 import pixel_pnorm247_scope
+        if d['version']!=27:raise ValueError('P-Norm requires closed Pixel247 scope')
+        d['version']=247
+        if depth or not pixel_pnorm247_scope(d):raise ValueError('P-Norm outside closed Pixel247 scope')
+        notes.append(compatibility('pnorm247','Normalized SDR P-Norm uses the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop'):
+        from pixel_soft_variants249 import pixel_soft_variants249_scope
+        if d['version']!=27:raise ValueError('Soft Light variants require closed Pixel249 scope')
+        d['version']=249
+        if depth or not pixel_soft_variants249_scope(d):raise ValueError('Soft Light variants outside closed Pixel249 scope')
+        notes.append(compatibility('softVariants249','Normalized SDR Soft Light variants use the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD'):
+        from pixel_penumbra248 import pixel_penumbra248_scope
+        if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
+        d['version']=248
+        if depth or not pixel_penumbra248_scope(d):raise ValueError('Penumbra outside closed Pixel248 scope')
+        notes.append(compatibility('penumbra248','Normalized SDR Penumbra uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
+        from pixel_interpolation246 import pixel_interpolation246_scope
+        if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
+        d['version']=246
+        if depth or not pixel_interpolation246_scope(d):raise ValueError('Interpolation outside closed Pixel246 scope')
+        notes.append(compatibility('interpolation246','Normalized SDR cosine interpolation uses the existing premultiplied shell; U8 intermediate rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'):
+        from pixel_quadratic245 import pixel_quadratic245_scope
+        if d['version']!=27:raise ValueError('Quadratic requires closed Pixel245 scope')
+        d['version']=245
+        if depth or not pixel_quadratic245_scope(d):raise ValueError('Quadratic outside closed Pixel245 scope')
+        notes.append(compatibility('quadratic245','Normalized SDR quadratic modes use the existing premultiplied shell; fuzzy endpoints, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('gammaDark','gammaLight','gammaIllumination'):
+        from pixel_gamma243 import pixel_gamma243_scope
+        if d['version']!=27:raise ValueError('Gamma requires closed Pixel243 scope')
+        d['version']=243
+        if depth or not pixel_gamma243_scope(d):raise ValueError('Gamma outside closed Pixel243 scope')
+        notes.append(compatibility('gamma243','Normalized SDR gamma uses the existing premultiplied shell; fuzzy endpoints, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='parallel':
+        from pixel_parallel242 import pixel_parallel242_scope
+        if d['version']!=27:raise ValueError('Parallel requires ordinary root Pixel242')
+        d['version']=242
+        if depth or not pixel_parallel242_scope(d):raise ValueError('Parallel outside closed Pixel242 scope')
+        notes.append(compatibility('parallel242','Normalized SDR harmonic channel mean uses the existing premultiplied shell; native U8 integer division, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='geometricMean':
+        from pixel_geometric_mean241 import pixel_geometric_mean241_scope
+        if d['version']!=27:raise ValueError('Geometric Mean requires ordinary root Pixel241')
+        d['version']=241
+        if depth or not pixel_geometric_mean241_scope(d):raise ValueError('Geometric Mean outside closed Pixel241 scope')
+        notes.append(compatibility('geometricMean241','Normalized SDR geometric mean uses the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='arcTangent':
+        from pixel_arc_tangent240 import pixel_arc_tangent240_scope
+        if d['version']!=27:raise ValueError('Arc Tangent requires ordinary root Pixel240')
+        d['version']=240
+        if depth or not pixel_arc_tangent240_scope(d):raise ValueError('Arc Tangent outside closed Pixel240 scope')
+        notes.append(compatibility('arcTangent240','Normalized SDR atan2(src,dst) uses the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='additiveSubtractive':
+        from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+        if d['version']!=27:raise ValueError('Additive Subtractive requires ordinary root Pixel239')
+        d['version']=239
+        if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Additive Subtractive outside closed Pixel239 scope')
+        notes.append(compatibility('additiveSubtractive239','Absolute difference of square roots uses the existing premultiplied SDR shell; native U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode')=='negation':
         from pixel_negation238 import pixel_negation238_scope
         if d['version']!=27:raise ValueError('Negation requires ordinary root Pixel238')
@@ -3104,6 +3168,17 @@ def preset(data,name,catalog,external,depth=0,**options):
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
     engine=root.get('paintopid') or ''
+    # These Pixel-only blend contracts do not implement a mask, eraser, or
+    # timer. Inspect original Qt values before native adapters can lower them.
+    if engine=='paintbrush':
+        composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
+        composite_text=_qt_guard_text(composite_node)
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b'):
+            for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                node=next((p for p in root.findall('param') if p.get('name')==key),None)
+                value=_qt_guard_text(node)
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Pixel extended blend requires untimed unmasked non-eraser source')
     if engine=='colorsmudge':
         nodes={p.get('name'):p for p in root.findall('param')}
         erase_text=_qt_guard_text(nodes.get('EraserMode'))

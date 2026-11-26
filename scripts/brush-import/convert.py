@@ -740,6 +740,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         authoritative whole-library validator before installation."""
         from mypaint_legacy156 import validate_mypaint_legacy156
         validate_mypaint_legacy156(descriptor,parent)
+        if descriptor.get('version')==244 and (parent is not None or not isinstance(descriptor.get('mypaint'),dict) or 'surfacePolicy' in descriptor['mypaint'] or not isinstance(descriptor.get('behavior'),dict) or 'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint tilt244 scope')
         from bristle_soak139 import validate_bristle_soak139,validate_bristle_initialization141
         validate_bristle_soak139(descriptor,parent)
         validate_bristle_initialization141(descriptor,parent)
@@ -801,7 +802,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     behavior=descriptor.get('behavior',{})
     if isinstance(behavior,dict):
         rendering=behavior.get('rendering',{})
-        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation'):raise ValueError('Extended composite is rendering-only')
+        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean','parallel','gammaDark','gammaLight','gammaIllumination','glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid','interpolation','interpolation2x','penumbraA','penumbraB','penumbraC','penumbraD','softLightIFS','softLightPegtop','pNormA','pNormB') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean','parallel','gammaDark','gammaLight','gammaIllumination','glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid','interpolation','interpolation2x','penumbraA','penumbraB','penumbraC','penumbraD','softLightIFS','softLightPegtop','pNormA','pNormB'):raise ValueError('Extended composite is rendering-only')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='hardMixPhotoshop' and (descriptor['version']<102 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Photoshop Hard Mix requires root Pixel102')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='kritaHardMix' and (descriptor['version']<104 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Krita Hard Mix requires root Pixel104')
     filter_config=descriptor.get('filter')
@@ -974,6 +975,56 @@ def portable_bundle(path,catalog):
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
             frames=d['tip']['animation']['frames']
             if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
+        pnorm_behavior=d.get('behavior') if isinstance(d,dict) else None
+        pnorm_render=pnorm_behavior.get('rendering') if isinstance(pnorm_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==247 or isinstance(pnorm_render,dict) and pnorm_render.get('blendMode') in ('pNormA','pNormB')):
+            from pixel_pnorm247 import pixel_pnorm247_scope
+            if depth or not pixel_pnorm247_scope(d):raise ValueError('Invalid PixelPNorm247 scope')
+        soft_variants_behavior=d.get('behavior') if isinstance(d,dict) else None
+        soft_variants_render=soft_variants_behavior.get('rendering') if isinstance(soft_variants_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==249 or isinstance(soft_variants_render,dict) and soft_variants_render.get('blendMode') in ('softLightIFS','softLightPegtop')):
+            from pixel_soft_variants249 import pixel_soft_variants249_scope
+            if depth or not pixel_soft_variants249_scope(d):raise ValueError('Invalid PixelSoftVariants249 scope')
+        penumbra_behavior=d.get('behavior') if isinstance(d,dict) else None
+        penumbra_render=penumbra_behavior.get('rendering') if isinstance(penumbra_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==248 or isinstance(penumbra_render,dict) and penumbra_render.get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD')):
+            from pixel_penumbra248 import pixel_penumbra248_scope
+            if depth or not pixel_penumbra248_scope(d):raise ValueError('Invalid PixelPenumbra248 scope')
+        interpolation_behavior=d.get('behavior') if isinstance(d,dict) else None
+        interpolation_render=interpolation_behavior.get('rendering') if isinstance(interpolation_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==246 or isinstance(interpolation_render,dict) and interpolation_render.get('blendMode') in ('interpolation','interpolation2x')):
+            from pixel_interpolation246 import pixel_interpolation246_scope
+            if depth or not pixel_interpolation246_scope(d):raise ValueError('Invalid PixelInterpolation246 scope')
+        quadratic_behavior=d.get('behavior') if isinstance(d,dict) else None
+        quadratic_render=quadratic_behavior.get('rendering') if isinstance(quadratic_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==245 or isinstance(quadratic_render,dict) and quadratic_render.get('blendMode') in ('glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid')):
+            from pixel_quadratic245 import pixel_quadratic245_scope
+            if depth or not pixel_quadratic245_scope(d):raise ValueError('Invalid PixelQuadratic245 scope')
+        gamma_behavior=d.get('behavior') if isinstance(d,dict) else None
+        gamma_render=gamma_behavior.get('rendering') if isinstance(gamma_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==243 or isinstance(gamma_render,dict) and gamma_render.get('blendMode') in ('gammaDark','gammaLight','gammaIllumination')):
+            from pixel_gamma243 import pixel_gamma243_scope
+            if depth or not pixel_gamma243_scope(d):raise ValueError('Invalid PixelGamma243 scope')
+        parallel_behavior=d.get('behavior') if isinstance(d,dict) else None
+        parallel_render=parallel_behavior.get('rendering') if isinstance(parallel_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==242 or isinstance(parallel_render,dict) and parallel_render.get('blendMode')=='parallel'):
+            from pixel_parallel242 import pixel_parallel242_scope
+            if depth or not pixel_parallel242_scope(d):raise ValueError('Invalid PixelParallel242 scope')
+        geom_behavior=d.get('behavior') if isinstance(d,dict) else None
+        geom_render=geom_behavior.get('rendering') if isinstance(geom_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==241 or isinstance(geom_render,dict) and geom_render.get('blendMode')=='geometricMean'):
+            from pixel_geometric_mean241 import pixel_geometric_mean241_scope
+            if depth or not pixel_geometric_mean241_scope(d):raise ValueError('Invalid PixelGeometricMean241 scope')
+        arc_behavior=d.get('behavior') if isinstance(d,dict) else None
+        arc_render=arc_behavior.get('rendering') if isinstance(arc_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==240 or isinstance(arc_render,dict) and arc_render.get('blendMode')=='arcTangent'):
+            from pixel_arc_tangent240 import pixel_arc_tangent240_scope
+            if depth or not pixel_arc_tangent240_scope(d):raise ValueError('Invalid PixelArcTangent240 scope')
+        addsub_behavior=d.get('behavior') if isinstance(d,dict) else None
+        addsub_render=addsub_behavior.get('rendering') if isinstance(addsub_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==239 or isinstance(addsub_render,dict) and addsub_render.get('blendMode')=='additiveSubtractive'):
+            from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+            if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Invalid PixelAdditiveSubtractive239 scope')
         negation_behavior=d.get('behavior') if isinstance(d,dict) else None
         negation_render=negation_behavior.get('rendering') if isinstance(negation_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==238 or isinstance(negation_render,dict) and negation_render.get('blendMode')=='negation'):

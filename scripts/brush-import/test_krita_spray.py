@@ -35,6 +35,13 @@ class SprayTest(unittest.TestCase):
             convert.validate_portable_profile(brush['descriptor'])
         with self.assertRaisesRegex(ValueError,'Spray/scale'):
             self.convert('<param name="Spray/scale">10.01</param>')
+    def test_zero_area_aspect_is_preserved_by_public_import_and_portable(self):
+        import convert
+        raw=self.make('<param name="Spray/aspect">0</param>')
+        with tempfile.TemporaryDirectory() as directory:
+            brush=public_preset(raw,'zero.kpp',Catalog(Path(directory)),{})
+        self.assertEqual(brush['descriptor']['spray']['aspect'],0)
+        convert.validate_portable_profile(brush['descriptor'])
     def test_new_revision_has_distinct_identity_and_public_import(self):
         import copy
         from brush_contract import finalize_identity

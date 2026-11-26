@@ -1,3 +1,13 @@
+import {hasPixelPNorm247Scope} from './brushPixelPNorm247.js'
+import {hasPixelSoftVariants249Scope} from './brushPixelSoftVariants249.js'
+import {hasPixelPenumbra248Scope} from './brushPixelPenumbra248.js'
+import {hasPixelInterpolation246Scope} from './brushPixelInterpolation246.js'
+import {hasPixelQuadratic245Scope} from './brushPixelQuadratic245.js'
+import {hasPixelGamma243Scope} from './brushPixelGamma243.js'
+import {hasPixelParallel242Scope} from './brushPixelParallel242.js'
+import {hasPixelGeometricMean241Scope} from './brushPixelGeometricMean241.js'
+import {hasPixelArcTangent240Scope} from './brushPixelArcTangent240.js'
+import {hasPixelAdditiveSubtractive239Scope} from './brushPixelAdditiveSubtractive239.js'
 import {hasPixelNegation238Scope} from './brushPixelNegation238.js'
 import {hasPixelGrain237Scope} from './brushPixelGrain237.js'
 import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
@@ -85,9 +95,9 @@ import{gihTiltIndex}from'./gihTilt.js'
 export{gihTiltIndex}from'./gihTilt.js'
 import{isTangentNormalDescriptor,hasTangentNormalWash136Scope,type BrushTangentNormal}from'./brushTangentNormal.js'
 export type{BrushTangentNormal}from'./brushTangentNormal.js'
-import{isMyPaintDescriptor,type BrushMyPaint}from'./brushMyPaint.js'
+import{isMyPaintDescriptor,hasMyPaintTilt244Scope,type BrushMyPaint}from'./brushMyPaint.js'
 export type{BrushMyPaint}from'./brushMyPaint.js'
-export{isMyPaintDescriptor,hasMyPaintTimer177Scope}from'./brushMyPaint.js'
+export{isMyPaintDescriptor,hasMyPaintTimer177Scope,hasMyPaintTilt244Scope}from'./brushMyPaint.js'
 import{hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,isCloneDescriptor,type BrushClone}from'./brushClone.js'
 export type{BrushClone}from'./brushClone.js'
 export{hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scope}from'./brushClone.js'
@@ -558,6 +568,17 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if((d.version===247||record(d.behavior)&&record(d.behavior.rendering)&&['pNormA','pNormB'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPNorm247Scope(d)))return false
+    if((d.version===249||record(d.behavior)&&record(d.behavior.rendering)&&['softLightIFS','softLightPegtop'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelSoftVariants249Scope(d)))return false
+    if((d.version===248||record(d.behavior)&&record(d.behavior.rendering)&&['penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPenumbra248Scope(d)))return false
+    if((d.version===246||record(d.behavior)&&record(d.behavior.rendering)&&['interpolation','interpolation2x'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelInterpolation246Scope(d)))return false
+    if(d.version===244&&(maskRoot!==undefined||!hasMyPaintTilt244Scope(d)))return false
+    if((d.version===245||record(d.behavior)&&record(d.behavior.rendering)&&['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelQuadratic245Scope(d)))return false
+    if((d.version===243||record(d.behavior)&&record(d.behavior.rendering)&&['gammaDark','gammaLight','gammaIllumination'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGamma243Scope(d)))return false
+    if((d.version===242||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='parallel')&&(maskRoot!==undefined||!hasPixelParallel242Scope(d)))return false
+    if((d.version===241||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='geometricMean')&&(maskRoot!==undefined||!hasPixelGeometricMean241Scope(d)))return false
+    if((d.version===240||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='arcTangent')&&(maskRoot!==undefined||!hasPixelArcTangent240Scope(d)))return false
+    if((d.version===239||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='additiveSubtractive')&&(maskRoot!==undefined||!hasPixelAdditiveSubtractive239Scope(d)))return false
     if((d.version===238||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='negation')&&(maskRoot!==undefined||!hasPixelNegation238Scope(d)))return false
     if((d.version===237||record(d.behavior)&&record(d.behavior.rendering)&&['grainMerge','grainExtract'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGrain237Scope(d)))return false
     if((d.version===236||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='allanon')&&(maskRoot!==undefined||!hasPixelAllanon236Scope(d)))return false
