@@ -98,7 +98,7 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
     timing,notes=native_timing({**params,'PressureRate':'false'} if host_only else params,engine)
     if host_only:
-        if engine!='deform':raise ValueError('Host-only timer requires Deform')
+        if engine!='deformbrush':raise ValueError('Host-only timer requires Deform')
         timing['rate']=0;timing['hostOnly']=True
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
