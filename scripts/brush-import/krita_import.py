@@ -1567,7 +1567,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2718,6 +2718,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode')=='parallel':
+        from pixel_parallel242 import pixel_parallel242_scope
+        if d['version']!=27:raise ValueError('Parallel requires ordinary root Pixel242')
+        d['version']=242
+        if depth or not pixel_parallel242_scope(d):raise ValueError('Parallel outside closed Pixel242 scope')
+        notes.append(compatibility('parallel242','Normalized SDR harmonic channel mean uses the existing premultiplied shell; native U8 integer division, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode')=='geometricMean':
         from pixel_geometric_mean241 import pixel_geometric_mean241_scope
         if d['version']!=27:raise ValueError('Geometric Mean requires ordinary root Pixel241')
@@ -3127,7 +3133,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)
