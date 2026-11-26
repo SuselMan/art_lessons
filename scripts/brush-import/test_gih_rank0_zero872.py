@@ -39,6 +39,12 @@ class Rank0Zero872(unittest.TestCase):
     self.assertNotIn('selectorRank',result)
     self.assertEqual(result['rankZeroDemotion']['declaredMode'],extra.split('sel0:')[1])
     self.assertEqual(result['rankZeroDemotion']['declaredRank'],0)
+ def test_rank_zero_velocity_uses_first_frame_without_movement_gate(self):
+  for extra in ('sel0:velocity','rank0:0 sel0:velocity'):
+   with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+    parsed=gih(pipe(2,2,header(2,extra)));self.assertEqual(parsed['mode'],'constant');self.assertEqual(parsed['rankZeroDemotion']['declaredMode'],'velocity')
+    c=imported(tmp,(2,header(2,extra)));self.assertEqual(c.skipped,[]);r=c.brushes[0];self.assertEqual(r['descriptor']['tip']['animation']['mode'],'constant');self.assertNotIn('strokeInput',r['descriptor']['behavior']);self.assertTrue(any(n['feature']=='gihRankZeroVelocity' for n in r['compatibility']))
+    data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'velocity.grafetto-brushes.json';path.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,restored);self.assertEqual(restored.brushes,c.brushes)
  def test_explicit_non_zero_rank_is_honoured(self):
   explicit=gih(pipe(2,2,header(2,'rank0:2 sel0:incremental')))
   self.assertEqual(explicit['mode'],'incremental')
@@ -53,7 +59,7 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual([f.getpixel((0,0))for f in strided['frames']],[255,255])
   self.assertNotIn('rankZeroDemotion',strided)
  def test_unsupported_rank_combinations_fail_explicitly(self):
-  for count,extra in [(6,'rank0:4 sel0:angular'),(2,'rank0:0 sel0:pressure'),(2,'rank0:0 sel0:velocity'),(2,'rank0:0 sel0:xtilt'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
+  for count,extra in [(6,'rank0:4 sel0:angular'),(2,'rank0:0 sel0:pressure'),(2,'rank0:0 sel0:xtilt'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
    with self.subTest(extra=extra),self.assertRaises(ValueError):gih(pipe(count,2,header(count,extra)))
  def test_demoted_angular_is_reported_and_never_claimed_supported(self):
   with tempfile.TemporaryDirectory() as tmp:
