@@ -34,7 +34,7 @@ class Dimensions113(unittest.TestCase):
    finally:COMPONENT190.reset(token)
    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('native component exceeds bounds',str(c.skipped))
  def test_rank_one_surplus_frames_same_native_strides(self):
-  dims=[('pressure',2),('constant',1),('incremental',2)];raw=pipe(dims,5).replace(b'Own\n4 ncells:4',b'Own\n5 ncells:5')
+  dims=[('pressure',2),('constant',1),('xtilt',2)];raw=pipe(dims,5).replace(b'Own\n4 ncells:4',b'Own\n5 ncells:5')
   self.assertEqual(len(gih(raw)['frames']),5)
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw});self.assertEqual(c.skipped,[])

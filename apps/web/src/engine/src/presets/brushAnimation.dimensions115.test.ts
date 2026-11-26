@@ -48,4 +48,4 @@ it('rank-one velocity uses the existing normalized source speed policy',()=>{for
 
 it('uses native tilt stride above 256 for a rank-one alpha tensor',()=>{const b=brush([{mode:'xtilt',rank:1},{mode:'incremental',rank:32},{mode:'incremental',rank:32}],2);b.tip.animation!.roundingPolicy='qt5-half-up-v1';expect(brushAnimationIndex(b.tip,3,0,0,1,0,0,2,0,4)).toBe(0);expect(()=>brushAnimationIndex(b.tip,3,0,0,1,0,0,Infinity,0,4)).toThrow()})
 
-it('rank-one tensor accepts surplus EOF frames when strides match',()=>{const b=brush([{mode:'pressure',rank:2},{mode:'constant',rank:1},{mode:'incremental',rank:2}],5);expect(brushAnimationIndex(b.tip,3,1,0,1,0,0,0,0,4)).toBe(3)})
+it('selects surplus frame for positive and negative out-of-rank tilt',()=>{const b=brush([{mode:'pressure',rank:2},{mode:'constant',rank:1},{mode:'xtilt',rank:2}],5);b.tip.animation!.roundingPolicy='qt5-half-up-v1';for(const tilt of [3,-3])expect(brushAnimationIndex(b.tip,3,0,0,0,0,0,tilt,0,4)).toBe(4)})
