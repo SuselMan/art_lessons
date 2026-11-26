@@ -39,3 +39,5 @@ describe('115 captured dimension streams',()=>{
 })
 
 it('rank-one random axis remains zero without changing the other axis',()=>{for(const dims of [[{mode:'random',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'random',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const seed of [0,1,4294967295])for(let n=0;n<10;n++)expect(select(b,n,seed)).toBe(n%2)}})
+
+it('rank-one angular axis stays zero while requiring captured angle',()=>{for(const dims of [[{mode:'angular',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'angular',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const angle of [-10,0,Math.PI,10])for(let n=0;n<4;n++)expect(brushAnimationIndex(b.tip,3,n,0,1,0,angle,0,0,4)).toBe(n%2);expect(()=>brushAnimationIndex(b.tip,3,0)).toThrow()}})
