@@ -168,9 +168,38 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertEqual(after,before);self.assertEqual(row['sourceDefaults']['opacity'],.4)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerOpacity' and n['status']=='approximate' for n in row['compatibility']))
 
+    def test_unused_rotation_sensor_does_not_change_circle_or_spacing(self):
+        baseline=self.read()
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'PressureRotation':flag,'RotationUseCurve':'true','RotationSensor':'not xml','RotationValue':'.5'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerRotation' and n['status']=='approximate' for n in row['compatibility']))
+
+    def test_unused_brush_mirror_does_not_change_marker(self):
+        baseline=self.read()
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'PressureMirror':flag,'HorizontalMirrorEnabled':'true','VerticalMirrorEnabled':'true','MirrorUseCurve':'true','MirrorSensor':'not xml'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerBrushMirror' and n['status']=='approximate' for n in row['compatibility']))
+        self.assertIn('non-neutral canvas transform',self.read({'PressureMirror':'true','runtimeCanvasMirroredX':'true'},fail=True))
+
+    def test_unused_scatter_does_not_move_round_marker(self):
+        baseline=self.read()
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'PressureScatter':flag,'Scattering/AxisX':'true','Scattering/AxisY':'true','ScatterUseCurve':'true','ScatterSensor':'not xml','ScatterValue':'3'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' and n['status']=='approximate' for n in row['compatibility']))
+        self.assertIn('non-neutral canvas transform',self.read({'PressureScatter':'true','runtimeCanvasMirroredX':'true'},fail=True))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
-                           ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
+                           ({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
                            ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
