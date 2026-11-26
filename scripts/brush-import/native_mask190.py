@@ -65,7 +65,9 @@ def text_resource(definition,external):
     raw=(b'Own Text190\n'+(str(len(frames))+' ncells:'+str(len(frames))+' dim:1 rank0:'+str(len(frames))+' sel0:incremental\n').encode()+b''.join(frames))if len(frames)>1 else frames[0]
     filename='own-text190-'+hashlib.sha256(raw).hexdigest()+('.gih'if len(frames)>1 else'.gbr');external[filename]=raw
     import xml.etree.ElementTree as ET
-    lowered=ET.Element('Brush',dict(definition.attrib));lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
+    # TextBrushFactory only consumes text, font, pipe and spacing. Predefined
+    # tip transform fields accidentally serialized on Text have no effect.
+    lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':definition.get('BrushVersion','1')});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
     return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested bold/italic unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
 
 def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope):

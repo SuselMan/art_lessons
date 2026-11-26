@@ -100,6 +100,16 @@ class IndependentMask190Tests(unittest.TestCase):
   text='<Brush type="kis_text_brush" spacing=".2" text="ABA" font="Arial,12,-1,5,50,0,0,0,0,0" pipe="true"/>'
   with tempfile.TemporaryDirectory()as tmp:
    _,c=native(tmp,{'MaskingBrush/Preset/brush_definition':text});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];a=child['tip']['animation'];self.assertEqual(a['mode'],'incremental');self.assertEqual(len(a['frames']),3);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(a['frames'][0],a['frames'][1]);self.assertTrue(any('substituted' in w for w in c.brushes[0]['warnings']))
+ def test_child_text_ignores_foreign_scale(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   sizes=[]
+   for i,scale in enumerate(('1','9')):
+    folder=Path(tmp)/str(i);folder.mkdir()
+    tip=f'<Brush type="kis_text_brush" text="AB" font="{font}" scale="{scale}"/>'
+    _,c=native(str(folder),{'MaskingBrush/Preset/brush_definition':tip,'MaskingBrush/UseMasterSize':'false'})
+    self.assertFalse(c.skipped);sizes.append(c.brushes[0]['descriptor']['behavior']['dual']['sizePolicy']['diameter'])
+   self.assertEqual(sizes[0],sizes[1])
  def test_child_text_native_default_and_literal_pipe(self):
   font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
   with tempfile.TemporaryDirectory() as tmp:
