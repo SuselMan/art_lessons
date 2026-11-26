@@ -25,6 +25,14 @@ class PredefinedScale872(unittest.TestCase):
      c=Catalog(root/'out');convert_krita(path,c,external);self.assertEqual(c.skipped,[]);rec=c.brushes[0];self.assertEqual(rec['sourceDefaults']['sizePx'],expected);self.assertEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw,identity_revision='predefined-legacy-scale-v1' if version in (None,'1') else None)['id'],rec['descriptor']['id']);
      if version in (None,'1'):self.assertNotEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw)['id'],rec['descriptor']['id'])
      payload={'library':c.write(),'assets':{a:__import__('base64').b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};f=root/'portable.json';f.write_text(json.dumps(payload));reopened=Catalog(root/'reopened');portable_bundle(f,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_public_hatching_adapter_cannot_overwrite_revision(self):
+  raw=kpp(engine='hatchingbrush',definition='<Brush type="png_brush" filename="own.png" scale="1"/>')
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'own.png':image()})
+   self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];self.assertIn('hatching',row['descriptor'])
+   self.assertEqual(row['sourceDefaults']['sizePx'],20)
+   self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
+   self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw,identity_revision='predefined-legacy-scale-v1')['id'],row['descriptor']['id'])
  def test_independent_child_uses_corrected_resource_diameter(self):
   from test_independent_mask190 import PARAMS
   from test_krita_size_strength import authored
