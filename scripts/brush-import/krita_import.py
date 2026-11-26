@@ -1567,7 +1567,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     if mode in modes:
@@ -2706,6 +2706,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
         note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if behavior.get('rendering',{}).get('blendMode')=='negation':
+        from pixel_negation238 import pixel_negation238_scope
+        if d['version']!=27:raise ValueError('Negation requires ordinary root Pixel238')
+        d['version']=238
+        if depth or not pixel_negation238_scope(d):raise ValueError('Negation outside closed Pixel238 scope')
+        notes.append(compatibility('negation238','Negation uses normalized SDR channel math and the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode') in ('grainMerge','grainExtract'):
         from pixel_grain237 import pixel_grain237_scope
         if d['version']!=27:raise ValueError('Grain composite requires ordinary root Pixel237')

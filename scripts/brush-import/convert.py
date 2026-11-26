@@ -801,7 +801,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     behavior=descriptor.get('behavior',{})
     if isinstance(behavior,dict):
         rendering=behavior.get('rendering',{})
-        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract'):raise ValueError('Extended composite is rendering-only')
+        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation'):raise ValueError('Extended composite is rendering-only')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='hardMixPhotoshop' and (descriptor['version']<102 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Photoshop Hard Mix requires root Pixel102')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='kritaHardMix' and (descriptor['version']<104 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Krita Hard Mix requires root Pixel104')
     filter_config=descriptor.get('filter')
@@ -974,6 +974,11 @@ def portable_bundle(path,catalog):
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
             frames=d['tip']['animation']['frames']
             if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
+        negation_behavior=d.get('behavior') if isinstance(d,dict) else None
+        negation_render=negation_behavior.get('rendering') if isinstance(negation_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==238 or isinstance(negation_render,dict) and negation_render.get('blendMode')=='negation'):
+            from pixel_negation238 import pixel_negation238_scope
+            if depth or not pixel_negation238_scope(d):raise ValueError('Invalid PixelNegation238 scope')
         grain_behavior=d.get('behavior') if isinstance(d,dict) else None
         grain_render=grain_behavior.get('rendering') if isinstance(grain_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==237 or isinstance(grain_render,dict) and grain_render.get('blendMode') in ('grainMerge','grainExtract')):
