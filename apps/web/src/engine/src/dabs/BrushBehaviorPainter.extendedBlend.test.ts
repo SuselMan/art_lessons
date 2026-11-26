@@ -113,3 +113,16 @@ it('accepts only closed root Pixel237 grain descriptors in shared library',async
   expect(isBrushLibrary(lib)).toBe(true);selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
  }
 })
+it('routes closed Pixel238 negation through the private extended composite',async()=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=238;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode='negation'
+ const lib={schemaVersion:1,brushes:[{name:'negation',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===30)).toBe(true);expect(sources.some(s=>s.includes('vec3(1.0)-abs(vec3(1.0)-b-s)'))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel238 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=238;selected.behavior!.rendering!.blendMode='negation';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelNegation238 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})

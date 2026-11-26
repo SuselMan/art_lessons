@@ -1,3 +1,4 @@
+export {hasPixelNegation238Scope} from './brushPixelNegation238.js'
 export {hasPixelGrain237Scope} from './brushPixelGrain237.js'
 export {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 export {hasGihRandom234Scope} from './brushGihRandom234.js'
