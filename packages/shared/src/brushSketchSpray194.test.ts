@@ -68,6 +68,7 @@ describe('whole native Sketch/Spray194 contract',()=>{
    expect(isSketchSpray194Component(d,structuredClone(d.behavior!.dual!.brush))).toBe(false)
   }
  })
+ it('rejects rank-one native mask tensor products above 256',()=>{const d=masked(spray()),c=library174(),child=d.behavior!.dual!.brush;child.tip=structuredClone(c.brushes[0].descriptor.tip);child.tip.animation={mode:'dimensions',frames:[...child.tip.animation!.frames],dimensions:[{mode:'pressure',rank:1},{mode:'incremental',rank:16},{mode:'constant',rank:16}]};const l=library(d);l.assets=c.assets;expect(isBrushLibrary(l)).toBe(true);child.tip.animation.dimensions![1].rank=32;expect(isBrushLibrary(l)).toBe(false)})
  it('rejects a masking dual outside indirect Wash or with a broken component',()=>{
   const direct=masked(sketch());direct.behavior!.rendering!.accumulation='directOver';expect(isBrushLibrary(library(direct))).toBe(false)
   const child194=masked(sketch());child194.behavior!.dual!.brush.version=194;expect(isBrushLibrary(library(child194))).toBe(false)
