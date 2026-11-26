@@ -197,6 +197,17 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' and n['status']=='approximate' for n in row['compatibility']))
         self.assertIn('non-neutral canvas transform',self.read({'PressureScatter':'true','runtimeCanvasMirroredX':'true'},fail=True))
 
+    def test_unused_tip_options_preserve_circle_and_spacing(self):
+        baseline=self.read()
+        for option in ('Ratio','Softness','Sharpness'):
+            for flag in ('true','yes','false'):
+                with self.subTest(option=option,flag=flag):
+                    row=self.read({'Pressure'+option:flag,option+'UseCurve':'true',option+'Sensor':'not xml',option+'Value':'.5'})
+                    before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                    self.assertEqual(after,before)
+                    self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerTipOptions' and n['status']=='approximate' for n in row['compatibility']))
+        self.assertIn('non-neutral canvas transform',self.read({'PressureRatio':'true','runtimeCanvasMirroredX':'true'},fail=True))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),

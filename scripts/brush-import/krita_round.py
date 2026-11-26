@@ -39,6 +39,12 @@ def roundmarker_preset(data, root, params, name):
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
+    # Round Marker has no brush mask generator and does not construct these
+    # Pixel tip options; preserve only the known copied option vocabulary.
+    ignored_tip_options=('Ratio','Softness','Sharpness')
+    for option in ignored_tip_options:
+        allowed.update(('Pressure'+option,option+'Sensor',option+'UseCurve',option+'UseSameCurve',option+'Value',option+'commonCurve',option+'curveMode','Custom'+option,'Curve'+option))
+    allowed.update(('Sharpness/alignoutline','Sharpness/strength','Sharpness/softness'))
     from native_timing195 import TIMING195, _native_bool
     if TIMING195.get():allowed.update(('PaintOpSettings/isAirbrushing','PaintOpSettings/rate','PaintOpSettings/ignoreSpacing','AirbrushOption/isAirbrushing','AirbrushOption/rate','PressureRate','RateSensor','RateValue','RateUseCurve'))
     unknown = sorted(set(params) - allowed)
@@ -52,7 +58,7 @@ def roundmarker_preset(data, root, params, name):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','PressureRotation','PressureMirror','PressureScatter')))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','PressureRotation','PressureMirror','PressureScatter','PressureRatio','PressureSoftness','PressureSharpness')))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -123,6 +129,8 @@ def roundmarker_preset(data, root, params, name):
         notes.append(compatibility('nativeIgnored.roundMarkerBrushMirror','Round Marker constructs no Brush Mirror option in the ordinary indirect path; copied sensor and axis flags are ignored. Painter symmetry configured by canvas resources remains unsupported; preset canvas flags do not prove it is disabled. Canvas transforms, cursor outline, direct fallback and native result remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureScatter','ScatterSensor','ScatterUseCurve','ScatterUseSameCurve','ScatterValue','ScattercommonCurve','ScattercurveMode','CustomScatter','CurveScatter','Scattering/Amount','Scattering/AxisX','Scattering/AxisY')):
         notes.append(compatibility('nativeIgnored.roundMarkerScatter','Round Marker constructs no Scatter option; its scatter call is commented out in the ordinary indirect paint path. Painter symmetry, canvas transforms, direct fallback and native result remain unverified.','approximate'))
+    if not TIMING195.get() and (any(any(k in params for k in ('Pressure'+option,option+'Sensor',option+'UseCurve',option+'UseSameCurve',option+'Value',option+'commonCurve',option+'curveMode','Custom'+option,'Curve'+option)) for option in ignored_tip_options) or any(k in params for k in ('Sharpness/alignoutline','Sharpness/strength','Sharpness/softness'))):
+        notes.append(compatibility('nativeIgnored.roundMarkerTipOptions','Round Marker draws circles directly and constructs no Ratio, Softness or Sharpness brush option in the ordinary indirect path. Canvas symmetry, outline, direct fallback and native result remain unverified.','approximate'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
