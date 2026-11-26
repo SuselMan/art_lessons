@@ -830,13 +830,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
     pattern_external = _pattern_bundle_resources(external)
+    abr_external = _abr_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
             value=external[key]
             return value()if callable(value)else value
         resources={key:(lambda key=key:native_resource190(key))for key in external}
     else:resources=dict(external)
-    resources = _BundleResources(resources, pattern_external)
+    resources = _BundleResources(resources, pattern_external, abr_external)
     reference_resources = {}
     reference_resource_names = {}
     checksum_mismatches = []
@@ -1364,9 +1365,27 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['coloured'] and application!=0 and not material_gray and not gradient_gray and not stamp_images:
                 notes.append(compatibility('gihColour','RGBA pipe colour is approximated as alpha coverage; coloured stamp pixels are not retained.','unsupported'))
         else:
-            payload=resource(filename)
+            abr_image=None
+            try:payload=resource(filename)
+            except ValueError as error:
+                if kind!='abr_brush' or not str(error).startswith('Missing Krita resource: '):raise
+                # Qt computes the sample MD5 from its own PNG encoding. Do not
+                # guess equality from PIL output or ignore linked checksums.
+                if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or root.findall('./resources/resource'):
+                    raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
+                match=re.fullmatch(r'(.+)_([1-9][0-9]*)(?:\.png)?',PurePosixPath(filename).name,re.IGNORECASE)
+                if not match:raise ValueError('Unsupported Krita ABR sample name') from None
+                name,number=match.group(1),int(match.group(2))
+                pool={**{key:value for key,value in external.items() if key.lower().endswith('.abr')},**abr_external}
+                candidates=[value for key,value in pool.items() if PurePosixPath(key).name.lower()==(name+'.abr').lower()]
+                if len(candidates)!=1:raise ValueError('Missing or ambiguous Krita ABR collection') from None
+                value=candidates[0];raw=value() if callable(value) else value
+                from native_abr_samples import krita_abr_sample
+                abr_image=krita_abr_sample(raw,number)
+                notes.append(compatibility('abrNativeSample','Krita v6 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
+                payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
-            image=gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
+            image=abr_image if abr_image is not None else gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
                 native_application=brush_application(definition,[image])
@@ -3223,9 +3242,10 @@ def _native_preset_transaction(catalog, produce):
 class _BundleResources(dict):
     # Only pattern consumers see additional formats; other resource lookup and
     # MD5 fallback must retain their historical candidate set.
-    def __init__(self, values, patterns=None):
+    def __init__(self, values, patterns=None, abr=None):
         super().__init__(values)
         self.pattern_resources = dict(patterns or {})
+        self.abr_resources = dict(abr or {})
 
 
 def _pattern_bundle_resources(resources):
@@ -3237,6 +3257,15 @@ def _pattern_bundle_resources(resources):
         for mapping in reversed(resources.maps): result.update(_pattern_bundle_resources(mapping))
         return result
     return getattr(resources, 'pattern_resources', {})
+
+
+def _abr_bundle_resources(resources):
+    from collections import ChainMap
+    if isinstance(resources, ChainMap):
+        result = {}
+        for mapping in reversed(resources.maps): result.update(_abr_bundle_resources(mapping))
+        return result
+    return getattr(resources, 'abr_resources', {})
 
 
 class _ArchiveResource:
@@ -3269,6 +3298,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         if len(set(names))!=len(names) or any(n.startswith('/') or '\\' in n or '..' in PurePosixPath(n).parts for n in names):
             raise ValueError('Unsafe or duplicate Krita bundle member')
         resources=_BundleResources(external or {})
+        resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
         resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured

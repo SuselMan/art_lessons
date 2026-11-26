@@ -18,3 +18,37 @@ class NativeAbrSamples(unittest.TestCase):
     def test_missing_and_malformed_are_rejected(self):
         for n in (0,1,3):
             with self.subTest(n=n),self.assertRaises(ValueError):krita_abr_sample(fixture(),n)
+
+class NativeAbrKpp(unittest.TestCase):
+    def test_public_kpp_and_bundle(self):
+        import tempfile,zipfile
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import convert_krita
+        from test_krita import kpp
+        definition='<Brush type="abr_brush" filename="own_2" scale="1" BrushVersion="2"/>'
+        raw=kpp(definition)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for is_bundle in (False,True):
+                path=root/('test.bundle' if is_bundle else 'test.kpp')
+                if is_bundle:
+                    with zipfile.ZipFile(path,'w') as archive:
+                        archive.writestr('paintoppresets/test.kpp',raw)
+                        archive.writestr('brushes/own.abr',fixture())
+                else:path.write_bytes(raw)
+                catalog=Catalog(root/('out'+str(is_bundle)))
+                convert_krita(path,catalog,None if is_bundle else {'own.abr':fixture()})
+                self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),1)
+                self.assertTrue(any(n['feature']=='abrNativeSample' for n in catalog.brushes[0]['compatibility']))
+    def test_checksum_is_rejected(self):
+        import tempfile
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import convert_krita
+        from test_krita import kpp
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'x.kpp'
+            path.write_bytes(kpp('<Brush type="abr_brush" filename="own_2" md5sum="'+('a'*32)+'"/>'))
+            catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.abr':fixture()})
+            self.assertEqual(catalog.brushes,[]);self.assertIn('Qt PNG identity',catalog.skipped[0]['reasons'][0])
