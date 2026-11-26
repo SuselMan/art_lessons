@@ -1,0 +1,33 @@
+"""Bounded Krita v6 ABR sample decoding; ordinal is the original 1-based record."""
+from PIL import Image, ImageOps
+
+def krita_abr_sample(data, ordinal):
+    # Krita discards the fixed 37-byte key instead of looking at the UUID.
+    # Decode only the native v6, 8-bit, standard layout until other formats
+    # are independently reconciled with its collection reader.
+    from convert import Reader, read_pixels
+    if type(ordinal) is not int or ordinal < 1:
+        raise ValueError('Invalid ABR sample ordinal')
+    r=Reader(data)
+    if r.num('H') != 6:
+        raise ValueError('Unsupported native ABR version')
+    minor=r.num('H')
+    if minor not in (1,2):raise ValueError('Unsupported native ABR subversion')
+    while r.pos<len(r.data):
+        if r.take(4)!=b'8BIM':raise ValueError('Invalid ABR section')
+        tag=r.take(4);size=r.u32();body=r.take(size)
+        if tag==b'samp':
+            samples=Reader(body);i=0
+            while samples.pos<len(body):
+                n=samples.u32();item=samples.take(n);samples.take((-n)%4);i+=1
+                if i!=ordinal:continue
+                s=Reader(item);s.take(37);s.take(10 if minor==1 else 264)
+                top,left,bottom,right=[s.num('i') for _ in range(4)]
+                depth,compression=s.num('H'),s.num('B')
+                if depth!=8:raise ValueError('Unsupported native ABR sample depth')
+                pixels=read_pixels(s,right-left,bottom-top,depth,compression)
+                if s.pos!=len(item):raise ValueError('Unexpected native ABR sample trailing bytes')
+                return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
+            raise ValueError('Missing native ABR sample ordinal')
+        if r.pos<len(r.data):r.take((-size)%4)
+    raise ValueError('Missing native ABR sample section')
