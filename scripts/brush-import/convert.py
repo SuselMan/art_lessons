@@ -965,6 +965,10 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        if isinstance(d,dict) and 'behavior' in d:
+            behavior=d['behavior']
+            if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):
+                raise ValueError('Invalid portable brush behavior')
         if isinstance(d,dict) and d.get('version')==234:
             from gih_random234 import gih_random234_scope
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')

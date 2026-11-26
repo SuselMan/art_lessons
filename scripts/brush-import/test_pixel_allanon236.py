@@ -10,14 +10,16 @@ class PixelAllanon236(unittest.TestCase):
    root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode='allanon'));c=Catalog(root/'out');convert_krita(p,c)
    self.assertEqual(c.skipped,[]);row=c.brushes[0];self.assertEqual(row['descriptor']['version'],236);self.assertEqual(row['descriptor']['behavior']['rendering']['blendMode'],'allanon')
    env={'library':c.write(),'assets':{}};f=root/'out.json';f.write_text(json.dumps(env));out=Catalog(root/'copy');portable_bundle(f,out);self.assertEqual(out.brushes,[row])
-   for change in ('version','erase','texture','behavior_null','behavior_list','render_null'):
+   for change in ('version','erase','texture','behavior_null','behavior_list','render_null','legacy_behavior_null','legacy_render_null'):
     bad=copy.deepcopy(env);d=bad['library']['brushes'][0]['descriptor']
     if change=='version':d['version']=27
     elif change=='erase':d['behavior']['erase']=True
     elif change=='texture':d['texture']={}
     elif change=='behavior_null':d['behavior']=None
     elif change=='behavior_list':d['behavior']=[]
-    else:d['behavior']['rendering']=None
+    elif change=='render_null':d['behavior']['rendering']=None
+    elif change=='legacy_behavior_null':d['version']=27;d['behavior']=None
+    else:d['version']=27;d['behavior']['rendering']=None
     f.write_text(json.dumps(bad))
     with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/('bad-'+change)))
 if __name__=='__main__':unittest.main()
