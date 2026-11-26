@@ -354,7 +354,7 @@ def gih(data, preserve_color=False):
     mode='dimensions'if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
-    if mode in ('random','incremental') and count>256:
+    if mode in ('random','incremental') and count>256 and not (mode=='random' and count<=1024 and rank==count and params.get('ncells')==str(count)):
         raise ValueError('Unsupported legacy GIH declared frame count')
     if mode=='angular' and not 2<=count<=256:raise ValueError('GIH angular rank must be2..256')
     if mode in('xtilt','ytilt')and not 2<=count<=256:raise ValueError('GIH tilt rank must be2..256')
@@ -366,7 +366,7 @@ def gih(data, preserve_color=False):
         # actual count. Its official fairy-dust pipe declares4 but contains1.
         if offset==len(data) and frames:
             break
-        if len(frames)>=(1024 if dimensions is not None else 256):
+        if len(frames)>=(1024 if dimensions is not None or mode=='random' and count>256 else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
             raise ValueError('Truncated GIH frame')
@@ -376,7 +376,7 @@ def gih(data, preserve_color=False):
         length=header_size+w*h*channels
         frame=gbr(data[offset:offset+length],preserve_color)
         frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
-        if pixels>MAX_PIXELS:
+        if pixels>(1024*1024 if mode=='random' and count>256 else MAX_PIXELS):
             raise ValueError('GIH cumulative pixel limit')
     if offset!=len(data):
         raise ValueError('GIH trailing bytes or frame count mismatch')
@@ -1028,6 +1028,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     d['version']=27
     child_drawing_angle=None
     source_size=None
+    wide_random234=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1225,6 +1226,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
+            if pipe['declaredCount']>256 and pipe['mode']=='random':
+                if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
+                    raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
+                wide_random234=True
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
@@ -1277,6 +1282,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
+            if wide_random234 and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
@@ -2653,6 +2659,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=233
         if not pixel_thin233_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Thin auto-mask outside closed root Pixel233 scope')
         note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; rendering/replay and native pixels require comparison.')
+        notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if wide_random234:
+        warnings=list(dict.fromkeys(warnings))
+        from gih_random234 import gih_random234_scope
+        d['version']=234
+        if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
+        note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
