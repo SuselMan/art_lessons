@@ -22,6 +22,9 @@ def roundmarker_preset(data, root, params, name):
         # Copied Flow option is not constructed by KisRoundMarkerOp.
         'FlowSensor', 'FlowUseCurve', 'FlowUseSameCurve', 'FlowcommonCurve',
         'FlowcurveMode', 'CustomFlow', 'CurveFlow',
+        # Copied Opacity option is not constructed by KisRoundMarkerOp.
+        'OpacitySensor', 'OpacityUseCurve', 'OpacityUseSameCurve', 'OpacitycommonCurve',
+        'OpacitycurveMode', 'CustomOpacity', 'CurveOpacity',
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
@@ -38,7 +41,7 @@ def roundmarker_preset(data, root, params, name):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key=='PressureFlow'))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity')))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -101,6 +104,8 @@ def roundmarker_preset(data, root, params, name):
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
     if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
         notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct a Flow sensor option; copied Flow dynamics do not affect this paintop. Constant FlowValue remains restricted to 1 pending host-path verification.','supported'))
+    if not TIMING195.get() and any(k in params for k in ('PressureOpacity','OpacitySensor','OpacityUseCurve','OpacityUseSameCurve','OpacitycommonCurve','OpacitycurveMode','CustomOpacity','CurveOpacity')):
+        notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics do not affect this paintop. The global OpacityValue remains applied.','supported'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),

@@ -130,8 +130,6 @@ class RoundMarkerTests(unittest.TestCase):
                 with self.subTest(checked=checked,curve=curve):
                     d=self.read({'PressureSize':checked,'SizeUseCurve':curve,'SizeUseSameCurve':'no','SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})['descriptor']
                     self.assertEqual(d['sizeByPressure'],[[0,0],[1,.5]])
-        for key in ('PressureOpacity',):
-            with self.subTest(key=key):self.assertIn(key,self.read({key:'no'},fail=True))
         with tempfile.TemporaryDirectory() as tmp:
             source=Image.open(io.BytesIO(authored({'SizeValue':'.5','SizeSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})))
             root=ET.fromstring(source.info['preset'])
@@ -161,9 +159,17 @@ class RoundMarkerTests(unittest.TestCase):
                 path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['spacing']['dynamics'][0]['control'],'pressure')
 
+    def test_unused_opacity_sensor_does_not_change_marker_or_global_opacity(self):
+        baseline=self.read({'OpacityValue':'.4'})
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'OpacityValue':'.4','PressureOpacity':flag,'OpacityUseCurve':'true','OpacitySensor':'not xml'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before);self.assertEqual(row['sourceDefaults']['opacity'],.4)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerOpacity' and n['status']=='supported' for n in row['compatibility']))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
-                           ({'PressureOpacity':'true'},'PressureOpacity'),
                            ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
                            ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
