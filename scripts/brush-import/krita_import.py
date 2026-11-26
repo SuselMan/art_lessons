@@ -3110,6 +3110,17 @@ def preset(data,name,catalog,external,depth=0,**options):
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
     engine=root.get('paintopid') or ''
+    # These Pixel-only blend contracts do not implement a mask, eraser, or
+    # timer. Inspect original Qt values before native adapters can lower them.
+    if engine=='paintbrush':
+        composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
+        composite_text=_qt_guard_text(composite_node)
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive'):
+            for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                node=next((p for p in root.findall('param') if p.get('name')==key),None)
+                value=_qt_guard_text(node)
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Pixel extended blend requires untimed unmasked non-eraser source')
     if engine=='colorsmudge':
         nodes={p.get('name'):p for p in root.findall('param')}
         erase_text=_qt_guard_text(nodes.get('EraserMode'))
