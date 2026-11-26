@@ -375,13 +375,12 @@ def gih(data, preserve_color=False):
             native_stride//=dimension['rank'];portable_stride//=dimension['rank']
             if (native_stride-portable_stride)%decoded_count:
                 raise ValueError('Unsupported GIH deferred ncells strides')
-    # The color/material GIH contracts currently admit at most 256 tensor
-    # cells and no surplus frames. Keep new rank-one descriptors within those
-    # shared bounds until all material paths support the wider alpha policy.
+    # Rank-one tensors retain the no-surplus invariant. Color/material
+    # authorities apply their own narrower product limits after decoding.
     if dimensions and any(v['rank']==1 for v in dimensions):
         product=math.prod(v['rank'] for v in dimensions)
-        if product>256 or decoded_count>product:
-            raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
+        if decoded_count>product:
+            raise ValueError('Rank-one GIH tensor exceeds frame bounds')
     if sensor_stride and dimensions is None:
         # The uint32 wrap and the selector cycle both disappear modulo the
         # actual frame count when it divides 2**32 and stride*rank=ncells.
@@ -2433,6 +2432,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.' + (' Strided selection is equivalent only when native signed index times stride does not overflow; Grafetto does not reject larger inputs.' if strided_tilt else ''),'approximate' if strided_tilt else 'supported'))
     if d['tip'].get('animation',{}).get('mode')=='dimensions':
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
+        dims=d['tip']['animation'].get('dimensions',[])
+        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and math.prod(v['rank'] for v in dims)>256:raise ValueError('Rank-one GIH native component exceeds 256 cells')
         if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush')
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}
