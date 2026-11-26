@@ -154,6 +154,6 @@ def validate_filter195(d):
         required={'version':exact(2),'kind':exact(kind)}
         if kind=='desaturate':required['type']=integer(0,5)
         if kind=='posterize':required['steps']=integer(2,128)
-    else:required={'version':exact(1),'kind':enum('gaussian','unsharp'),'radiusX':number(0,16),'radiusY':number(0,16),'amount':number(0,5),'threshold':number(0,255),'lightnessOnly':boolean}
+    else:required={'version':exact(1),'kind':enum('gaussian','unsharp'),'radiusX':number(0,16),'radiusY':number(0,16),'amount':number(0,99.99),'threshold':number(0,255),'lightnessOnly':boolean}
     obj(f,required,extra)
     if f.get('smudgeMode')is True and f.get('sourcePolicy')!='canonical-begin-v1':raise ValueError('Invalid native195 Filter feedback source')

@@ -40,7 +40,7 @@ def scope192(d,*,clock195=False):
     elif kind in('gaussian','unsharp'):
         if type(f.get('version'))not in(int,float)or f.get('version')!=1 or set(f)!=common|{'radiusX','radiusY','amount','threshold','lightnessOnly','spatialPolicy'}or any(not _number(f.get(k),0,16)for k in('radiusX','radiusY')):return False
         if kind=='gaussian'and(f.get('spatialPolicy')!='gaussian-halo-v1'or f.get('amount')!=.5 or type(f.get('threshold'))not in(int,float)or f.get('threshold')!=0 or f.get('lightnessOnly')is not True):return False
-        if kind=='unsharp'and(f.get('spatialPolicy')!='unsharp-lab-halo-v1'or f['radiusY']!=f['radiusX']or not _number(f.get('amount'),0,5)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):return False
+        if kind=='unsharp'and(f.get('spatialPolicy')!='unsharp-lab-halo-v1'or f['radiusY']!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):return False
     else:return False
     if t.get('kind')not in('round','procedural','bitmap')or set(t)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','profile','animation','imageSampling','autoNoise','autoShape','alphaThreshold'}:return False
     if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror'}:return False

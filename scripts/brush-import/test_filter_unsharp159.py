@@ -31,6 +31,16 @@ class Unsharp159(unittest.TestCase):
    for radius in[0,16]:
     with tempfile.TemporaryDirectory()as t:
      root=Path(t);cat=self.record(root,light,radius=radius,amount=.001);self.assertEqual(cat.skipped,[]);d=cat.brushes[0]['descriptor'];self.assertEqual(d['version'],159);self.assertEqual(d['filter']['spatialPolicy'],'unsharp-lab-halo-v1');self.assertEqual(d['filter']['lightnessOnly'],light);env={'library':cat.write(),'assets':{k:base64.b64encode((cat.output/v['file']).read_bytes()).decode()for k,v in cat.assets.items()}};f=root/'own.grafetto-brushes.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,cat.brushes)
+ def test_krita_ui_amount_range_and_portable_scope(self):
+  for smudge in (False, True):
+   for amount in (6, 99.99):
+    with self.subTest(smudge=smudge, amount=amount), tempfile.TemporaryDirectory() as t:
+     root=Path(t);cat=self.record(root,smudge=smudge,amount=amount);self.assertEqual(cat.skipped,[])
+     self.assertEqual(cat.brushes[0]['descriptor']['filter']['amount'],amount)
+     env={'library':cat.write(),'assets':{k:base64.b64encode((cat.output/v['file']).read_bytes()).decode()for k,v in cat.assets.items()}}
+     f=root/'portable.grafetto-brushes.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,cat.brushes)
+  with tempfile.TemporaryDirectory() as t:
+   cat=self.record(Path(t),amount=100);self.assertEqual(cat.brushes,[]);self.assertTrue(cat.skipped)
  def test_ordinary52unchanged_andinvalidnewmarkers_preoutput(self):
   with tempfile.TemporaryDirectory()as t:
    cat=self.record(Path(t),smudge=False);self.assertEqual(cat.brushes[0]['descriptor']['version'],52);self.assertNotIn('spatialPolicy',cat.brushes[0]['descriptor']['filter'])

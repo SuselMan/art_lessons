@@ -29,7 +29,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'posterize') return v.version === 2 && keys(v, [...common, 'steps']) && Number.isInteger(v.steps) && number(v.steps, 2, 128)
   if (v.version !== 1 || !keys(v, [...common, 'radiusX', 'radiusY', 'amount', 'threshold', 'lightnessOnly', 'spatialPolicy']) || !number(v.radiusX, 0, 16) || !number(v.radiusY, 0, 16)) return false
   if (v.kind === 'gaussian') return v.spatialPolicy === 'gaussian-halo-v1' && v.amount === .5 && v.threshold === 0 && v.lightnessOnly === true
-  return v.kind === 'unsharp' && v.spatialPolicy === 'unsharp-lab-halo-v1' && v.radiusY === v.radiusX && number(v.amount, 0, 5) && Number.isInteger(v.threshold) && number(v.threshold, 0, 255) && typeof v.lightnessOnly === 'boolean'
+  return v.kind === 'unsharp' && v.spatialPolicy === 'unsharp-lab-halo-v1' && v.radiusY === v.radiusX && number(v.amount, 0, 99.99) && Number.isInteger(v.threshold) && number(v.threshold, 0, 255) && typeof v.lightnessOnly === 'boolean'
 }
 /** Native FilterOp exposes Size/Rotation/Mirror and static painter opacity.
  * Its alpha8 dab is baked by the importer: IMAGE uses GrayA * alpha, never RGB

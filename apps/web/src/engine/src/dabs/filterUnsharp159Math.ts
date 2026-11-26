@@ -9,7 +9,7 @@ export function unsharpDifference159(a:UnsharpPma159,b:UnsharpPma159,withAlpha:b
 }
 /** Single-pixelnativebranch law afterquantizedGaussian. PMA8domain, hiddenRGBcanonical0. */
 export function unsharpPixel159(a:UnsharpPma159,b:UnsharpPma159,amount:number,threshold:number,lightnessOnly:boolean):[number,number,number,number]{
- if(!Number.isFinite(amount)||amount<0||amount>5||!Number.isInteger(threshold)||threshold<0||threshold>255)throw new RangeError('Unsharp159 numeric scope')
+ if(!Number.isFinite(amount)||amount<0||amount>99.99||!Number.isInteger(threshold)||threshold<0||threshold>255)throw new RangeError('Unsharp159 numeric scope')
  for(const p of[a,b])if(!p.every(v=>Number.isInteger(v)&&v>=0&&v<=255)||p.slice(0,3).some(c=>c>p[3]))throw new RangeError('Unsharp159 PMA8')
  const x=straight(a),y=straight(b),equal=a[3]===b[3]&&x.every((v,k)=>v===y[k]),diff=!lightnessOnly&&threshold===1?(equal?1:0):unsharpDifference159(a,b,lightnessOnly)
  if(diff<threshold)return[...a]
