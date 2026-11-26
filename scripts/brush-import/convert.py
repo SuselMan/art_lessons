@@ -801,7 +801,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     behavior=descriptor.get('behavior',{})
     if isinstance(behavior,dict):
         rendering=behavior.get('rendering',{})
-        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent'):raise ValueError('Extended composite is rendering-only')
+        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean'):raise ValueError('Extended composite is rendering-only')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='hardMixPhotoshop' and (descriptor['version']<102 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Photoshop Hard Mix requires root Pixel102')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='kritaHardMix' and (descriptor['version']<104 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Krita Hard Mix requires root Pixel104')
     filter_config=descriptor.get('filter')
@@ -974,6 +974,11 @@ def portable_bundle(path,catalog):
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
             frames=d['tip']['animation']['frames']
             if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
+        geom_behavior=d.get('behavior') if isinstance(d,dict) else None
+        geom_render=geom_behavior.get('rendering') if isinstance(geom_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==241 or isinstance(geom_render,dict) and geom_render.get('blendMode')=='geometricMean'):
+            from pixel_geometric_mean241 import pixel_geometric_mean241_scope
+            if depth or not pixel_geometric_mean241_scope(d):raise ValueError('Invalid PixelGeometricMean241 scope')
         arc_behavior=d.get('behavior') if isinstance(d,dict) else None
         arc_render=arc_behavior.get('rendering') if isinstance(arc_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==240 or isinstance(arc_render,dict) and arc_render.get('blendMode')=='arcTangent'):
