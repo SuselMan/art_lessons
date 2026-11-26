@@ -308,9 +308,9 @@ def gih(data, preserve_color=False):
             sel0='constant'
         if dim==1 and 'dim' in params and 'ncells' not in params and (active_angular or sel0!='constant' and not zero_stride and not(sel0=='incremental' and rank==0)):
             raise ValueError('Unsupported GIH selection without ncells: native zero stride may retain RNG or movement effects')
-        if dim==1 and active_angular and sel0!='angular':
-            # Krita never clears needsMovement when a later selector overwrites
-            # Angular. A non-angular descriptor would lose canPaintFor's gate.
+        overwritten_angular=(dim==1 and active_angular and sel0=='constant' and declared_sel0=='constant')
+        if dim==1 and active_angular and sel0!='angular' and not overwritten_angular:
+            # Other overwritten selectors need their own selection semantics.
             raise ValueError('Unsupported GIH overwritten angular movement gate')
         demotion=None
         # For finite nonnegative native drawing speed the bounded velocity law at
@@ -412,7 +412,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{}),**({'equivalentDimensionStride':True}if deferred_dimension_stride else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'overwrittenAngular':True}if overwritten_angular else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{}),**({'equivalentDimensionStride':True}if deferred_dimension_stride else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1223,12 +1223,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             # alpha Pixel only. First-request policy remains approximate.
             from native_timing195 import _native_bool
             rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
+            overwritten_angular=pipe.get('overwrittenAngular',False)
+            needs_constant_gate=rank_zero_angular or overwritten_angular
             restricted_flags=('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')
             # getBool uses QVariant: nonempty values such as yes/no are true.
             # Do not fall back to a constant pipe after losing a mask or clock.
-            if rank_zero_angular and engine=='paintbrush' and not depth and any(_native_bool(params,k) for k in restricted_flags):
+            if needs_constant_gate and engine=='paintbrush' and not depth and any(_native_bool(params,k) for k in restricted_flags):
                 raise ValueError('Unsupported rank-zero Angular GIH with active mask, texture, timer or erase')
-            rank_zero_gate=(rank_zero_angular and engine=='paintbrush' and not depth and _allow_texture_material
+            rank_zero_gate=(needs_constant_gate and engine=='paintbrush' and not depth and _allow_texture_material
                 and not pipe['coloured'] and not eraser and params.get('CompositeOp','normal')=='normal')
             if rank_zero_gate:
                 pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
@@ -1312,6 +1314,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
                 notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; Grafetto does not reject those inputs and no equivalence is claimed there.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
+            if overwritten_angular:
+                notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with an approximate first request.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
                 # The frame choice then matches, but the angular parasite keeps

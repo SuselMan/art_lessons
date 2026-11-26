@@ -259,7 +259,7 @@ class Rank0Zero872(unittest.TestCase):
  def test_overwritten_angular_keeps_native_movement_gate(self):
   # Parsing an active Angular sets needsMovement=true permanently, even if a
   # later key changes selection. A non-angular descriptor cannot represent it.
-  for final in ('constant','pressure','incremental','random','unknown'):
+  for final in ('pressure','incremental','random','unknown'):
    with self.subTest(final=final):
     head='dim:1 ncells:2 rank0:2 sel:angular sel0:'+final
     with self.assertRaisesRegex(ValueError,'overwritten angular movement gate'):
@@ -267,6 +267,14 @@ class Rank0Zero872(unittest.TestCase):
     with tempfile.TemporaryDirectory() as tmp:
      c=imported(tmp,(2,head));self.assertEqual(c.brushes,[])
      self.assertIn('overwritten angular movement gate',c.skipped[0]['reasons'][0])
+  head='dim:1 ncells:2 rank0:2 sel:angular sel0:constant'
+  parsed=gih(pipe(2,2,head));self.assertEqual(parsed['mode'],'constant');self.assertTrue(parsed['overwrittenAngular'])
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,head));self.assertEqual(c.skipped,[]);r=c.brushes[0];a=r['descriptor']['tip']['animation'];self.assertEqual(a['mode'],'dimensions');self.assertEqual(len(a['frames']),1);self.assertTrue(any(n['feature']=='gihOverwrittenAngular' and n['status']=='approximate' for n in r['compatibility']))
+   data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};p=Path(tmp)/'overwritten.json';p.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,restored);self.assertEqual(restored.brushes,c.brushes)
+  for key in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing'):
+   with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
+    p=Path(tmp)/'own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources='<param name="'+key+'">yes</param>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(2,2,head)});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
   # Angular seen before dim or on another axis was never active in Krita.
   self.assertEqual(gih(pipe(2,2,'sel:angular dim:1 ncells:2 rank0:2 sel0:pressure'))['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel1:angular sel0:pressure'))['mode'],'pressure')
