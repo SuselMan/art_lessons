@@ -1570,7 +1570,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
-    equivalence_requested=engine=='paintbrush' and mode=='equivalence'
+    equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
     else:
@@ -2708,6 +2708,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if equivalence_requested:
+        for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+            node=next((n for n in root.findall('param') if n.get('name')==key),None)
+            text=_qt_guard_text(node)
+            if text is not None and text.lower() not in ('','0','false'):raise ValueError('Equivalence requires untimed unmasked non-eraser root Pixel')
         from pixel_allanon236 import pixel_allanon236_scope
         # Krita's CFEquivalence returns abs(dst-src), despite its comment.
         # Restrict alias to the already bounded ordinary Pixel SDR profile.
