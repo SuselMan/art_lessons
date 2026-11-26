@@ -132,3 +132,16 @@ it('routes the existing difference compositor selected by Pixel equivalence',()=
  const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
  const f=fixture(1,selected,gl);f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===11)).toBe(true);expect(sources.some(s=>s.includes('if (mode < 11.5) return abs(b-s);'))).toBe(true);f.painter.destroy()
 })
+it('routes closed Pixel239 additive-subtractive through its private composite',async()=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=239;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode='additiveSubtractive'
+ const lib={schemaVersion:1,brushes:[{name:'additive subtractive',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===34)).toBe(true);expect(sources.some(s=>s.includes('abs(sqrt(max(b,vec3(0.0)))-sqrt(max(s,vec3(0.0))))'))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel239 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=239;selected.behavior!.rendering!.blendMode='additiveSubtractive';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelAdditiveSubtractive239 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
