@@ -1567,9 +1567,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
+    equivalence_requested=engine=='paintbrush' and mode=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
     else:
@@ -2706,6 +2707,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
         note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if equivalence_requested:
+        from pixel_allanon236 import pixel_allanon236_scope
+        # Krita's CFEquivalence returns abs(dst-src), despite its comment.
+        # Restrict alias to the already bounded ordinary Pixel SDR profile.
+        proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
+        if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
+        notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
     if behavior.get('rendering',{}).get('blendMode')=='negation':
         from pixel_negation238 import pixel_negation238_scope
         if d['version']!=27:raise ValueError('Negation requires ordinary root Pixel238')
