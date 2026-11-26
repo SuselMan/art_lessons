@@ -505,7 +505,6 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(activeNoise&&noiseSeed===undefined)throw Error('Auto-mask noise requires a captured stroke seed')
   const mask190=mask190Role(brush,state.execution)!==undefined
   const dimensions=brush.tip.animation?.mode==='dimensions',angular=!usesNativeSketchSpray(brush)&&!sketchAngular182&&brushAnimationUsesMode(brush.tip.animation,'angular')
-  if(mask190&&dimensions&&brush.tip.animation!.dimensions!.some(d=>d.rank===1)&&(brush.tip.animation!.dimensions!.reduce((n,d)=>n*d.rank,1)>256||brush.tip.animation!.frames.length>brush.tip.animation!.dimensions!.reduce((n,d)=>n*d.rank,1)&&(brush.tip.color!==undefined||brush.tip.material!==undefined)))throw Error('Rank-one GIH native component exceeds 256 cells')
   const originalSensorRgba119=brush.tip.color!==undefined&&(hasOriginalRgbaGih119Scope(brush)||hasEqualOriginalRgbaGih121Scope(brush)||hasEqualGradientGih125Scope(brush)||hasUnequalGradientGih126Scope(brush))
   const equalSensorLightness123=brush.tip.material!==undefined&&(hasEqualLightnessGih123Scope(brush)||hasUnequalLightnessGih124Scope(brush))
   const sensorGeometry=!!brush.tip.animation?.geometry&&(dimensions||brush.tip.animation.mode==='angular'||brush.tip.animation.mode==='xtilt'||brush.tip.animation.mode==='ytilt')

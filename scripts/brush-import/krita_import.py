@@ -2427,7 +2427,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if d['tip'].get('animation',{}).get('mode')=='dimensions':
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
         dims=d['tip']['animation'].get('dimensions',[])
-        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and (math.prod(v['rank'] for v in dims)>256 or len(d['tip']['animation']['frames'])>math.prod(v['rank'] for v in dims) and any(k in d['tip'] for k in ('color','material'))):raise ValueError('Rank-one GIH native component exceeds bounds')
+        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and any(k in d['tip'] for k in ('color','material')) and (math.prod(v['rank'] for v in dims)>256 or len(d['tip']['animation']['frames'])>math.prod(v['rank'] for v in dims)):raise ValueError('Rank-one GIH native material component exceeds bounds')
         if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush')
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}

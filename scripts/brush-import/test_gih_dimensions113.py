@@ -26,13 +26,13 @@ class Dimensions113(unittest.TestCase):
    with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
     c=self.imported(tmp,dims,2);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}}
     path=Path(tmp)/'wide.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
- def test_rank_one_wide_native_component_fails_closed(self):
+ def test_rank_one_wide_native_component_imports(self):
   from independent_mask190 import COMPONENT190
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');token=COMPONENT190.set(True)
    try:convert_krita(p,c,{'own.gih':pipe([('pressure',1),('incremental',32),('xtilt',16)],2)})
    finally:COMPONENT190.reset(token)
-   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('native component exceeds bounds',str(c.skipped))
+   self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes[0]['descriptor']['tip']['animation']['frames']),2)
  def test_rank_one_surplus_frames_same_native_strides(self):
   dims=[('pressure',2),('constant',1),('xtilt',2)];raw=pipe(dims,5).replace(b'Own\n4 ncells:4',b'Own\n5 ncells:5')
   self.assertEqual(len(gih(raw)['frames']),5)
