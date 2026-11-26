@@ -319,6 +319,11 @@ def gih(data, preserve_color=False):
         if dim==1 and rank==0 and sel0=='velocity':
             demotion={'declaredMode':'velocity','declaredRank':0}
             sel0='constant'
+        # In native pressure's bounded 0..1 domain, int(.5-pressure) is
+        # zero by truncation toward zero, and Pressure has no movement gate.
+        if dim==1 and rank==0 and sel0=='pressure':
+            demotion={'declaredMode':'pressure','declaredRank':0}
+            sel0='constant'
         # Finite tilt times rank zero and integer rank/2 both yield zero.
         # Tilt modes do not enable the Angular needsMovement gate.
         if dim==1 and rank==0 and sel0 in ('xtilt','ytilt'):
@@ -1316,6 +1321,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and uses the existing per-attempt Angular gate, whose first request differs from native.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
                 elif pipe['rankZeroDemotion']['declaredMode']=='velocity':
                     notes.append(compatibility('gihRankZeroVelocity','For finite nonnegative native drawing speed Qt5 rounds the rank-zero velocity selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
+                elif pipe['rankZeroDemotion']['declaredMode']=='pressure':
+                    notes.append(compatibility('gihRankZeroPressure','For finite native pressure in 0..1 truncation makes the rank-zero pressure selector zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
                 elif pipe['rankZeroDemotion']['declaredMode'] in ('xtilt','ytilt'):
                     notes.append(compatibility('gihRankZeroTilt','For finite native tilt Qt5 rounds the rank-zero tilt selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
                 else:
