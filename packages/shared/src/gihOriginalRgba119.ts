@@ -52,7 +52,7 @@ function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,
  if(frames[0]!==t.mask||Object.keys(a).some(k=>![...['mode','frames','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy'],...(geometry?['geometry']:[])].includes(k)))return false
  const dims=a.mode==='dimensions'?a.dimensions:undefined,integerRank=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=2&&v<=256
  if(a.mode==='dimensions'){
-  if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular'].includes(String(v.mode))))))return false
+  if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular','xtilt','ytilt'].includes(String(v.mode))))))return false
   if(dims.every(v=>v.mode==='constant')||dims.reduce((n,v)=>n*Number(v.rank),1)>256||frames.length>dims.reduce((n,v)=>n*Number(v.rank),1))return false
  }else if(!integerRank(a.rank)||frames.length>Number(a.rank)||a.dimensions!==undefined||a.randomPolicy!==undefined)return false
  const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=uses('random')
