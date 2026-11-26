@@ -255,6 +255,19 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' for n in row['compatibility']))
                 validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
 
+    def test_unused_geometry_options_with_refresh_only_timer(self):
+        from convert import validate_portable_profile,validate_portable_dynamics
+        from stationary195 import validate_portable195
+        base={'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'5'}
+        reference=self.read(base)
+        for option in ('Rotation','Mirror','Ratio','Softness','Sharpness'):
+            with self.subTest(option=option):
+                row=self.read({**base,'Pressure'+option:'yes',option+'UseCurve':'true',option+'Sensor':'not xml',option+'Value':'.5'})
+                before=dict(reference['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before);self.assertEqual(after['version'],195)
+                validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
+        self.assertIn('non-neutral canvas transform',self.read({**base,'PressureMirror':'true','runtimeCanvasMirroredX':'true'},fail=True))
+
     def test_unused_tip_options_preserve_circle_and_spacing(self):
         baseline=self.read()
         for option in ('Ratio','Softness','Sharpness'):
