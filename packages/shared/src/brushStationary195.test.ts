@@ -116,6 +116,9 @@ describe('whole root Stationary195 admission', () => {
     d.behavior!.rendering!.accumulation = 'maxAlpha'
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
     expect(isBrushLibrary(library(d))).toBe(true)
+    d.behavior!.erase = true
+    expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
+    expect(isBrushLibrary(library(d))).toBe(true)
     d.behavior!.timing!.rateDynamics = [{ control: 'pressure', minimum: 0, jitter: 0 }]
     expect(hasStationary195Scope(d)).toBe(false)
     const my = library177().brushes[0].descriptor

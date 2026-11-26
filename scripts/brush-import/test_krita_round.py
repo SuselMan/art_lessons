@@ -134,6 +134,17 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='roundMarkerEraser' and n['status']=='approximate' for n in row['compatibility']))
                 validate_portable_profile(d)
 
+    def test_eraser_with_host_timer_is_refresh_only(self):
+        from convert import validate_portable_profile,validate_portable_dynamics
+        from stationary195 import validate_portable195
+        for settings in ({'EraserMode':'true'}, {'EraserMode':'false','CompositeOp':'erase'}):
+            with self.subTest(settings=settings):
+                row=self.read({**settings,'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'5'});d=row['descriptor']
+                self.assertEqual(d['version'],195);self.assertTrue(d['behavior']['erase'])
+                self.assertEqual(d['behavior']['timing']['hostRate'],5)
+                self.assertEqual(d['behavior']['rendering']['accumulation'],'maxAlpha')
+                validate_portable195(d,{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
+
     def test_erase_composite_without_eraser_flag_retains_marker_coverage(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']
         for flag in ('false','0',''):
