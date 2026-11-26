@@ -242,6 +242,19 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' and n['status']=='approximate' for n in row['compatibility']))
         self.assertIn('non-neutral canvas transform',self.read({'PressureScatter':'true','runtimeCanvasMirroredX':'true'},fail=True))
 
+    def test_unused_scatter_with_refresh_only_timer(self):
+        from convert import validate_portable_profile,validate_portable_dynamics
+        from stationary195 import validate_portable195
+        for erase in ('false','true'):
+            with self.subTest(erase=erase):
+                base={'EraserMode':erase,'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'5'}
+                reference=self.read(base);row=self.read({**base,'PressureScatter':'yes','ScatterUseCurve':'true','ScatterSensor':'not xml','ScatterValue':'3'})
+                before=dict(reference['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before);self.assertEqual(after['version'],195)
+                self.assertEqual(after['behavior'].get('erase',False),erase=='true')
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' for n in row['compatibility']))
+                validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
+
     def test_unused_tip_options_preserve_circle_and_spacing(self):
         baseline=self.read()
         for option in ('Ratio','Softness','Sharpness'):
