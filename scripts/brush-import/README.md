@@ -18,6 +18,11 @@ python3 -m venv ~/.local/share/grafetto/brush-import-python
 ~/.local/share/grafetto/brush-import-python/bin/python -m unittest discover -s scripts/brush-import -v
 ```
 
+The `brush-import` CI job runs this Python suite separately from Vitest; the
+deployment gate runs it too. Both use a full Git checkout because regression
+tests read pinned ancestor files. Missing optional historical fixtures are
+reported as skips, not passes.
+
 The build command creates the ignored `compile_bristle_saturation.mjs` helper
 in this checkout. Run it after installing dependencies and before importing
 brushes or running the Python suite, including in a fresh CI checkout. It is
