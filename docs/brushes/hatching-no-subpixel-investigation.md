@@ -1,0 +1,9 @@
+# Krita Hatching without subpixel precision
+
+Source inspected: Krita `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`, `plugins/paintops/hatching/hatching_brush.cpp` and `kis_hatching_paintop.cpp`. This is an implementation investigation, not a claim of matching raster output.
+
+For each dab Krita obtains the integer destination rectangle from `fetchDab`, then constructs hatch lines in that rectangle's local coordinates. For non-vertical lines it truncates `abs(separation / cos(angle))` toward zero, computes intersections with the four boundaries, and rounds both endpoints by `floor(x + 0.5)` when subpixel precision is off. The vertical path rounds each local x position and the second y endpoint. It draws the resulting segments through `KisPainter::drawThickLine` when antialiasing is enabled, otherwise through `KisPainter::drawLine`.
+
+Grafetto's `hatchingPlane` presently represents infinite parallel world-space lines using a single period and phase, while `brushHatchingShader` computes analytic distance to that plane. Changing only the period or world phase cannot reproduce the endpoint rounding: for a sloped line, separately rounded endpoints change its slope, and the resulting line depends on the individual dab's destination rectangle. The native methods' raster coverage is also separate from the analytic GPU coverage.
+
+A candidate needs the actual native-style dab rectangle, clipping and endpoint rounding per line per dab, plus an appropriate AA/non-AA coverage implementation. It must preserve recorded historical descriptors and cover angles near vertical, multiple lines per dab, negative coordinates, tile boundaries, dynamic angles and both AA settings. Native image comparison is still needed; this investigation does not establish pixel equivalence or close the checklist item.
