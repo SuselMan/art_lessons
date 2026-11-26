@@ -375,12 +375,6 @@ def gih(data, preserve_color=False):
             native_stride//=dimension['rank'];portable_stride//=dimension['rank']
             if (native_stride-portable_stride)%decoded_count:
                 raise ValueError('Unsupported GIH deferred ncells strides')
-    # Rank-one tensors retain the no-surplus invariant. Color/material
-    # authorities apply their own narrower product limits after decoding.
-    if dimensions and any(v['rank']==1 for v in dimensions):
-        product=math.prod(v['rank'] for v in dimensions)
-        if decoded_count>product:
-            raise ValueError('Rank-one GIH tensor exceeds frame bounds')
     if sensor_stride and dimensions is None:
         # The uint32 wrap and the selector cycle both disappear modulo the
         # actual frame count when it divides 2**32 and stride*rank=ncells.
@@ -2433,7 +2427,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if d['tip'].get('animation',{}).get('mode')=='dimensions':
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
         dims=d['tip']['animation'].get('dimensions',[])
-        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and math.prod(v['rank'] for v in dims)>256:raise ValueError('Rank-one GIH native component exceeds 256 cells')
+        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and (math.prod(v['rank'] for v in dims)>256 or len(d['tip']['animation']['frames'])>math.prod(v['rank'] for v in dims)):raise ValueError('Rank-one GIH native component exceeds bounds')
         if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush')
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}

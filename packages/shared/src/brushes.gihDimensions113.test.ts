@@ -23,7 +23,7 @@ describe('113 closed tensor admission',()=>{
   delete a.cursorPolicy;delete a.roundingPolicy;delete d.behavior!.strokeInput;delete d.behavior!.speedInput
   expect(isBrushLibrary(c)).toBe(true)
   a.dimensions[1].rank=0;expect(isBrushLibrary(c)).toBe(false)
-  a.dimensions[1].rank=1;a.frames.push(id);expect(isBrushLibrary(c)).toBe(false)
+  a.dimensions[1].rank=1;a.frames.push(id);expect(isBrushLibrary(c)).toBe(true);a.frames.push(id);expect(isBrushLibrary(c)).toBe(false)
  })
  it('admits alpha-only rank-one products up to 1024',()=>{const c=tensor(),d=c.brushes[0].descriptor,a=d.tip.animation!;a.dimensions=[{mode:'pressure',rank:1},{mode:'xtilt',rank:32},{mode:'incremental',rank:32}];a.frames=[c.assets[0].id];delete a.cursorPolicy;delete d.behavior!.strokeInput;delete d.behavior!.speedInput;d.version=115;expect(isBrushLibrary(c)).toBe(true);a.dimensions[1].rank=33;expect(isBrushLibrary(c)).toBe(false)})
  it('admits single actual EOF frame and rejects shape/product/policy/downgrade',()=>{
