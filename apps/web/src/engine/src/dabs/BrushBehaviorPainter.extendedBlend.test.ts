@@ -93,3 +93,15 @@ it('validates a root Allanon descriptor and rejects a changed version',async()=>
  selected.id='imported-aaaaaaaaaaaaaaaa';const lib={schemaVersion:1,brushes:[{name:'Allanon',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]}
  expect(isBrushLibrary(lib)).toBe(true);selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
 })
+it('prepares and routes Pixel237 grain modes to the bounded extended shader',()=>{
+ for(const [mode,code] of [['grainMerge',28],['grainExtract',29]] as const){
+  const selected=structuredClone(brush);selected.version=237;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+  const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+  const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+  const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes(mode==='grainMerge'?'clamp(b+s-vec3(0.5)':'clamp(b-s+vec3(0.5)'))).toBe(true);f.painter.destroy()
+ }
+})
+it('rejects malformed Pixel237 before touching state',()=>{
+ const selected=structuredClone(brush);selected.version=237;selected.behavior!.rendering!.blendMode='grainMerge';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelGrain237 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
