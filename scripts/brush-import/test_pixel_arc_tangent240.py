@@ -22,4 +22,18 @@ class PixelArcTangent240(unittest.TestCase):
     else:d['version']=27;d['behavior']['rendering']=None
     f.write_text(json.dumps(bad))
     with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/('bad-'+change)))
+ def test_extended_modes_rejected_in_modern_smudge_and_burnt_edges(self):
+  from convert import validate_portable_mixer,validate_portable_profile
+  from test_krita_color_smudge import ColorSmudgeImportTests
+  smudge=ColorSmudgeImportTests().brush({'SmudgeRateUseNewEngine':'true'}).brushes[0]['descriptor']
+  for mode in ('additiveSubtractive','arcTangent'):
+   with self.subTest(mode=mode):
+    d=copy.deepcopy(smudge);d['mixer']['colorRateComposite']=mode
+    with self.assertRaises(ValueError):validate_portable_mixer(d)
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode='arc_tangent'));c=Catalog(root/'out');convert_krita(p,c);base=c.brushes[0]['descriptor']
+   for mode in ('additiveSubtractive','arcTangent'):
+    with self.subTest(burnt=mode):
+     d=copy.deepcopy(base);d['version']=27;d['behavior']['rendering']['blendMode']='normal';d['behavior']['rendering']['burntEdgesMode']=mode
+     with self.assertRaisesRegex(ValueError,'Extended composite is rendering-only'):validate_portable_profile(d)
 if __name__=='__main__':unittest.main()
