@@ -51,6 +51,9 @@ class Filter192Tests(unittest.TestCase):
                     catalog=Catalog(root/('out-'+kind+smudge));convert_krita(path,catalog)
                     self.assertEqual(catalog.skipped,[])
                     d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],kind)
+                    import convert
+                    validate_filter192_portable(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                    self.assertTrue(any(x['feature']=='channelExtremaFilter' and x['status']=='approximate' for x in catalog.brushes[0]['compatibility']))
                     bad=copy.deepcopy(d);bad['filter']['unused']=42;self.assertFalse(scope192(bad))
     def test_native_filter192_root_configuration_is_authoritative(self):
         choices=[('colorbalance','<param name="cyan_red_shadows">60</param>'),('hsvadjustment','<param name="type">0</param><param name="s">50</param><param name="compatibilityMode">false</param>'),('noise','<param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param>')]
