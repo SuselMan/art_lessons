@@ -7,6 +7,14 @@ from krita_import import convert_krita
 import convert
 
 class WideRandom234(unittest.TestCase):
+ def test_rejects_oversize_before_decoder(self):
+  import struct
+  from unittest.mock import patch
+  from krita_import import gih
+  header=b'Own\n257 dim:1 ncells:257 rank0:257 sel0:random\n'+struct.pack('>5I',29,2,1025,1024,1)
+  with patch('krita_import.gbr',side_effect=AssertionError('decoder called')) as decode:
+   with self.assertRaisesRegex(ValueError,'cumulative pixel limit'):gih(header)
+   decode.assert_not_called()
  def test_public_import_and_portable_roundtrip(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);path=root/'x.kpp';path.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))

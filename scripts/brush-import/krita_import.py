@@ -374,6 +374,8 @@ def gih(data, preserve_color=False):
         if header_size>MAX_XML or w*h>MAX_PIXELS or channels not in (1,4):
             raise ValueError('GIH frame exceeds limits')
         length=header_size+w*h*channels
+        if mode=='random' and count>256 and (w*h>1024*1024-pixels):
+            raise ValueError('GIH cumulative pixel limit')
         frame=gbr(data[offset:offset+length],preserve_color)
         frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
         if pixels>(1024*1024 if mode=='random' and count>256 else MAX_PIXELS):
