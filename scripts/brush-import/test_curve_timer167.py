@@ -28,12 +28,26 @@ class CurveTimer167Tests(unittest.TestCase):
   for extra in['','<param name="Curve/smoothing">true</param>','<param name="PressureLine width">true</param><param name="Line widthUseCurve">false</param><param name="Line widthValue">0.5</param>']:
    raw=self.raw(extra);root=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);params={n.get('name'):n.text or ''for n in root.findall('param')}
    with tempfile.TemporaryDirectory()as tmp:
-    a=preset(raw,'own.kpp',Catalog(Path(tmp)/'new'),{});b=namespace['curve_preset'](raw,root,params,'own.kpp',Catalog(Path(tmp)/'old'),{})
-    # Historical adapter executes with current dependencies: this is a mixed
-    # baseline. Flow was removed because native Curve does not consume it.
-    self.assertEqual(b['descriptor']['flowByPressure'],[[0,0],[1,1]]);self.assertEqual(a['descriptor']['flowByPressure'],[[0,1],[1,1]])
-    self.assertNotEqual(a['descriptor']['id'],b['descriptor']['id']);b['descriptor']['id']=a['descriptor']['id'];b['descriptor']['flowByPressure']=a['descriptor']['flowByPressure']
-    self.assertEqual([n['feature'] for n in b['compatibility']].count('FlowCurve'),1);b['compatibility']=[n for n in b['compatibility'] if n['feature']!='FlowCurve'];b['warnings']=[w for w in b['warnings'] if not w.startswith('FlowCurve:')]
+    a=preset(raw,'own.kpp',Catalog(Path(tmp)/'new'),{})
+    # The old adapter creates an internal PNG with no public KPP version.
+    import krita_import
+    from unittest.mock import patch
+    real=krita_import.preset
+    with patch.object(krita_import,'preset',side_effect=lambda *a,**kw:real(*a,**{**kw,'_adapter_private':True})):
+     b=namespace['curve_preset'](raw,root,params,'own.kpp',Catalog(Path(tmp)/'old'),{})
+    # This is a mixed baseline: both adapters use current dependencies.
+    # Native Flow is unused; current Curve retains pressure Opacity and its
+    # zero default for Curve/opacity, unlike the pinned adapter.
+    self.assertEqual(b['descriptor']['flowByPressure'],[[0,1],[1,1]])
+    self.assertEqual(a['descriptor']['flowByPressure'],[[0,1],[1,1]])
+    self.assertEqual(b['descriptor']['opacityByPressure'],[[0,1],[1,1]])
+    self.assertEqual(a['descriptor']['opacityByPressure'],[[0,0],[1,1]])
+    self.assertEqual(b['descriptor']['curveTrace']['opacity'],1)
+    self.assertEqual(a['descriptor']['curveTrace']['opacity'],0)
+    self.assertNotEqual(a['descriptor']['id'],b['descriptor']['id'])
+    b['descriptor']['id']=a['descriptor']['id'];b['descriptor']['opacityByPressure']=a['descriptor']['opacityByPressure'];b['descriptor']['curveTrace']['opacity']=0
+    self.assertEqual([n['feature'] for n in a['compatibility']].count('OpacityCurve'),1)
+    a['compatibility']=[n for n in a['compatibility'] if n['feature']!='OpacityCurve'];a['warnings']=[w for w in a['warnings'] if not w.startswith('OpacityCurve:')]
     self.assertEqual(json.dumps(a,sort_keys=True),json.dumps(b,sort_keys=True))
  def test_legacy167_still_rejects_dynamic_opacity(self):
   raw=self.raw('<param name="PaintOpSettings/isAirbrushing">true</param>')
