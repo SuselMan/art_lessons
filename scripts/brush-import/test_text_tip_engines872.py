@@ -16,3 +16,19 @@ class EngineTextTip872(unittest.TestCase):
     self.assertTrue(any(n['feature']=='nativeTextTip' and n['status']=='approximate' for n in r['compatibility']))
     c.brushes.append(r);payload={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
     path=Path(t)/'portable.json';path.write_text(json.dumps(payload));out=Catalog(Path(t)/'round');portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+
+ def test_bristle_pipe_uses_initial_glyph_for_hairs(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as t:
+   rows=[]
+   for i,attrs in enumerate(('text="A"','text="AB" pipe="true"')):
+    raw=kpp('<Brush type="kis_text_brush" '+attrs+' font="'+font+'"/>',engine='hairybrush')
+    rows.append(preset(raw,'x.kpp',Catalog(Path(t)/str(i)),{}))
+   self.assertEqual(rows[0]['descriptor']['bristle']['hairs'],rows[1]['descriptor']['bristle']['hairs'])
+   self.assertNotIn('animation',rows[1]['descriptor']['tip'])
+   self.assertTrue(any(n['feature']=='bristleTextPipe' and n['status']=='approximate' for n in rows[1]['compatibility']))
+
+ def test_bristle_pipe_nonminimal_first_is_not_guessed(self):
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="BA" pipe="true" font="DejaVu Sans,12,-1,5,50,0,0,0,0,0"/>',engine='hairybrush')
+   with self.assertRaisesRegex(ValueError,'clone ordering'):preset(raw,'x.kpp',Catalog(Path(t)),{})
