@@ -3129,7 +3129,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             if raw_definition:text_definition=xml(raw_definition)
         from native_timing195 import _native_bool
         text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine in ('paintbrush','hairybrush') or text_definition.get('pipe','false')!='true'):
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine in ('paintbrush','hairybrush','hatchingbrush') or text_definition.get('pipe','false')!='true'):
             from collections import ChainMap
             from native_mask190 import text_resource,png_preset
             import copy
@@ -3144,9 +3144,15 @@ def preset(data,name,catalog,external,depth=0,**options):
             target.text=ET.tostring(lowered,encoding='unicode')
             if target.get('type')=='bytearray':target.text=base64.b64encode(target.text.encode()).decode()
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
+            if engine=='hatchingbrush' and clean.get('pipe')=='true':
+                animation=result['descriptor'].get('tip',{}).get('animation')
+                if animation is not None and (animation.get('mode')!='incremental' or 'geometry' in animation):raise ValueError('Hatching text pipe requires equal glyph geometry')
             result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
             result['preview']=preset_preview(source)
             note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='hatchingbrush' and clean.get('pipe')=='true':
+                note=compatibility('hatchingTextPipe','Captured equal-sized glyph masks follow text order; native font layout, RNG and replay remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
             if engine=='hairybrush' and clean.get('pipe')=='true':
                 note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native font raster, initial Qt selection and RNG remain approximate.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
