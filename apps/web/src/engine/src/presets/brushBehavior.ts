@@ -406,7 +406,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     const dims=animation.dimensions
     if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
-    if(dims.some(d=>d.rank===1)&&(animation.frames.length>product||product>256&&(tip.color!==undefined||tip.material!==undefined)))throw Error('Rank-one GIH tensor exceeds material bounds')
+    if(dims.some(d=>d.rank===1)&&((animation.frames.length>product||product>256)&&(tip.color!==undefined||tip.material!==undefined)))throw Error('Rank-one GIH tensor exceeds material bounds')
     if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1':animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
@@ -505,7 +505,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(activeNoise&&noiseSeed===undefined)throw Error('Auto-mask noise requires a captured stroke seed')
   const mask190=mask190Role(brush,state.execution)!==undefined
   const dimensions=brush.tip.animation?.mode==='dimensions',angular=!usesNativeSketchSpray(brush)&&!sketchAngular182&&brushAnimationUsesMode(brush.tip.animation,'angular')
-  if(mask190&&dimensions&&brush.tip.animation!.dimensions!.some(d=>d.rank===1)&&brush.tip.animation!.dimensions!.reduce((n,d)=>n*d.rank,1)>256)throw Error('Rank-one GIH native component exceeds 256 cells')
+  if(mask190&&dimensions&&brush.tip.animation!.dimensions!.some(d=>d.rank===1)&&(brush.tip.animation!.dimensions!.reduce((n,d)=>n*d.rank,1)>256||brush.tip.animation!.frames.length>brush.tip.animation!.dimensions!.reduce((n,d)=>n*d.rank,1)))throw Error('Rank-one GIH native component exceeds 256 cells')
   const originalSensorRgba119=brush.tip.color!==undefined&&(hasOriginalRgbaGih119Scope(brush)||hasEqualOriginalRgbaGih121Scope(brush)||hasEqualGradientGih125Scope(brush)||hasUnequalGradientGih126Scope(brush))
   const equalSensorLightness123=brush.tip.material!==undefined&&(hasEqualLightnessGih123Scope(brush)||hasUnequalLightnessGih124Scope(brush))
   const sensorGeometry=!!brush.tip.animation?.geometry&&(dimensions||brush.tip.animation.mode==='angular'||brush.tip.animation.mode==='xtilt'||brush.tip.animation.mode==='ytilt')
