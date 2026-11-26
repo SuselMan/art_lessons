@@ -9,6 +9,11 @@ from test_krita import kpp
 
 FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
 class PixelTextTip872(unittest.TestCase):
+ def test_empty_pipe_fails_closed_public_pixel(self):
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="" pipe="true" font="'+FONT+'"/>')
+   path=Path(t)/'empty.kpp';path.write_bytes(raw);c=Catalog(Path(t)/'out');convert_krita(path,c)
+   self.assertFalse(c.brushes);self.assertIn('Empty text pipe',c.skipped[0]['reasons'][0])
  def test_raster_budget_rejects_before_image_allocation(self):
   import xml.etree.ElementTree as ET
   from unittest.mock import patch

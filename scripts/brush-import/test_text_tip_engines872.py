@@ -32,3 +32,8 @@ class EngineTextTip872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as t:
    raw=kpp('<Brush type="kis_text_brush" text="BA" pipe="true" font="DejaVu Sans,12,-1,5,50,0,0,0,0,0"/>',engine='hairybrush')
    with self.assertRaisesRegex(ValueError,'clone ordering'):preset(raw,'x.kpp',Catalog(Path(t)),{})
+
+ def test_bristle_empty_pipe_fails_closed(self):
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="" pipe="true" font="DejaVu Sans,12,-1,5,50,0,0,0,0,0"/>',engine='hairybrush')
+   with self.assertRaisesRegex(ValueError,'Empty text pipe'):preset(raw,'x.kpp',Catalog(Path(t)),{})
