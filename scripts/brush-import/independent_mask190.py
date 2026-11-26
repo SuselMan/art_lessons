@@ -97,7 +97,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         dims=animation.get('dimensions');modes=[mode]
         if mode=='dimensions':
             if not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(x,dict)or set(x)!={'mode','rank'}or x['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or type(x['rank'])is not int or not 1<=x['rank']<=256 or (x['rank']==1 and x['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for x in dims)or math.prod(x['rank']for x in dims)>1024 or len(frames)>min(1024,math.prod(x['rank']for x in dims)+dims[0]['rank']-1):raise ValueError('Invalid190 tensor')
-            if any(x['rank']==1 for x in dims) and (math.prod(x['rank'] for x in dims)>256 or len(frames)>math.prod(x['rank'] for x in dims) and any(k in tip for k in ('color','material'))):raise ValueError('Invalid190 rank-one tensor bounds')
+            if any(x['rank']==1 for x in dims) and any(k in tip for k in ('color','material')) and (math.prod(x['rank'] for x in dims)>256 or len(frames)>math.prod(x['rank'] for x in dims)):raise ValueError('Invalid190 rank-one material bounds')
             if all(x['mode']=='constant' for x in dims):raise ValueError('Invalid190 constant-only tensor')
             modes=[x['mode']for x in dims]
             if 'rank'in animation:raise ValueError('Unexpected190 tensor rank')
