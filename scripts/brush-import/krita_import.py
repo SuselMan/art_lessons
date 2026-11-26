@@ -3066,7 +3066,7 @@ def preset(data,name,catalog,external,depth=0,**options):
         # Apply after all adapters: several re-finalize the descriptor.
         # Only families confirmed to retain the predefined tip's defaults.
         # Other engines may ignore the definition or replace its size.
-        definition=xml(params['brush_definition']) if engine in ('paintbrush','hatchingbrush') and params.get('brush_definition') else None
+        definition=xml(params['brush_definition']) if engine in ('paintbrush','hatchingbrush','hairybrush','duplicate','filter','tangentnormal','sketchbrush','colorsmudge') and params.get('brush_definition') else None
         if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and definition.get('BrushVersion','1')=='1' and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
         return result

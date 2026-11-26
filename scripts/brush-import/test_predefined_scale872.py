@@ -39,6 +39,14 @@ class PredefinedScale872(unittest.TestCase):
    path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog)
    self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0]
    self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
+ def test_public_adapters_preserving_legacy_defaults(self):
+  for engine in ('hairybrush','duplicate','filter','tangentnormal','sketchbrush','colorsmudge'):
+   with self.subTest(engine=engine),tempfile.TemporaryDirectory() as tmp:
+    raw=kpp(engine=engine,mode='copy' if engine=='filter' else 'normal',definition='<Brush type="png_brush" filename="own.png" scale="1"/>',resources='<param name="Filter/id">gaussian blur</param>' if engine=='filter' else '')
+    path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'own.png':image()})
+    self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0]
+    self.assertEqual(row['sourceDefaults']['sizePx'],20)
+    self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
  def test_independent_child_uses_corrected_resource_diameter(self):
   from test_independent_mask190 import PARAMS
   from test_krita_size_strength import authored
