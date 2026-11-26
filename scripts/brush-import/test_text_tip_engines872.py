@@ -53,3 +53,10 @@ class EngineTextTip872(unittest.TestCase):
     self.assertTrue(any(n['feature']=='hatchingTextPipe' and n['status']=='approximate' for n in row['compatibility']))
     c.brushes.append(row);payload={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
     path=Path(t)/'portable.json';path.write_text(json.dumps(payload));out=Catalog(Path(t)/'round-hatch');portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+
+ def test_hatching_text_pipe_rejects_over_budget_bank(self):
+  font='DejaVu Sans,100,-1,5,50,0,0,0,0,0'
+  raw=kpp('<Brush type="kis_text_brush" text="'+('A'*256)+'" pipe="true" font="'+font+'"/>',engine='hatchingbrush')
+  with tempfile.TemporaryDirectory() as t:
+   c=Catalog(Path(t))
+   with self.assertRaisesRegex(ValueError,'bounded alpha bank'):preset(raw,'x.kpp',c,{})

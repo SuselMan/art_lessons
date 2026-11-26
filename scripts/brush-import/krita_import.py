@@ -3147,6 +3147,9 @@ def preset(data,name,catalog,external,depth=0,**options):
             if engine=='hatchingbrush' and clean.get('pipe')=='true':
                 animation=result['descriptor'].get('tip',{}).get('animation')
                 if animation is not None and (animation.get('mode')!='incremental' or 'geometry' in animation):raise ValueError('Hatching text pipe requires equal glyph geometry')
+                if animation is not None:
+                    frames=animation['frames'];sides=[catalog.assets[frame]['size'] for frame in frames]
+                    if len(set(sides))!=1 or len(frames)*sides[0]**2>1024*1024:raise ValueError('Hatching text pipe exceeds bounded alpha bank')
             result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
             result['preview']=preset_preview(source)
             note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
