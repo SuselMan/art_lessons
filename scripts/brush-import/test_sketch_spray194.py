@@ -10,6 +10,7 @@ import convert
 
 def native194(engine='sketchbrush',tip=None,params=None):
  values={'CompositeOp':'normal','PaintOpAction':'1','SizeUseCurve':'false','PressureSize':'false','Sketch/simpleMode':'false','Sketch/probability':'1','Spray/diameter':'40','Spray/scale':'1','Spray/aspect':'1','Spray/spacing':'.5','Spray/particleCount':'7','SprayShape/enabled':'false','ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/randomSize':'true'}
+ if engine=='curvebrush':values['Curve/strokeHistorySize']='12'
  values.update(params or{});values['brush_definition']=tip or'<Brush type="auto_brush" spacing=".1" density=".7" randomness=".2"><MaskGenerator id="default" type="circle" diameter="16" ratio=".6" hfade=".4" vfade=".7" spikes="5" antialiasEdges="1"/></Brush>'
  root=ET.Element('Preset',paintopid=engine,name='Own194')
  for k,v in values.items():ET.SubElement(root,'param',name=k).text=str(v)

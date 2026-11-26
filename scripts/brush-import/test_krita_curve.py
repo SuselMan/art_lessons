@@ -23,7 +23,7 @@ class CurveTests(unittest.TestCase):
                 self.assertEqual(trace['opacity'],opacity);self.assertTrue(trace['connect'])
     def test_public_missing_history_fails_closed(self):
         from krita_import import DEFAULT_NATIVE_INPUT_POLICY,preset
-        data=kpp(engine='curvebrush',resources='<param name="Curve/lineWidth">4</param>')
+        data=kpp(engine='curvebrush',resources='<param name="Curve/lineWidth">4</param>',implicit_curve_history=True)
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError,'missing strokeHistorySize'):
                 preset(data,'missing.kpp',Catalog(Path(tmp)),{},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)
