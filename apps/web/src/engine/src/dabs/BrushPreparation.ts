@@ -1,3 +1,4 @@
+import {hasPixelGrain237Scope} from '@grafetto/shared'
 import {hasPixelAllanon236Scope} from '@grafetto/shared'
 import{hasHatchingTexture222Scope,hasCloneTexture218Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSprayWash133Scope}from'../presets/stationary195Scopes'
@@ -116,6 +117,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   resources: BrushPreparationResource[]
   capabilities: ('stamp' | 'wet' | 'stampImage' | 'wetImage' | 'stampCircleBand' | 'stampCurve' | 'stampEffects' | 'compositeEffects' | 'greater198' | 'native194'|'nativeSpray194' | 'wetCurve' | 'colorSmudge' | 'colorSmudgeTexture' | 'colorSmudgeForeground' | 'colorSmudgeLegacy' | 'colorSmudgeLegacyMinMax172' | 'colorSmudgeLegacyArithmetic175' | 'colorSmudgeLegacyDodgeBurn176' | 'colorSmudgeMean' | 'projectionCanvas' | 'sprayShapes'|'sprayImages'|'spraySources'|'sprayWash'|'requestWash'|'bristleWash'|'sketchLines'|'hatching'|'grid'|'polygonFill'|'canvasEffect'|'filterBrush'|'cloneBrush')[]
 } {
+  if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||capturedErase))throw Error('Invalid PixelGrain237 scope')
   if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||capturedErase))throw Error('Invalid PixelAllanon236 scope')
   if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
   if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
@@ -148,7 +150,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(usesVariableGih(brush.tip))prepareVariableGih(brush,mask190)
   const capabilities = new Set<'stamp' | 'wet' | 'stampImage' | 'wetImage' | 'stampCircleBand' | 'stampCurve' | 'stampEffects' | 'compositeEffects' | 'greater198' | 'native194'|'nativeSpray194' | 'wetCurve' | 'colorSmudge' | 'colorSmudgeTexture' | 'colorSmudgeForeground' | 'colorSmudgeLegacy' | 'colorSmudgeLegacyMinMax172' | 'colorSmudgeLegacyArithmetic175' | 'colorSmudgeLegacyDodgeBurn176' | 'colorSmudgeMean' | 'projectionCanvas' | 'sprayShapes'|'sprayImages'|'spraySources'|'sprayWash'|'requestWash'|'bristleWash'|'sketchLines'|'hatching'|'grid'|'polygonFill'|'canvasEffect'|'filterBrush'|'cloneBrush'>()
   if(usesNativeSketchSpray(brush)){capabilities.add('native194');if(brush.spray)capabilities.add('nativeSpray194')}
-  if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'))capabilities.add('compositeEffects')
+  if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'))capabilities.add('compositeEffects')
   if(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')capabilities.add('greater198')
   if(brush.experiment||brush.dyna){capabilities.add('polygonFill');capabilities.add('sketchLines')}
   if(bristleWash||usesNativeSketchSpray(brush)&&brush.sketch&&brush.behavior?.rendering?.accumulation==='alphaDarken')capabilities.add('bristleWash')
