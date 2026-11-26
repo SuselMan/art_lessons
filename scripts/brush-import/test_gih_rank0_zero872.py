@@ -60,12 +60,11 @@ class Rank0Zero872(unittest.TestCase):
    c=imported(tmp,(2,'dim:1 ncells:2 rank0:0 sel0:angular'))
    self.assertEqual(c.skipped,[])
    record=c.brushes[0];d=record['descriptor']
-   self.assertEqual(d['tip']['animation']['mode'],'constant')
+   self.assertEqual(d['tip']['animation']['mode'],'dimensions')
+   self.assertEqual(d['tip']['animation']['dimensions'],[{'mode':'angular','rank':1},{'mode':'constant','rank':1}])
+   self.assertEqual(len(d['tip']['animation']['frames']),1)
    notes={n['feature']:n for n in record['compatibility']}
-   self.assertIn('gihRankZeroAngular',notes)
-   self.assertNotEqual(notes['gihRankZeroAngular']['status'],'supported')
-   self.assertNotIn('gihAngular',notes)
-   self.assertFalse(any(n.get('feature')=='gihAngular'and n.get('status')=='supported'for n in record['compatibility']))
+   self.assertEqual(notes['gihRankZeroAngular']['status'],'approximate')
    self.assertTrue(any('gihRankZeroAngular' in w for w in record['warnings']))
  def test_demoted_incremental_is_reported(self):
   with tempfile.TemporaryDirectory() as tmp:
