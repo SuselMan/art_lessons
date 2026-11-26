@@ -83,7 +83,7 @@ def grid_preset(data,root,params,name,catalog,external):
             hsv[key]=raw/divisor
         d['grid']['hsv']=hsv
     if any(key in d['grid']for key in ('fillBackground','mixBackground','hsv')):d['version']=70
-    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and4096 cell admission. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer/eraser remain rejected.')
+    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and explicit rejection above4096 cells per request. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer/eraser remain rejected.')
     if native_wash:
         from grid_wash137 import grid_wash137_scope
         d['version']=208 if not sample and int(shape)==0 else 137;d['grid']['sourcePolicy']='canonical-begin-v1'
