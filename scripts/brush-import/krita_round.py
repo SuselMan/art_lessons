@@ -28,6 +28,10 @@ def roundmarker_preset(data, root, params, name):
         # Round Marker fixes native rotation to zero and constructs no rotation option.
         'PressureRotation', 'RotationSensor', 'RotationUseCurve', 'RotationUseSameCurve',
         'RotationValue', 'RotationcommonCurve', 'RotationcurveMode', 'CustomRotation', 'CurveRotation',
+        # Brush Mirror option is absent; painter symmetry remains a separate path.
+        'PressureMirror', 'MirrorSensor', 'MirrorUseCurve', 'MirrorUseSameCurve',
+        'MirrorValue', 'MirrorcommonCurve', 'MirrorcurveMode', 'CustomMirror', 'CurveMirror',
+        'HorizontalMirrorEnabled', 'VerticalMirrorEnabled',
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
@@ -44,7 +48,7 @@ def roundmarker_preset(data, root, params, name):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','PressureRotation')))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity','PressureRotation','PressureMirror')))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
@@ -111,6 +115,8 @@ def roundmarker_preset(data, root, params, name):
         notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics are ignored in the ordinary indirect path. Global OpacityValue host behavior and direct fallback remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureRotation','RotationSensor','RotationUseCurve','RotationUseSameCurve','RotationValue','RotationcommonCurve','RotationcurveMode','CustomRotation','CurveRotation')):
         notes.append(compatibility('nativeIgnored.roundMarkerRotation','Round Marker constructs no Rotation sensor option and uses zero dab rotation in the ordinary indirect path. Canvas transforms, cursor outline, direct fallback and native result are not verified.','approximate'))
+    if not TIMING195.get() and any(k in params for k in ('PressureMirror','MirrorSensor','MirrorUseCurve','MirrorUseSameCurve','MirrorValue','MirrorcommonCurve','MirrorcurveMode','CustomMirror','CurveMirror','HorizontalMirrorEnabled','VerticalMirrorEnabled')):
+        notes.append(compatibility('nativeIgnored.roundMarkerBrushMirror','Round Marker constructs no Brush Mirror option in the ordinary indirect path; copied sensor and axis flags are ignored. Painter symmetry, canvas transforms, cursor outline, direct fallback and native result remain unverified.','approximate'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
