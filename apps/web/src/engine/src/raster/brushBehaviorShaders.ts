@@ -652,5 +652,5 @@ ${filteredGradient?'':'  uniform sampler2D u_gradientPalette;'}
 
 /** The same full 28-mode bank for fixed-selection filters and pigment compositing. */
 export function createBrushBlendGLSL():string {
- return BRUSH_BLEND_GLSL.replace('vec3 brushBlend(',KRITA_HARD_MIX_GLSL+'vec3 brushBlend(').replace('  return brushSetLum(b,brushLum(s));','  if(mode>26.5) return vec3(brushKritaHardMix(b.r,s.r),brushKritaHardMix(b.g,s.g),brushKritaHardMix(b.b,s.b));\n  if(mode>25.5) return vec3(b.r+s.r>1.0?1.0:0.0,b.g+s.g>1.0?1.0:0.0,b.b+s.b>1.0?1.0:0.0);\n  return brushSetLum(b,brushLum(s));')
+ return BRUSH_BLEND_GLSL.replace('vec3 brushBlend(',KRITA_HARD_MIX_GLSL+'vec3 brushBlend(').replace('  return brushSetLum(b,brushLum(s));','  if(mode>30.5) return (b+s)*0.5;\n  if(mode>26.5) return vec3(brushKritaHardMix(b.r,s.r),brushKritaHardMix(b.g,s.g),brushKritaHardMix(b.b,s.b));\n  if(mode>25.5) return vec3(b.r+s.r>1.0?1.0:0.0,b.g+s.g>1.0?1.0:0.0,b.b+s.b>1.0?1.0:0.0);\n  return brushSetLum(b,brushLum(s));')
 }

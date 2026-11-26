@@ -1567,7 +1567,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes['inverse_subtract']='linearBurn'
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     if mode in modes:
@@ -2706,6 +2706,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
         note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if behavior.get('rendering',{}).get('blendMode')=='allanon':
+        from pixel_allanon236 import pixel_allanon236_scope
+        if d['version']!=27:raise ValueError('Allanon requires ordinary root Pixel236')
+        d['version']=236
+        if depth or not pixel_allanon236_scope(d):raise ValueError('Allanon outside closed Pixel236 scope')
+        notes.append(compatibility('allanon236','Allanon channel mean through existing premultiplied SDR compositor; native U8 rounding, alpha and ICC require comparison.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
