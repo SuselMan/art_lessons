@@ -168,9 +168,18 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertEqual(after,before);self.assertEqual(row['sourceDefaults']['opacity'],.4)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerOpacity' and n['status']=='approximate' for n in row['compatibility']))
 
+    def test_unused_rotation_sensor_does_not_change_circle_or_spacing(self):
+        baseline=self.read()
+        for flag in ('true','yes','false'):
+            with self.subTest(flag=flag):
+                row=self.read({'PressureRotation':flag,'RotationUseCurve':'true','RotationSensor':'not xml','RotationValue':'.5'})
+                before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
+                self.assertEqual(after,before)
+                self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerRotation' and n['status']=='approximate' for n in row['compatibility']))
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
-                           ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
+                           ({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
                            ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
