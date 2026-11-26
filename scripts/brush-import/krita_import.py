@@ -688,7 +688,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # the captured fields. Do not parse stale, potentially invalid sensors
         # before that family-specific filtering has happened.
         if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
-        if engine=='roundmarker' and pen_key in ('FlowSensor','OpacitySensor','RotationSensor','MirrorSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','Texture/Strength/Sensor'):continue
+        if engine=='roundmarker' and pen_key in ('FlowSensor','OpacitySensor','RotationSensor','MirrorSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','Texture/Strength/Sensor','hSensor','sSensor','vSensor'):continue
         if engine=='gridbrush' and pen_key=='OpacitySensor':continue
         if engine=='spraybrush' and pen_key=='SpacingSensor':continue
         # DuplicateOp does not read these options. Its adapter discards them,
