@@ -110,7 +110,7 @@ def roundmarker_preset(data, root, params, name):
     if not TIMING195.get() and any(k in params for k in ('PressureOpacity','OpacitySensor','OpacityUseCurve','OpacityUseSameCurve','OpacitycommonCurve','OpacitycurveMode','CustomOpacity','CurveOpacity')):
         notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics are ignored in the ordinary indirect path. Global OpacityValue host behavior and direct fallback remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureRotation','RotationSensor','RotationUseCurve','RotationUseSameCurve','RotationValue','RotationcommonCurve','RotationcurveMode','CustomRotation','CurveRotation')):
-        notes.append(compatibility('nativeIgnored.roundMarkerRotation','Round Marker constructs no Rotation sensor option and uses zero dab rotation in the ordinary indirect path. Canvas transforms and direct fallback are not covered.','approximate'))
+        notes.append(compatibility('nativeIgnored.roundMarkerRotation','Round Marker constructs no Rotation sensor option and uses zero dab rotation in the ordinary indirect path. Canvas transforms, cursor outline, direct fallback and native result are not verified.','approximate'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
