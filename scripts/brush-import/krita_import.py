@@ -1205,10 +1205,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
             # alpha Pixel only. First-request policy remains approximate.
-            rank_zero_gate=(pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
-                and engine=='paintbrush' and not depth and _allow_texture_material
-                and not pipe['coloured'] and not eraser
-                and not any(enabled(params.get(k)) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
+            from native_timing195 import _native_bool
+            rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
+            restricted_flags=('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')
+            # getBool uses QVariant: nonempty values such as yes/no are true.
+            # Do not fall back to a constant pipe after losing a mask or clock.
+            if rank_zero_angular and engine=='paintbrush' and not depth and any(_native_bool(params,k) for k in restricted_flags):
+                raise ValueError('Unsupported rank-zero Angular GIH with active mask, texture, timer or erase')
+            rank_zero_gate=(rank_zero_angular and engine=='paintbrush' and not depth and _allow_texture_material
+                and not pipe['coloured'] and not eraser and params.get('CompositeOp','normal')=='normal')
             if rank_zero_gate:
                 pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
             from filter_mask192 import FILTER192,image_coverage192
