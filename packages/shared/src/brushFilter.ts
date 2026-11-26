@@ -5,7 +5,7 @@ export interface FilterSmudge147 {smudgeMode:true;sourcePolicy:'canonical-begin-
 type PointwiseBrushFilter={version:2;kind:'invert'}|{version:2;kind:'desaturate';type:0|1|2|3|4|5}|{version:2;kind:'posterize';steps:number}
 export type ColorBalanceBrushFilter={version:3;kind:'colorBalance';shadows:[number,number,number];midtones:[number,number,number];highlights:[number,number,number];preserveLuminosity:boolean}
 export type HsvSaturationBrushFilter={version:3;kind:'hsvSaturation';amount:number}
-export type MinMaxBrushFilter={version:3;kind:'maximize'|'minimize'}
+export type MinMaxBrushFilter={version:3;kind:'maximize'|'minimize'|'resetTransparent'}
 export type NoiseBrushFilter={version:3;kind:'noise';level:number;opacity:number;grayscale:boolean;seeds:[number,number,number,number]}
 export type SoftBlurBrushFilter={version:3;kind:'softBlur';radiusX:number;radiusY:number}|{version:3;kind:'hardBlur';radiusX:number;radiusY:number}
 export type GaussianSmudge153=SpatialBrushFilter&FilterSmudge147&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'}
