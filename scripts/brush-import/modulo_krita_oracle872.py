@@ -24,7 +24,7 @@ def multiply_u8(a,b):
     return ((c>>8)+c)>>8
 
 def divisive(src,dst,epsilon):
-    return mod(dst/(src if src else epsilon),1.0)
+    return mod((1.0/(src if src else epsilon))*dst,1.0)
 
 def channel(mode,src,dst):
     if type(src) is not int or type(dst) is not int or not 0<=src<=255 or not 0<=dst<=255:
