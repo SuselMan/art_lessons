@@ -25,7 +25,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     diameter=number('Brush/diameter',20,1,1000);scale=number('Brush/scale',1,.01,10);aspect=number('Brush/aspect',1,.01,2)
     spacing=number('Brush/spacing',.3,.001,10)/(2*scale)
     wide_spacing=spacing>100
-    if wide_spacing and (spacing>500 or old_data or timer or TIMING195.get() or any(str(params.get(key,'')).lower() not in ('','false','0') for key in ('Krita/erase','EraserMode','MaskingBrush/Enabled','Deform/useOldData','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Deform wide spacing requires ordinary root current-data scope')
+    if wide_spacing and (spacing>500 or timer or TIMING195.get() or any(str(params.get(key,'')).lower() not in ('','false','0') for key in ('Krita/erase','EraserMode','MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Deform wide spacing requires untimed root scope')
     mode=number('Deform/deformAction',1,1,8)
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
@@ -77,7 +77,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         d['deform']['rotationBase']=-angle_rad
         if not enabled(params.get('RotationUseCurve','true')):d['deform']['rotationConstant']=True
     if old_data:
-        d['version']=145
+        d['version']=214 if wide_spacing else 145
         d['deform']['sourcePolicy']='canonical-begin-v1'
     if timer:
         from deform_timer160 import deform_timer160_scope
@@ -96,7 +96,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if wide_spacing:
         from deform_wide214 import deform_wide214_scope
         if not deform_wide214_scope(d):raise ValueError('Deform214 outside closed wide-spacing scope')
-        note=compatibility('deformWideSpacing214','Native constructor spacing is retained for bounded large spacing/scale ratios, including the diameter<=2 fallback. Current-source and untimed root only; native pixel/LOD identity remains qualified.')
+        note=compatibility('deformWideSpacing214','Native constructor spacing is retained for bounded large spacing/scale ratios, including the diameter<=2 fallback. Current or canonical-BEGIN source, untimed root only; native pixel/LOD identity remains qualified.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ('kritaEngine','standardMaskProfile','autoSpacing')]+[note]
     if enabled(raw_rotation):result['compatibility'].append(compatibility('deformRotation','Single pressure or constant Rotation uses the native degree path; canvas rotation and mirrored-canvas input have not been matched to Krita.'))
     if not timer and enabled(params.get('PressureRate')):result['compatibility'].append(compatibility('ignoredInactiveRate','Krita uses Rate only when native airbrushing is enabled.','supported'))
