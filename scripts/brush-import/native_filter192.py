@@ -2,6 +2,7 @@
 from native_timing195 import clock_enabled
 import copy
 import hashlib
+import re
 import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
@@ -41,6 +42,24 @@ def lower_filter192(data,root,params,name,catalog,external):
         if not 1<=radius<=64 or height!=radius:raise ValueError('Unsupported Blur radius or aspect')
         if config.get('strength','0')=='100' and radius!=10:raise ValueError('Unsupported hard Blur radius')
         f={'version':3,'kind':'hardBlur' if config.get('strength','0')=='100' else 'softBlur','radiusX':radius,'radiusY':radius}
+    elif params.get('Filter/id')=='threshold':
+        configs=root.findall('filterconfig')
+        if len(configs)>1:raise ValueError('Duplicate Filter configuration')
+        cfg=configs[0] if configs else None
+        config={p.get('name'):p.text or '' for p in cfg.findall('param')} if cfg is not None else {}
+        if cfg is not None and len(config)!=len(cfg.findall('param')):raise ValueError('Duplicate Filter configuration parameter')
+        if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
+        if cfg is not None and any(p.get('name')=='threshold' and p.get('type')=='bytearray' for p in cfg.findall('param')):raise ValueError('Typed Threshold QByteArray is unsupported')
+        raw_threshold=config.get('threshold','0').strip()
+        if not re.fullmatch(r'[+-]?[0-9]+',raw_threshold):raise ValueError('Invalid Threshold parameter')
+        threshold=int(raw_threshold)
+        if not -2147483648<=threshold<=2147483647:raise ValueError('Threshold outside int32')
+        # intensity8 is 0..255, so values outside this range are equivalent
+        # to the two finite endpoints used by the GPU descriptor.
+        f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
+    elif params.get('Filter/id')=='normalize':
+        # Native Normalize ignores its filter configuration.
+        f={'version':3,'kind':'normalize'}
     elif params.get('Filter/id')=='resettransparent':
         # Krita ignores this filter's configuration.
         f={'version':3,'kind':'resetTransparent'}
@@ -152,6 +171,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
+    if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
+    if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','Native channel extrema are approximated on unassociated sRGB U8; byte rounding, transparency, other color spaces and GPU pixels require comparison.'))
     if f['kind']=='hardBlur':result['compatibility'].append(compatibility('hardBlurFilter','Native circular radius10 convolution with antialiased edge; color-space conversion and byte rounding remain approximate.'))
