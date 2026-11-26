@@ -1567,7 +1567,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2718,6 +2718,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
+        from pixel_interpolation246 import pixel_interpolation246_scope
+        if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
+        d['version']=246
+        if depth or not pixel_interpolation246_scope(d):raise ValueError('Interpolation outside closed Pixel246 scope')
+        notes.append(compatibility('interpolation246','Normalized SDR cosine interpolation uses the existing premultiplied shell; U8 intermediate rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode') in ('glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'):
         from pixel_quadratic245 import pixel_quadratic245_scope
         if d['version']!=27:raise ValueError('Quadratic requires closed Pixel245 scope')
@@ -3145,7 +3151,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)
