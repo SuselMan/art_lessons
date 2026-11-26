@@ -65,7 +65,7 @@ class RoundMarkerTests(unittest.TestCase):
 
     def test_copied_flow_option_does_not_change_marker_descriptor(self):
         base=self.read()['descriptor']
-        changed=self.read({'PressureFlow':'yes','FlowValue':'.5','FlowUseCurve':'true',
+        changed=self.read({'PressureFlow':'yes','FlowValue':'1','FlowUseCurve':'true',
                            'FlowSensor':'not valid XML'})['descriptor']
         base.pop('id');changed.pop('id');self.assertEqual(base,changed)
 
@@ -165,7 +165,7 @@ class RoundMarkerTests(unittest.TestCase):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'PressureOpacity':'true'},'PressureOpacity'),
                            ({'PressureRotation':'true'},'PressureRotation'),({'Texture/Pattern/Enabled':'true'},'Texture/Pattern/Enabled'),
-                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),
+                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
                            ({'CompositeOp':'multiply'},'compositing'),({'EraserMode':'true'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
                            ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter'),

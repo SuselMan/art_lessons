@@ -58,7 +58,7 @@ def roundmarker_preset(data, root, params, name):
     diameter = value('diameter', 30, .01, 10000)
     spacing = value('spacing', .02, 0, 100)
     opacity = value('OpacityValue', 1, 0, 1)
-    if TIMING195.get() and value('FlowValue', 1, 0, 1) != 1:
+    if value('FlowValue', 1, 0, 1) != 1:
         raise ValueError('Round-marker requires unit constant flow')
     auto = _native_bool(params,'useAutoSpacing')
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
@@ -99,8 +99,8 @@ def roundmarker_preset(data, root, params, name):
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
-    if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowValue','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
-        notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct or apply a Flow option; copied Flow settings do not affect this paintop.','supported'))
+    if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
+        notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct a Flow sensor option; copied Flow dynamics do not affect this paintop. Constant FlowValue remains restricted to 1 pending host-path verification.','supported'))
     if is_enabled(params.get('PressureSpacing')):
         notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
