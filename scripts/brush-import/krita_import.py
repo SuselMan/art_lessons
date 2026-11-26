@@ -1038,6 +1038,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     radial_aa196=False
     radial_aa199=False
     kind = definition.get('type')
+    thin_ratio=False
     if kind == 'auto_brush':
         generator = definition.find('MaskGenerator')
         if generator is None:
@@ -1051,7 +1052,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if shape not in ('circle', 'rect'):
             raise ValueError('Unsupported Krita auto-brush shape: '+shape)
         hardness = clamp((numeric(generator.get('hfade'),1)+numeric(generator.get('vfade'),1))/2)
-        ratio = clamp(numeric(generator.get('ratio'),1),0.0625,1)
+        authored_ratio=numeric(generator.get('ratio'),1)
+        if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
+            raise ValueError('Thin auto-mask ratio below Krita UI minimum')
+        if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:
+            if engine!='paintbrush' or depth or COMPONENT190.get() or TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush':
+                raise ValueError('Thin auto-mask ratio outside root Pixel233 scope')
+            ratio=authored_ratio;thin_ratio=True
+        else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
         spikes=numeric(generator.get('spikes'),2)
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
@@ -2635,6 +2643,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if not behavior['dynamics']:del behavior['dynamics']
             note=compatibility('darken230','Pressure Darken outside the closed root230 scope is not implemented.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if thin_ratio:
+        from pixel_thin233 import pixel_thin233_scope
+        if d['version']!=27:raise ValueError('Thin auto-mask requires ordinary root Pixel233')
+        d['version']=233
+        if not pixel_thin233_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Thin auto-mask outside closed root Pixel233 scope')
+        note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; rendering/replay and native pixels require comparison.')
+        notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:

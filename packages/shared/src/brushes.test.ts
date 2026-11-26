@@ -114,6 +114,17 @@ describe('brush library contract', () => {
     expect(brushRequiresRandomContext(parent)).toBe(true)
   })
 
+  it('admits thin standard Pixel only in the closed 233 scope', () => {
+    const data=library(),d=data.brushes[0].descriptor
+    d.version=233;d.category='paint';d.tip={kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'}
+    d.paperInteraction=0;d.flow=1;d.flowPer='stamp';d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+    expect(isBrushLibrary(data)).toBe(true)
+    d.tip.aspect=100.01;expect(isBrushLibrary(data)).toBe(false);d.tip.aspect=100
+    d.version=27;expect(isBrushLibrary(data)).toBe(false);d.version=233
+    d.behavior.erase=true;expect(isBrushLibrary(data)).toBe(false);delete d.behavior.erase
+    d.texture={id:'asset:'+'b'.repeat(64)} as never;expect(isBrushLibrary(data)).toBe(false)
+  })
+
   it('requires the circular band and max-alpha accumulation together', () => {
     const data=library(),d=data.brushes[0].descriptor
     d.tip={kind:'procedural',profile:{kind:'circleBand',antialias:true},hardness:1,aspect:1,angle:0,rotation:'fixed'}
