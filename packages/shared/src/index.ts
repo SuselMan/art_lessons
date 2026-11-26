@@ -1,3 +1,4 @@
+export {hasPixelSoftVariants249Scope} from './brushPixelSoftVariants249.js'
 export {hasPixelPenumbra248Scope} from './brushPixelPenumbra248.js'
 export {hasPixelInterpolation246Scope} from './brushPixelInterpolation246.js'
 export {hasPixelQuadratic245Scope} from './brushPixelQuadratic245.js'
