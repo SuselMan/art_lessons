@@ -54,6 +54,7 @@ class DynaImport(unittest.TestCase):
      self.assertFalse(catalog.skipped);row=catalog.brushes[0]
      self.assertEqual(row['descriptor']['dyna']['diameter'],3 if diameter=='3' else 0)
      self.assertEqual(row['sourceDefaults']['sizePx'],3 if diameter=='3' else .01)
+     envelope={'library':catalog.write(),'assets':{}};portable=root/('portable-'+str(diameter)+'.json');portable.write_text(json.dumps(envelope));reopened=Catalog(root/('reopen-'+str(diameter)));portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,[row])
 
  def test_native_two_circles_uses_only_historical_spelling(self):
   cases=[('',False),('<param name="Dyna/useTwoCirles">false</param>',False),('<param name="Dyna/useTwoCirles">true</param>',True),('<param name="Dyna/useTwoCirles">no</param>',True),('<param name="Dyna/useTwoCircles">false</param>',False),('<param name="Dyna/useTwoCircles">true</param>',False),('<param name="Dyna/useTwoCirles">true</param><param name="Dyna/useTwoCircles">false</param>',True),('<param name="Dyna/useTwoCirles">false</param><param name="Dyna/useTwoCircles">true</param>',False)]
