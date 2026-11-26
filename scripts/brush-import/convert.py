@@ -740,6 +740,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         authoritative whole-library validator before installation."""
         from mypaint_legacy156 import validate_mypaint_legacy156
         validate_mypaint_legacy156(descriptor,parent)
+        if descriptor.get('version')==244 and (parent is not None or not isinstance(descriptor.get('mypaint'),dict) or 'surfacePolicy' in descriptor['mypaint'] or not isinstance(descriptor.get('behavior'),dict) or 'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint tilt244 scope')
         from bristle_soak139 import validate_bristle_soak139,validate_bristle_initialization141
         validate_bristle_soak139(descriptor,parent)
         validate_bristle_initialization141(descriptor,parent)

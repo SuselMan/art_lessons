@@ -987,6 +987,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if timer177:
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
+        if not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+            result['descriptor']['version']=244
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)
         return with_resource_notes(result)
