@@ -44,7 +44,7 @@ def validate_canonical_effect_scopes(d,depth=0):
             raise ValueError('Deform nativeAspect requires a round unit-aspect tip')
     if _record(deform)and 'sourcePolicy'in deform:
         b=d.get('behavior');m=d.get('mixer');r=b.get('rendering')if _record(b)else None
-        if(depth or type(d.get('version'))is not int or d['version']!=145 or deform.get('sourcePolicy')!='canonical-begin-v1'
+        if(depth or type(d.get('version'))is not int or d['version'] not in (145,214) or deform.get('sourcePolicy')!='canonical-begin-v1'
            or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'}or type(deform.get('version'))is not int or deform['version']!=1
            or 'nativeAspect'in deform and not _number(deform['nativeAspect'],.01,2) or 'rotationBase'in deform and not _number(deform['rotationBase'],-2*math.pi,2*math.pi) or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
            or d.get('model')!='mixer'or not _record(m)or m.get('source')!='previousCanvas'or any(k in m for k in('algorithm','sampling','foreground','paintThickness'))

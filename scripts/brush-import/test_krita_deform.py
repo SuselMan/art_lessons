@@ -20,6 +20,16 @@ class DeformTests(unittest.TestCase):
         d=self.convert('<param name="Deform/useOldData">true</param>')['descriptor']
         self.assertEqual(d['version'],145);self.assertEqual(d['deform']['sourcePolicy'],'canonical-begin-v1');self.assertEqual(d['mixer']['source'],'previousCanvas')
         current=self.convert('<param name="Deform/useOldData">false</param>')['descriptor'];self.assertEqual(current['version'],51);self.assertNotIn('sourcePolicy',current['deform'])
+    def test_wide_spacing_with_old_data_retains_canonical_source(self):
+        from convert import validate_portable_profile
+        from deform_wide214 import deform_wide214_scope
+        extra='<param name="Brush/diameter">20</param><param name="Brush/scale">.01</param><param name="Brush/spacing">5</param><param name="Deform/useOldData">true</param>'
+        d=self.convert(extra)['descriptor'];self.assertEqual(d['version'],214)
+        self.assertEqual(d['deform']['sourcePolicy'],'canonical-begin-v1');self.assertEqual(d['behavior']['spacing']['coefficient'],250)
+        self.assertTrue(deform_wide214_scope(d));validate_portable_profile(d)
+        for field in ('clone','filter'):
+            bad={**d,field:{}};self.assertFalse(deform_wide214_scope(bad))
+            with self.assertRaises(ValueError):validate_portable_profile(bad)
     def test_bad_mode_rejected(self):
         with self.assertRaisesRegex(ValueError,'mode'):self.convert('<param name="Deform/deformAction">1.5</param>')
     def test_missing_fields_use_pinned_krita_defaults(self):
