@@ -45,15 +45,15 @@ class DynaImport(unittest.TestCase):
  def test_missing_diameter_does_not_become_visible_circle(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
-   for diameter in (None,'0','3'):
+   for diameter in (None,'0','1','2','3'):
     with self.subTest(diameter=diameter):
      node='' if diameter is None else '<param name="Dyna/diameter">'+diameter+'</param>'
      info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param>'+node+'</Preset>')
      path=root/('diameter-'+str(diameter)+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
      catalog=Catalog(root/('out-'+str(diameter)));convert_krita(path,catalog)
      self.assertFalse(catalog.skipped);row=catalog.brushes[0]
-     self.assertEqual(row['descriptor']['dyna']['diameter'],3 if diameter=='3' else 0)
-     self.assertEqual(row['sourceDefaults']['sizePx'],3 if diameter=='3' else .01)
+     self.assertEqual(row['descriptor']['dyna']['diameter'],int(diameter) if diameter is not None else 0)
+     self.assertEqual(row['sourceDefaults']['sizePx'],max(.01,int(diameter)) if diameter is not None else .01)
      envelope={'library':catalog.write(),'assets':{}};portable=root/('portable-'+str(diameter)+'.json');portable.write_text(json.dumps(envelope));reopened=Catalog(root/('reopen-'+str(diameter)));portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,[row])
 
  def test_native_two_circles_uses_only_historical_spelling(self):
@@ -76,7 +76,7 @@ class DynaImport(unittest.TestCase):
     p=PngImagePlugin.PngInfo();p.add_text('version','5.0');p.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/action">'+action+'</param><param name="Dyna/diameter">3</param><param name="Dyna/drag">0.65</param><param name="Dyna/mass">0</param></Preset>');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=p)
    write('0');c=Catalog(root/'native');convert_krita(path,c);self.assertFalse(c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],210)
    env={'library':c.write(),'assets':{}};f=root/'portable.json';f.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
-   bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['dyna']['diameter']=2;f.write_text(json.dumps(bad))
+   bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['dyna']['diameter']=33;f.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/'bad'))
    write('1');rejected=Catalog(root/'rejected');convert_krita(path,rejected);self.assertTrue(rejected.skipped);self.assertFalse(rejected.brushes)
 

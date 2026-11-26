@@ -26,7 +26,7 @@ def dyna_preset(data,root,params,name,catalog,external):
     if diameter_node is not None and diameter_node.get('type') not in (None,'bytearray'):
         raise ValueError('Unsupported DynaDraw diameter encoding')
     diameter=qt_text_int(params.get('Dyna/diameter','0'),bytearray=diameter_node is not None and diameter_node.get('type')=='bytearray') & 0xffff
-    if not all(math.isfinite(v) for v in (mass,drag,diameter)) or not 0<=mass<=1 or not 0<=drag<=1 or int(diameter)!=diameter or not (diameter==0 or 3<=diameter<=32):raise ValueError('DynaDraw values outside bounded range')
+    if not all(math.isfinite(v) for v in (mass,drag,diameter)) or not 0<=mass<=1 or not 0<=drag<=1 or int(diameter)!=diameter or not 0<=diameter<=32:raise ValueError('DynaDraw values outside bounded range')
     # Krita 3 (plugins/paintops/dynadraw/dyna_brush.cpp, drawSegment) draws the
     # circle at the previous filtered position and, with the native second
     # circle flag, a second circle of the same radius at the current position.

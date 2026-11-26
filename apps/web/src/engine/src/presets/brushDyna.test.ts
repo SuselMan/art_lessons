@@ -38,3 +38,10 @@ it('advances the filter but emits no geometry for zero native diameter',()=>{
  const b=grid137();b.version=210;b.model='stamp';b.category='paint';delete b.grid;delete b.mixer;b.dyna=zero;b.tip={kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0};b.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
  expect(()=>brushPreparationPlan(b)).not.toThrow()
 })
+
+it('matches native small-circle polygon count as speed increases',()=>{
+ const one:BrushDyna={...options,diameter:1},two:BrushDyna={...options,diameter:2},inputs=[dab(0),dab(10),dab(40)]
+ const a=state();expect(inputs.flatMap(d=>dynaStamps(one,d,a,[1,0,0]))).toEqual([])
+ const b=state(),stamps=inputs.flatMap(d=>dynaStamps(two,d,b,[1,0,0]))
+ expect(stamps.length).toBeGreaterThan(0);expect(stamps.every(s=>s.polygon.points.length>=3)).toBe(true)
+})
