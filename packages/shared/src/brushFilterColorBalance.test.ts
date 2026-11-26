@@ -47,3 +47,14 @@ it('admits the native radius10 circular hard blur and rejects other radii',()=>{
  brush.filter.radiusX=11;brush.filter.radiusY=11
  expect(isBrushLibrary(library192(brush))).toBe(false)
 })
+
+it('admits native channel extrema with a closed descriptor',()=>{
+ for(const kind of ['maximize','minimize'] as const){
+  const brush=filter192()
+  brush.filter={version:3,kind,maskPolicy:'native-dab-v1',sourcePolicy:'canonical-begin-v1',smudgeMode:false,composite:'copy'}
+  expect(isBrushLibrary(library192(brush))).toBe(true)
+  const bad=structuredClone(brush)
+  Object.assign(bad.filter!,{unexpected:true})
+  expect(isBrushLibrary(library192(bad))).toBe(false)
+ }
+})

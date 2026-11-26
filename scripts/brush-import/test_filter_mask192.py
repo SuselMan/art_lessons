@@ -41,6 +41,17 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_channel_extrema_public_import_and_closed_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ('maximize','minimize'):
+                for smudge in ('true','false'):
+                    raw=kpp(engine='filter',resources='<param name="Filter/id">'+kind+'</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="unused">42</param></filterconfig>')
+                    path=root/(kind+smudge+'.kpp');path.write_bytes(raw)
+                    catalog=Catalog(root/('out-'+kind+smudge));convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],kind)
+                    bad=copy.deepcopy(d);bad['filter']['unused']=42;self.assertFalse(scope192(bad))
     def test_native_filter192_root_configuration_is_authoritative(self):
         choices=[('colorbalance','<param name="cyan_red_shadows">60</param>'),('hsvadjustment','<param name="type">0</param><param name="s">50</param><param name="compatibilityMode">false</param>'),('noise','<param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param>')]
         with tempfile.TemporaryDirectory() as tmp:

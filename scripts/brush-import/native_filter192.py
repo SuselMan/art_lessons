@@ -40,6 +40,9 @@ def lower_filter192(data,root,params,name,catalog,external):
         if not 1<=radius<=64 or height!=radius:raise ValueError('Unsupported Blur radius or aspect')
         if config.get('strength','0')=='100' and radius!=10:raise ValueError('Unsupported hard Blur radius')
         f={'version':3,'kind':'hardBlur' if config.get('strength','0')=='100' else 'softBlur','radiusX':radius,'radiusY':radius}
+    elif params.get('Filter/id') in ('maximize','minimize'):
+        # Both native filters ignore the entire filter configuration.
+        f={'version':3,'kind':params['Filter/id']}
     elif params.get('Filter/id')=='noise':
         configs=root.findall('filterconfig')
         if len(configs)>1:raise ValueError('Duplicate Filter configuration')

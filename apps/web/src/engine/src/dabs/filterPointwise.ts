@@ -34,6 +34,15 @@ vec4 filterColorBalance(vec4 original,float preserveLuminosity){
  return vec4(clamp(adjusted,0.0,1.0)*alpha,alpha);
 }
 vec4 filterPointwise(vec4 original,vec4 settings){
+ if(settings.w>7.5){
+  vec3 rgb=original.a>0.0?clamp(original.rgb/original.a,0.0,1.0):vec3(0.0);
+  // Krita compares the stored unassociated U8 channels; quantize first so
+  // channels which round to the same native byte remain tied.
+  vec3 bytes=floor(rgb*255.0+0.5);
+  float extreme=settings.w<8.5?max(max(bytes.r,bytes.g),bytes.b):min(min(bytes.r,bytes.g),bytes.b);
+  return vec4(original.rgb*vec3(bytes.r==extreme?1.0:0.0,bytes.g==extreme?1.0:0.0,bytes.b==extreme?1.0:0.0),original.a);
+ }
+
  if(settings.w>6.5){
   vec2 p=u_noiseWorldOrigin+vec2(floor(gl_FragCoord.x),floor(u_noiseResolution.y-gl_FragCoord.y));
   if(filterNoiseHash(p,u_noiseSeeds.x)<=1.0-u_noiseSettings.x)return original;
