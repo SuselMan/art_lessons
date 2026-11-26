@@ -12,6 +12,8 @@ def png_preset(root):
     meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'),zip=True)
     out=io.BytesIO();Image.new('L',(1,1)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 
+_TEXT_RASTER_BUDGET=64*1024*1024
+
 def text_resource(definition,external):
     """Bounded offline text coverage; deliberately not a Qt/font pixel oracle.
     UTF16 sequence positions are retained, including repeated characters.
@@ -46,16 +48,18 @@ def text_resource(definition,external):
     final_style=face.getname()[1].casefold()
     missing_style=style in(1,2)and not any(name in final_style for name in('italic','oblique'))or weight>=63 and'bold'not in final_style
     substituted=missing_style or family.casefold()not in [name.strip().casefold()for name in actual_family.split(',')]
-    frames=[]
+    frames=[];total_bytes=0
     for part in (units if pipe and units else [text]):
         safe=''.join('\ufffd'if 0xD800<=ord(c)<=0xDFFF else c for c in part)
         rect=face.getbbox(safe);w=max(1,rect[2]-rect[0]);h=max(1,rect[3]-rect[1])
         if max(w,h)>2048:raise ValueError('Text raster exceeds2048 resource bound')
+        name=b'Own text190\0';total_bytes+=28+len(name)+w*h
+        if total_bytes>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
         image=Image.new('L',(w,h));draw=ImageDraw.Draw(image);draw.text((-rect[0],-rect[1]),safe,font=face,fill=255)
         if underline:draw.line((0,h-1,w-1,h-1),fill=255,width=max(1,round(px/16)))
         if strike:draw.line((0,h//2,w-1,h//2),fill=255,width=max(1,round(px/16)))
-        name=b'Own text190\0';frames.append(struct.pack('>7I',28+len(name),2,w,h,1,0x47494d50,25)+name+image.tobytes())
-    if sum(len(f)for f in frames)>64*1024*1024:raise ValueError('Text frames exceed resource budget')
+        frames.append(struct.pack('>7I',28+len(name),2,w,h,1,0x47494d50,25)+name+image.tobytes())
+    if sum(len(f)for f in frames)>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
     # One-position pipe is a static resource, preserving its identical sequence.
     raw=(b'Own Text190\n'+(str(len(frames))+' ncells:'+str(len(frames))+' dim:1 rank0:'+str(len(frames))+' sel0:incremental\n').encode()+b''.join(frames))if len(frames)>1 else frames[0]
     filename='own-text190-'+hashlib.sha256(raw).hexdigest()+('.gih'if len(frames)>1 else'.gbr');external[filename]=raw

@@ -9,6 +9,14 @@ from test_krita import kpp
 
 FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
 class PixelTextTip872(unittest.TestCase):
+ def test_raster_budget_rejects_before_image_allocation(self):
+  import xml.etree.ElementTree as ET
+  from unittest.mock import patch
+  from native_mask190 import text_resource
+  definition=ET.fromstring('<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>')
+  with patch('native_mask190._TEXT_RASTER_BUDGET',1),patch('native_mask190.Image.new',side_effect=AssertionError('image allocated')) as image:
+   with self.assertRaisesRegex(ValueError,'Text frames exceed resource budget'):text_resource(definition,{})
+   image.assert_not_called()
  def test_public_static_pipe_and_portable(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
