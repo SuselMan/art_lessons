@@ -9,6 +9,22 @@ from test_krita import kpp
 
 FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
 class PixelTextTip872(unittest.TestCase):
+ def test_native_legacy_brush_version_doubles_text_size(self):
+  with tempfile.TemporaryDirectory() as t:
+   sizes=[]
+   for i,version in enumerate((None,'1','2','')):
+    attr='' if version is None else ' BrushVersion="'+version+'"'
+    raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'"'+attr+'/>')
+    path=Path(t)/(str(i)+'.kpp');path.write_bytes(raw);c=Catalog(Path(t)/('out'+str(i)));convert_krita(path,c)
+    self.assertFalse(c.skipped);row=c.brushes[0];sizes.append(row['sourceDefaults']['sizePx'])
+    revision='text-legacy-scale-v1' if version in (None,'1') else None
+    self.assertEqual(row['descriptor']['id'],finalize_identity(dict(row['descriptor']),raw,identity_revision=revision)['id'])
+   self.assertEqual(sizes[0],2*sizes[2]);self.assertEqual(sizes[1],sizes[0]);self.assertEqual(sizes[3],sizes[2])
+ def test_empty_pipe_fails_closed_public_pixel(self):
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="" pipe="true" font="'+FONT+'"/>')
+   path=Path(t)/'empty.kpp';path.write_bytes(raw);c=Catalog(Path(t)/'out');convert_krita(path,c)
+   self.assertFalse(c.brushes);self.assertIn('Empty text pipe',c.skipped[0]['reasons'][0])
  def test_raster_budget_rejects_before_image_allocation(self):
   import xml.etree.ElementTree as ET
   from unittest.mock import patch
@@ -26,7 +42,7 @@ class PixelTextTip872(unittest.TestCase):
      path=root/(mode+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+mode));convert_krita(path,c)
      self.assertEqual(c.skipped,[]);row=c.brushes[0];d=row['descriptor'];self.assertEqual(row['source'],path.name)
      self.assertEqual(d.get('tip',{}).get('animation',{}).get('mode')=='incremental',expect_pipe)
-     self.assertEqual(d['id'],finalize_identity(dict(d),raw)['id'])
+     self.assertEqual(d['id'],finalize_identity(dict(d),raw,identity_revision='text-legacy-scale-v1')['id'])
      self.assertTrue(any(n['feature']=='pixelTextTip' and n['status']=='approximate' for n in row['compatibility']))
      self.assertEqual(Image.open(io.BytesIO(base64.b64decode(row['preview'].split(',')[1]))).size,(2,2))
      data={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}

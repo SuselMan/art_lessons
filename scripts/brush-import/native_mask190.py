@@ -18,8 +18,9 @@ def text_resource(definition,external):
     """Bounded offline text coverage; deliberately not a Qt/font pixel oracle.
     UTF16 sequence positions are retained, including repeated characters.
     """
-    text=definition.get('text','');font=definition.get('font','');pipe=definition.get('pipe','false').lower()in('true','1')
+    text=definition.get('text','The quick brown fox ate your text');font=definition.get('font','');pipe=definition.get('pipe','false')=='true'
     encoded=text.encode('utf-16-le','surrogatepass');units=[encoded[i:i+2].decode('utf-16-le','surrogatepass')for i in range(0,len(encoded),2)]
+    if pipe and not units:raise ValueError('Empty text pipe requires separate verification')
     if len(units)>256:raise ValueError('Text pipe exceeds256 UTF16 positions')
     fields=font.split(',');size=fields[2]if len(fields)>2 and fields[2].lstrip('-').isdigit()and int(fields[2])>0 else str(float(fields[1])*96/72)if len(fields)>1 else'16'
     try:px=float(size)

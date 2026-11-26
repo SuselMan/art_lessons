@@ -3124,26 +3124,32 @@ def preset(data,name,catalog,external,depth=0,**options):
         # using the existing bitmap/pipe path. Original KPP remains identity.
         text_node=next((p for p in root.findall('param') if p.get('name')=='brush_definition'),None)
         text_definition=None
-        if engine=='paintbrush' and text_node is not None:
+        if engine in ('paintbrush','hatchingbrush','duplicate','tangentnormal','sketchbrush','hairybrush') and text_node is not None:
             raw_definition=_qt_guard_text(text_node)
             if raw_definition:text_definition=xml(raw_definition)
         from native_timing195 import _native_bool
         text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced:
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine in ('paintbrush','hairybrush') or text_definition.get('pipe','false')!='true'):
             from collections import ChainMap
             from native_mask190 import text_resource,png_preset
             import copy
             text_root=copy.deepcopy(root)
-            clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':'2'})
+            clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':text_definition.get('BrushVersion','1')})
+            if engine=='hairybrush' and clean.get('pipe')=='true':
+                utf16=clean.get('text','').encode('utf-16-be','surrogatepass');units=[utf16[i:i+2] for i in range(0,len(utf16),2)]
+                if units and units[0]!=min(units):raise ValueError('Bristle text pipe clone ordering requires separate verification')
             resources=ChainMap({},external)
             lowered,warning=text_resource(clean,resources)
             target=next(p for p in text_root.findall('param') if p.get('name')=='brush_definition')
             target.text=ET.tostring(lowered,encoding='unicode')
             if target.get('type')=='bytearray':target.text=base64.b64encode(target.text.encode()).decode()
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
-            result['descriptor']=finalize_identity(result['descriptor'],data)
+            result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
             result['preview']=preset_preview(source)
-            note=compatibility('pixelTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='hairybrush' and clean.get('pipe')=='true':
+                note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native font raster, initial Qt selection and RNG remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
         else:
             result=_preset_scoped(data,name,catalog,external,depth,**options)
         # Apply after all adapters: several re-finalize the descriptor.
