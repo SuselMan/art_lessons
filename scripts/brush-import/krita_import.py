@@ -973,6 +973,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine == 'mypaintbrush':
         from mypaint_import import mypaint_preset
         if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Unsupported MyPaint composite/timing mode')
+        from native_timing195 import _native_bool
+        if any(_native_bool(params,k) and not clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Unsupported MyPaint timer boolean')
         timer177=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
         if clock_enabled(params, 'AirbrushOption/isAirbrushing')and not timer177:raise ValueError('Unsupported MyPaint composite/timing mode')
         if timer177 and(depth or not _allow_texture_material):raise ValueError('MyPaint177 requires root genuine KPP')
