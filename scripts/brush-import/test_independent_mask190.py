@@ -100,6 +100,16 @@ class IndependentMask190Tests(unittest.TestCase):
   text='<Brush type="kis_text_brush" spacing=".2" text="ABA" font="Arial,12,-1,5,50,0,0,0,0,0" pipe="true"/>'
   with tempfile.TemporaryDirectory()as tmp:
    _,c=native(tmp,{'MaskingBrush/Preset/brush_definition':text});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];a=child['tip']['animation'];self.assertEqual(a['mode'],'incremental');self.assertEqual(len(a['frames']),3);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(a['frames'][0],a['frames'][1]);self.assertTrue(any('substituted' in w for w in c.brushes[0]['warnings']))
+ def test_child_text_native_default_and_literal_pipe(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   results=[]
+   for i,tip in enumerate((f'<Brush type="kis_text_brush" font="{font}"/>',f'<Brush type="kis_text_brush" font="{font}" text="The quick brown fox ate your text"/>')):
+    (Path(tmp)/str(i)).mkdir();_,c=native(str(Path(tmp)/str(i)),{'MaskingBrush/Preset/brush_definition':tip});self.assertFalse(c.skipped);results.append(c.brushes[0]['descriptor']['behavior']['dual']['brush']['tip'])
+   self.assertEqual(results[0],results[1])
+   for mode in ('1','TRUE','true'):
+    (Path(tmp)/("pipe-"+mode)).mkdir();_,c=native(str(Path(tmp)/("pipe-"+mode)),{'MaskingBrush/Preset/brush_definition':f'<Brush type="kis_text_brush" font="{font}" text="AB" pipe="{mode}"/>'});self.assertFalse(c.skipped)
+    child=c.brushes[0]['descriptor']['behavior']['dual']['brush'];self.assertEqual(child['tip'].get('animation',{}).get('mode')=='incremental',mode=='true')
  def test_active_non_UI_flags_declined_instead_of_stripped(self):
   for patch in[{'MaskingBrush/Preset/PressureHue':'true'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'},{'MaskingBrush/Preset/MaskingBrush/Enabled':'true'},{'MaskingBrush/MaskingCompositeOp':'invented'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:
