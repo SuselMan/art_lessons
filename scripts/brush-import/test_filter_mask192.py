@@ -41,6 +41,20 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_native_config_reads_direct_properties_and_rejects_ambiguous_types(self):
+        cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:f['amount']==0),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,key,default,inner,check in cases:
+                with self.subTest(kind=kind):
+                    prefix='<param name="Filter/id">'+kind+'</param>'
+                    if kind=='hsvadjustment':prefix+='<param name="Filter/smudgeMode">true</param>'
+                    fixed='<param name="type">0</param><param name="compatibilityMode">false</param>' if kind=='hsvadjustment' else ''
+                    nested='<filterconfig>'+fixed+'<wrapper><param name="'+key+'">'+inner+'</param></wrapper></filterconfig>'
+                    p=root/(kind+'.kpp');p.write_bytes(kpp(engine='filter',resources=prefix+nested));c=Catalog(root/(kind+'out'));convert_krita(p,c)
+                    self.assertFalse(c.skipped);self.assertTrue(check(c.brushes[0]['descriptor']['filter']))
+                    for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('nestedtext','<param name="'+key+'">1<b>2</b></param>'),('underscore','<param name="'+key+'">1_0</param>')]:
+                        p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'));c=Catalog(root/(kind+mode));convert_krita(p,c);self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
     def test_normalize_public_import_and_portable_scope(self):
         import convert
         with tempfile.TemporaryDirectory() as tmp:
@@ -104,12 +118,15 @@ class Filter192Tests(unittest.TestCase):
                                 with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
                             else:path.write_bytes(raw)
                             catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
-                            if mode=='nested' and kind in ('noise','hsvadjustment'):
+                            if mode=='nested' and kind=='hsvadjustment':
                                 self.assertEqual(len(catalog.skipped),1);self.assertEqual(catalog.brushes,[]);continue
                             self.assertEqual(catalog.skipped,[]);f=catalog.brushes[0]['descriptor']['filter']
                             if kind=='colorbalance':self.assertEqual(f['shadows'][0],0 if mode=='nested' else .6)
                             elif kind=='hsvadjustment':self.assertEqual(f['amount'],.5)
-                            else:self.assertEqual(f['seeds'],[1,2,3,4])
+                            elif mode=='root':self.assertEqual(f['seeds'],[1,2,3,4])
+                            else:
+                                self.assertEqual(len(f['seeds']),4)
+                                self.assertTrue(any(x['feature']=='noiseMissingSeeds' and x['status']=='approximate' for x in catalog.brushes[0]['compatibility']))
     def test_point_filters_factory_fallback_in_public_kpp_and_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
