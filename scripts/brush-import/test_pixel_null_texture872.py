@@ -18,4 +18,9 @@ class NullTexture872(unittest.TestCase):
   for field in ('PatternFileName','Name','PatternMD5Sum','PatternMD5'):
    with self.subTest(field=field):
     c=self.convert('<param name="Texture/Pattern/'+field+'">missing</param>');self.assertEqual(len(c.skipped),1);self.assertEqual(c.brushes,[])
+ def test_qt_true_mask_flags_do_not_use_root_null_fallback(self):
+  for flag in ('yes','no','true','1'):
+   with self.subTest(flag=flag):
+    c=self.convert('<param name="MaskingBrush/Enabled">'+flag+'</param>')
+    for row in c.brushes:self.assertFalse(any(n['feature']=='nullTexture' for n in row['compatibility']))
 if __name__=='__main__':unittest.main()
