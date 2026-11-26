@@ -765,6 +765,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 field='Texture/Pattern/'+key
                 if field in params:
                     params[field]=str(qt_text_int(params[field],bytearray=nodes[field].get('type')=='bytearray'))
+    # KisEmbeddedTextureData::isNull disables the option before lookup,
+    # including when an orphaned embedded payload exists. Limit this path to
+    # ordinary root Pixel with the canonical multiply mode and no mask.
+    null_texture_candidate=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
+        and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+        and enabled(params.get('Texture/Pattern/Enabled'))
+        and params.get('Texture/Pattern/TexturingMode','0')=='0'
+        and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
+    null_texture_mask_node=next((p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled'),None) if null_texture_candidate else None
+    null_texture_mask=_qt_guard_text(null_texture_mask_node) if null_texture_candidate else None
+    null_texture=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
+        and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+        and (null_texture_mask is None or null_texture_mask.lower() in ('','0','false'))
+        and enabled(params.get('Texture/Pattern/Enabled'))
+        and params.get('Texture/Pattern/TexturingMode','0')=='0'
+        and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
+    if null_texture:params['Texture/Pattern/Enabled']='false'
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.
@@ -1025,6 +1042,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     definition = xml(params.get('brush_definition', ''))
     warnings = []
     notes = [compatibility('kritaEngine', 'Krita '+engine+' settings translated to Grafetto; vendor pixel equivalence is not claimed.')]
+    if null_texture:notes.append(compatibility('nullTexture','Krita disables the empty texture identity before resource lookup; orphaned embedded bytes are ignored.','supported'))
     if source_clock_only:notes.append(compatibility('sourceClock','Time sensors use the author-recorded stroke clock without enabling an airbrush timer.','supported'))
     d = descriptor(data, '')
     d['version']=27
