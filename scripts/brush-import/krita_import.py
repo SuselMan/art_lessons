@@ -3118,12 +3118,12 @@ def preset(data,name,catalog,external,depth=0,**options):
         # using the existing bitmap/pipe path. Original KPP remains identity.
         text_node=next((p for p in root.findall('param') if p.get('name')=='brush_definition'),None)
         text_definition=None
-        if engine=='paintbrush' and text_node is not None:
+        if engine in ('paintbrush','hatchingbrush','duplicate','tangentnormal','sketchbrush','hairybrush') and text_node is not None:
             raw_definition=_qt_guard_text(text_node)
             if raw_definition:text_definition=xml(raw_definition)
         from native_timing195 import _native_bool
         text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced:
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine=='paintbrush' or text_definition.get('pipe','false')!='true'):
             from collections import ChainMap
             from native_mask190 import text_resource,png_preset
             import copy
@@ -3137,7 +3137,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
             result['descriptor']=finalize_identity(result['descriptor'],data)
             result['preview']=preset_preview(source)
-            note=compatibility('pixelTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
         else:
             result=_preset_scoped(data,name,catalog,external,depth,**options)
         # Apply after all adapters: several re-finalize the descriptor.
