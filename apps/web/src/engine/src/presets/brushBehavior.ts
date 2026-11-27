@@ -1,9 +1,10 @@
 import {hasPixelThin233Scope} from '@grafetto/shared'
+import {masterMask260Diameter} from './masterMask260'
 import{dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
 import { independentChildFan190Requests, type IndependentChildFan190State } from '../input/independentChildFan190'
-import { mask190Role,mask190RootExecution,mask190ChildExecution } from './independentMask190'
+import { mask190Role,mask190RootExecution,mask190ChildExecution,assertMaster260BoundChild } from './independentMask190'
 import{assertRecordedPen188Values,recordedPen188Carrier}from './recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,interpolatePenInput}from'@grafetto/shared'
 import{hasSketchGih174Scope,hasSketchPressureGih181Scope,hasSketchAngularGih182Scope}from'@grafetto/shared'
@@ -78,7 +79,7 @@ export function brushSpacingStep(axes:BrushSpacingAxes,pathAngle:number):number 
 /** Common source spacing for the primary sampler and independent masks.
  * This observes pre-advance controls, then advances exactly one geometry dab. */
 export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:BrushBehaviorState,profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>,sizeMultiplier:number,pathAngle:number,baseDiameter?:number,commitGeometry=false):BrushSpacingAxes {
-  if(brush.version===188||brush.version===190||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
+  if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
   if(brush.deform){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=brush.version===214&&diameter/brush.deform.baseScale<=2?1:Math.max(.5,diameter*profile.coefficient);return{x:step,y:step,angle:0}}
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
@@ -103,6 +104,7 @@ export interface SecondarySamplingState { childFan?:IndependentChildFan190State;
 /** Resample the recorded centreline using the child's own source geometry.
  * The bounded segment loop and independent phase survive network chunks. */
 export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescriptor, dabs: readonly Dab[], state: SecondarySamplingState, sizePressure=true, endpoint?: Dab & {baseSize:number}, execution?: BrushExecutionContext): Dab[] {
+  if(primary.version===260)assertMaster260BoundChild(primary,child,execution)
   if(primary.version===212){
     const role=execution?.maskRole190
     if(JSON.stringify(primary.behavior?.dual?.brush)!==JSON.stringify(child)||!role||role.role!=='child'||role.version!==190||role.childId!==child.id||role.rootId!==primary.id)throw Error('Particle212 requires bound child role')
@@ -111,10 +113,10 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     if(role.particle212Snapshot!==expected.particle212Snapshot||role.needTime!==expected.needTime||role.needSpeed!==expected.needSpeed||role.needRandom!==expected.needRandom||role.needGradient!==expected.needGradient)throw Error('Particle212 child role policy changed')
     assertBrushExecutionContext(child,execution)
   }
-  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212)&&execution?.maskRole190?.rootId===primary.id
+  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212||primary.version===260)&&execution?.maskRole190?.rootId===primary.id
   const sourceAware=child.behavior?.strokeInput!==undefined
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
-  if(sourceAware||primary.version===212)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)
+  if(sourceAware||primary.version===212||primary.version===260)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)
   const capture=sourceAware?((dab:Dab):void=>{
     const previous=state.sourceCursor
     const angle=previous?sourceDrawingDirection(previous,dab,previous.angle):dab.sourceAngle
@@ -124,7 +126,8 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   }):undefined
   const result: Dab[] = []
   const resourceSize=nativeMask&&primary.behavior?.dual?.sizePolicy?.kind==='resource'?primary.behavior.dual.sizePolicy.diameter:undefined
-  const baseSize=(d:Dab):number=>resourceSize??(nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
+  const masterPolicy=primary.behavior?.dual?.sizePolicy?.kind==='master260'?primary.behavior.dual.sizePolicy:undefined
+  const baseSize=(d:Dab):number=>resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
   const size = (d:Dab):Dab=>({...d,...(nativeMask?{sourceSize:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})
@@ -495,7 +498,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   number,
   number
 ], options: {sketchMask?:SketchMaskView;geometryOnly?:boolean;sprayRequest?:{spray?:{geometry:{x:number;y:number;radius:number};opacityScale:number;foreground:readonly[number,number,number]}}} = {}): BehaviorStamp[] {
-  if(brush.version===188||brush.version===190||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(dab)
+  if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(dab)
   assertSketchDistanceOpacityPolicy(brush)
   const sketchAngular182=hasSketchAngularGih182Scope(brush)
   const sketchMask=brush.sketch?.mode==='mask'?(options.sketchMask??prepareSketchMask(brush,state.execution)):undefined

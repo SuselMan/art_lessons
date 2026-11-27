@@ -38,6 +38,13 @@ it('prepares Krita27 with the same private program and fails before state after 
  expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.prepareCompositeEffects();expect(()=>f.paint([20])).not.toThrow();expect(f.scratch.brushBehavior).toBeDefined();f.painter.initGL();expect(()=>f.paint([24])).toThrow('Extended composite is not prepared');f.painter.destroy()
 })
 
+it('rejects master mask erase override before creating stroke state',()=>{
+ const selected=structuredClone(brush);selected.version=260;selected.behavior!.erase=true
+ const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Master mask260 erase override')
+ expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
 it('rejects forged wide Gaussian erase before creating stroke state',()=>{
  const selected=filter147();selected.version=52;selected.filter={version:1,kind:'gaussian',radiusX:19,radiusY:1,amount:.5,threshold:0,lightnessOnly:true};selected.behavior!.erase=true
  const f=fixture(0,selected);expect(()=>f.paint([20])).toThrow('Invalid wide spatial Filter brush scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()

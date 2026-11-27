@@ -27,8 +27,9 @@ class MaskRatioGuard872Tests(unittest.TestCase):
             root=Path(tmp)
             for name,ratio in [('small','.001'),('large','10')]:
                 catalog=imported(root,name,{'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':ratio})
-                self.assertEqual(catalog.brushes,[])
-                self.assertIn('master size coefficient',catalog.skipped[0]['reasons'][0])
+                self.assertEqual(catalog.skipped,[])
+                self.assertEqual(catalog.brushes[0]['descriptor']['version'],260)
+                self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['dual']['sizePolicy']['coefficient'],float(ratio))
             ids=[]
             for name,ratio in [('low','.01'),('high','8')]:
                 catalog=imported(root,name,{'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':ratio})
@@ -106,7 +107,7 @@ class MaskRatioGuard872Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'masks.bundle'
             with zipfile.ZipFile(path,'w') as bundle:
-                bundle.writestr('paintoppresets/invalid.kpp',authored({**BASE,'MaskingBrush/MasterSizeCoeff':'.001'}))
+                bundle.writestr('paintoppresets/invalid.kpp',authored({**BASE,'MaskingBrush/MasterSizeCoeff':'bogus'}))
                 bundle.writestr('paintoppresets/valid.kpp',authored({**BASE,'MaskingBrush/MasterSizeCoeff':'1'}))
             catalog=Catalog(root/'out');convert_krita(path,catalog)
             self.assertEqual([row['source'] for row in catalog.brushes],['valid.kpp'])

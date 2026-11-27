@@ -562,6 +562,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false
     if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
@@ -677,7 +678,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const texture191=stationaryPixel||stationaryComponent&&d.version===191||isTextureCombinations191Scope(d)||isTextureCombinations191Component(maskRoot,d)||filter192||smudge193
     if(d.version===191&&!texture191)return false
     const mask190=particle212||particle212Child||native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
-    if(d.version===190&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
+    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
     if(!mask190&&!stationary195&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false
     if(d.version===189&&!hasLockedChildAbsoluteSize189Scope(d))return false

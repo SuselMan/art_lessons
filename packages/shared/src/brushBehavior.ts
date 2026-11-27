@@ -102,7 +102,7 @@ export interface BrushBehavior {
   wetMix?: { dilution: number; charge: number; attack: number; pull: number; grade: number; blur: number; blurJitter: number; wetnessJitter: number; dynamics?: Partial<Record<'dilution' | 'attack' | 'pull' | 'grade' | 'blur', BrushDynamic[]>> }
   taper?: { start: number; end: number; size: number; opacity: number; pressure: boolean }
   /** One secondary component; nested dual brushes are rejected. */
-  dual?: { brush: BrushDescriptor; blendMode: BrushDualMaskMode; sampling?: 'independent'; sizePolicy?: {kind:'resource';diameter:number} }
+  dual?: { brush: BrushDescriptor; blendMode: BrushDualMaskMode; sampling?: 'independent'; sizePolicy?: {kind:'resource';diameter:number}|{kind:'master260';coefficient:number;maxDiameter:number} }
 }
 export interface BrushCompatibility {
   feature: string
@@ -202,7 +202,7 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false):
   if (obj(w) && w.dynamics !== undefined && (!obj(w.dynamics) || !keys(w.dynamics,['dilution','attack','pull','grade','blur']) || !Object.values(w.dynamics).every(list=>Array.isArray(list)&&list.length<=4&&list.every(v=>isBrushBehavior({version:2,dynamics:{size:v}}))))) return false
   const t=value.taper
   if (t !== undefined && (!obj(t) || !keys(t,['start','end','size','opacity','pressure']) || !n(t.start) || !n(t.end) || !n(t.size) || !n(t.opacity) || typeof t.pressure !== 'boolean')) return false
-  if (value.dual !== undefined && (!obj(value.dual) || !keys(value.dual,['brush','blendMode','sampling','sizePolicy']) || !obj(value.dual.brush) || !(blend(value.dual.blendMode)||value.dual.blendMode==='hardMixSofterPhotoshop'||value.dual.blendMode==='hardMixPhotoshopAlpha') || (value.dual.sampling !== undefined && value.dual.sampling !== 'independent') || (value.dual.sizePolicy!==undefined&&(!obj(value.dual.sizePolicy)||!keys(value.dual.sizePolicy,['kind','diameter'])||value.dual.sizePolicy.kind!=='resource'||!n(value.dual.sizePolicy.diameter,.01,10000))))) return false
+  if (value.dual !== undefined && (!obj(value.dual) || !keys(value.dual,['brush','blendMode','sampling','sizePolicy']) || !obj(value.dual.brush) || !(blend(value.dual.blendMode)||value.dual.blendMode==='hardMixSofterPhotoshop'||value.dual.blendMode==='hardMixPhotoshopAlpha') || (value.dual.sampling !== undefined && value.dual.sampling !== 'independent') || (value.dual.sizePolicy!==undefined&&(!obj(value.dual.sizePolicy)||!(value.dual.sizePolicy.kind==='resource'&&keys(value.dual.sizePolicy,['kind','diameter'])&&n(value.dual.sizePolicy.diameter,.01,10000)||value.dual.sizePolicy.kind==='master260'&&keys(value.dual.sizePolicy,['kind','coefficient','maxDiameter'])&&n(value.dual.sizePolicy.coefficient,.000001,100000)&&n(value.dual.sizePolicy.maxDiameter,1,15000)))))) return false
   return true
 }
 

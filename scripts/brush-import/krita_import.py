@@ -3021,6 +3021,7 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
         if _native_bool({'value':mask_value},'value') != enabled(params.get('MaskingBrush/Enabled')):
             raise ValueError('Unsupported native masking enabled boolean')
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
+    master260_candidate=False
     if needs_mask:
         from native_timing195 import _native_bool
         master_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/UseMasterSize'),None)
@@ -3032,10 +3033,15 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
             if coeff_node is not None:
                 coeff_text=_qt_guard_text(coeff_node)
                 if (coeff_node.get('type')=='bytearray' or not re.fullmatch(r'[\t\n\r ]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[\t\n\r ]*',coeff_text)
-                        or not math.isfinite(float(coeff_text)) or not .01<=float(coeff_text)<=8):
-                    raise ValueError('Native master size coefficient outside existing .01..8 bound')
+                        or not math.isfinite(float(coeff_text)) or not .000001<=float(coeff_text)<=100000):
+                    raise ValueError('Native master size coefficient outside supported bound')
+                master260_candidate=not .01<=float(coeff_text)<=8
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
+    if master260_candidate:
+        if TIMING195.get():raise ValueError('Timed master size260 is not supported')
+        from native_mask190 import lower_pair
+        return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
     if TIMING195.get():
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
