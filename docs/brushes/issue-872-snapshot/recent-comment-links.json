@@ -1,5 +1,5 @@
 {
-  "coverage": "all comments present at initial snapshot; empty items means general log, not unreviewed",
+  "coverage": "all 65 snapshot comments plus later updates explicitly listed; compare live issue before migration",
   "comments": [
     {
       "id": 7175117720,
@@ -645,6 +645,18 @@
       ],
       "body_sha256": "8337118e7be61882a09e4717349a0f8431bd2c5555847d6af32475a3dbd4244a",
       "body": "HSV: локально слит `3af97b91a`; 3 Python-теста прошли до merge, TS/native/GPU не проверены. GIH: локально слит `1f10e5252`; после синхронизации прошли 90 Vitest, 13 Python-тестов и web tsc; native/GPU/replay остаются открыты. Счётчики не менялись."
+    },
+    {
+      "id": 7220795195,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7220795195",
+      "updated_at": "2026-11-27T14:26:56Z",
+      "items": [
+        "872-026",
+        "872-125",
+        "872-198"
+      ],
+      "body_sha256": "33fdf50fc81f35ba96208638b125bb810c6d279ffdeb48927d91a77144fdb7d3",
+      "body": "Уточнение статуса GIH и HSV: `1f10e5252` ограниченно расширяет random GIH на независимую маску Pixel v190 для банков 257–1024 alpha-кадров с ресурсными ограничениями и preflight; после синхронизации прошли 90 Vitest, 13 Python и web tsc. Другие типы и движки, банки за пределами scope, native/GPU/replay остаются открыты. `3af97b91a` добавляет восемь HSV-операций для ограниченного root Pixel Build-up; 3 Python-теста прошли до merge, TS/native/GPU, alpha/U8/ICC и replay не подтверждены. Ни один из общих пунктов не считается закрытым; счётчики остаются нижней границей ≥79 реализовано / ≥54 проверено из 276."
     }
   ]
 }
