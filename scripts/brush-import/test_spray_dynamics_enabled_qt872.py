@@ -59,6 +59,10 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
    root=Path(tmp);params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/randomRotation':'yes','ShapeDynamics/randomRotationWeight':'.25','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
    path=root/'missing.kpp';path.write_bytes(native194('spraybrush',params=params));catalog=Catalog(root/'out');convert_krita(path,catalog)
    self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor']['spray']['dynamics'];self.assertEqual((d['fixedAngle'],d['randomAngle']),(0,.25))
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'12','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
+   node=ET.fromstring(Image.open(io.BytesIO(native194('spraybrush',params=params))).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle');p.set('type','bytearray');p.text=base64.b64encode(b'12\0x').decode()
+   path=root/'nul.kpp';path.write_bytes(png_preset(node));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
  def test_timed_fixed_angle_uses_quint16_without_interpolation(self):
   import copy,math,convert
   from brush_contract import finalize_identity
