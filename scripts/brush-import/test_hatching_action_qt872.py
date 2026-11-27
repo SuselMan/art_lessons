@@ -24,7 +24,7 @@ class HatchingActionQt(unittest.TestCase):
                                 preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_invalid_ascii_letters_use_wash_and_keep_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for value in ('','   ','garbage','infinity','TRUE'):
+            for value in ('','   ','garbage','infinity','TRUE','1_0','1e2','1.5','0x10','+','--1'):
                 for typed in (False,True):
                     with self.subTest(value=value,typed=typed):
                         text=base64.b64encode(value.encode()).decode() if typed else value
