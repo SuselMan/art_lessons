@@ -9,12 +9,13 @@ describe('experimental Round Marker admission', () => {
     expect(roundMarker258Admitted(30, 0)).toBe(false)
   })
   it('requires representable captured inputs', () => {
-    for (const [size, scale] of [[0, 1], [1, -1], [1, 2], [NaN, 1], [1, Infinity], [.1, 1]])
+    for (const [size, scale] of [[0, 1], [1, -1], [1, 2], [NaN, 1], [1, Infinity]])
       expect(() => roundMarker258Admitted(size, scale)).toThrow(RangeError)
   })
   it('documents the float32 admission boundary loss', () => {
     const nativeDiameter = .01
     expect(nativeDiameter >= .01).toBe(true)
+    expect(roundMarker258Admitted(nativeDiameter, 1)).toBe(true)
     expect(roundMarker258Admitted(Math.fround(nativeDiameter), 1)).toBe(false)
   })
 })

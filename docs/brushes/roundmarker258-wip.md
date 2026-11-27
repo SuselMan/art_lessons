@@ -39,6 +39,21 @@ scale as float32. Merely adding capture and the current helper is therefore not
 an exact implementation; a new float64 representation or a separately captured
 native admission decision with an explicit trust/validation contract is needed.
 
+The selected candidate is an explicit, versioned pair of float64 values rather
+than a boolean decision: it keeps the values independently range-checkable on
+the server and consumers and leaves the semantic decision reproducible. The
+standalone 16-byte little-endian suffix prototype in `roundMarker258Wire.wip.ts`
+round-trips the boundary but is not connected to the production codec. A new
+packed layout must preserve decoding and byte-for-byte emission of layouts 1–6,
+and old clients reject unknown layouts: rollout/version negotiation must be
+settled before it is emitted in real rooms. Do not overload `sourceAngle` or
+existing float32 slots: their semantics belong to other profiles.
+
+The author must capture values before float32 narrowing and use those same
+canonical values for immediate, tip, prediction and persisted rendering. A
+double wire alone does not establish Krita parity: Grafetto's pressure curve,
+input sampling, lod and renderer quantization remain separate approximations.
+
 Author `_makeDab` currently calls `captureBrushSourceSize` and captures scale
 separately; enable a marker-specific capture without modifying other profiles.
 Prediction uses `forkForPreview`, which copies `captureSourceSize`; live tip uses
