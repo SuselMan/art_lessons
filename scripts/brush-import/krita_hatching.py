@@ -8,6 +8,14 @@ from brush_contract import finalize_identity,compatibility
 
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
+    # Accept a bounded set of QString integer spellings that Qt getInt reads
+    # as 1 or 2, before any mode-dependent guard or normalization runs.
+    action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+    if action_node is not None and action_node.get('type') is None:
+        action=action_node.text or ''
+        if re.fullmatch(r'\+?0{0,8}[12]',action):
+            params=dict(params)
+            params['PaintOpAction']=str(int(action))
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
