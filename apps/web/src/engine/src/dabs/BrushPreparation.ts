@@ -153,6 +153,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||capturedErase))throw Error('Invalid PixelAllanon236 scope')
   if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
   if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
+  if(brush.version===260&&capturedErase)throw Error('Master mask260 erase override is not supported')
   const mask190=brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):usesNativeSketchSpray(brush)?hasSketchSpray194Scope(brush):usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):usesNativeFilterMask(brush)?hasFilterMask192Scope(brush):usesNativePixelMaterials(brush)?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush)
   if((brush.version===202||brush.version===195||brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush))&&!mask190)throw Error('Invalid whole Mask190 preparation scope')
   if(!mask190)assertAnimatedAlphaChild184Ready(brush,capturedErase)

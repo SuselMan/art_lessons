@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {masterMask260Diameter} from './masterMask260'
 import {hasIndependentMask190Scope,hasValidRecordedPenOperation,packDabs,unpackDabs} from '@grafetto/shared'
+import {brushPreparationPlan} from '../dabs/BrushPreparation'
 import {DabSystem} from '../dabs/DabSystem'
 import {secondaryBrushDabs} from './brushBehavior'
 import {mask190RootExecution,mask190ChildExecution} from './independentMask190'
@@ -27,6 +28,7 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
  const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
  expect(hasIndependentMask190Scope(root)).toBe(true)
+ expect(()=>brushPreparationPlan(root as unknown as BrushDescriptor,true)).toThrow('erase override')
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
  expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
