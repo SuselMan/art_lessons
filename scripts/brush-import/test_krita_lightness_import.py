@@ -32,6 +32,25 @@ def gray16_trns(values,transparent):
 
 
 class LightnessImportTests(unittest.TestCase):
+    def test_future_adjustment_version_matches_version_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);image=Image.new('RGBA',(2,2),(40,120,210,180));results=[];rows=[]
+            for version in ('2','3','2147483647','0','2e0','3.5','2147483648','-1','garbage'):
+                definition=f'<Brush type="png_brush" filename="tip.png" brushApplication="2" AdjustmentVersion="{version}" BrightnessAdjustment=".2"/>'
+                path=root/(version+'.kpp');path.write_bytes(kpp(definition))
+                catalog=convert.Catalog(root/('out-'+version));convert_krita(path,catalog,{'tip.png':png(image)})
+                self.assertEqual(catalog.skipped,[])
+                row=catalog.brushes[0];rows.append(row)
+                tip=row['descriptor']['tip'];results.append((catalog.output/catalog.assets[tip['material']['gray']]['file']).read_bytes())
+            self.assertEqual(results[0],results[1]);self.assertEqual(results[0],results[2])
+            self.assertNotEqual(results[0],results[3])
+            for result in results[4:]:self.assertEqual(result,results[3])
+            legacy=copy.deepcopy(rows[4]['descriptor'])
+            legacy['tip']['material']['gray']='asset:'+hashlib.sha256(results[0]).hexdigest()
+            from brush_contract import finalize_identity
+            finalize_identity(legacy,(root/'2e0.kpp').read_bytes())
+            self.assertNotEqual(legacy['id'],rows[4]['descriptor']['id'])
+
     def test_gray16_alphamask_opaque_and_trns(self):
         values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
         raw=Image.frombytes('I;16',(4,4),struct.pack('<16H',*values))

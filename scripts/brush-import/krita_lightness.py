@@ -27,7 +27,7 @@ def adjustment_settings(*, midpoint=127, brightness=0.0, contrast=0.0,
     """
     if type(midpoint) is not int or not 0<=midpoint<=255:
         raise ValueError('Midpoint must be an unsigned8-bit integer')
-    if type(adjustment_version) is not int or not 0<=adjustment_version<=2:
+    if type(adjustment_version) is not int or not -2147483648<=adjustment_version<=2147483647:
         raise ValueError('Unknown lightness adjustment version')
     if auto_midpoint is not None and type(auto_midpoint) is not bool:
         raise ValueError('Auto midpoint must be absent or boolean')

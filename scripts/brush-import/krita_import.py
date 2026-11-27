@@ -494,11 +494,19 @@ def image_coverage(image, application=0):
 def lightness_planes(image, definition):
     # Native metadata absence matters: explicit AutoAdjustMidPoint=false
     # suppresses the pre-version2 adjustment migration.
+    version_text=definition.get('AdjustmentVersion','1')
+    version_text=version_text.strip()
+    if re.fullmatch(r'[+-]?[0-9]+',version_text):
+        digits=version_text.lstrip('+-').lstrip('0') or '0'
+        version_value=int(digits) if len(digits)<=10 else 2147483649
+        if version_text.startswith('-'):version_value=-version_value
+        if not -2147483648<=version_value<=2147483647:version_value=0
+    else:version_value=0
     return compile_lightness_planes(image,
         midpoint=int(numeric(definition.get('AdjustmentMidPoint'),127)),
         brightness=numeric(definition.get('BrightnessAdjustment'),0),
         contrast=numeric(definition.get('ContrastAdjustment'),0),
-        adjustment_version=int(numeric(definition.get('AdjustmentVersion'),1)),
+        adjustment_version=version_value,
         auto_midpoint=enabled(definition.get('AutoAdjustMidPoint')) if definition.get('AutoAdjustMidPoint') is not None else None)
 
 
