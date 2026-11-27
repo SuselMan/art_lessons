@@ -21,10 +21,12 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
       if kind=='bytearray':p.text=base64.b64encode(source.encode()).decode()
       raw=png_preset(node)
      path=root/'x.kpp';path.write_bytes(raw);catalog=Catalog(root/'out');convert_krita(path,catalog)
-     if kind=='bytearray':self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
-     else:
-      self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(expected));self.assertEqual(d['version'],195)
-      validate_portable195(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={k:(catalog.output/v['file']).read_bytes() for k,v in catalog.assets.items()})
+     self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(0 if kind=='bytearray' else expected));self.assertEqual(d['version'],195)
+     validate_portable195(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={k:(catalog.output/v['file']).read_bytes() for k,v in catalog.assets.items()})
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);raw=native194('spraybrush',params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'12','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'})
+   node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle');p.set('type','bytearray');p.text=base64.b64encode('\u00a012\x00x'.encode()).decode()
+   path=root/'nul.kpp';path.write_bytes(png_preset(node));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
  def test_timed_fixed_angle_ascii_whitespace_qt_conversion(self):
   import math,convert
   from stationary195 import validate_portable195
