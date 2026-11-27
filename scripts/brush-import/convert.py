@@ -572,7 +572,9 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
-    if descriptor.get('version')==258:raise ValueError('Round Marker 258 remains experimental')
+    if descriptor.get('version')==258:
+        from round_marker258 import has_round_marker258_scope
+        if parent is not None or not has_round_marker258_scope(descriptor):raise ValueError('Invalid Round Marker258 scope')
     def hue_policies(v):
         if isinstance(v,dict):return ([v]if isinstance(v.get('combine'),dict)and v['combine'].get('policy')=='native-hue-v1'else[])+[c for key,child in v.items() if key!='brush' for c in hue_policies(child)]
         return [c for child in v for c in hue_policies(child)]if isinstance(v,list)else[]

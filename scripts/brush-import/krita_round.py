@@ -142,7 +142,14 @@ def roundmarker_preset(data, root, params, name):
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
     if eraser:d['behavior']['erase']=True
+    # The scoped marker profile records native size/scale in double precision.
+    # Keep every unhandled/timed marker on its previous rendering version.
+    if not TIMING195.get():
+        from round_marker258 import has_round_marker258_scope
+        candidate={**d,'version':258}
+        if has_round_marker258_scope(candidate):d=candidate
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
+    if d['version']==258:notes.append(compatibility('roundMarkerSmallSize','Captured double source size and response control the native small-diameter admission before marker state changes. Pressure-curve sampling, host LOD and native/GPU pixels remain unverified.','approximate'))
     if eraser:notes.append(compatibility('roundMarkerEraser','EraserMode or CompositeOp=erase uses max-alpha marker coverage with the existing erase composite; EraserMode overrides the stored CompositeOp. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
     if eraser and TIMING195.get():notes.append(compatibility('roundMarkerEraserTimer','The existing native195 host timer is refresh-only for Round Marker and adds no stationary erase dab; cursor, host opacity and actual native/GPU replay remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):

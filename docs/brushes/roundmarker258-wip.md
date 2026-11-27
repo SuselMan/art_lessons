@@ -1,8 +1,8 @@
 # Round Marker small-size admission: inactive prototype
 
-The profile remains disabled at public import and portable/library validation.
-The branch contains experimental packed v7 and author/renderer plumbing; this
-work is incomplete and must not be integrated as a supported profile.
+The branch opts bounded, untimed root Round Marker imports into version 258 and
+validates the same scope in portable and shared library paths. It remains WIP
+until independent review and the checks below are complete.
 
 Pinned Krita `kis_roundmarkerop.cpp` computes `diameter = baseDiameter * scale`
 and returns before updating its previous circle when

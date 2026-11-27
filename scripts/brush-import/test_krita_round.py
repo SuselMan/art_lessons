@@ -71,7 +71,7 @@ class RoundMarkerTests(unittest.TestCase):
 
     def test_basic_fields_version_identity_and_no_thumbnail_mask(self):
         brush=self.read();d=brush['descriptor']
-        self.assertEqual(d['version'],28)
+        self.assertEqual(d['version'],258)
         self.assertEqual(d['tip']['profile'],{'kind':'circleBand','antialias':True})
         self.assertEqual((d['tip']['kind'],d['tip']['aspect'],d['model']),('procedural',1,'stamp'))
         self.assertEqual(d['behavior']['rendering']['accumulation'],'maxAlpha')
@@ -80,6 +80,11 @@ class RoundMarkerTests(unittest.TestCase):
         self.assertNotIn('mask',d['tip']);convert.validate_portable_profile(d)
         self.assertEqual(d['id'],self.read()['descriptor']['id'])
         self.assertNotEqual(d['id'],self.read({'OpacityValue':'.4'})['descriptor']['id'])
+        old=copy.deepcopy(d);old['version']=28
+        from brush_contract import finalize_identity
+        finalize_identity(old,authored())
+        self.assertNotEqual(d['id'],old['id'])
+        self.assertTrue(any(note['feature']=='roundMarkerSmallSize' for note in brush['compatibility']))
 
     def test_native_defaults_and_global_opacity_are_not_baked_into_coverage_twice(self):
         brush=self.read({'diameter':None,'spacing':None,'OpacityValue':'.35'})

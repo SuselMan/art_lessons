@@ -46,6 +46,8 @@ const BYTES_PER_DAB = FLOATS_PER_DAB * 4
  * Versions 1–4 retain their exact layouts when no sourceTime is present.
  * V6 adds two optional F32 pen inputs (positive Infinity absence); versions1–5
  * remain byte-identical when neither new channel is present.
+ * V7 adds two optional paired F64 Round Marker geometry values, with positive
+ * Infinity in both slots for absence; versions 1–6 keep their existing bytes.
  * Bumped only if the layout above changes incompatibly. Written as a prefix
  *  on every packed payload so a client meeting an encoding it does not know
  *  says so instead of silently painting garbage — the log is permanent, and a

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { packDabs, strokeDabs, type BrushDescriptor } from '@grafetto/shared'
+import { isBrushLibrary, packDabs, strokeDabs, type BrushDescriptor } from '@grafetto/shared'
 import { installBrushLibrary } from './brushLibrary'
 import { createTestEngine, makeLayerAdd, makeStroke, paperReady, pointerSample } from './testing/engineTestUtils'
 
@@ -7,8 +7,9 @@ const brush:BrushDescriptor={id:'imported-258aaaaaaaaaaaaaaaaaaaaa',version:258,
 const preset=`brush:${brush.id}@258`
 
 it('captures author double geometry and validates missing geometry on remote, preview and history',async()=>{
- // Internal installation deliberately bypasses the still-closed public validator.
- installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{descriptor:brush,name:'WIP marker',source:'test',warnings:[]}]})
+ const library={schemaVersion:1 as const,assets:[],skipped:[],brushes:[{descriptor:brush,name:'WIP marker',source:'test',warnings:[]}]}
+ expect(isBrushLibrary(library)).toBe(true)
+ installBrushLibrary(library)
  const author=createTestEngine({userId:'owner',predictPointer:true}).engine,peer=createTestEngine({userId:'peer'}).engine,history=createTestEngine({userId:'history'}).engine,chunked=createTestEngine({userId:'chunks'}).engine
  try{
   for(const e of [author,peer,history,chunked]){await paperReady(e);e.appendOperation(makeLayerAdd('owner','ink'));e.setActiveLayer('ink')}

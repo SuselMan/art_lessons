@@ -31,6 +31,14 @@ it('canonicalizes a plain author packet without narrowing F64 source geometry',(
  expect(stored.dabs).toBeUndefined()
  expect(strokeDabs(stored)[0].markerSourceSize).toBe(.01)
 })
+it('rejects a truncated or incomplete marker v7 record',()=>{
+ const packed=packDabs([{...dab,markerSourceSize:.01,markerSourceScale:1}])
+ const raw=Uint8Array.from(atob(packed.slice(2)),c=>c.charCodeAt(0))
+ const encode=(bytes:Uint8Array)=>'7:'+btoa(String.fromCharCode(...bytes))
+ expect(()=>unpackDabs(encode(raw.subarray(0,raw.length-1)))).toThrow(/multiple/)
+ new DataView(raw.buffer).setFloat64(raw.length-8,Infinity,true)
+ expect(()=>unpackDabs(encode(raw))).toThrow(/marker source geometry/)
+})
 it('rejects missing and invalid marker geometry',()=>{
  for(const marker of [{markerSourceSize:.01},{markerSourceScale:1},{markerSourceSize:.01,markerSourceScale:Infinity}]){
   expect(()=>packDabs([{...dab,...marker}])).toThrow(/marker source/)
