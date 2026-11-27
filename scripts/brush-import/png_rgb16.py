@@ -1,4 +1,4 @@
-"""Bounded PNG RGB16/RGBA16, including Adam7, to Qt-style 8-bit samples."""
+"""Bounded PNG gray-alpha/RGB/RGBA16 to Qt-style 8-bit samples."""
 import struct
 import zlib
 from PIL import Image
@@ -12,7 +12,7 @@ def preflight_rgb16(data):
         raise ValueError('Invalid or oversized RGB16 PNG')
     width,height,depth,color,compression,filter_method,interlace=struct.unpack_from('>IIBBBBB',data,16)
     if not 0<width<=2048 or not 0<height<=2048 or width*height>MAX_PIXELS:raise ValueError('RGB16 PNG exceeds pixel limit')
-    if depth!=16 or color not in (2,6) or compression!=0 or filter_method!=0 or interlace not in (0,1):raise ValueError('Unsupported RGB16 PNG encoding')
+    if depth!=16 or color not in (2,4,6) or compression!=0 or filter_method!=0 or interlace not in (0,1):raise ValueError('Unsupported RGB16 PNG encoding')
 
 def _paeth(a,b,c):
     p=a+b-c;pa=abs(p-a);pb=abs(p-b);pc=abs(p-c)
@@ -51,13 +51,13 @@ def decode_rgb16(data):
     if not done or header is None or not parts:raise ValueError('Incomplete PNG')
     width,height,depth,color,compression,filter_method,interlace=header
     if not 0<width<=2048 or not 0<height<=2048 or width*height>MAX_PIXELS:raise ValueError('RGB16 PNG exceeds pixel limit')
-    if depth!=16 or color not in (2,6) or compression!=0 or filter_method!=0 or interlace not in (0,1) or color==6 and key is not None:
+    if depth!=16 or color not in (2,4,6) or compression!=0 or filter_method!=0 or interlace not in (0,1) or color in (4,6) and key is not None:
         raise ValueError('Unsupported RGB16 PNG encoding')
     # The locally checked Qt5 PNG reader misdecodes Adam7 RGB16+tRNS into
     # shifted RGBA channels. Do not claim equivalence for this combination.
     if interlace==1 and color==2 and key is not None:
         raise ValueError('Unsupported interlaced RGB16 PNG transparency')
-    channels=3 if color==2 else 4;bpp=channels*2
+    channels={2:3,4:2,6:4}[color];bpp=channels*2
     specs=((0,0,1,1),) if interlace==0 else ADAM7
     passes=[]
     for x0,y0,dx,dy in specs:
@@ -80,9 +80,10 @@ def decode_rgb16(data):
                 predictor=0 if mode==0 else a if mode==1 else b if mode==2 else (a+b)//2 if mode==3 else _paeth(a,b,c)
                 row[i]=(row[i]+predictor)&255
             for px in range(pw):
-                samples=struct.unpack_from('>3H' if channels==3 else '>4H',row,px*bpp)
+                samples=struct.unpack_from({2:'>2H',3:'>3H',4:'>4H'}[channels],row,px*bpp)
                 dst=((y0+py*dy)*width+x0+px*dx)*4
-                for v in samples[:3]:out[dst]=(v+128)//257;dst+=1
-                out[dst]=(0 if key==samples else 255) if channels==3 else (samples[3]+128)//257
+                rgb=(samples[0],)*3 if channels==2 else samples[:3]
+                for v in rgb:out[dst]=(v+128)//257;dst+=1
+                out[dst]=(0 if key==samples else 255) if channels==3 else (samples[-1]+128)//257
             previous=row
     return Image.frombytes('RGBA',(width,height),bytes(out))
