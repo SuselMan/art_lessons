@@ -2,9 +2,13 @@ import {expect,it} from 'vitest'
 import {hasImageStampErase262Scope} from './brushImageStampErase262'
 
 it('limits image stamp erase to a root RGBA descriptor without extra engines or timing',()=>{
- const asset='asset:'+'a'.repeat(64),d={version:262,model:'stamp',paperInteraction:0,tip:{kind:'bitmap',mask:asset,color:{planes:[asset,asset,asset]}},behavior:{version:2,erase:true,rendering:{mode:'buildUp',accumulation:'directOver',blendMode:'normal'}}}
+ const asset='asset:'+'a'.repeat(64),d={id:'imported-'+ 'f'.repeat(24),version:262,model:'stamp',category:'paint',paperInteraction:0,spacing:.1,flow:1,flowPer:'stamp',opacity:1,pressureSmoothingPx:0,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],tip:{kind:'bitmap',mask:asset,hardness:1,aspect:1,angle:0,rotation:'fixed',color:{planes:[asset,asset,asset]}},behavior:{version:2,erase:true,rendering:{mode:'buildUp',accumulation:'directOver',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
  expect(hasImageStampErase262Scope(d)).toBe(true)
  expect(hasImageStampErase262Scope({...d,texture:{}})).toBe(false)
+ expect(hasImageStampErase262Scope({...d,id:'forged'})).toBe(false)
+ expect(hasImageStampErase262Scope({...d,sizeByPressure:[[0,Number.NaN],[1,1]]})).toBe(false)
+ expect(hasImageStampErase262Scope({...d,tip:{...d.tip,maskBounds:{x:.9,y:0,width:.2,height:1}}})).toBe(false)
+ expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,extra:true}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,erase:false}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,timing:{}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,tip:{...d.tip,animation:{}}})).toBe(false)
