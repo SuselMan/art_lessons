@@ -4,6 +4,7 @@ import { BrushBehaviorPainter, type BehaviorScratch } from './BrushBehaviorPaint
 import type { BrushContext } from './BrushPainter'
 import type { PencilPreset } from '../presets/pencilPresets'
 import { DIGITAL_BRUSHES } from '../presets/digitalBrushPresets'
+import { beginBrushBehavior } from '../presets/brushBehavior'
 
 it('does not advance the previous native circle for a rejected small dab',()=>{
  const gl=new Proxy({}, {get:(_t,key)=>{
@@ -24,10 +25,13 @@ it('does not advance the previous native circle for a rejected small dab',()=>{
  const missing=dab(5,.1,1);delete missing.markerSourceSize
  expect(()=>paint(missing)).toThrow(/requires canonical/)
  expect(scratch.brushBehavior).toBeUndefined()
- paint(dab(5,30,.01))
- expect(scratch.brushBehavior?.previousCoverageCircle).toBeUndefined()
- expect(scratch.brushBehavior?.previous).toBeUndefined()
- paint(dab(10,.1,1))
+ paint({...dab(5,30,.01),opacity:.2,angle:.7})
+ expect(scratch.brushBehavior).toBeUndefined()
+ const first={...dab(10,.1,1),opacity:1,angle:.3}
+ paint(first)
+ expect(scratch.brushBehavior?.opacity).toBe(1)
+ expect(scratch.brushBehavior?.firstAngle).toBe(.3)
+ expect(scratch.brushBehavior?.seed).toBe(beginBrushBehavior(first).seed)
  expect(scratch.brushBehavior?.previousCoverageCircle?.x).toBe(10)
  expect(scratch.brushBehavior?.previous?.x).toBe(10)
  paint(dab(20,30,.01))

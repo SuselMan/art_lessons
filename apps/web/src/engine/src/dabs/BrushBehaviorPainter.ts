@@ -898,6 +898,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     assertBrushSourceInputs(brush,dabs,endpoint,execution)
     assertBrushExecutionContext(brush,execution)
+    // A rejected native marker request must not initialize stroke opacity,
+    // random seed or direction from that request. Keep finish processing for
+    // an already initialized stroke even when the entire batch is rejected.
+    if(brush.version===258)dabs=dabs.filter(dab=>roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
     const filteredGradient=!(usesNativeSketchSpray(brush)&&brush.sketch)&&usesFilteredPixelGradient(brush)
     const materialVariant=textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
     if(textureLightness&&!(filteredGradient?this.materialTipGradientStamps.has('lightness'):this.lightnessStamp))throw Error('Texture Lightness108 program was not prepared')
@@ -1028,7 +1032,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
-      if(brush.version===258 && !roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))return []
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
