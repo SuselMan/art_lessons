@@ -4,6 +4,18 @@ from test_krita import kpp
 from brush_contract import Catalog
 from krita_import import preset
 class FilterTests(unittest.TestCase):
+    def test_ordinary_gaussian_radius_fits_existing_kernel(self):
+        from convert import validate_portable_profile
+        cfg='<filterconfig><param name="horizRadius">19</param><param name="vertRadius">16.5</param></filterconfig>'
+        result=self.convert(extra=cfg);d=result['descriptor']
+        self.assertEqual(d['version'],52)
+        self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(19,16.5))
+        validate_portable_profile(d)
+        with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','19.01'))
+        with self.assertRaises(ValueError):self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)
+        for flag in ('Filter/smudgeMode','EraserMode','PressureFlow'):
+            with self.subTest(flag=flag),self.assertRaises(ValueError):self.convert(extra=f'<param name="{flag}">yes</param>'+cfg)
+        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">17</param></filterconfig>')
     def convert(self,kind='gaussian blur',extra=''):
         data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">'+kind+'</param>'+extra)
         with tempfile.TemporaryDirectory()as d:return preset(data,'filter.kpp',Catalog(Path(d)),{})
