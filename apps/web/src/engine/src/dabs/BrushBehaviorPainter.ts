@@ -1,3 +1,4 @@
+import { roundMarker258Admitted } from '../presets/roundMarker258.wip'
 import {hasPixelHsy254Scope} from '@grafetto/shared'
 import {hasPixelHsl253Scope} from '@grafetto/shared'
 import {hasPixelHsi252Scope} from '@grafetto/shared'
@@ -1027,6 +1028,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
+      if(brush.version===258 && !roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))return []
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
@@ -1049,7 +1051,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         // Compact only this invocation's array and place its wrappers without cloning each hair.
         let count=0
         for(const st of emitted){
-          if(!(brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
+          if(!(brush.version===258||brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
           const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
           const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
           const placed=st as BehaviorPlaced
@@ -1071,7 +1073,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const ink=state.bristle!.ink??=createBristleInkState(brush.bristle.hairs.length)
         const span=saturationTable?advancePreparedBristleSaturationInk(saturationTable,bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias):advanceBristleInkBulk(bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias)
         return {...st,flowScale:1,bristleInkSpan:geometry.sampleAlpha===undefined?span:{...span,sampleAlpha:geometry.sampleAlpha}}
-      }).filter(st=>brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
+      }).filter(st=>brush.version===258||brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
         const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))

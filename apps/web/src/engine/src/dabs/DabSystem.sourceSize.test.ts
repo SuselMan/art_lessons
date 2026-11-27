@@ -9,6 +9,18 @@ function system(capture=true,scale=(p:number)=>.485944+(1-.485944)*p):DabSystem 
   return s
 }
 describe('canonical source request capture',()=>{
+  it('records double marker geometry for author, preview and endpoint without changing legacy capture',()=>{
+    const s=system(false,()=>.123456789012345);s.captureMarker258=true
+    const first=s.startStroke(0,20,1,0,0,.01)[0]
+    expect(first.markerSourceSize).toBe(.01);expect(first.markerSourceScale).toBe(.123456789012345)
+    expect(codecDab(first).markerSourceSize).toBe(.01)
+    expect(unpackDabs(packDabs([first]))[0].markerSourceScale).toBe(.123456789012345)
+    s.continueStroke(30,20,1,0,0,.01)
+    const preview=s.forkForPreview().continueStroke(60,20,1,0,0,.01)
+    expect(preview.length).toBeGreaterThan(0)
+    expect(preview.every(d=>d.markerSourceSize===.01&&d.markerSourceScale===.123456789012345)).toBe(true)
+    expect(s.peekEndSample(.01)?.markerSourceSize).toBe(.01)
+  })
   it('records constructor extent and sensor response independently of continuous rendered size',()=>{
     const s=system()
     const d=s.startStroke(0,20,0,0,0,2.3)[0]

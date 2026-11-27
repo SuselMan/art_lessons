@@ -51,7 +51,7 @@ const BYTES_PER_DAB = FLOATS_PER_DAB * 4
  *  says so instead of silently painting garbage — the log is permanent, and a
  *  room recorded today gets replayed by clients built much later. Costs two
  *  characters per stroke, not per dab. */
-export const DAB_PACK_VERSION = 6
+export const DAB_PACK_VERSION = 7
 
 // float32, not float64, and that is a real (if tiny) loss rather than pure
 // repacking: dab values are computed in double precision and rounded here.
@@ -103,8 +103,8 @@ export function isDabSourceScale(value: unknown): value is number {
 /** Packs dabs into the base64 form a StrokeOperation carries. */
 export function packDabs(dabs: Dab[]): string {
   const source=dabs.some(dab=>dab.sourceSize!==undefined || dab.sourceScale!==undefined)
-  const version=dabs.some(dab=>dab.sourceTwist!==undefined||dab.sourceTangentialPressure!==undefined)?6:dabs.some(dab=>dab.sourceTime!==undefined)?5:dabs.some(dab=>dab.sourceAngle!==undefined)?4:source?3:dabs.some(dab=>dab.normalizedSpeed!==undefined)?2:1
-  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)
+  const version=dabs.some(dab=>dab.markerSourceSize!==undefined||dab.markerSourceScale!==undefined)?7:dabs.some(dab=>dab.sourceTwist!==undefined||dab.sourceTangentialPressure!==undefined)?6:dabs.some(dab=>dab.sourceTime!==undefined)?5:dabs.some(dab=>dab.sourceAngle!==undefined)?4:source?3:dabs.some(dab=>dab.normalizedSpeed!==undefined)?2:1
+  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)
   const buffer = new ArrayBuffer(dabs.length * stride)
   const view = new DataView(buffer)
   let offset = 0
@@ -140,6 +140,12 @@ export function packDabs(dabs: Dab[]): string {
       view.setFloat32(offset,dab.sourceTwist===undefined?Infinity:canonicalTwist(dab.sourceTwist),LITTLE_ENDIAN);offset+=4
       view.setFloat32(offset,dab.sourceTangentialPressure??Infinity,LITTLE_ENDIAN);offset+=4
     }
+    if(version>=7){
+      const size=dab.markerSourceSize,scale=dab.markerSourceScale
+      if((size===undefined)!==(scale===undefined)||size!==undefined&&(!isDabSourceSize(size)||!isDabSourceScale(scale)))throw Error('packed dabs: invalid marker source geometry')
+      view.setFloat64(offset,size??Infinity,LITTLE_ENDIAN);offset+=8
+      view.setFloat64(offset,scale??Infinity,LITTLE_ENDIAN);offset+=8
+    }
   }
   return `${version}:${toBase64(new Uint8Array(buffer))}`
 }
@@ -150,12 +156,12 @@ export function packDabs(dabs: Dab[]): string {
 export function unpackDabs(packed: string): Dab[] {
   const separator = packed.indexOf(':')
   const version = separator === -1 ? NaN : Number(packed.slice(0, separator))
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== DAB_PACK_VERSION) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== DAB_PACK_VERSION) {
     throw new Error(`packed dabs: unknown encoding version ${packed.slice(0, Math.max(separator, 0)) || '(none)'}`)
   }
-  if(version===6&&packed.slice(0,separator)!=='6')throw Error('packed dabs: noncanonical v6 prefix')
+  if(version>=6&&packed.slice(0,separator)!==String(version))throw Error('packed dabs: noncanonical prefix')
   const bytes = fromBase64(packed.slice(separator + 1))
-  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)
+  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)
   if (bytes.length % stride !== 0) {
     throw new Error(`packed dabs: ${bytes.length} bytes is not a multiple of ${stride}`)
   }
@@ -201,6 +207,11 @@ export function unpackDabs(packed: string): Dab[] {
       if(twist!==Infinity){if(!isSourceTwist(twist))throw Error('packed dabs: invalid source twist');dab.sourceTwist=twist}
       if(tangential!==Infinity){if(!isSourceTangentialPressure(tangential))throw Error('packed dabs: invalid tangential pressure');dab.sourceTangentialPressure=tangential}
     }
+    if(version>=7){
+      const size=view.getFloat64(offset,LITTLE_ENDIAN);offset+=8
+      const scale=view.getFloat64(offset,LITTLE_ENDIAN);offset+=8
+      if(size!==Infinity||scale!==Infinity){if(!isDabSourceSize(size)||!isDabSourceScale(scale))throw Error('packed dabs: invalid marker source geometry');dab.markerSourceSize=size;dab.markerSourceScale=scale}
+    }
     dabs.push(dab)
   }
   return dabs
@@ -219,6 +230,7 @@ export function strokeDabs(op: StrokeOperation): Dab[] {
   const plain=op.dabs
   if (plain) {
     for(const dab of plain){
+      if((dab.markerSourceSize===undefined)!==(dab.markerSourceScale===undefined)||dab.markerSourceSize!==undefined&&(!isDabSourceSize(dab.markerSourceSize)||!isDabSourceScale(dab.markerSourceScale)))throw Error('plain dabs: invalid marker source geometry')
       if(dab.sourceTwist!==undefined&&!isSourceTwist(dab.sourceTwist))throw Error('plain dabs: invalid source twist')
       if(dab.sourceTangentialPressure!==undefined&&!isSourceTangentialPressure(dab.sourceTangentialPressure))throw Error('plain dabs: invalid tangential pressure')
       if(dab.sourceTime!==undefined && !isDabSourceTime(dab.sourceTime))throw new Error('plain dabs: invalid source time')
@@ -252,13 +264,22 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const token=typeof op.preset==='string'?/^brush:[A-Za-z0-9-]+@(\d+)(?::[A-Za-z0-9-]+)*$/.exec(op.preset):null
  const capturedGeometry=!!token&&[190,191,192,193,194].includes(Number(token[1]))
  const stationary195=!!token&&Number(token[1])===195
+ const marker258=!!token&&Number(token[1])===258
+ const markerValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isDabSourceSize(d.markerSourceSize)&&isDabSourceScale(d.markerSourceScale)}
  const required=!!token&&(Number(token[1])===188||Number(token[1])===216||Number(token[1])===217||stationary195||capturedGeometry)
  let decoded:Dab[]|undefined
  const both=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isSourceTwist(d.sourceTwist)&&isSourceTangentialPressure(d.sourceTangentialPressure)&&Math.fround(d.sourceTwist)===d.sourceTwist&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure}
  const canonical=(v:unknown):boolean=>{if(!both(v)||stationary195&&!isDabSourceTime((v as Record<string,unknown>).sourceTime))return false;if(!capturedGeometry)return true;const d=v as Record<string,unknown>;return isDabSourceSize(d.sourceSize)&&isDabSourceScale(d.sourceScale)&&isDabSourceAngle(d.sourceAngle)&&Math.fround(d.sourceSize)===d.sourceSize&&Math.fround(d.sourceScale)===d.sourceScale}
  try{
-  if(typeof op.dabsPacked==='string'&&Number(op.dabsPacked.slice(0,op.dabsPacked.indexOf(':')))===6){if(op.dabs!==undefined)return false;decoded=unpackDabs(op.dabsPacked)}
+  if(typeof op.dabsPacked==='string'&&[6,7].includes(Number(op.dabsPacked.slice(0,op.dabsPacked.indexOf(':'))))){if(op.dabs!==undefined)return false;decoded=unpackDabs(op.dabsPacked)}
   if(Array.isArray(op.dabs))for(const v of op.dabs){if(!v||typeof v!=='object')continue;const d=v as Record<string,unknown>;if(d.sourceTwist!==undefined&&!isSourceTwist(d.sourceTwist)||d.sourceTangentialPressure!==undefined&&!isSourceTangentialPressure(d.sourceTangentialPressure))return false}
+  if(marker258){
+   if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false
+   const dabs=op.dabsPacked!==undefined?(typeof op.dabsPacked==='string'?(decoded??unpackDabs(op.dabsPacked)):null):op.dabs??[]
+   if(!Array.isArray(dabs)||!dabs.every(markerValid))return false
+   if(op.strokeEndSample!==undefined&&!markerValid(op.strokeEndSample))return false
+   if(op.strokeEndSamplePacked!==undefined){if(typeof op.strokeEndSamplePacked!=='string')return false;const parts=op.strokeEndSamplePacked.split('|');if(parts.length!==3||parts[0]!=='1')return false;const end=unpackDabs(parts[1]);if(end.length!==1||!markerValid(end[0]))return false}
+  }
   if(required){
    if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false
    const dabs=op.dabsPacked!==undefined?(typeof op.dabsPacked==='string'?(decoded??unpackDabs(op.dabsPacked)):null):op.dabs??[]

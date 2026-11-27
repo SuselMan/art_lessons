@@ -172,6 +172,7 @@ export class DabSystem {
   autoSpacing: { mode?: 'kritaAuto' | 'diameter'; coefficient: number; dynamics?: BrushDynamic[]; isotropic?: boolean; axisScale?: { x:number; y:number }; angleOffset?:number; brush: BrushDescriptor; sizeMultiplier: number } | null = null
   /** New source-request policies capture constructor size before F32/sensors. */
   captureSourceSize = false
+  captureMarker258 = false
   captureSourceTime = false
   captureSourceAngle = false
   recordedPen188?:BrushDescriptor
@@ -584,6 +585,7 @@ export class DabSystem {
     fork.footprint = this.footprint
     fork.inputKnots=this.inputKnots
     fork.captureSourceSize = this.captureSourceSize
+    fork.captureMarker258 = this.captureMarker258
     fork.captureSourceTime=this.captureSourceTime
     fork.captureSourceAngle=this.captureSourceAngle
     fork.recordedPen188=this.recordedPen188
@@ -1213,6 +1215,7 @@ export class DabSystem {
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
       size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
+      ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureSourceSize ? {sourceSize:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }

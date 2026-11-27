@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest'
+import { hasValidRecordedPenOperation, packDabs, strokeDabs, unpackDabs } from './dabCodec.js'
+import { packStrokeEndSample, unpackStrokeEndSample } from './strokeEndSample.js'
+import type { Dab, StrokeOperation } from './stroke.js'
+
+const dab:Dab={x:0,y:0,pressure:1,tiltX:0,tiltY:0,size:.01,aspectRatio:1,angle:0,opacity:1,t:0}
+it('retains marker qreal geometry in packed and endpoint paths',()=>{
+ const marked={...dab,markerSourceSize:.01,markerSourceScale:1}
+ const packed=packDabs([marked]);expect(packed.startsWith('7:')).toBe(true)
+ const result=unpackDabs(packed)[0];expect(result.markerSourceSize).toBe(.01);expect(result.markerSourceScale).toBe(1)
+ const end=unpackStrokeEndSample(packStrokeEndSample({...marked,baseSize:.01}));expect(end.markerSourceSize).toBe(.01)
+ expect(packDabs([dab]).startsWith('1:')).toBe(true)
+})
+it('requires both marker inputs in raw, packed and endpoint operations',()=>{
+ const marker={...dab,markerSourceSize:.01,markerSourceScale:1}
+ const op={type:'stroke',preset:'brush:own@258'}
+ expect(hasValidRecordedPenOperation({...op,dabs:[marker]})).toBe(true)
+ expect(hasValidRecordedPenOperation({...op,dabsPacked:packDabs([marker])})).toBe(true)
+ expect(hasValidRecordedPenOperation({...op,dabs:[dab]})).toBe(false)
+ expect(hasValidRecordedPenOperation({...op,dabsPacked:packDabs([dab])})).toBe(false)
+ expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSample:{...marker,baseSize:.01}})).toBe(true)
+ expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSample:{...dab,baseSize:.01}})).toBe(false)
+ expect(hasValidRecordedPenOperation({...op,preset:'brush:own@28',dabs:[dab]})).toBe(true)
+})
+it('rejects missing and invalid marker geometry',()=>{
+ for(const marker of [{markerSourceSize:.01},{markerSourceScale:1},{markerSourceSize:.01,markerSourceScale:Infinity}]){
+  expect(()=>packDabs([{...dab,...marker}])).toThrow(/marker source/)
+  expect(()=>strokeDabs({dabs:[{...dab,...marker}]} as StrokeOperation)).toThrow(/marker source/)
+ }
+})

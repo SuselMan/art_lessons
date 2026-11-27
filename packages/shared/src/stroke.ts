@@ -25,6 +25,9 @@ export type ToolType =
   | 'digitalBrush'
 
 export type Dab = {
+  /** Round Marker pre-narrowing qreal size and response, encoded together in packed v7. */
+  markerSourceSize?: number
+  markerSourceScale?: number
   /** Optional barrel degrees [0,360) and native painting tangential pressure [0,1], independent of direction/tilt. */
   sourceTwist?:number
   sourceTangentialPressure?:number

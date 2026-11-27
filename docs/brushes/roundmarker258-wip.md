@@ -1,7 +1,8 @@
 # Round Marker small-size admission: inactive prototype
 
-The helper and its tests are a prototype only. No importer, descriptor, wire
-admission, authoring, replay or renderer path uses version 258 here.
+The profile remains disabled at public import and portable/library validation.
+The branch contains experimental packed v7 and author/renderer plumbing; this
+work is incomplete and must not be integrated as a supported profile.
 
 Pinned Krita `kis_roundmarkerop.cpp` computes `diameter = baseDiameter * scale`
 and returns before updating its previous circle when
@@ -43,11 +44,9 @@ The selected candidate is an explicit, versioned pair of float64 values rather
 than a boolean decision: it keeps the values independently range-checkable on
 the server and consumers and leaves the semantic decision reproducible. The
 standalone 16-byte little-endian suffix prototype in `roundMarker258Wire.wip.ts`
-round-trips the boundary but is not connected to the production codec. A new
-packed layout must preserve decoding and byte-for-byte emission of layouts 1–6,
-and old clients reject unknown layouts: rollout/version negotiation must be
-settled before it is emitted in real rooms. Do not overload `sourceAngle` or
-existing float32 slots: their semantics belong to other profiles.
+round-trips the boundary. The experimental production codec also uses the pair
+in packed v7; layouts 1–6 keep their historical encoding. Do not overload
+`sourceAngle` or existing float32 slots: their semantics belong to other profiles.
 
 The author must capture values before float32 narrowing and use those same
 canonical values for immediate, tip, prediction and persisted rendering. A

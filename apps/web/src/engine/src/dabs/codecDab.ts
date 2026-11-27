@@ -10,6 +10,8 @@ export function codecDab(dab: Dab): Dab {
     aspectRatio: Math.fround(dab.aspectRatio), angle: Math.fround(dab.angle),
     opacity: Math.fround(dab.opacity), t: Math.fround(dab.t),
     ...canonicalPenInput(dab),
+    ...(dab.markerSourceSize===undefined?{}:{markerSourceSize:dab.markerSourceSize}),
+    ...(dab.markerSourceScale===undefined?{}:{markerSourceScale:dab.markerSourceScale}),
     ...(dab.sourceTime===undefined?{}:{sourceTime:dab.sourceTime}),
     ...(dab.sourceAngle===undefined?{}:{sourceAngle:dab.sourceAngle}),
     ...(dab.sourceScale===undefined?{}:{sourceScale:Math.fround(dab.sourceScale)}),
