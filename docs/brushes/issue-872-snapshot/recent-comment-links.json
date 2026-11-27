@@ -1,0 +1,207 @@
+{
+  "coverage": "comments created from 2026-11-26T07:00:00Z through latest fetched; not a complete mapping of all comments",
+  "comments": [
+    {
+      "id": 7185035417,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185035417",
+      "updated_at": "2026-11-26T07:02:35Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "6618b8026dbde0f78e30f93128eb6aae6f201e22f33c6767725f3270864dd584",
+      "body": "Round Marker Darken: локально слит b1c875902. В обычном untimed indirect-пути известная скопированная Darken sensor option игнорируется: pinned KisRoundMarkerOp её не создаёт и передаёт painter paintColor в KisMarkerPainter. На коммите прошли 36 адресных Python-тестов test_krita_round и test_native_timing195. Host paint-color, canvas symmetry, direct fallback и нативный мазок не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185069341,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185069341",
+      "updated_at": "2026-11-26T07:04:32Z",
+      "items": [
+        "872-026"
+      ],
+      "body_sha256": "6ae1bc2674eeec3d4cf8ca85403f4e9bc49a7925fcd53b647ad3312b93d64c70",
+      "body": "GIH rank=1: локальный main 6ab90dfa4 дополнительно допускает ограниченный surplus EOF кадров в alpha Pixel при совпадении native stride; mask190/color/material остаются frames≤product. Прошли адресные Python тесты; bundle фактического TS runtime выбрал дополнительный кадр (index 4 из 5) при tilt +3 и −3, включая uint32 wrap. Полный TS suite и мазки Krita не проводились; velocity остаётся approximate. Счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7185128298,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185128298",
+      "updated_at": "2026-11-26T07:07:52Z",
+      "items": [
+        "872-112"
+      ],
+      "body_sha256": "8099cbdcc8e0f2a028756d3f44ae2c89bed6491b5371069bf30a1a8bb494646e",
+      "body": "Round Marker EraserMode: локально слит 18a8b7130. Ограниченный ordinary untimed путь с canonical EraserMode=true/1 и normal CompositeOp сохраняет max-alpha circle coverage и применяет существующий erase composite; иные кодировки, таймер и прочие режимы остаются закрыты. На f450b623f до merge прошли 37 адресных Python и 34 Vitest-теста. Native/GPU overlap, host opacity, replay и canvas symmetry не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185183843,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185183843",
+      "updated_at": "2026-11-26T07:11:04Z",
+      "items": [
+        "872-112"
+      ],
+      "body_sha256": "fc9ab47d331a5c5ddd594aae8e20013881436e24245529313cc009bce8163fbe",
+      "body": "Round Marker EraserMode Qt bool: локально слит 00e9d05f2. Ограниченный ordinary untimed normal-composite путь теперь читает QVariant boolean, включая QString и QByteArray; таймер и другие composite остаются закрыты. На 9c401bae7 до merge прошли 37 адресных Python-тестов test_krita_round и test_native_timing195. GPU/native overlap, непрозрачность и replay не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185224339,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185224339",
+      "updated_at": "2026-11-26T07:13:19Z",
+      "items": [
+        "872-112"
+      ],
+      "body_sha256": "00be509698643afdf8bc23aa12e0880f58cb29d6a63fc66b6d6a9a87a5569e98",
+      "body": "Round Marker EraserMode/CompositeOp: локально слит 28ec35cb7. В ordinary untimed пути активный EraserMode имеет приоритет над сохранённым CompositeOp, как в pinned KisPaintOpSettings; при выключенном ластике поддерживаемый диапазон CompositeOp не расширен. На 59c9fea5c до merge прошли 38 адресных Python-тестов. Locked settings, GPU, нативный мазок и replay не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185265816,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185265816",
+      "updated_at": "2026-11-26T07:15:38Z",
+      "items": [
+        "872-112"
+      ],
+      "body_sha256": "0d19459a9bf237294d484e11b29b670522c23cf225aa4855ec9a51c0d11a63fa",
+      "body": "Round Marker CompositeOp=erase: локально слит ae08f04bc. В ordinary untimed пути сохранённый CompositeOp=erase при выключенном EraserMode использует существующий max-alpha erase descriptor; сторонний destination-out остаётся закрыт. На ae08f04bc до merge прошли 39 адресных Python-тестов. GPU, native, locked settings и replay не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185328305,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185328305",
+      "updated_at": "2026-11-26T07:19:10Z",
+      "items": [
+        "872-112"
+      ],
+      "body_sha256": "1c0f0e6d3fbc47d768841958b1ba12fd78ad0244abc674c61fd36879682f6232",
+      "body": "Round Marker erase + timer: локально слит 27e5ba6bb. Для EraserMode или CompositeOp=erase native195 host timer остаётся refreshOnly и не добавляет стационарный стирающий dab. На a6d57bd80 до merge прошли 40 адресных Python-тестов и 17 Vitest-тестов, один Vitest-тест пропущен. Native/GPU, replay, host opacity и canvas symmetry не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185365254,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185365254",
+      "updated_at": "2026-11-26T07:21:16Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "1c347f37cea0eb5d2bf10b9c5751c3c0e0e369b5881afb6e44e816d2bb45f714",
+      "body": "Round Marker Scatter + timer: локально слит c224809d7. Скопированная неиспользуемая Scatter option игнорируется и с native195 refreshOnly host timer; normal и erase descriptors проверены без изменения полезной нагрузки. На c0d915d48 до merge прошёл 41 адресный Python-тест. Native/GPU, replay, host opacity и симметрия холста не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185402894,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185402894",
+      "updated_at": "2026-11-26T07:23:24Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "ac81e12f8ea848dc1949bb090c00bacc70552df5e18feef3edcb75f649cbb3b5",
+      "body": "Round Marker geometry + timer: локально слит ea4113e2e. Скопированные неиспользуемые Rotation/Mirror/Ratio/Softness/Sharpness допускаются также с native195 refreshOnly host timer; painter symmetry из canvas resources остаётся отдельным неподдержанным механизмом. На de179ab23 до merge прошли 42 адресных Python-теста. Native/GPU и replay не проверены. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185439949,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185439949",
+      "updated_at": "2026-11-26T07:25:26Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "1e1868b0da70d69f5fe4001f78dcadde300174ad9f2c6f94e155117ae645a55c",
+      "body": "Round Marker Texture + timer: локально слит 75537a3a4. Известные скопированные настройки неиспользуемой текстуры допустимы с native195 refreshOnly host timer; неизвестные ключи по-прежнему отклоняются. На 932ad5be3 до merge прошли 43 адресных Python-теста. Повреждённые embedded-ресурсы, native/GPU и replay специально не проверялись. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7185493714,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185493714",
+      "updated_at": "2026-11-26T07:28:21Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "62bf9b01a3f4620b6f72182452ebd30d4780520198328ba3a7051b5e9218439a",
+      "body": "Round Marker: локальный main 0e3e2734a сохраняет прежнюю обработку скопированных и не читаемых движком цветовых опций также при host timer. Scope и точность остальных механизмов кисти не расширены; native/GPU/replay не проверялись. Это частичное изменение, счётчики не меняются."
+    },
+    {
+      "id": 7185498950,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185498950",
+      "updated_at": "2026-11-26T07:28:38Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "7dd88d52ef6b73b615f36cc233004351adde8f0b61636554426879e42a822b9a",
+      "body": "Дополнение к 0e3e2734a: до слияния прошли 44 адресных Python-теста, независимое source/host-ревью явных блокеров не нашло. Native цвет/ICC, GPU/replay, симметрия и locked settings не проверены."
+    },
+    {
+      "id": 7185520151,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185520151",
+      "updated_at": "2026-11-26T07:29:50Z",
+      "items": [
+        "872-015"
+      ],
+      "body_sha256": "9cc277b716c9c8f9f24df4e2d86d8bd6ef7e90396f1c3c2177f292f8d0839cfe",
+      "body": "GIH: локальный main 4479fc008 учитывает сохранённый needsMovement, когда селектор angular перезаписан constant. Поддержка ограничена plain root alpha Pixel; первый запрос — приближение, активные Qt mask/texture/timer/erase отклоняются. До merge прошли 23 адресных Python теста, source review блокера не нашёл; native/GPU/replay не проверены. Это часть пункта, счётчики без изменений."
+    },
+    {
+      "id": 7185654834,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185654834",
+      "updated_at": "2026-11-26T07:37:22Z",
+      "items": [
+        "872-155"
+      ],
+      "body_sha256": "e0b19be1f20eba5e15010ef2fc91a35ed1483facdbbfda3dfa0c275cb3cf00c0",
+      "body": "Grid division: локальный кандидат расширяет импорт и валидаторы до диапазона Krita 0–25, но на текущем runtime запрос свыше 4096 ячеек даёт пустой результат. Простая замена на исключение может прервать уже частично нарисованный/записанный штрих и не подготовлена к интеграции. Требуется ограниченная по памяти чанковая обработка с сохранением порядка, RNG/выборки источника и транзакционности ordinary/Wash/live/replay; пункт остаётся открытым. Адресные Python-проверки диапазона и Wash прошли, GPU и нативный мазок не проверены. Счётчики без изменений."
+    },
+    {
+      "id": 7185769742,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185769742",
+      "updated_at": "2026-11-26T07:43:44Z",
+      "items": [
+        "872-063"
+      ],
+      "body_sha256": "c3ae6f6c4290d1ac259c7b364133e4129074009914f9c7a3bb072297602eda46",
+      "body": "Hatching без субпиксельной точности: source-аудит Krita bd6e8d0 сохранён локально в 3a57230a4. Krita округляет концы линий отдельно в прямоугольнике каждого dab и использует разные пути KisPainter для AA и non-AA; текущая реализация Grafetto использует бесконечные линии на тайл. Коррекции одного периода недостаточно: остаются per-dab clipping и округление концов, покрытие AA/non-AA и сравнение с native Krita. Код не менялся, тесты не запускались, пункт открыт; счётчики не меняются."
+    },
+    {
+      "id": 7187420173,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187420173",
+      "updated_at": "2026-11-26T09:06:02Z",
+      "items": [
+        "872-115"
+      ],
+      "body_sha256": "52f0cf6cebda9f6700af563017ac753ec348b6e9be8847f1135b5a92da5bc8dc",
+      "body": "Binary: source-аудит pinned Krita bd6e8d0 обнаружил, что режимы регистрируются только для целочисленных пространств (`KoCompositeOps.h`), а `KoColorSpaceMaths<quint8>::xor/and/or` вычисляют операнды через `int(a * INT_MAX - epsilon)`. При значениях U8 больше 1 знаковое умножение способно переполниться до приведения; обычные побитовые операции над байтами не доказаны как эквивалент. Требуется воспроизведение на конкретной нативной сборке и проверка компилятора/оптимизаций. Реализация не заявляется, счётчики без изменений."
+    },
+    {
+      "id": 7187558129,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187558129",
+      "updated_at": "2026-11-26T09:11:14Z",
+      "items": [
+        "872-118"
+      ],
+      "body_sha256": "39b3b7600cfc28d12a7404b3585cd71b2de01e7b61f2b7cf2d8e710c7f51d585",
+      "body": "Modulo source-oracle (локальная ветка agents/872-pixel-modulo-20261126, коммит 131c8238a): для U8 учтены float32 LUT Krita, дальнейшая double-арифметика, DBL_EPSILON и U8 округление; независимое ревью ещё ожидается. При канальной проверке naive float32 `mod` для modulo_shift расходится с source-моделью на 2 из 65536 пар, а для divisive_modulo на 1649 из 65536 (например src=1,dst=1: source-модель 255, float32 0). Это модель исходников, не запуск Krita и не проверка alpha/ICC/GPU; для реализации нужны проверенный integer-эквивалент или иной точный способ и нативный oracle. Счётчики без изменений."
+    },
+    {
+      "id": 7187596538,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187596538",
+      "updated_at": "2026-11-26T09:12:35Z",
+      "items": [
+        "872-118"
+      ],
+      "body_sha256": "69a8d678e7488e89e88bfc2068b625beac5bb2c493b4954bac19f5f9d884cf3b",
+      "body": "Поправка к source-модели Modulo: независимое ревью указало, что pinned вычисляет `(1.0/src)*dst`, а не `dst/src`; порядок исправлен в локальном 2360bde2e. При повторном сравнении с float32-моделью того же порядка divisive_modulo расходится на 1643 из 65536 пар (это программная модель, не измерение GPU). Прежнее число 1649 и старый oracle не использовать. Полная сверка ещё продолжается; счётчики без изменений."
+    },
+    {
+      "id": 7187653483,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187653483",
+      "updated_at": "2026-11-26T09:14:49Z",
+      "items": [
+        "872-025",
+        "872-090"
+      ],
+      "body_sha256": "89279a961e1790da42f5b93e6db1a5cda0c861dd39a968e7a29c864954c0aa6b",
+      "body": "Texture AutoInvertOnErase: статическая сверка pinned kis_texture_option.cpp подтверждает дополнительную инверсию при наличии canvas resources и CurrentEffectiveCompositeOp=erase; результат зависит от движка и способа передачи effective composite. В локальных отдельных KPP и трёх stock bundle Krita 5.3.4.1 при чтении прямых полей PNG metadata не найдено случая, где оба поля Texture/Pattern/Enabled и AutoInvertOnErase имеют canonical true/1. Это ограниченный поиск, а не доказательство отсутствия пресетов; сторонние наборы и неканонические/typed значения не проверялись. Универсальная реализация и native/replay сравнение остаются открыты, счётчики без изменений."
+    },
+    {
+      "id": 7220620034,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7220620034",
+      "updated_at": "2026-11-27T14:18:38Z",
+      "items": [
+        "872-125",
+        "872-026"
+      ],
+      "body_sha256": "8337118e7be61882a09e4717349a0f8431bd2c5555847d6af32475a3dbd4244a",
+      "body": "HSV: локально слит `3af97b91a`; 3 Python-теста прошли до merge, TS/native/GPU не проверены. GIH: локально слит `1f10e5252`; после синхронизации прошли 90 Vitest, 13 Python-тестов и web tsc; native/GPU/replay остаются открыты. Счётчики не менялись."
+    }
+  ]
+}
