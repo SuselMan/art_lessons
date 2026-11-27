@@ -25,6 +25,18 @@ class ImageStampErase262Tests(unittest.TestCase):
             image=Image.new('RGBA',(1,1),pixel)
             self.assertEqual(is_png_native_image(image),expected)
 
+    def test_png_classifier_matches_local_qt5_probe(self):
+        try:
+            from PyQt5.QtCore import QByteArray,QBuffer,QIODevice
+            from PyQt5.QtGui import QImageReader
+        except ImportError:self.skipTest('Qt5 unavailable')
+        for pixel in ((127,127,127,255),(127,127,127,0),(255,0,0,0),(1,2,3,255)):
+            image=Image.new('RGBA',(1,1),pixel);buf=io.BytesIO();image.save(buf,format='PNG')
+            source=QBuffer();source.setData(QByteArray(buf.getvalue()));source.open(QIODevice.ReadOnly)
+            qimage=QImageReader(source,b'PNG').read();self.assertFalse(qimage.isNull())
+            native_image=not qimage.allGray() or any(qimage.pixelColor(x,y).alpha()!=255 for y in range(qimage.height()) for x in range(qimage.width()))
+            self.assertEqual(is_png_native_image(image),native_image)
+
     def test_candidate_scope_excludes_non_erase_and_extra_components(self):
         asset='asset:'+'a'*64
         d={'version':262,'model':'stamp','paperInteraction':0,'tip':{'kind':'bitmap','mask':asset,'color':{'planes':[asset]*3}},
