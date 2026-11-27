@@ -69,6 +69,11 @@ def lower194(data,root,params,name,catalog,external,resource):
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+ if engine=='spraybrush' and not spray_opacity_qt:
+  from native_timing195 import _native_bool
+  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+   if key in params and enabled(params[key]) != _native_bool(params,key):
+    raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
  # Native getInt/getDouble return zero when these properties are absent.
  # The positive-geometry descriptor cannot represent that case yet: do not
  # silently substitute the synthetic bridge defaults 100, 1 and 1.
