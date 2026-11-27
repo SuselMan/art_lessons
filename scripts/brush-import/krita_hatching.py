@@ -44,6 +44,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Krita, independently of texture mode and painting action.  Normalize
     # the local copy only; the original bytes still determine brush identity.
     params=dict(params)
+    # initializeTwin reads this property with getDouble's zero default, even
+    # though the UI-facing options reader uses six. Zero is not represented.
+    if 'Hatching/separation' not in params:
+        raise ValueError('Hatching missing separation (native zero is unsupported)')
     for flag in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
         key='Hatching/bool_'+flag
         value=params.get(key)
