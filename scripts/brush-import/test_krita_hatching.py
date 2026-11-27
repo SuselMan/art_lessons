@@ -18,8 +18,8 @@ class HatchingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'revision204'):validate_portable_profile(bad)
             path=root/'portable.json';path.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
             out=Catalog(root/'roundtrip');portable_bundle(path,out);self.assertEqual(out.brushes,[result])
-    def convert(self,extra=''):
-        data=kpp(engine='hatchingbrush',resources=extra)
+    def convert(self,extra='',*,implicit_hatching_separation=False):
+        data=kpp(engine='hatchingbrush',resources=extra,implicit_hatching_separation=implicit_hatching_separation)
         with tempfile.TemporaryDirectory()as d:return preset(data,'test.kpp',Catalog(Path(d)),{})
     def test_painting_mode(self):
         for action in ('', '<param name="PaintOpAction">1</param>'):
@@ -52,8 +52,8 @@ class HatchingTests(unittest.TestCase):
                 row=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param>'+interval)
                 self.assertNotIn('separation',row['descriptor']['hatching'].get('dynamics',{}))
                 self.assertTrue(any(n['feature']=='hatchingSeparationFallback' for n in row['compatibility']))
-        with self.assertRaisesRegex(ValueError,'explicit separation'):
-            self.convert('<param name="PressureSeparation">true</param>')
+        with self.assertRaisesRegex(ValueError,'missing separation'):
+            self.convert('<param name="PressureSeparation">true</param>',implicit_hatching_separation=True)
         with self.assertRaises(ValueError):
             self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param><param name="SeparationSensor"><![CDATA[<params id="fuzzy"/>]]></param>')
         explicit=self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">2</param>')['descriptor']['hatching']
