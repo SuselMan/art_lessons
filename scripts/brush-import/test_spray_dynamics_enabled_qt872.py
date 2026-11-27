@@ -8,6 +8,17 @@ from native_mask190 import png_preset
 from test_sketch_spray194 import native194
 
 class SprayDynamicsEnabledQt872(unittest.TestCase):
+ def test_typed_shape_dynamics_version_reaches_correct_namespace(self):
+  for version,expected in (('2.2',False),('2.3',True),('3',True),('',True)):
+   for timed in (False,True):
+    with self.subTest(version=version,timed=timed),tempfile.TemporaryDirectory() as tmp:
+     raw=native194('spraybrush',params={'ShapeDynamicsVersion':version,'ShapeDynamics/enabled':'true','ShapeDynamics/randomSize':'true','SprayShape/randomSize':'false','PaintOpSettings/isAirbrushing':'true' if timed else 'false'})
+     node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+     p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamicsVersion')
+     p.set('type','bytearray');p.text=base64.b64encode(version.encode()).decode()
+     path=Path(tmp)/'version.kpp';path.write_bytes(png_preset(node));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+     self.assertEqual(c.skipped,[])
+     self.assertEqual(c.brushes[0]['descriptor']['spray']['dynamics']['randomSize'],expected)
  def test_modern_other_version_qt_enabled_and_timed_guard(self):
   import convert
   for value,expected in [('yes',True),('no',True),(' false ',True),('false',False)]:
