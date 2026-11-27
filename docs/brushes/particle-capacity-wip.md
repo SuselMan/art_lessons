@@ -1,0 +1,22 @@
+# Particle capacity: private prototype
+
+Do not activate or merge this WIP. Existing schema/import/portable limits remain
+16384 points per request. `particleStampChunks` yields bounded iteration-major
+chunks, and `planParticleChunks` validates a whole logical request on a cloned
+solver state, records bounds, then reproduces chunks from another clone. The
+caller must stage output privately and commit the solver and target together;
+any invalid coordinate or resource failure must discard the stage rather than
+silently skip a point or publish a partial request.
+
+Addressed checks cover exact order/state against the existing 16000-point
+solver, 500×300 finite points and rejection without mutation. No renderer uses
+this planner. The ordinary painter currently combines all dabs and all points;
+Particle Wash also applies per-request limits. Integration requires bounded
+CPU memory across dabs, tile discovery before publication, GPU reservations,
+request/gesture identity, replay/preview and rollback on loss/failure. Existing
+Particle212 staging targets a different dual-mask scope and cannot be assumed
+safe for this path without an explicit audit and tests.
+
+Krita native pixel matching, GPU precision, source event timing, unusually large
+or unstable world coordinates and all affected engine/portable roles remain
+open. Do not infer that the checklist item is complete from the private tests.
