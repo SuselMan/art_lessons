@@ -1493,7 +1493,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                        and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24]==16 and payload[25] in (2,6)
                        and engine in ('paintbrush','colorsmudge'))
             if rgb16_png:
-                # Bound dimensions and reject interlace before Pillow can
+                # Bound dimensions before Pillow can
                 # allocate or decompress an otherwise unsupported source.
                 from png_rgb16 import preflight_rgb16
                 preflight_rgb16(payload)
@@ -1501,11 +1501,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             # Pillow narrows RGB/RGBA16 PNG by discarding low bytes, whereas
             # Qt's QImageReader and ARGB32 conversion round 16-bit channels.
             # Decode only the bounded PNG subset we can validate ourselves;
-            # reject larger/interlaced files rather than silently misimport.
+            # reject larger files and unverified combinations rather than silently misimport.
             if rgb16_png:
                 from png_rgb16 import decode_rgb16
                 image=decode_rgb16(payload)
-                notes.append(compatibility('rgb16PngSamples','Bounded noninterlaced RGB/RGBA16 samples and transparency are rounded to 8-bit using the checked Qt5 law. PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+                notes.append(compatibility('rgb16PngSamples','Bounded RGB/RGBA16 samples and transparency, including Adam7, are rounded to 8-bit using the checked Qt5 law. PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             # Pillow's I;16 -> RGBA saturates grayscale samples and loses PNG
             # tRNS alpha. Krita keeps the original key until RGBA64 -> ARGB32.
             # For ALPHAMASK, opaque gray is also converted to the same 8-bit

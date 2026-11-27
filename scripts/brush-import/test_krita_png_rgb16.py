@@ -43,11 +43,33 @@ class KritaRgb16Tests(unittest.TestCase):
                         convert_krita(path,old,{'tip.png':data})
                     self.assertEqual(old.skipped,[])
                     self.assertNotEqual(old.brushes[0]['descriptor']['id'],row['descriptor']['id'])
-    def test_interlaced_rgb16_is_explicitly_rejected(self):
+    def test_interlaced_rgb16_is_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'tip.kpp';path.write_bytes(kpp('<Brush type="png_brush" filename="tip.png" brushApplication="2"/>'))
-            c=Catalog(root/'out');convert_krita(path,c,{'tip.png':png([[(1,2,3)]],3,interlace=1)})
-            self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+            rows=[[(x*10000,y*10000,129) for x in range(4)] for y in range(4)]
+            c=Catalog(root/'out');convert_krita(path,c,{'tip.png':png(rows,3,interlace=1)})
+            self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
+
+    def test_interlaced_rgb16_trns_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'tip.kpp';path.write_bytes(kpp('<Brush type="png_brush" filename="tip.png" brushApplication="2"/>'))
+            rows=[[(x*257,y*513,(x+y)*129) for x in range(9)] for y in range(11)]
+            c=Catalog(root/'out');convert_krita(path,c,{'tip.png':png(rows,3,key=(0,0,0),interlace=1)})
+            self.assertEqual(c.brushes,[]);self.assertIn('interlaced RGB16 PNG transparency',c.skipped[0]['reasons'][0])
+
+    def test_interlace_matches_noninterlaced_public_assets_and_identity(self):
+        rows=[[(x*10000,y*10000,(x+y)*1000,0 if (x,y)==(0,0) else 32768) for x in range(4)] for y in range(4)]
+        for engine in ('paintbrush','colorsmudge'):
+            for application in (0,1,2,3):
+                with self.subTest(engine=engine,application=application),tempfile.TemporaryDirectory() as tmp:
+                    root=Path(tmp);path=root/'tip.kpp'
+                    definition=f'<Brush type="png_brush" filename="tip.png" brushApplication="{application}" AdjustmentVersion="2"/>'
+                    path.write_bytes(kpp(definition,engine=engine));catalogs=[]
+                    for interlace in (0,1):
+                        c=Catalog(root/str(interlace));convert_krita(path,c,{'tip.png':png(rows,4,interlace=interlace)})
+                        self.assertEqual(c.skipped,[]);catalogs.append(c)
+                    self.assertEqual(catalogs[0].brushes[0]['descriptor'],catalogs[1].brushes[0]['descriptor'])
+                    self.assertEqual(catalogs[0].assets,catalogs[1].assets)
 
     def test_oversized_rgb16_is_rejected_before_pillow_raster(self):
         with tempfile.TemporaryDirectory() as tmp:
