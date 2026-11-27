@@ -87,7 +87,7 @@ def compile_lightness_planes(image, *, max_pixels=MAX_PIXELS, **settings):
             if abs(brightness)>1:
                 # qMin/qMax are applied on only one side before qRgba masks
                 # channel values to eight bits; avoid changing old profiles.
-                grays=bytes((min(255,_round(high*gray+high_intercept)) if gray>=midpoint else max(0,_round(low*gray+low_intercept)))&255 for gray in grays)
+                grays=bytes((min(255,math.floor(high*gray+high_intercept+.5)) if gray>=midpoint else max(0,math.floor(low*gray+low_intercept+.5)))&255 for gray in grays)
             else:
                 grays=bytes(min(255,max(0,_round(high*gray+high_intercept if gray>=midpoint else low*gray+low_intercept))) for gray in grays)
     return Image.frombytes('L',image.size,bytes(grays)),alpha_plane

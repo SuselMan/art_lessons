@@ -60,7 +60,7 @@ class LightnessTests(unittest.TestCase):
     def test_legacy_extended_brightness_keeps_qrgba_channel_wrapping(self):
         image=gray([0,64,126,127,255])
         self.assertEqual(compile_lightness_planes(image,brightness=.75)[0].tobytes(),bytes([0,161,60,255,255]))
-        self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,192,255]))
+        self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,193,255]))
         with self.assertRaises(ValueError):compile_lightness_planes(image,brightness=.75,contrast=.1)
     def test_auto_midpoint_alpha_weighting_rounds_before_sum(self):
         source=Image.new('RGBA',(3,1));source.putdata([(64,64,64,255),(192,192,192,255),(255,255,255,0)])
