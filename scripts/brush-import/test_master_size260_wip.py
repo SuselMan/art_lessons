@@ -1,5 +1,7 @@
 import copy
+import tempfile
 import unittest
+from pathlib import Path
 
 from convert import validate_portable_profile
 from independent_mask190 import independent_mask190_scope
@@ -14,6 +16,23 @@ def candidate():
 
 
 class MasterSize260WipTests(unittest.TestCase):
+    def test_real_lowered_pixel_pair_reaches_closed_prototype_scope(self):
+        from native_mask190 import lower_pair
+        from krita_import import _preset_impl
+        from brush_contract import Catalog
+        from test_krita_size_strength import authored
+        settings={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true',
+                  'MaskingBrush/MasterSizeCoeff':'1','MaskingBrush/Preset/brush_definition':
+                  '<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="20"/></Brush>'}
+        raw=authored(settings)
+        with tempfile.TemporaryDirectory() as tmp:
+            parent=lower_pair(raw,'own.kpp',Catalog(Path(tmp)/'out'),{},_preset_impl,{})['descriptor']
+            child=parent['behavior']['dual']['brush']
+            result=build_master260_candidate(parent,child,'multiply',.001,raw)
+        self.assertTrue(independent_mask190_scope(result))
+        self.assertEqual(result['behavior']['dual']['sizePolicy']['coefficient'],.001)
+        with self.assertRaisesRegex(ValueError,'experimental'):validate_portable_profile(result)
+
     def test_constructor_captures_ratio_and_keeps_input_unchanged(self):
         source=candidate();parent=copy.deepcopy(source);child=parent['behavior'].pop('dual')['brush']
         parent['version']=child['version']=190

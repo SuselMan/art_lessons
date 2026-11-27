@@ -43,7 +43,7 @@ def independent_mask190_scope(d):
     if revision==260:
         child=dual['brush']
         if any(k in d for k in ('texture','wet','scatter')) or 'scatter'in child or 'animation'in d['tip'] or 'animation'in child['tip']:return False
-        if set(d['behavior'])-{'version','rendering','spacing','dual'} or set(child['behavior'])-{'version','rendering','spacing'}:return False
+        if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual'} or set(child['behavior'])-{'version','rendering','spacing','speedInput'}:return False
         from round_marker258 import _curve
         if not _curve(d.get('sizeByPressure')) or not _curve(child.get('sizeByPressure')):return False
         return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
