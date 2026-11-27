@@ -68,3 +68,24 @@ it('retains the reservation when retired buffer destruction fails',()=>{
   destroy.mockRestore();old.destroy()
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
+it('requires owner recovery before releasing a quarantined stage',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),old=tiles[0].buffer
+ const release=vi.fn(),pin=target.pinGridDestinations.bind(target)
+ let first=true
+ vi.spyOn(target,'pinGridDestinations').mockImplementation(input=>{
+  const real=pin(input)
+  return {...real,particle212PrepareTransfer:(replacements,bounds)=>{
+   const transfer=real.particle212PrepareTransfer(replacements,bounds)
+   return {...transfer,apply:()=>{transfer.apply();throw Error('publication failed')},revert:()=>{if(first){first=false;throw Error('rollback failed')}transfer.revert()}}
+  }}
+ })
+ try{
+  const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>release}),errors:unknown[]=[]
+  const staged=owner.stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
+  owner.stage.scratch.getOrCreate(staged);owner.stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
+  expect(()=>owner.commit(errors)).toThrow('publication failed');expect(errors).toHaveLength(1)
+  expect(()=>owner.dispose()).toThrow('recovery required');expect(release).not.toHaveBeenCalled()
+  owner.recover();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
+  owner.dispose();expect(release).toHaveBeenCalledOnce()
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
