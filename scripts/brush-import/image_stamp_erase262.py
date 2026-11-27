@@ -32,8 +32,22 @@ def image_stamp_erase_scope(descriptor):
         return False
     if any(k in descriptor for k in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','scatter')):
         return False
+    from round_marker258 import _number,_curve
+    allowed={'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior'}
+    if (set(descriptor)-allowed or not isinstance(descriptor.get('id'),str) or not re.fullmatch(r'imported-[a-f0-9]{16,64}',descriptor['id'])
+            or descriptor.get('category') not in ('line','paint','wet','soft','texture','scatter')
+            or not _number(descriptor.get('spacing'),.000001,2) or not _number(descriptor.get('flow'),0,1)
+            or 'flowSpan' in descriptor and not _number(descriptor['flowSpan'],.01,1)
+            or not _number(descriptor.get('opacity'),0,1) or not _number(descriptor.get('pressureSmoothingPx'),0,100)
+            or descriptor.get('flowPer') not in ('pass','stamp')
+            or not _curve(descriptor.get('sizeByPressure'),8) or not _curve(descriptor.get('flowByPressure')) or not _curve(descriptor.get('opacityByPressure'))):return False
     tip=descriptor.get('tip');b=descriptor.get('behavior')
     if not isinstance(tip,dict) or not isinstance(b,dict):return False
+    import math
+    if not _number(tip.get('hardness'),0,1) or not _number(tip.get('aspect'),1,16) or not _number(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
+    if 'maskBounds' in tip:
+        bounds=tip['maskBounds']
+        if (not isinstance(bounds,dict) or set(bounds)!={'x','y','width','height'} or not _number(bounds['x'],0,1) or not _number(bounds['y'],0,1) or not _number(bounds['width'],1/2048,1) or not _number(bounds['height'],1/2048,1) or bounds['x']+bounds['width']>1 or bounds['y']+bounds['height']>1):return False
     color=tip.get('color');r=b.get('rendering')
     return (tip.get('kind')=='bitmap' and isinstance(tip.get('mask'),str) and re.fullmatch(r'asset:[a-f0-9]{64}',tip['mask']) and not set(tip)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','color'}
             and isinstance(color,dict) and set(color)=={'planes'} and isinstance(color['planes'],list) and len(color['planes'])==3

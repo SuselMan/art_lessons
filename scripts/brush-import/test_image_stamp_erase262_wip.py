@@ -39,9 +39,11 @@ class ImageStampErase262Tests(unittest.TestCase):
 
     def test_candidate_scope_excludes_non_erase_and_extra_components(self):
         asset='asset:'+'a'*64
-        d={'version':262,'model':'stamp','paperInteraction':0,'tip':{'kind':'bitmap','mask':asset,'color':{'planes':[asset]*3}},
+        d={'id':'imported-'+'f'*24,'version':262,'model':'stamp','category':'paint','paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','opacity':1,'pressureSmoothingPx':0,'sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'tip':{'kind':'bitmap','mask':asset,'hardness':1,'aspect':1,'angle':0,'rotation':'fixed','color':{'planes':[asset]*3}},
            'behavior':{'version':2,'erase':True,'rendering':{'mode':'buildUp','accumulation':'directOver','blendMode':'normal'}}}
         self.assertTrue(image_stamp_erase_scope(d))
+        malformed=copy.deepcopy(d);malformed['sizeByPressure']=[[0,float('nan')],[1,1]];self.assertFalse(image_stamp_erase_scope(malformed))
+        malformed=copy.deepcopy(d);malformed['tip']['maskBounds']={'x':.9,'y':0,'width':.2,'height':1};self.assertFalse(image_stamp_erase_scope(malformed))
         for target,key,value in [('behavior','erase',False),('behavior','timing',{}),('tip','animation',{}),('root','texture',{})]:
             bad=copy.deepcopy(d);container=bad if target=='root' else bad[target];container[key]=value
             self.assertFalse(image_stamp_erase_scope(bad))
