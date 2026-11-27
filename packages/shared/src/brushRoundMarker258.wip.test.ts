@@ -1,0 +1,13 @@
+import { expect, it } from 'vitest'
+import { hasRoundMarker258Scope } from './brushRoundMarker258.js'
+
+it('accepts only the bounded untimed marker root',()=>{
+ const d={id:'imported-aaaaaaaaaaaaaaaaaaaaaaaa',version:258,model:'stamp',category:'paint',flow:1,flowPer:'stamp',paperInteraction:0,opacity:1,pressureSmoothingPx:0,spacing:.1,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],tip:{kind:'procedural',profile:{kind:'circleBand',antialias:true},hardness:1,aspect:1,angle:0,rotation:'fixed'},behavior:{version:2,spacing:{mode:'diameter',coefficient:.1,isotropic:true},rendering:{mode:'buildUp',blendMode:'normal',accumulation:'maxAlpha',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ expect(hasRoundMarker258Scope(d)).toBe(true)
+ for(const bad of [
+  {...d,version:true}, {...d,sizeByPressure:[[0,2],[1,2]]}, {...d,pressureSmoothingPx:1},
+  {...d,behavior:{...d.behavior,dual:{brush:{}}}}, {...d,behavior:{...d.behavior,spacing:{...d.behavior.spacing,dynamics:[]}}},
+  {...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,blendMode:'multiply'}}},
+  {...d,tip:{...d.tip,profile:{...d.tip.profile,antialias:false}}},
+ ])expect(hasRoundMarker258Scope(bad)).toBe(false)
+})
