@@ -9,7 +9,7 @@ vec3 hsv251Tone(vec3 c){
  float light=hsv251Light(c),lo=min(c.r,min(c.g,c.b));
  if(lo<0.0){
   float stretch=light-lo;
-  if(light<=1.1920928955078125e-7||stretch<1.1920928955078125e-7)c=vec3(0.0);
+  if(light<=0.00001||stretch<1.1920928955078125e-7)c=vec3(0.0);
   else c=vec3(light)+(c-vec3(light))*light/stretch;
  }
  if(light>1.0)c=min(c,vec3(1.0));
