@@ -13,6 +13,25 @@ Leaf module on purpose: krita_import.py and krita_sketch.py both import it,
 so it must not import either of them (import cycle).
 """
 from brush_numeric import numeric
+import math,re
+
+
+def _generator_double(value, default):
+    """Bounded German-locale fallback after the existing C-decimal path.
+
+    Krita's KisDomUtils::toDouble first calls QString::toDouble and only
+    then QLocale(German)::toDouble. Preserve the existing successful path;
+    accept verified ASCII German decimals/grouping only on its failure.
+    """
+    parsed=numeric(value,None)
+    if parsed is not None:return parsed
+    if not isinstance(value,str):return default
+    text=value.strip()
+    german=r'[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]*)?|,[0-9]+)(?:[eE][+-]?[0-9]+)?'
+    if re.fullmatch(german,text) is None:return default
+    try:result=float(text.replace('.','').replace(',','.'))
+    except ValueError:return default
+    return result if math.isfinite(result) else default
 
 
 def auto_generator_diameter(generator, default=1):
@@ -20,16 +39,15 @@ def auto_generator_diameter(generator, default=1):
 
     A present "radius" wins over "diameter"; without "radius" the
     "diameter" attribute is used, otherwise `default`. A present but
-    unparsable "radius" is read as 0.0 here: the pinned snapshot does not
-    contain kis_dom_utils.cpp, so the KisDomUtils::toDouble fallback could
-    not be compared against it and is deliberately not claimed.
+    unparsable "radius" is read as 0.0. German decimal syntax is admitted
+    only for the explicitly bounded forms in _generator_double.
     """
     if generator is None:
         return numeric(None, default)
     radius = generator.get('radius')
     if radius is not None:
-        return numeric(radius, 0)
-    return numeric(generator.get('diameter'), default)
+        return _generator_double(radius, 0)
+    return _generator_double(generator.get('diameter'), default)
 
 
 def legacy_radius_generator(generator):

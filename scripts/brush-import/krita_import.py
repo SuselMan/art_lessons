@@ -1071,7 +1071,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
         if legacy_radius_generator(generator):
-            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute read as the generator diameter and preferred over "diameter", as the pinned KisAutoBrushFactory does; an unparsable legacy radius is read as 0.0, because the pinned snapshot does not contain kis_dom_utils.cpp and KisDomUtils::toDouble could not be compared against it.','supported'))
+            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
         # Older authored bundles contain rct; Krita reads non-circle shapes as rectangular.
         if shape == 'rct': shape = 'rect'
@@ -1571,7 +1571,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsv':'hsvColor','hue_hsv':'hsvHue','saturation_hsv':'hsvSaturation','inc_saturation_hsv':'hsvIncreaseSaturation','dec_saturation_hsv':'hsvDecreaseSaturation','value':'hsvValue','inc_value':'hsvIncreaseValue','dec_value':'hsvDecreaseValue','color_hsl':'hslColor','hue_hsl':'hslHue','saturation_hsl':'hslSaturation','inc_saturation_hsl':'hslIncreaseSaturation','dec_saturation_hsl':'hslDecreaseSaturation','lightness':'hslLightness','inc_lightness':'hslIncreaseLightness','dec_lightness':'hslDecreaseLightness'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity','color_hsl':'hslColor','hue_hsl':'hslHue','saturation_hsl':'hslSaturation','inc_saturation_hsl':'hslIncreaseSaturation','dec_saturation_hsl':'hslDecreaseSaturation','lightness':'hslLightness','inc_lightness':'hslIncreaseLightness','dec_lightness':'hslDecreaseLightness','color_hsv':'hsvColor','hue_hsv':'hsvHue','saturation_hsv':'hsvSaturation','inc_saturation_hsv':'hsvIncreaseSaturation','dec_saturation_hsv':'hsvDecreaseSaturation','value':'hsvValue','inc_value':'hsvIncreaseValue','dec_value':'hsvDecreaseValue'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2728,6 +2728,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=253
         if depth or not pixel_hsl253_scope(d):raise ValueError('HSL outside closed Pixel253 scope')
         notes.append(compatibility('hsl253','HSL source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'):
+        from pixel_hsi252 import pixel_hsi252_scope
+        if d['version']!=27:raise ValueError('HSI requires closed Pixel252 scope')
+        d['version']=252
+        if depth or not pixel_hsi252_scope(d):raise ValueError('HSI outside closed Pixel252 scope')
+        notes.append(compatibility('hsi252','HSI source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
     if behavior.get('rendering',{}).get('blendMode') in ('hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'):
         from pixel_hsv251 import pixel_hsv251_scope
         if d['version']!=27:raise ValueError('HSV requires closed Pixel251 scope')
@@ -3191,7 +3197,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsv','hue_hsv','saturation_hsv','inc_saturation_hsv','dec_saturation_hsv','value','inc_value','dec_value','color_hsl','hue_hsl','saturation_hsl','inc_saturation_hsl','dec_saturation_hsl','lightness','inc_lightness','dec_lightness'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity','color_hsl','hue_hsl','saturation_hsl','inc_saturation_hsl','dec_saturation_hsl','lightness','inc_lightness','dec_lightness','color_hsv','hue_hsv','saturation_hsv','inc_saturation_hsv','dec_saturation_hsv','value','inc_value','dec_value'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)
@@ -3298,6 +3304,17 @@ def preset(data,name,catalog,external,depth=0,**options):
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
         if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
+        if definition is not None and definition.get('type')=='auto_brush' and result.get('sourceDefaults') is not None:
+            generator=definition.find('MaskGenerator')
+            if generator is not None:
+                radius=generator.get('radius')
+                raw=radius if radius is not None else generator.get('diameter')
+                old=numeric(raw,0 if radius is not None else 1)
+                new=auto_generator_diameter(generator,1)
+                if (isinstance(raw,str) and numeric(raw,None) is None and
+                    new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
+                    result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
+                    finalize_identity(result['descriptor'],data,identity_revision='auto-generator-german-size-v1')
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)
