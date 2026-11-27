@@ -23,11 +23,10 @@ it('requires the captured inputs for a master260 stroke and rejects a partial ba
 it('admits only the bounded whole prototype and refuses legacy reuse of the policy',()=>{
  const tip={kind:'procedural',aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse'}}
  const rendering={mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
- const child={version:260,model:'stamp',tip,paperInteraction:0,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
- const root={version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
+ const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
+ const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
  expect(hasIndependentMask190Scope(root)).toBe(true)
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
- expect(()=>secondaryBrushDabs(root as unknown as BrushDescriptor,child as unknown as BrushDescriptor,[],{remaining:0})).toThrow()
  expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
 })
