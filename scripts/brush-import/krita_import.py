@@ -959,8 +959,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 return matched[0][1], matched[0][0]
         # Krita checks resource name only if filename is empty and MD5 did
         # not match. Restrict name discovery to valid, explicitly scoped PAT
-        # files with a nonempty UTF-8 header name; unknown global names and
-        # bundle metadata are not inferred from filenames.
+        # files with a valid UTF-8 header name. Krita uses the filename as
+        # the PAT name when its header name is empty.
         if pattern and not filename and name:
             if '\ufffd' in name or len(name.encode('utf-8'))>4096:
                 raise ValueError('Unsupported Krita PAT name lookup encoding or length')
@@ -974,7 +974,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                         pat_name=_archive_pat_header_name(value);value.pattern_name=pat_name
                     else:
                         payload=value() if callable(value) else value
-                        pat_name=_valid_pat_header_name(payload,len(payload))
+                        pat_name=_valid_pat_header_name(payload,len(payload),PurePosixPath(candidate_name).name)
                 if not pat_name or pat_name!=name:continue
                 if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
                 named=(candidate_name,value,payload)
@@ -982,6 +982,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 name_matched=True
                 payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
                 return payload,named[0]
+            # Other KoPattern formats or a global resource can have this name;
+            # a local PAT miss cannot justify silently choosing embedded data.
+            raise ValueError('Unsupported unresolved Krita pattern name: '+name)
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
@@ -3575,17 +3578,18 @@ def _archive_pat_header_name(value):
         header=int.from_bytes(prefix[:4],'big')
         if header<25 or header>4121 or header>size:return None
         prefix+=source.read(header-24)
-    return _valid_pat_header_name(prefix,size)
+    return _valid_pat_header_name(prefix,size,PurePosixPath(value.name).name)
 
 
-def _valid_pat_header_name(prefix,total_size):
+def _valid_pat_header_name(prefix,total_size,fallback_name=''):
     if len(prefix)<25 or prefix[20:24]!=b'GPAT':return None
     header,version,w,h,channels,magic=struct.unpack('>6I',prefix[:24])
     if (header<25 or header>4121 or header>len(prefix) or prefix[header-1]!=0 or version!=1 or magic!=0x47504154 or
         w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,2,3,4) or total_size!=header+w*h*channels):return None
     try:name=prefix[24:header-1].decode('utf-8')
     except UnicodeDecodeError:return None
-    return name or None
+    name=name or fallback_name
+    return name if name and len(name.encode('utf-8'))<=4096 and '\ufffd' not in name else None
 
 
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
