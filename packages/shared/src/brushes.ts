@@ -1,3 +1,4 @@
+import {hasPixelHsl253Scope} from './brushPixelHsl253.js'
 import {hasPixelHsv251Scope} from './brushPixelHsv251.js'
 import {hasPixelEasy250Scope} from './brushPixelEasy250.js'
 import {hasPixelPNorm247Scope} from './brushPixelPNorm247.js'
@@ -570,6 +571,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if((d.version===253||record(d.behavior)&&record(d.behavior.rendering)&&['hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsl253Scope(d)))return false
     if((d.version===251||record(d.behavior)&&record(d.behavior.rendering)&&['hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsv251Scope(d)))return false
     if((d.version===250||record(d.behavior)&&record(d.behavior.rendering)&&['easyDodge','easyBurn'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelEasy250Scope(d)))return false
     if((d.version===247||record(d.behavior)&&record(d.behavior.rendering)&&['pNormA','pNormB'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPNorm247Scope(d)))return false

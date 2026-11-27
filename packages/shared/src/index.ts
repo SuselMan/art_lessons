@@ -88,3 +88,5 @@ export * from './brushGallery.js'
 export {hasParticleMask212Candidate} from './particleMask212.js'
 
 export * from './brushPixelHsv251.js'
+
+export * from './brushPixelHsl253.js'
