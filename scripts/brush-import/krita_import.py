@@ -3014,6 +3014,12 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
     params={n.get('name'):n.text or''for n in root.findall('param') if n.get('name') in keys}
+    if root.get('paintopid')=='paintbrush':
+        from native_timing195 import _native_bool
+        mask_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
+        mask_value=_qt_guard_text(mask_node) if mask_node is not None else 'false'
+        if _native_bool({'value':mask_value},'value') != enabled(params.get('MaskingBrush/Enabled')):
+            raise ValueError('Unsupported native masking enabled boolean')
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
     if needs_mask:
         from native_timing195 import _native_bool

@@ -79,6 +79,23 @@ class MaskRatioGuard872Tests(unittest.TestCase):
                             self.assertFalse(catalog.brushes)
                             self.assertIn('master size coefficient',catalog.skipped[0]['reasons'][0])
 
+    def test_typed_enabled_mask_cannot_bypass_coefficient_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for action in ('1','2'):
+                with self.subTest(action=action):
+                    data=authored({**BASE,'PaintOpAction':action,'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'bogus'})
+                    image=Image.open(io.BytesIO(data));text=image.info['preset']
+                    old='<param name="MaskingBrush/Enabled"><![CDATA[true]]></param>'
+                    assert old in text
+                    text=text.replace(old,'<param name="MaskingBrush/Enabled" type="bytearray"><![CDATA[dHJ1ZQ==]]></param>')
+                    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',text)
+                    buf=io.BytesIO();image.save(buf,format='PNG',pnginfo=meta)
+                    path=root/(action+'.kpp');path.write_bytes(buf.getvalue())
+                    catalog=Catalog(root/('out-'+action));convert_krita(path,catalog)
+                    self.assertFalse(catalog.brushes)
+                    self.assertTrue(catalog.skipped)
+
     def test_disabled_master_size_does_not_reject_unused_coefficient(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog=imported(Path(tmp),'independent',{'MaskingBrush/UseMasterSize':'false','MaskingBrush/MasterSizeCoeff':'10'})
