@@ -11,7 +11,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Accept a bounded set of QString integer spellings that Qt getInt reads
     # as 1 or 2, before any mode-dependent guard or normalization runs.
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
-    if action_node is not None and action_node.get('type') in (None, 'bytearray'):
+    if action_node is not None:
         whitespace=' \t\r\n' if action_node.get('type')=='bytearray' else ' \t\r\n\u0085\u00a0\u2003\u202f'
         action=_qt_guard_text(action_node)
         if action_node.get('type')=='bytearray' and '\x00' in action:

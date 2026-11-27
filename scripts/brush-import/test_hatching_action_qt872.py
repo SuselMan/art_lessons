@@ -9,6 +9,17 @@ from test_krita import kpp
 
 
 class HatchingActionQt(unittest.TestCase):
+    def test_non_bytearray_types_follow_qstring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for attr_type in ('string','internal','custom'):
+                for value,mode in (('+001','directOver'),('4294967297','directOver'),('0','alphaDarken'),('garbage','alphaDarken'),('','alphaDarken')):
+                    with self.subTest(attr_type=attr_type,value=value):
+                        xml='<param name="PaintOpAction" type="'+attr_type+'">'+value+'</param>'
+                        d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'out'),{})['descriptor']
+                        self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
+                        if mode=='alphaDarken':
+                            with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                                preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_qvariant_signed_narrowing(self):
         with tempfile.TemporaryDirectory() as tmp:
             for value,mode in (('4294967297','directOver'),('2147483648','alphaDarken'),('-2147483649','alphaDarken'),('-9223372036854775808','alphaDarken'),('9223372036854775808','alphaDarken'),('-9223372036854775809','alphaDarken'),('9999999999999999999','alphaDarken'),('0'*30+'1','directOver'),('0'*30+'9223372036854775807','alphaDarken'),('9'*50,'alphaDarken')):
