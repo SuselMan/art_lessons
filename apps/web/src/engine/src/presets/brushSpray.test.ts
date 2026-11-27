@@ -9,6 +9,15 @@ const spray:BrushSpray={version:1,diameter:100,scale:1,aspect:1,angle:0,count:10
 const brush:BrushDescriptor={id:'test',version:42,model:'stamp',category:'scatter',tip:{kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0},paperInteraction:0,spacing:.25,flow:1,flowPer:'stamp',sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],pressureSmoothingPx:0,opacity:1,spray,behavior:{version:2}}
 const dab:Dab={x:0,y:0,size:100,angle:0,aspectRatio:1,pressure:.5,tiltX:0,tiltY:0,opacity:1,t:0}
 describe('Spray population',()=>{
+ it('retains captured drawing direction for a stationary spray tick',()=>{
+  const shape={...spray,count:1,dynamics:{...spray.dynamics,pathAngle:1}}
+  const old={...brush,version:195,spray:shape}
+  const captured={...old,behavior:{...old.behavior,strokeInput:{version:1 as const,initialDirection:'cursorHistory' as const}}}
+  const pen={sourceTwist:0,sourceTangentialPressure:0,sourceSize:100,sourceScale:1,sourceTime:0}
+  const requests=[{...dab,...pen,x:0,y:0,angle:0,sourceAngle:0},{...dab,...pen,x:0,y:10,angle:0,sourceAngle:Math.PI/2,t:10,sourceTime:10},{...dab,...pen,x:0,y:10,angle:0,sourceAngle:Math.PI/2,t:20,sourceTime:20}]
+  const run=(b:BrushDescriptor)=>{const state=beginBrushBehavior(requests[0],{maskRole190:{version:195,rootId:b.id,childId:'',role:'primary',needTime:true,needSpeed:false,needRandom:false,needGradient:false,stationary195:{family:'spray',callback:'effective'}}});return requests.map(request=>behaviorStampsForDab(b,request,state,[.2,.3,.4])[0].angle)}
+  expect(run(old)).toEqual([0,Math.PI/2,0]);expect(run(captured)).toEqual([0,Math.PI/2,Math.PI/2])
+ })
  it('cursor-follow rotates each timed particle toward its generated radial angle',()=>{
   const dynamics={...spray.dynamics,radialAngle:1},b={...brush,version:195,spray:{...spray,count:8,dynamics}}
   const first=sprayStamps(b,dab,12,3,0),replayed=sprayStamps(b,dab,12,3,0)
