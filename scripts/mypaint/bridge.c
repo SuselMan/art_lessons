@@ -1,8 +1,11 @@
 #include <stdlib.h>
+#include <math.h>
+#include <stdint.h>
 #include "mypaint-brush.h"
 #include "mypaint-tiled-surface.h"
 extern void grafetto_seed(MyPaintBrush *,unsigned);
 extern unsigned grafetto_tile(int,int,int);
+extern void tiled_surface_process_tile(MyPaintTiledSurface *,int,int);
 typedef struct {MyPaintBrush *brush;MyPaintTiledSurface surface;MyPaintSurfaceDrawDabFunction original_draw;} Kernel;
 /* Krita's external eraser applies coverage regardless of the brush's
  * internally calculated alpha_eraser.  The colourize mask gate is retained. */
@@ -21,6 +24,36 @@ void grafetto_base(Kernel*k,int setting,float value){mypaint_brush_set_base_valu
 void grafetto_mapping(Kernel*k,int setting,int input,int n){mypaint_brush_set_mapping_n(k->brush,setting,input,n);}
 void grafetto_point(Kernel*k,int setting,int input,int index,float x,float y){mypaint_brush_set_mapping_point(k->brush,setting,input,index,x,y);}
 void grafetto_external_erase(Kernel*k){k->original_draw=k->surface.parent.draw_dab;k->surface.parent.draw_dab=erase_draw;}
+/* Experimental source-derived sampling oracle. This entry is not used by
+ * authored brushes until the descriptor and resource policy are validated. */
+void grafetto_krita_sample(Kernel*k,float x,float y,float radius,float*out){
+    out[0]=out[1]=out[2]=out[3]=0;
+    if(!isfinite(x)||!isfinite(y)||!isfinite(radius)||radius>64||fabsf(x)>100000000||fabsf(y)>100000000)return;
+    if(radius<1)radius=1;
+    int left=(int)(x-radius),top=(int)(y-radius),side=(int)(2*radius);
+    int right=left+side,bottom=top+side;
+    int tx0=(int)floor((double)left/64),tx1=(int)floor((double)(right-1)/64);
+    int ty0=(int)floor((double)top/64),ty1=(int)floor((double)(bottom-1)/64);
+    int64_t weight_sum=0,alpha_sum=0,red=0,green=0,blue=0;
+    for(int ty=ty0;ty<=ty1;ty++)for(int tx=tx0;tx<=tx1;tx++){
+        tiled_surface_process_tile(&k->surface,tx,ty);
+        uint16_t*tile=(uint16_t*)grafetto_tile(tx,ty,1);
+        if(!tile)return;
+        int x0=left>tx*64?left:tx*64,x1=right<(tx+1)*64?right:(tx+1)*64;
+        int y0=top>ty*64?top:ty*64,y1=bottom<(ty+1)*64?bottom:(ty+1)*64;
+        for(int py=y0;py<y1;py++)for(int px=x0;px<x1;px++){
+            double dx=(double)px-x,dy=(double)py-y,outer=radius+1.0;
+            float rr=0;
+            if(dx*dx+dy*dy<=outer*outer){float fx=(float)px+0.5f-x,fy=(float)py+0.5f-y;rr=fmaxf((fx*fx+fy*fy)/(radius*radius),0);}
+            float raw=(1-rr)*255;int weight=raw>=0?(int)(raw+0.5f):(int)(raw-0.5f);
+            uint16_t*p=tile+(((py-ty*64)*64+(px-tx*64))*4);
+            weight_sum+=weight;alpha_sum+=(int64_t)weight*p[3];red+=(int64_t)weight*p[0];green+=(int64_t)weight*p[1];blue+=(int64_t)weight*p[2];
+        }
+    }
+    if(weight_sum<=0||alpha_sum<=0)return;
+    double values[4]={(double)red/alpha_sum,(double)green/alpha_sum,(double)blue/alpha_sum,(double)alpha_sum/(weight_sum*32768.0)};
+    for(int i=0;i<4;i++){double v=fmax(0,fmin(1,values[i]));out[i]=(float)floor(v*255+0.5)/255.0f;}
+}
 void grafetto_begin(Kernel*k){mypaint_surface_begin_atomic(&k->surface.parent);}
 void grafetto_end(Kernel*k){MyPaintRectangle roi;mypaint_surface_end_atomic(&k->surface.parent,&roi);}
 int grafetto_stroke(Kernel*k,float x,float y,float p,float tx,float ty,double dt){return mypaint_brush_stroke_to(k->brush,&k->surface.parent,x,y,p,tx,ty,dt);}
