@@ -1053,7 +1053,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     d['version']=27
     child_drawing_angle=None
     source_size=None
-    wide_random234=False
+    wide_random234=False; wide_random_mask190=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1254,7 +1254,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['declaredCount']>256 and pipe['mode']=='random':
                 if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
                     raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
-                wide_random234=True
+                wide_random234=not COMPONENT190.get(); wide_random_mask190=COMPONENT190.get()
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
@@ -1307,7 +1307,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
-            if wide_random234 and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
+            if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
@@ -1571,7 +1571,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity','color_hsv':'hsvColor','hue_hsv':'hsvHue','saturation_hsv':'hsvSaturation','inc_saturation_hsv':'hsvIncreaseSaturation','dec_saturation_hsv':'hsvDecreaseSaturation','value':'hsvValue','inc_value':'hsvIncreaseValue','dec_value':'hsvDecreaseValue'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2728,6 +2728,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=252
         if depth or not pixel_hsi252_scope(d):raise ValueError('HSI outside closed Pixel252 scope')
         notes.append(compatibility('hsi252','HSI source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'):
+        from pixel_hsv251 import pixel_hsv251_scope
+        if d['version']!=27:raise ValueError('HSV requires closed Pixel251 scope')
+        d['version']=251
+        if depth or not pixel_hsv251_scope(d):raise ValueError('HSV outside closed Pixel251 scope')
+        notes.append(compatibility('hsv251','HSV source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
     if behavior.get('rendering',{}).get('blendMode') in ('easyDodge','easyBurn'):
         from pixel_easy250 import pixel_easy250_scope
         if d['version']!=27:raise ValueError('Easy Dodge/Burn require closed Pixel250 scope')
@@ -3185,7 +3191,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity','color_hsv','hue_hsv','saturation_hsv','inc_saturation_hsv','dec_saturation_hsv','value','inc_value','dec_value'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)

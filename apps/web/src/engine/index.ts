@@ -39,6 +39,7 @@ import { BrushMipCache } from './src/dabs/BrushMipCache'
 import{ copyBrushSourceContext,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
 import { BrushPreparation, assertNativeImageAdmission,bindBrushPattern, bindBrushGradient,brushUsesStampEffects,brushPreparationPlan, brushPreparationBytes,brushPreparationTransientBytes, BRUSH_PREPARATION_BYTES,streamingSmudgeResources,streamingMaskResources, type BrushPreparationOptions, type BrushPreparationResult } from './src/dabs/BrushPreparation'
 import { importedAssetPixels } from './src/presets/importedBrushes'
+import { assertWideRandomMask190 } from './src/dabs/wideRandomMask190'
 import { hasOpenBrushStroke } from './src/oplog/openBrushStroke'
 import { clearReplayStart } from './src/oplog/clearReplayStart'
 import { cancelRestoreGeneration } from './restoreGeneration'
@@ -4142,6 +4143,9 @@ export class PencilEngine implements PencilEngineAPI {
   async prepareBrush(preset: string, options: BrushPreparationOptions = {}): Promise<BrushPreparationResult> {
     if (this._destroyed || this._contextLost || options.signal?.aborted) return { status: 'cancelled' }
     const descriptor = digitalBrushFromPreset(preset)
+    // Wide Mask190 admission covers the complete root/child bank before
+    // selected-brush program compilation or any asynchronous upload starts.
+    const wideMask190=descriptor.version===190&&assertWideRandomMask190(descriptor,()=>this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const beginCapability=this._beginCapability(descriptor)
     const plan=brushPreparationPlan(descriptor),capabilities=plan.capabilities
     const gradient=descriptor.texture?.material?.kind==='gradient'||descriptor.tip.color && 'gradient' in descriptor.tip.color ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
@@ -4198,6 +4202,9 @@ export class PencilEngine implements PencilEngineAPI {
     // Same immutable preset callers share one generation; raw aliases remain
     // separate keys until their full preparation plans are proven equivalent.
     if (this._destroyed || this._contextLost || options.signal?.aborted) return { status: 'cancelled' }
+    const releaseWide=wideMask190?this._brush.leaseSelectedWideMaskResources(resources):undefined
+    let failed=false
+    try {
     if (this._brushPreparationPreset !== preparationKey) {
       this._brushPreparationGeneration++
       this._brushPreparation.cancel()
@@ -4216,6 +4223,8 @@ export class PencilEngine implements PencilEngineAPI {
       return { status: 'skipped' }
     }
     return result
+    } catch(error) { failed=true;throw error }
+    finally { if(failed){try{releaseWide?.()}catch{/* Preserve the preparation error. */}}else releaseWide?.() }
   }
 
   setPencil(type: string): void  {if(type!==this._opts.pencilType&&this._gridAuthor?.committed&&this._authorInput.isParked)this._cancelOwnedAuthor(false);if(type!==this._opts.pencilType)this._cancelGridAuthorStart();this._opts.pencilType = type}

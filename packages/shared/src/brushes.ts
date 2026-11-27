@@ -1,4 +1,5 @@
 import {hasPixelHsi252Scope} from './brushPixelHsi252.js'
+import {hasPixelHsv251Scope} from './brushPixelHsv251.js'
 import {hasPixelEasy250Scope} from './brushPixelEasy250.js'
 import {hasPixelPNorm247Scope} from './brushPixelPNorm247.js'
 import {hasPixelSoftVariants249Scope} from './brushPixelSoftVariants249.js'
@@ -571,6 +572,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
     if((d.version===252||record(d.behavior)&&record(d.behavior.rendering)&&['hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsi252Scope(d)))return false
+    if((d.version===251||record(d.behavior)&&record(d.behavior.rendering)&&['hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsv251Scope(d)))return false
     if((d.version===250||record(d.behavior)&&record(d.behavior.rendering)&&['easyDodge','easyBurn'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelEasy250Scope(d)))return false
     if((d.version===247||record(d.behavior)&&record(d.behavior.rendering)&&['pNormA','pNormB'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPNorm247Scope(d)))return false
     if((d.version===249||record(d.behavior)&&record(d.behavior.rendering)&&['softLightIFS','softLightPegtop'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelSoftVariants249Scope(d)))return false
@@ -866,7 +868,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || animation.mode!=='dimensions'&&animation.mode!=='xtilt'&&animation.mode!=='ytilt'&&animation.roundingPolicy!==undefined
         || animation.mode!=='dimensions'&&animation.mode!=='angular' && animation.cursorPolicy!==undefined
         || (animation.mode==='dimensions'||animation.mode==='angular'||animation.mode==='xtilt'||animation.mode==='ytilt' ? false : animation.mode==='pressure'||animation.mode==='velocity' ? !numberIn(animation.rank,1,animation.mode==='velocity'?256:2147483647)||!Number.isInteger(animation.rank) : animation.rank!==undefined)
-        || !Array.isArray(animation.frames) || animation.frames.length < (animation.mode==='dimensions'||animation.mode==='angular'?1:2) || animation.frames.length > (animation.mode==='dimensions'||d.version===234?1024:256)
+        || !Array.isArray(animation.frames) || animation.frames.length < (animation.mode==='dimensions'||animation.mode==='angular'?1:2) || animation.frames.length > (animation.mode==='dimensions'||d.version===234||mask190&&d.version===190&&animation.mode==='random'?1024:256)
         || !animation.frames.every(ref) || animation.frames[0] !== d.tip.mask) return false
       if(animation.mode==='dimensions'){
         const dims=animation.dimensions
@@ -878,7 +880,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         if(sequence&&Number(d.version)<115||(random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined))return false
       }else if(animation.dimensions!==undefined||animation.randomPolicy!==undefined)return false
       const frameIds = animation.frames
-      if(d.version===234&&frameIds.length*Number(assetSizes.get(String(frameIds[0])))**2>1024*1024)return false
+      if((d.version===234||mask190&&d.version===190&&animation.mode==='random'&&frameIds.length>256)&&(frameIds.length*Number(assetSizes.get(String(frameIds[0])))**2>1024*1024||animation.geometry!==undefined||d.tip.color!==undefined||d.tip.material!==undefined||d.tip.imageSampling!==undefined))return false
       const sizes = new Set(value.assets.filter(asset => frameIds.includes(asset.id)).map(asset => asset.size))
       if (animation.geometry === undefined) { if (sizes.size !== 1) return false }
       else {
