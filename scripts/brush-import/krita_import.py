@@ -2382,7 +2382,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth==0 and engine=='paintbrush'and _allow_texture_material and root_policy==identity_policy and child_policy==identity_policy and behavior.get('rotation')=={'follow':1,'random':'none'}and child.get('behavior',{}).get('rotation')=={'follow':1,'random':'none'}:
             child_drawing_angle=child_png.getvalue()
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
-        if enabled(params.get('MaskingBrush/UseMasterSize','true')) and not .01<=ratio<=8:
+        from native_timing195 import _native_bool
+        master_enabled=enabled(params.get('MaskingBrush/UseMasterSize','true'))
+        if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value') != master_enabled:
+            raise ValueError('Unsupported native master size boolean')
+        if master_enabled and not .01<=ratio<=8:
             # The old curve path cannot represent the native final-size cap.
             # Do not silently clamp a serialized coefficient into this range.
             raise ValueError('Native master size coefficient outside existing.01..8 bound')
@@ -3011,6 +3015,12 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
     params={n.get('name'):n.text or''for n in root.findall('param') if n.get('name') in keys}
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
+    if needs_mask:
+        from native_timing195 import _native_bool
+        master_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/UseMasterSize'),None)
+        master_value=_qt_guard_text(master_node) if master_node is not None else 'true'
+        if _native_bool({'value':master_value},'value') != enabled(master_value):
+            raise ValueError('Unsupported native master size boolean')
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
     if TIMING195.get():

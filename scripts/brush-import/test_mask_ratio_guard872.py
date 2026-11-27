@@ -1,7 +1,10 @@
+import base64
+import io
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from PIL import Image, PngImagePlugin
 
 from brush_contract import Catalog
 from krita_import import convert_krita
@@ -32,6 +35,26 @@ class MaskRatioGuard872Tests(unittest.TestCase):
                 self.assertEqual(catalog.skipped,[])
                 ids.append(catalog.brushes[0]['descriptor']['id'])
             self.assertNotEqual(*ids)
+
+    def test_qt_true_noncanonical_master_flags_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for typed in (False, True):
+                for value in ('yes', 'no'):
+                    for ratio in ('1', '10'):
+                        with self.subTest(typed=typed, value=value, ratio=ratio):
+                            data=authored({**BASE,'MaskingBrush/UseMasterSize':value,'MaskingBrush/MasterSizeCoeff':ratio})
+                            if typed:
+                                image=Image.open(io.BytesIO(data)); text=image.info['preset']
+                                old='<param name="MaskingBrush/UseMasterSize"><![CDATA['+value+']]></param>'
+                                encoded=base64.b64encode(value.encode()).decode()
+                                text=text.replace(old,'<param name="MaskingBrush/UseMasterSize" type="bytearray"><![CDATA['+encoded+']]></param>')
+                                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',text)
+                                buf=io.BytesIO();image.save(buf,format='PNG',pnginfo=meta);data=buf.getvalue()
+                            path=root/f'{typed}-{value}-{ratio}.kpp';path.write_bytes(data)
+                            catalog=Catalog(root/f'out-{typed}-{value}-{ratio}');convert_krita(path,catalog)
+                            self.assertEqual(catalog.brushes,[])
+                            self.assertIn('master size boolean',catalog.skipped[0]['reasons'][0])
 
     def test_disabled_master_size_does_not_reject_unused_coefficient(self):
         with tempfile.TemporaryDirectory() as tmp:
