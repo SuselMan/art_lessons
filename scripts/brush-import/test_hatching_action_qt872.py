@@ -11,7 +11,7 @@ from test_krita import kpp
 class HatchingActionQt(unittest.TestCase):
     def test_invalid_ascii_letters_use_wash_and_keep_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for value in ('garbage','infinity','TRUE'):
+            for value in ('','   ','garbage','infinity','TRUE'):
                 for typed in (False,True):
                     with self.subTest(value=value,typed=typed):
                         text=base64.b64encode(value.encode()).decode() if typed else value

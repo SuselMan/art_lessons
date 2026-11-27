@@ -17,7 +17,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         if re.fullmatch(r'[+-]?[0-9]{1,10}',action) and -(2**31)<=int(action)<2**31:
             params=dict(params)
             params['PaintOpAction']='1' if int(action)==1 else '2'
-        elif re.fullmatch(r'[A-Za-z]{1,64}',action):
+        elif not action or re.fullmatch(r'[A-Za-z]{1,64}',action):
             # Qt getInt returns zero for this restricted invalid grammar.
             params=dict(params)
             params['PaintOpAction']='2'
