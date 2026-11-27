@@ -9,7 +9,7 @@ it('reserves before staging and releases once after disposal',()=>{
  const release=vi.fn(),reserve=vi.fn(()=>release),authority={gl,assertCurrent:vi.fn()}
  try{
   const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority,maxBytes:64*1024*1024,reserve})
-  expect(reserve).toHaveBeenCalledWith(owner.bytes);expect(release).not.toHaveBeenCalled();owner.stage.discard();owner.release();owner.release();expect(release).toHaveBeenCalledOnce()
+  expect(reserve).toHaveBeenCalledWith(owner.bytes);expect(release).not.toHaveBeenCalled();owner.dispose();owner.dispose();expect(release).toHaveBeenCalledOnce()
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
 it('rejects budget exhaustion before stage ownership or pixel publication',()=>{
@@ -24,6 +24,6 @@ it('retains release authority when the underlying release throws',()=>{
  let first=true,calls=0
  try{
   const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>()=>{calls++;if(first){first=false;throw Error('release failed')}}})
-  owner.stage.discard();expect(()=>owner.release()).toThrow('release failed');expect(()=>owner.release()).not.toThrow();owner.release();expect(calls).toBe(2)
+  expect(()=>owner.dispose()).toThrow('release failed');expect(()=>owner.dispose()).not.toThrow();owner.dispose();expect(calls).toBe(2)
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
