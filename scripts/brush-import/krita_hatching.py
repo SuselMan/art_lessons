@@ -32,13 +32,18 @@ def hatching_preset(data,root,params,name,catalog,external):
             # Qt getInt returns zero for this restricted invalid grammar.
             params=dict(params)
             params['PaintOpAction']='2'
+        elif action_node.get('type')!='bytearray' and len(action)<=128 and action.lstrip('+-').isdecimal() and any(ord(c)>127 for c in action):
+            # QString::toInt uses ASCII decimal digits, unlike Python int.
+            params=dict(params)
+            params['PaintOpAction']='2'
         elif action_node.get('type')=='bytearray':
             try: decoded=action.encode('latin-1').decode('utf-8')
             except UnicodeError: decoded=''
             # QByteArray::toInt does not treat UTF-8 Unicode whitespace as
             # whitespace: this restricted grammar returns 0, hence Wash.
             trimmed=decoded.strip(' \t\r\n\u0085\u00a0\u2003\u202f')
-            if any(c in decoded for c in '\u0085\u00a0\u2003\u202f') and re.fullmatch(r'\+?0{0,8}[12]',trimmed):
+            unicode_digit=(len(trimmed)<=128 and trimmed.lstrip('+-').isdecimal() and any(ord(c)>127 and c.isdecimal() for c in trimmed))
+            if unicode_digit or any(c in decoded for c in '\u0085\u00a0\u2003\u202f') and re.fullmatch(r'\+?0{0,8}[12]',trimmed):
                 params=dict(params)
                 params['PaintOpAction']='2'
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to

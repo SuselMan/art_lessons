@@ -9,6 +9,18 @@ from test_krita import kpp
 
 
 class HatchingActionQt(unittest.TestCase):
+    def test_unicode_decimal_digits_are_qt_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in ('١٢','１２','1٢','𝟙'):
+                for typed in (False,True):
+                    with self.subTest(value=value,typed=typed):
+                        text=base64.b64encode(value.encode()).decode() if typed else value
+                        attr=' type="bytearray"' if typed else ''
+                        xml='<param name="PaintOpAction"'+attr+'>'+text+'</param>'
+                        d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'out'),{})['descriptor']
+                        self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+                        with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                            preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_non_bytearray_types_follow_qstring(self):
         with tempfile.TemporaryDirectory() as tmp:
             for attr_type in ('string','internal','custom'):
