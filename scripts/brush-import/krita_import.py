@@ -832,6 +832,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
     pattern_external = _pattern_bundle_resources(external)
+    archive_external = _archive_resource_keys(external)
     abr_external = _abr_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
@@ -840,6 +841,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         resources={key:(lambda key=key:native_resource190(key))for key in external}
     else:resources=dict(external)
     resources = _BundleResources(resources, pattern_external, abr_external)
+    resources.archive_keys.update(archive_external)
     reference_resources = {}
     reference_resource_names = {}
     reference_resource_types = {}
@@ -854,7 +856,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             # bare explicitly supplied filename retains its legacy binding.
             pool={key:value for key,value in pool.items() if
                   (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower()=='patterns' and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')))
-                  or (len(PurePosixPath(key).parts)==1 and key==PurePosixPath(filename).name and not isinstance(value,_ArchiveResource))}
+                  or (len(PurePosixPath(key).parts)==1 and key==PurePosixPath(filename).name and key not in archive_external and not isinstance(value,_ArchiveResource))}
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         named = [key for key in pool if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         def match(keys):
@@ -966,7 +968,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 if 'patterns' not in types:pool.pop(key,None)
             for key,value in list(pool.items()):
                 parts=PurePosixPath(key).parts
-                if parts and ((len(parts)>1 and parts[0].lower() in ('brushes','gradients','palettes','presets','paintoppresets')) or (len(parts)==1 and isinstance(value,_ArchiveResource) and key not in reference_resource_types)):
+                if parts and ((len(parts)>1 and parts[0].lower()!='patterns' and 'patterns' not in reference_resource_types.get(key,set())) or (len(parts)==1 and (key in archive_external or isinstance(value,_ArchiveResource)) and key not in reference_resource_types)):
                     pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
@@ -3493,6 +3495,15 @@ class _BundleResources(dict):
         super().__init__(values)
         self.pattern_resources = dict(patterns or {})
         self.abr_resources = dict(abr or {})
+        self.archive_keys = set()
+
+
+def _archive_resource_keys(resources):
+    # Keep ZIP origin through ChainMap and the lazy mask-component wrappers.
+    from collections import ChainMap
+    if isinstance(resources,ChainMap):
+        return set().union(*(_archive_resource_keys(mapping) for mapping in resources.maps))
+    return set(getattr(resources,'archive_keys',())) | {key for key,value in resources.items() if isinstance(value,_ArchiveResource)}
 
 
 def _pattern_bundle_resources(resources):
@@ -3552,6 +3563,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
         resources.update({n:_ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         for name in sorted(n for n in names if n.lower().endswith(('.kpp','.myb'))):
             try:
                 if name.lower().endswith('.myb'):

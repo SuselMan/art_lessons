@@ -72,5 +72,13 @@ class PatternMd5Legacy872(unittest.TestCase):
    self.assertEqual(c.brushes,[]);self.assertIn('Missing Krita resource reference',c.skipped[0]['reasons'][0])
  def test_filename_fallback_does_not_resolve_to_bundle_brush(self):
   with tempfile.TemporaryDirectory() as tmp:
-   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('other.png')),('brushes/other.png',raster('PNG'))])
-   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+   for i,namespace in enumerate(('brushes','workspaces')):
+    root=Path(tmp)/str(i);root.mkdir();c=bundle(root,[('paintoppresets/a.kpp',preset_file('other.png')),(namespace+'/other.png',raster('PNG'))])
+    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_mask_component_keeps_zip_origin_for_bare_names(self):
+  from test_independent_mask190 import AUTO
+  from test_krita_size_strength import authored
+  from test_child_drawing_angle120 import P
+  params={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':'other.png'}
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',authored(params)),('other.png',raster('PNG'))]);self.assertEqual(c.brushes,[]);self.assertIn('Missing Krita resource',c.skipped[0]['reasons'][0])
