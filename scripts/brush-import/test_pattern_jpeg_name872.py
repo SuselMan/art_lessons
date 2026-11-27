@@ -31,3 +31,11 @@ class PatternJpegName872(unittest.TestCase):
    extra='<param name="Texture/Pattern/Name">other.jpg</param>'
    c=bundle(root/'b',[('paintoppresets/a.kpp',preset_file('',extra)),('patterns/other.jpg',data),('patterns/x.pat',pat('other.jpg'))]);self.assertEqual(c.brushes,[]);self.assertIn('Ambiguous Krita pattern name',c.skipped[0]['reasons'][0])
    c=bundle(root/'c',[('paintoppresets/a.kpp',preset_file('',extra)),('patterns/other.jpg',raster('PNG'))]);self.assertEqual(c.brushes,[]);self.assertIn('does not match filename',c.skipped[0]['reasons'][0])
+ def test_typed_codec_is_checked_for_filename_and_md5_selection(self):
+  wrong=raster('PNG');digest=hashlib.md5(wrong).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   for i,(ext,md5) in enumerate((('jpg',''),('jpeg',digest),('bmp',digest),('tif',''))):
+    with self.subTest(ext=ext,md5=bool(md5)):
+     root=Path(tmp)/str(i);root.mkdir();name='wrong.'+ext;extra='<param name="Texture/Pattern/PatternMD5Sum">'+md5+'</param>' if md5 else ''
+     c=bundle(root,[('paintoppresets/a.kpp',preset_file(name,extra)),('patterns/'+name,wrong)])
+     self.assertEqual(c.brushes,[]);self.assertIn('does not match filename',c.skipped[0]['reasons'][0])

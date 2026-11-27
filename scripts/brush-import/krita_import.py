@@ -983,14 +983,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if named is not None:
                 name_matched=True
                 payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
-                suffix=PurePosixPath(named[0]).suffix.lower()
-                if suffix in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg'):
-                    try:
-                        with Image.open(io.BytesIO(payload)) as probe:
-                            if probe.format!={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}[suffix]:
-                                raise ValueError('Krita pattern name format does not match filename')
-                    except (OSError,Image.DecompressionBombError) as error:
-                        raise ValueError('Invalid Krita pattern name raster') from error
                 return payload,named[0]
             # Other KoPattern formats or a global resource can have this name;
             # a local miss cannot justify silently choosing embedded data.
@@ -1971,6 +1963,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
             payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
+            suffix=PurePosixPath(resolved_name).suffix.lower()
+            expected={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}.get(suffix)
+            if expected:
+                try:
+                    with Image.open(io.BytesIO(payload)) as probe:
+                        if probe.format!=expected:raise ValueError('Krita pattern format does not match filename')
+                except (OSError,Image.DecompressionBombError) as error:
+                    raise ValueError('Invalid Krita pattern raster') from error
             mask=raster(payload,resolved_name)
             if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle pattern; Krita global resources and bundle registration may select differently.','approximate'))
             if name_matched and resolved_name.lower().endswith(('.jpg','.jpeg')):
