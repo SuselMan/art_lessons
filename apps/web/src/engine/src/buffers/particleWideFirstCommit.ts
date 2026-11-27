@@ -20,7 +20,8 @@ export function commitParticleWideFirstStage(
  try{
   scratch.adopt();scratchApplied=true
   const appliedScratch=liveScratch.particleWideFinalMappingStamp()
-  const retired=target.apply();targetApplied=true
+  // Treat a throwing publication as potentially applied; rollback or quarantine.
+  targetApplied=true;const retired=target.apply()
   appliedScratch()
   detach.detach();detached=true
   appliedScratch()

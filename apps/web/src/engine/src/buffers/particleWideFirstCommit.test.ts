@@ -27,7 +27,7 @@ it('rolls back unmasked scratch when publication fails',()=>{
  try{
   const staged=stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
   stage.scratch.getOrCreate(staged);stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
-  const wrapped={...stage,prepareTargetTransfer:()=>{const real=stage.prepareTargetTransfer();return {...real,apply:()=>{throw Error('injected publication failure')}}}}
+  const wrapped={...stage,prepareTargetTransfer:()=>{const real=stage.prepareTargetTransfer();return {...real,apply:()=>{real.apply();throw Error('injected publication failure')}}}}
   expect(()=>commitParticleWideFirstStage(scratch,wrapped,[])).toThrow('injected publication failure')
   expect(scratch.brushBehavior).toBeUndefined();expect(scratch.peek(old)).toBeNull();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
  }finally{stage.discard();scratch.destroy();target.destroy();pool.destroy()}
