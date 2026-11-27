@@ -17,6 +17,22 @@ request/gesture identity, replay/preview and rollback on loss/failure. Existing
 Particle212 staging targets a different dual-mask scope and cannot be assumed
 safe for this path without an explicit audit and tests.
 
+The first-request stage and its reservation are prototypes only. After a
+cleanup exception the underlying stage marks itself disposed before cleanup
+finishes, while scratch and target destruction can already have released some
+resources. Retrying those destroy methods can release a buffer twice; the
+wrapper therefore retains its reservation permanently on this failure. A
+recoverable design needs per-resource ownership and progress tracking, plus a
+policy for operations whose completion is ambiguous after an exception.
+
+Successful publication returns retired live buffers separately. The caller must
+destroy them before releasing the reservation; the current owner API does not
+enforce this ordering, so it must not be wired to the renderer yet. The 12
+planes per tile estimate has not been audited against all transient allocations.
+Partial errors during target apply and detach, continuation staging, atomic
+multi-dab requests and replay/preview remain unproved. Keep public admission
+closed until these are addressed and independently reviewed.
+
 Krita native pixel matching, GPU precision, source event timing, unusually large
 or unstable world coordinates and all affected engine/portable roles remain
 open. Do not infer that the checklist item is complete from the private tests.
