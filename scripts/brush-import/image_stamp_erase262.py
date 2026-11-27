@@ -15,7 +15,7 @@ IMAGE_ERASE262 = ContextVar("IMAGE_ERASE262",default=False)
 def image_stamp_erase_alpha(image):
     if image.mode not in ('RGB','RGBA'):
         raise ValueError('IMAGESTAMP erase requires RGB or RGBA source')
-    return image.getchannel('A') if image.mode=='RGBA' else Image.new('L',image.size,255)
+    return image.convert('RGBA').getchannel('A')
 
 
 def is_png_native_image(image):

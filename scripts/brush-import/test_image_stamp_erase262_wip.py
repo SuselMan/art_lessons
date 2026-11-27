@@ -12,6 +12,10 @@ class ImageStampErase262Tests(unittest.TestCase):
         image=Image.new('RGB',(3,1));image.putdata([(0,0,0),(255,255,255),(255,0,37)])
         self.assertEqual(list(image_stamp_erase_alpha(image).get_flattened_data()),[255,255,255])
 
+    def test_rgb_transparency_key_is_not_treated_as_opaque(self):
+        image=Image.new('RGB',(2,1));image.putdata([(255,0,0),(0,0,255)]);image.info['transparency']=(255,0,0)
+        self.assertEqual(list(image_stamp_erase_alpha(image).get_flattened_data()),[0,255])
+
     def test_rgba_keeps_alpha_even_for_different_rgb(self):
         image=Image.new('RGBA',(4,1));image.putdata([(0,0,0,128),(255,255,255,128),(255,0,0,0),(10,20,30,255)])
         self.assertEqual(list(image_stamp_erase_alpha(image).get_flattened_data()),[128,128,0,255])
