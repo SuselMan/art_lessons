@@ -8,6 +8,24 @@ from native_mask190 import png_preset
 from test_sketch_spray194 import native194
 
 class SprayDynamicsEnabledQt872(unittest.TestCase):
+ def test_modern_other_version_qt_enabled_and_timed_guard(self):
+  import convert
+  for value,expected in [('yes',True),('no',True),(' false ',True),('false',False)]:
+   for typed in (False,True):
+    for timed in (False,True):
+     with self.subTest(value=value,typed=typed,timed=timed),tempfile.TemporaryDirectory() as tmp:
+      raw=native194('spraybrush',params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':value,'ShapeDynamics/randomSize':'true','PaintOpSettings/isAirbrushing':'true' if timed else 'false'})
+      if typed:
+       node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+       p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/enabled')
+       p.set('type','bytearray');p.text=base64.b64encode(value.encode()).decode();raw=png_preset(node)
+      path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+      if timed and expected:
+       self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+      else:
+       self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+       self.assertEqual(d['spray']['dynamics']['randomSize'],expected)
+       if not timed:convert.validate_portable_profile(d)
  def test_qt_flags_preserve_random_size_only(self):
   for value,expected in [('true',True),('yes',True),('no',True),('YES',True),(' false ',True),('false',False),('0',False),('',False)]:
    for typed in (False,True):

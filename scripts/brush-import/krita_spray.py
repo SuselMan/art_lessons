@@ -61,6 +61,10 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     ordinary=(params.get('PaintOpAction')=='1' and
               all(str(params.get(k,'')).lower() in ('','0','false') for k in
                   ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    if (not whole194 or not ordinary) and params.get('ShapeDynamicsVersion','2.2')!='2.2' and 'ShapeDynamics/enabled' in params:
+        from native_timing195 import _native_bool
+        if enabled(params['ShapeDynamics/enabled']) != _native_bool(params,'ShapeDynamics/enabled'):
+            raise ValueError('Unsupported Spray Qt dynamics enabled outside ordinary BuildUp')
     if not ordinary:
         from native_timing195 import _native_bool
         for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
