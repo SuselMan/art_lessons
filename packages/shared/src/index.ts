@@ -86,3 +86,5 @@ export * from './brushGallery.js'
 
 // Native Particle Wash with an independent mask.
 export {hasParticleMask212Candidate} from './particleMask212.js'
+
+export * from './brushPixelHsv251.js'
