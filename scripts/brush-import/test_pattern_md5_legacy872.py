@@ -64,3 +64,13 @@ class PatternMd5Legacy872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('missing.png',extra)),('patterns/shared.png',data)])
    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_linked_pattern_md5_does_not_resolve_to_bundle_brush(self):
+  data=raster('PNG');digest=hashlib.md5(data).hexdigest()
+  ref='<resources><resource type="patterns" filename="missing.png" md5sum="'+digest+'"/></resources>'
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('missing.png',ref)),('brushes/other.png',data)])
+   self.assertEqual(c.brushes,[]);self.assertIn('Missing Krita resource reference',c.skipped[0]['reasons'][0])
+ def test_filename_fallback_does_not_resolve_to_bundle_brush(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('other.png')),('brushes/other.png',raster('PNG'))])
+   self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)

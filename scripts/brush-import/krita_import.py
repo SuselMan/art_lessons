@@ -849,6 +849,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     def external_match(filename, md5, *, pattern=False):
         pool = dict(external)
         if pattern:
+            # Pattern lookup must not consider a brush, gradient, or other
+            # typed bundle member just because it shares the checksum. A
+            # bare explicitly supplied filename retains its legacy binding.
+            pool={key:value for key,value in pool.items() if
+                  (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower()=='patterns' and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')))
+                  or (len(PurePosixPath(key).parts)==1 and key==PurePosixPath(filename).name and not isinstance(value,_ArchiveResource))}
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         named = [key for key in pool if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         def match(keys):
@@ -958,6 +964,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if pattern:
             for key,types in reference_resource_types.items():
                 if 'patterns' not in types:pool.pop(key,None)
+            for key,value in list(pool.items()):
+                parts=PurePosixPath(key).parts
+                if parts and ((len(parts)>1 and parts[0].lower() in ('brushes','gradients','palettes','presets','paintoppresets')) or (len(parts)==1 and isinstance(value,_ArchiveResource) and key not in reference_resource_types)):
+                    pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if not filename or not matches:
