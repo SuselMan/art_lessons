@@ -39,8 +39,9 @@ def auto_generator_diameter(generator, default=1):
 
     A present "radius" wins over "diameter"; without "radius" the
     "diameter" attribute is used, otherwise `default`. A present but
-    unparsable "radius" is read as 0.0. German decimal syntax is admitted
-    only for the explicitly bounded forms in _generator_double.
+    unparsable "radius" is read as 0.0. Explicit diameter uses zero for
+    the bounded Qt-invalid ASCII forms; other unresolved forms retain the
+    historical default. German syntax is bounded by _generator_double.
     """
     if generator is None:
         return numeric(None, default)
