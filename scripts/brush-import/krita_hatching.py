@@ -38,7 +38,12 @@ def hatching_preset(data,root,params,name,catalog,external):
             params['PaintOpAction']='2'
         elif action_node.get('type')=='bytearray':
             try: decoded=action.encode('latin-1').decode('utf-8')
-            except UnicodeError: decoded=''
+            except UnicodeError:
+                # Non-UTF-8 bytes without NUL cannot be an ASCII Qt integer.
+                if len(action)<=128 and '\x00' not in action:
+                    params=dict(params)
+                    params['PaintOpAction']='2'
+                decoded=''
             # QByteArray::toInt does not treat UTF-8 Unicode whitespace as
             # whitespace: this restricted grammar returns 0, hence Wash.
             trimmed=decoded.strip(' \t\r\n\u0085\u00a0\u2003\u202f')

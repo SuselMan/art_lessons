@@ -734,7 +734,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
-            params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
+            raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
+            try: params[p.get('name')]=raw.decode('utf-8')
+            except UnicodeDecodeError:
+                if engine!='hatchingbrush' or p.get('name')!='PaintOpAction' or len(raw)>128 or b'\0' in raw: raise
+                params[p.get('name')]=raw.decode('latin-1')
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
