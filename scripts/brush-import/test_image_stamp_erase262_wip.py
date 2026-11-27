@@ -51,6 +51,10 @@ class ImageStampErase262Tests(unittest.TestCase):
             descriptor=c.brushes[0]['descriptor'];self.assertEqual(descriptor['version'],262)
             self.assertTrue(image_stamp_erase_scope(descriptor))
             self.assertEqual(len(descriptor['tip']['color']['planes']),3)
+            def values(asset):return set((c.output/c.assets[asset]['file']).read_bytes())
+            self.assertTrue({128,255} <= values(descriptor['tip']['mask']))
+            self.assertIn(255,values(descriptor['tip']['color']['planes'][0]))
+            self.assertIn(255,values(descriptor['tip']['color']['planes'][2]))
             normal=Catalog(root/'public');convert_krita(path,normal,{'tip.png':buf.getvalue()})
             self.assertNotEqual(normal.brushes[0]['descriptor']['version'],262)
 
