@@ -3,6 +3,10 @@ import type { BrushDescriptor, BrushSpray, Dab } from '@grafetto/shared'
 import { sprayRequestGeometry, sprayStamps } from './brushSpray'
 import { beginBrushBehavior, behaviorStampsForDab, brushSourceSpacingAxes } from './brushBehavior'
 import { isBrushSpray } from '../../../../../../packages/shared/src/brushSpray'
+import {DabSystem} from '../dabs/DabSystem'
+import {shapingForDigitalBrush} from './digitalBrushPresets'
+import {mask190RootExecution} from './independentMask190'
+import {hasBrushSourceInputs,packDabs,resolveStationary195Role,unpackDabs} from '@grafetto/shared'
 const encode=(f:(x:number)=>number)=>Array.from({length:257},(_,i)=>Math.round(f(i/256)*65535).toString(16).padStart(4,'0')).join('')
 const lut=encode(x=>x)
 const spray:BrushSpray={version:1,diameter:100,scale:1,aspect:1,angle:0,count:1000,jitter:0,radial:{maximum:1,samples:lut},angular:lut,particle:{shape:'ellipse',width:4,height:2,proportional:false},dynamics:{randomSize:false,fixedAngle:0,randomAngle:0,radialAngle:0,pathAngle:0},color:{perParticle:true,hue:0,saturation:0,value:0,randomOpacity:false}}
@@ -17,6 +21,19 @@ describe('Spray population',()=>{
   const requests=[{...dab,...pen,x:0,y:0,angle:0,sourceAngle:0},{...dab,...pen,x:0,y:10,angle:0,sourceAngle:Math.PI/2,t:10,sourceTime:10},{...dab,...pen,x:0,y:10,angle:0,sourceAngle:Math.PI/2,t:20,sourceTime:20}]
   const run=(b:BrushDescriptor)=>{const state=beginBrushBehavior(requests[0],{maskRole190:{version:195,rootId:b.id,childId:'',role:'primary',needTime:true,needSpeed:false,needRandom:false,needGradient:false,stationary195:{family:'spray',callback:'effective'}}});return requests.map(request=>behaviorStampsForDab(b,request,state,[.2,.3,.4])[0].angle)}
   expect(run(old)).toEqual([0,Math.PI/2,0]);expect(run(captured)).toEqual([0,Math.PI/2,Math.PI/2])
+ })
+ it('authors source angle on first, moving and stationary 195 requests',()=>{
+  const b:BrushDescriptor={...brush,version:195,spray:{...spray,count:2,dynamics:{...spray.dynamics,pathAngle:1}},behavior:{version:2,timing:{version:2,rate:10,hostRate:1,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false},rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+  const role=resolveStationary195Role(b);expect(role).toEqual({family:'spray',callback:'effective'})
+  const sampler=new DabSystem({shaping:shapingForDigitalBrush(b,{size:true,opacity:true})});sampler.recordedPen188=b;sampler.captureSourceSize=true;sampler.captureSourceTime=true;sampler.captureSourceAngle=true;sampler.brushExecution=mask190RootExecution(b,{brushRandom:{version:1,sequentialSeed:123,strokeSeed:456}});sampler.stationary195={...role!,updateSpacingBetweenDabs:false};sampler.timing=b.behavior!.timing!;sampler.initialDirection=.7
+  const pen={sourceTwist:0,sourceTangentialPressure:0},first=sampler.startStroke(20,20,1,0,0,16,0,0,0,pen)
+  const moved=[...sampler.continueTimedStroke(20,36,1,0,0,16,0,0,100,'real',pen)]
+  const preview=sampler.forkForPreview(),predicted=[...preview.continueTimedStroke(20,36,1,0,0,16,0,0,300,'hold',pen)]
+  const hold=[...sampler.continueTimedStroke(20,36,1,0,0,16,0,0,300,'hold',pen)]
+  expect(first[0].sourceAngle).toBeCloseTo(.7);expect(moved.length).toBeGreaterThan(0);expect(hold.length).toBeGreaterThan(0)
+  expect(moved.at(-1)!.sourceAngle).toBeCloseTo(Math.PI/2,5);expect(hold.at(-1)!.sourceAngle).toBeCloseTo(Math.PI/2,5);expect(predicted).toEqual(hold)
+  const restored=unpackDabs(packDabs([...first,...moved,...hold]));expect(hasBrushSourceInputs(b,restored,restored.at(-1))).toBe(true)
+  expect(restored.at(-1)!.sourceAngle).toBe(hold.at(-1)!.sourceAngle)
  })
  it('cursor-follow rotates each timed particle toward its generated radial angle',()=>{
   const dynamics={...spray.dynamics,radialAngle:1},b={...brush,version:195,spray:{...spray,count:8,dynamics}}
