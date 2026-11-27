@@ -20,3 +20,10 @@ information if the tool state changes. PNG RGB tRNS is not necessarily opaque.
 No runtime admission, GPU verification, native-pixel comparison, source UI
 locked-state behavior, replay or dynamic/dual/timer/other-format support is
 claimed. The original import remains unchanged outside the private context.
+
+A mock-GL route test with existing version84 confirms the retained RGBA upload,
+original-alpha shader and erase uniform are selected together. It does not
+establish actual GPU pixel values. On direct invocation the composition uniform
+is read from descriptor `behavior.erase`, while `effectiveErase` is also passed
+separately to the painter. Admission must require these to agree and bind the
+same descriptor and erase mode for the full gesture before the 262 gate opens.
