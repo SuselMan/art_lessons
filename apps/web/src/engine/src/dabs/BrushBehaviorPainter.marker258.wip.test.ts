@@ -38,6 +38,15 @@ it('does not advance the previous native circle for a rejected small dab',()=>{
  expect(()=>painter.paint(target,[first],{sizeMultiplier:1}as PencilPreset,other,{size:true,opacity:true},[1,0,0],scratch)).toThrow(/identity changed/)
  const legacy=structuredClone(brush);legacy.version=28
  expect(()=>painter.paint(target,[first],{sizeMultiplier:1}as PencilPreset,legacy,{size:true,opacity:true},[1,0,0],scratch)).toThrow(/identity changed/)
+ brush.version=28
+ expect(()=>paint(first)).toThrow(/identity changed/)
+ brush.version=258
+ const originalId=brush.id;brush.id='imported-bbbbbbbbbbbbbbbbbbbbbbbb'
+ expect(()=>paint(first)).toThrow(/identity changed/)
+ brush.id=originalId
+ const originalCurve=brush.sizeByPressure;brush.sizeByPressure=[[0,.5],[1,.5]]
+ expect(()=>paint(first)).toThrow(/identity changed/)
+ brush.sizeByPressure=originalCurve
  expect(scratch.brushBehavior?.previousCoverageCircle?.x).toBe(10)
  expect(scratch.brushBehavior?.previous?.x).toBe(10)
  paint(dab(20,30,.01))
