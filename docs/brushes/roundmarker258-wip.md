@@ -40,6 +40,12 @@ scale as float32. Merely adding capture and the current helper is therefore not
 an exact implementation; a new float64 representation or a separately captured
 native admission decision with an explicit trust/validation contract is needed.
 
+On rejection Krita returns the default zero `KisSpacingInformation`; its
+`KisDistanceInformation::getNextPointPositionIsotropic` applies the .5px floor.
+The versioned sampler now applies that floor after rejected requests. Tests
+cover constant pressure and a rejected-to-admitted pressure transition; spline
+interpolation and full native request cadence are not claimed identical.
+
 The selected candidate is an explicit, versioned pair of float64 values rather
 than a boolean decision: it keeps the values independently range-checkable on
 the server and consumers and leaves the semantic decision reproducible. The

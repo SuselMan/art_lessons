@@ -31,6 +31,24 @@ function expectGap(dabs: Dab[], expected: number) {
 }
 
 describe('Krita auto spacing in the live dab sampler', () => {
+  it('uses the native distance floor after a rejected marker request',()=>{
+    const rejected=system(100);rejected.autoSpacing!.mode='diameter';rejected.captureMarker258=true
+    expectGap(line(rejected,30,.01),.5)
+    const admitted=system(100);admitted.autoSpacing!.mode='diameter';admitted.captureMarker258=true
+    expectGap(line(admitted,.1,1),10)
+  })
+  it('keeps the floor until the first admitted request when pressure increases',()=>{
+    const sys=system(100);sys.autoSpacing!.mode='diameter';sys.captureMarker258=true
+    const dabs=sys.startStroke(0,0,.01,0,0,30)
+    for(let x=10;x<=100;x+=10)dabs.push(...sys.continueStroke(x,0,x<30?.01:.2,0,0,30))
+    dabs.push(...sys.endStroke(30))
+    const admitted=(d:Dab)=>d.markerSourceScale!*d.markerSourceScale!*d.markerSourceSize!>=.01
+    expect(dabs.some(d=>!admitted(d))).toBe(true)
+    expect(dabs.some(admitted)).toBe(true)
+    const crossing=dabs.findIndex((d,i)=>i>0&&admitted(d)&&!admitted(dabs[i-1]))
+    expect(crossing).toBeGreaterThan(0)
+    expect(dabs[crossing].x-dabs[crossing-1].x).toBeCloseTo(.5,5)
+  })
   it('uses actual pressure diameter and square-root spacing without nominal caps', () => {
     expectGap(line(system(), 100), 4)
     expectGap(line(system(), 100, .25), 2)

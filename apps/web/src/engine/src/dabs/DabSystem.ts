@@ -1,5 +1,6 @@
 import{tangentConstructorIsPoint195}from'../presets/tangentConstructor195'
 import { mask190SourceSize } from '../presets/independentMask190'
+import { roundMarker258Admitted } from '../presets/roundMarker258.wip'
 import{assertRecordedPen188Inputs,assertRecordedPen188Values}from '../presets/recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,canonicalPenInput,interpolatePenInput,type RecordedPenInput}from '@grafetto/shared'
 import{hasMyPaintTimer177Scope}from'@grafetto/shared'
@@ -981,6 +982,12 @@ export class DabSystem {
   }
 
   private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number): number {
+    // Krita's rejected Round Marker paintAt returns the default zero spacing;
+    // KisDistanceInformation applies its 0.5px floor to the next request.
+    if(this.captureMarker258&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
+      this._spacingAxes={x:.5,y:.5,angle:0}
+      return .5
+    }
     if(this.mypaintTiming177){
       const diameter=this._mypaintDiameter177
       if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint177 constructor diameter')
