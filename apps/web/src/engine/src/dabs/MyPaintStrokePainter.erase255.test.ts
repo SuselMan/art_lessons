@@ -2,6 +2,7 @@ import{it,expect,beforeAll,vi}from'vitest'
 import{readFileSync}from'node:fs'
 import type{BrushDescriptor,Dab}from'@grafetto/shared'
 import{MYPAINT_SCHEMA}from'@grafetto/shared'
+import{mypaint177}from'../../../../../../packages/shared/src/mypaintTimer177.testFixture'
 import{prepareMyPaintKernel}from'../presets/mypaintKernel'
 import{MyPaintStrokePainter}from'./MyPaintStrokePainter'
 import type{BehaviorScratch}from'./BrushBehaviorPainter'
@@ -29,4 +30,9 @@ it('external erase ignores internal eraser mappings, preserving old replay and c
 it('Krita mask suppresses erasure at full colorize',()=>{
  const pixels=draw(255,0,[[0,0],[1,0]],true,12,1)
  expect(pixels.every(v=>v===255)).toBe(true)
+})
+it('rejects direct runtime use with an unsupported compositor before touching state',()=>{
+ const brush=mypaint177();brush.version=255;delete brush.behavior!.timing;delete brush.behavior!.spacing;delete brush.mypaint!.surfacePolicy;brush.mypaint!.settings=[];brush.mypaint!.erase=true;brush.mypaint!.kritaEraseResetBase=true;brush.behavior!.rendering!.blendMode='multiply'
+ const painter=new MyPaintStrokePainter(),destroy=vi.fn(),scratch={brushNative:{destroy}}as unknown as BehaviorScratch
+ try{expect(()=>painter.paint({}as ILayerBuffer,[],brush,[1,0,0],{size:true,opacity:true},scratch)).toThrow('Invalid MyPaint external erase255 policy');expect(destroy).not.toHaveBeenCalled()}finally{painter.destroy()}
 })
