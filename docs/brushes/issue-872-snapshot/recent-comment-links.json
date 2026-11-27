@@ -1,6 +1,449 @@
 {
-  "coverage": "comments created from 2026-11-26T07:00:00Z through latest fetched; not a complete mapping of all comments",
+  "coverage": "all comments present at initial snapshot; empty items means general log, not unreviewed",
   "comments": [
+    {
+      "id": 7175117720,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175117720",
+      "updated_at": "2026-11-25T21:28:10Z",
+      "items": [
+        "872-134"
+      ],
+      "body_sha256": "ed45187da56811581928d60ed0c6c71193b9eafb21c4906f259e54bbc137dc52",
+      "body": "Локальный `097522db3`: PressureIn для силы scalar-текстуры Pixel ограничен режимами multiply/subtract. Replay учитывает максимум давления записанных dab; совпадение с максимумом всех входных событий Krita не доказано. Тесты этого изменения не запускались; счётчик чек-листа не менялся."
+    },
+    {
+      "id": 7175381898,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175381898",
+      "updated_at": "2026-11-25T21:40:02Z",
+      "items": [
+        "872-268",
+        "872-093"
+      ],
+      "body_sha256": "e12246995fe91ee42a5a48ec833912c05e71b29a5dd4a7902e5d2f8aafe4768c",
+      "body": "Локально `68f7f8445/cbcc565b3` (до `b0cf7ae05`): статические HSV root Pixel, обычный Build-up, normal, без маски/таймера/ластика и цветного наконечника, при явно выключенной UseCurve; QByteArray для этих полей новым путём не поддерживается. Цветовое соответствие ICC и нативный мазок не проверены. `ef07377ce`: ограниченная Qt-обработка Spray followCursor в ordinary Build-up без mask/timer/erase, для активной ShapeDynamics 2.3; для вновь допускаемых истинных значений требуется явный конечный вес 0..1. Тесты этих изменений не запускались. Счётчик не изменён."
+    },
+    {
+      "id": 7175420100,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175420100",
+      "updated_at": "2026-11-25T21:41:46Z",
+      "items": [
+        "872-061"
+      ],
+      "body_sha256": "31f73f9a29d3409e547d1a31bb345bf9ce9302916b29ee84af2c4d6aa0aa3c38",
+      "body": "Локальный `0dea234ab` исправляет отсутствующий `Hatching/angle`: используется 0 согласно `initializeTwin` и default `getDouble`, вместо прежнего −60. Явные значения сохранены. UI и locked settings могут записать значение до чтения и не проверены; нативная Krita и тесты изменения не запускались. Счётчик чек-листа не менялся."
+    },
+    {
+      "id": 7175436262,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175436262",
+      "updated_at": "2026-11-25T21:42:32Z",
+      "items": [
+        "872-061"
+      ],
+      "body_sha256": "91f025899581c869b45f766b77ea69cfcc6c2c4fb5b8d6e4298abe1fb9f03b62",
+      "body": "Исправление к предыдущему комментарию о `0dea234ab`: найдено расхождение между двумя чтениями Krita. `initializeTwin` действительно получает 0, но paintop для угла использует `KisHatchingOptionsData::angle`, который при отсутствии поля получает −60. Поэтому изменение отсутствующего angle на 0 ошибочно; готовится точечное исправление. Толщину и origin автоматически не приравниваем к этому случаю: они читаются другим путём. Тесты и нативная Krita не запускались; счётчик не изменён."
+    },
+    {
+      "id": 7175523233,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175523233",
+      "updated_at": "2026-11-25T21:46:36Z",
+      "items": [
+        "872-268"
+      ],
+      "body_sha256": "3aae6bb3c38a1c2ead466e93ed93eb7a967dad0323bad861c2acd722f8cfe6a0",
+      "body": "Локальные `01db74994/fc0a87a75` включены до `ab15e7a3a`: статический HSV Pixel в ограниченном ordinary Build-up normal root scope без mask/timer/erase и цветного tip читает проверенные QByteArray checked/UseCurve/Value. Для активной typed-кривой вне этого статического пути в данном scope предусмотрен явный отказ; прочие generic typed области остаются открытыми. Тесты не запускались, счётчик чек-листа не изменён."
+    },
+    {
+      "id": 7175564641,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175564641",
+      "updated_at": "2026-11-25T21:48:29Z",
+      "items": [
+        "872-268"
+      ],
+      "body_sha256": "9b0aae1c0671c5f606116bc977cc04ab619e43bddb12f09fdeefb7f0d27eb2e8",
+      "body": "Локальный `f62d6b319` расширяет ограниченный статический HSV Pixel: ordinary Build-up normal root без mask/timer/erase и цветного tip, Qt QString checked `yes/no` и false-значения UseCurve без учёта регистра; noncanonical checked с активной динамической кривой в этом scope явно отклоняется. Остальные комбинации и нативный цвет/ICC остаются открытыми. Тесты не запускались, счётчик не менялся."
+    },
+    {
+      "id": 7175606488,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175606488",
+      "updated_at": "2026-11-25T21:50:29Z",
+      "items": [
+        "872-268"
+      ],
+      "body_sha256": "b56776774191eceff3b99c226c1e23788fa3332607b4db9c8406497d99c77d6f",
+      "body": "Локальный `d9972cddf`: в ограниченном Pixel ordinary Build-up normal root без mask/timer/erase и цветного tip QString checked `yes/no` с активной canonical UseCurve и единственным датчиком pressure сохраняет динамику HSV и силу 0..1. Остальные датчики и typed-варианты этого пути остаются вне поддержки; нативное цветовое сравнение и ICC не проверены. Тесты не запускались; счётчик не менялся."
+    },
+    {
+      "id": 7175639869,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175639869",
+      "updated_at": "2026-11-25T21:52:03Z",
+      "items": [
+        "872-268"
+      ],
+      "body_sha256": "dc0231742a48f315f1cdbdbf3c173d922d581aaf48be78cd201267d0d0d2e761",
+      "body": "Локальный `a67adbc16`: в ограниченном Pixel root normal Build-up без mask/timer/erase и цветного tip QString `UseCurve=yes/no` трактуется как Qt true и сохраняет HSV при одном датчике pressure; strength 0..1, checked canonical или Qt-true. Другие датчики нового пути и типизированные варианты вне области остаются с явным отказом. Native/ICC не проверялись, тесты не запускались; счётчик не менялся."
+    },
+    {
+      "id": 7175767328,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175767328",
+      "updated_at": "2026-11-25T21:58:02Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "b4a9500b3a1959deb311c203894ee29c21a9b7e137981c25117133b667f00db2",
+      "body": "Локально `754646377`: Spray ShapeDynamics 2.3 fixedAngle в обычном Build-up без mask/timer/erase учитывает native quint16; после преобразования значения >360 явно отклоняются. Например, -90 в Krita становится 65446°, поэтому прежнее значение -90 в Grafetto было неверным; сводить его по модулю 360 до взвешенной интерполяции нельзя. Legacy 2.2 и значения >360 остаются открыты. Тесты и native-мазки не запускались; счётчики не меняются.\n"
+    },
+    {
+      "id": 7175810751,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175810751",
+      "updated_at": "2026-11-25T22:00:07Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "61746e9815ee99e3abb47260a0a60ece8154afb16f5c43fedcaaa14b457af60b",
+      "body": "Обновление к quint16: локальный `7751c18fc` поддерживает Spray 2.3 fixedAngle >360 путём modulo 360 только без активной randomRotation/followCursor/followDrawingAngle интерполяции; при интерполяции остаётся явный отказ. Ordinary Build-up без mask/timer/erase; native float/raster и RNG approximate. Legacy 2.2 отдельно открыт. Тесты и native-мазки не запускались, счётчики не меняются.\n"
+    },
+    {
+      "id": 7175848165,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175848165",
+      "updated_at": "2026-11-25T22:01:55Z",
+      "items": [
+        "872-110"
+      ],
+      "body_sha256": "42df910d87ff0b2063d3fe4dd74c0af098d56094e883a8939b296b3cab217ef4",
+      "body": "Particle Erase: локальная интеграция `454b5cbb7` поддерживает ограниченный ordinary root Build-up без таймера; source/code review проведён. GPU, replay, нативное сравнение и тесты не запускались. Полный пункт EraserMode для остальных движков остаётся открытым; счётчики не менялись."
+    },
+    {
+      "id": 7175868551,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175868551",
+      "updated_at": "2026-11-25T22:02:53Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "9db2ec08db7373ab05f1d962e2a5886570cf73f1b275a7ef360811f6c6a2aeda",
+      "body": "Локально слит `1b5d5d34c`: для обычного native Spray Build-up без mask/timer/erase отсутствующий `Spray/particleCount` соответствует Krita и равен 0; density и fillBackground остаются независимыми. Подготовлены тестовые случаи, тесты и сравнение рендера не запускались. Полный пункт не закрыт, счётчики без изменений."
+    },
+    {
+      "id": 7175898300,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175898300",
+      "updated_at": "2026-11-25T22:04:19Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "c5796370903b1ff9ed43b80ffd9dd96aac3b49574cbf7e91b773d2f0bbe98ec5",
+      "body": "Локально слит `14643546d`: отсутствующий `Spray/coverage` при активной плотности читается как 0 в ordinary native Build-up без mask/timer/erase, согласно pinned Krita; фоновая заливка независима. Подготовлены тестовые случаи, тесты и native rendering не запускались. Полный пункт остаётся открытым, счётчики без изменений."
+    },
+    {
+      "id": 7175912947,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175912947",
+      "updated_at": "2026-11-25T22:05:01Z",
+      "items": [
+        "872-259"
+      ],
+      "body_sha256": "b70a0e3d4171280427ddd34879cf698f6d2e24637becd38b9aae2c091c3cdf14",
+      "body": "Dyna: локальный `a6516dcac` не подставляет видимый диаметр 3 при отсутствии Dyna/diameter (native fallback 0), а явно отклоняет неподдержанный нулевой диаметр. Это защитный отказ, не реализация пустого мазка; тесты не запускались, счётчик не менялся."
+    },
+    {
+      "id": 7175918067,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175918067",
+      "updated_at": "2026-11-25T22:05:15Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "d9c0bd244481208d473b949c0e2ec3a23ad1a908568f21d9eef5b1e57a682945",
+      "body": "Локально слит `8c7997841`: отсутствующий `Spray/jitterMoveAmount` при включённом jitterMovement теперь 0 в ordinary native Build-up без mask/timer/erase, согласно pinned Krita. RNG и растр остаются приближёнными. Тесты и native rendering не запускались; пункт открыт, счётчики не менялись."
+    },
+    {
+      "id": 7175944655,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175944655",
+      "updated_at": "2026-11-25T22:06:29Z",
+      "items": [
+        "872-087"
+      ],
+      "body_sha256": "41f483674526c27075582f11ce77197040f35398c9d43185da757a4748000916",
+      "body": "Dyna: локальный `01bc405fd` читает флаг второго круга только из исторического native ключа `Dyna/useTwoCirles` и учитывает Qt boolean; правильно написанное поле само по себе не включает второй круг. Source/code review проведён, тесты не запускались; счётчик не менялся."
+    },
+    {
+      "id": 7175956752,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175956752",
+      "updated_at": "2026-11-25T22:07:02Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "8f929f5503d2b24cbf2b55050105b8884176bd03f88a469150ba8a997d7ab3a5",
+      "body": "Локально слит `5a013ee7b`: заданные размеры Spray Shape читаются как Qt int в ordinary Build-up без mask/timer/erase. Отсутствующие и нулевые размеры, proportional rounding и native rendering остаются открытыми; тесты не запускались. Счётчики без изменений."
+    },
+    {
+      "id": 7175967159,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175967159",
+      "updated_at": "2026-11-25T22:07:30Z",
+      "items": [
+        "872-070"
+      ],
+      "body_sha256": "d02ec487c16b70b43daaf8cfd1ee7937cbdf742a920ca3825b105cc38df6d707",
+      "body": "Dyna: локальный `c2e40a268` учитывает Qt boolean для EraserMode и Dyna/enableLine и явно отклоняет активные значения, включая `no`. Это защитный отказ, не реализация линии или ластика; тесты не запускались, счётчик не менялся."
+    },
+    {
+      "id": 7175978747,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175978747",
+      "updated_at": "2026-11-25T22:08:04Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "542880390b0537324a46f4eb46e7ef606afc2e70bf641726648d3c8a2ee0319a",
+      "body": "Локально слит `d0ec017d0`: заданный диаметр Spray читается как Qt int с приведением к quint16 для ordinary Build-up без mask/timer/erase. Отсутствующий и нулевой диаметр остаются открытыми; тесты и сравнение с native не запускались. Счётчики без изменений."
+    },
+    {
+      "id": 7175994766,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175994766",
+      "updated_at": "2026-11-25T22:08:49Z",
+      "items": [
+        "872-259"
+      ],
+      "body_sha256": "c693d51db7ac93bade2105bdb540395a3b6f1865bb863288d4b69139b6fab545",
+      "body": "Dyna: локальный `edfe74ca1` разбирает диаметр как Qt QString/QByteArray getInt с приведением к quint16; результат поддерживается в диапазоне 3..32, остальные значения отклоняются. Source/code review проведён, тесты не запускались, счётчик не менялся."
+    },
+    {
+      "id": 7176001545,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176001545",
+      "updated_at": "2026-11-25T22:09:09Z",
+      "items": [
+        "872-093"
+      ],
+      "body_sha256": "df6d656a3a0782ef082e06787aba677f7dccf657035d0379a67994dfc1713524",
+      "body": "Локально слит `1eb8a2fb7`: отсутствующий Spray spacing читается как 0 для ordinary Build-up без mask/timer/erase. Runtime сохраняет нижний предел .5px; точная cadence и поведение малого диаметра требуют сверки с Krita. Тесты не запускались, счётчики без изменений."
+    },
+    {
+      "id": 7176015698,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176015698",
+      "updated_at": "2026-11-25T22:09:49Z",
+      "items": [
+        "872-070"
+      ],
+      "body_sha256": "a298f50c163176c857a0f488b023019e0f20adb7d05d6d903e293a71c91ff7a3",
+      "body": "Dyna: локальный `b7bd21d09` принимает конечный Dyna/action в [0,1) как Circle согласно ограниченному преобразованию getDouble → quint8 в Krita 3.1. Другие действия и преобразования вне этой области остаются открытыми. Source/code review проведён, тесты не запускались; счётчик не менялся."
+    },
+    {
+      "id": 7176025062,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176025062",
+      "updated_at": "2026-11-25T22:10:15Z",
+      "items": [
+        "872-152"
+      ],
+      "body_sha256": "3aba35cc290eaec77af4dc68627519d5f7f3eac2a45eadb65e0c970f05de0c6e",
+      "body": "Локально слит `d8053fcdc`: при отсутствии diameter/scale/aspect в ordinary native Spray Build-up без mask/timer/erase импорт явно отказывает вместо подмены нулевых native значений положительными. Это защита, не реализация нулевой геометрии. Тесты не запускались; счётчики без изменений."
+    },
+    {
+      "id": 7184256307,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184256307",
+      "updated_at": "2026-11-26T06:15:52Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "b475d590825c3a080b8bef9b461defa7fceb3c768a4a412b2d311712929c800b",
+      "body": "Round Marker: локальный коммит `7570defc4` обрабатывает игнорируемую движком динамику Flow при строго `FlowValue=1`. Тесты не запускались, сверка поведения и оставшиеся варианты Flow открыты. Счётчики без изменений."
+    },
+    {
+      "id": 7184267756,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184267756",
+      "updated_at": "2026-11-26T06:16:33Z",
+      "items": [
+        "872-010"
+      ],
+      "body_sha256": "3f533b7c32da895d00dedd64edadaf332833f0eba2479ab37ee34af8f443475e",
+      "body": "Unsharp: локально слит `86498d36c`, расширена поддержка amount до диапазона 0…99,99; radius > 16 пока не поддержан. Нативные пиксели Krita не сверялись, тесты этого изменения не запускались. Это частичная реализация, счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7184325964,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184325964",
+      "updated_at": "2026-11-26T06:19:56Z",
+      "items": [
+        "872-052"
+      ],
+      "body_sha256": "1f9695d3e614a4ef83127485f65410e10f997a5789b95484f758e68fe03ea2f8",
+      "body": "Deform hostOnly: ограниченная реализация локально слита коммитом `14d9b6106`. Проверка её тестами, сравнение с нативной Krita и replay ещё не подтверждены; основной Python-прогон запущен на предыдущем срезе и этот коммит не покрывает. Это часть пункта, счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7184443782,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184443782",
+      "updated_at": "2026-11-26T06:27:13Z",
+      "items": [
+        "872-229"
+      ],
+      "body_sha256": "9ad24e8086288f25ec9e868818859a0a86601d650b83387f0c7f67b0a947f50d",
+      "body": "Python: полный прогон на `86498d36c` — 1567 тестов, 7 failures, 927 errors и 11 skipped. Из ошибок 895 вызваны SyntaxError, исправленным в `79cda0f5b`. После исправления адресный прогон 72 модулей — 355 тестов, 149 failures, 25 errors и 1 skipped; разбираются преимущественно фикстуры Spray и Sketch. Проверки не прошли; счётчики целых пунктов не повышаются."
+    },
+    {
+      "id": 7184486880,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184486880",
+      "updated_at": "2026-11-26T06:29:53Z",
+      "items": [
+        "872-229"
+      ],
+      "body_sha256": "c8ff5c230b26b13594bc381a3edb941fb66eb3a97d3f156672b606e1e85625af",
+      "body": "Python: исходный полный прогон — 1567 тестов, 7 failures, 927 errors, 11 skipped; синтаксическая ошибка исправлена. После исправления общих фикстур Spray адресный прогон 72 модулей дал 355 тестов и 7 errors в Sketch. Последующая адресная проверка Sketch: 18 тестов, успешно, 1 skipped; ещё 137 других адресных тестов прошли. Это результаты разных срезов: единого успешного полного прогона на одном SHA нет. Счётчики не меняются."
+    },
+    {
+      "id": 7184511566,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184511566",
+      "updated_at": "2026-11-26T06:31:21Z",
+      "items": [],
+      "body_sha256": "69dfd840ef24bb9e019a4817106680b585e84f4f326f4d6634c9c27c1e506ef5",
+      "body": "Vitest: полный прогон на `79cda0f5b` — 7151 passed, 56 skipped; 930 файлов passed, 5 skipped; длительность 572 с. Последующие коммиты изменяют только Python-фикстуры. Полный успешный Python-прогон пока не подтверждён. Счётчики не меняются до предметной проверки пунктов."
+    },
+    {
+      "id": 7184551405,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184551405",
+      "updated_at": "2026-11-26T06:33:40Z",
+      "items": [],
+      "body_sha256": "4c7a4dd1384137e2fd7803d4cae8696e6514a776774733d79c32d84f0103f4ab",
+      "body": "Проверка типов: `pnpm typecheck` полностью прошёл на `fc4357c3f`. Все 72 Python-модуля целиком на итоговом SHA не подтверждены; последний полный Python-прогон остаётся красным. Счётчики не повышаются."
+    },
+    {
+      "id": 7184572894,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184572894",
+      "updated_at": "2026-11-26T06:34:57Z",
+      "items": [],
+      "body_sha256": "8c797f5b936c042aa37b171278779b5df3574a869c40edfd81a3bc88ceec7acd",
+      "body": "На локальном `main` `fc4357c3f` команда `lint:fix` завершилась с кодом 0, предупреждения остались, файлы не изменились. Готовые ветки сверены и интегрированы; старые WIP не считаются завершёнными. Ограничения ранее зафиксированных Vitest и Python сохраняются. Счётчики без изменений."
+    },
+    {
+      "id": 7184619415,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184619415",
+      "updated_at": "2026-11-26T06:37:45Z",
+      "items": [
+        "872-200"
+      ],
+      "body_sha256": "2f4bbbd4da6f2e1127539d28805b316745beba7e66ebeccc8957f1a2f4819069",
+      "body": "GIH rank=1: локальный main включает 0a8601ea7 для random-осей в многомерной кисти. Parser, runtime и Python/TS-валидация расширены при существующих ограничениях product≤256 и frames≤product. Прошёл один адресный Python unittest для импорта и portable; добавленный TypeScript-тест и сравнение мазка с Krita не запускались. Angular/tilt/velocity при rank=1 остаются открыты; счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7184625770,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184625770",
+      "updated_at": "2026-11-26T06:38:08Z",
+      "items": [],
+      "body_sha256": "2a4dad2300ceed34e5c6f3ee60c836c9d8250b4abba422d40e043e54e3a347b2",
+      "body": "Аудит счётчиков: ≥78 можно реконструировать как 49 отмеченных пунктов и 29 пунктов с меткой «Код готов», но исходный метод подсчёта документально не подтверждён. Из ≥54 проверенных поимённо установлены 49 отмеченных пунктов; состав ещё пяти не установлен. Числа пока сохранены без изменений."
+    },
+    {
+      "id": 7184640389,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184640389",
+      "updated_at": "2026-11-26T06:39:01Z",
+      "items": [
+        "872-013"
+      ],
+      "body_sha256": "ba8c260b3589726989fe9a4cd2d30c8d5c4e07056c84d3d5865c5c45aa23e4ec",
+      "body": "Deform: локальный main 5b521a785 включает широкий шаг (коэффициент 100–500) для useOldData=true с существующим canonical BEGIN; расчёт шага сверен с исходником Krita. На исходном коммите 326c04511 прошли 8 адресных Python-тестов и 3 Vitest-теста; после слияния повторного прогона не было. Таймер, маска и ластик при широком шаге остаются открыты; эталонный мазок Krita не проверен. Это частичное расширение пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184654713,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184654713",
+      "updated_at": "2026-11-26T06:39:53Z",
+      "items": [
+        "872-200"
+      ],
+      "body_sha256": "9e63911c0a1d928496ba49c1c20eb7dfbe6896f17b45423c7f7c9bb9d55b6586",
+      "body": "GIH rank=1: локальный main включает 4601563cb для angular-оси многомерной кисти. Сохранены cursorPolicy first-request-v1 и strokeInput cursorHistory; существующее правило пропуска коротких перемещений функциональное и не утверждает идентичность первой попытки Krita. Прошёл один адресный Python unittest импорта и portable; TS и нативные мазки не проверены. Velocity и tilt rank=1 остаются открыты. Счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7184683824,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184683824",
+      "updated_at": "2026-11-26T06:41:26Z",
+      "items": [
+        "872-200"
+      ],
+      "body_sha256": "0cbd60f1d83d617df42ba403e53e293d57b232c4ca0f11eaac9efb283ad0fe16",
+      "body": "GIH rank=1: локальный main включает 0b1cf6719 для осей xtilt/ytilt многомерной кисти. Сохранены Krita qRound(tilt/2), signed промежутки и итоговый uint32/modulo; по-прежнему действуют ограничения product≤256 и frames≤product. Прошёл один адресный Python unittest импорта и portable; TS и сравнение мазков с Krita не проводились. Velocity rank=1 остаётся открытой из-за различия диапазонов скорости. Счётчики целых пунктов не меняются."
+    },
+    {
+      "id": 7184712423,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184712423",
+      "updated_at": "2026-11-26T06:43:08Z",
+      "items": [
+        "872-200"
+      ],
+      "body_sha256": "98c3f16d0bb939822cda8e712c0515b381af64bd88f5e0fa3d34aef43f2bd9ef",
+      "body": "GIH rank=1 velocity: локальный main включает 4b63a4de2 как явно помеченное приближение. Grafetto нормализует скорость до 0..1, поэтому индекс этой оси равен 0; Krita при native speed ≥ exp(3)−1 может выбрать индекс 1. Прошёл один адресный Python unittest импорта, portable и отметки approximate; TypeScript и native-мазки не проверялись. Полной точности скорости не заявляем."
+    },
+    {
+      "id": 7184727944,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184727944",
+      "updated_at": "2026-11-26T06:44:05Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "79a9f501170e631729699b5796af508e783105da12ab3d482699204a092e2091",
+      "body": "Round Marker: локально слит 21513882c. Скопированная динамика Opacity игнорируется в обычном indirect-пути, где KisRoundMarkerOp не создаёт эту опцию. OpacityValue сохраняется в дескрипторе; его обработка host и direct fallback остаются непроверенными. После слияния ветки с main прошли 15 адресных тестов test_krita_round; полный набор повторно не запускался. Это частичное расширение пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184765504,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184765504",
+      "updated_at": "2026-11-26T06:46:18Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "51ffae967b1b4767bd89473aec2c63b692201e326ec46a1ca200f465632c1011",
+      "body": "Round Marker Rotation: локально слит 39ae8cbe2. В обычном indirect-пути неиспользуемая скопированная динамика Rotation игнорируется; pinned KisRoundMarkerOp задаёт вращение отпечатка 0. На 502b0714a прошли 30 адресных Python-тестов; после уточнения текста тесты не повторялись. Контур курсора, трансформации холста, direct fallback и нативный результат ещё не проверены. Это частичное расширение пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184801852,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184801852",
+      "updated_at": "2026-11-26T06:48:27Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "2daa4597e58f2329aa83dd57a50bc7185161453ed0d731f73c5b266882e97873",
+      "body": "Round Marker Brush Mirror: локально слит 9cc4298d7. В обычном indirect-пути скопированная Brush Mirror option не влияет на движок и игнорируется. Painter symmetry, задаваемая ресурсами холста, остаётся отдельным неподдержанным пробелом: флаги KPP не доказывают её отключение. На bc91cc796 до уточнения текста прошёл 31 адресный Python-тест; нативный мазок не сверялся. Это частичное расширение пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184828302,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184828302",
+      "updated_at": "2026-11-26T06:50:02Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "ebbc8f5e7076374a7d3280d3fd75dd1c5737a174d81cb3e757a29478709e4066",
+      "body": "Round Marker Scatter: локально слит 36d8f263a. В обычном untimed indirect-пути скопированная Scatter option игнорируется: pinned KisRoundMarkerOp её не создаёт, вызов оставлен в комментарии. Прошли 32 адресных Python-теста test_krita_round и test_native_timing195. Симметрия холста остаётся отдельным пробелом; native/direct fallback не сверялись. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184895860,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184895860",
+      "updated_at": "2026-11-26T06:54:10Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "a97cf5dfb4421613f8a9a489b4fe07ff9026e355b35829558f1965abd6b3f3a1",
+      "body": "Round Marker Ratio/Softness/Sharpness: локально слит 4c963e21e. В обычном untimed indirect-пути скопированные опции не применяются: pinned Round Marker рисует круг напрямую и не создаёт эти brush options. На e51411c51 до слияния прошли 33 адресных Python-теста; после слияния повторного прогона не было. Нативный мазок, painter symmetry и outline остаются открыты. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184956713,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184956713",
+      "updated_at": "2026-11-26T06:57:53Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "d1a629e8f2ce03de78274b21187b57aad8918fc236452251bcb0bd0aea1e852b",
+      "body": "Round Marker Texture: локально слит 851bafe66. В обычном untimed indirect-пути неиспользуемые скопированные настройки Texture игнорируются только по allowlist известных ключей; неизвестные расширения отклоняются. Прошли 34 адресных Python-теста test_krita_round и test_native_timing195. Повреждённые embedded resources и нативный мазок специально не проверялись; симметрия холста остаётся отдельным пробелом. Это часть пункта, счётчики не меняются."
+    },
+    {
+      "id": 7184965771,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184965771",
+      "updated_at": "2026-11-26T06:58:25Z",
+      "items": [
+        "872-154"
+      ],
+      "body_sha256": "8fdcb84a4ec713ec24d947cfcbcefe7b66df1c6a33133de1e9db02daab372178",
+      "body": "Curve без strokeHistorySize: локальный main d6a12b90f теперь явно отклоняет публичный KPP с отсутствующей историей вместо молчаливой подстановки 12. В исходнике Krita отсутствующее поле даёт 0; исходная ветка после очистки массива обращается к пустому списку. Исторический portable descriptor продолжает импортироваться; общие синтетические KPP теперь содержат явную историю. Прошли 109 адресных Python тестов; полный suite и native мазки не проверены. Это защитный отказ, не реализация нулевой истории; счётчики не меняются."
+    },
+    {
+      "id": 7184990811,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184990811",
+      "updated_at": "2026-11-26T06:59:57Z",
+      "items": [
+        "872-055"
+      ],
+      "body_sha256": "ab74886fdf2e59e024b9cc7bd68b274e0aee29ac7aeebd58dc46cdde0b87a110",
+      "body": "Round Marker HSV: локально слит eca72ad90. В обычном untimed indirect-пути скопированные h/s/v sensor options игнорируются: pinned KisRoundMarkerOp не создаёт эти опции и передаёт paintColor в KisMarkerPainter. На a9993ad88 до merge прошли 35 адресных Python-тестов. Достижимость в UI, ICC/выбор цвета host, симметрия холста и native/direct fallback не проверены. Это часть пункта, счётчики не меняются."
+    },
     {
       "id": 7185035417,
       "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185035417",
