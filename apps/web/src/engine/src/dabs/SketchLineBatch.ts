@@ -92,13 +92,14 @@ export class SketchLineBatch{
   * then composite once. Only use against a disposable private stage. */
  paintParticleGroupChunks(chunks:Iterable<readonly BehaviorPlaced[]>,coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):void{
   this.prepare();const gl=this.gl,program=this.composite!
-  let first:BehaviorPlaced|undefined
+  let first:{group:number|undefined;ceiling:number;color:[number,number,number]}|undefined,total=0
   temporary.clear();temporary.beginDraw();gl.blendFunc(gl.ONE,gl.ONE)
   try{
    for(const chunk of chunks){
     if(chunk.length>2048)throw RangeError('Particle chunk exceeds 2048')
+    total+=chunk.length;if(total>150000)throw RangeError('Particle group exceeds 150000')
     for(const stamp of chunk){
-     if(!first)first=stamp
+     if(!first)first={group:stamp.group,ceiling:stamp.ceiling,color:[...stamp.color]}
      if(stamp.group!==first.group||stamp.ceiling!==first.ceiling||stamp.color.some((value,i)=>value!==first!.color[i]))throw Error('Particle group changed during stream')
     }
     if(chunk.length)shapes.paint(chunk.map(s=>({...s,ceiling:1})),'bilinear',originX,originY,temporary.width,temporary.height)
