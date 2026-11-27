@@ -1071,7 +1071,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
         if legacy_radius_generator(generator):
-            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute read as the generator diameter and preferred over "diameter", as the pinned KisAutoBrushFactory does; an unparsable legacy radius is read as 0.0, because the pinned snapshot does not contain kis_dom_utils.cpp and KisDomUtils::toDouble could not be compared against it.','supported'))
+            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
         # Older authored bundles contain rct; Krita reads non-circle shapes as rectangular.
         if shape == 'rct': shape = 'rect'
