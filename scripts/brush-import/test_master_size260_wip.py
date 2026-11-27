@@ -30,6 +30,7 @@ class MasterSize260WipTests(unittest.TestCase):
                 raw=authored({**settings,'MaskingBrush/MasterSizeCoeff':coefficient})
                 row=lower_pair(raw,'own.kpp',Catalog(root/('proto'+coefficient)),{},_preset_impl,{},experimental_master260=True)
                 self.assertEqual(row['descriptor']['version'],260)
+                self.assertTrue(any(n['feature']=='maskingMasterSize260' and n['status']=='approximate' for n in row['compatibility']))
                 self.assertEqual(row['descriptor']['behavior']['dual']['sizePolicy']['coefficient'],float(coefficient))
                 path=root/(coefficient+'.kpp');path.write_bytes(raw)
                 public=Catalog(root/('public'+coefficient));convert_krita(path,public)
