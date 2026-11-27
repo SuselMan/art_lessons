@@ -13,6 +13,11 @@ const spray:BrushSpray={version:1,diameter:100,scale:1,aspect:1,angle:0,count:10
 const brush:BrushDescriptor={id:'test',version:42,model:'stamp',category:'scatter',tip:{kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0},paperInteraction:0,spacing:.25,flow:1,flowPer:'stamp',sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],pressureSmoothingPx:0,opacity:1,spray,behavior:{version:2}}
 const dab:Dab={x:0,y:0,size:100,angle:0,aspectRatio:1,pressure:.5,tiltX:0,tiltY:0,opacity:1,t:0}
 describe('Spray population',()=>{
+ it('interpolates fixed and random particle rotation for the same sampled request',()=>{
+  const base={...spray,count:8},fixed={...base,dynamics:{...base.dynamics,fixedAngle:Math.PI/2}},random={...base,dynamics:{...base.dynamics,randomAngle:1}},mixed={...base,dynamics:{...base.dynamics,fixedAngle:Math.PI/2,randomAngle:.5}}
+  const a=sprayStamps({...brush,version:195,spray:fixed},dab,12,3,0),b=sprayStamps({...brush,version:195,spray:random},dab,12,3,0),c=sprayStamps({...brush,version:195,spray:mixed},dab,12,3,0)
+  expect(a).toHaveLength(8);for(let i=0;i<a.length;i++)expect(c[i].angle).toBeCloseTo((a[i].angle+b[i].angle)/2)
+ })
  it('retains captured drawing direction for a stationary spray tick',()=>{
   const shape={...spray,count:1,dynamics:{...spray.dynamics,pathAngle:1}}
   const old={...brush,version:195,spray:shape}

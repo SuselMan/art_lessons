@@ -68,12 +68,13 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         native_rotation=_native_bool(params,'ShapeDynamics/randomRotation')
         native_cursor=_native_bool(params,'ShapeDynamics/followCursor')
         native_drawing=_native_bool(params,'ShapeDynamics/followDrawingAngle')
-        if enabled(params.get('ShapeDynamics/enabled')) != native_enabled or native_enabled and (enabled(params.get('ShapeDynamics/randomRotation')) != native_rotation or enabled(params.get('ShapeDynamics/followCursor')) != native_cursor or enabled(params.get('ShapeDynamics/followDrawingAngle')) != native_drawing):
+        native_fixed=_native_bool(params,'ShapeDynamics/fixedRotation')
+        if enabled(params.get('ShapeDynamics/enabled')) != native_enabled or native_enabled and (enabled(params.get('ShapeDynamics/randomRotation')) != native_rotation or enabled(params.get('ShapeDynamics/followCursor')) != native_cursor or enabled(params.get('ShapeDynamics/followDrawingAngle')) != native_drawing or enabled(params.get('ShapeDynamics/fixedRotation')) != native_fixed):
             from krita_import import _SOURCE_SCOPE
             # Admit only timed root procedural size, random rotation and
-            # cursor/drawing-follow controls with explicitly bounded weights.
+            # fixed/cursor/drawing-follow controls with bounded parameters.
             # Other options retain their independent Qt parsing boundaries.
-            inactive=('MaskingBrush/Enabled','EraserMode','Krita/erase','Texture/Pattern/Enabled','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV','ColorOption/useRandomOpacity','ColorOption/colorPerParticle','Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','SprayShape/proportional','ShapeDynamics/fixedRotation')
+            inactive=('MaskingBrush/Enabled','EraserMode','Krita/erase','Texture/Pattern/Enabled','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV','ColorOption/useRandomOpacity','ColorOption/colorPerParticle','Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','SprayShape/proportional')
             size_flag=params.get('ShapeDynamics/randomSize','false')
             integer_keys=('Spray/diameter','Spray/particleCount','SprayShape/width','SprayShape/height')
             real_keys=('Spray/scale','Spray/aspect','Spray/spacing')
@@ -88,19 +89,21 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             cursor_ok=not native_cursor or isinstance(cursor_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',cursor_weight) and math.isfinite(float(cursor_weight)) and 0<=float(cursor_weight)<=1
             drawing_weight=params.get('ShapeDynamics/followDrawingAngleWeigth')
             drawing_ok=not native_drawing or isinstance(drawing_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',drawing_weight) and math.isfinite(float(drawing_weight)) and 0<=float(drawing_weight)<=1
+            fixed_angle=params.get('ShapeDynamics/fixedAngle')
+            fixed_ok=not native_fixed or isinstance(fixed_angle,str) and re.fullmatch(r'[0-9]{1,3}',fixed_angle) and 0<=int(fixed_angle)<=360
             switches_ok=all(not (k.startswith('Pressure') or k.endswith('UseCurve') or k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')) or isinstance(v,str) and v.lower() in ('','0','1','false','true') for k,v in params.items())
             if (not TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='spraybrush'
                     or params.get('PaintOpAction')!='1' or params.get('CompositeOp','normal')!='normal'
                     or any(_native_bool(params,k) for k in inactive)
                     or str(params.get('SprayShape/enabled','true')).lower() not in ('true','1')
                     or params.get('SprayShape/shape','0') not in ('0','1')
-                    or not integer_ok or not real_ok or not rate_ok or not weight_ok or not cursor_ok or not drawing_ok or not switches_ok or biased not in ('true','1')
-                    or native_drawing and (not whole194 or float(params['Spray/aspect'])!=1)
+                    or not integer_ok or not real_ok or not rate_ok or not weight_ok or not cursor_ok or not drawing_ok or not fixed_ok or not switches_ok or biased not in ('true','1')
+                    or (native_drawing or native_fixed) and (not whole194 or float(params['Spray/aspect'])!=1)
                     or params.get('Spray/radialDistributionType','') not in ('','uniform') or params.get('Spray/angularDistributionType','uniform')!='uniform'
                     or 'Spray/rotation' in params and params['Spray/rotation'] not in ('0','0.0')
                     or not isinstance(size_flag,str) or size_flag.lower() not in ('','false','0','true','1')):
                 raise ValueError('Unsupported Spray Qt dynamics enabled outside ordinary BuildUp')
-            params=dict(params);params['ShapeDynamics/enabled']='true';params['ShapeDynamics/randomRotation']='true' if native_rotation else 'false';params['ShapeDynamics/followCursor']='true' if native_cursor else 'false';params['ShapeDynamics/followDrawingAngle']='true' if native_drawing else 'false'
+            params=dict(params);params['ShapeDynamics/enabled']='true';params['ShapeDynamics/randomRotation']='true' if native_rotation else 'false';params['ShapeDynamics/followCursor']='true' if native_cursor else 'false';params['ShapeDynamics/followDrawingAngle']='true' if native_drawing else 'false';params['ShapeDynamics/fixedRotation']='true' if native_fixed else 'false'
     if not ordinary:
         from native_timing195 import _native_bool
         for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
