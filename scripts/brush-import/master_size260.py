@@ -1,8 +1,7 @@
-"""Inactive constructor for the bounded root Pixel master-size prototype.
+"""Constructor for the bounded root Pixel master-size profile.
 
-No importer calls this until public validation, replay and runtime admission
-have been independently verified. The captured 3000 is an explicit default
-Krita configuration assumption, not a value read from the source KPP.
+The captured 3000 is an explicit default Krita configuration assumption,
+not a value read from the source KPP.
 """
 import copy
 import math

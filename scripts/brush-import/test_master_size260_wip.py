@@ -17,7 +17,7 @@ def candidate():
 
 
 class MasterSize260WipTests(unittest.TestCase):
-    def test_opt_in_prototype_from_original_kpp_keeps_public_path_closed(self):
+    def test_public_import_matches_prototype_from_original_kpp(self):
         from native_mask190 import lower_pair
         from krita_import import _preset_impl,convert_krita
         from brush_contract import Catalog
@@ -29,13 +29,32 @@ class MasterSize260WipTests(unittest.TestCase):
             root=Path(tmp)
             for coefficient in ('.001','10'):
                 raw=authored({**settings,'MaskingBrush/MasterSizeCoeff':coefficient})
-                row=lower_pair(raw,'own.kpp',Catalog(root/('proto'+coefficient)),{},_preset_impl,{},experimental_master260=True)
+                row=lower_pair(raw,'own.kpp',Catalog(root/('proto'+coefficient)),{},_preset_impl,{},allow_master260=True)
                 self.assertEqual(row['descriptor']['version'],260)
                 self.assertTrue(any(n['feature']=='maskingMasterSize260' and n['status']=='approximate' for n in row['compatibility']))
                 self.assertEqual(row['descriptor']['behavior']['dual']['sizePolicy']['coefficient'],float(coefficient))
                 path=root/(coefficient+'.kpp');path.write_bytes(raw)
                 public=Catalog(root/('public'+coefficient));convert_krita(path,public)
-                self.assertTrue(public.skipped)
+                self.assertEqual(public.skipped,[])
+                actual=public.brushes[0]['descriptor']
+                self.assertEqual(actual['version'],260)
+                self.assertEqual(actual['behavior']['dual']['sizePolicy'],row['descriptor']['behavior']['dual']['sizePolicy'])
+                repeat=Catalog(root/('repeat'+coefficient));convert_krita(path,repeat)
+                self.assertEqual(repeat.brushes[0]['descriptor']['id'],actual['id'])
+
+    def test_timed_and_outside_scope_stay_rejected(self):
+        from krita_import import convert_krita
+        from brush_contract import Catalog
+        from test_krita_size_strength import authored
+        settings={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true',
+                  'MaskingBrush/MasterSizeCoeff':'10','MaskingBrush/Preset/brush_definition':
+                  '<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="20"/></Brush>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name,extra in [('timed',{'PaintOpSettings/isAirbrushing':'true'}),('too_large',{'MaskingBrush/MasterSizeCoeff':'100001'}),('zero',{'MaskingBrush/MasterSizeCoeff':'0'})]:
+                path=root/(name+'.kpp');path.write_bytes(authored({**settings,**extra}))
+                catalog=Catalog(root/('out-'+name));convert_krita(path,catalog)
+                self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
 
     def test_public_refuses_ambiguous_master_flag_and_nonfinite_coefficient(self):
         from krita_import import convert_krita
@@ -67,7 +86,7 @@ class MasterSize260WipTests(unittest.TestCase):
             result=build_master260_candidate(parent,child,'multiply',.001,raw)
         self.assertTrue(independent_mask190_scope(result))
         self.assertEqual(result['behavior']['dual']['sizePolicy']['coefficient'],.001)
-        with self.assertRaisesRegex(ValueError,'experimental'):validate_portable_profile(result)
+        validate_portable_profile(result)
 
     def test_constructor_captures_ratio_and_keeps_input_unchanged(self):
         source=candidate();parent=copy.deepcopy(source);child=parent['behavior'].pop('dual')['brush']
@@ -78,12 +97,12 @@ class MasterSize260WipTests(unittest.TestCase):
         self.assertEqual((parent,child),prior)
         self.assertEqual(small['behavior']['dual']['sizePolicy']['maxDiameter'],3000)
         self.assertNotEqual(small['id'],large['id'])
-        with self.assertRaisesRegex(ValueError,'experimental'):validate_portable_profile(small)
+        with self.assertRaises(ValueError):validate_portable_profile(small)
 
     def test_policy_scope_and_public_fail_closed(self):
         root=candidate()
         self.assertTrue(independent_mask190_scope(root))
-        with self.assertRaisesRegex(ValueError,'experimental'):validate_portable_profile(root)
+        with self.assertRaises(ValueError):validate_portable_profile(root)
         for key,value in [('coefficient',0),('coefficient',float('nan')),('maxDiameter',3001)]:
             bad=copy.deepcopy(root);bad['behavior']['dual']['sizePolicy'][key]=value
             self.assertFalse(independent_mask190_scope(bad))

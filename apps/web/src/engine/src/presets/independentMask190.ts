@@ -27,7 +27,6 @@ export function mask190Role(brush: BrushDescriptor, execution?: BrushExecutionCo
   return role.role
 }
 export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
-  if(brush.version===260)throw Error('Master size260 is not active')
   if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) return execution
   if (execution?.maskRole190?.role === 'child') {
     mask190Role(brush, execution)

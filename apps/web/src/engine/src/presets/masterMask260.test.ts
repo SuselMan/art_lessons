@@ -35,11 +35,11 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  expect(brushPreparationPlan(root as unknown as BrushDescriptor,false)).toEqual(brushPreparationPlan(legacy as unknown as BrushDescriptor,false))
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
- expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
+ expect(mask190RootExecution(root as unknown as BrushDescriptor)).toBeDefined()
 })
 
 // Enable only with the matching runtime gate removal in the reviewed activation.
-it.skip('samples inherited size and rejects partial batches and mutated children',()=>{
+it('samples inherited size and rejects partial batches and mutated children',()=>{
  const tip={kind:'procedural',aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse'}}
  const rendering={mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
  const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
@@ -69,10 +69,10 @@ it.skip('samples inherited size and rejects partial batches and mutated children
  expect(()=>secondaryBrushDabs(rootBrush,childBrush,[dab],{remaining:0},true,undefined,execution)).toThrow()
 })
 
-it('keeps real lowered 260 descriptor out of the public library',()=>{expect(isBrushLibrary(library)).toBe(false)})
+it('accepts real lowered 260 descriptor in the public library',()=>{expect(isBrushLibrary(library)).toBe(true)})
 
 // Enable only when the guarded public profile is ready for integration.
-it.skip('admits only the complete bounded master mask library',()=>{
+it('admits only the complete bounded master mask library',()=>{
  expect(isBrushLibrary(library)).toBe(true)
  const changed=structuredClone(library);changed.brushes[0].descriptor.behavior.dual.sizePolicy.maxDiameter=3001
  expect(isBrushLibrary(changed)).toBe(false)

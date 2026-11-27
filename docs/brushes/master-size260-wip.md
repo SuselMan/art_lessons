@@ -1,29 +1,23 @@
-# Masking master size: inactive prototype
+# Masking master size: review candidate
 
-Do not merge or activate this WIP. Version 260 is rejected by the public
-library validator and the direct runtime. The importer still rejects native
-ratios outside 0.01..8 and does not produce this version.
+Do not merge this candidate until independent review. Version 260 is limited
+to an untimed root Pixel and a procedural elliptical independent mask; other
+roles and unsupported options fail closed. A captured policy applies the
+parent's unpressured source diameter times the coefficient, bounded to 3000,
+then applies child pressure. The KPP does not contain Krita's configurable
+maximumBrushSize, so 3000 is explicitly recorded and reported as an assumed
+default, not claimed native fidelity for other user configurations.
 
-The pinned Krita `createMaskingSettings` multiplies the unpressured parent
-size by the coefficient and then applies `maxMaskingBrushSize`, which is
-`min(15000, 3 * maximumBrushSize)` in the user's configuration. A future
-versioned descriptor should capture an explicit cap, initially 3000 only as
-the documented default configuration assumption, and retain it on replay.
+The source ratio must be finite canonical QString within 0.000001..100000;
+existing ratios 0.01..8 retain their previous descriptor path and identity.
+Typed coefficients, timers, noncanonical master flags and other unproven
+configurations remain rejected. Versioned state and source fields are retained
+in packed replay, and existing descriptor versions remain unchanged.
 
-The prototype defines a `master260` policy and applies it to the captured
-parent diameter before child dynamics. It is incomplete: importer, Python
-portable validation, all engine guards and author/server/replay preflight,
-identity binding, resource allocation and tests remain to be implemented.
-The first intended scope excludes timer, texture, wet, scatter, animation and
-extra behavior controls; inherited pressure curves still require validation.
-Keep this separate from native190/194/195 and Particle212 until each role is
-audited; old descriptors must remain unchanged.
-
-## Current evidence
-
-The bounded sampling regression has been run with the runtime gate temporarily
-removed: it exercises author sampler capture, preview fork, packed replay,
-child sizing, whole-batch validation, and descriptor mutation rejection.
-The test remains skipped while the gate is closed. This is not an engine or GPU
-end-to-end test. Public importer and portable admission remain disabled; brush
-preparation, real render/replay and independent review are still required.
+An isolated Chromium/SwiftShader engine probe with temporary runtime and library
+gate changes drew pixels and reproduced a split stroke in one batch; a child
+identity mismatch was found and fixed during this probe. This was not a native
+Krita pixel comparison, full browser stack, undo, context-loss or broad GPU
+verification. Re-run the opt-in harness against the final candidate before
+claiming its result for the new SHA. User font/ICC, native rounding and
+non-default Krita size settings remain unverified.
