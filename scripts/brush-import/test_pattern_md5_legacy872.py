@@ -40,3 +40,27 @@ class PatternMd5Legacy872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('own.png',extra)),('patterns/own.png',wrong),('patterns/other.gbr',payload)])
    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))
+ def test_png_bytes_are_not_preferred_under_pat_suffix(self):
+  data=raster('PNG');digest=hashlib.md5(data).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('actual.png',extra)),('patterns/invalid.pat',data),('patterns/actual.png',data)])
+   self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_embedded_brush_named_under_patterns_is_not_a_pattern(self):
+  data=raster('PNG');wrong=raster('PNG',(255,)*6);digest=hashlib.md5(data).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   for i,name in enumerate(('patterns/not-pattern.png','patterns/not-pattern')):
+    root=Path(tmp)/str(i);root.mkdir();ref='<resources><resource type="brushes" filename="'+name+'">'+base64.b64encode(data).decode()+'</resource></resources>'
+    extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'+ref
+    c=bundle(root,[('paintoppresets/a.kpp',preset_file('own.png',extra)),('patterns/own.png',wrong)])
+    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))
+ def test_filename_fallback_rejects_explicit_brush_reference(self):
+  data=raster('PNG');ref='<resources><resource type="brushes" filename="not-pattern.png">'+base64.b64encode(data).decode()+'</resource></resources>'
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('not-pattern.png',ref))]);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+ def test_scoped_bundle_pattern_survives_brush_reference_overlay(self):
+  data=raster('PNG');wrong=raster('PNG',(255,)*6);digest=hashlib.md5(data).hexdigest()
+  ref='<resources><resource type="brushes" filename="patterns/shared.png">'+base64.b64encode(wrong).decode()+'</resource></resources>'
+  extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'+ref
+  with tempfile.TemporaryDirectory() as tmp:
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('missing.png',extra)),('patterns/shared.png',data)])
+   self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,0,192,255,32,0]+[0]*8))

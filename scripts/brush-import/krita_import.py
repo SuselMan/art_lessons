@@ -842,6 +842,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     resources = _BundleResources(resources, pattern_external, abr_external)
     reference_resources = {}
     reference_resource_names = {}
+    reference_resource_types = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
@@ -912,12 +913,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Conflicting Krita resource reference: '+filename)
         reference_resources[filename] = payload
         reference_resource_names[filename] = selected_name
+        reference_resource_types.setdefault(filename,set()).add(resource.get('type'))
         resources[filename] = payload
         # Krita 5/6 may store a brush resource name without the PNG suffix.
         if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
             alias=filename+'.png'
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
-            reference_resources[alias]=payload;resources[alias]=payload
+            reference_resources[alias]=payload;reference_resource_types.setdefault(alias,set()).add('brushes');resources[alias]=payload
     def resource(filename, *, pattern=False, md5=''):
         # Texture bestMatch prefers checksum over filename, regardless of the
         # filename's extension. Only explicitly scoped pattern resources may
@@ -926,6 +928,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             candidates = dict(pattern_external)
             for key, value in resources.items():
                 if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns'
+                    and (key not in reference_resource_types or 'patterns' in reference_resource_types[key])
                     and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))):
                     candidates.setdefault(key, value)
             matched = []
@@ -939,19 +942,22 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 if digest == md5: matched.append((candidate_name, payload))
             if matched:
                 if any(value != matched[0][1] for _, value in matched): raise ValueError('Ambiguous Krita pattern checksum')
-                # PAT requires its actual suffix; use the archive member rather
-                # than a differently named KPP lookup hint.
-                matched.sort(key=lambda item: not item[0].lower().endswith('.pat'))
+                # PAT bytes need the PAT decoder. Raster bytes with an invalid
+                # PAT suffix must not outrank an otherwise identical PNG.
+                pat_payload=len(matched[0][1])>=24 and matched[0][1][20:24]==b'GPAT'
+                matched.sort(key=lambda item: item[0].lower().endswith('.pat') != pat_payload)
                 return matched[0][1], matched[0][0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
-        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
+        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
         if bound:
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
         pool = dict(resources)
         if pattern:
+            for key,types in reference_resource_types.items():
+                if 'patterns' not in types:pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if not filename or not matches:
@@ -3530,7 +3536,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
             raise ValueError('Unsafe or duplicate Krita bundle member')
         resources=_BundleResources(external or {})
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
-        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.bmp','.tif','.tiff'))})
+        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured
         # member, never a URL/path opened by its filename.
