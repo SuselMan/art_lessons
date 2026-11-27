@@ -5,6 +5,9 @@ import type{SprayShapeBatch}from'./SprayShapeBatch'
 import type {BehaviorPlaced} from '../presets/brushBehavior'
 import type {AccumulationBuffer} from '../buffers/AccumulationBuffer'
 import {createProgram} from '../raster/utils'
+import type {BrushParticle,Dab} from '@grafetto/shared'
+import {planParticleChunks,type ParticleState} from '../presets/brushParticle'
+import {particleWidePlacementChunks} from '../presets/particleWidePlacement'
 const CORNERS=[[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]] as const
 const VERT=`attribute vec2 a_position;attribute vec2 a_local;attribute vec4 a_color;attribute vec2 a_extent;
 uniform vec2 u_resolution;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;
@@ -87,6 +90,14 @@ export class SketchLineBatch{
    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
    first=end
   }
+ }
+ /** Private-stage prototype: create the solver stream internally before GL.
+  * The returned state is not published; caller must commit it transactionally. */
+ paintParticlePlannedGroup(p:BrushParticle,dab:Dab,state:ParticleState,color:[number,number,number],settings:{flow:number;ceiling:number;pressure:number;distance:number;sizeMultiplier:number},coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):ParticleState{
+  const plan=planParticleChunks(p,dab,state,color)
+  const {flow,ceiling,pressure,distance,sizeMultiplier}=settings
+  this.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,pressure,distance,sizeMultiplier),coverage,temporary,originX,originY,shapes)
+  return plan.finalState
  }
  /** Private WIP: accumulate one logical Particle group across bounded chunks,
   * then composite once. Only use against a disposable private stage. */
