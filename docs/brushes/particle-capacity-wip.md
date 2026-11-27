@@ -42,6 +42,32 @@ needs a narrower rendering capability or a trusted internal rendering operation,
 with post-render checks and tests for callback reentrancy and retained handles.
 The prototype must not be connected to the public renderer as it stands.
 
+## Internal rendering extraction required
+
+The existing `BrushBehaviorPainter.paint` owns a binding keyed by scratch and
+publishes state before its generic rendering loop. Its generic path also has
+texture leases, preview-tail handling, coverage and ceiling planes, per-tile
+presentation and final content marking. Particle dispatch inside that loop uses
+`SketchLineBatch.paintParticlePoints`, which depends on `SprayShapeBatch` and
+the shared line staging buffer. These are private painter resources: simply
+calling the painter with the private stage leaks stage references into its
+binding and does not establish the budget or transaction boundary.
+
+An actual internal operation must: (1) snapshot and validate the admitted brush,
+request and execution identity; (2) plan the entire logical request and pin
+all required tiles before writes; (3) acquire audited bounded GL resources;
+(4) draw iteration-major placement chunks to private coverage/ceiling planes
+with the same blending and tile origins as the existing Particle branch;
+(5) present those planes only to private stage targets and mark their bounds;
+(6) validate authority and publish target and solver state together; and
+(7) destroy retired and private resources before releasing the reservation.
+Continuation and multi-dab ownership need their own complete transaction protocol.
+No callback given to arbitrary callers may receive raw stage, scratch, tile,
+buffer, GL or batch references; synchronous reentry, context loss, budget
+failure and references retained by internal painter caches need explicit tests.
+This extraction is a substantial renderer change, not a wrapper around the
+current `paint` method. Existing placement tests do not verify the GL path.
+
 Krita native pixel matching, GPU precision, source event timing, unusually large
 or unstable world coordinates and all affected engine/portable roles remain
 open. Do not infer that the checklist item is complete from the private tests.
