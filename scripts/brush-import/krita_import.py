@@ -919,14 +919,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
             reference_resources[alias]=payload;resources[alias]=payload
     def resource(filename, *, pattern=False, md5=''):
-        # Texture bestMatch prefers checksum over filename. Restrict this new
-        # behavior to BMP/TIFF candidates so legacy resource resolution stays
-        # unchanged; a later pass can migrate the other formats separately.
+        # Texture bestMatch prefers checksum over filename, regardless of the
+        # filename's extension. Only explicitly scoped pattern resources may
+        # participate in this cross-name lookup.
         if pattern and md5:
             candidates = dict(pattern_external)
-            if filename.lower().endswith(('.bmp','.tif','.tiff')):
-                for key, value in resources.items():
-                    if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
+            for key, value in resources.items():
+                if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
             matched = []
             for candidate_name, value in candidates.items():
                 digest = value.digest if isinstance(value, _ArchiveResource) else None

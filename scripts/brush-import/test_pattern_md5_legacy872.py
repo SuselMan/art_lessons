@@ -1,0 +1,37 @@
+"""Krita bestMatch checksum applies to scoped PNG/PAT patterns too."""
+import base64,hashlib,struct,tempfile,unittest
+from pathlib import Path
+from test_pattern_bundle_bmp872 import raster,preset_file,bundle
+
+class PatternMd5Legacy872(unittest.TestCase):
+ def test_scoped_png_checksum_precedes_filename_and_embedded(self):
+  good=raster('PNG');wrong=raster('PNG',(255,)*6);digest=hashlib.md5(good).hexdigest();results=[]
+  with tempfile.TemporaryDirectory() as tmp:
+   for i,(name,checksum) in enumerate((('own.png',digest),('',digest),('own.png','0'*32))):
+    root=Path(tmp)/str(i);root.mkdir()
+    extra='<param name="Texture/Pattern/PatternMD5Sum">'+checksum+'</param><param name="Texture/Pattern/Pattern">'+base64.b64encode(wrong).decode()+'</param>'
+    c=bundle(root,[('paintoppresets/a.kpp',preset_file(name,extra)),('patterns/own.png',wrong),('patterns/renamed.png',good)])
+    self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];results.append((asset,(c.output/c.assets[asset]['file']).read_bytes()))
+   self.assertEqual(results[0],results[1]);self.assertNotEqual(results[0],results[2]);self.assertEqual(results[0][1],bytes([0,64,128,0,192,255,32,0]+[0]*8))
+ def test_same_kpp_different_selected_pattern_changes_identity(self):
+  good=raster('PNG');wrong=raster('PNG',(255,)*6);digest=hashlib.md5(good).hexdigest()
+  extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';source=preset_file('own.png',extra)
+  with tempfile.TemporaryDirectory() as tmp:
+   ids=[]
+   for i,members in enumerate(([],[('patterns/renamed.png',good)])):
+    root=Path(tmp)/str(i);root.mkdir();c=bundle(root,[('paintoppresets/a.kpp',source),('patterns/own.png',wrong),*members]);self.assertEqual(c.skipped,[]);ids.append(c.brushes[0]['descriptor']['id'])
+   self.assertNotEqual(*ids)
+ def test_pat_checksum_uses_matched_resource_format_not_requested_extension(self):
+  pattern=struct.pack('>6I',25,1,2,2,3,0x47504154)+b'\0'+bytes([0,0,0,64,64,64,128,128,128,255,255,255]);digest=hashlib.md5(pattern).hexdigest()
+  with tempfile.TemporaryDirectory() as tmp:
+   extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('wrong.png',extra)),('patterns/wrong.png',raster('PNG')),('patterns/actual.pat',pattern)])
+   self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([0,64,128,255]))
+ def test_checksum_search_never_reads_other_resource_types(self):
+  from brush_contract import Catalog
+  from krita_import import preset
+  good=raster('PNG');digest=hashlib.md5(good).hexdigest();wrong=raster('PNG',(255,)*6)
+  def unrelated():raise AssertionError('non-pattern resource was read')
+  extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   c=Catalog(Path(tmp));row=preset(preset_file('own.png',extra),'a.kpp',c,{'own.png':wrong,'brushes/other.png':unrelated})
+   asset=row['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))
