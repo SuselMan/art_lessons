@@ -1973,8 +1973,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Invalid Krita pattern raster') from error
             mask=raster(payload,resolved_name)
             if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle pattern; Krita global resources and bundle registration may select differently.','approximate'))
-            if name_matched and resolved_name.lower().endswith(('.jpg','.jpeg')):
-                notes.append(compatibility('patternJpegName','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
+            if resolved_name.lower().endswith(('.jpg','.jpeg')):
+                notes.append(compatibility('patternJpegCodec','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:

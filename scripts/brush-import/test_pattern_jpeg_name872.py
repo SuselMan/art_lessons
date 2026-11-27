@@ -15,9 +15,10 @@ class PatternJpegName872(unittest.TestCase):
      root=Path(tmp)/(ext+str(i));root.mkdir();filename='selected.'+ext
      extra=('<param name="Texture/Pattern/Name">'+filename+'</param><param name="Texture/Pattern/Pattern">'+base64.b64encode(embedded).decode()+'</param>') if named else ''
      c=bundle(root,[('paintoppresets/a.kpp',preset_file('' if named else filename,extra)),('patterns/'+filename,data)]);self.assertEqual(c.skipped,[]);row=c.brushes[0];aid=row['descriptor']['texture']['id']
+     self.assertEqual(sum(n['feature']=='patternJpegCodec' for n in row['compatibility']),1)
      if not named:control=(c.output/c.assets[aid]['file']).read_bytes()
      else:
-      self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),control);self.assertTrue(any(n['feature']=='patternJpegName' for n in row['compatibility']))
+      self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),control)
       env={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};p=root/'portable.json';p.write_text(json.dumps(env));out=Catalog(root/'copy');portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
  def test_md5_priority_collision_and_wrong_content_fail_closed(self):
   data=raster('JPEG');digest=hashlib.md5(data).hexdigest()
@@ -26,6 +27,7 @@ class PatternJpegName872(unittest.TestCase):
    for name in ('a','b','c','control'):(root/name).mkdir()
    extra='<param name="Texture/Pattern/Name">other.jpg</param><param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'
    c=bundle(root/'a',[('paintoppresets/a.kpp',preset_file('',extra)),('patterns/wanted.jpg',data),('patterns/other.jpg',raster('JPEG',(255,)*6))]);self.assertEqual(c.skipped,[])
+   self.assertEqual(sum(n['feature']=='patternJpegCodec' for n in c.brushes[0]['compatibility']),1)
    control=bundle(root/'control',[('paintoppresets/a.kpp',preset_file('wanted.jpg')),('patterns/wanted.jpg',data)]);self.assertEqual(control.skipped,[])
    self.assertEqual(c.brushes[0]['descriptor']['texture']['id'],control.brushes[0]['descriptor']['texture']['id'])
    extra='<param name="Texture/Pattern/Name">other.jpg</param>'
