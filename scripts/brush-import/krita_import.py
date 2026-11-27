@@ -1508,7 +1508,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     # KisPngBrush classifies opaque gray PNG as MASK. An explicit
                     # LIGHTNESSMAP or GRADIENTMAP still reaches its dab path, but
                     # KisColorfulBrush ignores adjustments for MASK resources.
-                    gray=image.convert('L')
+                    # Qt5 draws an opaque Grayscale16 image and converts the
+                    # result to Grayscale8 with nearest /257, whereas Pillow's
+                    # I-to-L conversion saturates almost all 16-bit values.
+                    # Limit this to actual gray16 PNG without a transparency
+                    # chunk; colored/alpha formats have different Qt paths.
+                    gray16=(len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
+                            and payload[24:26]==b'\x10\x00' and image.mode in ('I','I;16','I;16B','I;16L')
+                            and 'transparency' not in image.info)
+                    if gray16:
+                        values=image.get_flattened_data()
+                        gray=Image.frombytes('L',image.size,bytes((v+128)//257 for v in values))
+                        notes.append(compatibility('gray16PngLightness','Opaque grayscale16 MASK is converted to 8-bit with the checked Qt5 nearest-/257 law; PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+                    else:
+                        gray=image.convert('L')
                     mask=Image.new('L',image.size,255)
                 else:
                     gray,mask=lightness_planes(image,definition)

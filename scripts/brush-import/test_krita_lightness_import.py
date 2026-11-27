@@ -2,6 +2,8 @@
 import io
 import json
 import base64
+import copy
+import hashlib
 import struct
 from pathlib import Path
 import tempfile
@@ -21,6 +23,33 @@ def gbr(gray,alpha):
 
 
 class LightnessImportTests(unittest.TestCase):
+    def test_gray16_explicit_lightness_and_gradient_match_qt5_eight_bit(self):
+        values=[0,1,127,128,129,255,256,257,258,32767,32768,32896,65278,65534,65535,1024]
+        expected=bytes([0,0,0,0,1,1,1,1,1,127,128,128,254,255,255,4])
+        image=Image.frombytes('I;16',(4,4),struct.pack('<16H',*values))
+        for engine,application,kind in (('paintbrush',2,'lightness'),('paintbrush',3,'gradient'),('colorsmudge',2,'lightness'),('colorsmudge',3,'gradient')):
+            with self.subTest(engine=engine,application=application),tempfile.TemporaryDirectory() as tmp:
+                definition=f'<Brush type="png_brush" filename="tip.png" brushApplication="{application}" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
+                path=Path(tmp)/'gray16.kpp';path.write_bytes(kpp(definition,engine=engine))
+                catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'tip.png':png(image)})
+                self.assertEqual(catalog.skipped,[])
+                row=catalog.brushes[0];tip=row['descriptor']['tip']
+                if kind=='lightness':self.assertEqual(tip['material']['kind'],kind)
+                gray_id=tip['material']['gray'] if kind=='lightness' else tip['color']['gradient']['gray']
+                self.assertEqual((catalog.output/catalog.assets[gray_id]['file']).read_bytes(),expected)
+                self.assertEqual((catalog.output/catalog.assets[tip['mask']]['file']).read_bytes(),bytes([255]*16))
+                self.assertTrue(any(note['feature']=='gray16PngLightness' and note['status']=='approximate' for note in row['compatibility']))
+                # Previously persisted descriptors retain their old asset and id;
+                # the corrected plane must not collide with their rendering key.
+                old_gray=Image.open(io.BytesIO(png(image))).convert('L').tobytes()
+                self.assertNotEqual(old_gray,expected)
+                old=copy.deepcopy(row['descriptor']);old_id='asset:'+hashlib.sha256(old_gray).hexdigest()
+                if kind=='lightness':old['tip']['material']['gray']=old_id
+                else:old['tip']['color']['gradient']['gray']=old_id
+                from brush_contract import finalize_identity
+                finalize_identity(old,path.read_bytes())
+                self.assertNotEqual(old['id'],row['descriptor']['id'])
+
     def test_explicit_lightness_on_opaque_gray_png_ignores_image_adjustments(self):
         for application in ('brushApplication="2"', 'preserveLightness="1"'):
             with self.subTest(application=application), tempfile.TemporaryDirectory() as tmp:
