@@ -24,6 +24,9 @@ it('does not advance the previous native circle for a rejected small dab',()=>{
  const missing=dab(5,.1,1);delete missing.markerSourceSize
  expect(()=>paint(missing)).toThrow(/requires canonical/)
  expect(scratch.brushBehavior).toBeUndefined()
+ paint(dab(5,30,.01))
+ expect(scratch.brushBehavior?.previousCoverageCircle).toBeUndefined()
+ expect(scratch.brushBehavior?.previous).toBeUndefined()
  paint(dab(10,.1,1))
  expect(scratch.brushBehavior?.previousCoverageCircle?.x).toBe(10)
  expect(scratch.brushBehavior?.previous?.x).toBe(10)

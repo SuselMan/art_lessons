@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { hasValidRecordedPenOperation, packDabs, strokeDabs, unpackDabs } from './dabCodec.js'
-import { packStrokeEndSample, unpackStrokeEndSample } from './strokeEndSample.js'
+import { canonicalStrokeStorage, packStrokeEndSample, unpackStrokeEndSample } from './strokeEndSample.js'
 import type { Dab, StrokeOperation } from './stroke.js'
 
 const dab:Dab={x:0,y:0,pressure:1,tiltX:0,tiltY:0,size:.01,aspectRatio:1,angle:0,opacity:1,t:0}
@@ -20,7 +20,16 @@ it('requires both marker inputs in raw, packed and endpoint operations',()=>{
  expect(hasValidRecordedPenOperation({...op,dabsPacked:packDabs([dab])})).toBe(false)
  expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSample:{...marker,baseSize:.01}})).toBe(true)
  expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSample:{...dab,baseSize:.01}})).toBe(false)
+ const packedEnd=packStrokeEndSample({...marker,baseSize:.01})
+ expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSamplePacked:packedEnd})).toBe(true)
+ expect(hasValidRecordedPenOperation({...op,dabs:[],strokeEndSamplePacked:packStrokeEndSample({...dab,baseSize:.01})})).toBe(false)
  expect(hasValidRecordedPenOperation({...op,preset:'brush:own@28',dabs:[dab]})).toBe(true)
+})
+it('canonicalizes a plain author packet without narrowing F64 source geometry',()=>{
+ const marked={...dab,markerSourceSize:.01,markerSourceScale:1}
+ const stored=canonicalStrokeStorage({type:'stroke',preset:'brush:own@258',dabs:[marked]} as never) as StrokeOperation
+ expect(stored.dabs).toBeUndefined()
+ expect(strokeDabs(stored)[0].markerSourceSize).toBe(.01)
 })
 it('rejects missing and invalid marker geometry',()=>{
  for(const marker of [{markerSourceSize:.01},{markerSourceScale:1},{markerSourceSize:.01,markerSourceScale:Infinity}]){
