@@ -32,3 +32,14 @@ it('rolls back unmasked scratch when publication fails',()=>{
   expect(scratch.brushBehavior).toBeUndefined();expect(scratch.peek(old)).toBeNull();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
  }finally{stage.discard();scratch.destroy();target.destroy();pool.destroy()}
 })
+it('rolls back publication when reentrant code mutates staged gesture state',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false)
+ const tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),old=tiles[0].buffer,stage=createParticle212FirstStage(target,tiles,scratch,pool,{gl,assertCurrent:()=>{}},1024*1024)
+ try{
+  const staged=stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
+  stage.scratch.getOrCreate(staged);stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
+  const wrapped={...stage,prepareTargetTransfer:()=>{const real=stage.prepareTargetTransfer();return {...real,apply:()=>{const retired=real.apply();scratch.brushBehavior!.opacity=.125;return retired}}}}
+  expect(()=>commitParticleWideFirstStage(scratch,wrapped,[])).toThrow()
+  expect(scratch.brushBehavior).toBeUndefined();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
+ }finally{stage.discard();scratch.destroy();target.destroy();pool.destroy()}
+})
