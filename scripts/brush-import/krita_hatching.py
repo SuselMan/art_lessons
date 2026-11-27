@@ -12,7 +12,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # as 1 or 2, before any mode-dependent guard or normalization runs.
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
     if action_node is not None and action_node.get('type') in (None, 'bytearray'):
-        action=_qt_guard_text(action_node)
+        action=_qt_guard_text(action_node).strip(' \t\r\n')
         if re.fullmatch(r'\+?0{0,8}[12]',action):
             params=dict(params)
             params['PaintOpAction']=str(int(action))

@@ -11,7 +11,7 @@ from test_krita import kpp
 class HatchingActionQt(unittest.TestCase):
     def test_typed_bytearray_public_and_bridge(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for action,mode in (('1','directOver'),('+001','directOver'),('2','alphaDarken'),('+002','alphaDarken')):
+            for action,mode in (('1','directOver'),('+001','directOver'),(' \t+001\n','directOver'),('2','alphaDarken'),('+002','alphaDarken'),(' \t+002\n','alphaDarken')):
                 with self.subTest(action=action):
                     encoded=base64.b64encode(action.encode()).decode()
                     xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
@@ -28,7 +28,7 @@ class HatchingActionQt(unittest.TestCase):
 
     def test_public_equivalence_and_wash_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for number, aliases in (('1', ('+1', '01', '+001')), ('2', ('+2', '02', '+002'))):
+            for number, aliases in (('1', ('+1', '01', '+001', ' \t+001\n')), ('2', ('+2', '02', '+002', ' \t+002\n'))):
                 def load(action, extra=''):
                     xml='<param name="PaintOpAction">'+action+'</param>'+extra
                     return preset(kpp(engine='hatchingbrush', resources=xml), 'same.kpp', Catalog(Path(tmp)/action), {})['descriptor']
