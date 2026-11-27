@@ -49,6 +49,125 @@
       "occurrences": 1,
       "before_sha256": "0d72fab2a5647385102eee055bc8c2e9198759cd748bda012597b85130994eb1",
       "after_sha256": "80fb6896994a462968b01db96fab89e89f1ad14bb89d838e52ad1fbc467e01e6"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название пользовательского набора A",
+      "occurrences": 2,
+      "before_sha256": "1765cc41ee883d3427b75c3e8cc9af544cf35f7318cbc95d36bbfc3d76f7e7ea",
+      "after_sha256": "7c594d3586a602e8d07fe72257b17aa8d4289e156f2232d6a99d536f453d4d12"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название пользовательского набора B",
+      "occurrences": 1,
+      "before_sha256": "6575ab3fb4de84301dac8ea709378b36667c59dd7cedab2b8b1970431c2f948f",
+      "after_sha256": "283f0ee73eb53ddc8d107c63aa6d7e072ac3804e8f1e3b947d9e0d9e384415f7"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название пользовательского набора C",
+      "occurrences": 1,
+      "before_sha256": "081c16267f05d5ef0a6be610172460a81910607332c48804ea246d6f0ccd0fcb",
+      "after_sha256": "e3957ace3e480c939758f3d6ff083345add7c171af48deb1f1854b645bf8705b"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название пользовательского набора D",
+      "occurrences": 2,
+      "before_sha256": "793606934bf266853e26ccd88d4796221c96bf908019d23a3831d604840599d5",
+      "after_sha256": "a3c1a82ce5c697a0f6627a6ffa28a6434478e0e4e9e5516cfb8d2b40df871add"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название отчёта об импорте",
+      "occurrences": 1,
+      "before_sha256": "62add1306c898c12157c0972f6579c5cd98552f1762217b565dd5f35d3e1b768",
+      "after_sha256": "d4b25630fed71e3ddc615726717904a012ab5b45157272d662b58ab014776903"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название отчёта сравнения импорта",
+      "occurrences": 1,
+      "before_sha256": "7bdc38d63fe0fea7da2d3cb3be180ba09cbe835a496d4785d0f771d10ef7a4b8",
+      "after_sha256": "e0688329206044f7a1c4db9757d5a66134cebc268f1d2bf7a83d346801e069f4"
+    },
+    {
+      "file": "part-01.md",
+      "change": "название отчёта о GIH",
+      "occurrences": 1,
+      "before_sha256": "dd049cb3b2dbf9b71762890a8edc97617bd36bc404806d38607f47a22e836a1b",
+      "after_sha256": "ed80ba83aff356cde36cb2cde7dfb512317dab030eff5cc366f81abfbdb68059"
+    },
+    {
+      "file": "part-03.md",
+      "change": "название пользовательского набора A",
+      "occurrences": 1,
+      "before_sha256": "1765cc41ee883d3427b75c3e8cc9af544cf35f7318cbc95d36bbfc3d76f7e7ea",
+      "after_sha256": "7c594d3586a602e8d07fe72257b17aa8d4289e156f2232d6a99d536f453d4d12"
+    },
+    {
+      "file": "part-03.md",
+      "change": "название пользовательского набора B",
+      "occurrences": 1,
+      "before_sha256": "6575ab3fb4de84301dac8ea709378b36667c59dd7cedab2b8b1970431c2f948f",
+      "after_sha256": "283f0ee73eb53ddc8d107c63aa6d7e072ac3804e8f1e3b947d9e0d9e384415f7"
+    },
+    {
+      "file": "part-03.md",
+      "change": "название пользовательского набора C",
+      "occurrences": 3,
+      "before_sha256": "081c16267f05d5ef0a6be610172460a81910607332c48804ea246d6f0ccd0fcb",
+      "after_sha256": "e3957ace3e480c939758f3d6ff083345add7c171af48deb1f1854b645bf8705b"
+    },
+    {
+      "file": "part-03.md",
+      "change": "название пользовательского набора D",
+      "occurrences": 3,
+      "before_sha256": "793606934bf266853e26ccd88d4796221c96bf908019d23a3831d604840599d5",
+      "after_sha256": "a3c1a82ce5c697a0f6627a6ffa28a6434478e0e4e9e5516cfb8d2b40df871add"
+    },
+    {
+      "file": "part-03.md",
+      "change": "название пользовательского набора E",
+      "occurrences": 2,
+      "before_sha256": "34a869501fe96e947963a5299ff8b9f213db4145803da7390967378081482341",
+      "after_sha256": "9d13f3a0f5235ed17a71a6bf9041cb6c6d962a8d4dd8c7157de1a98c98a8365f"
+    },
+    {
+      "file": "part-06.md",
+      "change": "название пользовательского набора A",
+      "occurrences": 4,
+      "before_sha256": "1765cc41ee883d3427b75c3e8cc9af544cf35f7318cbc95d36bbfc3d76f7e7ea",
+      "after_sha256": "7c594d3586a602e8d07fe72257b17aa8d4289e156f2232d6a99d536f453d4d12"
+    },
+    {
+      "file": "part-06.md",
+      "change": "название пользовательского набора B",
+      "occurrences": 2,
+      "before_sha256": "6575ab3fb4de84301dac8ea709378b36667c59dd7cedab2b8b1970431c2f948f",
+      "after_sha256": "283f0ee73eb53ddc8d107c63aa6d7e072ac3804e8f1e3b947d9e0d9e384415f7"
+    },
+    {
+      "file": "part-06.md",
+      "change": "название отчёта approximate",
+      "occurrences": 1,
+      "before_sha256": "4eafb3470cc4269a140e340d717417d42273010458bb64c822fbdd3963c14d3d",
+      "after_sha256": "a27fa2d48c4c9726ca9e2e1305f7b1335cdf8df5dbbf4f469df37de232d0f048"
+    },
+    {
+      "file": "part-08.md",
+      "change": "название пользовательского набора A",
+      "occurrences": 3,
+      "before_sha256": "1765cc41ee883d3427b75c3e8cc9af544cf35f7318cbc95d36bbfc3d76f7e7ea",
+      "after_sha256": "7c594d3586a602e8d07fe72257b17aa8d4289e156f2232d6a99d536f453d4d12"
+    },
+    {
+      "file": "part-08.md",
+      "change": "название пользовательского набора B",
+      "occurrences": 3,
+      "before_sha256": "6575ab3fb4de84301dac8ea709378b36667c59dd7cedab2b8b1970431c2f948f",
+      "after_sha256": "283f0ee73eb53ddc8d107c63aa6d7e072ac3804e8f1e3b947d9e0d9e384415f7"
     }
   ]
 }

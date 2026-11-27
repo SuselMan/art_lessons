@@ -2,12 +2,12 @@
   "source_body_sha256": "255b5bb1e83a325e2e464bc91680a2ac7532520a84b9074ae3efa6c95592faa1",
   "items": 276,
   "checked": 49,
-  "source_item_hashes": "The item markers carry original snapshot hashes; 872-006 continuation has documented redactions.",
+  "source_item_hashes": "Item markers carry source snapshot hashes; redacted item text is intentionally different.",
   "files": [
     {
       "file": "part-01.md",
-      "bytes": 32338,
-      "sha256": "c2ae73305ace073aa496ba424b1b7810133f7519617c8182c40275224f9706ed"
+      "bytes": 32349,
+      "sha256": "6167bf8c0eb0e5fea5821889deb771c8351ed59db1e7ca99983f33c68431ddb1"
     },
     {
       "file": "part-02.md",
@@ -16,8 +16,8 @@
     },
     {
       "file": "part-03.md",
-      "bytes": 31247,
-      "sha256": "de05591dc1fe7c22a911342fb075b12663683bf057519ca24c4e852a6dc79b56"
+      "bytes": 31292,
+      "sha256": "aa6aa0c6d146e5f725e7cb62768a0e392d4ef0d3804bd513ad107c962376e5b9"
     },
     {
       "file": "part-04.md",
@@ -31,8 +31,8 @@
     },
     {
       "file": "part-06.md",
-      "bytes": 32864,
-      "sha256": "6c6a691ce5d84600c277aa06c1b357ad464d34a098c49054da1340d77bfdb8b5"
+      "bytes": 32891,
+      "sha256": "bc446709186f63e7b46204e8e318f711074127e0277885771be092c7bdcf02eb"
     },
     {
       "file": "part-07.md",
@@ -41,8 +41,20 @@
     },
     {
       "file": "part-08.md",
-      "bytes": 24823,
-      "sha256": "e3a1eea29bba73c27b6d82a9f2064ed5b3fb15119f86800988f9821edf100592"
+      "bytes": 24856,
+      "sha256": "41740c10726b404ed4df67c5bf827e45ba79444b736b777b26cbb613e5169a6f"
     }
+  ],
+  "redacted_items": [
+    "872-005",
+    "872-006",
+    "872-026",
+    "872-074",
+    "872-090",
+    "872-091",
+    "872-186",
+    "872-272",
+    "872-273",
+    "872-274"
   ]
 }
