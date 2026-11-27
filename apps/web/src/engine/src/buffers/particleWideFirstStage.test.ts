@@ -4,6 +4,7 @@ import {TiledLayerBuffer} from './TiledLayerBuffer'
 import {RibbonScratchPool} from './RibbonScratchPool'
 import {RibbonStrokeScratch} from './RibbonStrokeScratch'
 import {createParticleWideFirstStage} from './particleWideFirstStage'
+import {beginBrushBehavior} from '../presets/brushBehavior'
 it('reserves before staging and releases once after disposal',()=>{
  const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})
  const release=vi.fn(),reserve=vi.fn(()=>release),authority={gl,assertCurrent:vi.fn()}
@@ -38,5 +39,29 @@ it('never releases the reservation after stage cleanup fails',()=>{
   expect(()=>owner.dispose()).toThrow('reservation retained')
   expect(release).not.toHaveBeenCalled()
   original()
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
+it('holds the reservation until the retired buffer is destroyed',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),old=tiles[0].buffer
+ const release=vi.fn(),destroy=vi.spyOn(old,'destroy')
+ try{
+  const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>release})
+  const staged=owner.stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
+  owner.stage.scratch.getOrCreate(staged)
+  owner.stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
+  owner.commit([]);expect(release).not.toHaveBeenCalled();expect(destroy).not.toHaveBeenCalled()
+  owner.dispose();expect(destroy).toHaveBeenCalledOnce();expect(release).toHaveBeenCalledOnce()
+  expect(destroy.mock.invocationCallOrder[0]).toBeLessThan(release.mock.invocationCallOrder[0])
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
+it('retains the reservation when retired buffer destruction fails',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),old=tiles[0].buffer
+ const release=vi.fn(),destroy=vi.spyOn(old,'destroy').mockImplementationOnce(()=>{throw Error('retired cleanup failed')})
+ try{
+  const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>release})
+  const staged=owner.stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
+  owner.stage.scratch.getOrCreate(staged);owner.stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
+  owner.commit([]);expect(()=>owner.dispose()).toThrow('retired cleanup failed');expect(()=>owner.dispose()).toThrow('reservation retained');expect(release).not.toHaveBeenCalled()
+  destroy.mockRestore();old.destroy()
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
