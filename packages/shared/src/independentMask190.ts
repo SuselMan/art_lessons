@@ -1,5 +1,6 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBrushBehavior} from './brushBehavior.js'
+import {isBrushCurve} from './brushCurves.js'
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,names:readonly string[])=>Object.keys(v).every(k=>names.includes(k))
 export const INDEPENDENT_MASK190_MODES=['multiply','darken','overlay','colorDodge','colorBurn','linearBurn','add','hardMixPhotoshopAlpha','hardMixSofterPhotoshop','subtract'] as const
@@ -54,6 +55,7 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
   const child=dual.brush
   if(!record(child)||!record(value.tip)||!record(child.tip)||value.tip.animation!==undefined||child.tip.animation!==undefined||value.texture!==undefined||value.wet!==undefined||value.scatter!==undefined||child.scatter!==undefined)return false
   if(!record(child.behavior)||!keys(value.behavior,['version','rendering','spacing','dual'])||!keys(child.behavior,['version','rendering','spacing']))return false
+  if(!isBrushCurve(value.sizeByPressure,1)||!isBrushCurve(child.sizeByPressure,1))return false
  }
  if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260')return false
  return true
