@@ -48,6 +48,10 @@ class CurveTimer167Tests(unittest.TestCase):
     b['descriptor']['id']=a['descriptor']['id'];b['descriptor']['opacityByPressure']=a['descriptor']['opacityByPressure'];b['descriptor']['curveTrace']['opacity']=0
     self.assertEqual([n['feature'] for n in a['compatibility']].count('OpacityCurve'),1)
     a['compatibility']=[n for n in a['compatibility'] if n['feature']!='OpacityCurve'];a['warnings']=[w for w in a['warnings'] if not w.startswith('OpacityCurve:')]
+    # The same authored integer width is represented as int by the current Qt
+    # reader and as an equal float by the historical producer.
+    self.assertEqual(a['sourceDefaults']['sizePx'],b['sourceDefaults']['sizePx'])
+    b['sourceDefaults']['sizePx']=a['sourceDefaults']['sizePx']
     self.assertEqual(json.dumps(a,sort_keys=True),json.dumps(b,sort_keys=True))
  def test_legacy167_still_rejects_dynamic_opacity(self):
   raw=self.raw('<param name="PaintOpSettings/isAirbrushing">true</param>')

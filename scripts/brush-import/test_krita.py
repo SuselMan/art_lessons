@@ -11,12 +11,14 @@ import convert
 from krita_import import convert_krita, gbr, gih, xml, gaussian_circle, tip_asset
 
 
-def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, implicit_action=False, default_size_sensor=True, implicit_curve_history=False):
+def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, implicit_action=False, default_size_sensor=True, implicit_curve_history=False, implicit_curve_width=False):
     definition=definition or '<Brush type="auto_brush" spacing="0.2" angle="0"><MaskGenerator type="circle" ratio="0.5" hfade="1" vfade="1"/></Brush>'
     if not implicit_action and engine in ('sketchbrush', 'curvebrush', 'particlebrush', 'gridbrush', 'spraybrush') and 'name="PaintOpAction"' not in resources:
         resources='<param name="PaintOpAction">1</param>'+resources
     if engine == 'curvebrush' and not implicit_curve_history and 'name="Curve/strokeHistorySize"' not in resources:
         resources='<param name="Curve/strokeHistorySize">12</param>'+resources
+    if engine == 'curvebrush' and not implicit_curve_width and 'name="Curve/lineWidth"' not in resources:
+        resources='<param name="Curve/lineWidth">1</param>'+resources
     if engine == 'spraybrush':
         # Synthetic fixtures must explicitly author positive native geometry;
         # Krita's absent configuration fields resolve to zero, not defaults.
