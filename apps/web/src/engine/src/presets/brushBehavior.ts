@@ -1,4 +1,5 @@
 import {hasPixelThin233Scope} from '@grafetto/shared'
+import {masterMask260Diameter} from './masterMask260'
 import{dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
@@ -125,7 +126,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   const result: Dab[] = []
   const resourceSize=nativeMask&&primary.behavior?.dual?.sizePolicy?.kind==='resource'?primary.behavior.dual.sizePolicy.diameter:undefined
   const masterPolicy=primary.behavior?.dual?.sizePolicy?.kind==='master260'?primary.behavior.dual.sizePolicy:undefined
-  const baseSize=(d:Dab):number=>resourceSize??(masterPolicy?Math.min(masterPolicy.maxDiameter,d.sourceSize!*masterPolicy.coefficient):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
+  const baseSize=(d:Dab):number=>resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
   const size = (d:Dab):Dab=>({...d,...(nativeMask?{sourceSize:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})

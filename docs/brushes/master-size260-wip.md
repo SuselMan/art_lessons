@@ -14,5 +14,7 @@ The prototype defines a `master260` policy and applies it to the captured
 parent diameter before child dynamics. It is incomplete: importer, Python
 portable validation, all engine guards and author/server/replay preflight,
 identity binding, resource allocation and tests remain to be implemented.
+The first intended scope excludes timer, texture, wet, scatter, animation and
+extra behavior controls; inherited pressure curves still require validation.
 Keep this separate from native190/194/195 and Particle212 until each role is
 audited; old descriptors must remain unchanged.

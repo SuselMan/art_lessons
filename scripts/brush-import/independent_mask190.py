@@ -41,6 +41,9 @@ def independent_mask190_scope(d):
     if not isinstance(dual,dict)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush'),False,revision):return False
     size=dual.get('sizePolicy')
     if revision==260:
+        child=dual['brush']
+        if any(k in d for k in ('texture','wet','scatter')) or 'scatter'in child or 'animation'in d['tip'] or 'animation'in child['tip']:return False
+        if set(d['behavior'])-{'version','rendering','spacing','dual'} or set(child['behavior'])-{'version','rendering','spacing'}:return False
         return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
     return size is None or isinstance(size,dict)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
 def validate_independent_mask190(d,parent=None):

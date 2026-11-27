@@ -50,6 +50,11 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
  const dual=value.behavior.dual
  if(!nativeMaskComponentStructure(dual.brush,false,revision)||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode))return false
  if(revision===260&&(!record(dual.sizePolicy)||dual.sizePolicy.kind!=='master260'||dual.sizePolicy.maxDiameter!==3000))return false
+ if(revision===260){
+  const child=dual.brush
+  if(!record(child)||!record(value.tip)||!record(child.tip)||value.tip.animation!==undefined||child.tip.animation!==undefined||value.texture!==undefined||value.wet!==undefined||value.scatter!==undefined||child.scatter!==undefined)return false
+  if(!record(child.behavior)||!keys(value.behavior,['version','rendering','spacing','dual'])||!keys(child.behavior,['version','rendering','spacing']))return false
+ }
  if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260')return false
  return true
 }
