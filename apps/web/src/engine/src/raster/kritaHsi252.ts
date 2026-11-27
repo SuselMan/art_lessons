@@ -1,4 +1,4 @@
-/** Provisional pinned Krita HSI channel operations; not connected to rendering.
+/** Pinned Krita HSI channel operations for the bounded Pixel252 profile.
  * The surrounding compositor must still provide source-over alpha and U8/ICC
  * policy. See KoCompositeOpFunctions.h and KoColorSpaceMaths.h HSIType.
  */
