@@ -50,6 +50,7 @@ export * from './brushDefinition.js'
 export * from './brushBehavior.js'
 
 export * from './brushCurves.js'
+export { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 
 export * from './strokeEndSample.js'
 
