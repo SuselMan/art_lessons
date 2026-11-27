@@ -20,6 +20,12 @@ def png(rows,channels,key=None,interlace=0):
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',hdr)+(chunk(b'tRNS',struct.pack('>HHH',*key)) if key else b'')+chunk(b'IDAT',zlib.compress(bytes(encoded)))+chunk(b'IEND',b'')
 
 class PngRgb16Tests(unittest.TestCase):
+    def test_checked_qt5_argb32_values_across_all_filters(self):
+        source=[(128,129,257,65535),(256,257,258,0),(32767,32768,65535,32768)]
+        rows=[source,list(reversed(source)),source,list(reversed(source)),source]
+        qt=[(0,1,1,255),(1,1,1,0),(127,128,255,128)]
+        actual=decode_rgb16(png(rows,4))
+        self.assertEqual(list(actual.get_flattened_data()),qt+list(reversed(qt))+qt+list(reversed(qt))+qt)
     def test_all_five_filters_alpha_and_transparency_are_decoded_at_u16(self):
         samples=[(128,129,257),(256,257,258),(32767,32768,65535)]
         rows=[samples,list(reversed(samples)),samples,list(reversed(samples)),samples]
