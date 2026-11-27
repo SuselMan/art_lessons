@@ -1571,7 +1571,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -2722,6 +2722,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'):
+        from pixel_hsi252 import pixel_hsi252_scope
+        if d['version']!=27:raise ValueError('HSI requires closed Pixel252 scope')
+        d['version']=252
+        if depth or not pixel_hsi252_scope(d):raise ValueError('HSI outside closed Pixel252 scope')
+        notes.append(compatibility('hsi252','HSI source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
     if behavior.get('rendering',{}).get('blendMode') in ('easyDodge','easyBurn'):
         from pixel_easy250 import pixel_easy250_scope
         if d['version']!=27:raise ValueError('Easy Dodge/Burn require closed Pixel250 scope')
@@ -3179,7 +3185,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)
