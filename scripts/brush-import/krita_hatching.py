@@ -164,7 +164,17 @@ def hatching_preset(data,root,params,name,catalog,external):
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
         node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
-        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
+        # Qt converts these plain, invalid ASCII words to zero. Keep special
+        # nonfinite spellings and more complex invalid input fail-closed.
+        native_zero=False
+        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None:
+            raw=_qt_guard_text(node)
+            text=raw.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else raw.strip()
+            canonical=re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text)
+            native_zero=bool(text and not canonical and re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan'))
+        if native_zero:
+            value=0
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
             # QString::toDouble uses Qt's C-locale number syntax. Python's
             # float accepts underscores and non-ASCII digits that Qt reads as
             # zero; refuse these and other noncanonical spellings rather than
@@ -174,7 +184,9 @@ def hatching_preset(data,root,params,name,catalog,external):
                 raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
             if text and not math.isfinite(float(text)):
                 raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
-        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
+        if native_zero:
+            pass
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
