@@ -1,10 +1,11 @@
 import {expect,it} from 'vitest'
 import {masterMask260Diameter} from './masterMask260'
-import {hasIndependentMask190Scope,hasValidRecordedPenOperation,packDabs,unpackDabs} from '@grafetto/shared'
+import {isBrushLibrary,hasIndependentMask190Scope,hasValidRecordedPenOperation,packDabs,unpackDabs} from '@grafetto/shared'
 import {brushPreparationPlan} from '../dabs/BrushPreparation'
 import {DabSystem} from '../dabs/DabSystem'
 import {secondaryBrushDabs} from './brushBehavior'
 import {mask190RootExecution,mask190ChildExecution} from './independentMask190'
+import library from './masterMask260.fixture.json'
 import type {BrushDescriptor} from '@grafetto/shared'
 
 it('limits the final inherited diameter instead of clamping its coefficient',()=>{
@@ -66,4 +67,13 @@ it.skip('samples inherited size and rejects partial batches and mutated children
  expect(state).toEqual({remaining:0})
  child.behavior.rendering.wetEdges=1
  expect(()=>secondaryBrushDabs(rootBrush,childBrush,[dab],{remaining:0},true,undefined,execution)).toThrow()
+})
+
+it('keeps real lowered 260 descriptor out of the public library',()=>{expect(isBrushLibrary(library)).toBe(false)})
+
+// Enable only when the guarded public profile is ready for integration.
+it.skip('admits only the complete bounded master mask library',()=>{
+ expect(isBrushLibrary(library)).toBe(true)
+ const changed=structuredClone(library);changed.brushes[0].descriptor.behavior.dual.sizePolicy.maxDiameter=3001
+ expect(isBrushLibrary(changed)).toBe(false)
 })
