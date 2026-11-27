@@ -17,19 +17,22 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
  const releaseOnce=()=>{if(!released){release();released=true}}
  try{
   const stage=createParticle212FirstStage(args.target,args.tiles,args.scratch,args.pool,args.authority,args.maxBytes)
-  let disposed=false,cleanupFailed=false,committed=false
+  let disposed=false,cleanupFailed=false,committed=false,pendingRecovery=false
   const retired:AccumulationBuffer[]=[]
   const view=Object.freeze({target:stage.target,scratch:stage.scratch,assertCurrent:stage.assertCurrent})
   return {stage:view,bytes,commit:(rollbackErrors)=>{
-   if(disposed||cleanupFailed||committed)throw Error('Wide Particle owner unavailable')
-   retired.push(...commitParticleWideFirstStage(args.scratch,stage,rollbackErrors));committed=true
+   if(disposed||cleanupFailed||committed||pendingRecovery)throw Error('Wide Particle owner unavailable')
+   const previousErrors=rollbackErrors.length
+   try{retired.push(...commitParticleWideFirstStage(args.scratch,stage,rollbackErrors));committed=true}
+   catch(error){pendingRecovery=rollbackErrors.length>previousErrors;throw error}
   },recover:()=>{
-   if(disposed||cleanupFailed||committed)throw Error('Wide Particle owner unavailable')
-   stage.recover()
+   if(disposed||cleanupFailed||committed||!pendingRecovery)throw Error('Wide Particle owner unavailable')
+   stage.recover();pendingRecovery=false
   },dispose:()=>{
    // Particle212 marks itself disposed before cleanup completes. A failed
    // discard cannot be retried safely; retain its reservation permanently.
    if(cleanupFailed)throw Error('Wide Particle cleanup failed; reservation retained')
+   if(pendingRecovery)throw Error('Wide Particle recovery required before disposal')
    if(!disposed){try{stage.discard();disposed=true}catch(error){cleanupFailed=true;throw error}}
    // Shift only after successful destruction. A throwing destroy may already
    // have changed GL state, so do not retry an ambiguous operation.
