@@ -1,7 +1,10 @@
 import copy
+import io
+import tempfile
+from pathlib import Path
 import unittest
 from PIL import Image
-from image_stamp_erase262 import image_stamp_erase_alpha, is_png_native_image, image_stamp_erase_scope
+from image_stamp_erase262 import image_stamp_erase_alpha, is_png_native_image, image_stamp_erase_scope, IMAGE_ERASE262
 
 
 class ImageStampErase262Tests(unittest.TestCase):
@@ -26,6 +29,50 @@ class ImageStampErase262Tests(unittest.TestCase):
         for target,key,value in [('behavior','erase',False),('behavior','timing',{}),('tip','animation',{}),('root','texture',{})]:
             bad=copy.deepcopy(d);container=bad if target=='root' else bad[target];container[key]=value
             self.assertFalse(image_stamp_erase_scope(bad))
+
+    def test_private_import_preserves_rgba_and_public_stays_unchanged(self):
+        from test_krita import kpp
+        from krita_import import convert_krita
+        from brush_contract import Catalog
+        image=Image.new('RGBA',(2,1));image.putdata([(255,0,0,128),(0,0,255,255)])
+        buf=io.BytesIO();image.save(buf,format='PNG')
+        raw=kpp('<Brush type="png_brush" filename="tip.png" brushApplication="1"/>',resources='<param name="PaintOpAction">1</param><param name="EraserMode">true</param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'input.kpp';path.write_bytes(raw)
+            token=IMAGE_ERASE262.set(True)
+            try:
+                c=Catalog(root/'candidate');convert_krita(path,c,{'tip.png':buf.getvalue()})
+            finally:IMAGE_ERASE262.reset(token)
+            self.assertFalse(c.skipped,c.skipped)
+            descriptor=c.brushes[0]['descriptor'];self.assertEqual(descriptor['version'],262)
+            self.assertTrue(image_stamp_erase_scope(descriptor))
+            self.assertEqual(len(descriptor['tip']['color']['planes']),3)
+            normal=Catalog(root/'public');convert_krita(path,normal,{'tip.png':buf.getvalue()})
+            self.assertNotEqual(normal.brushes[0]['descriptor']['version'],262)
+
+    def test_private_import_follows_native_erase_flags(self):
+        from test_krita import kpp
+        from krita_import import convert_krita
+        from brush_contract import Catalog
+        image=Image.new('RGB',(2,1));image.putdata([(255,0,0),(0,0,255)])
+        buf=io.BytesIO();image.save(buf,format='PNG')
+        cases=[('erase-mode','<param name="EraserMode">true</param>',True),
+               ('composite','',True),
+               ('typed-erase','<param name="EraserMode" type="bytearray">dHJ1ZQ==</param>',True),
+               ('qt-noncanonical','<param name="EraserMode">yes</param>',False),
+               ('legacy','<param name="Krita/erase">true</param>',False),
+               ('clock','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',False)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name,extra,accepted in cases:
+                with self.subTest(name=name):
+                    raw=kpp('<Brush type="png_brush" filename="tip.png" brushApplication="1"/>',resources='<param name="PaintOpAction">1</param>'+extra,mode='erase' if name=='composite' else 'normal')
+                    path=root/(name+'.kpp');path.write_bytes(raw);c=Catalog(root/('out-'+name))
+                    token=IMAGE_ERASE262.set(True)
+                    try:convert_krita(path,c,{'tip.png':buf.getvalue()})
+                    finally:IMAGE_ERASE262.reset(token)
+                    if accepted:self.assertFalse(c.skipped,c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],262)
+                    else:self.assertTrue(c.skipped)
 
     def test_other_formats_remain_closed(self):
         with self.assertRaises(ValueError):image_stamp_erase_alpha(Image.new('L',(1,1)))

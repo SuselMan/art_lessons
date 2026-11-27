@@ -800,6 +800,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
+    if(brush.version===262)throw Error('IMAGESTAMP erase262 remains private WIP')
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
     if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
     const markerBinding=this.bindings.get(scratch)

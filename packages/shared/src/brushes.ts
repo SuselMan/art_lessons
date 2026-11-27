@@ -562,6 +562,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.version===262)return false // IMAGESTAMP erase remains private WIP
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false

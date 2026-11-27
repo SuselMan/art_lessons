@@ -1348,6 +1348,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(compatibility('autoSpacing','Krita adaptive spacing coefficient retained; anisotropic axis metrics and spacing sensors require separate calibration.'))
     elif kind in ('gbr_brush', 'png_brush', 'svg_brush', 'abr_brush'):
         filename = definition.get('filename','')
+        image_erase262=False
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
@@ -1547,7 +1548,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
+            from image_stamp_erase262 import IMAGE_ERASE262,is_png_native_image
+            if (IMAGE_ERASE262.get() and application==1 and eraser and engine=='paintbrush' and not depth
+                    and kind=='png_brush' and filename.lower().endswith('.png') and image.mode in ('RGB','RGBA') and is_png_native_image(image)):
+                from native_timing195 import _native_bool
+                eraser_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+                eraser_text=_qt_guard_text(eraser_node) if eraser_node is not None else 'false'
+                composite_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='CompositeOp'),None)
+                composite_text=_qt_guard_text(composite_node) if composite_node is not None else 'normal'
+                if (eraser_text.lower() not in ('','0','false','1','true') or composite_text not in ('normal','erase')
+                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase')
+                        or params.get('PaintOpAction')!='1'
+                        or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+                    raise ValueError('Unsupported IMAGESTAMP erase source scope')
+                image_erase262=True
+            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
             gray_png_mask=kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
             if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or gray_png_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
                 if gray_png_mask:
@@ -3000,6 +3015,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=236
         if depth or not pixel_allanon236_scope(d):raise ValueError('Allanon outside closed Pixel236 scope')
         notes.append(compatibility('allanon236','Allanon channel mean through existing premultiplied SDR compositor; native U8 rounding, alpha and ICC require comparison.'))
+    if locals().get('image_erase262',False):
+        from image_stamp_erase262 import image_stamp_erase_scope
+        d['version']=262
+        if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
+        notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
