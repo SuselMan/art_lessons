@@ -69,7 +69,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         native_cursor=_native_bool(params,'ShapeDynamics/followCursor')
         native_drawing=_native_bool(params,'ShapeDynamics/followDrawingAngle')
         native_fixed=_native_bool(params,'ShapeDynamics/fixedRotation')
-        if enabled(params.get('ShapeDynamics/enabled')) != native_enabled or native_enabled and (enabled(params.get('ShapeDynamics/randomRotation')) != native_rotation or enabled(params.get('ShapeDynamics/followCursor')) != native_cursor or enabled(params.get('ShapeDynamics/followDrawingAngle')) != native_drawing or enabled(params.get('ShapeDynamics/fixedRotation')) != native_fixed):
+        raw_fixed=params.get('ShapeDynamics/fixedAngle')
+        fixed_needs_check=bool(native_enabled and native_fixed and raw_fixed is not None and (not isinstance(raw_fixed,str) or re.fullmatch(r'[0-9]{1,3}',raw_fixed) is None or int(raw_fixed)>360))
+        if enabled(params.get('ShapeDynamics/enabled')) != native_enabled or native_enabled and (enabled(params.get('ShapeDynamics/randomRotation')) != native_rotation or enabled(params.get('ShapeDynamics/followCursor')) != native_cursor or enabled(params.get('ShapeDynamics/followDrawingAngle')) != native_drawing or enabled(params.get('ShapeDynamics/fixedRotation')) != native_fixed or fixed_needs_check):
             from krita_import import _SOURCE_SCOPE
             # Admit only timed root procedural size, random rotation and
             # fixed/cursor/drawing-follow controls with bounded parameters.
@@ -90,7 +92,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             drawing_weight=params.get('ShapeDynamics/followDrawingAngleWeigth')
             drawing_ok=not native_drawing or isinstance(drawing_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',drawing_weight) and math.isfinite(float(drawing_weight)) and 0<=float(drawing_weight)<=1
             fixed_angle=params.get('ShapeDynamics/fixedAngle')
-            fixed_ok=not native_fixed or isinstance(fixed_angle,str) and re.fullmatch(r'[0-9]{1,3}',fixed_angle) and 0<=int(fixed_angle)<=360
+            fixed_ok=not native_fixed or isinstance(fixed_angle,str) and re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_angle) and -(2**31)<=int(fixed_angle)<2**31
+            fixed_native=(int(fixed_angle)&0xffff) if native_fixed and fixed_ok else 0
+            fixed_folded=fixed_native>360
             switches_ok=all(not (k.startswith('Pressure') or k.endswith('UseCurve') or k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')) or isinstance(v,str) and v.lower() in ('','0','1','false','true') for k,v in params.items())
             if (not TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='spraybrush'
                     or params.get('PaintOpAction')!='1' or params.get('CompositeOp','normal')!='normal'
@@ -99,11 +103,13 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
                     or params.get('SprayShape/shape','0') not in ('0','1')
                     or not integer_ok or not real_ok or not rate_ok or not weight_ok or not cursor_ok or not drawing_ok or not fixed_ok or not switches_ok or biased not in ('true','1')
                     or (native_drawing or native_fixed) and (not whole194 or float(params['Spray/aspect'])!=1)
+                    or fixed_folded and (native_rotation or native_cursor or native_drawing)
                     or params.get('Spray/radialDistributionType','') not in ('','uniform') or params.get('Spray/angularDistributionType','uniform')!='uniform'
                     or 'Spray/rotation' in params and params['Spray/rotation'] not in ('0','0.0')
                     or not isinstance(size_flag,str) or size_flag.lower() not in ('','false','0','true','1')):
                 raise ValueError('Unsupported Spray Qt dynamics enabled outside ordinary BuildUp')
             params=dict(params);params['ShapeDynamics/enabled']='true';params['ShapeDynamics/randomRotation']='true' if native_rotation else 'false';params['ShapeDynamics/followCursor']='true' if native_cursor else 'false';params['ShapeDynamics/followDrawingAngle']='true' if native_drawing else 'false';params['ShapeDynamics/fixedRotation']='true' if native_fixed else 'false'
+            if native_fixed:params['ShapeDynamics/fixedAngle']=str(fixed_native%360 if fixed_folded else fixed_native)
     if not ordinary:
         from native_timing195 import _native_bool
         for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):

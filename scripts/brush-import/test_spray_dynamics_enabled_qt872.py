@@ -34,9 +34,33 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
        portable=root/'own.grafetto-brushes.json';portable.write_text(json.dumps(env));restored=Catalog(root/'restored');convert.portable_bundle(portable,restored);self.assertEqual(restored.brushes,catalog.brushes)
  def test_timed_fixed_rotation_rejects_unreviewed_angles(self):
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/randomSize':'true','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'45','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-  for extra in ({'ShapeDynamics/fixedAngle':''},{'ShapeDynamics/fixedAngle':'-1'},{'ShapeDynamics/fixedAngle':'1.5'},{'ShapeDynamics/fixedAngle':'1_0'},{'ShapeDynamics/fixedAngle':'361'},{'Spray/aspect':'.5'}):
+  for extra in ({'ShapeDynamics/fixedAngle':''},{'ShapeDynamics/fixedAngle':'1.5'},{'ShapeDynamics/fixedAngle':'1_0'},{'ShapeDynamics/fixedAngle':'2147483648'},{'Spray/aspect':'.5'}):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+ def test_timed_fixed_angle_uses_quint16_without_interpolation(self):
+  import copy,math,convert
+  from brush_contract import finalize_identity
+  for active in ('true','yes'):
+   for fixed in ('true','yes'):
+    for source,expected in (('-1',15),('361',1),('65537',1),('-2147483648',0)):
+     for typed in (False,True):
+      with self.subTest(active=active,fixed=fixed,source=source,typed=typed),tempfile.TemporaryDirectory() as tmp:
+       root=Path(tmp);params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':active,'ShapeDynamics/fixedRotation':fixed,'ShapeDynamics/fixedAngle':source,'SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
+       raw=native194('spraybrush',params=params)
+       if typed:
+        node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle');p.set('type','bytearray');p.text=base64.b64encode(source.encode()).decode();raw=png_preset(node)
+       path=root/'x.kpp';path.write_bytes(raw);catalog=Catalog(root/'out');convert_krita(path,catalog)
+       self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(expected));self.assertEqual(d['version'],195)
+       from stationary195 import validate_portable195
+       validate_portable195(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={k:(catalog.output/v['file']).read_bytes() for k,v in catalog.assets.items()})
+       if expected:
+        old=copy.deepcopy(d);old['spray']['dynamics']['fixedAngle']=0;self.assertNotEqual(finalize_identity(old,raw)['id'],d['id'])
+       if source=='-1':
+        old=copy.deepcopy(d);old['spray']['dynamics']['fixedAngle']=math.radians(-1);self.assertNotEqual(finalize_identity(old,raw)['id'],d['id'])
+  base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'-1','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
+  for flag,weight in (('randomRotation','randomRotationWeight'),('followCursor','followCursorWeigth'),('followDrawingAngle','followDrawingAngleWeigth')):
+   with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);p=root/'bad.kpp';p.write_bytes(native194('spraybrush',params={**base,'ShapeDynamics/'+flag:'true','ShapeDynamics/'+weight:'.25'}));c=Catalog(root/'out');convert_krita(p,c);self.assertFalse(c.brushes);self.assertTrue(c.skipped)
  def test_timed_drawing_angle_qt_flags_capture_source_direction(self):
   import copy,json,convert
   from brush_contract import finalize_identity
