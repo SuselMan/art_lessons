@@ -8,9 +8,9 @@ from test_mypaint_timer177 import MyPaintTimer177
 class MyPaintTimedErase256(unittest.TestCase):
  def test_non_qt_rate_fails_closed_for_text_and_bytearray(self):
   from PIL import Image,PngImagePlugin
-  for kind in ('QString','bytearray'):
-   with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
-    source=Image.open(io.BytesIO(MyPaintTimer177().raw(erase=True,rate='1_0')));root=ET.fromstring(source.info['preset'])
+  for kind,rate in (('QString','1_0'),('bytearray','1_0'),('QString','١٢'),('QString','１２')):
+   with self.subTest(kind=kind,rate=rate),tempfile.TemporaryDirectory() as tmp:
+    source=Image.open(io.BytesIO(MyPaintTimer177().raw(erase=True,rate=rate)));root=ET.fromstring(source.info['preset'])
     node=next(p for p in root.findall('param') if p.get('name')=='PaintOpSettings/rate');node.set('type',kind)
     if kind=='bytearray':node.text=base64.b64encode(b'1_0').decode()
     meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'),zip=True)
