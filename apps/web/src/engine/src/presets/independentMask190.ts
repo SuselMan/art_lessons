@@ -7,6 +7,7 @@ export interface MaskRole190 {
   readonly version?:190|191|192|193|194|195|202|212|260
   readonly stationary195?:Stationary195Role
   readonly particle212Snapshot?: string
+  readonly master260Snapshot?: string
   readonly rootId: string
   readonly childId: string
   readonly role: 'primary' | 'child'
@@ -34,6 +35,7 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   }
   if(execution?.maskRole190){
     if(brush.version===212&&(!hasParticleMask212Candidate(brush)||execution.maskRole190.particle212Snapshot!==JSON.stringify(brush)))throw Error('Invalid or changed whole Particle212 scope')
+    if(brush.version===260&&(!hasIndependentMask190Scope(brush)||execution.maskRole190.master260Snapshot!==master260Signature(brush)))throw Error('Invalid or changed whole master mask260 scope')
     mask190Role(brush,execution)
     if(execution.maskRole190.childId!==(brush.behavior?.dual?.brush.id??''))throw Error('Mask190 child capability changed')
     return execution
@@ -44,8 +46,9 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   const stationary195=brush.version===195?resolveStationary195Role(brush):null
   if(brush.version===195&&!stationary195)throw Error('Missing stationary195 execution role')
   const needSpeed=[brush,...(child?[child]:[])].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speedControl(b.behavior)||brush.version===195&&speedControl(b)||brush.version===193&&speedControl(b.mixer)||brush.version===194&&speedControl(b.sketch))
-  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
+  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),...(brush.version===260?{master260Snapshot:master260Signature(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
 }
+function master260Signature(brush:BrushDescriptor):string{return JSON.stringify(brush,(_key,value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)}
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
   if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212 && root.version !== 260) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')
