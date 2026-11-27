@@ -16,6 +16,7 @@ it('accumulates bounded chunks before one group composite',()=>{
   expect(paint.mock.invocationCallOrder[1]).toBeLessThan(draw.mock.invocationCallOrder[0])
   expect(()=>batch.paintParticleGroupChunks([[stamp],[{...stamp,group:5}]],coverage,temporary,0,0,{paint} as unknown as SprayShapeBatch)).toThrow('group changed')
   expect(draw).toHaveBeenCalledOnce()
+  expect(()=>batch.paintParticleGroupChunks([[]],coverage,temporary,0,0,{paint} as unknown as SprayShapeBatch)).toThrow('Invalid particle chunk size')
   function* mutated(){yield [stamp];stamp.color[0]=.5;yield [stamp]}
   expect(()=>batch.paintParticleGroupChunks(mutated(),coverage,temporary,0,0,{paint} as unknown as SprayShapeBatch)).toThrow('group changed')
   expect(draw).toHaveBeenCalledOnce()
