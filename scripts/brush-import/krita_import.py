@@ -3292,6 +3292,17 @@ def preset(data,name,catalog,external,depth=0,**options):
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
         if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
+        if definition is not None and definition.get('type')=='auto_brush' and result.get('sourceDefaults') is not None:
+            generator=definition.find('MaskGenerator')
+            if generator is not None:
+                radius=generator.get('radius')
+                raw=radius if radius is not None else generator.get('diameter')
+                old=numeric(raw,0 if radius is not None else 1)
+                new=auto_generator_diameter(generator,1)
+                if (isinstance(raw,str) and numeric(raw,None) is None and
+                    new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
+                    result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
+                    finalize_identity(result['descriptor'],data,identity_revision='auto-generator-german-size-v1')
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)

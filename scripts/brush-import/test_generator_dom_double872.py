@@ -23,3 +23,14 @@ class GeneratorDomDouble872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().sketch_import(tmp,radius='1,5')
    self.assertEqual(brush['sourceDefaults']['sizePx'],1.5)
+ def test_changed_default_gets_new_identity_and_unchanged_defaults_keep_it(self):
+  import copy
+  from brush_contract import finalize_identity
+  for attrs,revised in (({'radius':'1,5'},True),({'diameter':'1,5'},True),({'radius':'0,0'},False),({'diameter':'1,0'},False),({'radius':'1.5'},False)):
+   with self.subTest(attrs=attrs),tempfile.TemporaryDirectory() as tmp:
+    definition=fixtures.generator(**attrs); seed=fixtures.kpp(definition)
+    brush=fixtures.imported(tmp,definition); descriptor=brush['descriptor']
+    old_id=finalize_identity(copy.deepcopy(descriptor),seed)['id']
+    self.assertEqual(descriptor['id'] != old_id,revised)
+    if revised:
+     self.assertEqual(descriptor['id'],finalize_identity(copy.deepcopy(descriptor),seed,identity_revision='auto-generator-german-size-v1')['id'])
