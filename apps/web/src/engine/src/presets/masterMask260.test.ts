@@ -2,7 +2,7 @@ import {expect,it} from 'vitest'
 import {masterMask260Diameter} from './masterMask260'
 import {hasIndependentMask190Scope,hasValidRecordedPenOperation,packDabs} from '@grafetto/shared'
 import {secondaryBrushDabs} from './brushBehavior'
-import {mask190RootExecution} from './independentMask190'
+import {mask190RootExecution,mask190ChildExecution} from './independentMask190'
 import type {BrushDescriptor} from '@grafetto/shared'
 
 it('limits the final inherited diameter instead of clamping its coefficient',()=>{
@@ -29,4 +29,22 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
  expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
+})
+
+// Enable only with the matching runtime gate removal in the reviewed activation.
+it.skip('samples inherited size and rejects partial batches and mutated children',()=>{
+ const tip={kind:'procedural',aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse'}}
+ const rendering={mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
+ const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
+ const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
+ const rootBrush=root as unknown as BrushDescriptor,childBrush=child as unknown as BrushDescriptor
+ const execution=mask190ChildExecution(rootBrush,mask190RootExecution(rootBrush))
+ const dab={x:0,y:0,size:10,sourceSize:100,sourceScale:.5,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5,pressure:.5,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:0}
+ const result=secondaryBrushDabs(rootBrush,childBrush,[dab],{remaining:0},true,undefined,execution)
+ expect(result[0].size).toBeCloseTo(.05)
+ const state={remaining:0}
+ expect(()=>secondaryBrushDabs(rootBrush,childBrush,[dab,{...dab,sourceSize:undefined}],state,true,undefined,execution)).toThrow()
+ expect(state).toEqual({remaining:0})
+ child.behavior.rendering.wetEdges=1
+ expect(()=>secondaryBrushDabs(rootBrush,childBrush,[dab],{remaining:0},true,undefined,execution)).toThrow()
 })
