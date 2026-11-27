@@ -30,6 +30,14 @@ class SprayTest(unittest.TestCase):
             data=self.make('<param name="PaintOpAction">1</param><param name="ColorOption/useRandomOpacity">yes</param>')
             d=public_preset(data,'buildup.kpp',Catalog(Path(directory)),{})['descriptor']
             self.assertTrue(d['spray']['color']['randomOpacity'])
+        with tempfile.TemporaryDirectory() as directory:
+            data=self.make('<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="ColorOption/useRandomOpacity">yes</param>')
+            with self.assertRaisesRegex(ValueError,'Unsupported Spray Qt color boolean'):
+                public_preset(data,'timed.kpp',Catalog(Path(directory)),{})
+        with tempfile.TemporaryDirectory() as directory:
+            data=self.make('<param name="PaintOpAction">2</param><param name="ColorOption/useRandomOpacity" type="bytearray">eWVz</param>')
+            with self.assertRaisesRegex(ValueError,'Unsupported Spray Qt color boolean'):
+                public_preset(data,'typed.kpp',Catalog(Path(directory)),{})
 
     def make(self,extra=''):
         if 'name="PaintOpAction"' not in extra:extra='<param name="PaintOpAction">1</param>'+extra

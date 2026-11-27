@@ -61,6 +61,11 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     ordinary=(params.get('PaintOpAction')=='1' and
               all(str(params.get(k,'')).lower() in ('','0','false') for k in
                   ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    if not ordinary:
+        from native_timing195 import _native_bool
+        for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+            if key in params and enabled(params[key]) != _native_bool(params,key):
+                raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
     if ordinary:
         params=dict(params)
         for field in ('Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','Spray/radialDistributionCenterBiased','SprayShape/enabled','SprayShape/proportional'):
