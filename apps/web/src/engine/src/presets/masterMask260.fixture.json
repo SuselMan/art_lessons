@@ -7,10 +7,12 @@
       "source": "test.kpp",
       "warnings": [
         "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
-        "standardMaskProfile: Independent axial fade and physical-size U8 scalar1/3/6 antialias sampling retained; scalar/SIMD rounding and undefined hard-circle boundary require comparison."
+        "standardMaskProfile: Independent axial fade and physical-size U8 scalar1/3/6 antialias sampling retained; scalar/SIMD rounding and undefined hard-circle boundary require comparison.",
+        "OpacityCurve: Native natural-cubic response compiled to256-sample float transfer with linear lookup; sensor normalization still requires vendor calibration.",
+        "FlowCurve: Native natural-cubic response compiled to256-sample float transfer with linear lookup; sensor normalization still requires vendor calibration."
       ],
       "descriptor": {
-        "id": "imported-354b54ab34e391715281b90d",
+        "id": "imported-d0d4716f1cc487de83b2251e",
         "version": 260,
         "model": "stamp",
         "category": "paint",
@@ -45,7 +47,7 @@
         "flowByPressure": [
           [
             0,
-            1
+            0
           ],
           [
             1,
@@ -55,7 +57,7 @@
         "opacityByPressure": [
           [
             0,
-            1
+            0
           ],
           [
             1,
@@ -87,7 +89,7 @@
           },
           "dual": {
             "brush": {
-              "id": "imported-a1708463b7de88437b2b590f",
+              "id": "imported-c8422a0eb0c0da1ad96a0100",
               "version": 260,
               "model": "stamp",
               "category": "paint",
@@ -122,7 +124,7 @@
               "flowByPressure": [
                 [
                   0,
-                  1
+                  0
                 ],
                 [
                   1,
@@ -132,7 +134,7 @@
               "opacityByPressure": [
                 [
                   0,
-                  1
+                  0
                 ],
                 [
                   1,
