@@ -27,3 +27,16 @@ it('retains release authority when the underlying release throws',()=>{
   expect(()=>owner.dispose()).toThrow('release failed');expect(()=>owner.dispose()).not.toThrow();owner.dispose();expect(calls).toBe(2)
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
+it('never releases the reservation after stage cleanup fails',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})
+ const release=vi.fn()
+ try{
+  const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>release})
+  const original=owner.stage.scratch.destroy.bind(owner.stage.scratch)
+  vi.spyOn(owner.stage.scratch,'destroy').mockImplementationOnce(()=>{throw Error('cleanup failed')})
+  expect(()=>owner.dispose()).toThrow('cleanup failed')
+  expect(()=>owner.dispose()).toThrow('reservation retained')
+  expect(release).not.toHaveBeenCalled()
+  original()
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})

@@ -15,8 +15,14 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
  const releaseOnce=()=>{if(!released){release();released=true}}
  try{
   const stage=createParticle212FirstStage(args.target,args.tiles,args.scratch,args.pool,args.authority,args.maxBytes)
-  let disposed=false
-  return {stage,bytes,dispose:()=>{if(!disposed){stage.discard();disposed=true}releaseOnce()}}
+  let disposed=false,cleanupFailed=false
+  return {stage,bytes,dispose:()=>{
+   // Particle212 marks itself disposed before cleanup completes. A failed
+   // discard cannot be retried safely; retain its reservation permanently.
+   if(cleanupFailed)throw Error('Wide Particle cleanup failed; reservation retained')
+   if(!disposed){try{stage.discard();disposed=true}catch(error){cleanupFailed=true;throw error}}
+   releaseOnce()
+  }}
  }
  catch(error){
   // A failed cleanup owns live resources; transfer reservation to that failure.
