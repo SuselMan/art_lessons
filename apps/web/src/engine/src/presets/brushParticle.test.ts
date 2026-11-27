@@ -10,3 +10,16 @@ it('replays identical continuations from structured cloned solver state',()=>{co
 it('canonicalizes input and rejects excessive/unstable populations',()=>{expect(particleStamps(p,{...dab,x:20-1e-8},state(),[1,0,0])).toEqual(particleStamps(p,{...dab,x:20},state(),[1,0,0]));expect(isBrushParticle(p)).toBe(true);expect(isBrushParticle({...p,count:500,iterations:200})).toBe(false);expect(isBrushParticle({...p,gravity:-1})).toBe(false)})
 it('allows Krita uniform iterations through 300 while retaining the point budget',()=>{for(const iterations of [200,201,300]){const value={...p,count:10,iterations};expect(isBrushParticle(value)).toBe(true);expect(particleStamps(value,dab,state(),[1,0,0])).toHaveLength(10*iterations)}expect(isBrushParticle({...p,iterations:301})).toBe(false);expect(isBrushParticle({...p,count:55,iterations:300})).toBe(false)})
 it('retains positive axis forces through the native maximum',()=>{const value={...p,scaleX:10,scaleY:3};expect(isBrushParticle(value)).toBe(true);expect(particleStamps(value,dab,state(),[1,0,0])).toHaveLength(value.count*value.iterations);expect(isBrushParticle({...value,scaleX:10.01})).toBe(false);expect(isBrushParticle({...value,scaleY:-1})).toBe(false)})
+it('private streamed solver preserves the exact order and cloned solver state',async()=>{
+ const {particleStampChunks}=await import('./brushParticle')
+ const config={...p,count:80,iterations:200},before=state(),a=structuredClone(before),b=structuredClone(before)
+ const expected=particleStamps(config,{...dab,x:10,y:5},a,[.2,.3,.4])
+ const chunks=Array.from(particleStampChunks(config,{...dab,x:10,y:5},b,[.2,.3,.4],2048))
+ expect(chunks.every(c=>c.length<=2048)).toBe(true);expect(chunks.flat()).toEqual(expected);expect(b).toEqual(a);expect(before).toEqual(state())
+})
+it('private streamed solver retains all 150000 bounded points without one large array',async()=>{
+ const {particleStampChunks}=await import('./brushParticle')
+ const copy=state(),chunks=particleStampChunks({...p,count:500,iterations:300},dab,copy,[1,0,0])
+ let count=0,max=0;for(const chunk of chunks){count+=chunk.length;max=Math.max(max,chunk.length)}
+ expect(count).toBe(150000);expect(max).toBe(2048);expect(copy.ordinal).toBe(1)
+})
