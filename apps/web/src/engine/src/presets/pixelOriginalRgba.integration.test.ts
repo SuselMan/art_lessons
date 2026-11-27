@@ -54,8 +54,18 @@ function setup(limit=1,variable=false,origin=0){
  const scratch={getOrCreate:()=>({original:buffer,coverage:{...buffer,texture:{}}}),brushCeiling:()=>({...buffer,texture:{}}),noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
  const resolvedBounds:unknown[]=[]
  const paint=(b:BrushDescriptor,fg:[number,number,number]=[0,1,0],activeScratch=scratch)=>painter.paint({resolveForPaint:(bounds:unknown)=>{resolvedBounds.push(bounds);return[{originX:origin,originY:origin,buffer,contentRect:null}]},markContentPainted:()=>{}}as unknown as ILayerBuffer,[0,1].slice(0,limit).map(i=>({x:20+i*10,y:20,size:12,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:i*10}as Dab)),{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:true,opacity:true}},fg,activeScratch,undefined)
- return {painter,gl,stop,calls,uploads,scratch,paint,resolvedBounds}
+ return {painter,gl,stop,calls,uploads,scratch,paint,resolvedBounds,values}
 }
+it('routes original RGBA alpha through the erase composite without discarding RGB resources',()=>{
+ const b=brush(),s=setup(Number.POSITIVE_INFINITY);b.behavior!.erase=true
+ try{
+  expect(()=>s.paint(b)).not.toThrow()
+  expect(s.calls.length).toBeGreaterThan(0);expect(s.calls[0].values.get('u_originalRgbaTip')).toEqual([1])
+  expect(s.values.get('u_erase')).toEqual([1])
+  expect(s.uploads.some(c=>c[2]===s.gl.RGBA&&c[3]===2&&c[4]===2)).toBe(true)
+ }finally{s.painter.destroy()}
+})
+
 it('actual Pixel preparation uses ONE common RGBA cache upload and the same borrowed view',()=>{
  const b=brush(),s=setup()
  try{
