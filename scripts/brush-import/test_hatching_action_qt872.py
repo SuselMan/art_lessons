@@ -66,7 +66,7 @@ class HatchingActionQt(unittest.TestCase):
 
     def test_bytearray_nul_numeric_prefix_is_qt_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for raw,mode in ((b'1\x00x','directOver'),(b'2\x00x','alphaDarken'),(b'4294967297\x00x','directOver'),(b'0\x00x','alphaDarken')):
+            for raw,mode in ((b'1\x00x','directOver'),(b'2\x00x','alphaDarken'),(b'4294967297\x00x','directOver'),(b'0\x00x','alphaDarken'),(b'garbage\x00x','alphaDarken'),(b'\x00x','alphaDarken'),(b'1e2\x00x','alphaDarken'),(b'  \x00x','alphaDarken')):
                 with self.subTest(raw=raw):
                     encoded=base64.b64encode(raw).decode()
                     xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'

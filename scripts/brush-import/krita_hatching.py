@@ -16,9 +16,9 @@ def hatching_preset(data,root,params,name,catalog,external):
         action=_qt_guard_text(action_node)
         if action_node.get('type')=='bytearray' and '\x00' in action:
             prefix, suffix=action.split('\x00',1)
-            # QVariant(QByteArray)::toInt reads the numeric prefix as a C
+            # QVariant(QByteArray)::toInt reads the prefix as a C
             # string; keep the accepted suffix and prefix narrowly bounded.
-            if re.fullmatch(r'[ -~]{0,64}',suffix) and re.fullmatch(r'[ \t\r\n]*[+-]?[0-9]{1,128}[ \t\r\n]*',prefix):
+            if re.fullmatch(r'[ -~]{0,64}',suffix) and re.fullmatch(r'[\t\r\n -~]{0,128}',prefix):
                 action=prefix
         action=action.strip(whitespace)
         if re.fullmatch(r'[+-]?[0-9]{1,128}',action):
