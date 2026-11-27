@@ -29,6 +29,7 @@ export class SketchLineBatch{
  private buffer?:WebGLBuffer
  private quad?:WebGLBuffer
  private readonly data:Float32Array
+ private particleWideActive=false
  constructor(gl:WebGLRenderingContext,staging=new Float32Array(2048*6*10)){if(staging.length!==2048*6*10)throw RangeError('Exact line staging required');this.gl=gl;this.data=staging}
  assertPrepared():void{if(!this.program||!this.composite||!this.buffer||!this.quad)throw Error('Line programs are not prepared')}
  paintRequest(stamps:readonly BehaviorPlaced[],request:AccumulationBuffer,originX:number,originY:number,aa=true,additive=true):void{
@@ -94,10 +95,15 @@ export class SketchLineBatch{
  /** Private-stage prototype: create the solver stream internally before GL.
   * The returned state is not published; caller must commit it transactionally. */
  paintParticlePlannedGroup(p:BrushParticle,dab:Dab,state:ParticleState,color:[number,number,number],settings:{flow:number;ceiling:number;pressure:number;distance:number;sizeMultiplier:number},coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):ParticleState{
-  const plan=planParticleChunks(p,dab,state,color)
-  const {flow,ceiling,pressure,distance,sizeMultiplier}=settings
-  this.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,pressure,distance,sizeMultiplier),coverage,temporary,originX,originY,shapes)
-  return plan.finalState
+  if(this.particleWideActive)throw Error('Particle wide rendering reentry')
+  this.particleWideActive=true
+  try{
+   const plan=planParticleChunks(p,dab,state,color)
+   const {flow,ceiling,pressure,distance,sizeMultiplier}=settings
+   if(![flow,ceiling,pressure].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||!Number.isFinite(distance)||distance<0||distance>Number.MAX_SAFE_INTEGER||!Number.isFinite(sizeMultiplier)||sizeMultiplier<.5||sizeMultiplier>100)throw RangeError('Invalid wide Particle placement settings')
+   this.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,pressure,distance,sizeMultiplier),coverage,temporary,originX,originY,shapes)
+   return plan.finalState
+  }finally{this.particleWideActive=false}
  }
  /** Private WIP: accumulate one logical Particle group across bounded chunks,
   * then composite once. Only use against a disposable private stage. */
