@@ -33,5 +33,10 @@ class PatternMd5Legacy872(unittest.TestCase):
   def unrelated():raise AssertionError('non-pattern resource was read')
   extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>'
   with tempfile.TemporaryDirectory() as tmp:
-   c=Catalog(Path(tmp));row=preset(preset_file('own.png',extra),'a.kpp',c,{'own.png':wrong,'brushes/other.png':unrelated})
+   c=Catalog(Path(tmp));row=preset(preset_file('own.png',extra),'a.kpp',c,{'own.png':wrong,'brushes/other.png':unrelated,'patterns/other.gbr':unrelated,'patterns/other.svg':unrelated})
    asset=row['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))
+ def test_gbr_inside_patterns_folder_is_not_pattern_candidate(self):
+  payload=struct.pack('>7I',30,2,1,1,1,0x47494d50,25)+b'x\0'+b'\xff';digest=hashlib.md5(payload).hexdigest();wrong=raster('PNG',(255,)*6)
+  with tempfile.TemporaryDirectory() as tmp:
+   extra='<param name="Texture/Pattern/PatternMD5Sum">'+digest+'</param>';c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('own.png',extra)),('patterns/own.png',wrong),('patterns/other.gbr',payload)])
+   self.assertEqual(c.skipped,[]);asset=c.brushes[0]['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),bytes([255,255,255,0,255,255,255,0]+[0]*8))

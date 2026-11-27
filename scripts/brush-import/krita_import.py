@@ -925,7 +925,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if pattern and md5:
             candidates = dict(pattern_external)
             for key, value in resources.items():
-                if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
+                if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns'
+                    and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))):
+                    candidates.setdefault(key, value)
             matched = []
             for candidate_name, value in candidates.items():
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
