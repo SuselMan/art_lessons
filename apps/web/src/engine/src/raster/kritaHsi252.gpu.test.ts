@@ -2,7 +2,8 @@ import { chromium } from '@playwright/test'
 import { expect, it } from 'vitest'
 import { createBrushCompositeFragment } from './brushBehaviorShaders'
 
-it('compiles HSI shader and composites all eight modes with transparent and translucent bases', async()=>{
+// Opt in: GRAFETTO_GPU_TEST=1 pnpm exec vitest run apps/web/src/engine/src/raster/kritaHsi252.gpu.test.ts
+it.skipIf(process.env.GRAFETTO_GPU_TEST!=='1')('compiles HSI shader and composites all eight modes with transparent and translucent bases', async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
  try {
   const page=await browser.newPage()
