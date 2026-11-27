@@ -1,0 +1,69 @@
+{
+  "source_body_sha256": "255b5bb1e83a325e2e464bc91680a2ac7532520a84b9074ae3efa6c95592faa1",
+  "parts": [
+    {
+      "file": "part-01.md",
+      "first": "872-001",
+      "last": "872-031",
+      "count": 31,
+      "bytes": 32455,
+      "sha256": "9728c8bb8b2a9c3cc06ad4a5b0dfad9f6c0ededc5711d1b4536fda3af9bba58d"
+    },
+    {
+      "file": "part-02.md",
+      "first": "872-032",
+      "last": "872-072",
+      "count": 41,
+      "bytes": 31361,
+      "sha256": "54156a2e8030fa51f89ca01a4a26d2b9f01c4b3a26ee21cc91dfe6ddeb8f4957"
+    },
+    {
+      "file": "part-03.md",
+      "first": "872-073",
+      "last": "872-094",
+      "count": 22,
+      "bytes": 31247,
+      "sha256": "de05591dc1fe7c22a911342fb075b12663683bf057519ca24c4e852a6dc79b56"
+    },
+    {
+      "file": "part-04.md",
+      "first": "872-095",
+      "last": "872-147",
+      "count": 53,
+      "bytes": 33027,
+      "sha256": "6cf52e9478adaecfbde50ebdcf989b35af671009d44fbf9c9883677a500cecb1"
+    },
+    {
+      "file": "part-05.md",
+      "first": "872-148",
+      "last": "872-185",
+      "count": 38,
+      "bytes": 33822,
+      "sha256": "dac0b9c48b4651f073ea1577500ff1ca68de4d35b6d486e58315f88a46793318"
+    },
+    {
+      "file": "part-06.md",
+      "first": "872-186",
+      "last": "872-225",
+      "count": 40,
+      "bytes": 32864,
+      "sha256": "6c6a691ce5d84600c277aa06c1b357ad464d34a098c49054da1340d77bfdb8b5"
+    },
+    {
+      "file": "part-07.md",
+      "first": "872-226",
+      "last": "872-262",
+      "count": 37,
+      "bytes": 31872,
+      "sha256": "130f1b4f99bd1a9cf491c4274b32995c9fa50501f7717e13854a3f3e5e86cedb"
+    },
+    {
+      "file": "part-08.md",
+      "first": "872-263",
+      "last": "872-276",
+      "count": 14,
+      "bytes": 24823,
+      "sha256": "e3a1eea29bba73c27b6d82a9f2064ed5b3fb15119f86800988f9821edf100592"
+    }
+  ]
+}
