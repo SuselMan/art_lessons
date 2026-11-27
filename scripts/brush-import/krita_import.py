@@ -1053,7 +1053,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     d['version']=27
     child_drawing_angle=None
     source_size=None
-    wide_random234=False
+    wide_random234=False; wide_random_mask190=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1254,7 +1254,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['declaredCount']>256 and pipe['mode']=='random':
                 if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
                     raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
-                wide_random234=True
+                wide_random234=not COMPONENT190.get(); wide_random_mask190=COMPONENT190.get()
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
@@ -1307,7 +1307,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
-            if wide_random234 and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
+            if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]

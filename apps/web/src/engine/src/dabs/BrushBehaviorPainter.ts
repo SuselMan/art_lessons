@@ -1,4 +1,5 @@
 import {hasPixelHsv251Scope} from '@grafetto/shared'
+import {assertWideRandomMask190} from './wideRandomMask190'
 import {hasPixelEasy250Scope} from '@grafetto/shared'
 import {hasPixelPNorm247Scope} from '@grafetto/shared'
 import {hasPixelSoftVariants249Scope} from '@grafetto/shared'
@@ -811,6 +812,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     execution=mask190RootExecution(brush,execution)
     const mask190=mask190Role(brush,execution)!==undefined
     if(mask190){if(execution!.maskRole190!.role==='primary')maskResourceRoot190=brush;else if(!maskResourceRoot190||maskResourceRoot190.id!==execution!.maskRole190!.rootId||maskResourceRoot190.behavior?.dual?.brush.id!==brush.id)throw Error('Missing validated whole Mask190 resource owner')}
+    if(mask190&&brush.version===190&&maskResourceRoot190)assertWideRandomMask190(maskResourceRoot190)
     assertRecordedPen188Inputs(brush,dabs,endpoint,mask190)
     if(brush.version===232&&(!hasParticleErase232Scope(brush)||!effectiveErase))throw Error('Invalid Particle Erase232 scope')
     if(!mask190)assertAnimatedAlphaChild184Ready(brush,effectiveErase)

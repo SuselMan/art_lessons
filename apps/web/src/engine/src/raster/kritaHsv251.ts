@@ -1,6 +1,6 @@
-/** Provisional pinned Krita HSV channel operations; not connected to rendering.
- * The surrounding compositor must still provide source-over alpha and U8/ICC
- * policy. See KoCompositeOpFunctions.h and KoColorSpaceMaths.h HSVType.
+/** Pinned Krita HSV channel operations used by the Pixel HSV compositor.
+ * Alpha, U8/ICC behavior and native output still require verification.
+ * See KoCompositeOpFunctions.h and KoColorSpaceMaths.h HSVType.
  */
 export const KRITA_HSV251_GLSL = `
 float hsv251Light(vec3 c){return max(c.r,max(c.g,c.b));}
