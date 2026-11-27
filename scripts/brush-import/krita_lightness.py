@@ -39,7 +39,11 @@ def adjustment_settings(*, midpoint=127, brightness=0.0, contrast=0.0,
         brightness*=2;contrast*=2
         if contrast<0:
             contrast=1/(1-contrast)-1
-    if not -1<=brightness<=1 or not -1<=contrast<=1:
+    # Native legacy migration can double brightness beyond one.  Its channel
+    # packing wraps out-of-range values; only admit the bounded, finite
+    # no-contrast, neutral-midpoint case until the other branches are checked.
+    extended_brightness=1<abs(brightness)<=2 and contrast==0 and midpoint==127 and auto_midpoint is None
+    if not (-1<=brightness<=1 or extended_brightness) or not -1<=contrast<=1:
         raise ValueError('Migrated adjustment outside supported bounded range')
     return dict(midpoint=midpoint,brightness=brightness,contrast=contrast,
                 auto_midpoint=bool(auto_midpoint))
@@ -80,5 +84,10 @@ def compile_lightness_planes(image, *, max_pixels=MAX_PIXELS, **settings):
             high=(255-mid_y)*factor/(255-midpoint)
             low_intercept=mid_y-midpoint*low
             high_intercept=mid_y-midpoint*high
-            grays=bytes(min(255,max(0,_round(high*gray+high_intercept if gray>=midpoint else low*gray+low_intercept))) for gray in grays)
+            if abs(brightness)>1:
+                # qMin/qMax are applied on only one side before qRgba masks
+                # channel values to eight bits; avoid changing old profiles.
+                grays=bytes((min(255,_round(high*gray+high_intercept)) if gray>=midpoint else max(0,_round(low*gray+low_intercept)))&255 for gray in grays)
+            else:
+                grays=bytes(min(255,max(0,_round(high*gray+high_intercept if gray>=midpoint else low*gray+low_intercept))) for gray in grays)
     return Image.frombytes('L',image.size,bytes(grays)),alpha_plane

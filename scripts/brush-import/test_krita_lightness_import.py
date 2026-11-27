@@ -32,6 +32,17 @@ def gray16_trns(values,transparent):
 
 
 class LightnessImportTests(unittest.TestCase):
+    def test_legacy_extended_brightness_public_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);image=Image.new('RGBA',(4,1));image.putdata([(v,v,v,128) for v in (0,64,126,127)])
+            definition='<Brush type="png_brush" filename="tip.png" brushApplication="2" BrightnessAdjustment=".75"/>'
+            path=root/'legacy.kpp';path.write_bytes(kpp(definition));catalog=convert.Catalog(root/'out')
+            convert_krita(path,catalog,{'tip.png':png(image)})
+            self.assertEqual(catalog.skipped,[])
+            tip=catalog.brushes[0]['descriptor']['tip']
+            gray=(catalog.output/catalog.assets[tip['material']['gray']]['file']).read_bytes()
+            self.assertIn(bytes([0,161,60,255]),gray)
+
     def test_future_adjustment_version_matches_version_two(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);image=Image.new('RGBA',(2,2),(40,120,210,180));results=[];rows=[]

@@ -56,6 +56,12 @@ class LightnessTests(unittest.TestCase):
         for version in (3,100,2147483647):
             self.assertEqual(adjustment_settings(**raw,adjustment_version=version),
                              adjustment_settings(**raw,adjustment_version=2))
+
+    def test_legacy_extended_brightness_keeps_qrgba_channel_wrapping(self):
+        image=gray([0,64,126,127,255])
+        self.assertEqual(compile_lightness_planes(image,brightness=.75)[0].tobytes(),bytes([0,161,60,255,255]))
+        self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,192,255]))
+        with self.assertRaises(ValueError):compile_lightness_planes(image,brightness=.75,contrast=.1)
     def test_auto_midpoint_alpha_weighting_rounds_before_sum(self):
         source=Image.new('RGBA',(3,1));source.putdata([(64,64,64,255),(192,192,192,255),(255,255,255,0)])
         g,a=compile_lightness_planes(source,auto_midpoint=True)
@@ -67,7 +73,7 @@ class LightnessTests(unittest.TestCase):
 
     def test_invalid_and_singular_settings_budget_and_input_immutability(self):
         source=gray([0,127,255]);before=source.tobytes()
-        for options in [{'brightness':math.nan},{'contrast':2},{'midpoint':-1},{'midpoint':255},{'auto_midpoint':'false'},{'adjustment_version':2147483648},{'max_pixels':2},{'brightness':.75}]:
+        for options in [{'brightness':math.nan},{'contrast':2},{'midpoint':-1},{'midpoint':255},{'auto_midpoint':'false'},{'adjustment_version':2147483648},{'max_pixels':2},{'brightness':1.1}]:
             with self.subTest(options=options),self.assertRaises(ValueError):compile_lightness_planes(source,**options)
         compile_lightness_planes(source,adjustment_version=2,contrast=.5)
         self.assertEqual(source.tobytes(),before)
