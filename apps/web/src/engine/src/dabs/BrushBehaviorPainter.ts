@@ -803,10 +803,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
     const imageEraseBinding=this.bindings.get(scratch)
+    const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
-    if(brush.version===262||imageEraseBinding?.imageEraseSignature!==undefined){
-      if(scratch.brushBehavior&&!imageEraseBinding?.imageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
-      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,imageEraseBinding?.imageEraseSignature)
+    if(brush.version===262||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
+      if(scratch.brushBehavior&&!savedImageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
+      if(scratch.brushBehavior&&imageEraseBinding?.imageEraseSignature!==undefined&&imageEraseBinding.imageEraseSignature!==savedImageEraseSignature)throw Error('IMAGESTAMP erase262 binding mismatch')
+      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)
     }
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
     if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
@@ -981,6 +983,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The

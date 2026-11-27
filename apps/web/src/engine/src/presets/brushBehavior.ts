@@ -31,6 +31,8 @@ import type { BrushDescriptor, BrushDynamic, BrushDynamicTarget, Dab } from '@gr
 import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushStamp } from './digitalBrushPresets'
 /** Logical gesture state: never derives randomness or dynamics from a frame/batch. */
 export interface BrushBehaviorState {
+  /** Cloneable gesture identity survives RibbonScratch spill and replay. */
+  imageErase262Signature?:string
   dyna?:DynaState
   tangentPoint209?:boolean
   maxPressure?:number
