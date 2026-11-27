@@ -59,10 +59,22 @@ class HatchingActionQt(unittest.TestCase):
             xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param><param name="Hatching/bool_opaquebackground">true</param>'
             with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
                 preset(kpp(engine='hatchingbrush',resources=xml),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
-            encoded=base64.b64encode(b'1\x00x').decode()
+            encoded=base64.b64encode(b'1\x00\x00').decode()
             xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
             with self.assertRaises(ValueError):
                 preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})
+
+    def test_bytearray_nul_numeric_prefix_is_qt_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for raw,mode in ((b'1\x00x','directOver'),(b'2\x00x','alphaDarken'),(b'4294967297\x00x','directOver'),(b'0\x00x','alphaDarken')):
+                with self.subTest(raw=raw):
+                    encoded=base64.b64encode(raw).decode()
+                    xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
+                    d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'good'),{})['descriptor']
+                    self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
+                    if mode=='alphaDarken':
+                        with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                            preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
 
     def test_unicode_whitespace_has_qt_type_specific_mode(self):
         with tempfile.TemporaryDirectory() as tmp:

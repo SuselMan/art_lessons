@@ -13,7 +13,14 @@ def hatching_preset(data,root,params,name,catalog,external):
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
     if action_node is not None and action_node.get('type') in (None, 'bytearray'):
         whitespace=' \t\r\n' if action_node.get('type')=='bytearray' else ' \t\r\n\u0085\u00a0\u2003\u202f'
-        action=_qt_guard_text(action_node).strip(whitespace)
+        action=_qt_guard_text(action_node)
+        if action_node.get('type')=='bytearray' and '\x00' in action:
+            prefix, suffix=action.split('\x00',1)
+            # QVariant(QByteArray)::toInt reads the numeric prefix as a C
+            # string; keep the accepted suffix and prefix narrowly bounded.
+            if re.fullmatch(r'[ -~]{0,64}',suffix) and re.fullmatch(r'[ \t\r\n]*[+-]?[0-9]{1,128}[ \t\r\n]*',prefix):
+                action=prefix
+        action=action.strip(whitespace)
         if re.fullmatch(r'[+-]?[0-9]{1,128}',action):
             params=dict(params)
             digits=action.lstrip('+-').lstrip('0') or '0'
