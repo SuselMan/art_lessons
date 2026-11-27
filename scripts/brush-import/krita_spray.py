@@ -95,8 +95,9 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             # QVariant::toInt returns zero for missing or invalid ASCII text.
             # Keep valid but out-of-int32 and non-ASCII forms fail-closed.
             fixed_zero=native_fixed and (fixed_angle is None or isinstance(fixed_angle,str) and fixed_angle.isascii() and len(fixed_angle)<=128 and all(32<=ord(c)<=126 or c in '\t\n\v\f\r' for c in fixed_angle) and re.fullmatch(r'[\t\n\v\f\r ]*[+-]?[0-9]+[\t\n\v\f\r ]*',fixed_angle) is None)
-            fixed_ok=not native_fixed or fixed_zero or isinstance(fixed_angle,str) and re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_angle) and -(2**31)<=int(fixed_angle)<2**31
-            fixed_native=(int(fixed_angle)&0xffff) if native_fixed and fixed_ok and not fixed_zero else 0
+            fixed_text=fixed_angle.strip(' \t\n\v\f\r') if isinstance(fixed_angle,str) and fixed_angle.isascii() else ''
+            fixed_ok=not native_fixed or fixed_zero or bool(re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_text)) and -(2**31)<=int(fixed_text)<2**31
+            fixed_native=(int(fixed_text)&0xffff) if native_fixed and fixed_ok and not fixed_zero else 0
             fixed_folded=fixed_native>360
             switches_ok=all(not (k.startswith('Pressure') or k.endswith('UseCurve') or k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')) or isinstance(v,str) and v.lower() in ('','0','1','false','true') for k,v in params.items())
             if (not TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='spraybrush'
