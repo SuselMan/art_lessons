@@ -1,0 +1,179 @@
+diff --git a/apps/web/src/engine/src/presets/brushBehavior.ts b/apps/web/src/engine/src/presets/brushBehavior.ts
+index 91b650d10..a01af043d 100644
+--- a/apps/web/src/engine/src/presets/brushBehavior.ts
++++ b/apps/web/src/engine/src/presets/brushBehavior.ts
+@@ -1,4 +1,5 @@
+ import {hasPixelThin233Scope} from '@grafetto/shared'
++import {hasCurveCosmetic259Scope} from '@grafetto/shared'
+ import{dynaStamps,type DynaState}from'./brushDyna'
+ import{tangentConstructorIsPoint195}from'./tangentConstructor195'
+ import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
+@@ -471,6 +472,7 @@ export function advanceBrushAnimation(brush: BrushDescriptor, state: BrushBehavi
+ /** One accepted request advances the native generic counter independently of
+  * the existing callback/history/RNG cursor. Geometry probes own cloned states. */
+ export function behaviorStampsForDab(brush:BrushDescriptor,dab:Dab,state:BrushBehaviorState,color:[number,number,number],options:Parameters<typeof behaviorStampsForDabCore>[4]={}):BehaviorStamp[]{
++  if((brush.version===259||brush.curveTrace?.cosmetic)&&!hasCurveCosmetic259Scope(brush))throw Error('Invalid Curve cosmetic259 scope')
+   if(brush.version===233&&!hasPixelThin233Scope(brush))throw Error('Invalid Pixel233 scope')
+   if(brush.version!==195||mask190Role(brush,state.execution)!=='primary')return behaviorStampsForDabCore(brush,dab,state,color,options)
+   const role=state.execution!.maskRole190!.stationary195
+diff --git a/apps/web/src/engine/src/presets/brushCurveTrace.ts b/apps/web/src/engine/src/presets/brushCurveTrace.ts
+index 2e3204dd7..d7ce229aa 100644
+--- a/apps/web/src/engine/src/presets/brushCurveTrace.ts
++++ b/apps/web/src/engine/src/presets/brushCurveTrace.ts
+@@ -1,5 +1,6 @@
+ import type{CurveInputState}from'./curveInput'
+ import type {BrushDescriptor,Dab}from'@grafetto/shared'
++import {hasCurveCosmetic259Scope} from '@grafetto/shared'
+ import type {SketchStamp}from'./brushSketch'
+ interface Point{x:number;y:number}
+ export interface CurveTraceState{points:Point[];previous?:Point;ordinal:number;input?:CurveInputState}
+@@ -16,11 +17,12 @@ export function flattenTrace(points:Point[],depth=0):Point[]{
+  return[...flattenTrace(left,depth+1).slice(0,-1),...flattenTrace(right,depth+1)]
+ }
+ export function curveTraceStamps(brush:BrushDescriptor,dab:Dab,state:CurveTraceState,color:[number,number,number],controls:{width:number;opacity:number}):CurveTraceStamp[]{
++ if((brush.version===259||brush.curveTrace?.cosmetic)&&!hasCurveCosmetic259Scope(brush))throw Error('Invalid Curve cosmetic259 scope')
+  const c=brush.curveTrace!,previous=state.previous,point={x:dab.x,y:dab.y};state.previous=point
+  // Native paintLine appends pi2, not the initial pi1.
+  if(!previous)return[]
+  const ordinal=state.ordinal++;state.points.push(point);if(state.points.length>c.history)state.points.shift()
+- const width=Math.max(.01,dab.size*controls.width),out:CurveTraceStamp[]=[]
++ const width=c.cosmetic?1:Math.max(.01,dab.size*controls.width),out:CurveTraceStamp[]=[]
+  if(width<.5)return out
+  const segment=(a:Point,b:Point,path:number,opacity:number)=>{const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);out.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:width,aspect:(length+width)/width,angle:Math.atan2(dy,dx),flowScale:1,color:[...color],segmentLength:length,group:ordinal*2+path,groupOpacity:1,requestGroup:ordinal,pathOpacity:opacity})}
+  if(c.connect)segment(previous,point,0,1)
+diff --git a/packages/shared/src/brushCurveTrace.ts b/packages/shared/src/brushCurveTrace.ts
+index a39a51fe9..4b6619e52 100644
+--- a/packages/shared/src/brushCurveTrace.ts
++++ b/packages/shared/src/brushCurveTrace.ts
+@@ -1,5 +1,6 @@
+ import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
+ import {isBrushBehavior,type BrushDynamic}from'./brushBehavior.js'
++import {isBrushCurve} from './brushCurves.js'
+ /** History-derived quadratic/cubic paths, distinct from scalar sensor curves. */
+ export interface BrushCurveTrace {
+  version:1|2
+@@ -7,12 +8,14 @@ export interface BrushCurveTrace {
+  smoothing:boolean
+  connect:boolean
+  opacity:number
++ /** Qt cosmetic pen: device width one regardless of the selected brush size. */
++ cosmetic?:true
+  dynamics?:{width?:BrushDynamic[];opacity?:BrushDynamic[]}
+ }
+ export function isBrushCurveTrace(value:unknown):value is BrushCurveTrace{
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  const v=value as Record<string,unknown>
+- if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics'].includes(k))||(v.version!==1&&v.version!==2)||!Number.isInteger(v.history)||(v.history as number)<2||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
++ if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics','cosmetic'].includes(k))||(v.version!==1&&v.version!==2)||v.cosmetic!==undefined&&v.cosmetic!==true||!Number.isInteger(v.history)||(v.history as number)<2||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
+  if(v.dynamics!==undefined){
+   if(!v.dynamics||typeof v.dynamics!=='object'||Array.isArray(v.dynamics))return false
+   for(const [key,controls]of Object.entries(v.dynamics))if(!['width','opacity'].includes(key)||!isBrushBehavior({version:2,modulations:{size:controls}}))return false
+@@ -39,10 +42,23 @@ export function isCurveTraceDescriptor(d:Record<string,unknown>,policy?:BrushStr
+  const stationary=isStationary195Structure(d,policy)
+  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+  if(d.curveTrace===undefined)return true
++ if((d.version===259||record(d.curveTrace)&&d.curveTrace.cosmetic!==undefined)&&!hasCurveCosmetic259Scope(d))return false
+  if(!record(d.tip))return false
+  return !(!isBrushCurveTrace(d.curveTrace)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||(!stationary&&d.behavior.timing!==undefined&&!hasCurveHostTimer167Scope(d,policy))||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'||d.behavior.rendering.blendMode!=='normal')
+ }
+ 
++/** Untimed, no-mask root scope for a zero-width Qt cosmetic pen. */
++export function hasCurveCosmetic259Scope(v:unknown):boolean {
++ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
++ if(!obj(v)||v.version!==259||typeof v.id!=='string'||!/^imported-[a-f0-9]{16,64}$/.test(v.id)||v.category!=='paint'||!isBrushCurveTrace(v.curveTrace)||v.curveTrace.version!==2||v.curveTrace.cosmetic!==true||v.curveTrace.dynamics!==undefined||v.model!=='stamp'||v.paperInteraction!==0||v.flow!==1||v.flowPer!=='stamp'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1||typeof v.spacing!=='number'||!Number.isFinite(v.spacing)||v.spacing<=0||v.spacing>2||v.pressureSmoothingPx!==0||!isBrushCurve(v.opacityByPressure)||!obj(v.tip)||!obj(v.behavior))return false
++ const t=v.tip,b=v.behavior,r=b.rendering
++ if(Object.keys(v).some(k=>!['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','curveTrace'].includes(k)))return false
++ const one=(x:unknown)=>Array.isArray(x)&&x.length>=2&&x.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=1&&p[1]===1)
++ return ['mixer','spray','bristle','sketch','particle','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet'].every(k=>v[k]===undefined)&&one(v.sizeByPressure)&&one(v.flowByPressure)
++ &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0
++ &&b.version===2&&Object.keys(b).every(k=>['version','rendering','speedInput'].includes(k))&&(b.speedInput===undefined||obj(b.speedInput)&&Object.keys(b.speedInput).length===4&&b.speedInput.version===1&&b.speedInput.space==='view'&&b.speedInput.maximum===30&&b.speedInput.estimator==='grafettoEMA30ms')&&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='directOver'&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
++}
++
+ /** Curve source-over request coverage can be composited as an eraser. */
+ export function hasCurveErase225Scope(v:unknown):boolean {
+  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+diff --git a/packages/shared/src/brushes.ts b/packages/shared/src/brushes.ts
+index 9097b3e9b..9e39ebfb5 100644
+--- a/packages/shared/src/brushes.ts
++++ b/packages/shared/src/brushes.ts
+@@ -31,7 +31,7 @@ export {resolveStationary195Role,isStationary195Component,hasStationary195Scope,
+ import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
+ export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
+ import {isBristleDescriptor} from './brushBristle.js'
+-import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
++import {isCurveTraceDescriptor,hasCurveErase225Scope,hasCurveCosmetic259Scope} from './brushCurveTrace.js'
+ import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
+ import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
+ export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
+@@ -562,6 +562,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
+     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
+     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
+     const d = b.descriptor
++    if(d.version===259&&(maskRoot!==undefined||!hasCurveCosmetic259Scope(d)))return false
+     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
+     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false
+     if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
+diff --git a/packages/shared/src/index.ts b/packages/shared/src/index.ts
+index 0bbb0e415..c71e012dd 100644
+--- a/packages/shared/src/index.ts
++++ b/packages/shared/src/index.ts
+@@ -74,7 +74,7 @@ export {filterMask192Structure} from './brushFilterMask192.js'
+ export {sketch194Structure,spray194Structure} from './brushSketchSpray194.js'
+ export {isParticleDescriptor,hasParticleErase232Scope} from './brushParticle.js'
+ export {isDeformDescriptor} from './brushDeform.js'
+-export {isCurveTraceDescriptor} from './brushCurveTrace.js'
++export {isCurveTraceDescriptor,hasCurveCosmetic259Scope} from './brushCurveTrace.js'
+ export {isBristleDescriptor} from './brushBristle.js'
+ export {isGridDescriptor} from './brushGrid.js'
+ export {isHatchingDescriptor} from './brushHatching.js'
+diff --git a/scripts/brush-import/krita_curve.py b/scripts/brush-import/krita_curve.py
+index ee5fdd3ca..ac6081228 100644
+--- a/scripts/brush-import/krita_curve.py
++++ b/scripts/brush-import/krita_curve.py
+@@ -45,7 +45,16 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
+         if not low<=value<=high:raise ValueError('Curve '+key+' outside bounded native integer range')
+         return value
+     history=qt_curve_int('strokeHistorySize',12,2,300)
+-    width=qt_curve_int('lineWidth',1,1,1000)
++    width=qt_curve_int('lineWidth',0,0,1000)
++    cosmetic=width==0
++    if cosmetic:
++        from native_timing195 import _native_bool
++        from krita_import import _SOURCE_SCOPE
++        if (timer or erase or TIMING195.get() or 'Curve/strokeHistorySize' not in params
++            or _native_bool(params,'MaskingBrush/Enabled') or _native_bool(params,'PressureLine width')
++            or _native_bool(params,'PressureCurves opacity')
++            or _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]!='curvebrush'):
++            raise ValueError('Curve cosmetic pen outside bounded untimed root scope')
+     def qt_curve_bool(key):
+         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+         value=_qt_guard_text(node)
+@@ -93,6 +102,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
+     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
+     # KisCurveOpOptionData::read uses getDouble without an explicit default.
+     trace={'version':2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
++    if cosmetic:trace['cosmetic']=True
+     notes=[];dynamics={}
+     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
+         if not enabled(params.get('Pressure'+option)):continue
+@@ -110,7 +120,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
+         from curve_erase225 import curve_erase225_scope
+         d['version']=225;d['behavior']['erase']=True
+         if not curve_erase225_scope(d):raise ValueError('Curve Erase225 requires ordinary root')
+-    result['sourceDefaults']={'sizePx':width,'opacity':d['opacity'],'flow':1}
++    result['sourceDefaults']={'sizePx':1 if cosmetic else width,'opacity':d['opacity'],'flow':1}
+     ignored={'kritaEngine','standardMaskProfile','autoSpacing'}
+     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored]+notes
+     # Retire a warning only when the family payload actually executes the
+@@ -146,5 +156,11 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
+             result['compatibility']=[item for item in result['compatibility'] if item['feature']!='activeDynamics' or item['detail']]
+             result['compatibility'].append(compatibility('curveTilt215','Krita axis tilt normalization is retained for Curve line width, curve opacity and global opacity; native input and rasterization require comparison.'))
+             result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
++    if cosmetic:
++        from curve_cosmetic259 import has_curve_cosmetic259_scope
++        d['version']=259
++        if not has_curve_cosmetic259_scope(d):raise ValueError('Curve cosmetic pen outside bounded descriptor scope')
++        result['compatibility'].append(compatibility('curveCosmeticWidth','Qt zero-width cosmetic pen retains one device-pixel width regardless of brush size. Qt line antialiasing, LOD and native/GPU pixels remain unverified.','approximate'))
++        result['warnings'].append('curveCosmeticWidth: Qt cosmetic width is approximated; native pixels and LOD remain unverified.')
+     result['descriptor']=finalize_identity(d,data)
+     return result
