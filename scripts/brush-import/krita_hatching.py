@@ -11,8 +11,8 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Accept a bounded set of QString integer spellings that Qt getInt reads
     # as 1 or 2, before any mode-dependent guard or normalization runs.
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
-    if action_node is not None and action_node.get('type') is None:
-        action=action_node.text or ''
+    if action_node is not None and action_node.get('type') in (None, 'bytearray'):
+        action=_qt_guard_text(action_node)
         if re.fullmatch(r'\+?0{0,8}[12]',action):
             params=dict(params)
             params['PaintOpAction']=str(int(action))
@@ -145,7 +145,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_rotation=strip_unused_native_rotation(transformed)
     for node in transformed.findall('param'):
-        if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name')=='PaintOpAction':
+            if node.get('type')=='bytearray':node.attrib.pop('type')
+            node.text='1'
         if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
