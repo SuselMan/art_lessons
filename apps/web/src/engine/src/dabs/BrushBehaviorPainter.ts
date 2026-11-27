@@ -1,3 +1,4 @@
+import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
@@ -230,6 +231,7 @@ export class BrushBehaviorPainter {
   particle212EndBinding(live:BehaviorScratch):void {this.bindings.delete(live)}
   private bindings = new WeakMap<BehaviorScratch, {
     markerSignature?: string
+    imageEraseSignature?: string
     execution?: BrushExecutionContext
     effectiveErase:boolean
     runtime?:CanonicalBeginRuntime
@@ -800,7 +802,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
-    if(brush.version===262)throw Error('IMAGESTAMP erase262 remains private WIP')
+    const imageEraseBinding=this.bindings.get(scratch)
+    let imageEraseSignature:string|undefined
+    if(brush.version===262||imageEraseBinding?.imageEraseSignature!==undefined){
+      if(scratch.brushBehavior&&!imageEraseBinding?.imageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
+      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,imageEraseBinding?.imageEraseSignature)
+    }
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
     if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
     const markerBinding=this.bindings.get(scratch)
@@ -971,7 +978,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!view)throw Error('Pixel original RGBA frame was not prepared')
       view.assertCurrent();return view
     }
-    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}) })
+    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
     if(bristleWash||sketch194){

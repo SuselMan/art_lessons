@@ -82,6 +82,8 @@ export{hasSprayRectangleNoise155Scope}from'./brushSprayRectangleNoise155.js'
 import{hasPixelOriginalDual151Scope}from'./brushPixelOriginalDual151.js'
 export{hasPixelOriginalDual151Scope}from'./brushPixelOriginalDual151.js'
 import{hasPixelOriginalHsv150Scope}from'./brushPixelOriginalHsv150.js'
+import{hasImageStampErase262Scope}from'./brushImageStampErase262.js'
+export{hasImageStampErase262Scope}from'./brushImageStampErase262.js'
 export{hasPixelOriginalHsv150Scope}from'./brushPixelOriginalHsv150.js'
 import{hasPixelGradientWash138Scope}from'./brushPixelGradientWash138.js'
 export{hasPixelGradientWash138Scope}from'./brushPixelGradientWash138.js'
@@ -562,7 +564,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
-    if(d.version===262)return false // IMAGESTAMP erase remains private WIP
+    if(d.version===262&&(maskRoot!==undefined||!hasImageStampErase262Scope(d)))return false
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false

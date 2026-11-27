@@ -1,4 +1,4 @@
-import {hasImageStampErase262Scope} from '../../../../../../packages/shared/src/brushImageStampErase262'
+import {hasImageStampErase262Scope} from '@grafetto/shared'
 import type {BrushDescriptor} from '@grafetto/shared'
 
 /** Inactive preflight prototype. Call before state, texture lease or GL. */

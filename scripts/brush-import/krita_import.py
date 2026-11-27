@@ -1548,8 +1548,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
-            from image_stamp_erase262 import IMAGE_ERASE262,is_png_native_image
-            if (IMAGE_ERASE262.get() and application==1 and eraser and engine=='paintbrush' and not depth
+            from image_stamp_erase262 import is_png_native_image
+            if (application==1 and eraser and engine=='paintbrush' and not depth
                     and kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26 and payload[:8]==b'\x89PNG\r\n\x1a\n'
                     and payload[24:26] in (b'\x08\x02',b'\x08\x06') and image.mode in ('RGB','RGBA') and is_png_native_image(image)):
                 from native_timing195 import _native_bool

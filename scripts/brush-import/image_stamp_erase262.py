@@ -1,16 +1,11 @@
-"""WIP source alpha for native IMAGESTAMP erase; not publicly admitted.
+"""Bounded source alpha for native IMAGESTAMP erase.
 
 Pinned KoCompositeOpErase multiplies destination alpha by one minus the
 source alpha, opacity and optional mask. It does not inspect source RGB.
 The native image classifier and rendering/host state still gate admission.
 """
 import re
-from contextvars import ContextVar
 from PIL import Image
-
-# Private testing only; public importer never sets it.
-IMAGE_ERASE262 = ContextVar("IMAGE_ERASE262",default=False)
-
 
 def image_stamp_erase_alpha(image):
     if image.mode not in ('RGB','RGBA'):

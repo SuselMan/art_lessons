@@ -1,3 +1,4 @@
+import erase262 from '../../../../../../packages/shared/src/brushImageStampErase262.fixture.json'
 import {beginBrushBehavior,behaviorStampsForDab,brushSourceSpacingAxes} from './brushBehavior'
 import {expect,it} from 'vitest'
 import type {BrushDescriptor,Dab} from '@grafetto/shared'
@@ -56,6 +57,19 @@ function setup(limit=1,variable=false,origin=0){
  const paint=(b:BrushDescriptor,fg:[number,number,number]=[0,1,0],activeScratch=scratch)=>painter.paint({resolveForPaint:(bounds:unknown)=>{resolvedBounds.push(bounds);return[{originX:origin,originY:origin,buffer,contentRect:null}]},markContentPainted:()=>{}}as unknown as ILayerBuffer,[0,1].slice(0,limit).map(i=>({x:20+i*10,y:20,size:12,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:i*10}as Dab)),{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:true,opacity:true}},fg,activeScratch,undefined)
  return {painter,gl,stop,calls,uploads,scratch,paint,resolvedBounds,values}
 }
+it('binds image eraser identity across actual paint calls before changing state',()=>{
+ const b=structuredClone(erase262) as unknown as BrushDescriptor,s=setup(Number.POSITIVE_INFINITY)
+ const color=b.tip.color;if(!color||!('planes'in color)||!b.tip.mask)throw Error('Missing 262 fixture')
+ for(const id of [b.tip.mask,...color.planes])installBrushPixels(id,new Uint8Array([255,128,0,64]))
+ try{
+  s.paint(b);expect(s.scratch.brushBehavior).toBeDefined()
+  const changedVersion={...b,version:84}
+  expect(()=>s.paint(changedVersion)).toThrow('Invalid IMAGESTAMP erase262 scope')
+  color.planes[0]=('asset:'+'b'.repeat(64)) as `asset:${string}`
+  expect(()=>s.paint(b)).toThrow('descriptor changed during gesture')
+ }finally{s.painter.destroy()}
+})
+
 it('routes original RGBA alpha through the erase composite without discarding RGB resources',()=>{
  const b=brush(),s=setup(Number.POSITIVE_INFINITY);b.behavior!.erase=true
  try{

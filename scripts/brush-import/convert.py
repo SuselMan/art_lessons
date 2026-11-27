@@ -572,7 +572,9 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
-    if descriptor.get('version')==262:raise ValueError('IMAGESTAMP erase262 remains private WIP')
+    if descriptor.get('version')==262:
+        from image_stamp_erase262 import image_stamp_erase_scope
+        if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
     wide_filter=descriptor.get('filter')
     if isinstance(wide_filter,dict) and wide_filter.get('kind') in ('gaussian','unsharp') and any(type(wide_filter.get(k)) in (int,float) and wide_filter[k]>16 for k in ('radiusX','radiusY')):
         b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None;m=descriptor.get('mixer')
