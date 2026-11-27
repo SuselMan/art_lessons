@@ -643,7 +643,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1i(c.u_secondaryCoverage,6)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
-      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
+      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
       const wet=brush.wet
       const wrapSurface=(v:number,p:number):number=>((v%p)+p)%p
       gl.uniform4f(c.u_surface,wet?.granulation??0,wet?.mottle??0,wet?.bloom??0,wet?.feather??0)
