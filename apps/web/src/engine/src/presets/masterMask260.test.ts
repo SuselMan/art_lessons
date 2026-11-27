@@ -1,6 +1,9 @@
 import {expect,it} from 'vitest'
 import {masterMask260Diameter} from './masterMask260'
 import {hasIndependentMask190Scope,hasValidRecordedPenOperation,packDabs} from '@grafetto/shared'
+import {secondaryBrushDabs} from './brushBehavior'
+import {mask190RootExecution} from './independentMask190'
+import type {BrushDescriptor} from '@grafetto/shared'
 
 it('limits the final inherited diameter instead of clamping its coefficient',()=>{
  expect(masterMask260Diameter(20,.001,3000)).toBe(.02)
@@ -23,4 +26,6 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  expect(hasIndependentMask190Scope(root)).toBe(true)
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
+ expect(()=>secondaryBrushDabs(root as unknown as BrushDescriptor,child as unknown as BrushDescriptor,[],{remaining:0})).toThrow('not active')
+ expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
 })
