@@ -1,11 +1,12 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
-export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
- if(d.mypaint===undefined)return true
+ if(d.mypaint===undefined)return d.version!==255
  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),m=d.mypaint,b=d.behavior
- if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(d.version===255?(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||b.timing!==undefined):m.kritaEraseResetBase!==undefined)return false
  const timer177=isMyPaintTimer177Header(d,policy),legacy156=(d.version===156||stationary)&&m.surfacePolicy==='krita-legacy-v1'
  if(d.version===177&&!timer177)return false
  if(m.surfacePolicy!==undefined&&!legacy156&&!timer177||d.version===156&&!legacy156)return false

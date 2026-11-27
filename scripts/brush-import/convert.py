@@ -735,6 +735,13 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if not texture191_role(descriptor,parent):raise ValueError('Missing191 profile component authority')
         mask190=True
     else:mask190=validate_independent_mask190(descriptor,parent)
+    mypaint255=descriptor.get('mypaint')
+    has_erase255=isinstance(mypaint255,dict) and 'kritaEraseResetBase' in mypaint255
+    if descriptor.get('version')==255 or has_erase255:
+        if (parent is not None or descriptor.get('version')!=255 or not isinstance(mypaint255,dict) or
+            type(mypaint255.get('kritaEraseResetBase')) is not bool or mypaint255.get('erase') is not True or
+            'surfacePolicy' in mypaint255 or not isinstance(descriptor.get('behavior'),dict) or
+            'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint external erase255 scope')
     if not mask190:
         """Bound the portable Python boundary; shared isBrushLibrary remains the
         authoritative whole-library validator before installation."""

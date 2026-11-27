@@ -982,14 +982,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # pressure-opacity mapping. The runtime already initializes that kernel.
         missing_json='MyPaint/json' not in params
         mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
-        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase',surface_policy='krita-legacy-v1',embedded=True)
+        erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+        reset_eraser=_native_bool({'value':_qt_guard_text(erase_node) if erase_node is not None else 'false'},'value')
+        external_erase=reset_eraser or params.get('CompositeOp')=='erase'
+        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')
         if timer177:
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
-        if not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+        if external_erase and not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+            result['descriptor']['version']=255
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+        elif external_erase:
+            result['compatibility'].append(compatibility('mypaintExternalErase','Timed and legacy MyPaint eraser uses the historical kernel alpha approximation; Krita applies erase at the surface.'))
+            result['warnings'].append('mypaintExternalErase: Timed and legacy MyPaint eraser uses the historical kernel alpha approximation.')
+        elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
             result['descriptor']['version']=244
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)

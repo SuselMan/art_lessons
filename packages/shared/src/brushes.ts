@@ -583,6 +583,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===248||record(d.behavior)&&record(d.behavior.rendering)&&['penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPenumbra248Scope(d)))return false
     if((d.version===246||record(d.behavior)&&record(d.behavior.rendering)&&['interpolation','interpolation2x'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelInterpolation246Scope(d)))return false
     if(d.version===244&&(maskRoot!==undefined||!hasMyPaintTilt244Scope(d)))return false
+    if(d.version===255&&(maskRoot!==undefined||!isMyPaintDescriptor(d)))return false
     if((d.version===245||record(d.behavior)&&record(d.behavior.rendering)&&['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelQuadratic245Scope(d)))return false
     if((d.version===243||record(d.behavior)&&record(d.behavior.rendering)&&['gammaDark','gammaLight','gammaIllumination'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGamma243Scope(d)))return false
     if((d.version===242||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='parallel')&&(maskRoot!==undefined||!hasPixelParallel242Scope(d)))return false
