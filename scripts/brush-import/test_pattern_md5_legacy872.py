@@ -82,3 +82,8 @@ class PatternMd5Legacy872(unittest.TestCase):
   params={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':'other.png'}
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',authored(params)),('other.png',raster('PNG'))]);self.assertEqual(c.brushes,[]);self.assertIn('Missing Krita resource',c.skipped[0]['reasons'][0])
+ def test_explicit_chainmap_override_keeps_its_own_provenance(self):
+  from collections import ChainMap
+  from krita_import import _ArchiveResource,_archive_resource_keys
+  archive={'chosen.png':_ArchiveResource(None,'chosen.png'),'untouched.png':_ArchiveResource(None,'untouched.png')}
+  self.assertEqual(_archive_resource_keys(ChainMap({'chosen.png':raster('PNG')},archive)),{'untouched.png'})

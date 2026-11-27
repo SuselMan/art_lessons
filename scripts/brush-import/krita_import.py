@@ -3502,7 +3502,11 @@ def _archive_resource_keys(resources):
     # Keep ZIP origin through ChainMap and the lazy mask-component wrappers.
     from collections import ChainMap
     if isinstance(resources,ChainMap):
-        return set().union(*(_archive_resource_keys(mapping) for mapping in resources.maps))
+        archive=set();seen=set()
+        for mapping in resources.maps:
+            archive.update(_archive_resource_keys(mapping)-seen)
+            seen.update(mapping)
+        return archive
     return set(getattr(resources,'archive_keys',())) | {key for key,value in resources.items() if isinstance(value,_ArchiveResource)}
 
 
