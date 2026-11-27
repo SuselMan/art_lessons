@@ -11,6 +11,41 @@ from test_krita import kpp
 from test_png_rgb16 import png,chunk
 
 class KritaRgb16Tests(unittest.TestCase):
+    def test_grayalpha16_rounded_opaque_is_mask_and_ignores_adjustment(self):
+        pixels=[(129,65534),(128,65535)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'tip.kpp'
+            definition='<Brush type="png_brush" filename="tip.png" brushApplication="2" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
+            path.write_bytes(kpp(definition));c=Catalog(root/'out');convert_krita(path,c,{'tip.png':png([pixels,pixels],2,interlace=1)})
+            self.assertEqual(c.skipped,[]);tip=c.brushes[0]['descriptor']['tip']
+            self.assertEqual((c.output/c.assets[tip['material']['gray']]['file']).read_bytes(),bytes([1,0,1,0]))
+            self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),bytes([255]*4))
+    def test_grayalpha16_public_paths_and_legacy_identity(self):
+        pixels=[(129,128),(128,129),(32768,32768),(65535,65534)]
+        rows=[pixels]*4
+        for engine in ('paintbrush','colorsmudge'):
+            for application in (0,1,2,3):
+                for interlace in (0,1):
+                    with self.subTest(engine=engine,application=application,interlace=interlace),tempfile.TemporaryDirectory() as tmp:
+                        root=Path(tmp);path=root/'tip.kpp'
+                        definition=f'<Brush type="png_brush" filename="tip.png" brushApplication="{application}" AdjustmentVersion="2"/>'
+                        path.write_bytes(kpp(definition,engine=engine));data=png(rows,2,interlace=interlace)
+                        c=Catalog(root/'new');convert_krita(path,c,{'tip.png':data});self.assertEqual(c.skipped,[])
+                        row=c.brushes[0];tip=row['descriptor']['tip']
+                        gray=bytes((v+128)//257 for v,a in pixels)*4;alpha=bytes((a+128)//257 for v,a in pixels)*4
+                        expected=bytes(((255-g)*a+127)//255 for g,a in zip(gray,alpha)) if application==0 else alpha
+                        self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),expected)
+                        if application in (2,3):
+                            asset=tip['material']['gray'] if application==2 else tip['color']['gradient']['gray']
+                            self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),gray)
+                        if application==1:
+                            for asset in tip['color']['planes']:
+                                self.assertEqual((c.output/c.assets[asset]['file']).read_bytes(),gray)
+                        old=Catalog(root/'old')
+                        with patch('png_rgb16.decode_rgb16',side_effect=lambda raw:krita_import.raster(raw,'tip.png')):
+                            convert_krita(path,old,{'tip.png':data})
+                        self.assertEqual(old.skipped,[])
+                        self.assertNotEqual(old.brushes[0]['descriptor']['id'],row['descriptor']['id'])
     def test_public_pixel_and_smudge_paths_keep_qt_samples_and_alpha(self):
         pixels=[(129,129,129,65535),(256,257,258,0),(32767,32768,65535,32768),(65535,0,32768,65534)]
         rows=[pixels]*4

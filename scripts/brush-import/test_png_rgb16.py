@@ -22,10 +22,15 @@ def png(rows,channels,key=None,interlace=0):
                 predictor=0 if mode==0 else a if mode==1 else b if mode==2 else (a+b)//2 if mode==3 else paeth(a,b,c)
                 encoded.append((v-predictor)&255)
             prev=row
-    hdr=struct.pack('>IIBBBBB',width,height,16,2 if channels==3 else 6,0,0,interlace)
+    hdr=struct.pack('>IIBBBBB',width,height,16,{2:4,3:2,4:6}[channels],0,0,interlace)
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',hdr)+(chunk(b'tRNS',struct.pack('>HHH',*key)) if key else b'')+chunk(b'IDAT',zlib.compress(bytes(encoded)))+chunk(b'IEND',b'')
 
 class PngRgb16Tests(unittest.TestCase):
+    def test_grayalpha16_adam7_against_qt5_argb32_digest(self):
+        rows=[[((x*257+y*129)%65536,0 if (x,y)==(0,0) else (32768+x*17)) for x in range(9)] for y in range(11)]
+        actual=decode_rgb16(png(rows,2,interlace=1))
+        self.assertEqual(hashlib.sha256(actual.tobytes()).hexdigest(),'12641f157d8ba3acfbe7455098c32dfd0b63e085a50f5e5e609cea2c12f20105')
+        self.assertEqual(actual.tobytes(),decode_rgb16(png(rows,2)).tobytes())
     def test_adam7_against_qt5_argb32_checked_digests(self):
         rgb=[[(x*257,y*513,(x+y)*129) for x in range(9)] for y in range(11)]
         rgba=[[(x*257,y*513,(x+y)*129,0 if (x,y)==(0,0) else 32768) for x in range(9)] for y in range(11)]
