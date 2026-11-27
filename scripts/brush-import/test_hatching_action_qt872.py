@@ -11,7 +11,7 @@ from test_krita import kpp
 class HatchingActionQt(unittest.TestCase):
     def test_qvariant_signed_narrowing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for value,mode in (('4294967297','directOver'),('2147483648','alphaDarken'),('-2147483649','alphaDarken'),('-9223372036854775808','alphaDarken')):
+            for value,mode in (('4294967297','directOver'),('2147483648','alphaDarken'),('-2147483649','alphaDarken'),('-9223372036854775808','alphaDarken'),('9223372036854775808','alphaDarken'),('-9223372036854775809','alphaDarken'),('9999999999999999999','alphaDarken')):
                 for typed in (False,True):
                     with self.subTest(value=value,typed=typed):
                         text=base64.b64encode(value.encode()).decode() if typed else value
@@ -19,6 +19,9 @@ class HatchingActionQt(unittest.TestCase):
                         xml='<param name="PaintOpAction"'+attr+'>'+text+'</param>'
                         d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'out'),{})['descriptor']
                         self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
+                        if value=='9223372036854775808':
+                            with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                                preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_invalid_ascii_letters_use_wash_and_keep_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             for value in ('','   ','garbage','infinity','TRUE'):

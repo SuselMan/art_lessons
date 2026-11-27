@@ -14,9 +14,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     if action_node is not None and action_node.get('type') in (None, 'bytearray'):
         whitespace=' \t\r\n' if action_node.get('type')=='bytearray' else ' \t\r\n\u0085\u00a0\u2003\u202f'
         action=_qt_guard_text(action_node).strip(whitespace)
-        if re.fullmatch(r'[+-]?[0-9]{1,19}',action) and -(2**63)<=int(action)<2**63:
+        if re.fullmatch(r'[+-]?[0-9]{1,19}',action):
             params=dict(params)
-            native_int=((int(action)+2**31)%2**32)-2**31
+            parsed=int(action)
+            native_int=((parsed+2**31)%2**32)-2**31 if -(2**63)<=parsed<2**63 else 0
             params['PaintOpAction']='1' if native_int==1 else '2'
         elif not action or re.fullmatch(r'[A-Za-z]{1,64}',action):
             # Qt getInt returns zero for this restricted invalid grammar.
