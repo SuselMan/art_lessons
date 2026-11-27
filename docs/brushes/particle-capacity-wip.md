@@ -68,6 +68,21 @@ failure and references retained by internal painter caches need explicit tests.
 This extraction is a substantial renderer change, not a wrapper around the
 current `paint` method. Existing placement tests do not verify the GL path.
 
+## Cleanup postconditions still needed
+
+The isolated cleanup journal cannot yet be connected safely to real stage
+owners. `AccumulationBuffer.destroy` deletes its texture and framebuffer in
+sequence without recording which call completed. `RibbonScratchPool.release`
+may retain a buffer in the free pool or destroy it and update counters; a
+retained free buffer still consumes GPU memory and requires an explicit budget
+transfer, not merely a successful release. Grid pin release marks itself
+released before decrementing all pins and running eviction. None of these
+owners exposes an authoritative per-resource completion state after an
+exception. A predicate supplied by the caller would merely assert, not prove,
+the postcondition. Introducing completion tracking and accounting transfer
+in these owners, with fault-injection coverage and context-loss semantics, is
+required before the journal can release a stage reservation after failure.
+
 Krita native pixel matching, GPU precision, source event timing, unusually large
 or unstable world coordinates and all affected engine/portable roles remain
 open. Do not infer that the checklist item is complete from the private tests.
