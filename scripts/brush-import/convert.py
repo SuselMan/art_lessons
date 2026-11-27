@@ -572,6 +572,20 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
+    wide_filter=descriptor.get('filter')
+    if isinstance(wide_filter,dict) and wide_filter.get('kind') in ('gaussian','unsharp') and any(type(wide_filter.get(k)) in (int,float) and wide_filter[k]>16 for k in ('radiusX','radiusY')):
+        b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None;m=descriptor.get('mixer')
+        if (parent is not None or descriptor.get('version')!=52 or descriptor.get('model')!='mixer' or descriptor.get('paperInteraction')!=0
+                or type(wide_filter.get('version')) is not int or wide_filter['version']!=1 or set(wide_filter)!={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly'}
+                or any(type(wide_filter.get(k)) not in (int,float) or not math.isfinite(wide_filter[k]) or not 0<=wide_filter[k]<=19 for k in ('radiusX','radiusY'))
+                or wide_filter.get('kind')=='unsharp' and wide_filter.get('radiusX')!=wide_filter.get('radiusY')
+                or type(wide_filter.get('amount')) not in (int,float) or not 0<=wide_filter['amount']<=99.99
+                or type(wide_filter.get('threshold')) not in (int,float) or not 0<=wide_filter['threshold']<=255 or type(wide_filter.get('lightnessOnly')) is not bool
+                or not isinstance(m,dict) or m.get('source')!='previousCanvas' or any(k in m for k in ('algorithm','foreground','sampling','paintThickness'))
+                or not isinstance(b,dict) or b.get('version')!=2 or ('erase' in b and b['erase'] is not False) or any(k in b for k in ('dual','timing','wetMix','taper'))
+                or not isinstance(r,dict) or r.get('accumulation')!='directOver' or r.get('blendMode')!='normal' or r.get('wetEdges')!=0 or r.get('burntEdges')!=0
+                or any(k in descriptor for k in ('deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','mypaint','tangentNormal'))):
+            raise ValueError('Invalid wide spatial Filter brush scope')
     if descriptor.get('version')==258:
         from round_marker258 import has_round_marker258_scope
         if parent is not None or not has_round_marker258_scope(descriptor):raise ValueError('Invalid Round Marker258 scope')

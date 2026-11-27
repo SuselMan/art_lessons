@@ -881,6 +881,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const sprayWash=!!brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(sprayWash&&(!usesNativeSketchSpray(brush)&&!hasSprayWash133Scope(brush)||!isBrushSpray(brush.spray)||!usesNativeSketchSpray(brush)&&effectiveErase))throw Error('Invalid Spray Wash133 scope')
     if(sprayWash){if(!this.sprayRequestPainter)throw Error('Spray Wash pipeline was not prepared');this.sprayRequestPainter.assertWashPrepared()}
+    if((brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp')&&(brush.filter.radiusX>16||brush.filter.radiusY>16)&&(effectiveErase||!isFilterDescriptor(brush as unknown as Record<string,unknown>)))throw Error('Invalid wide spatial Filter brush scope')
     if(brush.filter?.kind==='posterize'&&!isFilterDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid Posterize117 brush scope')
     assertEqualLightnessGih123(brush,mask190)
     assertUnequalLightnessGih124(brush,mask190)
