@@ -4,7 +4,7 @@ import type { BrushExecutionContext } from './brushExecutionContext'
 /** Internal execution capability, never an operation/dab/wire field. The whole
  * root descriptor is validated before creating the compact child role. */
 export interface MaskRole190 {
-  readonly version?:190|191|192|193|194|195|202|212
+  readonly version?:190|191|192|193|194|195|202|212|260
   readonly stationary195?:Stationary195Role
   readonly particle212Snapshot?: string
   readonly rootId: string
@@ -17,7 +17,7 @@ export interface MaskRole190 {
 }
 export function mask190Role(brush: BrushDescriptor, execution?: BrushExecutionContext): MaskRole190['role'] | undefined {
   const role = execution?.maskRole190
-  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212) {
+  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) {
     if (role) throw Error('Mask190 execution role requires descriptor190')
     return undefined
   }
@@ -26,7 +26,8 @@ export function mask190Role(brush: BrushDescriptor, execution?: BrushExecutionCo
   return role.role
 }
 export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
-  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212) return execution
+  if(brush.version===260)throw Error('Master size260 is not active')
+  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) return execution
   if (execution?.maskRole190?.role === 'child') {
     mask190Role(brush, execution)
     return execution
@@ -43,10 +44,10 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   const stationary195=brush.version===195?resolveStationary195Role(brush):null
   if(brush.version===195&&!stationary195)throw Error('Missing stationary195 execution role')
   const needSpeed=[brush,...(child?[child]:[])].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speedControl(b.behavior)||brush.version===195&&speedControl(b)||brush.version===193&&speedControl(b.mixer)||brush.version===194&&speedControl(b.sketch))
-  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
+  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
 }
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
-  if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212) return execution
+  if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212 && root.version !== 260) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')
   // The194/195/212 roots own a child of its own revision family. The child role
   // carries that revision, so the child descriptor and its role agree.

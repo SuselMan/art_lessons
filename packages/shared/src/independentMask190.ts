@@ -16,17 +16,17 @@ export function usesNativeMask190Controls(value:unknown):boolean {
 /** Native Pixel mask components only. Asset references/planes/profile parameters
  * are validated by the full library validator; this establishes execution role,
  * not an alternative permissive schema or a version-downgrade proxy. */
-export function nativeMaskComponentStructure(value:unknown,root:boolean,revision:190|191|195|202=190,policy?:BrushStructurePolicy):value is Record<string,unknown>{
+export function nativeMaskComponentStructure(value:unknown,root:boolean,revision:190|191|195|202|260=190,policy?:BrushStructurePolicy):value is Record<string,unknown>{
  const stationary=isStationary195Structure(value,policy)
  if(revision===195&&!stationary)return false
  if(!record(value)||value.version!==revision||value.model!=='stamp'||!record(value.tip)||!record(value.behavior)||otherEngines.some(k=>value[k]!==undefined))return false
  const tip=value.tip,b=value.behavior
  // Canvas texture materials with masking have a separate feedback contract.
  // Tip Lightness/Gradient resources below remain ordinary mask resources.
- if(revision===190&&root&&record(value.texture)&&value.texture.material!==undefined)return false
+ if((revision===190||revision===260)&&root&&record(value.texture)&&value.texture.material!==undefined)return false
  if(typeof tip.kind!=='string'||!['round','procedural','bitmap'].includes(tip.kind)||!stationary&&record(tip.profile)&&tip.profile.kind==='circleBand')return false
  if(!isBrushBehavior(b))return false
- if(root){if(revision===190&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
+ if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
  else {
   if(value.texture!==undefined||value.wet!==undefined||value.paperInteraction!==0)return false
   if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase']))return false
@@ -45,9 +45,12 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
 /** Whole native190 pair. No orphan190 or other paint engine gains admission.
  * Existing <=189 descriptor and sensor laws remain versioned separately. */
 export function hasIndependentMask190Scope(value:unknown):boolean {
- if(!nativeMaskComponentStructure(value,true)||!record(value.behavior)||!record(value.behavior.dual))return false
+ const revision=record(value)&&value.version===260?260:190
+ if(!nativeMaskComponentStructure(value,true,revision)||!record(value.behavior)||!record(value.behavior.dual))return false
  const dual=value.behavior.dual
- if(!nativeMaskComponentStructure(dual.brush,false)||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode))return false
+ if(!nativeMaskComponentStructure(dual.brush,false,revision)||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode))return false
+ if(revision===260&&(!record(dual.sizePolicy)||dual.sizePolicy.kind!=='master260'||dual.sizePolicy.maxDiameter!==3000))return false
+ if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260')return false
  return true
 }
 /** Private validator/engine role proof: actual node identity under a valid root,
