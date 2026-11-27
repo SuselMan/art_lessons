@@ -56,6 +56,18 @@ class RoundMarkerTests(unittest.TestCase):
     def test_neutral_saved_canvas_state_is_accepted(self):
         self.read({'runtimeCanvasMirroredX':'false','runtimeCanvasMirroredY':'false','runtimeCanvasRotation':'0'})
         self.assertIn('non-neutral canvas transform',self.read({'runtimeCanvasMirroredX':'true'},fail=True))
+        for axis in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY'):
+            for value in ('yes','no',' true '):
+                with self.subTest(axis=axis,value=value):
+                    self.assertIn('non-neutral canvas transform',self.read({axis:value},fail=True))
+            for value in ('no','false'):
+                with self.subTest(axis=axis,typed=value),tempfile.TemporaryDirectory() as tmp:
+                    source=Image.open(io.BytesIO(authored({axis:value})))
+                    root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')==axis)
+                    node.set('type','bytearray');node.text=base64.b64encode(value.encode()).decode()
+                    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+                    path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                    self.assertEqual(bool(catalog.skipped),value=='no')
         self.assertIn('non-neutral canvas transform',self.read({'runtimeCanvasRotation':'10'},fail=True))
 
     def test_transient_saved_eraser_and_brush_settings_are_ignored(self):

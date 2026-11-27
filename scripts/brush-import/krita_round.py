@@ -74,7 +74,7 @@ def roundmarker_preset(data, root, params, name):
     params=dict(params)
     for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve','PressureSpacing','SpacingUseCurve','SpacingUseSameCurve'):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
-    if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
+    if any(_native_bool(params,key) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
     active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing','PressureScatter','PressureRotation','PressureMirror','PressureRatio','PressureSoftness','PressureSharpness','PressureTexture/Strength/','Pressureh','Pressures','Pressurev','PressureDarken') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity')))
     if active:
