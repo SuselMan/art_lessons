@@ -23,3 +23,9 @@ it('private streamed solver retains all 150000 bounded points without one large 
  let count=0,max=0;for(const chunk of chunks){count+=chunk.length;max=Math.max(max,chunk.length)}
  expect(count).toBe(150000);expect(max).toBe(2048);expect(copy.ordinal).toBe(1)
 })
+
+it('private streaming rejects unstable coordinates without mutating the caller snapshot',async()=>{
+ const {particleStampChunks}=await import('./brushParticle'),original=state(),staged=structuredClone(original)
+ expect(()=>Array.from(particleStampChunks({...p,count:500,iterations:300},{...dab,x:2147483647},staged,[1,0,0]))).toThrow('coordinate')
+ expect(original).toEqual(state())
+})

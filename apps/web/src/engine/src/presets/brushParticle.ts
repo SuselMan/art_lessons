@@ -33,7 +33,7 @@ export function* particleStampChunks(p:BrushParticle,dab:Dab,state:ParticleState
   const k=j*4,v=state.values,a=(j+p.iterations)*.5
   v[k+2]=(v[k+2]+(x-v[k])*p.scaleX*a)*p.gravity;v[k+3]=(v[k+3]+(y-v[k+1])*p.scaleY*a)*p.gravity
   v[k]+=v[k+2]*.00003;v[k+1]+=v[k+3]*.00003
-  if(!Number.isFinite(v[k])||!Number.isFinite(v[k+1])||Math.abs(v[k])>2147483600||Math.abs(v[k+1])>2147483600)continue
+  if(!Number.isFinite(v[k])||!Number.isFinite(v[k+1])||Math.abs(v[k])>2147483600||Math.abs(v[k+1])>2147483600)throw RangeError('Particle coordinate exceeds supported domain')
   chunk.push({x:v[k]+.5,y:v[k+1]+.5,size:1,aspect:1,angle:0,flowScale:p.weight,color:[...color],group})
   if(chunk.length===chunkLimit){yield chunk;chunk=[]}
  }
