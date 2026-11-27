@@ -928,7 +928,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             alias=filename+'.png'
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
             reference_resources[alias]=payload;reference_resource_types.setdefault(alias,set()).add('brushes');resources[alias]=payload
-    def resource(filename, *, pattern=False, md5=''):
+    name_matched=False
+    def resource(filename, *, pattern=False, md5='', name=''):
+        nonlocal name_matched
         # Texture bestMatch prefers checksum over filename, regardless of the
         # filename's extension. Only explicitly scoped pattern resources may
         # participate in this cross-name lookup.
@@ -955,6 +957,28 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 pat_payload=len(matched[0][1])>=24 and matched[0][1][20:24]==b'GPAT'
                 matched.sort(key=lambda item: item[0].lower().endswith('.pat') != pat_payload)
                 return matched[0][1], matched[0][0]
+        # Krita checks resource name only if filename is empty and MD5 did
+        # not match. Restrict name discovery to valid, explicitly scoped PAT
+        # files with a nonempty UTF-8 header name; unknown global names and
+        # bundle metadata are not inferred from filenames.
+        if pattern and not filename and name:
+            named=[]
+            for candidate_name,value in pattern_external.items():
+                if not candidate_name.lower().endswith('.pat'):continue
+                payload=value() if callable(value) else value
+                if len(payload)<25 or payload[20:24]!=b'GPAT':continue
+                header=int.from_bytes(payload[:4],'big')
+                if header<25 or header>len(payload) or payload[header-1]!=0:continue
+                try:pat_name=payload[24:header-1].decode('utf-8')
+                except UnicodeDecodeError:continue
+                if not pat_name or pat_name!=name:continue
+                try:raster(payload,candidate_name)
+                except (ValueError,OSError):continue
+                named.append((candidate_name,payload))
+            if named:
+                if any(payload!=named[0][1] for _,payload in named):raise ValueError('Ambiguous Krita pattern name: '+name)
+                name_matched=True
+                return named[0][1],named[0][0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
@@ -1930,8 +1954,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
-            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5)
+            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
             mask=raster(payload,resolved_name)
+            if name_matched:notes.append(compatibility('patternNameLookup','PAT header name matched a captured bundle pattern; Krita global resources and bundle registration may select differently.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
