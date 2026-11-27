@@ -9,6 +9,7 @@ import zlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from PIL import Image
 import convert
 from krita_import import convert_krita
@@ -31,6 +32,42 @@ def gray16_trns(values,transparent):
 
 
 class LightnessImportTests(unittest.TestCase):
+    def test_gray16_alphamask_opaque_and_trns(self):
+        values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
+        raw=Image.frombytes('I;16',(4,4),struct.pack('<16H',*values))
+        for engine in ('paintbrush','colorsmudge'):
+            for key,application in ((None,'brushApplication="0"'),(256,'brushApplication="0"'),(258,'brushApplication="0"'),(None,''),(256,'')):
+                with self.subTest(engine=engine,key=key,application=application),tempfile.TemporaryDirectory() as tmp:
+                    definition=f'<Brush type="png_brush" filename="tip.png" {application} AdjustmentVersion="2"/>'
+                    path=Path(tmp)/'mask.kpp';path.write_bytes(kpp(definition,engine=engine))
+                    payload=png(raw) if key is None else gray16_trns(values,key)
+                    catalog=convert.Catalog(Path(tmp)/'new');convert_krita(path,catalog,{'tip.png':payload})
+                    self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];tip=row['descriptor']['tip']
+                    expected=bytes(0 if key is not None and v==key else 255-(v+128)//257 for v in values)
+                    self.assertEqual((catalog.output/catalog.assets[tip['mask']]['file']).read_bytes(),expected)
+                    # Reproduce the previous Pillow I;16->RGBA saturation and
+                    # transparency loss through the same public import path.
+                    import krita_import
+                    original=krita_import.raster
+                    def legacy(*args,**kwargs):return original(*args,**kwargs).convert('RGBA')
+                    old=convert.Catalog(Path(tmp)/'old')
+                    with patch.object(krita_import,'raster',side_effect=legacy):convert_krita(path,old,{'tip.png':payload})
+                    self.assertEqual(old.skipped,[])
+                    self.assertNotEqual(old.brushes[0]['descriptor']['id'],row['descriptor']['id'])
+
+    def test_gray16_transparent_alphamask_uses_image_adjustment(self):
+        values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
+        rgba=Image.new('RGBA',(4,4));rgba.putdata([((v+128)//257,)*3+(0 if v==256 else 255,) for v in values])
+        definition='<Brush type="png_brush" filename="tip.png" brushApplication="0" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'mask.kpp';path.write_bytes(kpp(definition));results=[]
+            for label,data in [('gray16',gray16_trns(values,256)),('rgba8',png(rgba))]:
+                catalog=convert.Catalog(root/label);convert_krita(path,catalog,{'tip.png':data})
+                self.assertEqual(catalog.skipped,[]);tip=catalog.brushes[0]['descriptor']['tip']
+                results.append((catalog.output/catalog.assets[tip['mask']]['file']).read_bytes())
+            self.assertEqual(results[0],results[1])
+            self.assertNotEqual(results[0],bytes(0 if v==256 else 255-(v+128)//257 for v in values))
+
     def test_gray16_trns_preserves_exact_alpha_and_lightness(self):
         values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
         gray=bytes((v+128)//257 for v in values)

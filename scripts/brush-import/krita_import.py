@@ -1490,14 +1490,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
             image=abr_image if abr_image is not None else gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
-            # Pillow's I;16 -> RGBA saturates the grayscale samples and loses
-            # PNG tRNS alpha. Krita's PNG reader keeps the original 16-bit key
-            # until the RGBA64 -> ARGB32 conversion. Restrict this to the
-            # explicit lightness/gradient paths whose gray+alpha we capture.
+            # Pillow's I;16 -> RGBA saturates grayscale samples and loses PNG
+            # tRNS alpha. Krita keeps the original key until RGBA64 -> ARGB32.
+            # For ALPHAMASK, opaque gray is also converted to the same 8-bit
+            # MASK source before coverage and optional image adjustments.
+            gray16_mask=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                         and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
+                         and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' not in image.info
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image])==0)
+            if gray16_mask:
+                image=Image.frombytes('L',image.size,bytes((v+128)//257 for v in image.get_flattened_data()))
+                notes.append(compatibility('gray16PngAlphaMask','Opaque gray16 PNG MASK uses the checked Qt5 8-bit conversion before coverage. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             gray16_trns=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
                          and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
                          and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' in image.info
-                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image]) in (2,3))
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image]) in (0,2,3))
             if gray16_trns:
                 transparent=image.info['transparency']
                 if type(transparent) is not int or not 0<=transparent<=65535:raise ValueError('Unsupported grayscale16 PNG transparency key')
