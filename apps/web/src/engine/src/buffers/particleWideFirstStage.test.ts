@@ -10,6 +10,8 @@ it('reserves before staging and releases once after disposal',()=>{
  const release=vi.fn(),reserve=vi.fn(()=>release),authority={gl,assertCurrent:vi.fn()}
  try{
   const owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority,maxBytes:64*1024*1024,reserve})
+  expect(Object.keys(owner.stage).sort()).toEqual(['assertCurrent','scratch','target'])
+  expect(Object.isFrozen(owner.stage)).toBe(true)
   expect(reserve).toHaveBeenCalledWith(owner.bytes);expect(release).not.toHaveBeenCalled();owner.dispose();owner.dispose();expect(release).toHaveBeenCalledOnce()
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })

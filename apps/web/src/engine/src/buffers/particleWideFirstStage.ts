@@ -8,7 +8,7 @@ import type {AccumulationBuffer} from './AccumulationBuffer'
 
 /** Private first-request stage. The caller must retain the reservation until
  * all staged and retired buffers are disposed. Not connected to paint yet. */
-export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>;scratch:RibbonStrokeScratch;pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}):{stage:ReturnType<typeof createParticle212FirstStage>;commit:(rollbackErrors:unknown[])=>void;dispose:()=>void;bytes:number}{
+export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>;scratch:RibbonStrokeScratch;pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}):{stage:{target:TiledLayerBuffer;scratch:RibbonStrokeScratch;assertCurrent:()=>void};commit:(rollbackErrors:unknown[])=>void;dispose:()=>void;bytes:number}{
  const bytes=estimateParticleWideReservation(args.tiles,args.maxBytes)
  args.authority.assertCurrent()
  const release=args.reserve(bytes)
@@ -19,7 +19,8 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
   const stage=createParticle212FirstStage(args.target,args.tiles,args.scratch,args.pool,args.authority,args.maxBytes)
   let disposed=false,cleanupFailed=false,committed=false
   const retired:AccumulationBuffer[]=[]
-  return {stage,bytes,commit:(rollbackErrors)=>{
+  const view=Object.freeze({target:stage.target,scratch:stage.scratch,assertCurrent:stage.assertCurrent})
+  return {stage:view,bytes,commit:(rollbackErrors)=>{
    if(disposed||cleanupFailed||committed)throw Error('Wide Particle owner unavailable')
    retired.push(...commitParticleWideFirstStage(args.scratch,stage,rollbackErrors));committed=true
   },dispose:()=>{
