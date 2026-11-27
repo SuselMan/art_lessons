@@ -39,3 +39,19 @@ export function* particleStampChunks(p:BrushParticle,dab:Dab,state:ParticleState
  }
  if(chunk.length)yield chunk
 }
+
+export interface ParticleChunkPlan { readonly count:number; readonly bounds:{minX:number;minY:number;maxX:number;maxY:number}|null; readonly finalState:ParticleState; chunks():Generator<ParticleStamp[],void,void> }
+/** Private two-pass request planning: no shared state or target is modified.
+ * A renderer must still stage its pixels and publish atomically, then commit
+ * finalState; a resource failure must discard both the stage and this plan. */
+export function planParticleChunks(p:BrushParticle,dab:Dab,state:ParticleState,color:[number,number,number]):ParticleChunkPlan {
+ const finite=(n:number,lo:number,hi:number)=>Number.isFinite(n)&&n>=lo&&n<=hi
+ if(!finite(p.gravity,0,1)||!finite(p.weight,0,1)||!finite(p.scaleX,0,10)||!finite(p.scaleY,0,10)||!finite(dab.x,-2147483600,2147483600)||!finite(dab.y,-2147483600,2147483600)||color.length!==3||color.some(v=>!finite(v,0,1)))throw RangeError('Invalid particle plan inputs')
+ const source=structuredClone(state),config={...p},request={...dab},pigment:[number,number,number]=[...color],result=structuredClone(source)
+ let count=0,bounds:ParticleChunkPlan['bounds']=null
+ for(const chunk of particleStampChunks(config,request,result,pigment))for(const point of chunk){
+  count++;if(bounds){bounds.minX=Math.min(bounds.minX,point.x-1);bounds.minY=Math.min(bounds.minY,point.y-1);bounds.maxX=Math.max(bounds.maxX,point.x+1);bounds.maxY=Math.max(bounds.maxY,point.y+1)}
+  else bounds={minX:point.x-1,minY:point.y-1,maxX:point.x+1,maxY:point.y+1}
+ }
+ return {count,bounds,get finalState(){return structuredClone(result)},chunks:()=>particleStampChunks(config,request,structuredClone(source),pigment)}
+}

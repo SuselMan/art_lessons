@@ -29,3 +29,10 @@ it('private streaming rejects unstable coordinates without mutating the caller s
  expect(()=>Array.from(particleStampChunks({...p,count:500,iterations:300},{...dab,x:2147483647},staged,[1,0,0]))).toThrow('coordinate')
  expect(original).toEqual(state())
 })
+it('private two-pass plan validates before rendering and replays the same request',async()=>{
+ const {planParticleChunks}=await import('./brushParticle'),original=state(),config={...p,count:500,iterations:300}
+ const plan=planParticleChunks(config,dab,original,[1,0,0]);expect(plan.count).toBe(150000);expect(original).toEqual(state())
+ let count=0;for(const chunk of plan.chunks())count+=chunk.length
+ expect(count).toBe(plan.count);expect(plan.finalState.ordinal).toBe(1);expect(plan.bounds).not.toBeNull()
+ expect(()=>planParticleChunks(config,{...dab,x:2147483647},original,[1,0,0])).toThrow();expect(original).toEqual(state())
+})
