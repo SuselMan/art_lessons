@@ -15,6 +15,11 @@ export class ParticleWideBudgetLedger {
   if(held===undefined||this.pooled.has(buffer)||!Number.isSafeInteger(bytes)||bytes<=0||bytes>held)throw Error('Particle budget transfer rejected')
   this.pooled.set(buffer,bytes);this.owners.set(owner,held-bytes)
  }
+ reclaim(owner:object,buffer:object):void {
+  const held=this.owners.get(owner),pooled=this.pooled.get(buffer)
+  if(held===undefined||pooled===undefined||!Number.isSafeInteger(held+pooled))throw Error('Particle budget reclaim rejected')
+  this.owners.set(owner,held+pooled);this.pooled.delete(buffer)
+ }
  releaseOwner(owner:object):void {
   const held=this.owners.get(owner);if(held===undefined)throw Error('Unknown particle owner')
   this.owners.delete(owner);this.used-=held
