@@ -7,7 +7,7 @@ def validate_mypaint_legacy156(d,parent=None):
     if not isinstance(d,dict):return
     m=d.get('mypaint')
     if d.get('version')==256:
-        if parent is not None or not isinstance(m,dict) or type(m.get('kritaEraseResetBase')) is not bool or m.get('erase') is not True:
+        if type(d.get('version')) is not int or parent is not None or not isinstance(m,dict) or type(m.get('kritaEraseResetBase')) is not bool or m.get('erase') is not True:
             raise ValueError('Invalid MyPaint timed external erase256 policy')
         b=d.get('behavior');t=d.get('tip')
         if (not isinstance(b,dict) or set(b)!={'version','rendering','timing','spacing'} or
