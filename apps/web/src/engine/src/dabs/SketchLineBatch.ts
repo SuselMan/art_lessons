@@ -88,6 +88,31 @@ export class SketchLineBatch{
    first=end
   }
  }
+ /** Private WIP: accumulate one logical Particle group across bounded chunks,
+  * then composite once. Only use against a disposable private stage. */
+ paintParticleGroupChunks(chunks:Iterable<readonly BehaviorPlaced[]>,coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):void{
+  this.prepare();const gl=this.gl,program=this.composite!
+  let first:BehaviorPlaced|undefined
+  temporary.clear();temporary.beginDraw();gl.blendFunc(gl.ONE,gl.ONE)
+  try{
+   for(const chunk of chunks){
+    if(chunk.length>2048)throw RangeError('Particle chunk exceeds 2048')
+    for(const stamp of chunk){
+     if(!first)first=stamp
+     if(stamp.group!==first.group||stamp.ceiling!==first.ceiling||stamp.color.some((value,i)=>value!==first!.color[i]))throw Error('Particle group changed during stream')
+    }
+    if(chunk.length)shapes.paint(chunk.map(s=>({...s,ceiling:1})),'bilinear',originX,originY,temporary.width,temporary.height)
+   }
+  }finally{temporary.endDraw()}
+  if(!first)return
+  coverage.beginDraw()
+  try{
+   gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,temporary.texture)
+   gl.uniform1i(gl.getUniformLocation(program,'u_source'),0);gl.uniform1f(gl.getUniformLocation(program,'u_opacity'),first.ceiling)
+   gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),...first.color,1)
+   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position)
+  }finally{coverage.endDraw()}
+ }
  /** Build each path with opaque geometry before applying its path opacity,
   * then apply request opacity once across connection/curve intersections.
   * The third image is the existing pooled brushCeilingCopy scratch. */
