@@ -29,6 +29,9 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
  expect(hasIndependentMask190Scope(root)).toBe(true)
  expect(()=>brushPreparationPlan(root as unknown as BrushDescriptor,true)).toThrow('erase override')
+ expect(()=>brushPreparationPlan(root as unknown as BrushDescriptor,false)).not.toThrow()
+ const legacy={...root,version:190,behavior:{...root.behavior,dual:{...root.behavior.dual,brush:{...child,version:190},sizePolicy:undefined}}}
+ expect(brushPreparationPlan(root as unknown as BrushDescriptor,false)).toEqual(brushPreparationPlan(legacy as unknown as BrushDescriptor,false))
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
  expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
@@ -50,6 +53,11 @@ it.skip('samples inherited size and rejects partial batches and mutated children
  const replay=unpackDabs(packDabs(authored))
  expect(replay[0].sourceSize).toBe(authored[0].sourceSize)
  expect(secondaryBrushDabs(rootBrush,childBrush,replay,{remaining:0},true,undefined,execution)[0].size).toBeCloseTo(.05)
+ const replayNext={...replay[0],x:1,t:16}
+ const single=secondaryBrushDabs(rootBrush,childBrush,[replay[0],replayNext],{remaining:0},true,undefined,execution)
+ const splitState={remaining:0}
+ const split=[...secondaryBrushDabs(rootBrush,childBrush,[replay[0]],splitState,true,undefined,execution),...secondaryBrushDabs(rootBrush,childBrush,[replayNext],splitState,true,undefined,execution)]
+ expect(split).toEqual(single)
  const dab={x:0,y:0,size:10,sourceSize:100,sourceScale:.5,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5,pressure:.5,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:0}
  const result=secondaryBrushDabs(rootBrush,childBrush,[dab],{remaining:0},true,undefined,execution)
  expect(result[0].size).toBeCloseTo(.05)
