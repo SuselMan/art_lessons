@@ -5,6 +5,7 @@ import base64
 import copy
 import hashlib
 import struct
+import zlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,7 +23,60 @@ def gbr(gray,alpha):
     return struct.pack('>7I',29,2,1,1,4,0x47494d50,25)+b'\0'+bytes([gray,gray,gray,alpha])
 
 
+def gray16_trns(values,transparent):
+    def chunk(kind,payload):return struct.pack('>I',len(payload))+kind+payload+struct.pack('>I',zlib.crc32(kind+payload)&0xffffffff)
+    rows=b''.join(b'\0'+struct.pack('>4H',*values[row:row+4]) for row in range(0,16,4))
+    return (b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',4,4,16,0,0,0,0))
+            +chunk(b'tRNS',struct.pack('>H',transparent))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b''))
+
+
 class LightnessImportTests(unittest.TestCase):
+    def test_gray16_trns_preserves_exact_alpha_and_lightness(self):
+        values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
+        gray=bytes((v+128)//257 for v in values)
+        for engine,application in (('paintbrush',2),('paintbrush',3),('colorsmudge',2),('colorsmudge',3)):
+            with self.subTest(engine=engine,application=application),tempfile.TemporaryDirectory() as tmp:
+                definition=f'<Brush type="png_brush" filename="tip.png" brushApplication="{application}" AdjustmentVersion="2"/>'
+                path=Path(tmp)/'gray16.kpp';path.write_bytes(kpp(definition,engine=engine))
+                catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'tip.png':gray16_trns(values,256)})
+                self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];tip=row['descriptor']['tip']
+                gray_id=tip['material']['gray'] if application==2 else tip['color']['gradient']['gray']
+                self.assertEqual((catalog.output/catalog.assets[gray_id]['file']).read_bytes(),gray)
+                self.assertEqual((catalog.output/catalog.assets[tip['mask']]['file']).read_bytes(),bytes(0 if v==256 else 255 for v in values))
+                self.assertTrue(any(n['feature']=='gray16PngTransparency' and n['status']=='approximate' for n in row['compatibility']))
+                legacy=copy.deepcopy(row['descriptor'])
+                old_gray=Image.open(io.BytesIO(gray16_trns(values,256))).convert('L').tobytes()
+                old_gray_id='asset:'+hashlib.sha256(old_gray).hexdigest()
+                if application==2:legacy['tip']['material']['gray']=old_gray_id
+                else:legacy['tip']['color']['gradient']['gray']=old_gray_id
+                legacy['tip']['mask']='asset:'+hashlib.sha256(bytes([255]*16)).hexdigest()
+                from brush_contract import finalize_identity
+                finalize_identity(legacy,path.read_bytes())
+                self.assertNotEqual(legacy['id'],row['descriptor']['id'])
+
+    def test_gray16_unused_transparency_key_still_uses_mask_without_adjustment(self):
+        values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
+        with tempfile.TemporaryDirectory() as tmp:
+            definition='<Brush type="png_brush" filename="tip.png" brushApplication="2" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
+            path=Path(tmp)/'opaque.kpp';path.write_bytes(kpp(definition))
+            catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'tip.png':gray16_trns(values,258)})
+            self.assertEqual(catalog.skipped,[]);tip=catalog.brushes[0]['descriptor']['tip']
+            self.assertEqual((catalog.output/catalog.assets[tip['material']['gray']]['file']).read_bytes(),bytes((v+128)//257 for v in values))
+            self.assertEqual((catalog.output/catalog.assets[tip['mask']]['file']).read_bytes(),bytes([255]*16))
+
+    def test_gray16_transparent_image_follows_existing_adjustment_path(self):
+        values=[0,128,129,256,257,32767,32768,65535,1024,100,200,300,400,500,600,700]
+        rgba=Image.new('RGBA',(4,4));rgba.putdata([((v+128)//257,)*3+(0 if v==256 else 255,) for v in values])
+        definition='<Brush type="png_brush" filename="tip.png" brushApplication="2" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'adjust.kpp';path.write_bytes(kpp(definition));results=[]
+            for label,data in [('gray16',gray16_trns(values,256)),('rgba8',png(rgba))]:
+                catalog=convert.Catalog(root/label);convert_krita(path,catalog,{'tip.png':data})
+                self.assertEqual(catalog.skipped,[]);tip=catalog.brushes[0]['descriptor']['tip']
+                results.append([(catalog.output/catalog.assets[asset]['file']).read_bytes() for asset in (tip['material']['gray'],tip['mask'])])
+            self.assertEqual(results[0],results[1])
+            self.assertNotEqual(results[0][0],bytes((v+128)//257 for v in values))
+
     def test_gray16_explicit_lightness_and_gradient_match_qt5_eight_bit(self):
         values=[0,1,127,128,129,255,256,257,258,32767,32768,32896,65278,65534,65535,1024]
         expected=bytes([0,0,0,0,1,1,1,1,1,127,128,128,254,255,255,4])
