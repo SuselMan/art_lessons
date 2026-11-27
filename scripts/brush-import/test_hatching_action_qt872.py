@@ -26,6 +26,20 @@ class HatchingActionQt(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})
 
+    def test_unicode_whitespace_is_qstring_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for space in ('\u0085','\u00a0','\u2003','\u202f'):
+                for action,mode in (('+001','directOver'),('+002','alphaDarken')):
+                    with self.subTest(space=ord(space),action=action):
+                        value=space+action+space
+                        xml='<param name="PaintOpAction">'+value+'</param>'
+                        d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'good'),{})['descriptor']
+                        self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
+                        encoded=base64.b64encode(value.encode()).decode()
+                        xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
+                        with self.assertRaises(ValueError):
+                            preset(kpp(engine='hatchingbrush',resources=xml),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
+
     def test_public_equivalence_and_wash_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             for number, aliases in (('1', ('+1', '01', '+001', ' \t+001\n')), ('2', ('+2', '02', '+002', ' \t+002\n'))):
