@@ -39,5 +39,5 @@ def image_stamp_erase_scope(descriptor):
             and isinstance(color,dict) and set(color)=={'planes'} and isinstance(color['planes'],list) and len(color['planes'])==3
             and all(isinstance(x,str) and re.fullmatch(r'asset:[a-f0-9]{64}',x) for x in color['planes'])
             and b.get('version')==2 and b.get('erase') is True and not set(b)-{'version','rendering','spacing','speedInput','erase'}
-            and isinstance(r,dict) and r.get('mode')=='buildUp' and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal'
+            and isinstance(r,dict) and not set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'} and r.get('mode')=='buildUp' and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal'
             and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0 and not r.get('gammaCorrect') and not r.get('luminance'))

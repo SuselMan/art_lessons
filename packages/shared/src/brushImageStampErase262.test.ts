@@ -10,6 +10,7 @@ it('limits image stamp erase to a root RGBA descriptor without extra engines or 
  expect(hasImageStampErase262Scope({...d,sizeByPressure:[[0,Number.NaN],[1,1]]})).toBe(false)
  expect(hasImageStampErase262Scope({...d,tip:{...d.tip,maskBounds:{x:.9,y:0,width:.2,height:1}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,extra:true}}})).toBe(false)
+ expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,pixelComposite:'greater'}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,erase:false}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,timing:{}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,tip:{...d.tip,animation:{}}})).toBe(false)
