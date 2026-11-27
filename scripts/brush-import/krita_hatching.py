@@ -172,10 +172,14 @@ def hatching_preset(data,root,params,name,catalog,external):
             text=_qt_guard_text(node).strip()
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
         if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
             value=float(text) if text else 0
         elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and not _qt_guard_text(node).strip():
             # Present empty QString converts to zero; only missing properties

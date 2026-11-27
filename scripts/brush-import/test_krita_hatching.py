@@ -6,10 +6,16 @@ from brush_contract import Catalog
 from krita_import import preset
 class HatchingTests(unittest.TestCase):
     def test_qt_numeric_string_noncanonical_fails_closed(self):
+        import base64
         for key in ('angle','separation','thickness','origin_x','origin_y'):
             for value in ('1_0','١٢','１２','bogus'):
                 with self.subTest(key=key,value=value), self.assertRaisesRegex(ValueError,'Hatching Qt numeric encoding'):
                     self.convert(f'<param name="Hatching/{key}">{value}</param>')
+            for typed in (False,True):
+                attrs=' type="bytearray"' if typed else ''
+                value=base64.b64encode(b'1e309').decode() if typed else '1e309'
+                with self.subTest(key=key,typed=typed), self.assertRaisesRegex(ValueError,'Hatching nonfinite numeric'):
+                    self.convert(f'<param name="Hatching/{key}"{attrs}>{value}</param>')
         for value,expected in ((' 1.5 ',1.5),('1e2',100),('',0)):
             with self.subTest(value=value):
                 result=self.convert(f'<param name="Hatching/angle">{value}</param>')
