@@ -1,0 +1,460 @@
+{
+  "issue": 872,
+  "comments": [
+    {
+      "id": 7175117720,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175117720",
+      "created_at": "2026-11-25T21:28:10Z",
+      "updated_at": "2026-11-25T21:28:10Z",
+      "body_sha256": "ed45187da56811581928d60ed0c6c71193b9eafb21c4906f259e54bbc137dc52"
+    },
+    {
+      "id": 7175381898,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175381898",
+      "created_at": "2026-11-25T21:40:02Z",
+      "updated_at": "2026-11-25T21:40:02Z",
+      "body_sha256": "e12246995fe91ee42a5a48ec833912c05e71b29a5dd4a7902e5d2f8aafe4768c"
+    },
+    {
+      "id": 7175420100,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175420100",
+      "created_at": "2026-11-25T21:41:46Z",
+      "updated_at": "2026-11-25T21:41:46Z",
+      "body_sha256": "31f73f9a29d3409e547d1a31bb345bf9ce9302916b29ee84af2c4d6aa0aa3c38"
+    },
+    {
+      "id": 7175436262,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175436262",
+      "created_at": "2026-11-25T21:42:32Z",
+      "updated_at": "2026-11-25T21:42:32Z",
+      "body_sha256": "91f025899581c869b45f766b77ea69cfcc6c2c4fb5b8d6e4298abe1fb9f03b62"
+    },
+    {
+      "id": 7175523233,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175523233",
+      "created_at": "2026-11-25T21:46:36Z",
+      "updated_at": "2026-11-25T21:46:36Z",
+      "body_sha256": "3aae6bb3c38a1c2ead466e93ed93eb7a967dad0323bad861c2acd722f8cfe6a0"
+    },
+    {
+      "id": 7175564641,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175564641",
+      "created_at": "2026-11-25T21:48:29Z",
+      "updated_at": "2026-11-25T21:48:29Z",
+      "body_sha256": "9b0aae1c0671c5f606116bc977cc04ab619e43bddb12f09fdeefb7f0d27eb2e8"
+    },
+    {
+      "id": 7175606488,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175606488",
+      "created_at": "2026-11-25T21:50:29Z",
+      "updated_at": "2026-11-25T21:50:29Z",
+      "body_sha256": "b56776774191eceff3b99c226c1e23788fa3332607b4db9c8406497d99c77d6f"
+    },
+    {
+      "id": 7175639869,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175639869",
+      "created_at": "2026-11-25T21:52:03Z",
+      "updated_at": "2026-11-25T21:52:03Z",
+      "body_sha256": "dc0231742a48f315f1cdbdbf3c173d922d581aaf48be78cd201267d0d0d2e761"
+    },
+    {
+      "id": 7175767328,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175767328",
+      "created_at": "2026-11-25T21:58:02Z",
+      "updated_at": "2026-11-25T21:58:02Z",
+      "body_sha256": "b4a9500b3a1959deb311c203894ee29c21a9b7e137981c25117133b667f00db2"
+    },
+    {
+      "id": 7175810751,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175810751",
+      "created_at": "2026-11-25T22:00:07Z",
+      "updated_at": "2026-11-25T22:00:07Z",
+      "body_sha256": "61746e9815ee99e3abb47260a0a60ece8154afb16f5c43fedcaaa14b457af60b"
+    },
+    {
+      "id": 7175848165,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175848165",
+      "created_at": "2026-11-25T22:01:55Z",
+      "updated_at": "2026-11-25T22:01:55Z",
+      "body_sha256": "42df910d87ff0b2063d3fe4dd74c0af098d56094e883a8939b296b3cab217ef4"
+    },
+    {
+      "id": 7175868551,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175868551",
+      "created_at": "2026-11-25T22:02:53Z",
+      "updated_at": "2026-11-25T22:02:53Z",
+      "body_sha256": "9db2ec08db7373ab05f1d962e2a5886570cf73f1b275a7ef360811f6c6a2aeda"
+    },
+    {
+      "id": 7175898300,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175898300",
+      "created_at": "2026-11-25T22:04:19Z",
+      "updated_at": "2026-11-25T22:04:19Z",
+      "body_sha256": "c5796370903b1ff9ed43b80ffd9dd96aac3b49574cbf7e91b773d2f0bbe98ec5"
+    },
+    {
+      "id": 7175912947,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175912947",
+      "created_at": "2026-11-25T22:05:01Z",
+      "updated_at": "2026-11-25T22:05:01Z",
+      "body_sha256": "b70a0e3d4171280427ddd34879cf698f6d2e24637becd38b9aae2c091c3cdf14"
+    },
+    {
+      "id": 7175918067,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175918067",
+      "created_at": "2026-11-25T22:05:15Z",
+      "updated_at": "2026-11-25T22:05:15Z",
+      "body_sha256": "d9c0bd244481208d473b949c0e2ec3a23ad1a908568f21d9eef5b1e57a682945"
+    },
+    {
+      "id": 7175944655,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175944655",
+      "created_at": "2026-11-25T22:06:29Z",
+      "updated_at": "2026-11-25T22:06:29Z",
+      "body_sha256": "41f483674526c27075582f11ce77197040f35398c9d43185da757a4748000916"
+    },
+    {
+      "id": 7175956752,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175956752",
+      "created_at": "2026-11-25T22:07:02Z",
+      "updated_at": "2026-11-25T22:07:02Z",
+      "body_sha256": "8f929f5503d2b24cbf2b55050105b8884176bd03f88a469150ba8a997d7ab3a5"
+    },
+    {
+      "id": 7175967159,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175967159",
+      "created_at": "2026-11-25T22:07:30Z",
+      "updated_at": "2026-11-25T22:07:30Z",
+      "body_sha256": "d02ec487c16b70b43daaf8cfd1ee7937cbdf742a920ca3825b105cc38df6d707"
+    },
+    {
+      "id": 7175978747,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175978747",
+      "created_at": "2026-11-25T22:08:04Z",
+      "updated_at": "2026-11-25T22:08:04Z",
+      "body_sha256": "542880390b0537324a46f4eb46e7ef606afc2e70bf641726648d3c8a2ee0319a"
+    },
+    {
+      "id": 7175994766,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7175994766",
+      "created_at": "2026-11-25T22:08:49Z",
+      "updated_at": "2026-11-25T22:08:49Z",
+      "body_sha256": "c693d51db7ac93bade2105bdb540395a3b6f1865bb863288d4b69139b6fab545"
+    },
+    {
+      "id": 7176001545,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176001545",
+      "created_at": "2026-11-25T22:09:09Z",
+      "updated_at": "2026-11-25T22:09:09Z",
+      "body_sha256": "df6d656a3a0782ef082e06787aba677f7dccf657035d0379a67994dfc1713524"
+    },
+    {
+      "id": 7176015698,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176015698",
+      "created_at": "2026-11-25T22:09:49Z",
+      "updated_at": "2026-11-25T22:09:49Z",
+      "body_sha256": "a298f50c163176c857a0f488b023019e0f20adb7d05d6d903e293a71c91ff7a3"
+    },
+    {
+      "id": 7176025062,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7176025062",
+      "created_at": "2026-11-25T22:10:15Z",
+      "updated_at": "2026-11-25T22:10:15Z",
+      "body_sha256": "3aba35cc290eaec77af4dc68627519d5f7f3eac2a45eadb65e0c970f05de0c6e"
+    },
+    {
+      "id": 7184256307,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184256307",
+      "created_at": "2026-11-26T06:15:52Z",
+      "updated_at": "2026-11-26T06:15:52Z",
+      "body_sha256": "b475d590825c3a080b8bef9b461defa7fceb3c768a4a412b2d311712929c800b"
+    },
+    {
+      "id": 7184267756,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184267756",
+      "created_at": "2026-11-26T06:16:33Z",
+      "updated_at": "2026-11-26T06:16:33Z",
+      "body_sha256": "3f533b7c32da895d00dedd64edadaf332833f0eba2479ab37ee34af8f443475e"
+    },
+    {
+      "id": 7184325964,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184325964",
+      "created_at": "2026-11-26T06:19:56Z",
+      "updated_at": "2026-11-26T06:19:56Z",
+      "body_sha256": "1f9695d3e614a4ef83127485f65410e10f997a5789b95484f758e68fe03ea2f8"
+    },
+    {
+      "id": 7184443782,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184443782",
+      "created_at": "2026-11-26T06:27:13Z",
+      "updated_at": "2026-11-26T06:27:13Z",
+      "body_sha256": "9ad24e8086288f25ec9e868818859a0a86601d650b83387f0c7f67b0a947f50d"
+    },
+    {
+      "id": 7184486880,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184486880",
+      "created_at": "2026-11-26T06:29:53Z",
+      "updated_at": "2026-11-26T06:29:53Z",
+      "body_sha256": "c8ff5c230b26b13594bc381a3edb941fb66eb3a97d3f156672b606e1e85625af"
+    },
+    {
+      "id": 7184511566,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184511566",
+      "created_at": "2026-11-26T06:31:21Z",
+      "updated_at": "2026-11-26T06:31:21Z",
+      "body_sha256": "69dfd840ef24bb9e019a4817106680b585e84f4f326f4d6634c9c27c1e506ef5"
+    },
+    {
+      "id": 7184551405,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184551405",
+      "created_at": "2026-11-26T06:33:40Z",
+      "updated_at": "2026-11-26T06:33:40Z",
+      "body_sha256": "4c7a4dd1384137e2fd7803d4cae8696e6514a776774733d79c32d84f0103f4ab"
+    },
+    {
+      "id": 7184572894,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184572894",
+      "created_at": "2026-11-26T06:34:57Z",
+      "updated_at": "2026-11-26T06:34:57Z",
+      "body_sha256": "8c797f5b936c042aa37b171278779b5df3574a869c40edfd81a3bc88ceec7acd"
+    },
+    {
+      "id": 7184619415,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184619415",
+      "created_at": "2026-11-26T06:37:45Z",
+      "updated_at": "2026-11-26T06:37:45Z",
+      "body_sha256": "2f4bbbd4da6f2e1127539d28805b316745beba7e66ebeccc8957f1a2f4819069"
+    },
+    {
+      "id": 7184625770,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184625770",
+      "created_at": "2026-11-26T06:38:08Z",
+      "updated_at": "2026-11-26T06:38:08Z",
+      "body_sha256": "2a4dad2300ceed34e5c6f3ee60c836c9d8250b4abba422d40e043e54e3a347b2"
+    },
+    {
+      "id": 7184640389,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184640389",
+      "created_at": "2026-11-26T06:39:01Z",
+      "updated_at": "2026-11-26T06:39:01Z",
+      "body_sha256": "ba8c260b3589726989fe9a4cd2d30c8d5c4e07056c84d3d5865c5c45aa23e4ec"
+    },
+    {
+      "id": 7184654713,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184654713",
+      "created_at": "2026-11-26T06:39:53Z",
+      "updated_at": "2026-11-26T06:39:53Z",
+      "body_sha256": "9e63911c0a1d928496ba49c1c20eb7dfbe6896f17b45423c7f7c9bb9d55b6586"
+    },
+    {
+      "id": 7184683824,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184683824",
+      "created_at": "2026-11-26T06:41:26Z",
+      "updated_at": "2026-11-26T06:41:26Z",
+      "body_sha256": "0cbd60f1d83d617df42ba403e53e293d57b232c4ca0f11eaac9efb283ad0fe16"
+    },
+    {
+      "id": 7184712423,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184712423",
+      "created_at": "2026-11-26T06:43:08Z",
+      "updated_at": "2026-11-26T06:43:08Z",
+      "body_sha256": "98c3f16d0bb939822cda8e712c0515b381af64bd88f5e0fa3d34aef43f2bd9ef"
+    },
+    {
+      "id": 7184727944,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184727944",
+      "created_at": "2026-11-26T06:44:05Z",
+      "updated_at": "2026-11-26T06:44:05Z",
+      "body_sha256": "79a9f501170e631729699b5796af508e783105da12ab3d482699204a092e2091"
+    },
+    {
+      "id": 7184765504,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184765504",
+      "created_at": "2026-11-26T06:46:18Z",
+      "updated_at": "2026-11-26T06:46:18Z",
+      "body_sha256": "51ffae967b1b4767bd89473aec2c63b692201e326ec46a1ca200f465632c1011"
+    },
+    {
+      "id": 7184801852,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184801852",
+      "created_at": "2026-11-26T06:48:27Z",
+      "updated_at": "2026-11-26T06:48:27Z",
+      "body_sha256": "2daa4597e58f2329aa83dd57a50bc7185161453ed0d731f73c5b266882e97873"
+    },
+    {
+      "id": 7184828302,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184828302",
+      "created_at": "2026-11-26T06:50:02Z",
+      "updated_at": "2026-11-26T06:50:02Z",
+      "body_sha256": "ebbc8f5e7076374a7d3280d3fd75dd1c5737a174d81cb3e757a29478709e4066"
+    },
+    {
+      "id": 7184895860,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184895860",
+      "created_at": "2026-11-26T06:54:10Z",
+      "updated_at": "2026-11-26T06:54:10Z",
+      "body_sha256": "a97cf5dfb4421613f8a9a489b4fe07ff9026e355b35829558f1965abd6b3f3a1"
+    },
+    {
+      "id": 7184956713,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184956713",
+      "created_at": "2026-11-26T06:57:53Z",
+      "updated_at": "2026-11-26T06:57:53Z",
+      "body_sha256": "d1a629e8f2ce03de78274b21187b57aad8918fc236452251bcb0bd0aea1e852b"
+    },
+    {
+      "id": 7184965771,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184965771",
+      "created_at": "2026-11-26T06:58:25Z",
+      "updated_at": "2026-11-26T06:58:25Z",
+      "body_sha256": "8fdcb84a4ec713ec24d947cfcbcefe7b66df1c6a33133de1e9db02daab372178"
+    },
+    {
+      "id": 7184990811,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7184990811",
+      "created_at": "2026-11-26T06:59:57Z",
+      "updated_at": "2026-11-26T06:59:57Z",
+      "body_sha256": "ab74886fdf2e59e024b9cc7bd68b274e0aee29ac7aeebd58dc46cdde0b87a110"
+    },
+    {
+      "id": 7185035417,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185035417",
+      "created_at": "2026-11-26T07:02:35Z",
+      "updated_at": "2026-11-26T07:02:35Z",
+      "body_sha256": "6618b8026dbde0f78e30f93128eb6aae6f201e22f33c6767725f3270864dd584"
+    },
+    {
+      "id": 7185069341,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185069341",
+      "created_at": "2026-11-26T07:04:32Z",
+      "updated_at": "2026-11-26T07:04:32Z",
+      "body_sha256": "6ae1bc2674eeec3d4cf8ca85403f4e9bc49a7925fcd53b647ad3312b93d64c70"
+    },
+    {
+      "id": 7185128298,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185128298",
+      "created_at": "2026-11-26T07:07:52Z",
+      "updated_at": "2026-11-26T07:07:52Z",
+      "body_sha256": "8099cbdcc8e0f2a028756d3f44ae2c89bed6491b5371069bf30a1a8bb494646e"
+    },
+    {
+      "id": 7185183843,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185183843",
+      "created_at": "2026-11-26T07:11:04Z",
+      "updated_at": "2026-11-26T07:11:04Z",
+      "body_sha256": "fc9ab47d331a5c5ddd594aae8e20013881436e24245529313cc009bce8163fbe"
+    },
+    {
+      "id": 7185224339,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185224339",
+      "created_at": "2026-11-26T07:13:19Z",
+      "updated_at": "2026-11-26T07:13:19Z",
+      "body_sha256": "00be509698643afdf8bc23aa12e0880f58cb29d6a63fc66b6d6a9a87a5569e98"
+    },
+    {
+      "id": 7185265816,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185265816",
+      "created_at": "2026-11-26T07:15:38Z",
+      "updated_at": "2026-11-26T07:15:38Z",
+      "body_sha256": "0d19459a9bf237294d484e11b29b670522c23cf225aa4855ec9a51c0d11a63fa"
+    },
+    {
+      "id": 7185328305,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185328305",
+      "created_at": "2026-11-26T07:19:10Z",
+      "updated_at": "2026-11-26T07:19:10Z",
+      "body_sha256": "1c0f0e6d3fbc47d768841958b1ba12fd78ad0244abc674c61fd36879682f6232"
+    },
+    {
+      "id": 7185365254,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185365254",
+      "created_at": "2026-11-26T07:21:16Z",
+      "updated_at": "2026-11-26T07:21:16Z",
+      "body_sha256": "1c347f37cea0eb5d2bf10b9c5751c3c0e0e369b5881afb6e44e816d2bb45f714"
+    },
+    {
+      "id": 7185402894,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185402894",
+      "created_at": "2026-11-26T07:23:24Z",
+      "updated_at": "2026-11-26T07:23:24Z",
+      "body_sha256": "ac81e12f8ea848dc1949bb090c00bacc70552df5e18feef3edcb75f649cbb3b5"
+    },
+    {
+      "id": 7185439949,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185439949",
+      "created_at": "2026-11-26T07:25:26Z",
+      "updated_at": "2026-11-26T07:25:26Z",
+      "body_sha256": "1e1868b0da70d69f5fe4001f78dcadde300174ad9f2c6f94e155117ae645a55c"
+    },
+    {
+      "id": 7185493714,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185493714",
+      "created_at": "2026-11-26T07:28:21Z",
+      "updated_at": "2026-11-26T07:28:21Z",
+      "body_sha256": "62bf9b01a3f4620b6f72182452ebd30d4780520198328ba3a7051b5e9218439a"
+    },
+    {
+      "id": 7185498950,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185498950",
+      "created_at": "2026-11-26T07:28:38Z",
+      "updated_at": "2026-11-26T07:28:38Z",
+      "body_sha256": "7dd88d52ef6b73b615f36cc233004351adde8f0b61636554426879e42a822b9a"
+    },
+    {
+      "id": 7185520151,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185520151",
+      "created_at": "2026-11-26T07:29:50Z",
+      "updated_at": "2026-11-26T07:29:50Z",
+      "body_sha256": "9cc277b716c9c8f9f24df4e2d86d8bd6ef7e90396f1c3c2177f292f8d0839cfe"
+    },
+    {
+      "id": 7185654834,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185654834",
+      "created_at": "2026-11-26T07:37:22Z",
+      "updated_at": "2026-11-26T07:37:22Z",
+      "body_sha256": "e0b19be1f20eba5e15010ef2fc91a35ed1483facdbbfda3dfa0c275cb3cf00c0"
+    },
+    {
+      "id": 7185769742,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7185769742",
+      "created_at": "2026-11-26T07:43:44Z",
+      "updated_at": "2026-11-26T07:43:44Z",
+      "body_sha256": "c3ae6f6c4290d1ac259c7b364133e4129074009914f9c7a3bb072297602eda46"
+    },
+    {
+      "id": 7187420173,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187420173",
+      "created_at": "2026-11-26T09:06:02Z",
+      "updated_at": "2026-11-26T09:06:02Z",
+      "body_sha256": "52f0cf6cebda9f6700af563017ac753ec348b6e9be8847f1135b5a92da5bc8dc"
+    },
+    {
+      "id": 7187558129,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187558129",
+      "created_at": "2026-11-26T09:11:14Z",
+      "updated_at": "2026-11-26T09:11:14Z",
+      "body_sha256": "39b3b7600cfc28d12a7404b3585cd71b2de01e7b61f2b7cf2d8e710c7f51d585"
+    },
+    {
+      "id": 7187596538,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187596538",
+      "created_at": "2026-11-26T09:12:35Z",
+      "updated_at": "2026-11-26T09:12:35Z",
+      "body_sha256": "69a8d678e7488e89e88bfc2068b625beac5bb2c493b4954bac19f5f9d884cf3b"
+    },
+    {
+      "id": 7187653483,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7187653483",
+      "created_at": "2026-11-26T09:14:49Z",
+      "updated_at": "2026-11-26T09:14:49Z",
+      "body_sha256": "89279a961e1790da42f5b93e6db1a5cda0c861dd39a968e7a29c864954c0aa6b"
+    },
+    {
+      "id": 7220620034,
+      "url": "https://github.com/SuselMan/art_lessons/issues/872#issuecomment-7220620034",
+      "created_at": "2026-11-27T14:18:38Z",
+      "updated_at": "2026-11-27T14:18:38Z",
+      "body_sha256": "8337118e7be61882a09e4717349a0f8431bd2c5555847d6af32475a3dbd4244a"
+    }
+  ]
+}
