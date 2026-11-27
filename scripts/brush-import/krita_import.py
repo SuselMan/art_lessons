@@ -959,7 +959,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 return matched[0][1], matched[0][0]
         # Krita checks resource name only if filename is empty and MD5 did
         # not match. PAT uses its valid header name (or filename if empty);
-        # PNG/BMP/TIFF use the filename as initialized by KoResource.
+        # PNG/BMP/TIFF/JPEG use the filename as initialized by KoResource.
         if pattern and not filename and name:
             if '\ufffd' in name or len(name.encode('utf-8'))>4096:
                 raise ValueError('Unsupported Krita PAT name lookup encoding or length')
@@ -976,7 +976,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                             payload=value() if callable(value) else value
                             pat_name=_valid_pat_header_name(payload,len(payload),PurePosixPath(candidate_name).name)
                     if not pat_name or pat_name!=name:continue
-                elif suffix not in ('.png','.bmp','.tif','.tiff') or PurePosixPath(candidate_name).name!=name:
+                elif suffix not in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg') or PurePosixPath(candidate_name).name!=name:
                     continue
                 if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
                 named=(candidate_name,value,payload)
@@ -984,10 +984,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 name_matched=True
                 payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
                 suffix=PurePosixPath(named[0]).suffix.lower()
-                if suffix in ('.png','.bmp','.tif','.tiff'):
+                if suffix in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg'):
                     try:
                         with Image.open(io.BytesIO(payload)) as probe:
-                            if probe.format!={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF'}[suffix]:
+                            if probe.format!={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}[suffix]:
                                 raise ValueError('Krita pattern name format does not match filename')
                     except (OSError,Image.DecompressionBombError) as error:
                         raise ValueError('Invalid Krita pattern name raster') from error
@@ -1973,6 +1973,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
             mask=raster(payload,resolved_name)
             if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle pattern; Krita global resources and bundle registration may select differently.','approximate'))
+            if name_matched and resolved_name.lower().endswith(('.jpg','.jpeg')):
+                notes.append(compatibility('patternJpegName','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
