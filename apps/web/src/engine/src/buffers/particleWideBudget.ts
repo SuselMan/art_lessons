@@ -2,11 +2,11 @@ import type {AccumulationBuffer} from './AccumulationBuffer'
 
 /** Private pessimistic reservation prototype. Twelve RGBA planes per selected
  * tile match the existing Particle212 envelope; one 512² request plane and
- * one fixed 2048-quad CPU/GPU upload are added. This is NOT yet a claim that
+ * CPU and GPU staging for two fixed 2048-quad batches are added. This is NOT yet a claim that
  * every wide-Particle allocation is accounted for. */
 export function estimateParticleWideReservation(tiles:readonly {originX:number;originY:number;buffer:AccumulationBuffer}[],maxBytes:number):number {
  if(!Number.isSafeInteger(maxBytes)||maxBytes<0||tiles.length===0)throw RangeError('Invalid wide Particle budget')
- let bytes=512*512*4+2048*6*10*4
+ let bytes=512*512*4+2048*6*10*4*4
  const seen=new Set<AccumulationBuffer>(),origins=new Set<string>()
  for(const tile of tiles){
   const b=tile.buffer,key=`${tile.originX},${tile.originY}`
