@@ -24,7 +24,7 @@ class HatchingActionQt(unittest.TestCase):
                                 preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_invalid_ascii_letters_use_wash_and_keep_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for value in ('','   ','garbage','infinity','TRUE','1_0','1e2','1.5','0x10','+','--1'):
+            for value in ('','   ','garbage','infinity','TRUE','1_0','1e2','1.5','0x10','+','--1','1\t2','1\n2','1\r2'):
                 for typed in (False,True):
                     with self.subTest(value=value,typed=typed):
                         text=base64.b64encode(value.encode()).decode() if typed else value
@@ -66,7 +66,7 @@ class HatchingActionQt(unittest.TestCase):
 
     def test_bytearray_nul_numeric_prefix_is_qt_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for raw,mode in ((b'1\x00x','directOver'),(b'2\x00x','alphaDarken'),(b'4294967297\x00x','directOver'),(b'0\x00x','alphaDarken'),(b'garbage\x00x','alphaDarken'),(b'\x00x','alphaDarken'),(b'1e2\x00x','alphaDarken'),(b'  \x00x','alphaDarken')):
+            for raw,mode in ((b'1\x00x','directOver'),(b'2\x00x','alphaDarken'),(b'4294967297\x00x','directOver'),(b'0\x00x','alphaDarken'),(b'garbage\x00x','alphaDarken'),(b'\x00x','alphaDarken'),(b'1e2\x00x','alphaDarken'),(b'1\t2\x00x','alphaDarken'),(b'  \x00x','alphaDarken')):
                 with self.subTest(raw=raw):
                     encoded=base64.b64encode(raw).decode()
                     xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
