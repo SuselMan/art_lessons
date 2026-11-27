@@ -992,12 +992,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if timer177:
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
+        if external_erase and timer177 and not depth and result['descriptor']['version']==177:
+            result['descriptor']['version']=256
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+            result['compatibility'].append(compatibility('mypaintExternalErase256','Krita external erase applies at each timed MyPaint dab; surface raster, timing jitter and colour-space rounding remain approximate.'))
+            result['warnings'].append('mypaintExternalErase256: Native surface raster, timing jitter and colour-space rounding remain approximate.')
         if external_erase and not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
             result['descriptor']['version']=255
             result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
             result['compatibility'].append(compatibility('mypaintExternalErase255','Krita external erase is applied at each MyPaint dab; surface raster and native colour-space rounding remain approximate.'))
             result['warnings'].append('mypaintExternalErase255: Native surface raster and colour-space rounding remain approximate.')
-        elif external_erase:
+        elif external_erase and result['descriptor']['version']!=256:
             result['compatibility'].append(compatibility('mypaintExternalErase','Timed and legacy MyPaint eraser uses the historical kernel alpha approximation; Krita applies erase at the surface.'))
             result['warnings'].append('mypaintExternalErase: Timed and legacy MyPaint eraser uses the historical kernel alpha approximation.')
         elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:

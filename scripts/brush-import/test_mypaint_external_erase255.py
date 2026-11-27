@@ -27,9 +27,9 @@ class MyPaintExternalErase255(unittest.TestCase):
     forged=copy.deepcopy(row);forged['descriptor']['behavior']['rendering']['blendMode']='multiply'
     library=catalog.write();library['brushes']=[forged];bundle.write_text(json.dumps({'library':library,'assets':{}}))
     with self.assertRaises(ValueError):portable_bundle(bundle,Catalog(Path(tmp)/'bad-render'))
- def test_timed_erase_retains_historical_behavior_with_warning(self):
+ def test_timed_erase_uses_surface_policy(self):
   extra='<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">20</param>'
   with tempfile.TemporaryDirectory() as tmp:
    row=preset(kpp(engine='mypaintbrush',resources=extra),'x.kpp',Catalog(Path(tmp)),{})
-   self.assertEqual(row['descriptor']['version'],177)
-   self.assertTrue(any(note['feature']=='mypaintExternalErase' for note in row['compatibility']))
+   self.assertEqual(row['descriptor']['version'],256)
+   self.assertTrue(any(note['feature']=='mypaintExternalErase256' for note in row['compatibility']))
