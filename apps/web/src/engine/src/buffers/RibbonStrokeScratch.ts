@@ -177,6 +177,34 @@ export class RibbonStrokeScratch {
     const left=this._scalars(),right=other._scalars();delete left.brushBehavior;delete right.brushBehavior
     if(this.pigmentInputsKnownZero!==other.pigmentInputsKnownZero||!particle212EqualPlain(left,right))throw Error('Particle212 staged scratch scalars changed')
   }
+  /** Private wide-Particle first-request handoff; no secondary mask support. */
+  particleWidePrepareFirstAdoption(staged:RibbonStrokeScratch):{validate:()=>void;adopt:()=>void;revert:()=>void} {
+    if(staged===this||staged.pool!==this.pool||this._tiles.size||this._brushSecondary||this.brushBehavior||staged._brushSecondary||this.pendingComposite.size||staged.pendingComposite.size||!staged.brushBehavior)throw Error('Wide Particle first adoption scope rejected')
+    const current=this.particle212OwnFieldGuard(),stagedCurrent=staged.particleWideFinalMappingStamp()
+    const tiles=staged._tiles,behavior=staged.brushBehavior,oldTiles=this._tiles,emptyStageTiles=new Map<AccumulationBuffer,RibbonTileScratch>()
+    let used=false
+    const validate=()=>{if(used)throw Error('Wide Particle first adoption used');current();stagedCurrent()}
+    return {validate,adopt:()=>{validate();used=true;this._tiles=tiles;this.brushBehavior=behavior;staged._tiles=emptyStageTiles;staged.brushBehavior=undefined},revert:()=>{
+      if(!used||this._tiles!==tiles||this.brushBehavior!==behavior||staged._tiles!==emptyStageTiles||staged.brushBehavior)throw Error('Wide Particle first adoption cannot revert')
+      this._tiles=oldTiles;this.brushBehavior=undefined;staged._tiles=tiles;staged.brushBehavior=behavior
+    }}
+  }
+  /** Private unmasked staging guard; no async replacement or pixel mutation. */
+  particleWideFinalMappingStamp():()=>void {
+    if(this._brushSecondary||this.pendingComposite.size||this.canonicalSource||this.brushNative||this.filterSmudge147State||this.trackRunningSource||this.runningSourceCommands.length||this.paints.size||this.standing.size||this.foreignImportedGestures.size)throw Error('Wide Particle final scratch scope rejected')
+    if(Object.getPrototypeOf(this._tiles)!==Map.prototype||Object.getPrototypeOf(this.paints)!==Set.prototype||Object.getPrototypeOf(this.foreignImportedGestures)!==Set.prototype||Object.getPrototypeOf(this.standing)!==Map.prototype||Object.getPrototypeOf(this.pendingComposite)!==Map.prototype)throw Error('Wide Particle scratch container rejected')
+    const plainFields=['_storageBounds','_composite','_finish','dryCtx','_dir','lastKept','landing','turnOffset','turnDirection','brushTravel','foreignSources','wetContacts','trail'].map(key=>{const field=Object.getOwnPropertyDescriptor(this,key);if(!field||!('value'in field))throw Error('Wide Particle scratch field rejected');return particleMask212PlainStateGuard(field.value)})
+    const owner=this.particle212OwnFieldGuard(),behavior=particleMask212PlainStateGuard(this.brushBehavior)
+    const map=this._tiles,entries=[...map],stamps=entries.map(([tile,entry])=>({tile,revision:tile.contentRevision,entry,fields:Object.entries(entry).map(([key,value])=>({key,value,revision:value instanceof AccumulationBuffer?value.contentRevision:undefined}))}))
+    return ()=>{
+      owner();behavior();for(const check of plainFields)check()
+      if(this._tiles!==map||map.size!==entries.length||this._brushSecondary||this.pendingComposite.size)throw Error('Wide Particle scratch mapping changed')
+      for(const stamp of stamps){
+        const current=map.get(stamp.tile),fields=current?Object.entries(current):[]
+        if(current!==stamp.entry||stamp.tile.contentRevision!==stamp.revision||fields.length!==stamp.fields.length||fields.some(([key,value],i)=>key!==stamp.fields[i].key||!Object.is(value,stamp.fields[i].value)||value instanceof AccumulationBuffer&&value.contentRevision!==stamp.fields[i].revision))throw Error('Wide Particle scratch content changed')
+      }
+    }
+  }
   /** WIP first-request adoption, isolated from target publication. */
   particle212PrepareFirstAdoption(staged:RibbonStrokeScratch):{validate:()=>void;adopt:()=>void;revert:()=>void} {
     if(staged===this||staged.pool!==this.pool||this._tiles.size||this._brushSecondary||this.brushBehavior||!staged._brushSecondary||this.pendingComposite.size||staged.pendingComposite.size)throw Error('Particle212 first adoption scope rejected')
