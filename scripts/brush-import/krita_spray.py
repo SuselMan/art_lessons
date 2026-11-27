@@ -92,8 +92,11 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             drawing_weight=params.get('ShapeDynamics/followDrawingAngleWeigth')
             drawing_ok=not native_drawing or isinstance(drawing_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',drawing_weight) and math.isfinite(float(drawing_weight)) and 0<=float(drawing_weight)<=1
             fixed_angle=params.get('ShapeDynamics/fixedAngle')
-            fixed_ok=not native_fixed or isinstance(fixed_angle,str) and re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_angle) and -(2**31)<=int(fixed_angle)<2**31
-            fixed_native=(int(fixed_angle)&0xffff) if native_fixed and fixed_ok else 0
+            # QVariant::toInt returns zero for missing or invalid ASCII text.
+            # Keep valid but out-of-int32 and non-ASCII forms fail-closed.
+            fixed_zero=native_fixed and (fixed_angle is None or isinstance(fixed_angle,str) and fixed_angle.isascii() and len(fixed_angle)<=128 and re.fullmatch(r'[\t\n\v\f\r ]*[+-]?[0-9]+[\t\n\v\f\r ]*',fixed_angle) is None)
+            fixed_ok=not native_fixed or fixed_zero or isinstance(fixed_angle,str) and re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_angle) and -(2**31)<=int(fixed_angle)<2**31
+            fixed_native=(int(fixed_angle)&0xffff) if native_fixed and fixed_ok and not fixed_zero else 0
             fixed_folded=fixed_native>360
             switches_ok=all(not (k.startswith('Pressure') or k.endswith('UseCurve') or k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')) or isinstance(v,str) and v.lower() in ('','0','1','false','true') for k,v in params.items())
             if (not TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='spraybrush'

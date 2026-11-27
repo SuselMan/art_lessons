@@ -34,9 +34,31 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
        portable=root/'own.grafetto-brushes.json';portable.write_text(json.dumps(env));restored=Catalog(root/'restored');convert.portable_bundle(portable,restored);self.assertEqual(restored.brushes,catalog.brushes)
  def test_timed_fixed_rotation_rejects_unreviewed_angles(self):
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/randomSize':'true','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'45','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-  for extra in ({'ShapeDynamics/fixedAngle':''},{'ShapeDynamics/fixedAngle':'1.5'},{'ShapeDynamics/fixedAngle':'1_0'},{'ShapeDynamics/fixedAngle':'2147483648'},{'Spray/aspect':'.5'}):
+  for extra in ({'ShapeDynamics/fixedAngle':'١٢'},{'ShapeDynamics/fixedAngle':'2147483648'},{'Spray/aspect':'.5'}):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+ def test_timed_fixed_angle_invalid_ascii_matches_qt_zero(self):
+  import copy,math,convert
+  from brush_contract import finalize_identity
+  for active in ('true','yes'):
+   for fixed in ('true','yes'):
+    for source in ('','bad','1.5','1_0','1e3','NaN','0x10'):
+     for typed in (False,True):
+      with self.subTest(active=active,fixed=fixed,source=source,typed=typed),tempfile.TemporaryDirectory() as tmp:
+       root=Path(tmp);params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':active,'ShapeDynamics/fixedRotation':fixed,'ShapeDynamics/fixedAngle':source,'SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
+       raw=native194('spraybrush',params=params)
+       if typed:
+        node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle');p.set('type','bytearray');p.text=base64.b64encode(source.encode()).decode();raw=png_preset(node)
+       path=root/'x.kpp';path.write_bytes(raw);catalog=Catalog(root/'out');convert_krita(path,catalog)
+       self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['spray']['dynamics']['fixedAngle'],0)
+       from stationary195 import validate_portable195
+       validate_portable195(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={k:(catalog.output/v['file']).read_bytes() for k,v in catalog.assets.items()})
+       if source=='1.5':
+        old=copy.deepcopy(d);old['spray']['dynamics']['fixedAngle']=math.radians(1.5);self.assertNotEqual(finalize_identity(old,raw)['id'],d['id'])
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/randomRotation':'yes','ShapeDynamics/randomRotationWeight':'.25','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
+   path=root/'missing.kpp';path.write_bytes(native194('spraybrush',params=params));catalog=Catalog(root/'out');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor']['spray']['dynamics'];self.assertEqual((d['fixedAngle'],d['randomAngle']),(0,.25))
  def test_timed_fixed_angle_uses_quint16_without_interpolation(self):
   import copy,math,convert
   from brush_contract import finalize_identity
