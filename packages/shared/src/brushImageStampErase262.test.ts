@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
 import {hasImageStampErase262Scope} from './brushImageStampErase262'
+import privateKpp from './brushImageStampErase262.fixture.json'
 
 it('limits image stamp erase to a root RGBA descriptor without extra engines or timing',()=>{
  const asset='asset:'+'a'.repeat(64),d={id:'imported-'+ 'f'.repeat(24),version:262,model:'stamp',category:'paint',paperInteraction:0,spacing:.1,flow:1,flowPer:'stamp',opacity:1,pressureSmoothingPx:0,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],tip:{kind:'bitmap',mask:asset,hardness:1,aspect:1,angle:0,rotation:'fixed',color:{planes:[asset,asset,asset]}},behavior:{version:2,erase:true,rendering:{mode:'buildUp',accumulation:'directOver',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
@@ -13,3 +14,5 @@ it('limits image stamp erase to a root RGBA descriptor without extra engines or 
  expect(hasImageStampErase262Scope({...d,behavior:{...d.behavior,timing:{}}})).toBe(false)
  expect(hasImageStampErase262Scope({...d,tip:{...d.tip,animation:{}}})).toBe(false)
 })
+
+it('accepts the actual private KPP descriptor under direct scope checks',()=>{expect(hasImageStampErase262Scope(privateKpp)).toBe(true)})
