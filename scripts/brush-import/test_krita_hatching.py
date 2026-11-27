@@ -5,6 +5,30 @@ from test_krita import kpp
 from brush_contract import Catalog
 from krita_import import preset
 class HatchingTests(unittest.TestCase):
+    def test_qt_numeric_string_noncanonical_fails_closed(self):
+        import base64
+        for key in ('angle','separation','thickness','origin_x','origin_y'):
+            for text in ('1_0','bogus','0x10','١٢','１２','1٢','𝟙𝟚'):
+                for typed in (False,True):
+                    attrs=' type="bytearray"' if typed else ''
+                    value=base64.b64encode(text.encode()).decode() if typed else text
+                    with self.subTest(key=key,text=text,typed=typed):
+                        extra=f'<param name="Hatching/{key}"{attrs}>{value}</param>'
+                        if key=='separation':
+                            with self.assertRaisesRegex(ValueError,'Hatching setting outside bounded range'):self.convert(extra)
+                        else:
+                            d=self.convert(extra)['descriptor']['hatching']
+                            actual=d['origin'][0 if key=='origin_x' else 1] if key.startswith('origin_') else d[key]
+                            self.assertEqual(actual,0)
+            for typed in (False,True):
+                attrs=' type="bytearray"' if typed else ''
+                value=base64.b64encode(b'1e309').decode() if typed else '1e309'
+                with self.subTest(key=key,typed=typed), self.assertRaisesRegex(ValueError,'Hatching nonfinite numeric'):
+                    self.convert(f'<param name="Hatching/{key}"{attrs}>{value}</param>')
+        for value,expected in ((' 1.5 ',1.5),('1e2',100),('',0)):
+            with self.subTest(value=value):
+                result=self.convert(f'<param name="Hatching/angle">{value}</param>')
+                self.assertEqual(result['descriptor']['hatching']['angle'],expected)
     def test_noise_uses_versioned_hatching_scope(self):
         definition='<Brush type="auto_brush" density=".44" randomness="1"><MaskGenerator id="default" type="circle" ratio="1" hfade=".5" vfade=".5" diameter="25" spikes="2" antialiasEdges="0"/></Brush>'
         data=kpp(engine='hatchingbrush',definition=definition)

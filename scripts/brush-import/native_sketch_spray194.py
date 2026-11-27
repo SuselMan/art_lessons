@@ -127,16 +127,17 @@ def lower194(data,root,params,name,catalog,external,resource):
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
  # Modern native read() defaults missing ShapeDynamics/enabled to false;
  # do not inherit the unrelated SprayShape/enabled field in this scope.
- if spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and 'ShapeDynamics/enabled' not in params:
+ modern_shape_dynamics=params.get('ShapeDynamicsVersion','2.2')!='2.2'
+ if spray_opacity_qt and modern_shape_dynamics and 'ShapeDynamics/enabled' not in params:
   values['ShapeDynamics/enabled']='false'
  # ShapeDynamics 2.3 uses getBool for enabled and its individual switches.
  # New typed/noncanonical enabled admits bounded size, rotation and follow controls.
  shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
  shape_value=params.get('ShapeDynamics/enabled','')
- shape_enabled_new=bool(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
+ shape_enabled_new=bool(spray_opacity_qt and modern_shape_dynamics and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
  if shape_enabled_new:
   values['ShapeDynamics/enabled']='false' if shape_value.lower() in ('','0','false') else 'true'
- random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
+ random_size_qt=(spray_opacity_qt and modern_shape_dynamics and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
  # Native getDouble(key) has a zero default; the legacy adapter's historical
  # .5/1 defaults must not be used for missing active rotation weights. Keep
  # the newly admitted noncanonical/typed flags under their existing guard.

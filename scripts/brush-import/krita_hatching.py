@@ -164,10 +164,41 @@ def hatching_preset(data,root,params,name,catalog,external):
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
         node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
-        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
+        # Qt converts these plain, invalid ASCII words to zero. Keep special
+        # nonfinite spellings and more complex invalid input fail-closed.
+        native_zero=False
+        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None:
+            raw=_qt_guard_text(node)
+            text=raw.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else raw.strip()
+            canonical=re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text)
+            native_zero=bool(text and not canonical and re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan'))
+            # Qt's C-locale double parser accepts ASCII digits only. Python
+            # accepts other decimal scripts, so recognize the bounded all-
+            # decimal case explicitly for QString and UTF-8 QByteArray.
+            try:
+                decimal_text=text.encode('latin-1').decode('utf-8') if node.get('type')=='bytearray' else text
+            except UnicodeError:
+                decimal_text=''
+            if decimal_text.isdecimal() and not decimal_text.isascii():native_zero=True
+        if native_zero:
+            value=0
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
+            # QString::toDouble uses Qt's C-locale number syntax. Python's
+            # float accepts some noncanonical spellings that Qt reads as zero;
+            # keep cases outside the proven subset fail-closed.
+            text=_qt_guard_text(node).strip()
+            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
+        if native_zero:
+            pass
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
             value=float(text) if text else 0
         elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and not _qt_guard_text(node).strip():
             # Present empty QString converts to zero; only missing properties

@@ -2383,12 +2383,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             child_drawing_angle=child_png.getvalue()
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
         from native_timing195 import _native_bool
-        if enabled(params.get('MaskingBrush/UseMasterSize','true')) != _native_bool({'v':params.get('MaskingBrush/UseMasterSize','true')},'v'):
-            raise ValueError('Unsupported Qt masking master-size flag')
-        coefficient_text=params.get('MaskingBrush/MasterSizeCoeff','1')
-        if enabled(params.get('MaskingBrush/UseMasterSize','true')) and (not isinstance(coefficient_text,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',coefficient_text.strip()) or not math.isfinite(float(coefficient_text))):
-            raise ValueError('Unsupported Qt masking master-size coefficient')
-        if enabled(params.get('MaskingBrush/UseMasterSize','true')) and not .01<=ratio<=8:
+        master_enabled=enabled(params.get('MaskingBrush/UseMasterSize','true'))
+        if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value') != master_enabled:
+            raise ValueError('Unsupported native master size boolean')
+        if master_enabled and not .01<=ratio<=8:
+            # The old curve path cannot represent the native final-size cap.
+            # Do not silently clamp a serialized coefficient into this range.
             raise ValueError('Native master size coefficient outside existing.01..8 bound')
         if not enabled(params.get('MaskingBrush/UseMasterSize','true')):
             child_definition=xml(params.get(prefix+'brush_definition',''))
@@ -3014,7 +3014,26 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
     params={n.get('name'):n.text or''for n in root.findall('param') if n.get('name') in keys}
+    if root.get('paintopid')=='paintbrush':
+        from native_timing195 import _native_bool
+        mask_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
+        mask_value=_qt_guard_text(mask_node) if mask_node is not None else 'false'
+        if _native_bool({'value':mask_value},'value') != enabled(params.get('MaskingBrush/Enabled')):
+            raise ValueError('Unsupported native masking enabled boolean')
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
+    if needs_mask:
+        from native_timing195 import _native_bool
+        master_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/UseMasterSize'),None)
+        master_value=_qt_guard_text(master_node) if master_node is not None else 'true'
+        if _native_bool({'value':master_value},'value') != enabled(master_value):
+            raise ValueError('Unsupported native master size boolean')
+        if _native_bool({'value':master_value},'value'):
+            coeff_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+            if coeff_node is not None:
+                coeff_text=_qt_guard_text(coeff_node)
+                if (coeff_node.get('type')=='bytearray' or not re.fullmatch(r'[\t\n\r ]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[\t\n\r ]*',coeff_text)
+                        or not math.isfinite(float(coeff_text)) or not .01<=float(coeff_text)<=8):
+                    raise ValueError('Native master size coefficient outside existing .01..8 bound')
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
     if TIMING195.get():
