@@ -17,18 +17,19 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
  const releaseOnce=()=>{if(!released){release();released=true}}
  try{
   const stage=createParticle212FirstStage(args.target,args.tiles,args.scratch,args.pool,args.authority,args.maxBytes)
-  let disposed=false,cleanupFailed=false,committed=false,pendingRecovery=false
+  let disposed=false,cleanupFailed=false,committed=false,pendingRecovery=false,busy=false
   const retired:AccumulationBuffer[]=[]
+  const exclusive=<T>(fn:()=>T):T=>{if(busy)throw Error('Wide Particle owner reentry');busy=true;try{return fn()}finally{busy=false}}
   const view=Object.freeze({target:stage.target,scratch:stage.scratch,assertCurrent:stage.assertCurrent})
-  return {stage:view,bytes,commit:(rollbackErrors)=>{
+  return {stage:view,bytes,commit:(rollbackErrors)=>exclusive(()=>{
    if(disposed||cleanupFailed||committed||pendingRecovery)throw Error('Wide Particle owner unavailable')
    const previousErrors=rollbackErrors.length
    try{retired.push(...commitParticleWideFirstStage(args.scratch,stage,rollbackErrors));committed=true}
    catch(error){pendingRecovery=rollbackErrors.length>previousErrors;throw error}
-  },recover:()=>{
+  }),recover:()=>exclusive(()=>{
    if(disposed||cleanupFailed||committed||!pendingRecovery)throw Error('Wide Particle owner unavailable')
    stage.recover();pendingRecovery=false
-  },dispose:()=>{
+  }),dispose:()=>exclusive(()=>{
    // Particle212 marks itself disposed before cleanup completes. A failed
    // discard cannot be retried safely; retain its reservation permanently.
    if(cleanupFailed)throw Error('Wide Particle cleanup failed; reservation retained')
@@ -38,7 +39,7 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
    // have changed GL state, so do not retry an ambiguous operation.
    while(retired.length){try{retired[0].destroy();retired.shift()}catch(error){cleanupFailed=true;throw error}}
    releaseOnce()
-  }}
+  })}
  }
  catch(error){
   // A failed cleanup owns live resources; transfer reservation to that failure.

@@ -16,6 +16,15 @@ it('reserves before staging and releases once after disposal',()=>{
   expect(reserve).toHaveBeenCalledWith(owner.bytes);expect(release).not.toHaveBeenCalled();owner.dispose();owner.dispose();expect(release).toHaveBeenCalledOnce()
  }finally{scratch.destroy();target.destroy();pool.destroy()}
 })
+it('rejects owner reentry while releasing its reservation',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})
+ let owner:ReturnType<typeof createParticleWideFirstStage>
+ const release=vi.fn(()=>expect(()=>owner.dispose()).toThrow('owner reentry'))
+ try{
+  owner=createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>release})
+  owner.dispose();expect(release).toHaveBeenCalledOnce();owner.dispose();expect(release).toHaveBeenCalledOnce()
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
 it('rejects budget exhaustion before stage ownership or pixel publication',()=>{
  const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),before=tiles[0].buffer
  try{
