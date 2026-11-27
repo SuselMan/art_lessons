@@ -184,10 +184,12 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     angular=params.get('Spray/angularDistributionType','uniform')
     angular_fallback=angular not in ('uniform','curveBased')
     if angular_fallback:angular='uniform'
-    active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false')))
     # Pinned Krita chooses the property namespace by the version value for
     # both timed and untimed imports, defaulting a missing version to 2.2.
     prefix='SprayShape/' if params.get('ShapeDynamicsVersion','2.2')=='2.2' else 'ShapeDynamics/'
+    # The modern reader defaults its independent enable flag to false.  Only
+    # the legacy bridge retains the historical SprayShape fallback.
+    active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false') if prefix=='SprayShape/' else 'false'))
     flag=lambda key:active and enabled(params.get(prefix+key))
     def angle_value(flag_key,key,default=0):return math.radians(number(prefix+key,default,-360,360)) if flag(flag_key) else 0
     color=enabled(params.get('ColorOption/useRandomHSV'))
