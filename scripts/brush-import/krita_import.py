@@ -3331,7 +3331,9 @@ def preset(data,name,catalog,external,depth=0,**options):
                 if (isinstance(raw,str) and numeric(raw,None) is None and
                     new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
                     result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
-                    finalize_identity(result['descriptor'],data,identity_revision='auto-generator-german-size-v1')
+                    from legacy_radius872 import definitely_invalid_ascii
+                    revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
+                    finalize_identity(result['descriptor'],data,identity_revision=revision)
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)

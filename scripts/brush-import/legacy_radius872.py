@@ -47,7 +47,17 @@ def auto_generator_diameter(generator, default=1):
     radius = generator.get('radius')
     if radius is not None:
         return _generator_double(radius, 0)
-    return _generator_double(generator.get('diameter'), default)
+    diameter=generator.get('diameter')
+    if definitely_invalid_ascii(diameter):
+        return 0
+    return _generator_double(diameter, default)
+
+
+def definitely_invalid_ascii(value):
+    """Bounded Qt-invalid forms; preserve unknown locale/nonfinite cases."""
+    if not isinstance(value,str):return False
+    text=value.strip(' \t\r\n\v\f')
+    return not text or bool(re.fullmatch(r'[A-Za-z]+',text) and text.lower() not in ('nan','inf'))
 
 
 def legacy_radius_generator(generator):
