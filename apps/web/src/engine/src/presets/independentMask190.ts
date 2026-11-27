@@ -49,6 +49,11 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),...(brush.version===260?{master260Snapshot:master260Signature(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush) } }
 }
 function master260Signature(brush:BrushDescriptor):string{return JSON.stringify(brush,(_key,value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)}
+/** Reject a detached or mutated child before it can allocate or draw. */
+export function assertMaster260BoundChild(root:BrushDescriptor,child:BrushDescriptor,execution?:BrushExecutionContext):void {
+ const role=execution?.maskRole190
+ if(root.version!==260||!hasIndependentMask190Scope(root)||root.behavior?.dual?.brush!==child||role?.version!==260||role.role!=='child'||role.rootId!==root.id||role.childId!==child.id||role.master260Snapshot!==master260Signature(root))throw Error('Invalid or changed master mask260 child')
+}
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
   if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212 && root.version !== 260) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')

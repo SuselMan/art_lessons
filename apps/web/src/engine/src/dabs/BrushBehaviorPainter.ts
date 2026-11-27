@@ -31,7 +31,7 @@ import{usesNativeFilterMask,usesNativeSketchSpray}from'../presets/nativeBrushFea
 import{NativeTipPlan194}from'../presets/nativeTipPlan194'
 import{isRegisteredBrushDescriptor}from'../presets/importedBrushes'
 
-import { mask190RootExecution, mask190ChildExecution, mask190Role } from '../presets/independentMask190'
+import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild } from '../presets/independentMask190'
 import{assertRecordedPen188Inputs}from '../presets/recordedPen188'
 import{assertAnimatedAlphaChild184Ready}from'../presets/animatedAlphaChild184'
 import{assertTextureGradientWash180Scope}from'@grafetto/shared'
@@ -824,6 +824,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===233&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
+    if(brush.version===260&&execution?.maskRole190?.role==='child'){
+      if(!maskResourceRoot190)throw Error('Missing master mask260 owner')
+      assertMaster260BoundChild(maskResourceRoot190,brush,execution)
+    }
     execution=mask190RootExecution(brush,execution)
     const mask190=mask190Role(brush,execution)!==undefined
     if(mask190){if(execution!.maskRole190!.role==='primary')maskResourceRoot190=brush;else if(!maskResourceRoot190||maskResourceRoot190.id!==execution!.maskRole190!.rootId||maskResourceRoot190.behavior?.dual?.brush.id!==brush.id)throw Error('Missing validated whole Mask190 resource owner')}
