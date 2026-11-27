@@ -494,6 +494,10 @@ def image_coverage(image, application=0):
 def lightness_planes(image, definition):
     # Native metadata absence matters: explicit AutoAdjustMidPoint=false
     # suppresses the pre-version2 adjustment migration.
+    version_text=definition.get('AdjustmentVersion','1')
+    version_value=numeric(version_text,1)
+    if version_value>2 and (not re.fullmatch(r'\+?[0-9]+',version_text.strip(' \t\r\n\v\f')) or version_value>2147483647):
+        raise ValueError('Unsupported lightness adjustment version encoding')
     return compile_lightness_planes(image,
         midpoint=int(numeric(definition.get('AdjustmentMidPoint'),127)),
         brightness=numeric(definition.get('BrightnessAdjustment'),0),
