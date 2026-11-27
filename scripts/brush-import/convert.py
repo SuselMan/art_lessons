@@ -735,6 +735,8 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if not texture191_role(descriptor,parent):raise ValueError('Missing191 profile component authority')
         mask190=True
     else:mask190=validate_independent_mask190(descriptor,parent)
+    from mypaint_sampling257 import validate_sampling257
+    validate_sampling257(descriptor,parent)
     mypaint255=descriptor.get('mypaint')
     has_erase255=isinstance(mypaint255,dict) and 'kritaEraseResetBase' in mypaint255
     if descriptor.get('version')==256:

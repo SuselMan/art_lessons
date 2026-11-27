@@ -1,11 +1,20 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
-export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
- if(d.mypaint===undefined)return d.version!==255&&d.version!==256
+ // Sampling257 remains a WIP until its complete transaction bound is proven.
+ if(d.version===257||!!d.mypaint&&typeof d.mypaint==='object'&&'kritaSampling' in d.mypaint)return false
+ if(d.mypaint===undefined)return d.version!==255&&d.version!==256&&d.version!==257
  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),m=d.mypaint,b=d.behavior
- if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase','kritaSampling'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(d.version===257?(m.kritaSampling!=='rectangle-v1'||m.erase!==false||m.baseRadius>64||m.surfacePolicy!==undefined):m.kritaSampling!==undefined)return false
+ if(d.version===257){
+  if(!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
+  const r=b.rendering,t=d.tip
+  if(!object(r)||Object.keys(r).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||r.mode!=='buildUp'||r.blendMode!=='normal'||r.accumulation!=='directOver'||r.wetEdges!==0||r.burntEdges!==0||r.burntEdgesMode!=='multiply')return false
+  if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
+ }
  if(d.version===255){
   if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
   const r=b.rendering,t=d.tip
@@ -24,6 +33,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   if(!object(setting)||Object.keys(setting).length!==3||!Number.isInteger(setting.id)||typeof setting.id!=='number'||setting.id<0||setting.id>=MYPAINT_SCHEMA.settings.length||ids.has(setting.id))return false
   ids.add(setting.id);const meta=MYPAINT_SCHEMA.settings[setting.id]
   if(typeof setting.base!=='number'||!Number.isFinite(setting.base)||setting.base<meta.min||setting.base>meta.max||!Array.isArray(setting.inputs)||setting.inputs.length>MYPAINT_SCHEMA.inputs.length)return false
+  if(d.version===257&&([3,9,14,15,17,18,19,31,50,51,52,53,54,55,56,57,58,59,60].includes(setting.id))&&(setting.inputs.length!==0||(setting.id!==3&&setting.base!==0)))return false
   // v1 native surface, recorded contact input only. Reject unsupported modes.
   if(!legacy156&&!timer177&&meta.name==='paint_mode'&&(setting.base!==0||setting.inputs.length))return false
   const inputs=new Set<number>()

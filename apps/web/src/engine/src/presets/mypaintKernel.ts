@@ -13,6 +13,9 @@ export interface MyPaintKernel{
  grafetto_external_erase(handle:number):void
  /** Experimental oracle; no brush descriptor dispatches to this yet. */
  grafetto_krita_sample(handle:number,x:number,y:number,radius:number,out:number):void
+ grafetto_krita_sampling(handle:number):void
+ grafetto_krita_weight(px:number,py:number,x:number,y:number,radius:number):number
+ grafetto_krita_round(value:number):number
  grafetto_begin(handle:number):void
  grafetto_end(handle:number):void
  grafetto_stroke(handle:number,x:number,y:number,pressure:number,tiltX:number,tiltY:number,seconds:number):number

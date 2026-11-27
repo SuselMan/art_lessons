@@ -1083,6 +1083,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             result['warnings'].append('mypaintExternalErase: Timed and legacy MyPaint eraser uses the historical kernel alpha approximation.')
         elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
             result['descriptor']['version']=244
+        from mypaint_sampling257 import active_smudge
+        if active_smudge(result['descriptor']):
+            result['compatibility'].append(compatibility('mypaintSamplingLegacy','This MyPaint smudge uses the historical tiled sampling approximation; native Krita uses a different weighted rectangle.','approximate'))
+            result['warnings'].append('mypaintSamplingLegacy: Native Krita smudge sampling differs.')
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)
         return with_resource_notes(result)
