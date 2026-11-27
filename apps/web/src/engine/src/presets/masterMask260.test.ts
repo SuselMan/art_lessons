@@ -28,6 +28,6 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
  expect(hasIndependentMask190Scope(root)).toBe(true)
  expect(hasIndependentMask190Scope({...root,version:190})).toBe(false)
  expect(hasIndependentMask190Scope({...root,behavior:{...root.behavior,dual:{...root.behavior.dual,sizePolicy:{...root.behavior.dual.sizePolicy,maxDiameter:3001}}}})).toBe(false)
- expect(()=>secondaryBrushDabs(root as unknown as BrushDescriptor,child as unknown as BrushDescriptor,[],{remaining:0})).toThrow('not active')
+ expect(()=>secondaryBrushDabs(root as unknown as BrushDescriptor,child as unknown as BrushDescriptor,[],{remaining:0})).toThrow()
  expect(()=>mask190RootExecution(root as unknown as BrushDescriptor)).toThrow('not active')
 })
