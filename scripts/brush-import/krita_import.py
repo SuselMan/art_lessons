@@ -2382,6 +2382,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth==0 and engine=='paintbrush'and _allow_texture_material and root_policy==identity_policy and child_policy==identity_policy and behavior.get('rotation')=={'follow':1,'random':'none'}and child.get('behavior',{}).get('rotation')=={'follow':1,'random':'none'}:
             child_drawing_angle=child_png.getvalue()
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+        from native_timing195 import _native_bool
+        if enabled(params.get('MaskingBrush/UseMasterSize','true')) != _native_bool({'v':params.get('MaskingBrush/UseMasterSize','true')},'v'):
+            raise ValueError('Unsupported Qt masking master-size flag')
+        coefficient_text=params.get('MaskingBrush/MasterSizeCoeff','1')
+        if enabled(params.get('MaskingBrush/UseMasterSize','true')) and (not isinstance(coefficient_text,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',coefficient_text.strip()) or not math.isfinite(float(coefficient_text))):
+            raise ValueError('Unsupported Qt masking master-size coefficient')
+        if enabled(params.get('MaskingBrush/UseMasterSize','true')) and not .01<=ratio<=8:
+            raise ValueError('Native master size coefficient outside existing.01..8 bound')
         if not enabled(params.get('MaskingBrush/UseMasterSize','true')):
             child_definition=xml(params.get(prefix+'brush_definition',''))
             parent_generator=definition.find('MaskGenerator');child_generator=child_definition.find('MaskGenerator')

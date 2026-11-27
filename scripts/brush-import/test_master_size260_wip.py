@@ -16,6 +16,40 @@ def candidate():
 
 
 class MasterSize260WipTests(unittest.TestCase):
+    def test_opt_in_prototype_from_original_kpp_keeps_public_path_closed(self):
+        from native_mask190 import lower_pair
+        from krita_import import _preset_impl,convert_krita
+        from brush_contract import Catalog
+        from test_krita_size_strength import authored
+        settings={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true',
+                  'MaskingBrush/Preset/brush_definition':
+                  '<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="20"/></Brush>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for coefficient in ('.001','10'):
+                raw=authored({**settings,'MaskingBrush/MasterSizeCoeff':coefficient})
+                row=lower_pair(raw,'own.kpp',Catalog(root/('proto'+coefficient)),{},_preset_impl,{},experimental_master260=True)
+                self.assertEqual(row['descriptor']['version'],260)
+                self.assertEqual(row['descriptor']['behavior']['dual']['sizePolicy']['coefficient'],float(coefficient))
+                path=root/(coefficient+'.kpp');path.write_bytes(raw)
+                public=Catalog(root/('public'+coefficient));convert_krita(path,public)
+                self.assertTrue(public.skipped)
+
+    def test_public_refuses_ambiguous_master_flag_and_nonfinite_coefficient(self):
+        from krita_import import convert_krita
+        from brush_contract import Catalog
+        from test_krita_size_strength import authored
+        settings={'PaintOpAction':'2','MaskingBrush/Enabled':'true',
+                  'MaskingBrush/Preset/brush_definition':
+                  '<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="20"/></Brush>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for i,extra in enumerate(({'MaskingBrush/UseMasterSize':'yes'},
+                                      {'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'1e309'})):
+                path=root/(str(i)+'.kpp');path.write_bytes(authored({**settings,**extra}))
+                catalog=Catalog(root/('public'+str(i)));convert_krita(path,catalog)
+                self.assertEqual(catalog.brushes,[]);self.assertTrue(catalog.skipped)
+
     def test_real_lowered_pixel_pair_reaches_closed_prototype_scope(self):
         from native_mask190 import lower_pair
         from krita_import import _preset_impl

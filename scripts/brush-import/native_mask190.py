@@ -70,7 +70,7 @@ def text_resource(definition,external):
     lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':definition.get('BrushVersion','1')});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
     return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested bold/italic unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
 
-def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope):
+def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope,experimental_master260=False):
     import xml.etree.ElementTree as ET
     from krita_import import xml,enabled,numeric,compatibility,_SOURCE_SCOPE,_child_curve_bytearray_wash,_child_mixed_qt_wash,_pixel_action_wash,_child_notcheckable_string
     from brush_contract import finalize_identity
@@ -78,6 +78,16 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     if root.get('paintopid')!='paintbrush':raise ValueError('Mask190 is native Pixel only')
     params={p.get('name'):p.text or''for p in root.findall('param')}
+    from native_timing195 import native_params,_native_bool
+    native_values=native_params(root)
+    if enabled(params.get('MaskingBrush/UseMasterSize','true')) != _native_bool({'v':native_values.get('MaskingBrush/UseMasterSize','true')},'v'):
+        raise ValueError('Unsupported Qt masking master-size flag')
+    coefficient_node=next((p for p in root.findall('param')if p.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+    if enabled(params.get('MaskingBrush/UseMasterSize','true')) and coefficient_node is not None:
+        import re
+        raw=coefficient_node.text or ''
+        if coefficient_node.get('type')=='bytearray' or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw.strip()) or not math.isfinite(float(raw)):
+            raise ValueError('Unsupported Qt masking master-size coefficient')
     prefix='MaskingBrush/Preset/'
     child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
     if not child_params:raise ValueError('Missing native masking component')
@@ -142,15 +152,27 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     parent['version']=child['version']=revision
     dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
     if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
+    master260=None
     if enabled(params.get('MaskingBrush/UseMasterSize','true')):
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
-        if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
-        child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        if not math.isfinite(ratio)or not .01<=ratio<=8:
+            if not experimental_master260 or revision!=190:raise ValueError('Native master size coefficient outside existing.01..8 bound')
+            # Keep the prototype restricted to canonical QString coefficients;
+            # typed Qt numerics and invalid/overflow inputs need separate work.
+            import re
+            source_node=next((p for p in root.findall('param')if p.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+            raw=source_node.text if source_node is not None else None
+            if source_node is None or source_node.get('type')=='bytearray' or not isinstance(raw,str) or not re.fullmatch(r'[+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw.strip()):
+                raise ValueError('Unsupported master size260 source encoding')
+            from master_size260 import build_master260_candidate
+            master260=build_master260_candidate(parent,child,dual['blendMode'],ratio,data)
+        else:child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
     else:
         size=components[1].get('sourceDefaults',{}).get('sizePx')
         if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
         dual['sizePolicy']={'kind':'resource','diameter':size}
-    parent['behavior']['dual']=dual
+    if master260 is None:parent['behavior']['dual']=dual
+    else:parent=master260;child=parent['behavior']['dual']['brush']
     # Source channel capture belongs to the whole root, not merely to the child.
     if any(c['descriptor'].get('behavior',{}).get('speedInput')for c in components):parent['behavior']['speedInput']={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}
     if not scope(parent):raise ValueError('Native190 whole role scope rejected')
