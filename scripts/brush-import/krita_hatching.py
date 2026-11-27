@@ -164,6 +164,14 @@ def hatching_preset(data,root,params,name,catalog,external):
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
         node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
+        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
+            # QString::toDouble uses Qt's C-locale number syntax. Python's
+            # float accepts underscores and non-ASCII digits that Qt reads as
+            # zero; refuse these and other noncanonical spellings rather than
+            # silently importing a different geometry.
+            text=_qt_guard_text(node).strip()
+            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
         if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):

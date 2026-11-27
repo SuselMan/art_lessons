@@ -5,6 +5,15 @@ from test_krita import kpp
 from brush_contract import Catalog
 from krita_import import preset
 class HatchingTests(unittest.TestCase):
+    def test_qt_numeric_string_noncanonical_fails_closed(self):
+        for key in ('angle','separation','thickness','origin_x','origin_y'):
+            for value in ('1_0','١٢','１２','bogus'):
+                with self.subTest(key=key,value=value), self.assertRaisesRegex(ValueError,'Hatching Qt numeric encoding'):
+                    self.convert(f'<param name="Hatching/{key}">{value}</param>')
+        for value,expected in ((' 1.5 ',1.5),('1e2',100),('',0)):
+            with self.subTest(value=value):
+                result=self.convert(f'<param name="Hatching/angle">{value}</param>')
+                self.assertEqual(result['descriptor']['hatching']['angle'],expected)
     def test_noise_uses_versioned_hatching_scope(self):
         definition='<Brush type="auto_brush" density=".44" randomness="1"><MaskGenerator id="default" type="circle" ratio="1" hfade=".5" vfade=".5" diameter="25" spikes="2" antialiasEdges="0"/></Brush>'
         data=kpp(engine='hatchingbrush',definition=definition)
