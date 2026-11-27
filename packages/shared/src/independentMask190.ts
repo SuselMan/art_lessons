@@ -56,6 +56,9 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
   if(!record(child)||!record(value.tip)||!record(child.tip)||value.tip.animation!==undefined||child.tip.animation!==undefined||value.texture!==undefined||value.wet!==undefined||value.scatter!==undefined||child.scatter!==undefined)return false
   if(!record(child.behavior)||!keys(value.behavior,['version','rendering','spacing','speedInput','dual'])||!keys(child.behavior,['version','rendering','spacing','speedInput']))return false
   if(!isBrushCurve(value.sizeByPressure,1)||!isBrushCurve(child.sizeByPressure,1))return false
+  for(const tip of [value.tip,child.tip])if(!keys(tip,['kind','hardness','aspect','angle','rotation','profile'])||tip.kind!=='procedural'||tip.aspect!==1||tip.angle!==0||tip.rotation!=='fixed'||!record(tip.profile)||tip.profile.kind!=='standard'||tip.profile.shape!=='ellipse')return false
+  const rootRendering=value.behavior.rendering,childRendering=child.behavior.rendering
+  if(!record(rootRendering)||!record(childRendering)||rootRendering.blendMode!=='normal'||rootRendering.accumulation!=='alphaDarken'||childRendering.blendMode!=='normal'||childRendering.accumulation!=='directOver')return false
  }
  if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260')return false
  return true

@@ -46,6 +46,10 @@ def independent_mask190_scope(d):
         if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual'} or set(child['behavior'])-{'version','rendering','spacing','speedInput'}:return False
         from round_marker258 import _curve
         if not _curve(d.get('sizeByPressure')) or not _curve(child.get('sizeByPressure')):return False
+        for tip in (d['tip'],child['tip']):
+            if set(tip)-{'kind','hardness','aspect','angle','rotation','profile'} or tip.get('kind')!='procedural' or tip.get('aspect')!=1 or tip.get('angle')!=0 or tip.get('rotation')!='fixed' or not isinstance(tip.get('profile'),dict) or tip['profile'].get('kind')!='standard' or tip['profile'].get('shape')!='ellipse':return False
+        root_render=d['behavior'].get('rendering');child_render=child['behavior'].get('rendering')
+        if not isinstance(root_render,dict)or not isinstance(child_render,dict)or root_render.get('blendMode')!='normal'or root_render.get('accumulation')!='alphaDarken'or child_render.get('blendMode')!='normal'or child_render.get('accumulation')!='directOver':return False
         return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
     return size is None or isinstance(size,dict)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
 def validate_independent_mask190(d,parent=None):
