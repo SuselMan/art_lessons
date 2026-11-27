@@ -845,6 +845,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     reference_resources = {}
     reference_resource_names = {}
     reference_resource_types = {}
+    reference_resource_origins = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
@@ -922,6 +923,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         reference_resources[filename] = payload
         reference_resource_names[filename] = selected_name
         reference_resource_types.setdefault(filename,set()).add(resource.get('type'))
+        reference_resource_origins[filename]=selected_name if selected is not None else None
         resources[filename] = payload
         # Krita 5/6 may store a brush resource name without the PNG suffix.
         if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -941,8 +943,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     and (key not in reference_resource_types or 'patterns' in reference_resource_types[key])
                     and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))):
                     candidates.setdefault(key, value)
+            candidate_items=list(candidates.items())
+            # KPP 5 side-loaded patterns enter Krita's resource DB before the
+            # texture's bestMatch lookup, even if the texture has no filename.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')):continue
+                if reference_resource_origins.get(key) in candidates:continue
+                candidate_items.append((candidate_name,payload))
             matched = []
-            for candidate_name, value in candidates.items():
+            for candidate_name, value in candidate_items:
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
                 if digest is not None and digest != md5: continue
                 payload = value() if callable(value) else value
@@ -980,6 +991,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     continue
                 if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
                 named=(candidate_name,value,payload)
+            # KPP 5.0 side-loaded patterns are imported into Krita's memory
+            # storage before linked resources are resolved. Only nonempty PAT
+            # header names are stable when that import deduplicates filenames.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith('.pat'):continue
+                if reference_resource_origins.get(key) in pattern_external:continue
+                if _valid_pat_header_name(payload,len(payload))!=name:continue
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,payload,payload)
             if named is not None:
                 name_matched=True
                 payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
@@ -1972,7 +1994,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 except (OSError,Image.DecompressionBombError) as error:
                     raise ValueError('Invalid Krita pattern raster') from error
             mask=raster(payload,resolved_name)
-            if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle pattern; Krita global resources and bundle registration may select differently.','approximate'))
+            if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle or KPP pattern; Krita global resources and registration may select differently.','approximate'))
             if resolved_name.lower().endswith(('.jpg','.jpeg')):
                 notes.append(compatibility('patternJpegCodec','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
