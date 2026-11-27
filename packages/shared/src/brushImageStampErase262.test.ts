@@ -17,3 +17,13 @@ it('limits image stamp erase to a root RGBA descriptor without extra engines or 
 })
 
 it('accepts the actual private KPP descriptor under direct scope checks',()=>{expect(hasImageStampErase262Scope(privateKpp)).toBe(true)})
+
+it('rejects malformed optional behavior consistently with the private importer',()=>{
+ for(const behavior of [
+  {...privateKpp.behavior,speedInput:null},
+  {...privateKpp.behavior,spacing:null},
+  {...privateKpp.behavior,spacing:{mode:'diameter',coefficient:.1,axisScale:{x:0,y:1}}},
+  {...privateKpp.behavior,rendering:{...privateKpp.behavior.rendering,burntEdgesMode:'screen'}},
+ ]) expect(hasImageStampErase262Scope({...privateKpp,behavior})).toBe(false)
+ expect(hasImageStampErase262Scope({...privateKpp,paperInteraction:false})).toBe(false)
+})

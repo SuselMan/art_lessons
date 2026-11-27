@@ -1,5 +1,6 @@
 import copy
 import io
+import json
 import tempfile
 from pathlib import Path
 import unittest
@@ -95,6 +96,16 @@ class ImageStampErase262Tests(unittest.TestCase):
                     finally:IMAGE_ERASE262.reset(token)
                     if accepted:self.assertFalse(c.skipped,c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],262)
                     else:self.assertTrue(c.skipped)
+
+    def test_fixture_rejects_malformed_optional_behavior(self):
+        fixture=Path(__file__).resolve().parents[2]/'packages/shared/src/brushImageStampErase262.fixture.json'
+        base=json.loads(fixture.read_text());self.assertTrue(image_stamp_erase_scope(base))
+        variants=[]
+        for key,value in [('speedInput',None),('spacing',None),('spacing',{'mode':'diameter','coefficient':.1,'axisScale':{'x':0,'y':1}})]:
+            d=copy.deepcopy(base);d['behavior'][key]=value;variants.append(d)
+        d=copy.deepcopy(base);d['behavior']['rendering']['burntEdgesMode']='screen';variants.append(d)
+        d=copy.deepcopy(base);d['paperInteraction']=False;variants.append(d)
+        for d in variants:self.assertFalse(image_stamp_erase_scope(d))
 
     def test_other_formats_remain_closed(self):
         with self.assertRaises(ValueError):image_stamp_erase_alpha(Image.new('L',(1,1)))

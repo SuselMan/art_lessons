@@ -28,7 +28,7 @@ def is_png_native_image(image):
 
 def image_stamp_erase_scope(descriptor):
     """Candidate restricted to static root Pixel RGBA + ordinary eraser."""
-    if not isinstance(descriptor,dict) or type(descriptor.get('version')) is not int or descriptor['version']!=262 or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0:
+    if not isinstance(descriptor,dict) or type(descriptor.get('version')) is not int or descriptor['version']!=262 or descriptor.get('model')!='stamp' or (type(descriptor.get('paperInteraction')) not in (int,float) or descriptor.get('paperInteraction')!=0):
         return False
     if any(k in descriptor for k in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','scatter')):
         return False
@@ -49,9 +49,9 @@ def image_stamp_erase_scope(descriptor):
         bounds=tip['maskBounds']
         if (not isinstance(bounds,dict) or set(bounds)!={'x','y','width','height'} or not _number(bounds['x'],0,1) or not _number(bounds['y'],0,1) or not _number(bounds['width'],1/2048,1) or not _number(bounds['height'],1/2048,1) or bounds['x']+bounds['width']>1 or bounds['y']+bounds['height']>1):return False
     speed=b.get('speedInput')
-    if speed is not None and (not isinstance(speed,dict) or set(speed)!={'version','space','maximum','estimator'} or type(speed['version']) is not int or speed['version']!=1 or speed['space']!='view' or not _number(speed['maximum'],.001,1000) or speed['estimator']!='grafettoEMA30ms'):return False
+    if 'speedInput' in b and (speed is None or not isinstance(speed,dict) or set(speed)!={'version','space','maximum','estimator'} or type(speed['version']) is not int or speed['version']!=1 or speed['space']!='view' or not _number(speed['maximum'],.001,1000) or speed['estimator']!='grafettoEMA30ms'):return False
     spacing=b.get('spacing')
-    if spacing is not None:
+    if 'spacing' in b:
         if not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','isotropic','axisScale','angleOffset'} or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0 if spacing.get('mode')=='diameter' else .001,100) or 'isotropic' in spacing and type(spacing['isotropic']) is not bool or 'angleOffset' in spacing and not _number(spacing['angleOffset'],-math.pi,math.pi):return False
         if 'axisScale' in spacing:
             axis=spacing['axisScale']
