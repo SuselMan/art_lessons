@@ -29,8 +29,17 @@ export function commitParticleWideFirstStage(
  }catch(error){
   const retries:(()=>void)[]=[]
   if(detached)try{detach.revert()}catch(rollback){rollbackErrors.push(rollback);retries.push(detach.revert)}
-  if(targetApplied)try{target.revert()}catch(rollback){rollbackErrors.push(rollback);retries.push(target.revert)}
+  let targetRollbackFailure:unknown, targetRollbackFailed=false
+  if(targetApplied)try{target.revert()}catch(rollback){targetRollbackFailed=true;targetRollbackFailure=rollback}
   if(scratchApplied)try{scratch.revert()}catch(rollback){rollbackErrors.push(rollback);retries.push(scratch.revert)}
+  // apply() may have failed before publishing. Only forgive a failed revert
+  // if the original target authority validates again after scratch rollback.
+  if(targetRollbackFailed){
+   try{target.validate()}catch{
+    rollbackErrors.push(targetRollbackFailure)
+    retries.push(()=>{try{target.revert()}catch{target.validate()}})
+   }
+  }
   if(rollbackErrors.length!==initialRollbackErrors){stage.quarantine(()=>{while(retries.length){retries[0]();retries.shift()}},releaseHandoff);retainHandoff=true}
   throw error
  }

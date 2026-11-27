@@ -43,3 +43,15 @@ it('rolls back publication when reentrant code mutates staged gesture state',()=
   expect(scratch.brushBehavior).toBeUndefined();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
  }finally{stage.discard();scratch.destroy();target.destroy();pool.destroy()}
 })
+it('releases a stage when publication fails before target mutation',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false)
+ const tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),old=tiles[0].buffer,stage=createParticle212FirstStage(target,tiles,scratch,pool,{gl,assertCurrent:()=>{}},1024*1024),rollbacks:unknown[]=[]
+ try{
+  const staged=stage.target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer
+  stage.scratch.getOrCreate(staged);stage.scratch.brushBehavior=beginBrushBehavior({x:0,y:0,size:1,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0})
+  const wrapped={...stage,prepareTargetTransfer:()=>{const real=stage.prepareTargetTransfer();return {...real,apply:()=>{throw Error('before publication')}}}}
+  expect(()=>commitParticleWideFirstStage(scratch,wrapped,rollbacks)).toThrow('before publication')
+  expect(rollbacks).toEqual([]);expect(scratch.brushBehavior).toBeUndefined();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(old)
+  expect(()=>stage.discard()).not.toThrow()
+ }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
