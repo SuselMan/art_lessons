@@ -600,7 +600,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // or when centreline resampling emits no new secondary dab.
       markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
     }
-    const child={...independent,behavior:independent.behavior??{version:2 as const}}
+    const child=brush.version===260?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
     return {secondaryState,secondaryDirty}
   }
