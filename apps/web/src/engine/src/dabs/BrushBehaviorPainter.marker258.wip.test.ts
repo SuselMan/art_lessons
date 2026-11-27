@@ -47,6 +47,9 @@ it('does not advance the previous native circle for a rejected small dab',()=>{
  const originalCurve=brush.sizeByPressure;brush.sizeByPressure=[[0,.5],[1,.5]]
  expect(()=>paint(first)).toThrow(/identity changed/)
  brush.sizeByPressure=originalCurve
+ const reorder=(value:unknown):unknown=>Array.isArray(value)?value.map(reorder):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).reverse().map(([k,v])=>[k,reorder(v)])):value
+ const equivalent=reorder(brush) as BrushDescriptor
+ expect(()=>painter.paint(target,[first],{sizeMultiplier:1}as PencilPreset,equivalent,{size:true,opacity:true},[1,0,0],scratch)).not.toThrow()
  expect(scratch.brushBehavior?.previousCoverageCircle?.x).toBe(10)
  expect(scratch.brushBehavior?.previous?.x).toBe(10)
  paint(dab(20,30,.01))
