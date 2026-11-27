@@ -11,7 +11,7 @@ from test_krita import kpp
 class HatchingActionQt(unittest.TestCase):
     def test_qvariant_signed_narrowing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for value,mode in (('4294967297','directOver'),('2147483648','alphaDarken'),('-2147483649','alphaDarken'),('-9223372036854775808','alphaDarken'),('9223372036854775808','alphaDarken'),('-9223372036854775809','alphaDarken'),('9999999999999999999','alphaDarken')):
+            for value,mode in (('4294967297','directOver'),('2147483648','alphaDarken'),('-2147483649','alphaDarken'),('-9223372036854775808','alphaDarken'),('9223372036854775808','alphaDarken'),('-9223372036854775809','alphaDarken'),('9999999999999999999','alphaDarken'),('0'*30+'1','directOver'),('0'*30+'9223372036854775807','alphaDarken'),('9'*50,'alphaDarken')):
                 for typed in (False,True):
                     with self.subTest(value=value,typed=typed):
                         text=base64.b64encode(value.encode()).decode() if typed else value
