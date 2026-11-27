@@ -56,6 +56,29 @@ class MaskRatioGuard872Tests(unittest.TestCase):
                             self.assertEqual(catalog.brushes,[])
                             self.assertIn('master size boolean',catalog.skipped[0]['reasons'][0])
 
+    def test_invalid_coefficient_never_falls_back_to_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for typed in (False,True):
+                for value in ('bogus','','1e309'):
+                    for timed in (False,True):
+                        with self.subTest(typed=typed,value=value,timed=timed):
+                            extra={**BASE,'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':value}
+                            if timed:extra['PaintOpSettings/isAirbrushing']='true'
+                            data=authored(extra)
+                            if typed:
+                                image=Image.open(io.BytesIO(data));text=image.info['preset']
+                                old='<param name="MaskingBrush/MasterSizeCoeff"><![CDATA['+value+']]></param>'
+                                encoded=base64.b64encode(value.encode()).decode()
+                                assert old in text
+                                text=text.replace(old,'<param name="MaskingBrush/MasterSizeCoeff" type="bytearray"><![CDATA['+encoded+']]></param>')
+                                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',text)
+                                buf=io.BytesIO();image.save(buf,format='PNG',pnginfo=meta);data=buf.getvalue()
+                            path=root/f'{typed}-{value}-{timed}.kpp';path.write_bytes(data)
+                            catalog=Catalog(root/f'out-{typed}-{value}-{timed}');convert_krita(path,catalog)
+                            self.assertFalse(catalog.brushes)
+                            self.assertIn('master size coefficient',catalog.skipped[0]['reasons'][0])
+
     def test_disabled_master_size_does_not_reject_unused_coefficient(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog=imported(Path(tmp),'independent',{'MaskingBrush/UseMasterSize':'false','MaskingBrush/MasterSizeCoeff':'10'})

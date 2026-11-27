@@ -3021,6 +3021,13 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
         master_value=_qt_guard_text(master_node) if master_node is not None else 'true'
         if _native_bool({'value':master_value},'value') != enabled(master_value):
             raise ValueError('Unsupported native master size boolean')
+        if _native_bool({'value':master_value},'value'):
+            coeff_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+            if coeff_node is not None:
+                coeff_text=_qt_guard_text(coeff_node)
+                if (coeff_node.get('type')=='bytearray' or not re.fullmatch(r'[\t\n\r ]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[\t\n\r ]*',coeff_text)
+                        or not math.isfinite(float(coeff_text)) or not .01<=float(coeff_text)<=8):
+                    raise ValueError('Native master size coefficient outside existing .01..8 bound')
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
     if TIMING195.get():
