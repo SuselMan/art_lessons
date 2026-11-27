@@ -17,6 +17,15 @@ def hatching_preset(data,root,params,name,catalog,external):
         if re.fullmatch(r'\+?0{0,8}[12]',action):
             params=dict(params)
             params['PaintOpAction']=str(int(action))
+        elif action_node.get('type')=='bytearray':
+            try: decoded=action.encode('latin-1').decode('utf-8')
+            except UnicodeError: decoded=''
+            # QByteArray::toInt does not treat UTF-8 Unicode whitespace as
+            # whitespace: this restricted grammar returns 0, hence Wash.
+            trimmed=decoded.strip(' \t\r\n\u0085\u00a0\u2003\u202f')
+            if any(c in decoded for c in '\u0085\u00a0\u2003\u202f') and re.fullmatch(r'\+?0{0,8}[12]',trimmed):
+                params=dict(params)
+                params['PaintOpAction']='2'
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')

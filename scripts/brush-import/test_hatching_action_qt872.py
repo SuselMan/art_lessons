@@ -26,7 +26,7 @@ class HatchingActionQt(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})
 
-    def test_unicode_whitespace_is_qstring_only(self):
+    def test_unicode_whitespace_has_qt_type_specific_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
             for space in ('\u0085','\u00a0','\u2003','\u202f'):
                 for action,mode in (('+001','directOver'),('+002','alphaDarken')):
@@ -37,8 +37,10 @@ class HatchingActionQt(unittest.TestCase):
                         self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
                         encoded=base64.b64encode(value.encode()).decode()
                         xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
-                        with self.assertRaises(ValueError):
-                            preset(kpp(engine='hatchingbrush',resources=xml),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
+                        byte_d=preset(kpp(engine='hatchingbrush',resources=xml),'bad.kpp',Catalog(Path(tmp)/'bad'),{})['descriptor']
+                        self.assertEqual(byte_d['behavior']['rendering']['accumulation'],'alphaDarken')
+                        with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                            preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
 
     def test_public_equivalence_and_wash_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
