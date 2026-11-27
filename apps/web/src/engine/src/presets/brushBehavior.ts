@@ -104,6 +104,7 @@ export interface SecondarySamplingState { childFan?:IndependentChildFan190State;
 /** Resample the recorded centreline using the child's own source geometry.
  * The bounded segment loop and independent phase survive network chunks. */
 export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescriptor, dabs: readonly Dab[], state: SecondarySamplingState, sizePressure=true, endpoint?: Dab & {baseSize:number}, execution?: BrushExecutionContext): Dab[] {
+  if(primary.version===260)throw Error('Master size260 is not active')
   if(primary.version===212){
     const role=execution?.maskRole190
     if(JSON.stringify(primary.behavior?.dual?.brush)!==JSON.stringify(child)||!role||role.role!=='child'||role.version!==190||role.childId!==child.id||role.rootId!==primary.id)throw Error('Particle212 requires bound child role')
