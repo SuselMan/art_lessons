@@ -9,6 +9,19 @@ from test_krita import kpp
 
 
 class HatchingActionQt(unittest.TestCase):
+    def test_other_signed_int32_uses_wash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in ('0','3','-1','-2147483648','2147483647'):
+                for typed in (False,True):
+                    with self.subTest(value=value,typed=typed):
+                        text=base64.b64encode(value.encode()).decode() if typed else value
+                        attr=' type="bytearray"' if typed else ''
+                        xml='<param name="PaintOpAction"'+attr+'>'+text+'</param>'
+                        d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'good'),{})['descriptor']
+                        self.assertEqual(d['version'],223)
+                        self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+                        with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                            preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_typed_bytearray_public_and_bridge(self):
         with tempfile.TemporaryDirectory() as tmp:
             for action,mode in (('1','directOver'),('+001','directOver'),(' \t+001\n','directOver'),('2','alphaDarken'),('+002','alphaDarken'),(' \t+002\n','alphaDarken')):

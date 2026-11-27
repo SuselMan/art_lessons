@@ -14,9 +14,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     if action_node is not None and action_node.get('type') in (None, 'bytearray'):
         whitespace=' \t\r\n' if action_node.get('type')=='bytearray' else ' \t\r\n\u0085\u00a0\u2003\u202f'
         action=_qt_guard_text(action_node).strip(whitespace)
-        if re.fullmatch(r'\+?0{0,8}[12]',action):
+        if re.fullmatch(r'[+-]?[0-9]{1,10}',action) and -(2**31)<=int(action)<2**31:
             params=dict(params)
-            params['PaintOpAction']=str(int(action))
+            params['PaintOpAction']='1' if int(action)==1 else '2'
         elif action_node.get('type')=='bytearray':
             try: decoded=action.encode('latin-1').decode('utf-8')
             except UnicodeError: decoded=''
