@@ -1,5 +1,4 @@
-/** Experimental admission law for the ordinary Krita Round Marker paint op.
- * This helper is deliberately not wired to an import or renderer profile.
+/** Admission law for the ordinary Krita Round Marker paint op.
  * Krita computes diameter first, then checkSizeTooSmall(scale, diameter, diameter).
  * The inputs must retain their author-side double precision across replay.
  */

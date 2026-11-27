@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { roundMarker258Admitted } from './roundMarker258.wip'
+import { roundMarker258Admitted } from './roundMarker258'
 
 describe('experimental Round Marker admission', () => {
   it('distinguishes equal rendered diameters with different source scales', () => {

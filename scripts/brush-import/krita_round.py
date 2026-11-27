@@ -68,6 +68,8 @@ def roundmarker_preset(data, root, params, name):
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise ValueError('Unsupported round-marker parameters: ' + ', '.join(unknown))
+    if not TIMING195.get() and _native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs'):
+        raise ValueError('Round-marker spacing refresh between dabs is unsupported')
     is_enabled = lambda value: str(value).lower() in ('true', '1')
     # Native Size is checkable and its flags are QVariant booleans. Work on a
     # local decoded copy; the original KPP bytes still determine identity.

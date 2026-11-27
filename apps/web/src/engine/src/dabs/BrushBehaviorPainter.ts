@@ -1,4 +1,4 @@
-import { roundMarker258Admitted } from '../presets/roundMarker258.wip'
+import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
   value&&typeof value==='object'&&!Array.isArray(value)

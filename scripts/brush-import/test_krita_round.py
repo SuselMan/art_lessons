@@ -70,6 +70,20 @@ class RoundMarkerTests(unittest.TestCase):
                     self.assertEqual(bool(catalog.skipped),value=='no')
         self.assertIn('non-neutral canvas transform',self.read({'runtimeCanvasRotation':'10'},fail=True))
 
+    def test_active_spacing_refresh_fails_closed(self):
+        for value in ('true','yes','no'):
+            with self.subTest(value=value):
+                self.assertIn('spacing refresh',self.read({'PaintOpSettings/updateSpacingBetweenDabs':value},fail=True))
+        self.read({'PaintOpSettings/updateSpacingBetweenDabs':'false'})
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Image.open(io.BytesIO(authored({'PaintOpSettings/updateSpacingBetweenDabs':'no'})))
+            root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='PaintOpSettings/updateSpacingBetweenDabs')
+            node.set('type','bytearray');node.text=base64.b64encode(b'no').decode()
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
+            path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+            self.assertTrue(catalog.skipped)
+            self.assertIn('spacing refresh',catalog.skipped[0]['reasons'][0])
+
     def test_transient_saved_eraser_and_brush_settings_are_ignored(self):
         base=self.read()['descriptor']
         changed=self.read({'SavedBrushOpacity':'.3','SavedBrushSize':'99','SavedEraserOpacity':'.2','SavedEraserSize':'11'})['descriptor']

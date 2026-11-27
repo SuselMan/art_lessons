@@ -49,9 +49,8 @@ interpolation and full native request cadence are not claimed identical.
 The selected candidate is an explicit, versioned pair of float64 values rather
 than a boolean decision: it keeps the values independently range-checkable on
 the server and consumers and leaves the semantic decision reproducible. The
-standalone 16-byte little-endian suffix prototype in `roundMarker258Wire.wip.ts`
-round-trips the boundary. The experimental production codec also uses the pair
-in packed v7; layouts 1–6 keep their historical encoding. Do not overload
+packed v7 codec uses a 16-byte little-endian pair and round-trips the boundary;
+layouts 1–6 keep their historical encoding. Do not overload
 `sourceAngle` or existing float32 slots: their semantics belong to other profiles.
 
 The author must capture values before float32 narrowing and use those same
