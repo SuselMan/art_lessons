@@ -962,23 +962,26 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # files with a nonempty UTF-8 header name; unknown global names and
         # bundle metadata are not inferred from filenames.
         if pattern and not filename and name:
-            named=[]
+            if '\ufffd' in name or len(name.encode('utf-8'))>4096:
+                raise ValueError('Unsupported Krita PAT name lookup encoding or length')
+            named=None
             for candidate_name,value in pattern_external.items():
                 if not candidate_name.lower().endswith('.pat'):continue
-                payload=value() if callable(value) else value
-                if len(payload)<25 or payload[20:24]!=b'GPAT':continue
-                header=int.from_bytes(payload[:4],'big')
-                if header<25 or header>len(payload) or payload[header-1]!=0:continue
-                try:pat_name=payload[24:header-1].decode('utf-8')
-                except UnicodeDecodeError:continue
+                payload=None
+                pat_name=value.pattern_name if isinstance(value,_ArchiveResource) else ...
+                if pat_name is ...:
+                    if isinstance(value,_ArchiveResource):
+                        pat_name=_archive_pat_header_name(value);value.pattern_name=pat_name
+                    else:
+                        payload=value() if callable(value) else value
+                        pat_name=_valid_pat_header_name(payload,len(payload))
                 if not pat_name or pat_name!=name:continue
-                try:raster(payload,candidate_name)
-                except (ValueError,OSError):continue
-                named.append((candidate_name,payload))
-            if named:
-                if any(payload!=named[0][1] for _,payload in named):raise ValueError('Ambiguous Krita pattern name: '+name)
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,value,payload)
+            if named is not None:
                 name_matched=True
-                return named[0][1],named[0][0]
+                payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
+                return payload,named[0]
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
@@ -3559,9 +3562,30 @@ class _ArchiveResource:
     # One callable per immutable ZIP member for the lifetime of a conversion.
     # Keep only the digest across presets; release unselected decoded bytes.
     def __init__(self,archive,name):
-        self.archive=archive;self.name=name;self.digest=None
+        self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
     def __call__(self):
         return self.archive.read(self.name)
+
+
+def _archive_pat_header_name(value):
+    size=value.archive.getinfo(value.name).file_size
+    with value.archive.open(value.name) as source:
+        prefix=source.read(24)
+        if len(prefix)!=24:return None
+        header=int.from_bytes(prefix[:4],'big')
+        if header<25 or header>4121 or header>size:return None
+        prefix+=source.read(header-24)
+    return _valid_pat_header_name(prefix,size)
+
+
+def _valid_pat_header_name(prefix,total_size):
+    if len(prefix)<25 or prefix[20:24]!=b'GPAT':return None
+    header,version,w,h,channels,magic=struct.unpack('>6I',prefix[:24])
+    if (header<25 or header>4121 or header>len(prefix) or prefix[header-1]!=0 or version!=1 or magic!=0x47504154 or
+        w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,2,3,4) or total_size!=header+w*h*channels):return None
+    try:name=prefix[24:header-1].decode('utf-8')
+    except UnicodeDecodeError:return None
+    return name or None
 
 
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
