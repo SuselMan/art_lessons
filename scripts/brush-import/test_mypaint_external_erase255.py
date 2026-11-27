@@ -20,6 +20,13 @@ class MyPaintExternalErase255(unittest.TestCase):
     self.assertNotEqual(old['id'],d['id'])
     bad=copy.deepcopy(d);bad['version']=55
     with self.assertRaisesRegex(ValueError,'erase255'):validate_portable_profile(bad)
+    for key,value in (('kernel','bogus'),('settings','bogus'),('baseRadius',float('nan')),('extra',True)):
+     forged=copy.deepcopy(row);forged['descriptor']['mypaint'][key]=value
+     library=catalog.write();library['brushes']=[forged];bundle.write_text(json.dumps({'library':library,'assets':{}}))
+     with self.subTest(key=key),self.assertRaises(ValueError):portable_bundle(bundle,Catalog(Path(tmp)/('bad-'+key)))
+    forged=copy.deepcopy(row);forged['descriptor']['behavior']['rendering']['blendMode']='multiply'
+    library=catalog.write();library['brushes']=[forged];bundle.write_text(json.dumps({'library':library,'assets':{}}))
+    with self.assertRaises(ValueError):portable_bundle(bundle,Catalog(Path(tmp)/'bad-render'))
  def test_timed_erase_retains_historical_behavior_with_warning(self):
   extra='<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">20</param>'
   with tempfile.TemporaryDirectory() as tmp:

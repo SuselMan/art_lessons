@@ -742,6 +742,21 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
             type(mypaint255.get('kritaEraseResetBase')) is not bool or mypaint255.get('erase') is not True or
             'surfacePolicy' in mypaint255 or not isinstance(descriptor.get('behavior'),dict) or
             'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint external erase255 scope')
+        b=descriptor['behavior']
+        if (set(b)!={'version','rendering'} or b.get('version')!=2 or
+            b.get('rendering')!={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'} or
+            descriptor.get('tip')!={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}):
+            raise ValueError('Invalid MyPaint external erase255 rendering scope')
+        if any(type(b['rendering'][k]) not in(int,float) for k in ('wetEdges','burntEdges')) or any(type(descriptor['tip'][k]) not in(int,float) for k in ('hardness','aspect','angle')) or type(b['version']) is not int:
+            raise ValueError('Invalid MyPaint external erase255 rendering types')
+        # Reuse the complete legacy schema validator on a structural proxy;
+        # 255 additionally forbids paint_mode, as does the shared validator.
+        from mypaint_legacy156 import validate_mypaint_legacy156
+        proxy_m=dict(mypaint255);del proxy_m['kritaEraseResetBase'];proxy_m['surfacePolicy']='krita-legacy-v1'
+        validate_mypaint_legacy156({**descriptor,'version':156,'mypaint':proxy_m},parent)
+        from mypaint_import import SETTINGS
+        if any(s['id']==SETTINGS['paint_mode']['id'] and (s['base']!=0 or s['inputs']) for s in mypaint255['settings']):
+            raise ValueError('Invalid MyPaint external erase255 paint mode')
     if not mask190:
         """Bound the portable Python boundary; shared isBrushLibrary remains the
         authoritative whole-library validator before installation."""
