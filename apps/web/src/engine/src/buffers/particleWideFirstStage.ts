@@ -42,8 +42,10 @@ export function createParticleWideFirstStage(args:{target:TiledLayerBuffer;tiles
   })}
  }
  catch(error){
-  // A failed cleanup owns live resources; transfer reservation to that failure.
-  if(error instanceof Particle212StageSetupFailure)error.retainedReservation=releaseOnce
+  // Setup cleanup may have stopped after partially destroying an owner. Its
+  // completion cannot be established by a caller holding a raw release
+  // callback, so fail closed and retain the reservation.
+  if(error instanceof Particle212StageSetupFailure)error.retainedReservation=undefined
   else releaseOnce()
   throw error
  }

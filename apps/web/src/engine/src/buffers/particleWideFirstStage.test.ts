@@ -5,6 +5,7 @@ import {RibbonScratchPool} from './RibbonScratchPool'
 import {RibbonStrokeScratch} from './RibbonStrokeScratch'
 import {createParticleWideFirstStage} from './particleWideFirstStage'
 import {beginBrushBehavior} from '../presets/brushBehavior'
+import {Particle212StageSetupFailure} from './particleMask212FirstStage'
 it('reserves before staging and releases once after disposal',()=>{
  const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})
  const release=vi.fn(),reserve=vi.fn(()=>release),authority={gl,assertCurrent:vi.fn()}
@@ -31,6 +32,17 @@ it('rejects budget exhaustion before stage ownership or pixel publication',()=>{
   expect(()=>createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{}},maxBytes:64*1024*1024,reserve:()=>undefined})).toThrow('reservation unavailable')
   expect(scratch.brushBehavior).toBeUndefined();expect(target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})[0].buffer).toBe(before)
  }finally{scratch.destroy();target.destroy();pool.destroy()}
+})
+it('does not expose the reservation release after ambiguous setup cleanup',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8}),release=vi.fn(),pin=target.pinGridDestinations.bind(target)
+ let realPin:ReturnType<typeof pin>|undefined,calls=0
+ vi.spyOn(target,'pinGridDestinations').mockImplementation(input=>{realPin=pin(input);return {...realPin,release:()=>{throw Error('pin cleanup failed')}}})
+ try{
+  let failure:unknown
+  try{createParticleWideFirstStage({target,tiles,scratch,pool,authority:{gl,assertCurrent:()=>{if(++calls===2)throw Error('context changed')}},maxBytes:64*1024*1024,reserve:()=>release})}catch(error){failure=error}
+  expect(failure).toBeInstanceOf(Particle212StageSetupFailure)
+  expect((failure as Particle212StageSetupFailure).retainedReservation).toBeUndefined();expect(release).not.toHaveBeenCalled()
+ }finally{realPin?.release();scratch.destroy();target.destroy();pool.destroy()}
 })
 it('retains release authority when the underlying release throws',()=>{
  const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32),scratch=new RibbonStrokeScratch(pool,false),tiles=target.resolveForPaint({minX:0,minY:0,maxX:8,maxY:8})
