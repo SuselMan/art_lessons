@@ -13,6 +13,8 @@ it('keeps the existing 37 taps through radius 19 only for ordinary Gaussian',()=
  for(let i=0;i<18;i++)expect(w[i]).toBe(w[36-i])
  b.filter.radiusX=19.001;expect(isFilterDescriptor(b)).toBe(false)
  b.filter.radiusX=17;b.filter.kind='unsharp';expect(isFilterDescriptor(b)).toBe(false)
+ b.filter.radiusX=19;b.filter.radiusY=19;expect(isFilterDescriptor(b)).toBe(true)
+ b.filter.radiusY=18;expect(isFilterDescriptor(b)).toBe(false)
 })
 it('rejects erase and other forged scopes for wide Gaussian before rendering',()=>{
  const b=filter147();b.version=52;b.filter={version:1,kind:'gaussian',radiusX:19,radiusY:0,amount:.5,threshold:0,lightnessOnly:true}
@@ -25,4 +27,6 @@ it('rejects a direct oversized radius before touching GL or state',()=>{
   const filter={version:1,kind:'gaussian',radiusX:radius,radiusY:1,amount:.5,threshold:0,lightnessOnly:true} as const
   expect(()=>pass.paint(filter,null as never,null as never,null as never,null as never,null as never)).toThrow('Invalid ordinary Filter radius')
  }
+ const unequal={version:1,kind:'unsharp',radiusX:19,radiusY:18,amount:.5,threshold:0,lightnessOnly:true} as const
+ expect(()=>pass.paint(unequal,null as never,null as never,null as never,null as never,null as never)).toThrow('Invalid ordinary Filter radius')
 })

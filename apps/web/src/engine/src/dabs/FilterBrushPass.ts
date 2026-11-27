@@ -40,7 +40,7 @@ export class FilterBrushPass{
   const gl=this.gl;gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(program,'u_rect'),rect.minX,rect.minY,rect.maxX-rect.minX,rect.maxY-rect.minY);gl.bindBuffer(gl.ARRAY_BUFFER,this.quad());const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(position)}
  }
  paint(filter:BrushFilter,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>):void{
-  if((filter.kind==='gaussian'||filter.kind==='unsharp')&&![filter.radiusX,filter.radiusY].every(r=>Number.isFinite(r)&&r>=0&&r<=(filter.kind==='gaussian'?19:16)))throw Error('Invalid ordinary Filter radius')
+  if((filter.kind==='gaussian'||filter.kind==='unsharp')&&(![filter.radiusX,filter.radiusY].every(r=>Number.isFinite(r)&&r>=0&&r<=19)||(filter.kind==='unsharp'&&(filter.radiusX>16||filter.radiusY>16)&&filter.radiusX!==filter.radiusY)))throw Error('Invalid ordinary Filter radius')
   if(filter.kind==='posterize'&&!isPosterizeBrushFilter(filter))throw Error('Invalid Posterize117 filter')
   if(filter.kind==='normalize'||filter.kind==='threshold'||filter.kind==='resetTransparent'||filter.kind==='maximize'||filter.kind==='minimize'||filter.kind==='colorBalance'||filter.kind==='hsvSaturation'||filter.kind==='noise'||(filter.kind==='softBlur'||filter.kind==='hardBlur'))throw Error('Filter requires native Filter192')
   if(filter.kind==='invert'||filter.kind==='desaturate'||filter.kind==='posterize'){
