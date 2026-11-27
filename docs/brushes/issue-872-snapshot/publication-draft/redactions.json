@@ -1,0 +1,54 @@
+{
+  "source_body_sha256": "255b5bb1e83a325e2e464bc91680a2ac7532520a84b9074ae3efa6c95592faa1",
+  "changes": [
+    {
+      "file": "part-01.md",
+      "change": "локальный путь к каталогу диагностики",
+      "occurrences": 1,
+      "before_sha256": "24abbe1821c918587dbc4c32a3f6d3c98bc49cddc5978aa0c1551e3f5e995924",
+      "after_sha256": "3ca3d0d7710535d386f638fbec2d6a43d35c8bbadcd5dbe75cdb452c376c3f23"
+    },
+    {
+      "file": "part-01.md",
+      "change": "локальный путь к диагностическому отчёту",
+      "occurrences": 1,
+      "before_sha256": "123a5ad102f527ff701a08e5a013221d12d3b3406b80b80aab01bc6aa9237b75",
+      "after_sha256": "d1c8d03f1e24a7c847b1256c887d4ad6242664b8977322293634d14ca6298ae3"
+    },
+    {
+      "file": "part-01.md",
+      "change": "тип устройства и установленные версии",
+      "occurrences": 1,
+      "before_sha256": "d8cf65f1286dd04f606a8ff027c92f5d454edcce9923fc56263ab3e38011bfb7",
+      "after_sha256": "5c9e39c3ec2435ee94d6a304fce67a50a9129e6c356537edf7cc43a30cc7995b"
+    },
+    {
+      "file": "part-01.md",
+      "change": "состав установки VPS",
+      "occurrences": 1,
+      "before_sha256": "994444f93f5faa57122625664207fb22e48ff6cd7407d03718c29f02c0adf6df",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "part-01.md",
+      "change": "версии окружения Qt",
+      "occurrences": 1,
+      "before_sha256": "5bd92c79e8e61419578f463056b8ad96e8424955dce9c74432a528704494fb3d",
+      "after_sha256": "82aa52304ab462c4fb09a671e4e7205216f5b7dabb9612934a5f296f462c6c08"
+    },
+    {
+      "file": "part-01.md",
+      "change": "уточнение версии локального бинаря",
+      "occurrences": 1,
+      "before_sha256": "2507db6692fa8144aefb22eb282f0cfc686b7aca94b3be3536adf5a4a631c8e1",
+      "after_sha256": "1e28953108d36e7ccf4df1e8f55cbb99eded96c031616cfe49353e6b3e5469c4"
+    },
+    {
+      "file": "part-01.md",
+      "change": "упоминание места локальной диагностики",
+      "occurrences": 1,
+      "before_sha256": "0d72fab2a5647385102eee055bc8c2e9198759cd748bda012597b85130994eb1",
+      "after_sha256": "80fb6896994a462968b01db96fab89e89f1ad14bb89d838e52ad1fbc467e01e6"
+    }
+  ]
+}
