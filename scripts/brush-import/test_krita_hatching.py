@@ -8,10 +8,7 @@ class HatchingTests(unittest.TestCase):
     def test_qt_numeric_string_noncanonical_fails_closed(self):
         import base64
         for key in ('angle','separation','thickness','origin_x','origin_y'):
-            for value in ('١٢','１２'):
-                with self.subTest(key=key,value=value), self.assertRaisesRegex(ValueError,'Hatching Qt numeric encoding'):
-                    self.convert(f'<param name="Hatching/{key}">{value}</param>')
-            for text in ('1_0','bogus','0x10'):
+            for text in ('1_0','bogus','0x10','١٢','１２','1٢','𝟙𝟚'):
                 for typed in (False,True):
                     attrs=' type="bytearray"' if typed else ''
                     value=base64.b64encode(text.encode()).decode() if typed else text

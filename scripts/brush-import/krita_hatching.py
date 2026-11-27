@@ -172,13 +172,20 @@ def hatching_preset(data,root,params,name,catalog,external):
             text=raw.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else raw.strip()
             canonical=re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text)
             native_zero=bool(text and not canonical and re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan'))
+            # Qt's C-locale double parser accepts ASCII digits only. Python
+            # accepts other decimal scripts, so recognize the bounded all-
+            # decimal case explicitly for QString and UTF-8 QByteArray.
+            try:
+                decimal_text=text.encode('latin-1').decode('utf-8') if node.get('type')=='bytearray' else text
+            except UnicodeError:
+                decimal_text=''
+            if decimal_text.isdecimal() and not decimal_text.isascii():native_zero=True
         if native_zero:
             value=0
         elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
             # QString::toDouble uses Qt's C-locale number syntax. Python's
-            # float accepts underscores and non-ASCII digits that Qt reads as
-            # zero; refuse these and other noncanonical spellings rather than
-            # silently importing a different geometry.
+            # float accepts some noncanonical spellings that Qt reads as zero;
+            # keep cases outside the proven subset fail-closed.
             text=_qt_guard_text(node).strip()
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
