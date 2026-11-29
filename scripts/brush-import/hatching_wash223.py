@@ -13,7 +13,10 @@ def hatching_opaque_wash263_scope(d):
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=263 or set(d)-{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'}:return False
  h=d.get('hatching')
  if not isinstance(h,dict) or h.get('opaqueBackground') is not True:return False
- if set(h)-{'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground'} or type(h.get('version')) is not int or h['version']!=1:return False
+ if set(h)-{'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'} or type(h.get('version')) is not int or h['version']!=1:return False
+ if 'nativeGeometry' in h:
+  g=h['nativeGeometry']
+  if not isinstance(g,dict) or set(g)!={'version','width','height','brushScale'} or type(g['version']) is not int or g['version']!=1 or type(g['brushScale']) is not int or g['brushScale'] not in (1,2) or any(type(g[k]) is not int or not 1<=g[k]<=10000 for k in ('width','height')):return False
  def n(v,lo,hi):return type(v) in (int,float) and math.isfinite(v) and lo<=v<=hi
  if not isinstance(d.get('id'),str) or re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id']) is None or d.get('category') not in ('line','paint','wet','soft','texture','scatter') or not n(d.get('paperInteraction'),0,0) or not n(d.get('spacing'),.000001,2) or not n(d.get('flow'),0,1) or d.get('flowPer') not in ('pass','stamp') or not n(d.get('opacity'),0,1) or not n(d.get('pressureSmoothingPx'),0,100) or 'flowSpan' in d and not n(d['flowSpan'],.01,1):return False
  def curve(v,maximum):

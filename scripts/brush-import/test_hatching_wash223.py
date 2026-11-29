@@ -72,6 +72,7 @@ class HatchingWash223(unittest.TestCase):
    path.write_bytes(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'))
    source=Catalog(root/'source');convert_krita(path,source)
    self.assertFalse(source.skipped);self.assertEqual(len(source.brushes),1);self.assertEqual(source.brushes[0]['descriptor']['version'],263)
+   self.assertEqual(source.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':1,'width':1,'height':1,'brushScale':2})
    library=source.write();assets={a['id']:base64.b64encode((source.output/a['file']).read_bytes()).decode() for a in library['assets']}
    portable=root/'portable.json';portable.write_text(json.dumps({'library':library,'assets':assets}))
    destination=Catalog(root/'destination');portable_bundle(portable,destination);self.assertEqual(destination.brushes,source.brushes)

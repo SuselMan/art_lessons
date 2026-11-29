@@ -73,7 +73,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)
         elif family=='hatching':
-            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True)})
+            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True),'nativeGeometry':lambda x:obj(x,{'version':exact(1),'width':integer(1,10000),'height':integer(1,10000),'brushScale':enum(1,2)})})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'angle','cross','separation','thickness'}:raise ValueError('Invalid native195 Hatching dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)

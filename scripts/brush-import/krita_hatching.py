@@ -272,6 +272,16 @@ def hatching_preset(data,root,params,name,catalog,external):
         dynamics['thickness']=[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}]
     if enabled(params.get('Hatching/bool_opaquebackground')):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
+        if wash:
+            # WIP: retain the original auto-brush allocation geometry, not
+            # the user-resized dab size. The renderer does not consume this yet.
+            from krita_import import xml,auto_generator_diameter
+            from hatching_native_geometry import auto_geometry
+            definition=xml(params.get('brush_definition',''))
+            if definition.get('type')=='auto_brush':
+                generator=definition.find('MaskGenerator')
+                if generator is not None:
+                    h['nativeGeometry']=auto_geometry(auto_generator_diameter(generator,1),numeric(generator.get('ratio'),1),numeric(generator.get('spikes'),2),2 if definition.get('BrushVersion','1')=='1' else 1)
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
     if erase:
