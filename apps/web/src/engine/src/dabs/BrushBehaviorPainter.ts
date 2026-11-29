@@ -922,6 +922,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     assertBrushSourceInputs(brush,dabs,endpoint,execution)
     if(brush.version===264)throw Error('Auto-generator zero264 is not yet supported')
+    if(brush.tip.generatorSize!==undefined)throw Error('Auto-generator size option is not yet supported')
     assertBrushExecutionContext(brush,execution)
     // A rejected native marker request must not initialize stroke opacity,
     // random seed or direction from that request. Keep finish processing for

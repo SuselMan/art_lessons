@@ -28,5 +28,6 @@ describe('WIP generator diameter wire capture',()=>{
  it('keeps unfinished version 264 closed to public library admission',()=>{
   const d={id:'imported-aaaaaaaaaaaaaaaaaaaaaaaa',version:264,model:'stamp',category:'paint',flow:1,flowPer:'stamp',paperInteraction:0,opacity:1,pressureSmoothingPx:0,spacing:.1,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],tip:{kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
   expect(isBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'zero',source:'test',warnings:[],descriptor:d}]})).toBe(false)
+  expect(isBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'zero',source:'test',warnings:[],descriptor:{...d,version:27,tip:{...d.tip,generatorSize:{version:1,authoredDiameter:0}}}}]})).toBe(false)
  })
 })

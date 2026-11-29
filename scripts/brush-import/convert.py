@@ -573,6 +573,7 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
     if descriptor.get('version')==264:raise ValueError('Auto-generator zero264 is not yet supported')
+    if isinstance(descriptor.get('tip'),dict) and 'generatorSize' in descriptor['tip']:raise ValueError('Auto-generator size option is not yet supported')
     if descriptor.get('version')==262:
         from image_stamp_erase262 import image_stamp_erase_scope
         if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
