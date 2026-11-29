@@ -1361,7 +1361,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const geometry=brush.hatching.nativeGeometry
             if(geometry){
               if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
-              const rect=hatchingNativeBackgroundRect(geometry.width,geometry.height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
+              // The pipe's nominal scale is based on its first frame, while
+              // the selected frame supplies the dimensions of this dab.
+              const selectedFrame=gihFrames&&s.frameIndex!==undefined?gihFrames[s.frameIndex]:undefined
+              if(gihFrames&&!selectedFrame)throw Error('Hatching GIH frame geometry is unavailable')
+              const width=selectedFrame?.sourceWidth??geometry.width,height=selectedFrame?.sourceHeight??geometry.height
+              const rect=hatchingNativeBackgroundRect(width,height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
               gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
               gl.uniform1f(u.u_hatchBackgroundClipped,1)
             }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
