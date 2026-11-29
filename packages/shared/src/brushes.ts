@@ -32,7 +32,7 @@ import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
 import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
-import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate,hasHatchingTimedWash195Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
+import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate,hasHatchingTimedWash195Scope,hasHatchingErase224Scope,hasHatchingWashGihScope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope}from'./brushColorSmudge193.js'
@@ -127,7 +127,7 @@ import{isGridDescriptor,hasGridWash137Scope,type BrushGrid}from'./brushGrid.js'
 export type{BrushGrid}from'./brushGrid.js'
 export{hasGridWash137Scope,hasGridBeginIdentity137}from'./brushGrid.js'
 import{type BrushHatching}from'./brushHatching.js'
-export{hasHatchingTexture222Scope,hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope}from'./brushHatching.js'
+export{hasHatchingTexture222Scope,hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingWashGihScope}from'./brushHatching.js'
 export type{BrushHatching}from'./brushHatching.js'
 import {type BrushCurveTrace}from'./brushCurveTrace.js'
 export type {BrushCurveTrace}from'./brushCurveTrace.js'
@@ -911,7 +911,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         const geometry=animation.geometry,tip=d.tip
         const hatchGeometry=record(d.hatching)&&[hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingTextureWash267Candidate,hasHatchingTimedWash195Scope].some(f=>f({...d,hatching:{...d.hatching as Record<string,unknown>,opaqueBackground:true}}))
         const sensorGeometry=['angular','xtilt','ytilt','dimensions'].includes(String(animation.mode))
-        if(!mask190&&sensorGeometry&&(Number(d.version)<118||frameIds.length<2||record(d.scatter)&&Number(d.scatter.radius)>0||(tip.color!==undefined&&!originalSensorRgba119&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!unequalSensorLightness124))))return false
+        if(!mask190&&!hatchGeometry&&sensorGeometry&&(Number(d.version)<118||frameIds.length<2||record(d.scatter)&&Number(d.scatter.radius)>0||(tip.color!==undefined&&!originalSensorRgba119&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!unequalSensorLightness124))))return false
         if(Number(d.version)<86||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(filter192&&(k==='mixer'||k==='filter')||smudge193&&k==='mixer'||native194&&(k==='sketch'||k==='spray')||hatchGeometry&&k==='hatching'))
           ||d.tip.profile!==undefined||d.tip.imageSampling!==undefined||d.tip.material!==undefined&&!unequalSensorLightness124&&!mask190
           ||record(d.behavior)&&(d.behavior.edgeBleed!==undefined||!mask190&&d.behavior.colorAdjustment!==undefined||record(d.behavior.rendering)&&!!d.behavior.rendering.wetEdges||!mask190&&record(d.behavior.dynamics)&&d.behavior.dynamics.sharpness!==undefined||!mask190&&record(d.behavior.modulations)&&d.behavior.modulations.sharpness!==undefined)
@@ -1078,20 +1078,20 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     }
     const tiltChild=record(d.behavior)&&record(d.behavior.dual)&&record(d.behavior.dual.brush)&&record(d.behavior.dual.brush.tip)?d.behavior.dual.brush.tip.animation:undefined
     if(!mask190&&record(tiltChild)&&(tiltChild.mode==='xtilt'||tiltChild.mode==='ytilt'))return false
-    if(!mask190&&record(d.tip.animation)&&(d.tip.animation.mode==='xtilt'||d.tip.animation.mode==='ytilt')){
+    if(!mask190&&!hasHatchingWashGihScope(d)&&record(d.tip.animation)&&(d.tip.animation.mode==='xtilt'||d.tip.animation.mode==='ytilt')){
       const tip=d.tip,b=record(d.behavior)?d.behavior:undefined
       if(d.model!=='stamp'||tip.kind!=='bitmap'||d.tip.animation.geometry!==undefined&&Number(d.version)<118||(tip.color!==undefined&&!originalSensorRgba119&&!equalSensorGradient125&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!(equalSensorLightness123||unequalSensorLightness124)))||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>d[k]!==undefined)||!b||b.dual!==undefined||b.erase===true||b.timing!==undefined||b.sequentialRandom!==undefined||record(b.strokeInput)&&b.strokeInput.fanCorners!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0)return false
     }
     const angularChild=record(d.behavior)&&record(d.behavior.dual)&&record(d.behavior.dual.brush)&&record(d.behavior.dual.brush.tip)?d.behavior.dual.brush.tip.animation:undefined
     if(!mask190&&record(angularChild)&&angularChild.mode==='angular')return false
-    if(!mask190&&record(d.tip.animation)&&d.tip.animation.mode==='angular'&&!hasSketchAngularGih182Scope(d)){
+    if(!mask190&&!hasHatchingWashGihScope(d)&&record(d.tip.animation)&&d.tip.animation.mode==='angular'&&!hasSketchAngularGih182Scope(d)){
       const tip=d.tip
       const b=record(d.behavior)?d.behavior:undefined, input=b&&record(b.strokeInput)?b.strokeInput:undefined
       if(d.model!=='stamp'||d.tip.kind!=='bitmap'||d.tip.animation.geometry!==undefined&&Number(d.version)<118||(tip.color!==undefined&&!originalSensorRgba119&&!equalSensorGradient125&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!(equalSensorLightness123||unequalSensorLightness124)))||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>d[k]!==undefined)||!b||b.dual!==undefined||b.erase===true||b.timing!==undefined||b.sequentialRandom!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0||!input||input.version!==1||input.initialDirection!=='cursorHistory'||input.fanCorners!==undefined)return false
     }
     const dimensionsChild=record(d.behavior)&&record(d.behavior.dual)&&record(d.behavior.dual.brush)&&record(d.behavior.dual.brush.tip)?d.behavior.dual.brush.tip.animation:undefined
     if(!mask190&&record(dimensionsChild)&&dimensionsChild.mode==='dimensions')return false
-    if(!mask190&&record(d.tip.animation)&&d.tip.animation.mode==='dimensions'){
+    if(!mask190&&!hasHatchingWashGihScope(d)&&record(d.tip.animation)&&d.tip.animation.mode==='dimensions'){
       const tip=d.tip,b=record(d.behavior)?d.behavior:undefined,input=b&&record(b.strokeInput)?b.strokeInput:undefined,angular=brushAnimationUsesMode(tip.animation,'angular')
       if(d.model!=='stamp'||tip.kind!=='bitmap'||(tip.color!==undefined&&!originalSensorRgba119&&!equalSensorGradient125&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!(equalSensorLightness123||unequalSensorLightness124)))||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>d[k]!==undefined)||!b||b.dual!==undefined||b.erase===true||b.timing!==undefined||b.sequentialRandom!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0||input?.fanCorners!==undefined||angular&&(!input||input.version!==1||input.initialDirection!=='cursorHistory'))return false
     }

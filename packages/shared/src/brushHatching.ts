@@ -71,7 +71,21 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(d.version!==263||!isBrushHatching(h))return false
  const t=d.tip as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(d).some(k=>!['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'].includes(k))||Object.keys(t).some(k=>!['kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'].includes(k)))return false
- if(t.animation!==undefined){const a=t.animation as Record<string,unknown>;if(t.kind!=='bitmap'||!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['mode','frames','rank','geometry'].includes(k))||!['random','incremental','constant','pressure','velocity'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||a.frames[0]!==t.mask||!a.frames.every(x=>typeof x==='string'&&/^asset:[a-f0-9]{64}$/.test(x))||(['pressure','velocity'].includes(String(a.mode))?typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>(a.mode==='velocity'?256:2147483647):a.rank!==undefined))return false
+ if(t.animation!==undefined){const a=t.animation as Record<string,unknown>;if(t.kind!=='bitmap'||!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy'].includes(k))||!['random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<(a.mode==='angular'||a.mode==='dimensions'?1:2)||a.frames.length>(a.mode==='dimensions'?1024:256)||a.frames[0]!==t.mask||!a.frames.every(x=>typeof x==='string'&&/^asset:[a-f0-9]{64}$/.test(x)))return false
+  let angular=a.mode==='angular'
+  if(a.mode==='dimensions'){
+   const dims=a.dimensions
+   if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='mode,rank'&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(x.mode)&&Number.isInteger(x.rank)&&x.rank>=1&&x.rank<=256)||dims.every(x=>x.mode==='constant'))return false
+   const product=dims.reduce((p,x)=>p*x.rank,1),tilt=dims.some(x=>x.mode==='xtilt'||x.mode==='ytilt'),random=dims.some(x=>x.mode==='random')
+   angular=dims.some(x=>x.mode==='angular')
+   if(product>1024||a.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
+  }else{
+   if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
+   if(a.mode==='angular'?(a.cursorPolicy!=='first-request-v1'||!Number.isInteger(a.rank)||!n(a.rank,2,256)):a.cursorPolicy!==undefined)return false
+   if(a.mode==='xtilt'||a.mode==='ytilt'){if(a.roundingPolicy!=='qt5-half-up-v1'||!Number.isInteger(a.rank)||!n(a.rank,2,256))return false}else if(a.roundingPolicy!==undefined)return false
+   if(['pressure','velocity'].includes(String(a.mode))?(!Number.isInteger(a.rank)||!n(a.rank,1,a.mode==='velocity'?256:2147483647)):!['angular','xtilt','ytilt'].includes(String(a.mode))&&a.rank!==undefined)return false
+  }
+  if(angular&&(!d.behavior||typeof d.behavior!=='object'||(d.behavior as {strokeInput?:{version:number;initialDirection:string}}).strokeInput?.version!==1||(d.behavior as {strokeInput?:{initialDirection:string}}).strokeInput?.initialDirection!=='cursorHistory'))return false
   if(a.geometry!==undefined){const g=a.geometry as Record<string,unknown>;if(!g||typeof g!=='object'||Array.isArray(g)||Object.keys(g).sort().join(',')!=='frames,version'||g.version!==1||!Array.isArray(g.frames)||g.frames.length!==a.frames.length)return false
    for(const row of g.frames){if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='maskBounds,sourceHeight,sourceWidth'||!['sourceWidth','sourceHeight'].every(k=>Number.isInteger(row[k])&&n(row[k],1,2048)))return false;const m=row.maskBounds;if(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).sort().join(',')!=='height,width,x,y'||!n(m.x,0,1)||!n(m.y,0,1)||!n(m.width,1/2048,1)||!n(m.height,1/2048,1)||m.x+m.width>1||m.y+m.height>1)return false}
    const native=h.nativeGeometry;if(native&&(native.version!==2||native.width!==g.frames[0].sourceWidth||native.height!==g.frames[0].sourceHeight))return false
@@ -104,6 +118,15 @@ export function hasHatchingNoisyWash266Candidate(v:unknown):boolean {
  if(Object.keys(n).sort().join(',')!=='density,randomness,version'||n.version!==1||!['density','randomness'].every(k=>typeof n[k]==='number'&&Number.isFinite(n[k])&&(n[k] as number)>=0&&(n[k] as number)<=1))return false
  const {autoNoise:_,...plain}=t
  return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain,hatching:{...(d.hatching as Record<string,unknown>),opaqueBackground:true}})
+}
+
+/** Identifies the closed Wash family for the shared GIH sensor selector. */
+export function hasHatchingWashGihScope(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,h=d.hatching
+ if(!h||typeof h!=='object'||Array.isArray(h))return false
+ const opaque={...d,hatching:{...h,opaqueBackground:true}}
+ return hasHatchingOpaqueWash263Scope(opaque)||hasHatchingMaskWash265Candidate(opaque)||hasHatchingTextureWash267Candidate(opaque)||hasHatchingTimedWash195Scope(opaque)
 }
 
 /** Structural candidate only: resource availability and runtime admission are separate. */

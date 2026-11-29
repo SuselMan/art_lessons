@@ -66,7 +66,19 @@ def hatching_opaque_wash263_scope(d):
  if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
  if 'animation' in tip:
   a=tip['animation']
-  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank','geometry'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity') or not isinstance(a.get('frames'),list) or not 2<=len(a['frames'])<=256 or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions') or not isinstance(a.get('frames'),list) or not (1 if a.get('mode') in ('angular','dimensions') else 2)<=len(a['frames'])<=(1024 if a.get('mode')=='dimensions' else 256) or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  mode=a['mode']
+  if mode=='dimensions':
+   from gih_dimensions import validate_dimensions,uses_mode
+   try:validate_dimensions(d,structural_only=True)
+   except (ValueError,TypeError,KeyError):return False
+   angular=uses_mode(a,'angular')
+  else:
+   if 'dimensions' in a or 'randomPolicy' in a:return False
+   angular=mode=='angular'
+   if (mode=='angular' and (a.get('cursorPolicy')!='first-request-v1' or type(a.get('rank')) is not int or not 2<=a['rank']<=256)) or (mode!='angular' and 'cursorPolicy' in a):return False
+   if (mode in ('xtilt','ytilt') and (a.get('roundingPolicy')!='qt5-half-up-v1' or type(a.get('rank')) is not int or not 2<=a['rank']<=256)) or (mode not in ('xtilt','ytilt') and 'roundingPolicy' in a):return False
+  if angular and behavior.get('strokeInput')!={'version':1,'initialDirection':'cursorHistory'}:return False
   if 'geometry' in a:
    g=a['geometry']
    if not isinstance(g,dict) or set(g)!={'version','frames'} or type(g['version']) is not int or g['version']!=1 or not isinstance(g['frames'],list) or len(g['frames'])!=len(a['frames']):return False
@@ -78,7 +90,7 @@ def hatching_opaque_wash263_scope(d):
    if native is not None and (native['version']!=2 or native['width']!=g['frames'][0]['sourceWidth'] or native['height']!=g['frames'][0]['sourceHeight']):return False
   if a['mode'] in ('pressure','velocity'):
    if type(a.get('rank')) is not int or not 1<=a['rank']<=(256 if a['mode']=='velocity' else 2147483647):return False
-  elif 'rank' in a:return False
+  elif mode not in ('angular','xtilt','ytilt') and 'rank' in a:return False
  if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
  if (tip['kind']=='bitmap' or 'mask' in tip) and (not isinstance(tip.get('mask'),str) or re.fullmatch(r'asset:[a-f0-9]{64}',tip['mask']) is None):return False
  if 'maskBounds' in tip:
