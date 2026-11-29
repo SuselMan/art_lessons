@@ -5,7 +5,8 @@ import { installBrushLibrary } from './brushLibrary'
 import { createTestEngine, makeLayerAdd, makeStroke, paperReady, pointerSample } from './testing/engineTestUtils'
 
 // Captured from the synthetic timed Hatching KPP used by the public-import test.
-const brush=candidate as BrushDescriptor
+const brush=structuredClone(candidate) as BrushDescriptor
+brush.hatching!.nativeGeometry={version:1,width:20,height:12,brushScale:1}
 const preset=`brush:${brush.id}@265`
 
 it('captures timed hatching mask inputs through author, preview and replay',async()=>{
@@ -16,6 +17,7 @@ it('captures timed hatching mask inputs through author, preview and replay',asyn
  try{
   for(const e of [author,peer,history,chunked]){await paperReady(e);e.appendOperation(makeLayerAdd('owner','ink'));e.setActiveLayer('ink')}
   author.setTool('digitalBrush');author.setPencil(preset);author.setSize(16)
+  const geometryUniform=vi.spyOn(author['gl'],'uniform4f')
   author['_onStart'](pointerSample(8,8,{pressure:1,timeStamp:0}))
   author['_onMove'](pointerSample(20,8,{pressure:1,timeStamp:5}))
   author['_onMove'](pointerSample(32,8,{pressure:1,timeStamp:10}))
@@ -24,6 +26,7 @@ it('captures timed hatching mask inputs through author, preview and replay',asyn
   if(author['_authorInputError'])throw author['_authorInputError']
   expect(author['_strokeLayerId']).toBeTruthy()
   expect(author['_previewBuf']).toBeTruthy()
+  expect(geometryUniform.mock.calls.some(([location])=>(location as unknown as {name?:string})?.name==='u_hatchBackgroundRect')).toBe(true)
   const previewPaint=vi.spyOn(author as never,'_paintDabs' as never)
   author['_onPredict']([pointerSample(56,8,{pressure:1,timeStamp:20}),pointerSample(68,8,{pressure:1,timeStamp:25}),pointerSample(80,8,{pressure:1,timeStamp:30}),pointerSample(92,8,{pressure:1,timeStamp:35})])
   expect(previewPaint).toHaveBeenCalled()

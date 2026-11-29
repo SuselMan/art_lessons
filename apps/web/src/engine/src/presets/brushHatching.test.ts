@@ -23,7 +23,8 @@ it('validates geometry and generates an opt-in shader without changing legacy',(
 it('assembles a coloured request before common opacity and keeps historical line-only branch explicit',()=>{
  const source=hatchingStampFragment(createBrushStampFragment(true,true,true))
  expect(source).toContain('uniform vec4 u_hatchBackground')
- expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),u_hatchBackground,hatch,1.0,1.0)')
+ expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),background,hatch,1.0,1.0)')
+ expect(source).toContain('background.a*=mix(1.0,inside,u_hatchBackgroundClipped)')
  expect(source).toContain('pigment=request.a>0.0?request.rgb/request.a:vec3(0.0)')
  expect(source).toContain('shape*=request.a')
  expect(source).toContain('else shape*=hatch')
