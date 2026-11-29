@@ -13,7 +13,7 @@ class GeneratorInvalid872(unittest.TestCase):
   self.assertEqual(auto_generator_diameter(ET.Element('MaskGenerator',{'radius':'2','diameter':'bad'})),2)
   with self.assertRaisesRegex(ValueError,'Non-finite'):auto_generator_diameter(ET.Element('MaskGenerator',{'diameter':'nan'}))
  def test_public_root_old_identity_and_missing_default(self):
-  for attrs,expected,changed in (({'diameter':'bad'},.01,True),({'diameter':''},.01,True),({},1,False),({'diameter':'2'},2,False),({'radius':'3','diameter':'bad'},3,False)):
+  for attrs,expected,changed in (({'diameter':'bad'},0,True),({'diameter':''},0,True),({},1,False),({'diameter':'2'},2,False),({'radius':'3','diameter':'bad'},3,False)):
    with self.subTest(attrs=attrs),tempfile.TemporaryDirectory() as tmp:
     definition=f.generator(**attrs);source=f.kpp(definition);brush=f.imported(tmp,definition)
     self.assertEqual(brush['sourceDefaults']['sizePx'],expected)
@@ -31,5 +31,5 @@ class GeneratorInvalid872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);source=f.kpp(f.generator(diameter='bad'));catalog=Catalog(root/'source');row=preset(source,'invalid.kpp',catalog,{})
    catalog.brushes.append(row);bundle=root/'bundle.json';bundle.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
-   target=Catalog(root/'copy');portable_bundle(bundle,target)
-   self.assertEqual(target.brushes,[row]);self.assertEqual(target.brushes[0]['sourceDefaults']['sizePx'],.01)
+   target=Catalog(root/'copy')
+   with self.assertRaisesRegex(ValueError,'not yet supported'):portable_bundle(bundle,target)

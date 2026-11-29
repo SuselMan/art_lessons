@@ -372,6 +372,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
   else:
    size=child_result.get('sourceDefaults',{}).get('sizePx')
+   if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01
    if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
    dual['sizePolicy']={'kind':'resource','diameter':size}
   b['dual']=dual

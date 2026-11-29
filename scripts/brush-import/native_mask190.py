@@ -169,6 +169,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
         else:child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
     else:
         size=components[1].get('sourceDefaults',{}).get('sizePx')
+        if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01
         if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
         dual['sizePolicy']={'kind':'resource','diameter':size}
     if master260 is None:parent['behavior']['dual']=dual

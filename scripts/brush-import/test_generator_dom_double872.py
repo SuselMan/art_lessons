@@ -25,16 +25,18 @@ class GeneratorDomDouble872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    definition=fixtures.generator(radius='1_0',diameter='30')
    brush=fixtures.imported(tmp,definition)
-   self.assertEqual(brush['sourceDefaults']['sizePx'],.01)
+   self.assertEqual(brush['sourceDefaults']['sizePx'],0)
+   self.assertEqual(brush['descriptor']['tip']['generatorSize'],{'version':1,'authoredDiameter':0})
    self.assertNotEqual(brush['descriptor']['id'],finalize_identity(copy.deepcopy(brush['descriptor']),fixtures.kpp(definition))['id'])
  def test_invalid_radius_is_used_in_masking_child(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'radius':'1_0','diameter':'30'})
    self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})
+   self.assertEqual(brush['descriptor']['behavior']['dual']['brush']['tip']['generatorSize'],{'version':1,'authoredDiameter':0})
  def test_invalid_diameter_root_and_mask(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.imported(tmp,fixtures.generator(diameter='1_0'))
-   self.assertEqual(brush['sourceDefaults']['sizePx'],.01)
+   self.assertEqual(brush['sourceDefaults']['sizePx'],0)
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'diameter':'1_0'})
    self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})

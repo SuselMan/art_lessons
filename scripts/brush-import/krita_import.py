@@ -3025,10 +3025,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=262
         if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
         notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
+    if kind=='auto_brush' and source_size==0:
+        # WIP: preserve generator zero separately from minimum allocation.
+        # Public/portable validators reject this option until runtime is ready.
+        d['tip']['generatorSize']={'version':1,'authoredDiameter':0}
+        notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
-        result['sourceDefaults']={'sizePx':clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
+        result['sourceDefaults']={'sizePx':0 if kind=='auto_brush' and source_size==0 else clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
     return with_resource_notes(result)
 
 
@@ -3539,7 +3544,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                 new=auto_generator_diameter(generator,1)
                 if (isinstance(raw,str) and
                     new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
-                    result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
+                    result['sourceDefaults'].get('sizePx') == (0 if new==0 else clamp(new,.01,10000))):
                     from legacy_radius872 import definitely_invalid_ascii
                     revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
