@@ -6,7 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import {operationReadLayerIds,type Operation} from '@grafetto/shared'
 
 import { prisma } from '../db/prisma.js'
-import { rooms, type RoomRecord } from './roomRegistry.js'
+import { flushRoomWrites, rooms, type RoomRecord } from './roomRegistry.js'
 import { permitsSnapshotWatermark } from './firstSnapshotPolicy.js'
 import { isCoveredBySnapshot, layerStateIdsOf } from './snapshotCoverage.js'
 import { deriveLayerIds } from './structuralLog.js'
@@ -195,6 +195,20 @@ export async function saveSnapshot(
   }
   if (cutsGeneratorGesture(record.operations, seq, new Set(layers.keys()))) {
     return { ok: false, error: 'not_a_checkpoint_seq' }
+  }
+
+  // Acknowledged operations are normally persisted in the background.
+  // Never let a snapshot evict a generator retry's only durable id before
+  // the write is visible. The queue logs failures rather than propagating
+  // them, so waiting alone is insufficient: verify every relevant row.
+  const generatorRows = record.operations.filter(op => op.type === 'stroke' && op.generatorInput264 !== undefined && layers.has(op.layerId) && (op.seq ?? Infinity) <= seq)
+  if (generatorRows.length) {
+    await flushRoomWrites(roomId)
+    const stored = await prisma.operation.findMany({
+      where: { roomId, id: { in: generatorRows.map(op => op.id) } }, select: { id: true, seq: true },
+    })
+    const durable = new Map(stored.map(row => [row.id, row.seq]))
+    if (generatorRows.some(op => durable.get(op.id) !== op.seq)) return { ok: false, error: 'not_a_checkpoint_seq' }
   }
 
   // (#462) The structure a client sends has to agree with the log the server
