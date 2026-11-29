@@ -18,6 +18,9 @@ describe('canonical source request capture',()=>{
     const resized=system(false);resized.captureGenerator264=true
     expect(resized.startStroke(0,20,1,0,0,.01)[0].generatorDiameter).toBe(.01)
     expect(resized.forkForPreview().captureGenerator264).toBe(true)
+    const allocation=system(true);allocation.captureGenerator264=true
+    const zero=allocation.startStroke(0,20,1,0,0,0)[0]
+    expect(zero.generatorDiameter).toBe(0);expect(zero.sourceSize).toBe(1)
   })
   it('records double marker geometry for author, preview and endpoint without changing legacy capture',()=>{
     const s=system(false,()=>.123456789012345);s.captureMarker258=true
