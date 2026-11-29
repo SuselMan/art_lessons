@@ -40,3 +40,12 @@ it('applies the imported unchecked thickness factor while retaining historical s
  expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[]}}})).toBe(4)
  expect(sample(base)).toBe(4)
 })
+
+it('carries recorded allocation inputs into geometry-enabled hatching stamps',()=>{
+ const dab:Dab={x:3,y:4,size:8,pressure:.5,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0,sourceSize:Math.fround(16.3),sourceScale:.5}
+ const base:BrushDescriptor={...DIGITAL_BRUSHES[0],hatching:{...h,nativeGeometry:{version:1,width:12,height:9,brushScale:2}}}
+ const stamp=behaviorStampsForDab(base,dab,beginBrushBehavior(dab),[1,1,1])[0]
+ expect(stamp.hatchingSource).toEqual({size:Math.fround(16.3),scale:.5})
+ const legacy={...base,hatching:h}
+ expect(behaviorStampsForDab(legacy,dab,beginBrushBehavior(dab),[1,1,1])[0].hatchingSource).toBeUndefined()
+})
