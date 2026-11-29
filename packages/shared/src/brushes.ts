@@ -1306,20 +1306,21 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   if(!stationaryRole&&brush.model==='mixer'&&brush.texture?.eraseId!==undefined&&!hasColorSmudge193Scope(brush)&&!isTextureCombinations191Scope(brush)&&!hasSmudgeTextureErase131Scope(brush))return false
   const mask190=hasHatchingMaskWash265Candidate(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||stationaryMask||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||hasIndependentMask190Scope(brush)||isTextureCombinations191Scope(brush),resize140=hasBristleInitializationScope(brush,stationaryRole?STATIONARY195_STRUCTURE:undefined),allocation=mask190||!!brush.hatching?.nativeGeometry||!!brush.behavior?.sequentialRandom||resize140, direction=mask190||!!brush.behavior?.strokeInput||!!brush.tangentNormal||rateInputs?.sourceAngle===true, time=brushRequiresSourceTime(brush)
   if(!stationaryRole&&brush.model==='mixer'&&brush.version>=129&&time&&!hasColorSmudge193Scope(brush)&&!hasFilterMask192Scope(brush)&&!isTextureCombinations191Scope(brush)&&!hasLegacySmudgeTiming129Scope(brush)&&!hasDeformTimer160Scope(brush))return false
-  const velocity=rateInputs?.normalizedSpeed===true||brush.tip.animation?.mode==='velocity'||brush.behavior?.dual?.brush.tip.animation?.mode==='velocity'||brush.tip.animation?.mode==='dimensions'&&brushAnimationUsesMode(brush.tip.animation,'velocity')
-  const tilt=brush.tip.animation?.mode==='xtilt'?'tiltX':brush.tip.animation?.mode==='ytilt'?'tiltY':undefined
+  const animations=[brush.tip.animation,brush.behavior?.dual?.brush.tip.animation].filter((a):a is NonNullable<typeof a>=>a!==undefined)
+  const velocity=rateInputs?.normalizedSpeed===true||animations.some(a=>brushAnimationUsesMode(a,'velocity'))
   if(!brushRequiresSourceInputs(brush))return true
-  const animation=brush.tip.animation,dims=animation?.mode==='dimensions',pressure=dims&&brushAnimationUsesMode(animation,'pressure')
-  const validTilt=(d:import('./stroke.js').Dab):boolean=>{
-    if(tilt)return gihTiltIndex(d[tilt],animation?.rank)!==undefined
-    if(!dims||!animation?.dimensions)return true
+  const pressure=animations.some(a=>a.mode==='dimensions'&&brushAnimationUsesMode(a,'pressure'))
+  const validTilt=(d:import('./stroke.js').Dab):boolean=>animations.every(animation=>{
+    const tilt=animation.mode==='xtilt'?'tiltX':animation.mode==='ytilt'?'tiltY':undefined
+    if(tilt)return gihTiltIndex(d[tilt],animation.rank)!==undefined
+    if(animation.mode!=='dimensions'||!animation.dimensions)return true
     let stride=animation.dimensions.reduce((n,v)=>n*v.rank,1)
     for(const dimension of animation.dimensions){
       stride/=dimension.rank
       if((dimension.mode==='xtilt'||dimension.mode==='ytilt')&&gihTiltIndex(d[dimension.mode==='xtilt'?'tiltX':'tiltY'],dimension.rank,stride)===undefined)return false
     }
     return true
-  }
+  })
   const initializedSize=resize140?(dabs[0]?.sourceSize??endpoint?.sourceSize):undefined
   const valid=(d: import('./stroke.js').Dab):boolean=>!!d
     &&(brush.version!==258||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
