@@ -10,7 +10,7 @@ export interface ReplayRibbonChunk {
   washStrokeId?: string
   target: ILayerBuffer
   scratch: RibbonStrokeScratch
-  lastDab: Dab
+  lastDab?: Dab
   usedAt?: number
 }
 
@@ -56,7 +56,7 @@ export class RibbonReplayCache {
    *  operation restores zero padding and continues the exact stored state.
    *  Keyed as the cache is; `target` is the layer buffer it mirrors. */
   spilled = new Map<string, {
-    target: ILayerBuffer; userId: string | undefined; washStrokeId?: string; lastDab: Dab; spill: SpilledScratch
+    target: ILayerBuffer; userId: string | undefined; washStrokeId?: string; lastDab?: Dab; spill: SpilledScratch
   }>()
 
   /** (§17.68) Open washes whose state could be neither kept nor spilled. Their
@@ -79,7 +79,7 @@ export class RibbonReplayCache {
     washStrokeId?: string
     target: ILayerBuffer
     scratch: RibbonStrokeScratch
-    lastDab: Dab
+    lastDab?: Dab
     /** (§17.68) performance.now() of its last operation - see _enforceGpuBudget. */
     usedAt?: number
   }>()
@@ -175,7 +175,6 @@ export class RibbonReplayCache {
       this.lost.delete(key)
       this.ctx.rebuildLostWash(target)
     }
-    if (!dabs.length) throw Error('Generator operation-only replay requires an existing scratch')
     const scratch = new RibbonStrokeScratch(this.ctx.ribbonScratchPool(), profile.ink, profile.normalizeDeposit)
     scratch.beginStroke()
     this.chunks.set(key, {

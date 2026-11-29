@@ -50,3 +50,20 @@ it('preserves an independent generator RNG cursor through an empty-root spill',(
   expect(restored?.generatorRandom264).not.toBe(scratch.generatorRandom264)
  }finally{restored?.destroy();scratch.destroy();target.destroy();pool.destroy()}
 })
+
+it('retains scratch across an operation-only first batch and later root dab',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,32,32)
+ const cache=new RibbonReplayCache({ribbonScratchPool:()=>pool,destroyed:()=>false,contextLost:()=>false,inJobStep:()=>true,gpuBudget:()=>Infinity,settlingScratch:()=>undefined,completeSettle:()=>{},finishedChunk:()=>undefined,rebuildLostWash:()=>{},scheduleBudgetCheck:()=>{},washGpuBytes:()=>0})
+ const profile={ink:false,normalizeDeposit:false} as RibbonProfile
+ const dab={x:4,y:4,size:4,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0}
+ try{
+  expect(cache.replayChunkScratch(target,'gesture',undefined,[],profile)).toBeNull()
+  const first=cache.replayChunkScratch(target,'gesture',undefined,[],profile,true)!
+  first.scratch.generatorRandom264={version:1,state:[17,31,63],draws:4}
+  const next=cache.replayChunkScratch(target,'gesture',undefined,[dab],profile,true)!
+  expect(next.scratch).toBe(first.scratch);expect(next.prevDab).toBeUndefined()
+  const empty=cache.replayChunkScratch(target,'gesture',undefined,[],profile,true)!
+  expect(empty.scratch).toBe(first.scratch);expect(empty.prevDab).toBe(dab)
+  expect(empty.scratch.generatorRandom264?.draws).toBe(4)
+ }finally{for(const chunk of cache.chunks.values())chunk.scratch.destroy();target.destroy();pool.destroy()}
+})
