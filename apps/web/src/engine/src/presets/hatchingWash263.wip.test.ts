@@ -17,6 +17,7 @@ import{mask190RootExecution,mask190ChildExecution}from'./independentMask190'
 import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,prepareLoadedHatchingMask265,requireHatchingMask265Child}from'./hatchingMask265'
 import{installBrushPixels}from'./importedBrushes'
 import{prepareLoadedHatchingTextureWash267}from'./hatchingTextureWash267'
+import{hatchingWash263Binding}from'./hatchingWash263'
 
 it('recognizes texture Wash structure without granting library admission',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor
@@ -26,6 +27,10 @@ it('recognizes texture Wash structure without granting library admission',()=>{
  const texture={id:`asset:${'c'.repeat(64)}`,periodPx:8,strength:.5,application:{mode:'overlay',soft:false},patternSize:{width:4,height:4},offset:{x:0,y:0,randomX:false,randomY:false}}
  const candidate={...b,version:267,texture}
  expect(hasHatchingTextureWash267Candidate(candidate)).toBe(true)
+ const signature=hatchingWash263Binding(candidate as typeof b,false)
+ expect(()=>hatchingWash263Binding(candidate as typeof b,false,signature)).not.toThrow()
+ expect(()=>hatchingWash263Binding({...candidate,texture:{...texture,strength:.7}} as typeof b,false,signature)).toThrow('descriptor changed')
+ expect(()=>hatchingWash263Binding(candidate as typeof b,true)).toThrow('scope')
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).toThrow('asset unavailable')
  installBrushPixels(texture.id,new Uint8Array(64))
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).not.toThrow()
