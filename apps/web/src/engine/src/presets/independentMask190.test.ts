@@ -78,6 +78,7 @@ it('WIP retains a zero resource generator separately from child allocation',()=>
  const input={...point(),generatorDiameter:20}
  // Synthetic capability only: public admission still rejects the option.
  const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
+ expect(()=>assertBrushSourceInputs(child,[point()],undefined,experimental)).toThrow('Invalid generator diameter')
  const out=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,experimental)
  expect(out[0].generatorDiameter).toBe(0)
  expect(out[0].sourceSize).toBe(1)
