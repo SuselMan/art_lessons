@@ -1,13 +1,15 @@
 import { hasParticleMask212Candidate,hasNativePixel202Scope,hasStationary195Scope,resolveStationary195Role,type Stationary195Role,hasSketchSpray194Scope,hasColorSmudge193Scope,hasFilterMask192Scope, hasIndependentMask190Scope, isTextureCombinations191Scope, brushRequiresSourceTime, brushRequiresRandomContext, brushUsesGradient, brushAnimationUsesMode, type BrushDescriptor } from '@grafetto/shared'
 import type { BrushExecutionContext } from './brushExecutionContext'
+import {prepareLoadedHatchingMask265,hatchingMask265Binding} from './hatchingMask265'
 
 /** Internal execution capability, never an operation/dab/wire field. The whole
  * root descriptor is validated before creating the compact child role. */
 export interface MaskRole190 {
-  readonly version?:190|191|192|193|194|195|202|212|260
+  readonly version?:190|191|192|193|194|195|202|212|260|265
   readonly stationary195?:Stationary195Role
   readonly particle212Snapshot?: string
   readonly master260Snapshot?: string
+  readonly hatching265Snapshot?: string
   readonly rootId: string
   readonly childId: string
   readonly role: 'primary' | 'child'
@@ -18,7 +20,7 @@ export interface MaskRole190 {
 }
 export function mask190Role(brush: BrushDescriptor, execution?: BrushExecutionContext): MaskRole190['role'] | undefined {
   const role = execution?.maskRole190
-  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) {
+  if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260 && brush.version !== 265) {
     if (role) throw Error('Mask190 execution role requires descriptor190')
     return undefined
   }
@@ -27,6 +29,13 @@ export function mask190Role(brush: BrushDescriptor, execution?: BrushExecutionCo
   return role.role
 }
 export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
+  if(brush.version===265){
+    const signature=prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase).signature
+    const child=brush.behavior!.dual!.brush,previous=execution?.maskRole190
+    if(previous){if(previous.version!==265||previous.role!=='primary'||previous.rootId!==brush.id||previous.childId!==child.id||previous.hatching265Snapshot!==signature)throw Error('Invalid or changed Hatching mask265 execution');return execution}
+    const speed=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;if('control'in v&&v.control==='speed')return true;return Object.entries(v).some(([k,x])=>k!=='dual'&&speed(x))}
+    return {...execution,maskRole190:{version:265,rootId:brush.id,childId:child.id,role:'primary',hatching265Snapshot:signature,needTime:brushRequiresSourceTime(brush),needSpeed:[brush,child].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speed(b.behavior)),needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush)}}
+  }
   if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) return execution
   if (execution?.maskRole190?.role === 'child') {
     mask190Role(brush, execution)
@@ -53,7 +62,13 @@ export function assertMaster260BoundChild(root:BrushDescriptor,child:BrushDescri
  const role=execution?.maskRole190
  if(root.version!==260||!hasIndependentMask190Scope(root)||root.behavior?.dual?.brush!==child||role?.version!==260||role.role!=='child'||role.rootId!==root.id||role.childId!==child.id||role.master260Snapshot!==master260Signature(root))throw Error('Invalid or changed master mask260 child')
 }
+export function assertHatching265BoundChild(root:BrushDescriptor,child:BrushDescriptor,execution?:BrushExecutionContext):void {
+ const role=execution?.maskRole190
+ if(root.version!==265||root.behavior?.dual?.brush!==child||role?.version!==190||role.role!=='child'||role.rootId!==root.id||role.childId!==child.id||!role.hatching265Snapshot)throw Error('Invalid Hatching mask265 child capability')
+ hatchingMask265Binding(root,false,role.hatching265Snapshot)
+}
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
+  if(root.version===265){const role=execution?.maskRole190;if(!role||role.version!==265||role.role!=='primary'||role.rootId!==root.id||role.childId!==root.behavior?.dual?.brush.id||!role.hatching265Snapshot)throw Error('Missing Hatching mask265 primary capability');hatchingMask265Binding(root,false,role.hatching265Snapshot);return {...execution,maskRole190:{...role,version:190,role:'child'}}}
   if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212 && root.version !== 260) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')
   // The194/195/212 roots own a child of its own revision family. The child role

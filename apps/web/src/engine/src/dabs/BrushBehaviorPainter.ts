@@ -35,7 +35,7 @@ import{usesNativeFilterMask,usesNativeSketchSpray}from'../presets/nativeBrushFea
 import{NativeTipPlan194}from'../presets/nativeTipPlan194'
 import{isRegisteredBrushDescriptor}from'../presets/importedBrushes'
 
-import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild } from '../presets/independentMask190'
+import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild, assertHatching265BoundChild } from '../presets/independentMask190'
 import{assertRecordedPen188Inputs}from '../presets/recordedPen188'
 import{assertAnimatedAlphaChild184Ready}from'../presets/animatedAlphaChild184'
 import{assertTextureGradientWash180Scope}from'@grafetto/shared'
@@ -605,7 +605,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // or when centreline resampling emits no new secondary dab.
       markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
     }
-    const child=brush.version===260?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
+    const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
     return {secondaryState,secondaryDirty}
   }
@@ -848,6 +848,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===233&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
+    if(execution?.maskRole190?.hatching265Snapshot&&execution.maskRole190.role==='child'){
+      if(!maskResourceRoot190)throw Error('Missing Hatching mask265 owner')
+      assertHatching265BoundChild(maskResourceRoot190,brush,execution)
+    }
     if(brush.version===260&&execution?.maskRole190?.role==='child'){
       if(!maskResourceRoot190)throw Error('Missing master mask260 owner')
       assertMaster260BoundChild(maskResourceRoot190,brush,execution)
