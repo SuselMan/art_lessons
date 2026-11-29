@@ -1,6 +1,14 @@
 import {expect,it} from 'vitest'
 import {GeneratorAuthorCapture264} from './generatorAuthorCapture.wip'
 import type {GeneratorInput264} from '../../../../../../packages/shared/src/generatorInputOperations.wip'
+it('ends a cancelled accepted prefix exactly once at its last input',()=>{
+ const capture=new GeneratorAuthorCapture264()
+ expect(capture.finishCancelled()).toBe(false)
+ capture.append({kind:'start',x:4,y:8,pressure:.5,tiltX:0,tiltY:0,baseSize:1,speed:0,time:7})
+ expect(capture.finishCancelled()).toBe(true)
+ expect(capture.finishCancelled()).toBe(true)
+ expect(capture.snapshot()[0].operations.map(input=>[input.kind,input.x,input.time])).toEqual([['start',4,7],['end',4,7]])
+})
 it('retains failed durable transfers and records inputs while storage is pending',async()=>{
  const capture=new GeneratorAuthorCapture264()
  const event:GeneratorInput264={kind:'move',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}

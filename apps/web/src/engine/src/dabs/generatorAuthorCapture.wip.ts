@@ -12,7 +12,7 @@ export class GeneratorAuthorCapture264 {
   append(input: GeneratorInput264): void {
     if(this.transferring && !this.durableTransfer)throw Error('Generator input transfer is in progress')
     // Bounded until the author transport can drain accepted operations.
-    if (this.count >= 65536) throw Error('Generator input capture exceeds experimental limit')
+    if (this.count >= 65536 && !(this.count===65536 && input.kind==='end')) throw Error('Generator input capture exceeds experimental limit')
     if (this.current.length === 1024) {
       this.batches.push({version:1,operations:this.current})
       this.current = []
@@ -57,5 +57,12 @@ export class GeneratorAuthorCapture264 {
   snapshot(): GeneratorInputOperations264[] {
     return [...this.batches, ...(this.current.length ? [{version:1 as const,operations:this.current}] : [])]
       .map((batch,index) => ({version:1 as const,operations:batch.operations.map(input=>({...input})),...(index===0 && this.settings?{sampler:{...this.settings}}:{})}))
+  }
+  /** Cancellation retains the accepted prefix and ends at its last input. */
+  finishCancelled(): boolean {
+    const last=this.current[this.current.length-1] ?? this.batches[this.batches.length-1]?.operations.at(-1)
+    if(!last)return false
+    if(last.kind!=='end')this.append({...last,kind:'end'})
+    return true
   }
 }

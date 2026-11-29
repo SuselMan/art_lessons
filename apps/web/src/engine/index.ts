@@ -2317,6 +2317,9 @@ export class PencilEngine implements PencilEngineAPI {
   // Experimental author capture. Kept private while server admission and
   // operation-aware rendering remain closed. Never silently truncate a stroke.
   private _generatorInput264: GeneratorAuthorCapture264 | null = null
+  // WIP: hold accepted cancelled inputs and immutable metadata until the
+  // durable generator transport owns them. Public admission remains closed.
+  private _cancelledGenerator264 = new Map<string, {capture:GeneratorAuthorCapture264; operation:StrokeOperation; layers:string[]}>()
   private _generatorChildSampler264: DabSystem | null = null
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
@@ -7432,6 +7435,13 @@ export class PencilEngine implements PencilEngineAPI {
     this._stopAirbrush();this._authorInput.cancel();this._authorTasks.reset()
     if(!owned)return
     const id=this._strokeId,layers=this._strokeLayerId?[this._strokeLayerId,...this._strokeExtraLayerIds]:[]
+    if(id && this._strokeLayerId && this._generatorInput264?.finishCancelled()) {
+      const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:id,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      this._cancelledGenerator264.set(id,{capture:this._generatorInput264,operation,layers:[...layers]})
+      this._generatorInput264=null
+    }
     const scratch=this._ribbonStrokeScratch
     if(scratch){
       if(this._settle?.scratch===scratch)this._cancelSettle()
