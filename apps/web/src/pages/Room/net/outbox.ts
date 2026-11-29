@@ -234,6 +234,22 @@ export class Outbox {
     }
   }
 
+  /** Atomically transfer all target layers of one generator input batch. */
+  async enqueueDurableBatch(ops: readonly Operation[]): Promise<void> {
+    if (this.disposed || !ops.length) throw new Error('outbox: disposed or empty batch')
+    const ids = new Set(ops.map(op => op.id))
+    if (ids.size !== ops.length || ops.some(op => this.pending.has(op.id) || this.durableWrites.has(op.id))) throw new Error('outbox: duplicate durable operation')
+    for (const id of ids) this.durableWrites.add(id)
+    const entries = ops.map(op => ({ op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }))
+    try {
+      await this.storage.putMany(entries)
+      if (this.disposed) return
+      for (const entry of entries) this.pending.set(entry.op.id, entry)
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      for (const entry of entries) this.attempt(entry.op.id)
+    } finally { for (const id of ids) this.durableWrites.delete(id) }
+  }
+
   /** (#313) Pulls a previous page load's unconfirmed work into the live
    *  queue *without* attempting to send any of it.
    *

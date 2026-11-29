@@ -34,6 +34,17 @@ async function flushMicrotasks(times = 6): Promise<void> {
 }
 
 describe('Outbox', () => {
+  it('does not send any target layer if atomic durable batch storage fails', async () => {
+    const storage = createInMemoryOutboxStorage()
+    storage.putMany = async () => { throw Error('disk unavailable') }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await expect(outbox.enqueueDurableBatch([op('layer-a'), op('layer-b')])).rejects.toThrow('disk unavailable')
+    expect(await storage.getAll(ROOM)).toEqual([])
+    expect(outbox.pendingCount).toBe(0)
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('retains rejected generator inputs across reload without retrying them', async () => {
     const storage = createInMemoryOutboxStorage()
     const generator = { ...op('generator-rejected'), generatorInput264: { version: 1, operations: [] } } as StrokeOperation
