@@ -1,5 +1,5 @@
 import {hasImageStampErase262Scope} from '@grafetto/shared'
-import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate} from '@grafetto/shared'
+import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate} from '@grafetto/shared'
 import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
 import {hasPixelHsy254Scope} from '@grafetto/shared'
 import {hasPixelHsl253Scope} from '@grafetto/shared'
@@ -159,11 +159,11 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(brush.version===260&&capturedErase)throw Error('Master mask260 erase override is not supported')
   if(brush.version===262&&(!hasImageStampErase262Scope(brush)||!capturedErase))throw Error('Invalid IMAGESTAMP erase262 preparation scope')
   if(brush.version===266&&(!hasHatchingNoisyWash266Candidate(brush)||capturedErase))throw Error('Invalid Hatching noisy Wash266 preparation scope')
-  if(brush.version===267&&(!hasHatchingTextureWash267Candidate(brush)||capturedErase))throw Error('Invalid Hatching texture Wash267 preparation scope')
+  if(brush.version===267&&(!hasHatchingTextureWash267Candidate(brush)||capturedErase!==!!brush.behavior?.erase))throw Error('Invalid Hatching texture Wash267 preparation scope')
   if(brush.version===263&&(!hasHatchingOpaqueWash263Scope(brush)||capturedErase))throw Error('Invalid Hatching opaque Wash263 preparation scope')
   if(brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&(!hasHatchingTimedWash195Scope(brush)||capturedErase))throw Error('Invalid Hatching timed Wash195 preparation scope')
-  const mask190=brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):usesNativeSketchSpray(brush)?hasSketchSpray194Scope(brush):usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):usesNativeFilterMask(brush)?hasFilterMask192Scope(brush):usesNativePixelMaterials(brush)?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush)
-  if((brush.version===202||brush.version===195||brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush))&&!mask190)throw Error('Invalid whole Mask190 preparation scope')
+  const mask190=brush.version===265?hasHatchingMaskWash265Candidate(brush):brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):usesNativeSketchSpray(brush)?hasSketchSpray194Scope(brush):usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):usesNativeFilterMask(brush)?hasFilterMask192Scope(brush):usesNativePixelMaterials(brush)?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush)
+  if((brush.version===265||brush.version===202||brush.version===195||brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush))&&!mask190)throw Error('Invalid whole Mask190 preparation scope')
   if(!mask190)assertAnimatedAlphaChild184Ready(brush,capturedErase)
   if(brush.spray&&brush.version===155&&(!hasSprayRectangleNoise155Scope(brush)||capturedErase))throw Error('Invalid Spray rectangle noise155 scope')
   if((brush.mixer?.colorRateComposite==='dodge'||brush.mixer?.colorRateComposite==='burn')&&(!usesNativePixelMaterials(brush)&&!usesNativeSmudgeFeatures(brush)&&(!hasLegacyColorSmudgeDodgeBurn176Scope(brush)||capturedErase)))throw Error('Invalid legacy foreground DodgeBurn176 scope')
@@ -242,7 +242,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
       if(b!==brush||b.version<105)throw Error('Texture105 requires a root prepared brush')
       if(usesNativeFilterMask(b)&&mask190){/* Native Filter uses the existing scalar alpha texture shader. */}
       else if(b.model==='mixer')usesColorSmudgeTexture(b)
-      else if(!hasCloneTexture218Scope(b)&&!hasHatchingTexture222Scope(b)&&(b.model!=='stamp'||b.behavior?.dual&&!mask190||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>b[k as keyof BrushDescriptor]!==undefined)))throw Error('Texture105 requires root Pixel or modern MASK')
+      else if(!hasCloneTexture218Scope(b)&&!hasHatchingTexture222Scope(b)&&!hasHatchingTextureWash267Candidate(b)&&!hasHatchingMaskWash265Candidate(b)&&(b.model!=='stamp'||b.behavior?.dual&&!mask190||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>b[k as keyof BrushDescriptor]!==undefined)))throw Error('Texture105 requires root Pixel or modern MASK')
     }
     if(b.bristle?.version===2&&b.bristle.ink.useSaturation){
       if(painter!=='stamp'||!b.bristle.saturationLookup)throw Error('Compiled Bristle saturation requires the stamp renderer')

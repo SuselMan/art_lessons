@@ -6,6 +6,11 @@ export interface HatchingMask265Capability { readonly root:BrushDescriptor; read
 export function prepareHatchingMask265Capability(root:BrushDescriptor,assets:unknown,erase:boolean):HatchingMask265Capability {
  const signature=hatchingMask265Binding(root,erase)
  if(!validateHatchingMask265Child(root,assets))throw Error('Invalid Hatching mask265 child or resources')
+ if(root.texture){
+  if(!Array.isArray(assets))throw Error('Missing Hatching mask265 texture resources')
+  const texture=root.texture,main=assets.find(a=>a?.id===texture.id),other=texture.eraseId?assets.find(a=>a?.id===texture.eraseId):undefined
+  if(!main||!Number.isInteger(main.size)||texture.patternSize&&(texture.patternSize.width>main.size||texture.patternSize.height>main.size)||texture.eraseId&&(!other||other.size!==main.size))throw Error('Invalid Hatching mask265 texture resources')
+ }
  return Object.freeze({root,signature})
 }
 export function requireHatchingMask265Child(capability:HatchingMask265Capability,child:BrushDescriptor):void {
