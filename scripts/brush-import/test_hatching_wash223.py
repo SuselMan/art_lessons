@@ -1,5 +1,6 @@
 """Ordinary native Hatching Wash uses the versioned alpha-darken path."""
-import base64, copy, json, tempfile, unittest
+import base64, copy, io, json, tempfile, unittest
+from PIL import Image
 from pathlib import Path
 from brush_contract import Catalog
 from krita_import import preset, convert_krita
@@ -7,6 +8,21 @@ from test_krita import kpp
 from convert import portable_bundle, validate_portable_profile
 
 class HatchingWash223(unittest.TestCase):
+ def test_predefined_png_native_geometry_public_and_timed(self):
+  image=io.BytesIO();tip=Image.new('RGBA',(12,7),(0,0,0,180));tip.putpixel((0,0),(0,0,0,0));tip.save(image,format='PNG')
+  definition='<Brush type="png_brush" filename="tip.png" BrushVersion="2" scale="2"/>'
+  for timed in (False,True):
+   with self.subTest(timed=timed),tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);path=root/'preset.kpp'
+    extra='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'
+    if timed:extra+='<param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">2</param>'
+    path.write_bytes(kpp(definition,extra,engine='hatchingbrush'))
+    catalog=Catalog(root/'out');convert_krita(path,catalog,{'tip.png':image.getvalue()})
+    self.assertFalse(catalog.skipped);self.assertEqual(len(catalog.brushes),1)
+    self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':12,'height':7})
+    library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']}
+    bundle=root/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}));restored=Catalog(root/'restored');portable_bundle(bundle,restored)
+    self.assertEqual(restored.brushes,catalog.brushes)
  def test_private_mask265_assembles_hatching_and_pixel_child(self):
   from native_mask190 import lower_pair
   from krita_import import _preset_impl

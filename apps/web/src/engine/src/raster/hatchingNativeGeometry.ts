@@ -1,8 +1,6 @@
 /**
- * Geometry primitive for the unfinished native Hatching dab path.
- * Inputs are Krita's original integer brush dimensions and already-normalized
- * shape scale/ratio/rotation. This is deliberately not wired into painting:
- * source dimensions and splitCoordinate still need to be captured on import.
+ * Inputs are Krita's original integer brush dimensions and normalized
+ * shape scale/ratio/rotation.
  *
  * Mirrors KisQImagePyramid::baseBrushTransform/roundRect/imageSize at pinned
  * Krita bd6e8d061d2f0388c5b10278786cf0fe62e3135f.
@@ -44,4 +42,9 @@ export function hatchingNativeBackgroundRect(width:number,height:number,scale:nu
   const left=Math.floor(x-hotspotX),top=Math.floor(y-hotspotY)
   const size=hatchingNativeImageSize(width,height,scale,ratio,angle,x-hotspotX-left,y-hotspotY-top)
   return {x:left,y:top,width:Math.max(0,size.width-1),height:Math.max(0,size.height-1)}
+}
+
+/** KisScalingSizeBrush sets scale to userEffectiveSize / longest source side. */
+export function hatchingPredefinedScale(width:number,height:number,sourceSize:number,shapeScale:number):number {
+  return sourceSize / Math.max(width,height) * shapeScale
 }

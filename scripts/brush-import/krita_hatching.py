@@ -171,7 +171,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         if node.get('name') in ('PressureAngle','PressureCrosshatching','PressureSeparation','PressureThickness'):
             transformed.remove(node)
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True);d=result['descriptor'];d['version']=47
+    native_image_geometry={}
+    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_bristle_source_capture=native_image_geometry);d=result['descriptor'];d['version']=47
     if d['tip'].get('autoNoise'):
         if d['tip'].get('profile',{}).get('kind')!='standard' or d['tip'].get('autoShape') or d['tip'].get('alphaThreshold'):
             raise ValueError('Hatching noise requires an ordinary standard procedural mask')
@@ -282,6 +283,8 @@ def hatching_preset(data,root,params,name,catalog,external):
                 generator=definition.find('MaskGenerator')
                 if generator is not None:
                     h['nativeGeometry']=auto_geometry(auto_generator_diameter(generator,1),numeric(generator.get('ratio'),1),numeric(generator.get('spikes'),2),2 if definition.get('BrushVersion','1')=='1' else 1)
+            elif native_image_geometry:
+                h['nativeGeometry']={'version':2,'width':native_image_geometry['width'],'height':native_image_geometry['height']}
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
     if erase:

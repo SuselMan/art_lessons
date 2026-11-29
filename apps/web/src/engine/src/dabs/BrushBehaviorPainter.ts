@@ -106,7 +106,7 @@ import{curveInputRequests,finishCurveInput}from'../presets/curveInput'
 import{FilterBrushPass}from'./FilterBrushPass'
 import{PolygonFillBatch}from'./PolygonFillBatch'
 import{hatchingStampFragment}from'../raster/brushHatchingShader'
-import{hatchingNativeBackgroundRect}from'../raster/hatchingNativeGeometry'
+import{hatchingNativeBackgroundRect,hatchingPredefinedScale}from'../raster/hatchingNativeGeometry'
 import{hatchingPlane}from'../presets/brushHatching'
 import {SketchLineBatch} from './SketchLineBatch'
 import { SprayShapeBatch } from './SprayShapeBatch'
@@ -1359,7 +1359,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const geometry=brush.hatching.nativeGeometry
             if(geometry){
               if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
-              const rect=hatchingNativeBackgroundRect(geometry.width,geometry.height,s.hatchingSource.scale*geometry.brushScale,1,brush.tip.angle,s.x,s.y)
+              const rect=hatchingNativeBackgroundRect(geometry.width,geometry.height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
               gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
               gl.uniform1f(u.u_hatchBackgroundClipped,1)
             }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
