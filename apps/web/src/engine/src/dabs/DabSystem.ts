@@ -1135,7 +1135,11 @@ export class DabSystem {
   generatorRawPoint264(kind:'start'|'move'|'end',x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Dab[] {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     const canonical=canonicalPenInput(pen)
-    if(kind==='end')return []
+    if(kind==='end'){
+      if(!this._sourcePrevious)throw Error('Generator child input missing start')
+      this._sourcePrevious=undefined
+      return []
+    }
     if(kind==='start')this._reset()
     else if(!this._sourcePrevious)throw Error('Generator child input missing start')
     this._speed=speed
