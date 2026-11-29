@@ -1389,13 +1389,19 @@ interface PeerPreviewState {
  *  on screen meanwhile, swapped in whole when the replay has caught up. */
 class GridHostNotReady extends LayerTilesNotReady {constructor(outcome:GridWashNotReady,layerId?:string){super(outcome,layerId)}}
 interface GridAuthorCandidate {capability?:CanonicalBeginCapability;scratch?:RibbonStrokeScratch;input:PointerData;latest?:PointerData;end?:PointerData;snapshot:AuthorStartSnapshot;seeds:NonNullable<ReturnType<typeof createBrushRandomContext>>;strokeId:string;sampler:DabSystem;dabs:Dab[];binding?:GridWashBinding;blocked?:GridWashNotReady;committed:boolean;firstPublished?:boolean;firstElapsed?:number;finalizeEnd?:()=>void}
+/** State owned by one replay. This currently isolates ribbon chunks only;
+ * settle and smudge are still engine-owned. Do not use it as a transaction. */
+interface RebuildReplayContext {
+  chunks: Map<string, ReplayRibbonChunk>
+}
+
 interface RebuildJob {
   layerId: string
   gridBlocked?:GridWashNotReady
   gridProgress?:{opId:string;acceptedDabs:number}
   fresh: ILayerBuffer
-  /** The job's own replay-scratch cache: live washes keep theirs. */
-  chunks: Map<string, ReplayRibbonChunk>
+  /** The job's replay-owned state; live washes keep their own cache. */
+  replay: RebuildReplayContext
   cp: Checkpoint | null
   /** Index in the layer's ops the replay began at (the checkpoint's reach). */
   start: number
@@ -2426,7 +2432,7 @@ export class PencilEngine implements PencilEngineAPI {
     add(this._strokeLayerId?this._layers.get(this._strokeLayerId):undefined,this._ribbonStrokeScratch)
     if(this._gridAuthor?.capability&&canonicalBeginIsStamp(this._gridAuthor.capability))add(this._layers.get(this._gridAuthor.snapshot.layerId),this._gridAuthor.scratch)
     for(const chunk of this._replayRibbonChunks.values())add(chunk.target,chunk.scratch)
-    for(const job of this._rebuildJobs.values())for(const chunk of job.chunks.values())add(chunk.target,chunk.scratch)
+    for(const job of this._rebuildJobs.values())for(const chunk of job.replay.chunks.values())add(chunk.target,chunk.scratch)
     return result
   }
   private _canonicalBeginOwners(target?:ILayerBuffer):CanonicalBeginOwnerInfo[]{
@@ -5482,7 +5488,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (job.timer) clearTimeout(job.timer)
     this._rebuildJobs.delete(layerId)
     if (this._settle && this._jobOwnsSettle(job)) this._completeSettle()
-    for (const c of job.chunks.values()) c.scratch.destroy()
+    for (const c of job.replay.chunks.values()) c.scratch.destroy()
     this._forgetWashesOf(job.fresh) // (§17.68)
     this._invalidateCanonicalBeginOwners(job.fresh,'prefix')
     job.fresh.destroy()
@@ -5537,8 +5543,8 @@ export class PencilEngine implements PencilEngineAPI {
         fresh.restoreTileContent(rect, pixels)
       }
     }
-    const job: RebuildJob = { layerId, fresh, chunks: new Map(), cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
-    if (best) this._seedWashes(best.cp, fresh, job.chunks) // (§17.56)
+    const job: RebuildJob = { layerId, fresh, replay: { chunks: new Map() }, cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
+    if (best) this._seedWashes(best.cp, fresh, job.replay.chunks) // (§17.56)
     this._rebuildJobs.set(layerId, job)
     job.timer = setTimeout(() => this._stepRebuildJob(job), 0)
   }
@@ -5571,7 +5577,7 @@ export class PencilEngine implements PencilEngineAPI {
     const gl = this.gl
     const t0 = performance.now()
     const live = this._replayRibbonChunks
-    this._replayRibbonChunks = job.chunks
+    this._replayRibbonChunks = job.replay.chunks
     this._inJobStep = true
     try {
       let i = job.start + job.applied.length
@@ -5596,7 +5602,7 @@ export class PencilEngine implements PencilEngineAPI {
       job.gridBlocked=error.outcome
       return
     } finally {
-      job.chunks = this._replayRibbonChunks
+      job.replay.chunks = this._replayRibbonChunks
       this._replayRibbonChunks = live
       this._inJobStep = false
     }
@@ -5735,7 +5741,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _jobOwnsSettle(job: RebuildJob): boolean {
     const scratch = this._settle?.scratch
-    for (const c of job.chunks.values()) if (c.scratch === scratch) return true
+    for (const c of job.replay.chunks.values()) if (c.scratch === scratch) return true
     return false
   }
 
@@ -5769,7 +5775,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._replayRibbonChunks.delete(k)
     }
     if (old) {this._invalidateCanonicalBeginOwners(old,'prefix');this._forgetWashesOf(old)} // (§17.68)
-    for (const [k, c] of job.chunks) this._replayRibbonChunks.set(k, c)
+    for (const [k, c] of job.replay.chunks) this._replayRibbonChunks.set(k, c)
     this._trimChunkCache() // (§17.68)
     // This author's open wash was painted over the old tiles.
     if (this._wash?.layerId === layerId) this._clearWash()
