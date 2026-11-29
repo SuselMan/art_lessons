@@ -52,7 +52,7 @@ export type { CompositeItem } from './src/raster/LayerCompositor'
 import { pureWaterLayerProof } from './src/watercolor/pureWaterLayerProof'
 import { WatercolorSettlePlan, type WatercolorSettlePreview } from './src/raster/WatercolorSettlePlan'
 import { WatercolorCanonicalFIFO } from './src/watercolor/WatercolorCanonicalFIFO'
-import { WatercolorSettleQueue, type WatercolorSettleLifecycle } from './src/watercolor/WatercolorSettleQueue'
+import { WatercolorSettleQueue, type WatercolorSettleLifecycle, type WatercolorSettleQueueContext } from './src/watercolor/WatercolorSettleQueue'
 import { destroyField, type SettleField } from './src/buffers/SettleField'
 import { WC_HALF_RES_RADIUS_PX } from './src/watercolor/settleResolution'
 import { WatercolorPasses } from './src/raster/WatercolorPasses'
@@ -2032,8 +2032,8 @@ export class PencilEngine implements PencilEngineAPI {
     failed: error => { this._wcAsyncError = error },
   })
 
-  private _createSettleQueue(): WatercolorSettleQueue {
-    return new WatercolorSettleQueue({
+  private _liveSettleQueueContext(): WatercolorSettleQueueContext {
+    return {
     beforeStart: () => {
       if (this._fieldReleaseTimer) { clearTimeout(this._fieldReleaseTimer); this._fieldReleaseTimer = 0 }
     },
@@ -2047,10 +2047,10 @@ export class PencilEngine implements PencilEngineAPI {
     continuationFailed: error => { this._wcAsyncError = error; this._cancelSettle() },
     noteActivity: now => { this._washActiveAt = now },
     scheduleFieldRelease: () => this._scheduleFieldRelease(),
-    })
+    }
   }
 
-  private readonly _settleQueue = this._createSettleQueue()
+  private readonly _settleQueue = new WatercolorSettleQueue(this._liveSettleQueueContext())
 
   private readonly _watercolorPasses = new WatercolorPasses({
     gl: () => this.gl,
