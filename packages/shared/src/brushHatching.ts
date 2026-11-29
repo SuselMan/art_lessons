@@ -1,6 +1,7 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{isBrushBehavior,type BrushDynamic}from'./brushBehavior.js'
 import{isBrushCurve}from'./brushCurves.js'
+import{INDEPENDENT_MASK190_MODES,nativeMaskComponentStructure}from'./independentMask190.js'
 export interface BrushHatching{
  version:1
  opaqueBackground?:true
@@ -91,6 +92,21 @@ export function hasHatchingTimedWash195Scope(v:unknown):boolean {
  if(!timing||timing.version!==2)return false
  const {timing:_,...withoutTiming}=behavior
  return hasHatchingOpaqueWash263Scope({...d,version:263,hatching:{...h,opaqueBackground:true},behavior:withoutTiming})
+}
+
+/** WIP structural probe; does not grant library or runtime authority. */
+export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,b=d.behavior,h=d.hatching
+ if(d.version!==265||!b||typeof b!=='object'||Array.isArray(b)||!h||typeof h!=='object'||Array.isArray(h))return false
+ const behavior=b as Record<string,unknown>,hatching=h as Record<string,unknown>,dual=behavior.dual
+ if(!dual||typeof dual!=='object'||Array.isArray(dual))return false
+ const mask=dual as Record<string,unknown>
+ if(Object.keys(mask).some(k=>!['brush','blendMode','sampling','sizePolicy'].includes(k))||mask.sampling!=='independent'||typeof mask.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(mask.blendMode)||!nativeMaskComponentStructure(mask.brush,false,190))return false
+ if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
+ if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
+ const {dual:_,...withoutDual}=behavior
+ return hasHatchingOpaqueWash263Scope({...d,version:263,hatching:{...hatching,opaqueBackground:true},behavior:withoutDual})
 }
 
 /** Ordinary untextured constant-pigment Hatching eraser. */
