@@ -15,6 +15,7 @@ class HatchingWash223(unittest.TestCase):
   options=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None)
   with tempfile.TemporaryDirectory() as tmp:
    result=lower_pair(kpp(engine='hatchingbrush',resources=extra),'mask.kpp',Catalog(Path(tmp)),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)
+   catalog265=Catalog(Path(tmp)/'portable-source');catalog265.brushes.append(result);library265=catalog265.write();bundle265=Path(tmp)/'candidate.json';bundle265.write_text(json.dumps({'library':library265,'assets':{}}));out265=Catalog(Path(tmp)/'portable-out');portable_bundle(bundle265,out265);self.assertEqual(out265.brushes,catalog265.brushes)
    d=result['descriptor'];self.assertTrue(hatching_mask_wash265_candidate(d));self.assertIn('hatching',d);self.assertNotIn('hatching',d['behavior']['dual']['brush']);self.assertEqual(d['behavior']['dual']['brush']['version'],190)
    other=lower_pair(kpp(engine='hatchingbrush',resources=extra+'<param name="Hatching/angle">12</param>'),'mask.kpp',Catalog(Path(tmp)/'other'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)['descriptor']
    self.assertNotEqual(d['id'],other['id']);self.assertNotEqual(d['behavior']['dual']['brush']['id'],other['behavior']['dual']['brush']['id'])
@@ -27,7 +28,16 @@ class HatchingWash223(unittest.TestCase):
    self.assertEqual(timed['behavior']['timing']['rate'],2);self.assertNotIn('timing',timed['behavior']['dual']['brush']['behavior']);self.assertTrue(hatching_mask_wash265_candidate(timed))
    with self.assertRaisesRegex(ValueError,'Qt Hatching masking airbrush flag'):
     lower_pair(kpp(engine='hatchingbrush',resources=timed_extra.replace('>true</param><param name="PaintOpSettings/rate"','>yes</param><param name="PaintOpSettings/rate"')),'mask.kpp',Catalog(Path(tmp)/'bad-clock'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)
-   with self.assertRaises(ValueError):preset(kpp(engine='hatchingbrush',resources=extra),'mask.kpp',Catalog(Path(tmp)/'public'),{})
+   for i,xml_extra in enumerate((extra,timed_extra)):
+    path=Path(tmp)/f'public{i}.kpp';path.write_bytes(kpp(engine='hatchingbrush',resources=xml_extra));catalog=Catalog(Path(tmp)/f'public{i}');convert_krita(path,catalog);self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['version'],265)
+    library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']};bundle=Path(tmp)/f'public{i}.json';bundle.write_text(json.dumps({'library':library,'assets':assets}));output=Catalog(Path(tmp)/f'roundtrip{i}');portable_bundle(bundle,output);self.assertEqual(output.brushes,catalog.brushes)
+    for j,patch in enumerate((lambda x:x['behavior']['dual']['brush'].update(version=27),lambda x:x['behavior']['dual'].update(sampling='joint'),lambda x:x['behavior'].update(speedInput=None),lambda x:x['tip'].update(kind='round'))):
+     bad=copy.deepcopy(library);patch(bad['brushes'][0]['descriptor']);bundle.write_text(json.dumps({'library':bad,'assets':assets}))
+     with self.subTest(i=i,j=j),self.assertRaises((ValueError,TypeError)):portable_bundle(bundle,Catalog(Path(tmp)/f'bad{i}-{j}'))
+   for kind,value in (('', 'yes'),(' type="bytearray"',base64.b64encode(b'yes').decode())):
+    bad=extra+f'<param name="MaskingBrush/Preset/PressureRotation"{kind}>{value}</param>'
+    path=Path(tmp)/'bad-child.kpp';path.write_bytes(kpp(engine='hatchingbrush',resources=bad));catalog=Catalog(Path(tmp)/('bad-child-'+str(len(kind))));convert_krita(path,catalog)
+    self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
  def test_mask265_candidate_is_only_a_whole_structural_probe(self):
   from hatching_wash223 import hatching_mask_wash265_candidate
   with tempfile.TemporaryDirectory() as tmp:

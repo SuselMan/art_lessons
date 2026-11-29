@@ -3561,6 +3561,14 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                 raise ValueError('KPP must be a bounded PNG')
             source.load()  # PNG text chunks may follow IDAT.
             root=xml(source.info.get('preset',''))
+        if root.get('paintopid')=='hatchingbrush' and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
+            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
+            mask_value=_qt_guard_text(mask_node) if mask_node is not None else ''
+            if _native_bool({'value':mask_value},'value'):
+                if not enabled(mask_value):raise ValueError('Unsupported Qt Hatching masking enabled boolean')
+                from native_mask190 import lower_pair
+                from hatching_wash223 import hatching_mask_wash265_candidate
+                return _native_preset_transaction(catalog,lambda:lower_pair(data,name,catalog,external,_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True))
         # Freehand Wash uses the masking painter for both native families. The
         # 194 bridge lowers a canonical enabled mask as an independent dual; a
         # noncanonical boolean, a typed value or an independent timer cannot.

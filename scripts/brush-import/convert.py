@@ -515,7 +515,7 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
         if gradient and 'positionDynamics' in foreground:validate_portable_dynamics(foreground['positionDynamics'])
 
 
-def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
+def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None,native265Root=None):
     if descriptor.get('version')==262:
         from image_stamp_erase262 import image_stamp_erase_scope
         if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
@@ -672,6 +672,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     elif descriptor.get('version')==202:
         from native_pixel202 import scope202
         if parent is not None or not scope202(descriptor):raise ValueError('Invalid native202 scope')
+        mask190=True
+    elif native265Root is not None:
+        from hatching_wash223 import hatching_mask_wash265_candidate
+        if not hatching_mask_wash265_candidate(native265Root) or not (descriptor is native265Root and parent is None or parent is native265Root and native265Root['behavior']['dual']['brush'] is descriptor):raise ValueError('Invalid actual265 component authority')
         mask190=True
     elif native195Root is not None:
         from independent_mask190 import component190
@@ -1080,6 +1084,14 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==223:
             from hatching_wash223 import hatching_wash223_scope
             if depth or not hatching_wash223_scope(d):raise ValueError('Invalid Hatching Wash223 scope')
+        if isinstance(d,dict) and d.get('version')==265:
+            from hatching_wash223 import hatching_mask_wash265_candidate
+            from independent_mask190 import validate_mask190_portable
+            def role265(value,owner):
+                whole=owner if owner is not None else value
+                return hatching_mask_wash265_candidate(whole) and (owner is None or whole['behavior']['dual']['brush'] is value)
+            validate_mask190_portable(d,asset_sizes,lambda value,parent=None,**_:validate_portable_profile(value,parent=parent,native265Root=d),validate_portable_dynamics,parent,role_validator=role265,native195=True)
+            return
         if isinstance(d,dict) and d.get('version')==263:
             from hatching_wash223 import hatching_opaque_wash263_scope
             if depth or not hatching_opaque_wash263_scope(d):raise ValueError('Invalid Hatching opaque Wash263 scope')

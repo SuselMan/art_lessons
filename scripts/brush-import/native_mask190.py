@@ -92,6 +92,15 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     prefix='MaskingBrush/Preset/'
     child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
     if not child_params:raise ValueError('Missing native masking component')
+    if _hatching_candidate:
+        # Pixel-root Qt normalization is intentionally scoped to Pixel KPPs.
+        # Until the child bridge supports the other Qt spellings here, reject
+        # differing boolean interpretations instead of silently losing a sensor.
+        for key in child_params:
+            if key.startswith('Pressure') or key.endswith('UseCurve') or key in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                full=prefix+key
+                if _native_bool(native_values,full)!=enabled(native_values[full]):
+                    raise ValueError('Unsupported Qt Hatching masking child flag: '+key)
     if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
     # This is the actual seven-option UI. Active copied foreign options cannot be
     # silently removed to fit a descriptor probe.
@@ -194,7 +203,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     child_seed=data+b'\0MaskingBrush/Preset/'
     finalize_identity(child,child_seed);finalize_identity(parent,data)
     if _hatching_candidate:
-        notes.append(compatibility('masking265Candidate','Private structural candidate only; Hatching masking runtime and scheduler are not yet admitted.','unsupported'))
+        notes.append(compatibility('masking265','Hatching Wash with independent mask; native pixel identity, GPU and full replay need verification.','approximate'))
     else:
         notes.append(compatibility('masking190','Native Pixel seven masking options retained with independent component cursor/state, accumulated GrayA and ten factory mask operations. Perspective uses native default1 without an external assistant scene. No font/ICC/native random or pixel identity claim.','supported'))
     if master260 is not None:notes.append(compatibility('maskingMasterSize260','The KPP does not capture Krita maximumBrushSize; this profile records the default 3000px mask cap. Non-default Krita settings, native size rounding and GPU/replay remain unverified.','approximate'))
