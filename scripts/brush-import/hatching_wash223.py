@@ -90,6 +90,24 @@ def hatching_noisy_wash266_candidate(d):
  if any(type(noise[k]) not in (int,float) or not math.isfinite(noise[k]) or not 0<=noise[k]<=1 for k in ('density','randomness')):return False
  return hatching_opaque_wash263_scope({**d,'version':263,'tip':{k:v for k,v in tip.items() if k!='autoNoise'}})
 
+def hatching_texture_wash267_candidate(d):
+ """Structural candidate; asset ownership and runtime admission are separate."""
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=267:return False
+ t=d.get('texture')
+ if not isinstance(t,dict) or set(t)-{'id','periodPx','strength','application','patternSize','offset'}:return False
+ n=lambda v,a,b:type(v) in (int,float) and math.isfinite(v) and a<=v<=b
+ if not isinstance(t.get('id'),str) or re.fullmatch(r'asset:[a-f0-9]{64}',t['id']) is None or not n(t.get('periodPx'),1,8192) or not n(t.get('strength'),0,1):return False
+ a=t.get('application')
+ if not isinstance(a,dict) or set(a)!={'mode','soft'} or a['mode'] not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or type(a['soft']) is not bool:return False
+ if 'patternSize' in t:
+  p=t['patternSize']
+  if not isinstance(p,dict) or set(p)!={'width','height'} or any(type(p[k]) is not int or not 1<=p[k]<=8192 for k in p):return False
+ if 'offset' in t:
+  o=t['offset']
+  if not isinstance(o,dict) or set(o)!={'x','y','randomX','randomY'} or any(not n(o[k],-8192,8192) for k in ('x','y')) or any(type(o[k]) is not bool for k in ('randomX','randomY')):return False
+ plain={k:v for k,v in d.items() if k!='texture'}
+ return hatching_opaque_wash263_scope({**plain,'version':263}) or hatching_noisy_wash266_candidate({**plain,'version':266})
+
 def hatching_timed_wash195_scope(d):
  if not isinstance(d,dict) or d.get('version')!=195:return False
  h=d.get('hatching');b=d.get('behavior')
