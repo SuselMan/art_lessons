@@ -179,7 +179,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     if d['tip'].get('autoNoise'):
         if d['tip'].get('profile',{}).get('kind')!='standard' or d['tip'].get('autoShape') or d['tip'].get('alphaThreshold'):
             raise ValueError('Hatching noise requires an ordinary standard procedural mask')
-        if 'texture' in d:raise ValueError('Hatching mask noise and texture cannot be combined')
+        if 'texture' in d and not (wash and enabled(params.get('Hatching/bool_opaquebackground'))):raise ValueError('Hatching mask noise and texture require opaque Wash')
         d['version']=204
     if d.get('behavior',{}).get('mirror'):d['version']=max(d['version'],94)
     for key in ('scatter','wet'):d.pop(key,None)

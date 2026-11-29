@@ -92,7 +92,7 @@ def native_timing(params,engine):
     return timing,notes
 
 
-def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_only=False):
+def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_only=False,_hatching_mask_candidate=False):
     from brush_contract import compatibility,finalize_identity
     engine=node.get('paintopid')
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
@@ -132,5 +132,13 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     if bad:raise ValueError('Unlowered active native195 settings: '+', '.join(bad))
     from stationary195 import validate_portable195
     from convert import validate_portable_profile,validate_portable_dynamics
-    validate_portable195(d,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
+    # The private masked Hatching bridge validates the complete root after its
+    # independent child is attached. Validate the unchanged scheduler here with
+    # a material-free projection; never grant this exception to public 195.
+    validation=d
+    if _hatching_mask_candidate:
+        if engine!='hatchingbrush':raise ValueError('Invalid Hatching mask timer authority')
+        validation={k:v for k,v in d.items() if k!='texture'}
+        validation['tip']={k:v for k,v in d['tip'].items() if k!='autoNoise'}
+    validate_portable195(validation,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
     return result

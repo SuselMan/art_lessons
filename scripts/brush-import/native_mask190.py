@@ -161,7 +161,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
                 if clock != enabled(component_values.get('PaintOpSettings/isAirbrushing')):
                     raise ValueError('Unsupported Qt Hatching masking airbrush flag')
                 if clock:
-                    result=lower_timing195(component_data,node,component_values,name,catalog,resources,impl,component_options)
+                    result=lower_timing195(component_data,node,component_values,name,catalog,resources,impl,component_options,_hatching_mask_candidate=True)
                 else:
                     result=impl(component_data,name,catalog,resources,0,**component_options)
             else:
