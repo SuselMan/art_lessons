@@ -298,11 +298,13 @@ def hatching_preset(data,root,params,name,catalog,external):
     if wash:
         from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope,hatching_noisy_wash266_candidate,hatching_texture_wash267_candidate
         opaque=h.get('opaqueBackground') is True
-        if erase and (not opaque or not d.get('texture')):raise ValueError('Hatching Wash erase requires opaque textured root')
+        from independent_mask190 import COMPONENT190
+        if erase and (not opaque or not d.get('texture') and not COMPONENT190.get()):raise ValueError('Hatching Wash erase requires opaque textured or masked root')
         if erase:d['behavior']['erase']=True
         d['version']=(267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263) if opaque else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
-        if not (hatching_texture_wash267_candidate(d) if d['version']==267 else hatching_noisy_wash266_candidate(d) if d['version']==266 else hatching_opaque_wash263_scope(d) if opaque else hatching_wash223_scope(d)):raise ValueError('Hatching Wash requires a supported root profile')
+        scope_d={**d,'behavior':{k:v for k,v in d['behavior'].items() if k!='erase'}} if erase and not d.get('texture') and COMPONENT190.get() else d
+        if not (hatching_texture_wash267_candidate(scope_d) if d['version']==267 else hatching_noisy_wash266_candidate(scope_d) if d['version']==266 else hatching_opaque_wash263_scope(scope_d) if opaque else hatching_wash223_scope(scope_d)):raise ValueError('Hatching Wash requires a supported root profile')
         if d['version']==267 and any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching texture Wash267 requires supported root alpha texture')
     if not wash and texture_mode in (4,5,6,7,8,9,10,11):
         from hatching_texture222 import hatching_texture222_scope
