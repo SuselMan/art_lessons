@@ -24,7 +24,9 @@ describe('WIP generator diameter wire capture',()=>{
   const wip={...d,version:27,tip:{...d.tip,generatorSize:{version:1,authoredDiameter:0}}} as unknown as BrushDescriptor
   expect(brushRequiresSourceInputs(wip)).toBe(true)
   expect(hasBrushSourceInputs(wip,[dab])).toBe(false)
-  expect(hasBrushSourceInputs(wip,[{...dab,generatorDiameter:0}])).toBe(true)
+  expect(hasBrushSourceInputs(wip,[{...dab,generatorDiameter:0}])).toBe(false)
+  expect(hasBrushSourceInputs(wip,[{...dab,generatorDiameter:0,sourceScale:1}])).toBe(true)
+  expect(hasBrushSourceInputs(wip,[],{...dab,generatorDiameter:0})).toBe(false)
   const old={...wip,tip:{...wip.tip,generatorSize:undefined}}
   expect(hasBrushSourceInputs(old,[dab])).toBe(true)
   expect(hasBrushSourceInputs(old,[{...dab,generatorDiameter:0}])).toBe(false)
