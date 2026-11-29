@@ -15,6 +15,15 @@ class HatchingWash223(unittest.TestCase):
    self.assertTrue(hatching_opaque_wash263_scope(d))
    for change in (lambda x:x['hatching'].pop('opaqueBackground'),lambda x:x['behavior'].update(dual={}),lambda x:x.update(texture={}),lambda x:x['behavior'].update(erase=True)):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_opaque_wash263_scope(bad))
+ def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);source=Catalog(root/'source');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',source,{});record['descriptor']['version']=263;record['descriptor']['hatching']['opaqueBackground']=True;source.brushes.append(record)
+   env={'library':source.write(),'assets':{}};path=root/'bundle.json'
+   path.write_text(json.dumps(env));good=Catalog(root/'good');portable_bundle(path,good);self.assertEqual(len(good.brushes),1)
+   patches=(lambda d:d['hatching'].update(angle='bogus'),lambda d:d['behavior'].update(modulations='bogus'),lambda d:d['tip'].update(kind='bogus'),lambda d:d.update(spacing=float('nan')),lambda d:d['behavior'].update(speedInput={'version':999}))
+   for index,patch in enumerate(patches):
+    bad=copy.deepcopy(env);patch(bad['library']['brushes'][0]['descriptor']);path.write_text(json.dumps(bad))
+    with self.subTest(index=index),self.assertRaises((ValueError,TypeError)):portable_bundle(path,Catalog(root/f'bad{index}'))
  def test_import_and_portable_validation(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);c=Catalog(root/'native');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',c,{});c.brushes.append(record);d=record['descriptor']

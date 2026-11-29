@@ -1139,6 +1139,10 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==263:
             from hatching_wash223 import hatching_opaque_wash263_scope
             if depth or not hatching_opaque_wash263_scope(d):raise ValueError('Invalid Hatching opaque Wash263 scope')
+            for controls in d['hatching'].get('dynamics',{}).values():validate_portable_dynamics(controls)
+            if 'dynamics' in d['behavior'].get('spacing',{}):validate_portable_dynamics(d['behavior']['spacing']['dynamics'])
+            for section in ('dynamics','modulations'):
+                for controls in d['behavior'].get(section,{}).values():validate_portable_dynamics([controls] if section=='dynamics' else controls)
         if isinstance(d,dict) and d.get('version')==222:
             from hatching_texture222 import hatching_texture222_scope
             if depth or not hatching_texture222_scope(d):raise ValueError('Invalid Hatching Texture222 scope')
