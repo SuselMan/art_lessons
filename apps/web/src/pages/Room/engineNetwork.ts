@@ -10,7 +10,7 @@ import type { Outbox } from './net/outbox'
 import { commitRevealsBelow, type PendingPreviews } from './net/pendingPreviews'
 
 export type EngineNetworkCallbacks = Required<Pick<PencilEngineOptions,
-  'onLocalOperation' | 'onPreviewApplied' | 'onQueuedOperationApplied' | 'onLiveStrokeDabs' | 'onLiveStrokeEnd'>>
+  'onLocalOperation' | 'onDurableGeneratorOperation264' | 'onPreviewApplied' | 'onQueuedOperationApplied' | 'onLiveStrokeDabs' | 'onLiveStrokeEnd'>>
 
 export interface EngineNetworkDeps {
   /** For committing reveals out from under the one that just finished (#537). */
@@ -19,7 +19,7 @@ export interface EngineNetworkDeps {
   appliedOpIdsRef: RefObject<Set<string>>
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
-  outbox: Pick<Outbox, 'enqueue'>
+  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable'>
   markActive: (userId: string) => void
   pendingPreviewsRef: RefObject<PendingPreviews>
   applyRemoteOp: (op: Operation) => void
@@ -43,6 +43,14 @@ export function createEngineNetworkCallbacks({
   applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, sendLive, sendLiveEnd, previewScheduleRef,
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
+    onDurableGeneratorOperation264: async op => {
+      if (isBoardObserver()) throw Error('generator input: board is read only')
+      if (appliedOpIdsRef.current.has(op.id)) throw Error('generator input: duplicate operation')
+      appliedOpIdsRef.current.add(op.id)
+      try { await outbox.enqueueDurable(op) }
+      catch (error) { appliedOpIdsRef.current.delete(op.id); throw error }
+      markActive(useRoomStore.getState().userId)
+    },
     // Broadcast-loop fix (#84): only genuinely local appends (layer-panel
     // ops via dispatchOp, and the stroke this engine records internally on
     // pointer up) reach this callback — see PencilEngineOptions.onLocalOperation.
