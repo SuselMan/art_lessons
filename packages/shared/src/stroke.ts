@@ -27,6 +27,7 @@ export type ToolType =
 export type Dab = {
   /** WIP: user-effective auto-generator diameter; zero denotes empty. */
   generatorDiameter?: number
+  generatorSourceScale?: number
   /** Round Marker pre-narrowing qreal size and response, encoded together in packed v7. */
   markerSourceSize?: number
   markerSourceScale?: number

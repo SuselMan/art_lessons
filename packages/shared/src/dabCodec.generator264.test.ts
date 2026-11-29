@@ -7,6 +7,9 @@ const dab:Dab={x:1,y:2,pressure:1,tiltX:0,tiltY:0,size:1,aspectRatio:1,angle:0,o
 describe('WIP generator diameter wire capture',()=>{
  it('preserves zero independently from a positive resized diameter and old encoding',()=>{
   expect(packDabs([dab]).startsWith('1:')).toBe(true)
+  const precise=packDabs([{...dab,generatorDiameter:0,generatorSourceScale:.01}])
+  expect(precise.startsWith('9:')).toBe(true)
+  expect(unpackDabs(precise)[0].generatorSourceScale).toBe(.01)
   const packed=packDabs([{...dab,generatorDiameter:0},{...dab,generatorDiameter:.01}])
   expect(packed.startsWith('8:')).toBe(true)
   expect(unpackDabs(packed).map(d=>d.generatorDiameter)).toEqual([0,.01])

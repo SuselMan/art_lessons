@@ -7,7 +7,7 @@ import type { Operation } from './operations.js'
 export function isStrokeEndSample(value:unknown):value is Dab & {baseSize:number} {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
-  const fields=['x','y','pressure','tiltX','tiltY','size','aspectRatio','angle','opacity','t','baseSize','normalizedSpeed','sourceSize','sourceScale','sourceAngle','sourceTime','sourceTwist','sourceTangentialPressure','markerSourceSize','markerSourceScale','generatorDiameter']
+  const fields=['x','y','pressure','tiltX','tiltY','size','aspectRatio','angle','opacity','t','baseSize','normalizedSpeed','sourceSize','sourceScale','sourceAngle','sourceTime','sourceTwist','sourceTangentialPressure','markerSourceSize','markerSourceScale','generatorDiameter','generatorSourceScale']
   if(Object.keys(v).some(k=>!fields.includes(k)))return false
   const number=(key:string,min:number,max:number)=>typeof v[key]==='number' && Number.isFinite(v[key]) && v[key]>=min && v[key]<=max
   return number('x',-1e8,1e8) && number('y',-1e8,1e8) && number('pressure',0,1)
@@ -16,6 +16,7 @@ export function isStrokeEndSample(value:unknown):value is Dab & {baseSize:number
     && number('angle',-100,100) && number('opacity',0,1) && number('t',0,86400000)
     && (v.normalizedSpeed===undefined || number('normalizedSpeed',0,1))
     && (v.generatorDiameter===undefined || number('generatorDiameter',0,100000))
+    && (v.generatorSourceScale===undefined || isDabSourceScale(v.generatorSourceScale))
     && (v.sourceSize===undefined || isDabSourceSize(v.sourceSize))
     && (v.sourceAngle===undefined || isDabSourceAngle(v.sourceAngle))
     && (v.sourceTwist===undefined||isSourceTwist(v.sourceTwist))
