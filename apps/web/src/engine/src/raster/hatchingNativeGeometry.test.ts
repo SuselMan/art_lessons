@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {hatchingNativeImageSize} from './hatchingNativeGeometry'
+import {hatchingNativeBackgroundRect,hatchingNativeImageSize} from './hatchingNativeGeometry'
 
 describe('native Hatching transformed image allocation',()=>{
  it('matches Qt QTransform bounds for shifted, rotated and anisotropic images',()=>{
@@ -11,5 +11,10 @@ describe('native Hatching transformed image allocation',()=>{
  it('keeps the native one pixel fallback and rejects invalid inputs',()=>{
   expect(hatchingNativeImageSize(8,4,0,1,0,0,0)).toEqual({width:1,height:1})
   expect(()=>hatchingNativeImageSize(8,4,1,1,0,1,0)).toThrow(RangeError)
+ })
+ it('excludes the native last row and column, including negative placement',()=>{
+  expect(hatchingNativeBackgroundRect(8,4,1,1,0,10,10)).toEqual({x:6,y:8,width:7,height:3})
+  expect(hatchingNativeBackgroundRect(8,4,1,1,0,-.2,-.3)).toEqual({x:-5,y:-3,width:8,height:4})
+  expect(hatchingNativeBackgroundRect(1,1,0,1,0,0,0)).toEqual({x:-1,y:-1,width:0,height:0})
  })
 })

@@ -32,3 +32,16 @@ export function hatchingNativeImageSize(
   }
   return {width:axis(w,subpixelX),height:axis(h,subpixelY)}
 }
+
+/** Native allocation and the background fill QRect(x,y,width-1,height-1).
+ * Cursor and geometry are document coordinates; mirrored coordinates are not
+ * handled here and must be rejected by the caller before using this helper. */
+export function hatchingNativeBackgroundRect(width:number,height:number,scale:number,ratio:number,angle:number,x:number,y:number) {
+  if (!Number.isFinite(x)||!Number.isFinite(y)) throw new RangeError('Invalid native Hatching cursor')
+  const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
+  const hotspotX=Math.max(1,width*scale*c+height*scale*ratio*s)/2
+  const hotspotY=Math.max(1,width*scale*s+height*scale*ratio*c)/2
+  const left=Math.floor(x-hotspotX),top=Math.floor(y-hotspotY)
+  const size=hatchingNativeImageSize(width,height,scale,ratio,angle,x-hotspotX-left,y-hotspotY-top)
+  return {x:left,y:top,width:Math.max(0,size.width-1),height:Math.max(0,size.height-1)}
+}
