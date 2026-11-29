@@ -2324,7 +2324,7 @@ export class PencilEngine implements PencilEngineAPI {
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
   // path and failure recovery is covered.
-  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string }>>()
+  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number }>>()
   private _generatorReplayFailed264 = new WeakSet<object>()
   private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
     if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
@@ -2336,15 +2336,16 @@ export class PencilEngine implements PencilEngineAPI {
     let entry=gestures.get(key)
     if (!entry) {
       const settings=op.generatorInput264.sampler
-      if (!settings || gestures.size>=128) throw Error('generator replay: missing settings or too many gestures')
+      if (!settings || op.generatorInput264.sequence!==0 || gestures.size>=128) throw Error('generator replay: missing settings, sequence, or too many gestures')
       const root=new DabSystem(), child=new DabSystem()
       const snapshot:AuthorStartSnapshot={opts:{...this._opts,tool:op.tool,pencilType:op.preset,size:settings.initialSize,opacity:settings.opacity},layerId:op.layerId,initialDirection:settings.initialDirection,cameraAngle:settings.cameraAngle,nibAngle:settings.nibAngle,nibAnchor:settings.nibAnchor,tiltResponse:settings.tiltResponse,extraLayerIds:[],dispatchNow:0,brushSource:op.brushSource}
       const execution=brushExecutionContext(op.brushRandom,op.brushSource)
       this._configureAuthorSampler(root,snapshot,execution)
       this._configureAuthorSampler(child,snapshot,execution)
-      entry={root,child,settings:{...settings},identity}
+      entry={root,child,settings:{...settings},identity,nextSequence:0}
     } else if (entry.identity!==identity || op.generatorInput264.sampler) throw Error('generator replay: changed gesture identity')
     if(!entry)throw Error('generator replay: missing state')
+    if(op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
     const replay=entry
     try {
       const result=replayGeneratorInput264(replay.root,gestures.has(key)?'active':'initial',op.generatorInput264,(input,dabs,childInput)=>{
@@ -2352,6 +2353,7 @@ export class PencilEngine implements PencilEngineAPI {
         bakeDabOpacity(baked,input.speed,op.tool,op.preset,replay.settings.opacity,input.baseSize,replay.root.spacingFactor)
         this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
       },replay.child)
+      replay.nextSequence++
       if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
     } catch(error) {
       // Painting can have partially changed the target. Never continue on it
