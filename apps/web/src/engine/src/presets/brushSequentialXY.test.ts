@@ -40,6 +40,16 @@ describe('explicit per-request sequential XY',()=>{
     expect(behaviorStampsForDab(brush,tiny,s,rgb)[0].size).toBe(.1)
     expect(s.sequentialRandom?.draws).toBe(4)
   })
+  it('uses recorded F64 generator scale for admission and sequential placement',()=>{
+    const generator={...brush,tip:{...brush.tip,generatorSize:{version:1 as const,authoredDiameter:0 as const}}}
+    const input={...dab(),sourceSize:24,sourceScale:Math.fround(.01),generatorDiameter:24,generatorSourceScale:.01}
+    const s=state(input),random=new KritaRandomSource(seeds.sequentialSeed)
+    const placed=behaviorStampsForDab(generator,input,s,rgb)
+    expect(placed).toHaveLength(1)
+    expect(placed[0].x).toBe(input.x+(2*random.generateNormalized()-1)*.09)
+    expect(placed[0].y).toBe(input.y+(2*random.generateNormalized()-1)*.09)
+    expect(s.sequentialRandom).toEqual(random.snapshot())
+  })
   it('probes source spacing without moving the placement cursor or gesture state',()=>{
     const d={...dab(),size:2.3,sourceSize:2},s=state(d),before=structuredClone(s)
     for(let i=0;i<10;i++) {

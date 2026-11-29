@@ -636,7 +636,9 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
-    const geometry=brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
+    const geometry=brush.tip.generatorSize
+      ? brushRequestGeometry(1,dab.generatorSourceScale!*sizeScale,angle)
+      : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
     if(!geometry.admitted) {
       state.previous={...dab}
