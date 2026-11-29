@@ -75,7 +75,7 @@ it('WIP retains a zero resource generator separately from child allocation',()=>
  const {root,child,execution}=pair()
  child.tip.generatorSize={version:1,authoredDiameter:0}
  root.behavior!.dual!.sizePolicy={kind:'resource',diameter:.01}
- const input={...point(),generatorDiameter:20}
+ const input={...point(),generatorDiameter:20,generatorSourceScale:1}
  // Synthetic capability only: public admission still rejects the option.
  const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
  expect(()=>assertBrushSourceInputs(child,[point()],undefined,experimental)).toThrow('Invalid generator diameter')
@@ -264,6 +264,15 @@ it('rejects a generator channel on legacy primary input before role execution',(
  expect(()=>assertBrushSourceInputs(root,[point()],undefined,primary)).not.toThrow()
  expect(()=>assertBrushSourceInputs(root,[{...point(),generatorDiameter:0}],undefined,primary)).toThrow('Invalid generator diameter')
  expect(()=>assertBrushSourceInputs(root,[],{...point(),generatorDiameter:0},primary)).toThrow('Invalid generator diameter')
+})
+
+it('validates precise generator scale before either mask role can change state',()=>{
+ const {root}=pair();root.behavior!.dual!.brush.tip.generatorSize={version:1,authoredDiameter:0}
+ const primary=mask190RootExecution(root)!,base={...point(),generatorDiameter:0,generatorSourceScale:.01}
+ expect(()=>assertBrushSourceInputs(root,[base],undefined,primary)).not.toThrow()
+ for(const generatorSourceScale of [undefined,NaN,-1,2])expect(()=>assertBrushSourceInputs(root,[{...base,generatorSourceScale}],undefined,primary)).toThrow('Invalid generator diameter')
+ const ordinary=pair()
+ expect(()=>assertBrushSourceInputs(ordinary.root,[{...point(),generatorSourceScale:.5}],undefined,ordinary.primary)).toThrow('Invalid generator diameter')
 })
 
 it('rejects a generator capture policy change during a mask gesture',()=>{
