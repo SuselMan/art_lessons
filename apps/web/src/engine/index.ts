@@ -1390,7 +1390,7 @@ interface RebuildJob {
   gridProgress?:{opId:string;acceptedDabs:number}
   fresh: ILayerBuffer
   /** The job's own replay-scratch cache: live washes keep theirs. */
-  chunks: Map<string, { strokeId: string; washStrokeId?: string; target: ILayerBuffer; scratch: RibbonStrokeScratch; lastDab: Dab }>
+  chunks: Map<string, ReplayRibbonChunk>
   cp: Checkpoint | null
   /** Index in the layer's ops the replay began at (the checkpoint's reach). */
   start: number
