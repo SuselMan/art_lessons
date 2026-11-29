@@ -25,6 +25,8 @@ def _generator_double(value, default):
     """
     if not isinstance(value,str):return default
     text=value.strip()
+    if text.lower() in ('nan','inf','+inf','-inf'):
+        raise ValueError('Non-finite auto-generator size is unsupported')
     c_decimal=r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
     if re.fullmatch(c_decimal,text):
         try:result=float(text)
@@ -43,9 +45,9 @@ def auto_generator_diameter(generator, default=1):
 
     A present "radius" wins over "diameter"; without "radius" the
     "diameter" attribute is used, otherwise `default`. A present but
-    unparsable "radius" is read as 0.0. Explicit diameter uses zero for
-    the bounded Qt-invalid ASCII forms; other unresolved forms retain the
-    historical default. German syntax is bounded by _generator_double.
+    unparsable "radius" or "diameter" is read as 0.0. A missing diameter
+    uses `default`. German syntax is bounded by _generator_double;
+    non-finite values are explicitly rejected.
     """
     if generator is None:
         return numeric(None, default)
@@ -53,9 +55,7 @@ def auto_generator_diameter(generator, default=1):
     if radius is not None:
         return _generator_double(radius, 0)
     diameter=generator.get('diameter')
-    if definitely_invalid_ascii(diameter):
-        return 0
-    return _generator_double(diameter, default)
+    return numeric(None,default) if diameter is None else _generator_double(diameter,0)
 
 
 def definitely_invalid_ascii(value):

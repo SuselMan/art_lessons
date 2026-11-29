@@ -31,6 +31,13 @@ class GeneratorDomDouble872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'radius':'1_0','diameter':'30'})
    self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})
+ def test_invalid_diameter_root_and_mask(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   brush=fixtures.imported(tmp,fixtures.generator(diameter='1_0'))
+   self.assertEqual(brush['sourceDefaults']['sizePx'],.01)
+  with tempfile.TemporaryDirectory() as tmp:
+   brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'diameter':'1_0'})
+   self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})
  def test_sketch_closed_scope_accepts_german_diameter(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().sketch_import(tmp,radius='1,5')

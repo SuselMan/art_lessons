@@ -11,7 +11,7 @@ class GeneratorInvalid872(unittest.TestCase):
    with self.subTest(raw=raw):self.assertEqual(auto_generator_diameter(ET.Element('MaskGenerator',{'diameter':raw})),0)
   self.assertEqual(auto_generator_diameter(ET.Element('MaskGenerator')),1)
   self.assertEqual(auto_generator_diameter(ET.Element('MaskGenerator',{'radius':'2','diameter':'bad'})),2)
-  self.assertEqual(auto_generator_diameter(ET.Element('MaskGenerator',{'diameter':'nan'})),1)
+  with self.assertRaisesRegex(ValueError,'Non-finite'):auto_generator_diameter(ET.Element('MaskGenerator',{'diameter':'nan'}))
  def test_public_root_old_identity_and_missing_default(self):
   for attrs,expected,changed in (({'diameter':'bad'},.01,True),({'diameter':''},.01,True),({},1,False),({'diameter':'2'},2,False),({'radius':'3','diameter':'bad'},3,False)):
    with self.subTest(attrs=attrs),tempfile.TemporaryDirectory() as tmp:
