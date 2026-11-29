@@ -1061,6 +1061,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // WIP: state is still advanced by behaviorStampsForDab below; only the
       // generated coverage is suppressed for an empty auto-generator.
       const emptyAutoGenerator=!!brush.tip.generatorSize&&dab.generatorDiameter===0
+      // The native paint op rejects a sub-minimum footprint before evaluating
+      // opacity or adding a job, so it must not advance behavior state.
+      if(emptyAutoGenerator) {
+        if(typeof dab.sourceScale!=='number'||!Number.isFinite(dab.sourceScale))throw Error('Missing zero-generator source scale')
+        if(dab.sourceScale<.01)return []
+      }
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
@@ -1082,8 +1088,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // allocation, then queues even a transparent zero-diameter mask. Its
       // queued opacity still contributes to subsequent Wash dabs.
       if(emptyAutoGenerator && accumulation==='alphaDarken') {
-        if(typeof dab.sourceScale!=='number'||!Number.isFinite(dab.sourceScale))throw Error('Missing zero-generator source scale')
-        if(dab.sourceScale>=.01)for(const st of emitted)
+        for(const st of emitted)
           advanceWashOpacity(state.washOpacity??={average:0,maximum:0},clamp(opacity*st.opacityScale))
       }
       if(brush.bristle?.version===1){
