@@ -91,4 +91,6 @@ def hatching_mask_wash265_candidate(d):
  size=dual.get('sizePolicy')
  if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
+ if 'timing' in b:
+  return hatching_timed_wash195_scope({**d,'version':195,'behavior':{k:v for k,v in b.items() if k!='dual'}})
  return hatching_opaque_wash263_scope({**d,'version':263,'hatching':{**h,'opaqueBackground':True},'behavior':{k:v for k,v in b.items() if k!='dual'}})

@@ -30,6 +30,13 @@ class HatchingWash223(unittest.TestCase):
    child=preset(kpp(),'child.kpp',catalog,{})['descriptor'];child['version']=190
    d['version']=265;d['behavior']['dual']={'brush':child,'sampling':'independent','blendMode':'multiply'}
    self.assertTrue(hatching_mask_wash265_candidate(d))
+   timed_path=Path(tmp)/'timed.kpp';timed_path.write_bytes(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">2</param>'))
+   timed_catalog=Catalog(Path(tmp)/'timed');convert_krita(timed_path,timed_catalog);self.assertFalse(timed_catalog.skipped)
+   timed=timed_catalog.brushes[0]['descriptor']
+   timed['version']=265;timed['behavior']['dual']=copy.deepcopy(d['behavior']['dual'])
+   self.assertTrue(hatching_mask_wash265_candidate(timed))
+   bad_timed=copy.deepcopy(timed);bad_timed['behavior']['timing']['version']=999
+   self.assertFalse(hatching_mask_wash265_candidate(bad_timed))
    for change in (lambda x:x['behavior']['dual'].update(sampling='joint'),lambda x:x['behavior']['dual']['brush'].update(version=27),lambda x:x['behavior']['dual'].update(sizePolicy=None),lambda x:x['behavior']['dual'].update(sizePolicy={'kind':'resource','diameter':float('nan')}),lambda x:x['behavior'].update(erase=True)):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_mask_wash265_candidate(bad))
  def test_public_timed_wash_uses_native195_refresh_only(self):
