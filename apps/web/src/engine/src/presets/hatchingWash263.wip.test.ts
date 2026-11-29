@@ -33,6 +33,7 @@ it('recognizes texture Wash structure without granting library admission',()=>{
  const painter=new BrushPainter({} as BrushContext)
  expect(()=>painter.paint({} as ILayerBuffer,[],{} as PencilPreset,{brush:candidate as typeof b,pressure:{size:false,opacity:false}},[0,0,0],{} as BehaviorScratch,undefined)).toThrow('runtime is not ready')
  expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
+ expect(isBrushLibrary({...library,assets:[...library.assets,{id:texture.id,size:8,file:texture.id.slice(6)+'.bin'}],brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
  for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'height',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
 })
 
