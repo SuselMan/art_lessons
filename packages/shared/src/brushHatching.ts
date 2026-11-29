@@ -70,7 +70,8 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  const d=v as Record<string,unknown>,h=d.hatching
  if(d.version!==263||!isBrushHatching(h))return false
  const t=d.tip as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(d).some(k=>!['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'].includes(k))||Object.keys(t).some(k=>!['kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling'].includes(k)))return false
+ if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(d).some(k=>!['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'].includes(k))||Object.keys(t).some(k=>!['kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'].includes(k)))return false
+ if(t.animation!==undefined){const a=t.animation as Record<string,unknown>;if(t.kind!=='bitmap'||!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['mode','frames','rank'].includes(k))||!['random','incremental','constant','pressure','velocity'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||a.frames[0]!==t.mask||!a.frames.every(x=>typeof x==='string'&&/^asset:[a-f0-9]{64}$/.test(x))||(['pressure','velocity'].includes(String(a.mode))?typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>(a.mode==='velocity'?256:2147483647):a.rank!==undefined))return false}
  if(typeof d.id!=='string'||!/^imported-[a-f0-9]{16,64}$/.test(d.id)||!['line','paint','wet','soft','texture','scatter'].includes(String(d.category))||!['round','bitmap','procedural'].includes(String(t.kind))||!n(t.hardness,0,1)||!n(t.aspect,1,16)||!n(t.angle,-Math.PI*2,Math.PI*2)||!['fixed','path','travel'].includes(String(t.rotation)))return false
  if((t.kind==='bitmap'||t.mask!==undefined)&&(typeof t.mask!=='string'||!/^asset:[a-f0-9]{64}$/.test(t.mask)))return false
  if(t.maskBounds!==undefined){const m=t.maskBounds as Record<string,unknown>;if(t.kind!=='bitmap'||!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).some(k=>!['x','y','width','height'].includes(k))||!n(m.x,0,1)||!n(m.y,0,1)||!n(m.width,1/2048,1)||!n(m.height,1/2048,1)||Number(m.x)+Number(m.width)>1||Number(m.y)+Number(m.height)>1)return false}
@@ -83,7 +84,7 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(!render||Object.keys(render).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||render.burntEdgesMode!=='multiply')return false
  if(d.flowSpan!==undefined&&!n(d.flowSpan,.01,1))return false
  const {opaqueBackground:_,...rest}=h as Record<string,unknown>
- const {imageSampling:__,...tipWithoutSampling}=t
+ const {imageSampling:__,animation:____,...tipWithoutSampling}=t
  const {erase:___,...behavior}=d.behavior
  return hasHatchingWash223Scope({...d,version:223,hatching:rest,tip:tipWithoutSampling,behavior})
 }

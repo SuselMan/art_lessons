@@ -62,7 +62,13 @@ def hatching_opaque_wash263_scope(d):
    for controls in behavior.get(section,{}).values():validate_portable_dynamics([controls] if section=='dynamics' else controls)
  except (ValueError,TypeError,KeyError):return False
  tip=d.get('tip')
- if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
+ if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
+ if 'animation' in tip:
+  a=tip['animation']
+  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity') or not isinstance(a.get('frames'),list) or not 2<=len(a['frames'])<=256 or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  if a['mode'] in ('pressure','velocity'):
+   if type(a.get('rank')) is not int or not 1<=a['rank']<=(256 if a['mode']=='velocity' else 2147483647):return False
+  elif 'rank' in a:return False
  if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
  if (tip['kind']=='bitmap' or 'mask' in tip) and (not isinstance(tip.get('mask'),str) or re.fullmatch(r'asset:[a-f0-9]{64}',tip['mask']) is None):return False
  if 'maskBounds' in tip:
@@ -78,7 +84,7 @@ def hatching_opaque_wash263_scope(d):
   if tip['kind']!='procedural' or 'mask' in tip or not isinstance(p,dict) or set(p)!={'kind','shape','horizontalFade','verticalFade','antialias'} or p['kind']!='standard' or p['shape'] not in ('ellipse','rectangle') or not n(p['horizontalFade'],0,1) or not n(p['verticalFade'],0,1) or type(p['antialias']) is not bool:return False
  elif tip['kind']=='procedural':return False
  without_background={k:v for k,v in h.items() if k!='opaqueBackground'}
- return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'behavior':{k:v for k,v in behavior.items() if k!='erase'},'tip':{k:v for k,v in tip.items() if k!='imageSampling'}})
+ return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'behavior':{k:v for k,v in behavior.items() if k!='erase'},'tip':{k:v for k,v in tip.items() if k not in ('imageSampling','animation')}})
 
 def hatching_noisy_wash266_candidate(d):
  """Closed procedural noisy opaque Wash scope for revision 266."""
