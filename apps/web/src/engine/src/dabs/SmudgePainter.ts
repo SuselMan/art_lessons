@@ -167,7 +167,7 @@ export interface SmudgeContext {
 }
 
 /** Owns native smudge imprints independently of the scratch free list. */
-class SmudgeImprintOwner {
+export class SmudgeImprintOwner {
   readonly entries = new Map<string, { buf: AccumulationBuffer | null; strokeId: string | null }>()
 
   /** The GL context is gone; its objects cannot be destroyed. */
@@ -254,7 +254,17 @@ export class SmudgePainter {
   // which is why StrokeOperation.smudgeLoadAtStart/End stopped being
   // written (see that field's own comment in packages/shared).
   private readonly imprintOwner = new SmudgeImprintOwner()
-  private get imprints() { return this.imprintOwner.entries }
+  private activeImprintOwner = this.imprintOwner
+  private get imprints() { return this.activeImprintOwner.entries }
+
+  /** Switch only for a synchronous slice. The caller retains and disposes its
+   * owner; the live owner is restored even when the slice throws. Other smudge
+   * state is not isolated by this method. */
+  withImprintOwner<T>(owner: SmudgeImprintOwner, work: () => T): T {
+    const previous = this.activeImprintOwner
+    this.activeImprintOwner = owner
+    try { return work() } finally { this.activeImprintOwner = previous }
+  }
   // The dab a replayed chunk should treat as its predecessor, per user: a
   // gesture long enough to be split across several operations (see
   // the engine's _flushStrokeChunk) must not restart its imprint at every chunk
