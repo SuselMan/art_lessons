@@ -60,7 +60,7 @@ export interface RibbonStrokePainterContext {
   nibDrawCost(tile: PaintTarget, dab: Dab, preset: PencilPreset): number
   nibTouchesTile(tile: PaintTarget, dab: Dab, preset: PencilPreset): boolean
   pageSize(): { w: number; h: number }
-  paintBrushStroke(target: ILayerBuffer, dabs: Dab[], preset: PencilPreset, stamp: { brush: BrushDescriptor; pressure: BrushPressureSettings }, color: [number, number, number], scratch: RibbonStrokeScratch, prevDab: Dab | undefined,execution?:BrushExecutionContext,canonicalBeginRuntime?:CanonicalBeginRuntime): void
+  paintBrushStroke(target: ILayerBuffer, dabs: Dab[], preset: PencilPreset, stamp: { brush: BrushDescriptor; pressure: BrushPressureSettings }, color: [number, number, number], scratch: RibbonStrokeScratch, prevDab: Dab | undefined,execution?:BrushExecutionContext,canonicalBeginRuntime?:CanonicalBeginRuntime, generatorSecondaryInput264?:readonly Dab[]): void
   resolveWithinSheet(target: ILayerBuffer, r: { minX: number; minY: number; maxX: number; maxY: number }): PaintTarget[]
   revealAfterBatch(tile: PaintTarget, bounds: { minX: number; minY: number; maxX: number; maxY: number }, prev: AccumulationBuffer | null): void
   revealBeforeBatch(tile: PaintTarget, bounds: { minX: number; minY: number; maxX: number; maxY: number }): AccumulationBuffer | null
@@ -393,7 +393,7 @@ export class RibbonStrokePainter {
     deferComposite = false,
     /** (§17.70) See _ribbonDabsWork. */
     pieceTris = 0,
-    mode: Readonly<{ waterOnly: boolean; segmented: boolean; sourceCopySlices?: boolean; brushExecution?:BrushExecutionContext; canonicalBeginRuntime?:CanonicalBeginRuntime; deferMaterial?: (request: PreparedRibbonMaterial) => void }> = { waterOnly: false, segmented: false },
+    mode: Readonly<{ waterOnly: boolean; segmented: boolean; sourceCopySlices?: boolean; brushExecution?:BrushExecutionContext; canonicalBeginRuntime?:CanonicalBeginRuntime; generatorSecondaryInput264?:readonly Dab[]; deferMaterial?: (request: PreparedRibbonMaterial) => void }> = { waterOnly: false, segmented: false },
   ): Generator<number, void, void> {
     const sourceCopySlices = pieceTris > 0 && (mode.sourceCopySlices ?? this.diagnosticSourceCopySlices)
     if (mode.deferMaterial) {
@@ -506,11 +506,12 @@ export class RibbonStrokePainter {
       if (kept.length) scratch.lastKept = kept[kept.length - 1]
       drawable = kept
     }
-    if (!drawable.length) return
+    if (mode.generatorSecondaryInput264 && !profile.brushStamp) throw Error('Generator secondary input requires brush stamp')
+    if (!drawable.length && !mode.generatorSecondaryInput264?.length) return
     // #573 — a digital brush on the stamp model keeps this machinery's scratch
     // (the frozen layer, the stroke's coverage) and nothing else of it.
     if (profile.brushStamp) {
-      this.ctx.paintBrushStroke(target, drawable, preset, profile.brushStamp, color, scratch, prevDab,mode.brushExecution,mode.canonicalBeginRuntime)
+      this.ctx.paintBrushStroke(target, drawable, preset, profile.brushStamp, color, scratch, prevDab,mode.brushExecution,mode.canonicalBeginRuntime,mode.generatorSecondaryInput264)
       return
     }
 

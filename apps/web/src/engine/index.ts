@@ -2075,7 +2075,7 @@ export class PencilEngine implements PencilEngineAPI {
     nibDrawCost: (tile, dab, preset) => this._nibDrawCost(tile, dab, preset),
     nibTouchesTile: (tile, dab, preset) => this._nibTouchesTile(tile, dab, preset),
     pageSize: () => this._pageSize(),
-    paintBrushStroke: (target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime) => this._paintBrushStroke(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime),
+    paintBrushStroke: (target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime,generatorSecondaryInput264) => this._paintBrushStroke(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime,generatorSecondaryInput264),
     resolveWithinSheet: (target, r) => this._resolveWithinSheet(target, r),
     revealAfterBatch: (tile, bounds, prev) => this._revealAfterBatch(tile, bounds, prev),
     revealBeforeBatch: (tile, bounds) => this._revealBeforeBatch(tile, bounds),
@@ -8888,8 +8888,9 @@ export class PencilEngine implements PencilEngineAPI {
     strokeEndSample?:StrokeOperation['strokeEndSample'],
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): ReadonlyMap<Dab, number> | undefined {
-    const work = this._ribbonDabsWork(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, 0, strokeEnd, strokeEndSample, execution,canonicalBeginRuntime)
+    const work = this._ribbonDabsWork(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, 0, strokeEnd, strokeEndSample, execution,canonicalBeginRuntime,generatorSecondaryInput264)
     let r = work.next()
     while (!r.done) r = work.next()
     return r.value
@@ -8917,6 +8918,7 @@ export class PencilEngine implements PencilEngineAPI {
     strokeEndSample?:StrokeOperation['strokeEndSample'],
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): Generator<number, ReadonlyMap<Dab, number> | undefined, void> {
     // Transient scratch targets (live-tip/prediction preview, a peer's
     // reveal buffer) have no resolveForPaint() (only a real ILayerBuffer
@@ -8939,7 +8941,8 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     if (target instanceof AccumulationBuffer) return undefined
-    if(!dabs.length) {
+    if(!dabs.length && generatorSecondaryInput264?.length && !ribbonScratch) throw Error('Generator operation-only replay requires retained scratch')
+    if(!dabs.length && !generatorSecondaryInput264?.length) {
       const open=strokeId ? this._replayRibbonChunks.get(strokeId) : undefined
       if(strokeEnd && open?.target===target)this._brush.finish(open.scratch,strokeEndSample)
       return undefined
@@ -9032,7 +9035,7 @@ export class PencilEngine implements PencilEngineAPI {
       const first=dabs.find(isGridRenderableDab137)
       if(first){if(!profile.brushStamp)throw Error('Filter147 stamp profile missing');this._brush.prepareFilterSmudge147(profile.brushStamp.brush);const ready=this._brush.prepareFilterBeginGesture(target,first,canonicalBeginRuntime.binding.userId,canonicalBeginRuntime.binding.strokeId,profile.brushStamp,execution,canonicalBeginRuntime,scratch);if(ready.kind==='notReady')throw new GridHostNotReady(ready,canonicalBeginRuntime.binding.layerId)}
     }
-    yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime)
+    yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime,generatorSecondaryInput264)
     if (strokeEnd || (!strokeId && !ribbonScratch)) this._brush.finish(scratch,strokeEndSample)
     // Replay finishes the stroke inside this call as far as it can know: a
     // one-shot has painted every dab there is, a chunk every dab of its own
@@ -9094,10 +9097,11 @@ export class PencilEngine implements PencilEngineAPI {
     pieceTris = 0,
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): Generator<number, void, void> {
     const deferred = this._wcAsyncFinish && deferComposite && scratch === this._ribbonStrokeScratch
     yield* this._ribbonPainter.paint(target, dabs, preset, presetName, profile, color, scratch, prevDab, wetProfile, strokeSeed, deferComposite, pieceTris,
-      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime, ...(deferred ? { deferMaterial: request => {
+      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime,generatorSecondaryInput264, ...(deferred ? { deferMaterial: request => {
         this._holdAsyncScratch(scratch)
         const presentation = this._showAsyncPresentation(scratch, request.metadata.gesture, request.presentationDabs, presetName, color)
         const owner = this
