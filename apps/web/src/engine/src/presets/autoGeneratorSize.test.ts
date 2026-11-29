@@ -3,6 +3,7 @@ import type {BrushDescriptor,Dab} from '@grafetto/shared'
 import {recordedAutoGeneratorDiameter,autoGeneratorCoverage} from './autoGeneratorSize'
 import {beginBrushBehavior,behaviorStampsForDab} from './brushBehavior'
 import {secondaryBrushDabs} from './brushBehavior'
+import {advanceWashOpacity} from './brushWash'
 import {childSize187} from '../../../../../../packages/shared/src/childAbsoluteSize187.testFixture'
 it('keeps resource zero but derives a master-sized child after resize',()=>{
  const child={tip:{generatorSize:{version:1,authoredDiameter:0}}}
@@ -24,10 +25,17 @@ it('WIP retains behavior state across zero then resized requests',()=>{
  const brush={id:'imported-aaaaaaaaaaaaaaaaaaaaaaaa',version:27,model:'stamp',category:'paint',flow:1,flowPer:'stamp',paperInteraction:0,opacity:1,pressureSmoothingPx:0,spacing:.1,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],tip:{kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed',generatorSize:{version:1,authoredDiameter:0}},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}} as unknown as BrushDescriptor
  const dab={x:0,y:0,size:0,generatorDiameter:0,pressure:1,tiltX:0,tiltY:0,aspectRatio:1,angle:0,opacity:1,t:0} as Dab
  const state=beginBrushBehavior(dab)
- behaviorStampsForDab(brush,dab,state,[1,0,0])
+ const empty=behaviorStampsForDab(brush,dab,state,[1,0,0])
+ expect(empty).toHaveLength(1)
+ const wash={average:0,maximum:0}
+ advanceWashOpacity(wash,.6*empty[0].opacityScale)
+ expect(wash.average).toBeCloseTo(.6)
  expect(state.previous?.generatorDiameter).toBe(0)
  const resized={...dab,x:1,size:4,generatorDiameter:4}
- behaviorStampsForDab(brush,resized,state,[1,0,0])
+ const visible=behaviorStampsForDab(brush,resized,state,[1,0,0])
+ expect(visible).toHaveLength(1)
+ advanceWashOpacity(wash,.2*visible[0].opacityScale)
+ expect(wash.average).toBeCloseTo(.56)
  expect(state.previous?.generatorDiameter).toBe(4)
 })
 it('WIP applies legacy master coefficient once while carrying child effective diameter',()=>{
