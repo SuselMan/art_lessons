@@ -60,6 +60,15 @@ export function hasHatchingWash223Scope(v:unknown):boolean {
  return !['dual','timing','wetMix','taper','grain','mirror','colorAdjustment','colorMix'].some(k=>b[k]!==undefined)&&b.erase!==true&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='alphaDarken'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
 
+/** WIP opaque-background Wash uses per-pixel pigment feedback. */
+export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,h=d.hatching
+ if(d.version!==263||!h||typeof h!=='object'||Array.isArray(h)||(h as Record<string,unknown>).opaqueBackground!==true)return false
+ const {opaqueBackground:_,...rest}=h as Record<string,unknown>
+ return hasHatchingWash223Scope({...d,version:223,hatching:rest})
+}
+
 /** Ordinary untextured constant-pigment Hatching eraser. */
 export function hasHatchingErase224Scope(v:unknown):boolean {
  if(!v||typeof v!=='object'||Array.isArray(v))return false
