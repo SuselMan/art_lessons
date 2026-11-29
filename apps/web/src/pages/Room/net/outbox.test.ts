@@ -60,6 +60,26 @@ describe('Outbox', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('does not hydrate a durable write before its handoff completes', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const put = storage.put.bind(storage)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    storage.put = async entry => { await put(entry); await gate }
+    const send = vi.fn(async () => ({ ok: true, seq: 1 }) satisfies SendResult)
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    const writing = outbox.enqueueDurable(op('durable-race'))
+    await flushMicrotasks()
+    await outbox.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    await expect(outbox.enqueue(op('durable-race'))).rejects.toThrow()
+    release()
+    await writing
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(outbox.pendingCount).toBe(0)
+  })
+
   it('removes the entry and reports ok once send resolves', async () => {
     const storage = createInMemoryOutboxStorage()
     const onSettled = vi.fn()

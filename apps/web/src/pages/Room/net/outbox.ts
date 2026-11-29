@@ -207,6 +207,7 @@ export class Outbox {
    *  is best-effort and never gates the send (#296). */
   async enqueue(op: Operation): Promise<void> {
     if (this.disposed) return
+    if (this.durableWrites.has(op.id)) throw new Error('outbox: durable operation already being written')
     const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }
     this.pending.set(op.id, entry)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
@@ -260,7 +261,7 @@ export class Outbox {
       const persisted = await this.storage.getAll(this.roomId)
       if (this.disposed) return
       for (const entry of persisted) {
-        if (!this.pending.has(entry.op.id)) this.pending.set(entry.op.id, entry)
+        if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) this.pending.set(entry.op.id, entry)
       }
     } catch (err) {
       // Nothing to recover from a broken store, but everything queued in
