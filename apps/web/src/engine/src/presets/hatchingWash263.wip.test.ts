@@ -1,6 +1,6 @@
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
-import{isBrushLibrary,resolveStationary195Role,hasHatchingTimedWash195Scope}from'@grafetto/shared'
+import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope}from'@grafetto/shared'
 import{hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate}from'../../../../../../packages/shared/src/brushHatching'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
 import{MockGL}from'../../testing/mockGL'
@@ -26,6 +26,9 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingOpaqueWash263Scope(procedural)).toBe(true);expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:procedural}]})).toBe(true)
  const masked=structuredClone(procedural),child=structuredClone(procedural);child.version=190;delete child.hatching;masked.version=265;masked.behavior!.dual={brush:child,sampling:'independent',blendMode:'multiply'}
  expect(hasHatchingMaskWash265Candidate(masked)).toBe(true);expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,brush:{...child,version:27}}}})).toBe(false)
+ expect(validateHatchingMask265Child(masked,library.assets)).toBe(true)
+ const originalMask=child.tip.mask;child.tip.mask=('asset:'+'a'.repeat(64)) as `asset:${string}`;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.mask=originalMask
+ const originalAspect=child.tip.aspect;child.tip.aspect=-1;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.aspect=originalAspect
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)
  expect(()=>assertHatchingMask265Child(masked,structuredClone(child),maskSignature)).toThrow()
