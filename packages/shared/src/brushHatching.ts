@@ -144,9 +144,17 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(Object.keys(mask).some(k=>!['brush','blendMode','sampling','sizePolicy'].includes(k))||mask.sampling!=='independent'||typeof mask.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(mask.blendMode)||!nativeMaskComponentStructure(mask.brush,false,190))return false
  if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
- const {dual:_,...withoutDual}=behavior
- if(withoutDual.timing!==undefined)return hasHatchingTimedWash195Scope({...d,version:195,behavior:withoutDual})
- return hasHatchingOpaqueWash263Scope({...d,version:263,hatching:{...hatching,opaqueBackground:true},behavior:withoutDual})
+ const {dual:_,timing,...withoutDual}=behavior
+ if(withoutDual.erase!==undefined)return false
+ const root={...d,hatching:{...hatching,opaqueBackground:true},behavior:withoutDual}
+ if(timing!==undefined){
+  const {texture:__,...plain}=root
+  const tip=plain.tip as Record<string,unknown>
+  if(!tip||typeof tip!=='object'||Array.isArray(tip))return false
+  const {autoNoise:___,...plainTip}=tip
+  if(!hasHatchingTimedWash195Scope({...plain,version:195,tip:plainTip,behavior:{...withoutDual,timing}}))return false
+ }
+ return d.texture!==undefined?hasHatchingTextureWash267Candidate({...root,version:267}):hasHatchingOpaqueWash263Scope({...root,version:263})||hasHatchingNoisyWash266Candidate({...root,version:266})
 }
 
 /** Ordinary untextured constant-pigment Hatching eraser. */

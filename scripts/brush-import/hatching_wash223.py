@@ -131,6 +131,13 @@ def hatching_mask_wash265_candidate(d):
  size=dual.get('sizePolicy')
  if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
+ if 'erase' in b:return False
+ behavior={k:v for k,v in b.items() if k not in ('dual','timing')}
+ root={**d,'hatching':{**h,'opaqueBackground':True},'behavior':behavior}
  if 'timing' in b:
-  return hatching_timed_wash195_scope({**d,'version':195,'behavior':{k:v for k,v in b.items() if k!='dual'}})
- return hatching_opaque_wash263_scope({**d,'version':263,'hatching':{**h,'opaqueBackground':True},'behavior':{k:v for k,v in b.items() if k!='dual'}})
+  tip=root.get('tip')
+  if not isinstance(tip,dict):return False
+  plain={k:v for k,v in root.items() if k!='texture'}
+  if not hatching_timed_wash195_scope({**plain,'version':195,'tip':{k:v for k,v in tip.items() if k!='autoNoise'},'behavior':{**behavior,'timing':b['timing']}}):return False
+ if 'texture' in d:return hatching_texture_wash267_candidate({**root,'version':267})
+ return hatching_opaque_wash263_scope({**root,'version':263}) or hatching_noisy_wash266_candidate({**root,'version':266})

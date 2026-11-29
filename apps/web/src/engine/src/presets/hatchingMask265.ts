@@ -15,6 +15,12 @@ export function requireHatchingMask265Child(capability:HatchingMask265Capability
  * This is still private preflight; callers must not treat it as paint admission. */
 export function prepareLoadedHatchingMask265(root:BrushDescriptor,erase:boolean):HatchingMask265Capability {
  const assets=brushAssetIds(root).filter(id=>id.startsWith('asset:')).map(id=>({id,size:Math.sqrt(importedAssetPixels(id).length),file:id.slice(6)+'.bin'}))
+ const texture=root.texture
+ if(texture){
+  const side=Math.sqrt(importedAssetPixels(texture.id).length),size=texture.patternSize
+  if(!Number.isInteger(side)||size&&(size.width>side||size.height>side))throw Error('Invalid Hatching mask265 texture dimensions')
+  if(texture.eraseId&&importedAssetPixels(texture.eraseId).length!==side*side)throw Error('Invalid Hatching mask265 erase texture dimensions')
+ }
  return prepareHatchingMask265Capability(root,assets,erase)
 }
 

@@ -831,7 +831,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         dims=sketch.get('maskSize');bounds=tip.get('maskBounds')
         if descriptor['version']<101 or (not smudge193 and descriptor.get('model')!='stamp') or tip.get('kind')!='bitmap' or tip.get('aspect')!=1 or not isinstance(dims,list)or len(dims)!=2 or any(type(n)is not int or not 1<=n<=256 for n in dims)or type(sketch.get('distanceOpacity'))is not bool or any(k in tip and(k!='animation'or not (sketch_gih174_scope(descriptor)or sketch_pressure_gih181_scope(descriptor)or sketch_angular_gih182_scope(descriptor)))for k in('color','animation','material','imageSampling','profile','autoNoise','autoShape'))or not isinstance(bounds,dict):raise ValueError('Invalid portable Sketch101 mask')
     noise=tip.get('autoNoise')
-    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version') not in (204,266,267):raise ValueError('Hatching mask noise requires revision204 or 266')
+    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version') not in (204,265,266,267):raise ValueError('Hatching mask noise requires revision204 or 266')
     if noise is not None and(not isinstance(noise,dict)or set(noise)!={'version','density','randomness'}or type(noise.get('version'))is not int or noise['version']!=1
             or not all(type(noise.get(k))in(int,float)and math.isfinite(noise[k])and 0<=noise[k]<=1 for k in('density','randomness'))
             or (not smudge193 and descriptor.get('model')!='stamp')or tip.get('kind')!='procedural'or not isinstance(profile,dict)or profile.get('kind')not in('standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness')):raise ValueError('Invalid portable auto mask noise')
@@ -1385,7 +1385,7 @@ def portable_bundle(path,catalog):
                    or rect['y']+rect['height']>asset_sizes[frame] for frame in frames):
                 raise ValueError('Portable integer image source exceeds asset')
         if 'texture' in d and (not isinstance(d['texture'],dict) or d['texture'].get('id') not in ids or d['texture'].get('eraseId',d['texture'].get('id')) not in ids): raise ValueError('Missing portable grain asset')
-        if d.get('version')==267 and isinstance(d.get('texture'),dict) and 'eraseId' in d['texture'] and asset_sizes.get(d['texture']['id'])!=asset_sizes.get(d['texture']['eraseId']):raise ValueError('Invalid Hatching texture Wash267 erase dimensions')
+        if d.get('version') in (265,267) and isinstance(d.get('texture'),dict) and 'eraseId' in d['texture'] and asset_sizes.get(d['texture']['id'])!=asset_sizes.get(d['texture']['eraseId']):raise ValueError('Invalid Hatching texture Wash267 erase dimensions')
         behavior=d.get('behavior',{})
         if not isinstance(behavior,dict): raise ValueError('Invalid portable behavior')
         texture=d.get('texture',{})
@@ -1404,7 +1404,7 @@ def portable_bundle(path,catalog):
             application=texture['application']
             if set(application)!={'mode','soft'} or type(application.get('soft'))is not bool:raise ValueError('Invalid Texture105 application')
             if depth or d['version']<105 or behavior.get('dual'):raise ValueError('Texture105 is root-only at revision105')
-            if d.get('model')=='stamp' and any(k in d and not (k=='clone' and d.get('version') in (218,219,220,221) or k=='hatching' and d.get('version') in (222,267)) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
+            if d.get('model')=='stamp' and any(k in d and not (k=='clone' and d.get('version') in (218,219,220,221) or k=='hatching' and d.get('version') in (222,265,267)) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
         if d.get('model')=='mixer' and isinstance(texture,dict) and isinstance(texture.get('application'),dict) and texture['application'].get('mode')in('darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'):
             m=d.get('mixer',{});application=texture['application']
             if (depth or type(d.get('version'))!=int or d['version']<103 or set(application)!={'mode','soft'} or type(application['soft'])!=bool or m.get('algorithm')!='krita-mask' or m.get('source')!='previousCanvas' or m.get('colorRateComposite')is not None or m.get('paintThickness')is not None or tip.get('kind')!='bitmap' or any(k in tip for k in('animation','color','material')) or behavior.get('dual') or behavior.get('erase') or behavior.get('rendering',{}).get('blendMode')!='normal' or texture.get('eraseId')):
