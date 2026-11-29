@@ -1,3 +1,4 @@
+import type { KritaRandomSnapshot } from '../presets/nativeRandom'
 import {autoGeneratorBinding} from './autoGeneratorBinding'
 import {autoGeneratorDabAdmitted} from './autoGeneratorAdmission'
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
@@ -160,6 +161,7 @@ export interface BehaviorScratch extends BrushScratch {
   brushSecondary(): {scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer}
   brushNative?:{destroy():void}
   brushBehavior?: BrushBehaviorState
+  generatorRandom264?: KritaRandomSnapshot
   autoGeneratorSignature?: string
   brushCeiling(tile: AccumulationBuffer): AccumulationBuffer
   brushCeilingCopy(tile: AccumulationBuffer): AccumulationBuffer
@@ -605,8 +607,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // or when centreline resampling emits no new secondary dab.
       markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
     }
+    const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
+    if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
     const child=brush.version===260?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
+    if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
   }
   /** A changing mask can reveal or hide earlier coverage without a new
@@ -999,6 +1004,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
     if(bristleWash||sketch194){
@@ -1043,7 +1049,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // One independent secondary mask owner, shared with the Sketch/Spray194
     // Wash branches above. The child paints its own tile; the primary
     // composite reads it back as the secondary coverage.
-    const {secondaryState,secondaryDirty}=this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    const sharedGenerator=!!(scratch.generatorRandom264||brush.tip.generatorSize||behavior.dual?.brush.tip.generatorSize)
+    const earlySecondary=sharedGenerator?undefined:this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
     const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
 
     const accumulation=behavior.rendering?.accumulation
@@ -1142,6 +1149,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })
+    if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
+    const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    if(sharedGenerator)state.sequentialRandom=scratch.generatorRandom264
     // Prepare once per admitted placed dab, before tile traversal. The same
     // stroke state survives operation chunks; a new scratch starts a new disc.
     const circleClips = new Map<BehaviorPlaced, CircleDifference>()
