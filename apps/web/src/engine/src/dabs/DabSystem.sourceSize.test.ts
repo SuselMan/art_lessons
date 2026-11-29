@@ -16,6 +16,8 @@ describe('canonical source request capture',()=>{
     expect(first.size).toBe(0)
     expect(unpackDabs(packDabs([codecDab(first)]))[0].generatorDiameter).toBe(0)
     expect(s.peekEndSample(0)?.generatorDiameter).toBe(0)
+    const moved=s.continueStroke(1,20,1,0,0,0)
+    expect(moved.every(d=>d.generatorDiameter===0)).toBe(true)
     const resized=system(false);resized.captureGeneratorSize=true
     expect(resized.startStroke(0,20,1,0,0,.01)[0].generatorDiameter).toBe(.01)
     expect(resized.forkForPreview().captureGeneratorSize).toBe(true)
