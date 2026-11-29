@@ -29,7 +29,9 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(true)
  const capability=prepareHatchingMask265Capability(masked,library.assets,false);requireHatchingMask265Child(capability,child)
  expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
- const originalMask=child.tip.mask;child.tip.mask=('asset:'+'a'.repeat(64)) as `asset:${string}`;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.mask=originalMask
+ const originalTip=child.tip,assetId=('asset:'+'a'.repeat(64)) as `asset:${string}`;child.tip={...child.tip,kind:'bitmap',mask:assetId};delete child.tip.profile
+ expect(validateHatchingMask265Child(masked,library.assets)).toBe(false)
+ expect(validateHatchingMask265Child(masked,[...library.assets,{id:assetId,size:8,file:assetId.slice(6)+'.bin'}])).toBe(true);child.tip=originalTip
  const originalAspect=child.tip.aspect;child.tip.aspect=-1;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.aspect=originalAspect
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)
