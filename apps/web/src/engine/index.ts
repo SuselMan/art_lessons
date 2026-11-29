@@ -120,6 +120,8 @@ import {
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
 import type { GeneratorInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
+import { replayGeneratorInput264 } from './src/dabs/generatorInputReplay.wip'
+import { isGeneratorInputStrokeChunk264, type GeneratorSamplerSettings264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
 import {
   PENCIL_PRESETS, PENCIL_GRADES, GRAPHITE_GRAIN_DEFAULT,
@@ -2313,6 +2315,38 @@ export class PencilEngine implements PencilEngineAPI {
   // operation-aware rendering remain closed. Never silently truncate a stroke.
   private _generatorInput264: GeneratorAuthorCapture264 | null = null
   private _generatorChildSampler264: DabSystem | null = null
+  // WIP: scoped to the destination so a history rebuild cannot reuse a live
+  // gesture's samplers. Public admission remains closed until every replay
+  // path and failure recovery is covered.
+  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string }>>()
+  private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
+    if (!isGeneratorInputStrokeChunk264(op) || !op.generatorInput264 || !op.strokeId) throw Error('generator replay: invalid chunk')
+    let gestures=this._generatorReplay264.get(target)
+    if (!gestures) { gestures=new Map(); this._generatorReplay264.set(target,gestures) }
+    const key=JSON.stringify([op.userId,op.strokeId])
+    const identity=JSON.stringify([op.layerId,op.tool,op.preset,op.color,op.washId,op.brushRandom,op.brushSource])
+    let entry=gestures.get(key)
+    if (!entry) {
+      const settings=op.generatorInput264.sampler
+      if (!settings || gestures.size>=128) throw Error('generator replay: missing settings or too many gestures')
+      const root=new DabSystem(), child=new DabSystem()
+      const snapshot:AuthorStartSnapshot={opts:{...this._opts,tool:op.tool,pencilType:op.preset,size:settings.initialSize,opacity:settings.opacity},layerId:op.layerId,initialDirection:settings.initialDirection,cameraAngle:settings.cameraAngle,nibAngle:settings.nibAngle,nibAnchor:settings.nibAnchor,tiltResponse:settings.tiltResponse,extraLayerIds:[],dispatchNow:0,brushSource:op.brushSource}
+      const execution=brushExecutionContext(op.brushRandom,op.brushSource)
+      this._configureAuthorSampler(root,snapshot,execution)
+      this._configureAuthorSampler(child,snapshot,execution)
+      entry={root,child,settings:{...settings},identity}
+    } else if (entry.identity!==identity || op.generatorInput264.sampler) throw Error('generator replay: changed gesture identity')
+    if(!entry)throw Error('generator replay: missing state')
+    const replay=entry
+    try {
+      const result=replayGeneratorInput264(replay.root,gestures.has(key)?'active':'initial',op.generatorInput264,(input,dabs,childInput)=>{
+        const baked=[...dabs]
+        bakeDabOpacity(baked,input.speed,op.tool,op.preset,replay.settings.opacity,input.baseSize,replay.root.spacingFactor)
+        this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
+      },replay.child)
+      if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
+    } catch(error) { gestures.delete(key); throw error }
+  }
   private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
     this._generatorInput264?.append(input)
     return this._generatorChildSampler264?.generatorRawPoint264(input.kind,input.x,input.y,input.pressure,input.tiltX,input.tiltY,input.baseSize,input.speed,input.normalizedSpeed,input.time,{...(input.sourceTwist===undefined?{}:{sourceTwist:input.sourceTwist}),...(input.sourceTangentialPressure===undefined?{}:{sourceTangentialPressure:input.sourceTangentialPressure})})??[]
@@ -6010,6 +6044,7 @@ export class PencilEngine implements PencilEngineAPI {
     switch (op.type) {
       case 'stroke': {
         this._retireWashesOf(op) // (§17.57)
+        if(op.generatorInput264){this._replayGeneratorChunk264(buf,op,spreadSettle);break}
         // Smudge (#416): nothing to seed — see appendOperation's own stroke
         // case for why replay/undo/redo is deterministic from the op's own
         // dabs alone now.
