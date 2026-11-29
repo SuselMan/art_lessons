@@ -71,6 +71,16 @@ it('inherits unpressured master diameter even at zero parent pressure scale and 
  expect(resource[0].size).toBe(7)
  expect(resource[0].sourceSize).toBe(7)
 })
+it('WIP retains a zero resource generator separately from child allocation',()=>{
+ const {root,child,execution}=pair()
+ child.tip.generatorSize={version:1,authoredDiameter:0}
+ root.behavior!.dual!.sizePolicy={kind:'resource',diameter:.01}
+ const input={...point(),generatorDiameter:20}
+ const out=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,execution)
+ expect(out[0].generatorDiameter).toBe(0)
+ expect(out[0].sourceSize).toBe(1)
+ expect(out[0].size).toBe(0)
+})
 it('keeps own child fan/geometry/pressure state invariant across chunks, savepoint clones and END',()=>{
  const {root,child,execution}=pair()
  child.behavior!.strokeInput!.fanCorners={stepDegrees:15}
