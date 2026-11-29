@@ -89,6 +89,14 @@ export function findDuplicateOperation(roomId: string, operationId: string): Ope
   return rooms.get(roomId)?.operationsById.get(operationId)
 }
 
+/** A completed generator gesture may already have been trimmed by a snapshot.
+ * Check durable history before assigning another sequence to a retry. */
+export async function findStoredGeneratorDuplicate264(roomId: string, operationId: string): Promise<Operation | undefined> {
+  const { prisma } = await import('../db/prisma.js')
+  const row = await prisma.operation.findUnique({ where: { id: operationId }, select: { roomId: true, data: true } })
+  return row?.roomId === roomId ? row.data as Operation : undefined
+}
+
 /** Appends an operation to the room's log (#34/#35), stamping it with the
  *  next `seq` — the server assigns total order per ADR 002, since clients
  *  only know their own local order. Returns the stamped copy; that copy (not

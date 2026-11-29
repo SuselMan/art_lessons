@@ -15,7 +15,7 @@ import {
   leaveRoom, retainRoomForJoin, removePaletteColor,
 } from './rooms.js'
 import { getRoomBacklog } from './roomStats.js'
-import { findDuplicateOperation, generatorAdmission264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
+import { findDuplicateOperation, findStoredGeneratorDuplicate264, generatorAdmission264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
 import { ensureRoomLoaded, retainRoomLoadIntent } from './roomLoader.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
 import {
@@ -608,7 +608,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // that happened in production (root cause fixed separately in
     // leaveRoom/currentSocketForParticipant — see rooms.ts — but this stays
     // as a backstop against *any* unexpected throw here, not just that one).
-    socket.on('operation', (op: Operation, ack) => {
+    socket.on('operation', async (op: Operation, ack) => {
       const { roomId, userId } = socket.data
       if (!roomId || !userId) {
         // (#298) Must ack. Returning silently here is indistinguishable from
@@ -625,7 +625,16 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       }
 
       try {
-        const existing = findDuplicateOperation(roomId, op.id)
+        let existing = findDuplicateOperation(roomId, op.id)
+        if (!existing && op.type === 'stroke' && op.generatorInput264 !== undefined) {
+          existing = await findStoredGeneratorDuplicate264(roomId, op.id)
+          if (socket.data.roomId !== roomId || socket.data.userId !== userId) {
+            ack?.({ ok: false, reason: 'not_joined' })
+            return
+          }
+          // Another packet can be admitted while the durable lookup waits.
+          existing ??= findDuplicateOperation(roomId, op.id)
+        }
         if (existing) {
           ack?.({ ok: true, seq: existing.seq!, duplicate: true })
           return
