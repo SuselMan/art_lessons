@@ -133,9 +133,13 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   const masterPolicy=primary.behavior?.dual?.sizePolicy?.kind==='master260'?primary.behavior.dual.sizePolicy:undefined
   const legacyMaster=!!child.tip.generatorSize?.masterCoefficient&&!primary.behavior?.dual?.sizePolicy
   const baseSize=(d:Dab):number=>legacyMaster?recordedAutoGeneratorDiameter(primary,d,'child')/child.tip.generatorSize!.masterCoefficient!:child.tip.generatorSize?recordedAutoGeneratorDiameter(primary,d,'child'):resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
-  const size = (d:Dab):Dab=>({...d,...(child.tip.generatorSize?{generatorDiameter:recordedAutoGeneratorDiameter(primary,d,'child'),generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?d.pressure:1)}:{}),...(nativeMask?{sourceSize:child.tip.generatorSize&&baseSize(d)===0?1:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
+  const size = (d:Dab):Dab=>{
+    // A non-native ordinary child does not own the parent generator channel.
+    const {generatorDiameter: _diameter,generatorSourceScale: _scale,...ordinary}=d
+    return ({...(child.tip.generatorSize||nativeMask?d:ordinary),...(child.tip.generatorSize?{generatorDiameter:recordedAutoGeneratorDiameter(primary,d,'child'),generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?d.pressure:1)}:{}),...(nativeMask?{sourceSize:child.tip.generatorSize&&baseSize(d)===0?1:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})
+  }
   const spacing=(dab:Dab,pathAngle:number):number=>{
     const profile=child.behavior?.spacing ?? {mode:'diameter' as const,coefficient:child.spacing}
     const geometry=state.geometry ??= beginBrushBehavior(dab,execution)
@@ -171,7 +175,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
       const t=travel/length,lerp=(a:number,b:number):number=>Math.fround(a+(b-a)*t)
       const pressure=lerp(previous.pressure,raw.pressure)
       const point:Dab={...(nativeMask?{sourceSize:Math.fround(lerp(baseSize(previous),baseSize(raw))),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?pressure:1))}:{}),...(hasRecordedPenInput(previous)||hasRecordedPenInput(raw)?interpolatePenInput(previous,raw,t):EMPTY_RECORDED_PEN_INPUT),x:lerp(previous.x,raw.x),y:lerp(previous.y,raw.y),size:lerp(baseSize(previous),baseSize(raw))*curveAt(child.sizeByPressure,sizePressure?pressure:1),pressure,angle:child.tip.rotation==='fixed'?child.tip.angle:lerp(previous.angle,raw.angle),aspectRatio:child.tip.aspect,tiltX:lerp(previous.tiltX,dab.tiltX),tiltY:lerp(previous.tiltY,dab.tiltY),opacity:child.opacity ?? 1,t:lerp(previous.t,dab.t),...(previous.sourceTime===undefined||raw.sourceTime===undefined?{}:{sourceTime:(1-t)*previous.sourceTime+t*raw.sourceTime}),...(previous.normalizedSpeed!==undefined && raw.normalizedSpeed!==undefined ? {normalizedSpeed:Math.fround(lerp(previous.normalizedSpeed,raw.normalizedSpeed))} : {})}
-      if(child.tip.generatorSize)point.generatorDiameter=lerp(recordedAutoGeneratorDiameter(primary,previous,'child'),recordedAutoGeneratorDiameter(primary,raw,'child'))
+      if(child.tip.generatorSize){point.generatorDiameter=recordedAutoGeneratorDiameter(primary,previous,'child')+t*(recordedAutoGeneratorDiameter(primary,raw,'child')-recordedAutoGeneratorDiameter(primary,previous,'child'));point.generatorSourceScale=curveAt(child.sizeByPressure,sizePressure?pressure:1)}
       travel+=Math.max(stepFloor,nativeMask?emit(point,lerp(baseSize(previous),baseSize(raw))):(()=>{capture?.(point);result.push(point);return spacing(point,direction)})())
     }
     state.remaining=travel-length;state.direction=direction;state.previous={...raw}

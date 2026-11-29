@@ -44,3 +44,10 @@ it('WIP applies legacy master coefficient once while carrying child effective di
  const empty=secondaryBrushDabs(root,child,[{...dab,size:0,generatorDiameter:0}],{remaining:0})[0]
  expect(empty.generatorDiameter).toBe(0);expect(empty.size).toBe(0)
 })
+it('WIP keeps the parent generator channel out of an ordinary child',()=>{
+ const root=childSize187(),child=root.behavior!.dual!.brush
+ root.tip.generatorSize={version:1,authoredDiameter:0}
+ const dab={x:0,y:0,size:0,generatorDiameter:0,generatorSourceScale:.001,sourceSize:1,sourceScale:Math.fround(.001),sourceAngle:0,pressure:1,tiltX:0,tiltY:0,aspectRatio:1,angle:0,opacity:1,t:0} as Dab
+ const [out]=secondaryBrushDabs(root,child,[dab],{remaining:0})
+ expect(out.generatorDiameter).toBeUndefined();expect(out.generatorSourceScale).toBeUndefined()
+})
