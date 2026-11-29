@@ -370,6 +370,9 @@ def lower194(data,root,params,name,catalog,external,resource):
    ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
    if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+   if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+    child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+    child_result['compatibility'].append(compatibility('zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
   else:
    size=child_result.get('sourceDefaults',{}).get('sizePx')
    if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01

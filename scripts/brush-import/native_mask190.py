@@ -166,7 +166,11 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
                 raise ValueError('Unsupported master size260 source encoding')
             from master_size260 import build_master260_candidate
             master260=build_master260_candidate(parent,child,dual['blendMode'],ratio,data)
-        else:child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        else:
+            child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+            if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+                child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+                notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
     else:
         size=components[1].get('sourceDefaults',{}).get('sizePx')
         if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01

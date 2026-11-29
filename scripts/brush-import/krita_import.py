@@ -2423,6 +2423,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('maskingSize','Absolute size of linked masking tip requires calibration; saved master ratio used.'))
         ratio=clamp(ratio,.01,8)
         child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        if master_enabled and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+            child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+            notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
         child=finalize_identity(child,child_png.getvalue())
         if child['version']==31: d['version']=31
         mode=params.get('MaskingBrush/MaskingCompositeOp','multiply')

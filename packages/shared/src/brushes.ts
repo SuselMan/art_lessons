@@ -170,7 +170,7 @@ export type TipRotation =
 
 export interface BrushTip {
   /** WIP: zero authored diameter is distinct from its allocation width. */
-  generatorSize?: {version:1;authoredDiameter:0}
+  generatorSize?: {version:1;authoredDiameter:0;masterCoefficient?:number;maxDiameter?:number}
   /** Legacy round ramp, sampled bitmap, or an explicit mathematical profile.
    * Existing round Gaussian descriptors retain their immutable renderer path. */
   kind: 'round' | 'bitmap' | 'procedural'
