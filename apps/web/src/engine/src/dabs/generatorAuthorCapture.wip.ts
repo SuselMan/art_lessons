@@ -8,6 +8,7 @@ export class GeneratorAuthorCapture264 {
   private count = 0
   private transferring = false
   private durableTransfer = false
+  private sequence = 0
   constructor(private settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
   append(input: GeneratorInput264): void {
     if(this.transferring && !this.durableTransfer)throw Error('Generator input transfer is in progress')
@@ -25,12 +26,13 @@ export class GeneratorAuthorCapture264 {
     if(this.transferring)throw Error('Generator input transfer is in progress')
     const batch=this.batches[0] ?? (this.current.length ? {version:1 as const,operations:this.current} : undefined)
     if(!batch)return false
-    const copy:GeneratorInputOperations264={version:1,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
+    const copy:GeneratorInputOperations264={version:1,sequence:this.sequence,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
     this.transferring=true
     try{accept(copy)}finally{this.transferring=false}
     if(this.batches.length)this.batches.shift()
     else this.current=[]
     this.count-=batch.operations.length
+    this.sequence++
     this.settings=undefined
     return true
   }
@@ -43,13 +45,14 @@ export class GeneratorAuthorCapture264 {
     }
     const batch=this.batches[0]
     if(!batch)return false
-    const copy:GeneratorInputOperations264={version:1,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
+    const copy:GeneratorInputOperations264={version:1,sequence:this.sequence,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
     this.transferring=true
     this.durableTransfer=true
     try {
       await accept(copy)
       this.batches.shift()
       this.count-=batch.operations.length
+      this.sequence++
       this.settings=undefined
       return true
     } finally { this.durableTransfer=false; this.transferring=false }

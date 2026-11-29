@@ -15,13 +15,16 @@ it('retains failed durable transfers and records inputs while storage is pending
  capture.append(event)
  let reject!: (error:Error)=>void
  const pending=new Promise<void>((_,fail)=>{reject=fail})
- const transfer=capture.drainDurable(()=>pending)
+ const sequences:number[]=[]
+ const transfer=capture.drainDurable(batch=>{sequences.push(batch.sequence!);return pending})
  capture.append({...event,x:1})
  reject(Error('storage failed'))
  await expect(transfer).rejects.toThrow('storage failed')
  expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([0,1])
- await capture.drainDurable(async()=>{})
+ await capture.drainDurable(async batch=>{sequences.push(batch.sequence!)})
  expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([1])
+ await capture.drainDurable(async batch=>{sequences.push(batch.sequence!)})
+ expect(sequences).toEqual([0,0,1])
 })
 it('preserves all input boundaries when the buffer splits and snapshots are isolated',()=>{
  const capture=new GeneratorAuthorCapture264()
