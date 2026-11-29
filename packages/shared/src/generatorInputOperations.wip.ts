@@ -10,7 +10,7 @@ export type GeneratorSamplerSettings264 = {
   cameraAngle:number; nibAngle:number; initialDirection:number; opacity:number; initialSize:number
   nibAnchor:'canvas'|'screen'|'barrel'; tiltResponse:'restrained'|'smooth'|'linear'
 }
-export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[]; sampler?:GeneratorSamplerSettings264 }
+export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[]; sampler?:GeneratorSamplerSettings264; sequence?:number }
 export function isGeneratorSamplerSettings264(value:unknown):value is GeneratorSamplerSettings264 {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
@@ -28,7 +28,7 @@ const numberIn = (n:unknown,min:number,max:number):n is number => typeof n==='nu
 export function isGeneratorInputOperations264(value:unknown):value is GeneratorInputOperations264 {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
-  if(Object.keys(v).some(k=>!['version','operations','sampler'].includes(k)) || v.sampler!==undefined && !isGeneratorSamplerSettings264(v.sampler) || v.version!==1 || !Array.isArray(v.operations) || v.operations.length<1 || v.operations.length>1024)return false
+  if(Object.keys(v).some(k=>!['version','operations','sampler','sequence'].includes(k)) || v.sequence!==undefined && (!Number.isSafeInteger(v.sequence) || (v.sequence as number)<0) || v.sampler!==undefined && !isGeneratorSamplerSettings264(v.sampler) || v.version!==1 || !Array.isArray(v.operations) || v.operations.length<1 || v.operations.length>1024)return false
   return v.operations.every((item:unknown)=>{
     if(!item || typeof item!=='object' || Array.isArray(item))return false
     const p=item as Record<string,unknown>
