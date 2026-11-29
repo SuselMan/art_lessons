@@ -561,7 +561,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.archived !== undefined && typeof b.archived !== 'boolean') return false
     if (b.sourceDefaults !== undefined && (!record(b.sourceDefaults)
       || Object.keys(b.sourceDefaults).some(key => !['sizePx','opacity','flow'].includes(key))
-      || !numberIn(b.sourceDefaults.sizePx, b.descriptor.version===264?0:0.01, 10000)
+      || !numberIn(b.sourceDefaults.sizePx, record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1?0:0.01, 10000)
       || !numberIn(b.sourceDefaults.opacity, 0, 1) || !numberIn(b.sourceDefaults.flow, 0, 1))) return false
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
@@ -1284,7 +1284,7 @@ export function brushAnimationUsesMode(animation:unknown,mode:string):boolean {
 }
 /** Shared fast-path predicate for client and server packet admission. */
 export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
- return brush.version===258||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
+ return !!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize||brush.version===258||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
   ||brush.tip.animation?.mode==='velocity'||brush.behavior?.dual?.brush.tip.animation?.mode==='velocity'
 }
 
@@ -1316,6 +1316,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   }
   const initializedSize=resize140?(dabs[0]?.sourceSize??endpoint?.sourceSize):undefined
   const valid=(d: import('./stroke.js').Dab):boolean=>!!d
+    &&(!(brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize)||typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000)
     &&(brush.version!==258||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
     &&(!resize140||d.sourceSize===initializedSize&&d.sourceSize!<=64)
     &&validTilt(d)
