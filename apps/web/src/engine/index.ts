@@ -674,6 +674,8 @@ export interface PencilEngineAPI {
    *  sort after it, re-settles the layers where that matters. False when there
    *  was nothing to confirm (already confirmed, never pending here). */
   confirmOperation(opId: string, seq: number): boolean
+  /** True only for pixels installed in this engine, not the server watermark. */
+  isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean
   /** (#537) The server refused this client's own pending operation for good:
    *  takes it back off the canvas and out of the history, so this client does
    *  not keep showing something nobody else will ever see. False when `opId`
@@ -4100,6 +4102,10 @@ export class PencilEngine implements PencilEngineAPI {
     // (useLogDerivedState), and landing here emptied the queue each time.
     const done = this._log.doneOperations()
     return this._opQueue.length ? [...done, ...this._opQueue.map(q => q.op)] : done
+  }
+
+  isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean {
+    return this._snapshots.isCovered(layerId, seq)
   }
 
   /** Undoes this user's own latest done operation — and, unlike before #103,
