@@ -15,6 +15,9 @@ export function generatorOrder264(log: readonly Operation[], candidate: StrokeOp
       state = advanceGeneratorInput264(state, batch)
     }
     const sequence = candidate.generatorInput264.sequence
+    // An ended gesture cannot acquire more chunks, even if one or more
+    // sequence numbers are missing from the proposed continuation.
+    if (state === 'ended') return 'invalid'
     if (sequence > previous.length) return 'waiting'
     if (sequence !== previous.length) return 'invalid'
     if ((sequence === 0) !== (candidate.generatorInput264.sampler !== undefined)) return 'invalid'

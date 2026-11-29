@@ -14,6 +14,7 @@ describe('experimental generator server order', () => {
     expect(generatorOrder264([start], move)).toBe('ok')
     expect(generatorOrder264([start, move], end)).toBe('ok')
     expect(generatorOrder264([start, move, end], chunk(3, 'move'))).toBe('invalid')
+    expect(generatorOrder264([start, move, end], chunk(4, 'move'))).toBe('invalid')
     expect(generatorOrder264([start], chunk(0, 'start'))).toBe('invalid')
     expect(generatorOrder264([start], { ...move, preset: 'changed' })).toBe('invalid')
   })
