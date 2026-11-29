@@ -15,7 +15,7 @@ import {
   leaveRoom, retainRoomForJoin, removePaletteColor,
 } from './rooms.js'
 import { getRoomBacklog } from './roomStats.js'
-import { findDuplicateOperation, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
+import { findDuplicateOperation, generatorAdmission264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
 import { ensureRoomLoaded, retainRoomLoadIntent } from './roomLoader.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
 import {
@@ -655,6 +655,12 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         }
         if (!hasRequiredOperationBrushContext(roomId, userId, op)) {
           ack?.({ ok: false, reason: 'invalid_operation' })
+          return
+        }
+        // The admission check and append below have no await between them.
+        const generatorAdmission = generatorAdmission264(roomId, op)
+        if (generatorAdmission !== 'ok') {
+          ack?.({ ok: false, reason: generatorAdmission === 'waiting' ? 'generator_waiting' : 'invalid_operation' })
           return
         }
         pinOperationBrush(roomId, userId, op)

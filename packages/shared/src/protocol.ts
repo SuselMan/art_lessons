@@ -241,6 +241,8 @@ export type RejectReason =
   // but a log line. See socketHandlers.ts's 'operation' handler.
   | 'server_error'
   | 'invalid_operation'
+  /** A preceding generator-input chunk has not reached this room yet. */
+  | 'generator_waiting'
 
 /** (#495) The reasons that are not verdicts on the operation.
  *
@@ -255,7 +257,7 @@ export type RejectReason =
  *  contract: whether a rejection is final is a property of the reason, and
  *  the alternative — a client-side list of special cases — is how the next
  *  transient reason gets silently treated as final. See Outbox.runAttempt. */
-export const TRANSIENT_REJECT_REASONS = ['not_joined', 'server_error'] as const
+export const TRANSIENT_REJECT_REASONS = ['not_joined', 'server_error', 'generator_waiting'] as const
 
 export function isTransientReject(reason: RejectReason): boolean {
   return (TRANSIENT_REJECT_REASONS as readonly RejectReason[]).includes(reason)

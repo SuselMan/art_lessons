@@ -1,3 +1,4 @@
+import { generatorOrder264 } from './generatorOrder264.wip.js'
 import type { Operation, RejectReason } from '@grafetto/shared'
 
 import { operationRejectReason } from './operationGate.js'
@@ -96,6 +97,12 @@ export function findDuplicateOperation(roomId: string, operationId: string): Ope
  *  ever called for a room a socket has already successfully joined, so an
  *  unknown roomId here indicates a caller bug, not a normal runtime
  *  condition. */
+export function generatorAdmission264(roomId: string, op: Operation): 'ok' | 'waiting' | 'invalid' {
+  if (op.type !== 'stroke' || op.generatorInput264 === undefined) return 'ok'
+  const record = rooms.get(roomId)
+  return record ? generatorOrder264(record.operations, op) : 'invalid'
+}
+
 export function recordOperation(roomId: string, op: Operation): Operation {
   const record = rooms.get(roomId)
   if (!record) throw new Error(`recordOperation: unknown room "${roomId}"`)

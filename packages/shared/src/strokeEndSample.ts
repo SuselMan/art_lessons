@@ -1,3 +1,4 @@
+import { isGeneratorInputStrokeChunk264 } from './generatorInputOperations.wip.js'
 import{isSourceTwist,isSourceTangentialPressure}from './recordedPenInput.js'
 import { isDabSourceSize, isDabSourceScale, isDabSourceAngle, isDabSourceTime, packDabs, unpackDabs, packEndpointBaseSize, unpackEndpointBaseSize } from './dabCodec.js'
 import type { Dab, StrokeOperation } from './stroke.js'
@@ -60,7 +61,7 @@ export function hasValidStrokeEndSample(op:unknown):boolean {
 /** Canonicalize only new numerical inputs; historical plain payloads stay intact. */
 export function canonicalStrokeStorage(op: Operation): Operation {
   if(op.type!=='stroke')return op
-  if(op.generatorInput264!==undefined)throw Error('generator input: unsupported operation')
+  if(op.generatorInput264!==undefined && !isGeneratorInputStrokeChunk264(op))throw Error('generator input: invalid operation')
   if(!hasValidStrokeEndSample(op))throw Error('endpoint: invalid operation')
   let result=op
   if(op.dabs?.some(d=>d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
