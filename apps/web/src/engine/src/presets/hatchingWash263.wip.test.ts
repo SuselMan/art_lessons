@@ -4,7 +4,7 @@ import {assertRecordedPen188Brush,captureLatchedRecordedPenInput} from './record
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
 import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope,hasBrushSourceInputs,brushRequiresSourceInputs}from'@grafetto/shared'
-import{hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingNoisyWash266Candidate}from'../../../../../../packages/shared/src/brushHatching'
+import{hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate}from'../../../../../../packages/shared/src/brushHatching'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
 import{MockGL}from'../../testing/mockGL'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
@@ -16,6 +16,18 @@ import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution,mask190ChildExecution}from'./independentMask190'
 import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,prepareLoadedHatchingMask265,requireHatchingMask265Child}from'./hatchingMask265'
 import{installBrushPixels}from'./importedBrushes'
+
+it('recognizes texture Wash structure without granting library admission',()=>{
+ const library=scatterLibrary148(),b=library.brushes[0].descriptor
+ b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true}
+ b.behavior!.rendering={mode:'buildUp',accumulation:'alphaDarken',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
+ const texture={id:`asset:${'a'.repeat(64)}`,periodPx:8,strength:.5,application:{mode:'overlay',soft:false},patternSize:{width:4,height:4},offset:{x:0,y:0,randomX:false,randomY:false}}
+ const candidate={...b,version:267,texture}
+ expect(hasHatchingTextureWash267Candidate(candidate)).toBe(true)
+ expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
+ for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'height',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
+})
 
 it('requires captured allocation inputs only when native hatching geometry is present',()=>{
  const b=scatterLibrary148().brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
