@@ -1059,6 +1059,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
+      // WIP: state is still advanced by behaviorStampsForDab below; only the
+      // generated coverage is suppressed for an empty auto-generator.
+      const emptyAutoGenerator=!!brush.tip.generatorSize&&dab.generatorDiameter===0
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
@@ -1110,7 +1113,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
         const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment):undefined
-        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:flow*st.flowScale,ceiling,pressure:dab.pressure,
+        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:flow*st.flowScale,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })
