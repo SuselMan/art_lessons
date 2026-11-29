@@ -932,7 +932,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===258)dabs=dabs.filter(dab=>roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
     // Reject before creating behavior state: the first accepted request owns
     // the seed, opacity and direction, including when batches are split.
-    if(brush.tip.generatorSize)dabs=dabs.filter(autoGeneratorDabAdmitted)
+    if(brush.tip.generatorSize&&!brush.behavior?.dual)dabs=dabs.filter(autoGeneratorDabAdmitted)
     const filteredGradient=!(usesNativeSketchSpray(brush)&&brush.sketch)&&usesFilteredPixelGradient(brush)
     const materialVariant=textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
     if(textureLightness&&!(filteredGradient?this.materialTipGradientStamps.has('lightness'):this.lightnessStamp))throw Error('Texture Lightness108 program was not prepared')
