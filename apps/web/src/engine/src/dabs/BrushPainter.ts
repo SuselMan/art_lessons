@@ -1,5 +1,6 @@
 import {assertWideRandomMask190} from './wideRandomMask190'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
+import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
 import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import{hasGihRandom234Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
@@ -232,6 +233,7 @@ export class BrushPainter {
   }
   paint(target:ILayerBuffer,dabs:Dab[],preset:PencilPreset,stamp:{brush:BrushDescriptor;pressure:BrushPressureSettings},color:[number,number,number],scratch:BehaviorScratch,_previous:Dab|undefined,execution?:BrushExecutionContext,runtime?:CanonicalBeginRuntime):void|CanonicalBeginPaintResult {
     const brush=stamp.brush
+    if(brush.version===267){prepareLoadedHatchingTextureWash267(brush);throw Error('Hatching texture Wash267 runtime is not ready')}
     if(brush.version===265)prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase)
     const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
     if(brush.version===265||brush.version===263||brush.version===266||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
