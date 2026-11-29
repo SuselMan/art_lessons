@@ -8,6 +8,7 @@ import type { Dab } from '@grafetto/shared'
 import { AccumulationBuffer } from './AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from './ILayerBuffer'
 import type { RibbonScratchPool } from './RibbonScratchPool'
+import { RibbonScratchLeaseSet } from './RibbonScratchPool'
 import type { PencilPreset } from '../presets/pencilPresets'
 import type { RibbonProfile } from '../dabs/ribbonProfile'
 import type { WcTrailDab } from '../presets/watercolorPresets'
@@ -1105,11 +1106,18 @@ export class RibbonStrokeScratch {
     if (this.diffusePending || this.pendingComposite.size) return null
     const tiles: SpilledScratch['tiles'] = []
     const owned = new Set<AccumulationBuffer>(), moved = new Set<AccumulationBuffer>()
+    // Atlases can be referenced by several parked fields, but have one lease.
+    const atlasLeases = new RibbonScratchLeaseSet()
+    const atlases = new Set<AccumulationBuffer>()
     let bytes = 0, committed = false
     let canonicalSource:CanonicalBeginSource|undefined
     const takeBuffer = (b: AccumulationBuffer): void => { owned.delete(b) }
-    const releaseBuffer = (b: AccumulationBuffer): void => { if (owned.delete(b)) this.pool.release(b) }
-    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) this.pool.release(b); owned.clear()} }
+    const releaseBuffer = (b: AccumulationBuffer): void => {
+      if (!owned.has(b)) return
+      if (atlases.has(b)) { atlasLeases.release(b); atlases.delete(b) } else this.pool.release(b)
+      owned.delete(b)
+    }
+    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) releaseBuffer(b)} }
     try {
       for (const [tile, entry] of this._tiles) {
         if (entry.coverageFilm || entry.strokeInk || entry.inkBase || entry.strokeColor || entry.colorBase || entry.strokeSolvent || entry.solventBase) return null
@@ -1140,7 +1148,9 @@ export class RibbonStrokeScratch {
           let atlas: AccumulationBuffer | undefined
           for (const [i, k] of parts.entries()) {
             if (i % capacity === 0) {
-              atlas = this.pool.acquire(tile.width, tile.height)
+              const lease = this.pool.acquireLease(tile.width, tile.height)
+              atlas = lease.buffer
+              atlasLeases.add(lease); atlases.add(atlas)
               owned.add(atlas); bytes += tile.width * tile.height * 4
             }
             const srcX = (i % capacity % columns) * w, srcY = Math.floor(i % capacity / columns) * h
