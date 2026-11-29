@@ -234,7 +234,7 @@ export class BrushPainter {
     const brush=stamp.brush
     if(brush.version===265)prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase)
     const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
-    if(brush.version===265||brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)
     if(brush.version===212&&this.ctx.particle212Staging){
       if(!dabs.length)return

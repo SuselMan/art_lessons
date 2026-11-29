@@ -32,7 +32,7 @@ import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
 import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
-import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
+import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingMaskWash265Candidate,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope}from'./brushColorSmudge193.js'
@@ -577,6 +577,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===224&&(maskRoot!==undefined||!hasHatchingErase224Scope(d)))return false
     if(d.version===223&&(maskRoot!==undefined||!hasHatchingWash223Scope(d)))return false
     if(d.version===263&&(maskRoot!==undefined||!hasHatchingOpaqueWash263Scope(d)))return false
+    if(d.version===266&&(maskRoot!==undefined||!hasHatchingNoisyWash266Candidate(d)))return false
     const hatching265=maskRoot===undefined&&hasHatchingMaskWash265Candidate(d)
     if(d.version===265&&!hatching265)return false
     if(d.version===222&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
@@ -717,7 +718,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(!stationary195&&d.model==='mixer'&&Number(d.version)>=129&&record(d.behavior)&&d.behavior.timing!==undefined&&!texture191&&!hasLegacySmudgeTiming129Scope(d)&&!hasDeformTimer160Scope(d))return false
     if(d.tip.autoNoise!==undefined){
       const noise=d.tip.autoNoise
-      if(!record(noise)||Object.keys(noise).length!==3||Object.keys(noise).some(k=>!['version','density','randomness'].includes(k))||noise.version!==1||!numberIn(noise.density,0,1)||!numberIn(noise.randomness,0,1)||Number(d.version)<74||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||d.tip.kind!=='procedural'||!record(d.tip.profile)||!['standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness'].includes(String(d.tip.profile.kind))||['sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(filter192&&k==='filter'||sketch194&&k==='sketch'||d.version===204&&k==='hatching')))return false
+      if(!record(noise)||Object.keys(noise).length!==3||Object.keys(noise).some(k=>!['version','density','randomness'].includes(k))||noise.version!==1||!numberIn(noise.density,0,1)||!numberIn(noise.randomness,0,1)||Number(d.version)<74||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||d.tip.kind!=='procedural'||!record(d.tip.profile)||!['standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness'].includes(String(d.tip.profile.kind))||['sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(filter192&&k==='filter'||sketch194&&k==='sketch'||(d.version===204||d.version===266)&&k==='hatching')))return false
       if(!spray194&&d.spray!==undefined&&(Number(d.version)<96||!record(d.spray)||!record(d.spray.particle)||d.spray.particle.shape!=='tip'||d.spray.particle.image===true||!record(d.spray.color)||['sampleInput','mixBackground','fillBackground'].some(k=>(d.spray as {color:Record<string,unknown>}).color[k]===true)||!record(d.behavior)||d.behavior.dual!==undefined))return false
     }
     if(d.tip.autoShape!==undefined&&(!record(d.tip.autoShape)||Object.keys(d.tip.autoShape).some(k=>!['version','spikes'].includes(k))||d.tip.autoShape.version!==1||!numberIn(d.tip.autoShape.spikes,3,20)||!Number.isInteger(d.tip.autoShape.spikes)||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||d.tip.kind!=='procedural'||!record(d.tip.profile)||!['standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness'].includes(String(d.tip.profile.kind))))return false

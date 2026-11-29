@@ -29,11 +29,11 @@ it('requires captured allocation inputs only when native hatching geometry is pr
  expect(hasBrushSourceInputs(b,[{...dab,sourceSize:12,sourceScale:2}])).toBe(false)
 })
 
-it('keeps the noisy Wash candidate separate from 263 and library admission',()=>{
+it('admits only the versioned noisy Wash scope',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=266;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
  b.tip={...b.tip,kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},autoNoise:{version:1,density:.5,randomness:.25}}
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true};b.behavior!.rendering!.accumulation='alphaDarken'
- expect(hasHatchingNoisyWash266Candidate(b)).toBe(true);expect(hasHatchingOpaqueWash263Scope(b)).toBe(false);expect(isBrushLibrary(library)).toBe(false)
+ expect(hasHatchingNoisyWash266Candidate(b)).toBe(true);expect(hasHatchingOpaqueWash263Scope(b)).toBe(false);expect(isBrushLibrary(library)).toBe(true)
  expect(hasHatchingNoisyWash266Candidate({...b,tip:{...b.tip,autoNoise:{...b.tip.autoNoise,randomness:NaN}}})).toBe(false)
  expect(hasHatchingNoisyWash266Candidate({...b,behavior:{...b.behavior,erase:true}})).toBe(false)
 })

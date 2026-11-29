@@ -120,6 +120,17 @@ class HatchingWash223(unittest.TestCase):
    library=source.write();assets={a['id']:base64.b64encode((source.output/a['file']).read_bytes()).decode() for a in library['assets']}
    portable=root/'portable.json';portable.write_text(json.dumps({'library':library,'assets':assets}))
    destination=Catalog(root/'destination');portable_bundle(portable,destination);self.assertEqual(destination.brushes,source.brushes)
+ def test_public_noisy_opaque_wash_portable_roundtrip(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'noise.kpp'
+   definition='<Brush type="auto_brush" density=".44" randomness="1"><MaskGenerator id="default" type="circle" ratio="1" hfade=".5" vfade=".5" diameter="25" spikes="2" antialiasEdges="0"/></Brush>'
+   path.write_bytes(kpp(definition,engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'))
+   source=Catalog(root/'source');convert_krita(path,source)
+   self.assertFalse(source.skipped);self.assertEqual(source.brushes[0]['descriptor']['version'],266)
+   self.assertEqual(source.brushes[0]['descriptor']['tip']['autoNoise']['density'],.44)
+   library=source.write();assets={a['id']:base64.b64encode((source.output/a['file']).read_bytes()).decode() for a in library['assets']}
+   portable=root/'portable.json';portable.write_text(json.dumps({'library':library,'assets':assets}))
+   destination=Catalog(root/'destination');portable_bundle(portable,destination);self.assertEqual(destination.brushes,source.brushes)
  def test_opaque_wash263_private_scope(self):
   from hatching_wash223 import hatching_opaque_wash263_scope
   with tempfile.TemporaryDirectory() as tmp:

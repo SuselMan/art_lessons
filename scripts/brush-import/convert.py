@@ -831,7 +831,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         dims=sketch.get('maskSize');bounds=tip.get('maskBounds')
         if descriptor['version']<101 or (not smudge193 and descriptor.get('model')!='stamp') or tip.get('kind')!='bitmap' or tip.get('aspect')!=1 or not isinstance(dims,list)or len(dims)!=2 or any(type(n)is not int or not 1<=n<=256 for n in dims)or type(sketch.get('distanceOpacity'))is not bool or any(k in tip and(k!='animation'or not (sketch_gih174_scope(descriptor)or sketch_pressure_gih181_scope(descriptor)or sketch_angular_gih182_scope(descriptor)))for k in('color','animation','material','imageSampling','profile','autoNoise','autoShape'))or not isinstance(bounds,dict):raise ValueError('Invalid portable Sketch101 mask')
     noise=tip.get('autoNoise')
-    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version')!=204:raise ValueError('Hatching mask noise requires revision204')
+    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version') not in (204,266):raise ValueError('Hatching mask noise requires revision204 or 266')
     if noise is not None and(not isinstance(noise,dict)or set(noise)!={'version','density','randomness'}or type(noise.get('version'))is not int or noise['version']!=1
             or not all(type(noise.get(k))in(int,float)and math.isfinite(noise[k])and 0<=noise[k]<=1 for k in('density','randomness'))
             or (not smudge193 and descriptor.get('model')!='stamp')or tip.get('kind')!='procedural'or not isinstance(profile,dict)or profile.get('kind')not in('standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness')):raise ValueError('Invalid portable auto mask noise')
@@ -1092,6 +1092,9 @@ def portable_bundle(path,catalog):
                 return hatching_mask_wash265_candidate(whole) and (owner is None or whole['behavior']['dual']['brush'] is value)
             validate_mask190_portable(d,asset_sizes,lambda value,parent=None,**_:validate_portable_profile(value,parent=parent,native265Root=d),validate_portable_dynamics,parent,role_validator=role265,native195=True)
             return
+        if isinstance(d,dict) and d.get('version')==266:
+            from hatching_wash223 import hatching_noisy_wash266_candidate
+            if depth or not hatching_noisy_wash266_candidate(d):raise ValueError('Invalid Hatching noisy Wash266 scope')
         if isinstance(d,dict) and d.get('version')==263:
             from hatching_wash223 import hatching_opaque_wash263_scope
             if depth or not hatching_opaque_wash263_scope(d):raise ValueError('Invalid Hatching opaque Wash263 scope')
