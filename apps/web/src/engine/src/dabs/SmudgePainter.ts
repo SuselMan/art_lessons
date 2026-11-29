@@ -169,6 +169,8 @@ export interface SmudgeContext {
 /** Owns native smudge imprints independently of the scratch free list. */
 export class SmudgeImprintOwner {
   readonly entries = new Map<string, { buf: AccumulationBuffer | null; strokeId: string | null }>()
+  readonly wetGestures = new Map<string, WetGesture>()
+  readonly replayChunks = new Map<string, { strokeId: string; lastDab: Dab; target?: ILayerBuffer }>()
 
   /** The GL context is gone; its objects cannot be destroyed. */
   forget(): void { this.entries.clear() }
@@ -259,7 +261,7 @@ export class SmudgePainter {
 
   /** Switch only for a synchronous slice. The caller retains and disposes its
    * owner; the live owner is restored even when the slice throws. Other smudge
-   * state is not isolated by this method. */
+   * resources and scratch pool are not isolated by this method. */
   withImprintOwner<T>(owner: SmudgeImprintOwner, work: () => T): T {
     const previous = this.activeImprintOwner
     this.activeImprintOwner = owner
@@ -272,7 +274,7 @@ export class SmudgePainter {
   // Keyed by user (unlike marker's single _replayRibbonChunk slot) because
   // smudge state is per-user by construction — two peers' chunked strokes
   // interleaving in the log would otherwise each reset the other.
-  private readonly wetGestures = new Map<string, WetGesture>()
+  private get wetGestures() { return this.activeImprintOwner.wetGestures }
   private readonly projectionSampler:CanvasProjectionSampler
   private readonly wetTextures: BrushTextureCache
   private readonly imageMips: BrushMipCache
@@ -291,7 +293,7 @@ export class SmudgePainter {
   private colorSmudgeLegacyDodgeBurnTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private curveTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private imageTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
-  private readonly replayChunks = new Map<string, { strokeId: string; lastDab: Dab;target?:ILayerBuffer }>()
+  private get replayChunks() { return this.activeImprintOwner.replayChunks }
   // A replay/export buffer is a separate canvas even when it contains the
   // same layer and author. Never let its pickup replace a live tool's ink.
   // The buffer owner calls releaseTarget on destroy; context loss forgets all.
