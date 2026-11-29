@@ -38,7 +38,7 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
  // are admitted here; the material modes and the erase pair stay closed.
  if(d.texture!==undefined){
   if(!record(d.texture))return false
-  if(d.texture.material!==undefined||d.texture.eraseId!==undefined)return false
+  if(d.texture.material!==undefined||d.texture.eraseId!==undefined&&!hasHatchingTextureWash267Candidate(d))return false
   const application=d.texture.application
   if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d)||hasHatchingTextureWash267Candidate(d))||typeof application.soft!=='boolean')return false
  }

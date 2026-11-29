@@ -22,6 +22,20 @@ class HatchingTextureQt872(unittest.TestCase):
    bundle=Path(tmp)/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}))
    restored=Catalog(Path(tmp)/'restored');portable_bundle(bundle,restored);self.assertEqual(restored.brushes,c.brushes)
 
+ def test_wash_auto_invert_compiles_paired_texture_and_roundtrips(self):
+  image=Image.new('L',(2,2));image.putdata([0,40,160,255]);png=io.BytesIO();image.save(png,format='PNG')
+  xml=('<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'
+       '<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+       '<param name="Texture/Pattern/AutoInvertOnErase">true</param>')
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'wash.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+   self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],267)
+   texture=d['texture'];self.assertNotEqual(texture['id'],texture['eraseId'])
+   normal=(c.output/c.assets[texture['id']]['file']).read_bytes();erased=(c.output/c.assets[texture['eraseId']]['file']).read_bytes();self.assertNotEqual(normal,erased)
+   library=c.write();assets={a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in library['assets']}
+   bundle=Path(tmp)/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}))
+   restored=Catalog(Path(tmp)/'restored');portable_bundle(bundle,restored);self.assertEqual(restored.brushes,c.brushes)
+
  def test_wash_normalizes_qt_values_in_private_bridge(self):
   captured=[]
   from krita_import import preset as original_preset

@@ -150,7 +150,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
-    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not (wash and not erase and enabled(params.get('Hatching/bool_opaquebackground'))):
         raise ValueError('Hatching texture erase inversion is not implemented')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
