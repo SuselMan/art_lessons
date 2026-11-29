@@ -13,3 +13,9 @@ export function recordedAutoGeneratorDiameter(root:BrushDescriptor,dab:Dab,role:
  if(policy?.kind==='resource')return child.tip.generatorSize.authoredDiameter
  throw Error('Unsupported child auto-generator size policy')
 }
+
+/** WIP: coverage semantics only; the caller must still advance dab state. */
+export function autoGeneratorCoverage(diameter:number):0|1 {
+ if(!Number.isFinite(diameter)||diameter<0||diameter>100000)throw RangeError('Invalid auto-generator diameter')
+ return diameter===0?0:1
+}
