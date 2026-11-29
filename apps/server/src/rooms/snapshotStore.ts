@@ -34,6 +34,21 @@ function trimResidentOperations(record: RoomRecord): void {
   record.operationsById = new Map(record.operations.map(op => [op.id, op]))
 }
 
+/** A baked layer cannot represent the sampler state between input chunks.
+ * Refuse a boundary inside a generator gesture, even if its END is already
+ * resident after the requested boundary. This keeps the complete prefix in
+ * the ordinary operation window on both live and cold room loads. */
+function cutsGeneratorGesture(operations: readonly Operation[], seq: number, layerIds: ReadonlySet<string>): boolean {
+  const active = new Set<string>()
+  for (const op of operations) {
+    if (op.type !== 'stroke' || !op.generatorInput264 || !layerIds.has(op.layerId) || (op.seq ?? Infinity) > seq) continue
+    const key = JSON.stringify([op.userId, op.layerId, op.strokeId])
+    if (op.generatorInput264.operations.at(-1)?.kind === 'end') active.delete(key)
+    else active.add(key)
+  }
+  return active.size > 0
+}
+
 /** Whether the server should log a hash mismatch when a redundant snapshot
  *  upload for a seq this room already has doesn't match the stored one — a
  *  live cross-device determinism-violation detector (#149 epic), directly
@@ -176,6 +191,9 @@ export async function saveSnapshot(
   const record = rooms.get(roomId)
   if (!record) return { ok: false, error: 'unknown_room' }
   if (!permitsSnapshotWatermark(seq, record.nextSeq - 1, record.coveredSeqByLayer, [...layers.keys()])) {
+    return { ok: false, error: 'not_a_checkpoint_seq' }
+  }
+  if (cutsGeneratorGesture(record.operations, seq, new Set(layers.keys()))) {
     return { ok: false, error: 'not_a_checkpoint_seq' }
   }
 
