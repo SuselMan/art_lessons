@@ -91,20 +91,20 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
 export function hasHatchingNoisyWash266Candidate(v:unknown):boolean {
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const d=v as Record<string,unknown>,tip=d.tip
- if(d.version!==266||!tip||typeof tip!=='object'||Array.isArray(tip))return false
+ if(d.version!==266||!isBrushHatching(d.hatching)||!tip||typeof tip!=='object'||Array.isArray(tip))return false
  const t=tip as Record<string,unknown>,noise=t.autoNoise
  if(t.kind!=='procedural'||!noise||typeof noise!=='object'||Array.isArray(noise))return false
  const n=noise as Record<string,unknown>
  if(Object.keys(n).sort().join(',')!=='density,randomness,version'||n.version!==1||!['density','randomness'].every(k=>typeof n[k]==='number'&&Number.isFinite(n[k])&&(n[k] as number)>=0&&(n[k] as number)<=1))return false
  const {autoNoise:_,...plain}=t
- return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain})
+ return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain,hatching:{...(d.hatching as Record<string,unknown>),opaqueBackground:true}})
 }
 
 /** Structural candidate only: resource availability and runtime admission are separate. */
 export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const d=v as Record<string,unknown>,t=d.texture
- if(d.version!==267||!t||typeof t!=='object'||Array.isArray(t))return false
+ if(d.version!==267||!isBrushHatching(d.hatching)||!t||typeof t!=='object'||Array.isArray(t))return false
  const texture=t as Record<string,unknown>,app=texture.application
  const n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  if(Object.keys(texture).some(k=>!['id','eraseId','periodPx','strength','application','patternSize','offset'].includes(k))||typeof texture.id!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.id)||(texture.eraseId!==undefined&&(typeof texture.eraseId!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.eraseId)))||!n(texture.periodPx,1,8192)||!n(texture.strength,0,1)||!app||typeof app!=='object'||Array.isArray(app))return false
@@ -119,7 +119,7 @@ export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  if(b.erase!==undefined&&b.erase!==true)return false
  const {erase:__,...normalBehavior}=b
  const normal={...plain,behavior:normalBehavior}
- return hasHatchingOpaqueWash263Scope({...normal,version:263})||hasHatchingNoisyWash266Candidate({...normal,version:266})
+ return hasHatchingOpaqueWash263Scope({...normal,version:263,hatching:{...(normal.hatching as Record<string,unknown>),opaqueBackground:true}})||hasHatchingNoisyWash266Candidate({...normal,version:266})
 }
 
 /** WIP: previously rejected 195 Hatching Wash through native host cadence. */

@@ -82,17 +82,17 @@ def hatching_opaque_wash263_scope(d):
 
 def hatching_noisy_wash266_candidate(d):
  """Closed procedural noisy opaque Wash scope for revision 266."""
- if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=266:return False
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=266 or not isinstance(d.get('hatching'),dict) or d['hatching'].get('opaqueBackground',True) is not True:return False
  tip=d.get('tip')
  if not isinstance(tip,dict) or tip.get('kind')!='procedural':return False
  noise=tip.get('autoNoise')
  if not isinstance(noise,dict) or set(noise)!={'version','density','randomness'} or type(noise['version']) is not int or noise['version']!=1:return False
  if any(type(noise[k]) not in (int,float) or not math.isfinite(noise[k]) or not 0<=noise[k]<=1 for k in ('density','randomness')):return False
- return hatching_opaque_wash263_scope({**d,'version':263,'tip':{k:v for k,v in tip.items() if k!='autoNoise'}})
+ return hatching_opaque_wash263_scope({**d,'version':263,'hatching':{**d.get('hatching',{}),'opaqueBackground':True},'tip':{k:v for k,v in tip.items() if k!='autoNoise'}})
 
 def hatching_texture_wash267_candidate(d):
  """Structural candidate; asset ownership and runtime admission are separate."""
- if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=267:return False
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=267 or not isinstance(d.get('hatching'),dict) or d['hatching'].get('opaqueBackground',True) is not True:return False
  t=d.get('texture')
  if not isinstance(t,dict) or set(t)-{'id','eraseId','periodPx','strength','application','patternSize','offset'}:return False
  n=lambda v,a,b:type(v) in (int,float) and math.isfinite(v) and a<=v<=b
@@ -110,7 +110,7 @@ def hatching_texture_wash267_candidate(d):
  b=plain.get('behavior')
  if not isinstance(b,dict) or ('erase' in b and b['erase'] is not True):return False
  plain['behavior']={k:v for k,v in b.items() if k!='erase'}
- return hatching_opaque_wash263_scope({**plain,'version':263}) or hatching_noisy_wash266_candidate({**plain,'version':266})
+ return hatching_opaque_wash263_scope({**plain,'version':263,'hatching':{**plain.get('hatching',{}),'opaqueBackground':True}}) or hatching_noisy_wash266_candidate({**plain,'version':266})
 
 def hatching_timed_wash195_scope(d):
  if not isinstance(d,dict) or d.get('version')!=195:return False
