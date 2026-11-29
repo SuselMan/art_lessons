@@ -19,7 +19,7 @@ import{installBrushPixels}from'./importedBrushes'
 import{prepareLoadedHatchingTextureWash267}from'./hatchingTextureWash267'
 import{hatchingWash263Binding}from'./hatchingWash263'
 
-it('recognizes texture Wash structure without granting library admission',()=>{
+it('admits texture Wash only with a valid library asset',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor
  b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true}
@@ -38,7 +38,7 @@ it('recognizes texture Wash structure without granting library admission',()=>{
  const painter=new BrushPainter({} as BrushContext)
  expect(()=>painter.paint({} as ILayerBuffer,[],{} as PencilPreset,{brush:{...candidate,texture:{...texture,patternSize:{width:9,height:4}}} as typeof b,pressure:{size:false,opacity:false}},[0,0,0],{} as BehaviorScratch,undefined)).toThrow('pattern dimensions')
  expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
- expect(isBrushLibrary({...library,assets:[...library.assets,{id:texture.id,size:8,file:texture.id.slice(6)+'.bin'}],brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
+ expect(isBrushLibrary({...library,assets:[...library.assets,{id:texture.id,size:8,file:texture.id.slice(6)+'.bin'}],brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(true)
  for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'height',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
 })
 

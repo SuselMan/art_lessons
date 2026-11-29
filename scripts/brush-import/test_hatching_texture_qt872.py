@@ -1,14 +1,27 @@
 """Qt text booleans through ordinary public Hatching texture bridge."""
-import base64,copy,io,tempfile,unittest
+import base64,copy,io,json,tempfile,unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
 from brush_contract import Catalog
 from krita_import import convert_krita
+from convert import portable_bundle
 from test_krita import kpp
 
 class HatchingTextureQt872(unittest.TestCase):
+ def test_public_opaque_wash_texture(self):
+  png=io.BytesIO();Image.new('L',(2,2),128).save(png,format='PNG')
+  xml=('<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'
+       '<param name="Texture/Pattern/Enabled">no</param><param name="Texture/Pattern/PatternFileName">a.png</param>')
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'wash.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+   self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+   self.assertEqual(d['version'],267);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertIn('texture',d)
+   library=c.write();assets={a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in library['assets']}
+   bundle=Path(tmp)/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}))
+   restored=Catalog(Path(tmp)/'restored');portable_bundle(bundle,restored);self.assertEqual(restored.brushes,c.brushes)
+
  def test_wash_normalizes_qt_values_in_private_bridge(self):
   captured=[]
   from krita_import import preset as original_preset

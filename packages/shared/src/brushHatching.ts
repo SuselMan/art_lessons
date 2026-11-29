@@ -40,9 +40,9 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
   if(!record(d.texture))return false
   if(d.texture.material!==undefined||d.texture.eraseId!==undefined)return false
   const application=d.texture.application
-  if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d))||typeof application.soft!=='boolean')return false
+  if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d)||hasHatchingTextureWash267Candidate(d))||typeof application.soft!=='boolean')return false
  }
- return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d)&&!hasHatchingNoisyWash266Candidate(d)&&!(stationary&&hasHatchingTimedWash195Scope(d)))
+ return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d)&&!hasHatchingNoisyWash266Candidate(d)&&!hasHatchingTextureWash267Candidate(d)&&!(stationary&&hasHatchingTimedWash195Scope(d)))
 }
 
 /** Extended scalar texture clip for ordinary, non-noisy Hatching. */
