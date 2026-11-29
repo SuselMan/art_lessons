@@ -250,6 +250,43 @@ export class Outbox {
     } finally { for (const id of ids) this.durableWrites.delete(id) }
   }
 
+  /** Stage a generator batch without sending it. History must be installed
+   * before release; the durable flag also survives a crash or reload. */
+  async stageGeneratorBatch(ops: readonly Operation[]): Promise<void> {
+    if (this.disposed || !ops.length) throw new Error('outbox: disposed or empty batch')
+    const ids = new Set(ops.map(op => op.id))
+    if (ids.size !== ops.length || ops.some(op => this.pending.has(op.id) || this.durableWrites.has(op.id))) throw new Error('outbox: duplicate durable operation')
+    for (const id of ids) this.durableWrites.add(id)
+    const entries: OutboxEntry[] = ops.map(op => ({ op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now(), generatorHistoryPending: true }))
+    try {
+      await this.storage.putMany(entries)
+      if (this.disposed) return
+      for (const entry of entries) { this.pending.set(entry.op.id, entry); this.stalled.add(entry.op.id) }
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+    } finally { for (const id of ids) this.durableWrites.delete(id) }
+  }
+
+  /** Call after hydrate to reconstruct history before releasing staged input. */
+  stagedGeneratorOperations(): readonly Operation[] {
+    return [...this.pending.values()].filter(entry => entry.generatorHistoryPending).map(entry => entry.op)
+  }
+
+  /** Release only after the caller installed every operation into local history. */
+  async releaseGeneratorBatch(ids: readonly string[]): Promise<void> {
+    if (this.disposed || !ids.length || new Set(ids).size !== ids.length) throw new Error('outbox: invalid generator release')
+    const entries = ids.map(id => this.pending.get(id))
+    if (entries.some(entry => !entry || !entry.generatorHistoryPending || entry.generatorTerminalReject !== undefined || this.durableWrites.has(entry.op.id))) throw new Error('outbox: generator batch is not staged')
+    const released: OutboxEntry[] = entries.map(entry => { const { generatorHistoryPending: _pending, ...rest } = entry!; return rest })
+    for (const id of ids) this.durableWrites.add(id)
+    try {
+      await this.storage.putMany(released)
+      if (this.disposed) return
+      for (const entry of released) { this.pending.set(entry.op.id, entry); this.stalled.delete(entry.op.id) }
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      for (const entry of released) this.attempt(entry.op.id)
+    } finally { for (const id of ids) this.durableWrites.delete(id) }
+  }
+
   /** (#313) Pulls a previous page load's unconfirmed work into the live
    *  queue *without* attempting to send any of it.
    *
@@ -279,7 +316,7 @@ export class Outbox {
       for (const entry of persisted) {
         if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
           this.pending.set(entry.op.id, entry)
-          if (entry.generatorTerminalReject !== undefined) this.stalled.add(entry.op.id)
+          if (entry.generatorTerminalReject !== undefined || entry.generatorHistoryPending) this.stalled.add(entry.op.id)
         }
       }
     } catch (err) {
@@ -304,7 +341,7 @@ export class Outbox {
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
     for (const entry of this.pending.values()) {
-      if (entry.generatorTerminalReject !== undefined) this.stalled.add(entry.op.id)
+      if (entry.generatorTerminalReject !== undefined || entry.generatorHistoryPending) this.stalled.add(entry.op.id)
       else entry.attempts = 0
     }
     this.onPendingChange?.(this.pending.size, this.stalled.size)

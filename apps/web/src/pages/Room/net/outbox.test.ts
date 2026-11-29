@@ -34,6 +34,33 @@ async function flushMicrotasks(times = 6): Promise<void> {
 }
 
 describe('Outbox', () => {
+  it('keeps staged generator batches paused across reload until history is restored', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(async () => ({ ok: true, seq: 1 }) satisfies SendResult)
+    const first = new Outbox({ roomId: ROOM, storage, send })
+    await first.stageGeneratorBatch([op('staged-a'), op('staged-b')])
+    await first.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    first.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    await restored.releaseGeneratorBatch(['staged-a', 'staged-b'])
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not release a staged batch when the durable release fails', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await outbox.stageGeneratorBatch([op('staged')])
+    storage.putMany = async () => { throw Error('disk unavailable') }
+    await expect(outbox.releaseGeneratorBatch(['staged'])).rejects.toThrow('disk unavailable')
+    await outbox.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    expect((await storage.getAll(ROOM))[0].generatorHistoryPending).toBe(true)
+  })
   it('does not send any target layer if atomic durable batch storage fails', async () => {
     const storage = createInMemoryOutboxStorage()
     storage.putMany = async () => { throw Error('disk unavailable') }

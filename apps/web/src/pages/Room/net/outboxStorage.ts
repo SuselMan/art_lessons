@@ -17,6 +17,8 @@ export interface OutboxEntry {
   nextRetryAt: number
   // Experimental generator input must remain recoverable after a final reject.
   generatorTerminalReject?: string
+  /** Persisted before local history is reconstructed; never send until released. */
+  generatorHistoryPending?: true
 }
 
 // Storage seam Outbox (outbox.ts) is built against, so its retry/backoff
