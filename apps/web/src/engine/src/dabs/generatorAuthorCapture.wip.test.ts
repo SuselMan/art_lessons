@@ -11,3 +11,14 @@ it('preserves all input boundaries when the buffer splits and snapshots are isol
  batches[0].operations[0].x=-1
  expect(capture.snapshot()[0].operations[0].x).toBe(0)
 })
+it('retains the oldest batch on failed transfer and releases it only after acceptance',()=>{
+ const capture=new GeneratorAuthorCapture264()
+ const event:GeneratorInput264={kind:'move',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}
+ for(let i=0;i<1025;i++)capture.append({...event,x:i})
+ expect(()=>capture.drain(batch=>{batch.operations[0].x=-1;throw Error('rejected')})).toThrow('rejected')
+ expect(capture.snapshot()[0].operations[0].x).toBe(0)
+ const received:number[]=[]
+ while(capture.drain(batch=>received.push(...batch.operations.map(input=>input.x)))){}
+ expect(received).toEqual(Array.from({length:1025},(_,i)=>i))
+ expect(capture.snapshot()).toEqual([])
+})
