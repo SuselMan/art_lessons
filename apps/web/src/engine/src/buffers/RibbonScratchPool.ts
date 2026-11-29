@@ -102,14 +102,18 @@ export class RibbonScratchPool {
   acquireLease(width: number, height: number): RibbonScratchLease {
     const buffer = this.acquire(width, height)
     const generation = this._generation.get(buffer)!
-    let released = false
+    let state: 'live' | 'released' | 'uncertain' = 'live'
     return { buffer, release: () => {
-      if (released) return
+      if (state === 'released') return
+      if (state === 'uncertain') throw new Error('Scratch buffer release outcome is uncertain')
       if (this._generation.get(buffer) !== generation || this._ownership.get(buffer) !== 'live') {
         throw new Error('Stale scratch buffer lease')
       }
-      released = true
+      // A throwing destroy may have performed part of its work. Do not retry
+      // or claim success without an independently verified outcome.
+      state = 'uncertain'
       this.release(buffer)
+      state = 'released'
     } }
   }
 

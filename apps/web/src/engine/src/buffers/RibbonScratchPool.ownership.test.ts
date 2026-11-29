@@ -44,4 +44,13 @@ describe('RibbonScratchPool ownership', () => {
     parked.release(lease.buffer)
     expect(pool.bytes).toEqual({ live: 0, free: 24 })
   })
+  it('does not retry an uncertain destruction', () => {
+    const pool = new RibbonScratchPool({} as WebGLRenderingContext)
+    const lease = pool.acquireLease(4097, 4097)
+    const destroy = vi.spyOn(lease.buffer, 'destroy').mockImplementation(() => { throw new Error('driver failure') })
+    expect(() => lease.release()).toThrow('driver failure')
+    expect(() => lease.release()).toThrow('outcome is uncertain')
+    expect(destroy).toHaveBeenCalledOnce()
+    expect(pool.bytes.live).toBe(4097 * 4097 * 4)
+  })
 })
