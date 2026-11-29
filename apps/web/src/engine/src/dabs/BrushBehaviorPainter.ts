@@ -1,5 +1,6 @@
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import {hasHatchingOpaqueWash263Scope} from '@grafetto/shared'
+import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
@@ -806,8 +807,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
     const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
     let hatchingSignature:string|undefined
-    if(brush.version===263||savedHatchingSignature!==undefined){
-      if(!hasHatchingOpaqueWash263Scope(brush)||effectiveErase||execution?.maskRole190)throw Error('Invalid Hatching opaque Wash263 scope')
+    if(brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
+      if(!(hasHatchingOpaqueWash263Scope(brush)||hasHatchingTimedWash195Scope(brush))||effectiveErase||execution?.maskRole190)throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
       hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }
@@ -1063,7 +1064,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!(brush.version===263&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {

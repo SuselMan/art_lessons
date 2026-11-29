@@ -39,7 +39,7 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
   const application=d.texture.application
   if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d))||typeof application.soft!=='boolean')return false
  }
- return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d))
+ return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d)&&!(stationary&&hasHatchingTimedWash195Scope(d)))
 }
 
 /** Extended scalar texture clip for ordinary, non-noisy Hatching. */
@@ -80,6 +80,17 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(d.flowSpan!==undefined&&!n(d.flowSpan,.01,1))return false
  const {opaqueBackground:_,...rest}=h as Record<string,unknown>
  return hasHatchingWash223Scope({...d,version:223,hatching:rest})
+}
+
+/** WIP: previously rejected 195 Hatching Wash through native host cadence. */
+export function hasHatchingTimedWash195Scope(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,h=d.hatching,b=d.behavior
+ if(d.version!==195||!isBrushHatching(h)||!b||typeof b!=='object'||Array.isArray(b)||!isBrushBehavior(b))return false
+ const behavior=b,timing=behavior.timing
+ if(!timing||timing.version!==2)return false
+ const {timing:_,...withoutTiming}=behavior
+ return hasHatchingOpaqueWash263Scope({...d,version:263,hatching:{...h,opaqueBackground:true},behavior:withoutTiming})
 }
 
 /** Ordinary untextured constant-pigment Hatching eraser. */

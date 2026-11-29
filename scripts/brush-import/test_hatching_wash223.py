@@ -7,6 +7,18 @@ from test_krita import kpp
 from convert import portable_bundle, validate_portable_profile
 
 class HatchingWash223(unittest.TestCase):
+ def test_public_timed_wash_uses_native195_refresh_only(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for opaque in (False,True):
+    extra='<param name="PaintOpAction">2</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">2</param>'
+    if opaque:extra+='<param name="Hatching/bool_opaquebackground">true</param>'
+    path=root/('opaque.kpp' if opaque else 'transparent.kpp');path.write_bytes(kpp(engine='hatchingbrush',resources=extra))
+    catalog=Catalog(root/('opaque' if opaque else 'transparent'));convert_krita(path,catalog)
+    self.assertFalse(catalog.skipped);self.assertEqual(len(catalog.brushes),1)
+    d=catalog.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['behavior']['timing']['version'],2)
+    self.assertEqual(bool(d['hatching'].get('opaqueBackground')),opaque)
+    library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']};path=root/('opaque.json' if opaque else 'transparent.json');path.write_text(json.dumps({'library':library,'assets':assets}));out=Catalog(root/('opaque-out' if opaque else 'transparent-out'));portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)
  def test_public_opaque_wash_and_portable_roundtrip(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);path=root/'opaque.kpp'

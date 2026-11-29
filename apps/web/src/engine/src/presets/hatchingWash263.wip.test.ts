@@ -1,6 +1,6 @@
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
-import{isBrushLibrary}from'@grafetto/shared'
+import{isBrushLibrary,resolveStationary195Role,hasHatchingTimedWash195Scope}from'@grafetto/shared'
 import{hasHatchingOpaqueWash263Scope}from'../../../../../../packages/shared/src/brushHatching'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
 import{MockGL}from'../../testing/mockGL'
@@ -20,6 +20,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,spacing:null}})).toBe(false)
  const procedural=structuredClone(b);procedural.tip={...procedural.tip,kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}}
  expect(hasHatchingOpaqueWash263Scope(procedural)).toBe(true);expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:procedural}]})).toBe(true)
+ for(const opaque of [false,true]){const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false};expect(hasHatchingTimedWash195Scope(timed)).toBe(true);expect(resolveStationary195Role(timed)).toEqual({family:'hatching',callback:'refreshOnly'});expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:timed}]})).toBe(true)}
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),p=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto:vi.fn()}as unknown as AccumulationBuffer),coverage=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:buffer(),contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer,scratch={getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
  p.initGL();try{p.prepareHatching();const uniforms=vi.spyOn(gl,'uniform1f'),draw=vi.spyOn(gl,'drawArrays'),dab={x:10,y:10,size:4,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0},paint=()=>p.paint(target,[dab,dab],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,{brushSource:{version:1,background:[20,80,200,128]}})
   b.tip.profile=procedural.tip.profile;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()

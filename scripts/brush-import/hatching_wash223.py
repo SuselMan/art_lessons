@@ -71,3 +71,11 @@ def hatching_opaque_wash263_scope(d):
  elif tip['kind']=='procedural':return False
  without_background={k:v for k,v in h.items() if k!='opaqueBackground'}
  return hatching_wash223_scope({**d,'version':223,'hatching':without_background})
+
+def hatching_timed_wash195_scope(d):
+ if not isinstance(d,dict) or d.get('version')!=195:return False
+ h=d.get('hatching');b=d.get('behavior')
+ if not isinstance(h,dict) or ('opaqueBackground' in h and h['opaqueBackground'] is not True) or not isinstance(b,dict):return False
+ timing=b.get('timing')
+ if not isinstance(timing,dict) or timing.get('version')!=2:return False
+ return hatching_opaque_wash263_scope({**d,'version':263,'hatching':{**h,'opaqueBackground':True},'behavior':{k:v for k,v in b.items() if k!='timing'}})
