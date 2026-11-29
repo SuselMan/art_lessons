@@ -1,5 +1,6 @@
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
-import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate} from '@grafetto/shared'
+import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate} from '@grafetto/shared'
+import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
 import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
 import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
@@ -807,13 +808,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
-    if(brush.version===267)throw Error('Hatching texture Wash267 runtime is not ready')
+    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
     if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
     const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
     let hatchingSignature:string|undefined
-    if(brush.version===265||brush.version===263||brush.version===266||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
       const timed=hasHatchingTimedWash195Scope(brush)
-      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||timed)||effectiveErase||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||effectiveErase||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
       hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }

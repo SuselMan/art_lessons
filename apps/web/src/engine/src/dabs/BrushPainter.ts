@@ -233,10 +233,10 @@ export class BrushPainter {
   }
   paint(target:ILayerBuffer,dabs:Dab[],preset:PencilPreset,stamp:{brush:BrushDescriptor;pressure:BrushPressureSettings},color:[number,number,number],scratch:BehaviorScratch,_previous:Dab|undefined,execution?:BrushExecutionContext,runtime?:CanonicalBeginRuntime):void|CanonicalBeginPaintResult {
     const brush=stamp.brush
-    if(brush.version===267){prepareLoadedHatchingTextureWash267(brush);throw Error('Hatching texture Wash267 runtime is not ready')}
+    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
     if(brush.version===265)prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase)
     const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
-    if(brush.version===265||brush.version===263||brush.version===266||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)
     if(brush.version===212&&this.ctx.particle212Staging){
       if(!dabs.length)return
