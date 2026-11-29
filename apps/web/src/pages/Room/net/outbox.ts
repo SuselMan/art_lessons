@@ -261,7 +261,10 @@ export class Outbox {
       const persisted = await this.storage.getAll(this.roomId)
       if (this.disposed) return
       for (const entry of persisted) {
-        if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) this.pending.set(entry.op.id, entry)
+        if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
+          this.pending.set(entry.op.id, entry)
+          if (entry.generatorTerminalReject !== undefined) this.stalled.add(entry.op.id)
+        }
       }
     } catch (err) {
       // Nothing to recover from a broken store, but everything queued in
@@ -284,7 +287,10 @@ export class Outbox {
     // Re-arms anything that gave up: a reconnect (or a completed join) is
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
-    for (const entry of this.pending.values()) entry.attempts = 0
+    for (const entry of this.pending.values()) {
+      if (entry.generatorTerminalReject !== undefined) this.stalled.add(entry.op.id)
+      else entry.attempts = 0
+    }
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
@@ -352,6 +358,20 @@ export class Outbox {
         // is how the next transient reason gets silently treated as final and
         // costs somebody a stroke.
         if (!result.ok && isTransientReject(result.reason)) throw new Error(result.reason)
+        if (!result.ok && entry.op.type === 'stroke' && entry.op.generatorInput264 !== undefined) {
+          // Persist the verdict before reporting it. Never discard the source
+          // events: the experimental replay path may need manual recovery.
+          const rejected = { ...entry, generatorTerminalReject: result.reason }
+          await this.storage.put(rejected)
+          if (this.disposed) return
+          this.pending.set(opId, rejected)
+          this.stalled.add(opId)
+          this.onSettled?.(entry.op, result)
+          this.onStalled?.(entry.op)
+          this.onPendingChange?.(this.pending.size, this.stalled.size)
+          this.settleIdleWaiters()
+          return
+        }
         this.pending.delete(opId)
         // Settle against this board before yielding to IndexedDB. A page turn
         // during deletion must neither invoke the next board's refs nor lose

@@ -15,6 +15,8 @@ export interface OutboxEntry {
   roomId: string
   attempts: number
   nextRetryAt: number
+  // Experimental generator input must remain recoverable after a final reject.
+  generatorTerminalReject?: string
 }
 
 // Storage seam Outbox (outbox.ts) is built against, so its retry/backoff

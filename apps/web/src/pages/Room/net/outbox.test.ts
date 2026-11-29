@@ -34,6 +34,23 @@ async function flushMicrotasks(times = 6): Promise<void> {
 }
 
 describe('Outbox', () => {
+  it('retains rejected generator inputs across reload without retrying them', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const generator = { ...op('generator-rejected'), generatorInput264: { version: 1, operations: [] } } as StrokeOperation
+    const send = vi.fn(async () => ({ ok: false, reason: 'target_gone' }) satisfies SendResult)
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await outbox.enqueueDurable(generator)
+    await flushMicrotasks()
+    expect(await storage.getAll(ROOM)).toEqual([expect.objectContaining({ op: generator, generatorTerminalReject: 'target_gone' })])
+    expect(outbox.stalledCount).toBe(1)
+    outbox.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    await flushMicrotasks()
+    expect(restored.stalledCount).toBe(1)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('durable handoff retains caller ownership on storage failure', async () => {
     const storage = createInMemoryOutboxStorage()
     storage.put = async () => { throw new Error('disk unavailable') }
