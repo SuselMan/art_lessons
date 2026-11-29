@@ -1,5 +1,5 @@
 import {secondaryBrushDabs} from './brushBehavior'
-import {assertBrushExecutionContext,assertBrushSourceInputs} from './brushExecutionContext'
+import {assertBrushExecutionContext,assertBrushSourceInputs,assertSameBrushExecutionContext} from './brushExecutionContext'
 import {assertRecordedPen188Brush,captureLatchedRecordedPenInput} from './recordedPen188'
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
@@ -36,6 +36,12 @@ it('admits only the versioned noisy Wash scope',()=>{
  expect(hasHatchingNoisyWash266Candidate(b)).toBe(true);expect(hasHatchingOpaqueWash263Scope(b)).toBe(false);expect(isBrushLibrary(library)).toBe(true)
  expect(hasHatchingNoisyWash266Candidate({...b,tip:{...b.tip,autoNoise:{...b.tip.autoNoise,randomness:NaN}}})).toBe(false)
  expect(hasHatchingNoisyWash266Candidate({...b,behavior:{...b.behavior,erase:true}})).toBe(false)
+ const source={version:1 as const,background:[255,255,255,255] as [number,number,number,number]}
+ const seeds={version:1 as const,strokeSeed:17,sequentialSeed:42}
+ expect(()=>assertBrushExecutionContext(b,{brushSource:source})).toThrow(/gesture context/)
+ expect(()=>assertBrushExecutionContext(b,{brushRandom:seeds})).toThrow(/background/)
+ expect(()=>assertBrushExecutionContext(b,{brushRandom:seeds,brushSource:source})).not.toThrow()
+ expect(()=>assertSameBrushExecutionContext({brushRandom:seeds,brushSource:source},{brushRandom:{...seeds,strokeSeed:18},brushSource:source})).toThrow(/changed/)
 })
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
