@@ -5,7 +5,7 @@ import test_legacy_radius872 as fixtures
 
 class GeneratorDomDouble872(unittest.TestCase):
  def test_native_c_first_and_german_fallback(self):
-  for text,expected in (('1.234',1.234),('1,234',1.234),('1.234,5',1234.5),('1.234.567',1234567),('1,5e2',150),('+,5',.5),(' 1,5 ',1.5),('bad',0)):
+  for text,expected in (('1.234',1.234),('1,234',1.234),('1.234,5',1234.5),('1.234.567',1234567),('1,5e2',150),('+,5',.5),(' 1,5 ',1.5),('bad',0),('1_0',0),('١٢',0)):
    with self.subTest(text=text):self.assertEqual(auto_generator_diameter(ET.fromstring('<MaskGenerator radius="'+text+'" diameter="9"/>')),expected)
  def test_public_pixel_radius_and_diameter_match_decimal_controls(self):
   for key in ('radius','diameter'):
@@ -19,6 +19,18 @@ class GeneratorDomDouble872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'radius':'1,5','diameter':'9'})
    self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':1.5})
+ def test_invalid_radius_has_priority_and_changed_identity(self):
+  import copy
+  from brush_contract import finalize_identity
+  with tempfile.TemporaryDirectory() as tmp:
+   definition=fixtures.generator(radius='1_0',diameter='30')
+   brush=fixtures.imported(tmp,definition)
+   self.assertEqual(brush['sourceDefaults']['sizePx'],.01)
+   self.assertNotEqual(brush['descriptor']['id'],finalize_identity(copy.deepcopy(brush['descriptor']),fixtures.kpp(definition))['id'])
+ def test_invalid_radius_is_used_in_masking_child(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'radius':'1_0','diameter':'30'})
+   self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})
  def test_sketch_closed_scope_accepts_german_diameter(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().sketch_import(tmp,radius='1,5')

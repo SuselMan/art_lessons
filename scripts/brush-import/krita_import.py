@@ -3537,7 +3537,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                 raw=radius if radius is not None else generator.get('diameter')
                 old=numeric(raw,0 if radius is not None else 1)
                 new=auto_generator_diameter(generator,1)
-                if (isinstance(raw,str) and numeric(raw,None) is None and
+                if (isinstance(raw,str) and
                     new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
                     result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
                     from legacy_radius872 import definitely_invalid_ascii

@@ -23,10 +23,14 @@ def _generator_double(value, default):
     then QLocale(German)::toDouble. Preserve the existing successful path;
     accept verified ASCII German decimals/grouping only on its failure.
     """
-    parsed=numeric(value,None)
-    if parsed is not None:return parsed
     if not isinstance(value,str):return default
     text=value.strip()
+    c_decimal=r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
+    if re.fullmatch(c_decimal,text):
+        try:result=float(text)
+        except ValueError:return default
+        if math.isfinite(result):return result
+        return default
     german=r'[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]*)?|,[0-9]+)(?:[eE][+-]?[0-9]+)?'
     if re.fullmatch(german,text) is None:return default
     try:result=float(text.replace('.','').replace(',','.'))
