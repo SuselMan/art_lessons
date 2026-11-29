@@ -375,6 +375,7 @@ export interface PencilEngineOptions {
   onLocalOperation?: (op: Operation) => void
   /** Experimental generator transport: resolve only after durable handoff. */
   onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
+  onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[]) => Promise<void>
   // Fired once a peer's stroke reveal (previewOperation, #37 follow-up v2)
   // has finished playing back every dab — the caller must appendOperation it
   // ('remote') and re-sync derived state at that point, not on arrival, so
@@ -1609,6 +1610,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _userId: string
   private _onLocalOperation?: (op: Operation) => void
   private _onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
+  private _onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[]) => Promise<void>
   private _onPreviewApplied?: (op: StrokeOperation) => void
   private readonly _snapshotDependentLayers = new Map<string, Set<string>>()
   private readonly _snapshotRepairRebuilds = new Set<string>()
@@ -3193,6 +3195,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._userId = options.userId ?? 'local'
     this._onLocalOperation = options.onLocalOperation
     this._onDurableGeneratorOperation264 = options.onDurableGeneratorOperation264
+    this._onDurableGeneratorBatch264 = options.onDurableGeneratorBatch264
     this._onPreviewApplied = options.onPreviewApplied
     this._onSnapshotHistoryRepairNeeded = options.onSnapshotHistoryRepairNeeded
     this._onQueuedOperationApplied = options.onQueuedOperationApplied

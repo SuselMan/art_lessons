@@ -10,7 +10,7 @@ import type { Outbox } from './net/outbox'
 import { commitRevealsBelow, type PendingPreviews } from './net/pendingPreviews'
 
 export type EngineNetworkCallbacks = Required<Pick<PencilEngineOptions,
-  'onLocalOperation' | 'onDurableGeneratorOperation264' | 'onPreviewApplied' | 'onQueuedOperationApplied' | 'onLiveStrokeDabs' | 'onLiveStrokeEnd'>>
+  'onLocalOperation' | 'onDurableGeneratorOperation264' | 'onDurableGeneratorBatch264' | 'onPreviewApplied' | 'onQueuedOperationApplied' | 'onLiveStrokeDabs' | 'onLiveStrokeEnd'>>
 
 export interface EngineNetworkDeps {
   /** For committing reveals out from under the one that just finished (#537). */
@@ -19,7 +19,7 @@ export interface EngineNetworkDeps {
   appliedOpIdsRef: RefObject<Set<string>>
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
-  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable'>
+  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'enqueueDurableBatch'>
   markActive: (userId: string) => void
   pendingPreviewsRef: RefObject<PendingPreviews>
   applyRemoteOp: (op: Operation) => void
@@ -43,6 +43,13 @@ export function createEngineNetworkCallbacks({
   applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, sendLive, sendLiveEnd, previewScheduleRef,
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
+    onDurableGeneratorBatch264: async ops => {
+      if (isBoardObserver() || ops.some(op => appliedOpIdsRef.current.has(op.id))) throw Error('generator input: read only or duplicate operation')
+      for (const op of ops) appliedOpIdsRef.current.add(op.id)
+      try { await outbox.enqueueDurableBatch(ops) }
+      catch (error) { for (const op of ops) appliedOpIdsRef.current.delete(op.id); throw error }
+      markActive(useRoomStore.getState().userId)
+    },
     onDurableGeneratorOperation264: async op => {
       if (isBoardObserver()) throw Error('generator input: board is read only')
       if (appliedOpIdsRef.current.has(op.id)) throw Error('generator input: duplicate operation')
