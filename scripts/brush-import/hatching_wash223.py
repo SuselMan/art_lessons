@@ -65,7 +65,14 @@ def hatching_opaque_wash263_scope(d):
  if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
  if 'animation' in tip:
   a=tip['animation']
-  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity') or not isinstance(a.get('frames'),list) or not 2<=len(a['frames'])<=256 or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank','geometry'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity') or not isinstance(a.get('frames'),list) or not 2<=len(a['frames'])<=256 or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  if 'geometry' in a:
+   g=a['geometry']
+   if not isinstance(g,dict) or set(g)!={'version','frames'} or type(g['version']) is not int or g['version']!=1 or not isinstance(g['frames'],list) or len(g['frames'])!=len(a['frames']):return False
+   for row in g['frames']:
+    if not isinstance(row,dict) or set(row)!={'sourceWidth','sourceHeight','maskBounds'} or any(type(row[k]) is not int or not 1<=row[k]<=2048 for k in ('sourceWidth','sourceHeight')):return False
+    m=row['maskBounds']
+    if not isinstance(m,dict) or set(m)!={'x','y','width','height'} or not all(n(m[k],0,1) for k in m) or m['width']<1/2048 or m['height']<1/2048 or m['x']+m['width']>1 or m['y']+m['height']>1:return False
   if a['mode'] in ('pressure','velocity'):
    if type(a.get('rank')) is not int or not 1<=a['rank']<=(256 if a['mode']=='velocity' else 2147483647):return False
   elif 'rank' in a:return False
