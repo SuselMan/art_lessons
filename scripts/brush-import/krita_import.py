@@ -735,10 +735,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
             raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
-            try: params[p.get('name')]=raw.decode('utf-8')
-            except UnicodeDecodeError:
-                if engine!='hatchingbrush' or p.get('name')!='PaintOpAction' or len(raw)>128 or b'\0' in raw: raise
-                params[p.get('name')]=raw.decode('latin-1')
+            # QVariant retains raw QByteArray; this particular option is
+            # converted by Hatching itself, including embedded NUL bytes.
+            params[p.get('name')]=raw.decode('latin-1' if engine=='hatchingbrush' and p.get('name')=='PaintOpAction' else 'utf-8')
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.

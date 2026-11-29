@@ -52,8 +52,8 @@ class HatchingTests(unittest.TestCase):
                 self.assertEqual(result['descriptor']['behavior']['rendering']['accumulation'],'directOver')
         self.assertEqual(self.convert('<param name="PaintOpAction">2</param>')['descriptor']['behavior']['rendering']['accumulation'],'alphaDarken')
         for value in ('\u0661x','9'*129):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError,'Hatching Wash or unrecognized painting mode'):
-                self.convert('<param name="PaintOpAction">'+value+'</param>')
+            with self.subTest(value=value):
+                self.assertEqual(self.convert('<param name="PaintOpAction">'+value+'</param>')['descriptor']['behavior']['rendering']['accumulation'],'alphaDarken')
     def test_text_icc_metadata_does_not_abort_bundle(self):
         source=Image.open(io.BytesIO(kpp(engine='hatchingbrush')))
         metadata=PngImagePlugin.PngInfo()

@@ -9,6 +9,24 @@ from test_krita import kpp
 
 
 class HatchingActionQt(unittest.TestCase):
+    def test_full_action_conversion_path(self):
+        # Qt QVariant probes: Unicode QString whitespace, arbitrary invalid
+        # text, arbitrary leading zeroes and QByteArray's first NUL boundary.
+        cases=(('string','\u1680+1\u3000','directOver'),('internal','1α','alphaDarken'),
+               ('string','0'*300+'1','directOver'),('string','9'*300,'alphaDarken'),
+               ('bytearray',b'1\x00\xff\x00'+b'x'*200,'directOver'),
+               ('bytearray',b'2\x00\xff','alphaDarken'),('bytearray',b'\xff\x001','alphaDarken'),
+               ('bytearray',b'\v\f1\v\f','directOver'))
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind,value,mode in cases:
+                with self.subTest(kind=kind,value=repr(value)[:30]):
+                    text=base64.b64encode(value).decode() if kind=='bytearray' else value
+                    xml='<param name="PaintOpAction" type="'+kind+'">'+text+'</param>'
+                    d=preset(kpp(engine='hatchingbrush',resources=xml),'same.kpp',Catalog(Path(tmp)/'out'),{})['descriptor']
+                    self.assertEqual(d['behavior']['rendering']['accumulation'],mode)
+                    if mode=='alphaDarken':
+                        with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
+                            preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
     def test_non_utf8_qbytearray_is_invalid_qt_integer(self):
         with tempfile.TemporaryDirectory() as tmp:
             for raw in (b'\xff',b'1\xff',b'\xa0+1'):
@@ -19,8 +37,8 @@ class HatchingActionQt(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
                         preset(kpp(engine='hatchingbrush',resources=xml+'<param name="Hatching/bool_opaquebackground">true</param>'),'blocked.kpp',Catalog(Path(tmp)/'blocked'),{})
             xml='<param name="PaintOpAction" type="bytearray">'+base64.b64encode(b'1\x00\xff').decode()+'</param>'
-            with self.assertRaises(ValueError):
-                preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})
+            d=preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})['descriptor']
+            self.assertEqual(d['behavior']['rendering']['accumulation'],'directOver')
     def test_unicode_decimal_digits_are_qt_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:
             for value in ('١٢','１２','1٢','𝟙'):
@@ -96,8 +114,8 @@ class HatchingActionQt(unittest.TestCase):
                 preset(kpp(engine='hatchingbrush',resources=xml),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
             encoded=base64.b64encode(b'1\x00\x00').decode()
             xml='<param name="PaintOpAction" type="bytearray">'+encoded+'</param>'
-            with self.assertRaises(ValueError):
-                preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})
+            d=preset(kpp(engine='hatchingbrush',resources=xml),'nul.kpp',Catalog(Path(tmp)/'nul'),{})['descriptor']
+            self.assertEqual(d['behavior']['rendering']['accumulation'],'directOver')
 
     def test_bytearray_nul_numeric_prefix_is_qt_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
