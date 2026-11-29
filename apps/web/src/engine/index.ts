@@ -2611,7 +2611,7 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.initialDirection=snapshot.initialDirection
     sampler.captureSourceAngle=(spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
     sampler.captureMarker258 = spacingBrush?.version===258
-    sampler.captureGenerator264 = spacingBrush?.tip.generatorSize?.version===1||spacingBrush?.behavior?.dual?.brush.tip.generatorSize?.version===1
+    sampler.captureGeneratorSize = spacingBrush?.tip.generatorSize?.version===1||spacingBrush?.behavior?.dual?.brush.tip.generatorSize?.version===1
     sampler.captureSourceSize = !!spacingBrush && ((spacingBrush.version===260||spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
     const sourceSpacing:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>|undefined = spacingBrush?.grid?{mode:'diameter',coefficient:spacingBrush.grid.width*spacingBrush.grid.scale/Math.max(.01,snapshot.opts.size),isotropic:true}:spacingBrush?.behavior?.spacing ?? (spacingBrush && (spacingBrush.behavior?.sequentialRandom || sampler.recordedPen188) ? {mode:'diameter' as const,coefficient:spacingBrush.spacing} : undefined)
     sampler.autoSpacing = spacingBrush && sourceSpacing

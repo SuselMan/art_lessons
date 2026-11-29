@@ -272,7 +272,6 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const capturedGeometry=!!token&&[190,191,192,193,194,260].includes(Number(token[1]))
  const stationary195=!!token&&Number(token[1])===195
  const marker258=!!token&&Number(token[1])===258
- const generator264=!!token&&Number(token[1])===264
  const generatorValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const n=(v as Record<string,unknown>).generatorDiameter;return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100000}
  const markerValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isDabSourceSize(d.markerSourceSize)&&isDabSourceScale(d.markerSourceScale)}
  const required=!!token&&(Number(token[1])===188||Number(token[1])===216||Number(token[1])===217||stationary195||capturedGeometry)
@@ -288,13 +287,6 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
    if(!Array.isArray(dabs)||!dabs.every(markerValid))return false
    if(op.strokeEndSample!==undefined&&!markerValid(op.strokeEndSample))return false
    if(op.strokeEndSamplePacked!==undefined){if(typeof op.strokeEndSamplePacked!=='string')return false;const parts=op.strokeEndSamplePacked.split('|');if(parts.length!==3||parts[0]!=='1')return false;const end=unpackDabs(parts[1]);if(end.length!==1||!markerValid(end[0]))return false}
-  }
-  if(generator264){
-   if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false
-   const dabs=op.dabsPacked!==undefined?(typeof op.dabsPacked==='string'?(decoded??unpackDabs(op.dabsPacked)):null):op.dabs??[]
-   if(!Array.isArray(dabs)||!dabs.every(generatorValid))return false
-   if(op.strokeEndSample!==undefined&&!generatorValid(op.strokeEndSample))return false
-   if(op.strokeEndSamplePacked!==undefined){if(typeof op.strokeEndSamplePacked!=='string')return false;const parts=op.strokeEndSamplePacked.split('|');if(parts.length!==3||parts[0]!=='1')return false;const end=unpackDabs(parts[1]);if(end.length!==1||!generatorValid(end[0]))return false}
   }
   if(required){
    if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false

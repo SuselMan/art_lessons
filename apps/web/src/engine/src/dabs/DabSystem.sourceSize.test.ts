@@ -10,15 +10,15 @@ function system(capture=true,scale=(p:number)=>.485944+(1-.485944)*p):DabSystem 
 }
 describe('canonical source request capture',()=>{
   it('captures authored zero generator diameter and a later resized diameter independently',()=>{
-    const s=system(false);s.captureGenerator264=true
+    const s=system(false);s.captureGeneratorSize=true
     const first=s.startStroke(0,20,1,0,0,0)[0]
     expect(first.generatorDiameter).toBe(0)
     expect(unpackDabs(packDabs([codecDab(first)]))[0].generatorDiameter).toBe(0)
     expect(s.peekEndSample(0)?.generatorDiameter).toBe(0)
-    const resized=system(false);resized.captureGenerator264=true
+    const resized=system(false);resized.captureGeneratorSize=true
     expect(resized.startStroke(0,20,1,0,0,.01)[0].generatorDiameter).toBe(.01)
-    expect(resized.forkForPreview().captureGenerator264).toBe(true)
-    const allocation=system(true);allocation.captureGenerator264=true
+    expect(resized.forkForPreview().captureGeneratorSize).toBe(true)
+    const allocation=system(true);allocation.captureGeneratorSize=true
     const zero=allocation.startStroke(0,20,1,0,0,0)[0]
     expect(zero.generatorDiameter).toBe(0);expect(zero.sourceSize).toBe(1)
   })

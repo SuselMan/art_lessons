@@ -568,8 +568,6 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const d = b.descriptor
     // WIP independent option: no public admission until all paths are wired.
     if(record(d.tip)&&d.tip.generatorSize!==undefined)return false
-    // WIP: captured generator diameter is not yet admitted for rendering.
-    if(d.version===264)return false
     if(d.version===262&&(maskRoot!==undefined||!hasImageStampErase262Scope(d)))return false
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false

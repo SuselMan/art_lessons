@@ -175,7 +175,7 @@ export class DabSystem {
   captureSourceSize = false
   captureMarker258 = false
   /** WIP: exact user-effective auto-generator diameter, including zero. */
-  captureGenerator264 = false
+  captureGeneratorSize = false
   captureSourceTime = false
   captureSourceAngle = false
   recordedPen188?:BrushDescriptor
@@ -589,7 +589,7 @@ export class DabSystem {
     fork.inputKnots=this.inputKnots
     fork.captureSourceSize = this.captureSourceSize
     fork.captureMarker258 = this.captureMarker258
-    fork.captureGenerator264 = this.captureGenerator264
+    fork.captureGeneratorSize = this.captureGeneratorSize
     fork.captureSourceTime=this.captureSourceTime
     fork.captureSourceAngle=this.captureSourceAngle
     fork.recordedPen188=this.recordedPen188
@@ -1226,8 +1226,8 @@ export class DabSystem {
       size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
       ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
-      ...(this.captureGenerator264 ? {generatorDiameter:baseSize} : {}),
-      ...(this.captureSourceSize ? {sourceSize:this.captureGenerator264&&baseSize===0?1:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
+      ...(this.captureGeneratorSize ? {generatorDiameter:baseSize} : {}),
+      ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }
   }
