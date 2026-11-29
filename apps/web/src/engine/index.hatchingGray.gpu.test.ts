@@ -17,5 +17,9 @@ it.skipIf(process.env.GRAFETTO_GPU_TEST!=='1')('renders grayscale Hatching and r
   expect(result.different).toBe(0)
   expect(result.invertedReplay).toBe(0)
   expect(result.grayEffect).toBeGreaterThan(0)
+  expect(result.ordinaryChanged).toBeGreaterThan(0)
+  expect(result.ordinaryReplay).toBe(0)
+  expect(result.ordinaryInvertedReplay).toBe(0)
+  expect(result.ordinaryGrayEffect).toBeGreaterThan(0)
  }finally{await browser.close()}
 },60000)
