@@ -160,6 +160,7 @@ export interface BehaviorScratch extends BrushScratch {
   brushSecondary(): {scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer}
   brushNative?:{destroy():void}
   brushBehavior?: BrushBehaviorState
+  autoGeneratorSignature?: string
   brushCeiling(tile: AccumulationBuffer): AccumulationBuffer
   brushCeilingCopy(tile: AccumulationBuffer): AccumulationBuffer
   brushPreview(tile: AccumulationBuffer): {
@@ -805,7 +806,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
     if(brush.tip.generatorSize!==undefined||brush.behavior?.dual?.brush.tip.generatorSize!==undefined)throw Error('Auto-generator size option is not yet supported')
-    const autoGeneratorSignature=autoGeneratorBinding(brush,scratch.brushBehavior?.autoGeneratorSignature,!!scratch.brushBehavior)
+    const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
+    if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
+    const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
@@ -991,12 +994,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     if(!dabs.length&&!scratch.brushBehavior&&brush.tip.generatorSize){
+      if(autoGeneratorSignature!==undefined)scratch.autoGeneratorSignature=autoGeneratorSignature
       this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
       return
     }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
-    if(autoGeneratorSignature!==undefined)state.autoGeneratorSignature=autoGeneratorSignature
+    if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The

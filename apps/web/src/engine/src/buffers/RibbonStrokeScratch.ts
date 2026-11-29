@@ -148,6 +148,7 @@ export class RibbonStrokeScratch {
   brushNative?:{destroy():void}
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
   private _brushSecondary?: {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tiles:Map<AccumulationBuffer,AccumulationBuffer>}
   brushSecondary(): {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tile:(source:AccumulationBuffer)=>AccumulationBuffer} {
@@ -926,6 +927,7 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
     this._materialGesture = null
     this._storageBounds = null
@@ -965,6 +967,7 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
     this._materialGesture = null
     this.trackRunningSource = false
@@ -1016,6 +1019,7 @@ export class RibbonStrokeScratch {
   private _scalars(): ScratchScalars {
     return {
       canonicalSource:this.canonicalSource?.retain(),
+      autoGeneratorSignature: this.autoGeneratorSignature,
       brushBehavior: this.brushBehavior ? structuredClone(this.brushBehavior) : undefined,
       needsInk: this.needsInk, needsColor: this.needsColor,
       storageBounds: this._storageBounds ? { ...this._storageBounds } : this._storageBounds,
@@ -1033,6 +1037,7 @@ export class RibbonStrokeScratch {
 
   private _applyScalars(snap: ScratchScalars, target: ILayerBuffer): void {
     this.canonicalSource?.release();this.canonicalSource=snap.canonicalSource?.retain()
+    this.autoGeneratorSignature = snap.autoGeneratorSignature
     this.brushBehavior = snap.brushBehavior ? structuredClone(snap.brushBehavior) : undefined
     this._materialGesture = null
     this.pigmentInputsKnownZero = false
@@ -1255,6 +1260,7 @@ export function freeScratchSnapshot(snap: ScratchSnapshot): void {
  *  of its wash reads. */
 interface ScratchScalars {
   canonicalSource?:CanonicalBeginSource
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
   storageBounds?: ScratchBounds | null
   needsInk: boolean; needsColor: boolean
