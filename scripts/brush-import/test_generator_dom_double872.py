@@ -28,6 +28,14 @@ class GeneratorDomDouble872(unittest.TestCase):
    self.assertEqual(brush['sourceDefaults']['sizePx'],0)
    self.assertEqual(brush['descriptor']['tip']['generatorSize'],{'version':1,'authoredDiameter':0})
    self.assertNotEqual(brush['descriptor']['id'],finalize_identity(copy.deepcopy(brush['descriptor']),fixtures.kpp(definition))['id'])
+ def test_authored_zero_changes_identity_even_without_numeric_change(self):
+  import copy
+  from brush_contract import finalize_identity
+  with tempfile.TemporaryDirectory() as tmp:
+   definition=fixtures.generator(radius='0');seed=fixtures.kpp(definition)
+   brush=fixtures.imported(tmp,definition);old=copy.deepcopy(brush['descriptor'])
+   self.assertEqual(old['tip'].pop('generatorSize'),{'version':1,'authoredDiameter':0})
+   self.assertNotEqual(brush['descriptor']['id'],finalize_identity(old,seed)['id'])
  def test_invalid_radius_is_used_in_masking_child(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'radius':'1_0','diameter':'30'})
