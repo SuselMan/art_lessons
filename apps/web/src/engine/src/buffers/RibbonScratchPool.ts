@@ -43,6 +43,7 @@ export class RibbonScratchPool {
   private _allocatedBytes = 0
   private _freeBytes = 0
   private readonly _ownership = new WeakMap<AccumulationBuffer, 'live' | 'free' | 'retired'>()
+  private readonly _generation = new WeakMap<AccumulationBuffer, object>()
 
   constructor(gl: WebGLRenderingContext) {
     this.gl = gl
@@ -56,15 +57,31 @@ export class RibbonScratchPool {
   acquire(width: number, height: number): AccumulationBuffer {
     const list = this._free.get(`${width}x${height}`)
     const reused = list?.pop()
-    if (reused) { this._freeBytes -= width * height * 4; this._ownership.set(reused, 'live'); return reused }
+    if (reused) { this._freeBytes -= width * height * 4; this._ownership.set(reused, 'live'); this._generation.set(reused, {}); return reused }
     // 'nearest' matches what RibbonStrokeScratch has always asked for — see
     // its getOrCreate comment. The pool must never hand back a buffer built
     // with a different filter, which is why it is keyed by size alone and
     // used by this one caller.
     const fresh = new AccumulationBuffer(this.gl, width, height, 'nearest')
     this._ownership.set(fresh, 'live')
+    this._generation.set(fresh, {})
     this._allocatedBytes += width * height * 4
     return fresh
+  }
+
+  /** A lease keeps its generation even when the same GL buffer is reused. */
+  acquireLease(width: number, height: number): { buffer: AccumulationBuffer; release(): void } {
+    const buffer = this.acquire(width, height)
+    const generation = this._generation.get(buffer)!
+    let released = false
+    return { buffer, release: () => {
+      if (released) return
+      if (this._generation.get(buffer) !== generation || this._ownership.get(buffer) !== 'live') {
+        throw new Error('Stale scratch buffer lease')
+      }
+      released = true
+      this.release(buffer)
+    } }
   }
 
   /** (§17.70) While set, released buffers are all kept: a rebuild on a
