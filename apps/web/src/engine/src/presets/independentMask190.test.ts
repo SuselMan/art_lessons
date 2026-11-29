@@ -84,6 +84,16 @@ it('WIP retains a zero resource generator separately from child allocation',()=>
  expect(out[0].sourceSize).toBe(1)
  expect(out[0].size).toBe(0)
 })
+it('WIP keeps generator input on every resampled ordinary mask child request',()=>{
+ const {root,child,execution}=pair()
+ root.tip.generatorSize={version:1,authoredDiameter:0}
+ const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
+ const inputs=[{...point(),generatorDiameter:0,generatorSourceScale:.001},{...point(8,0),generatorDiameter:12,generatorSourceScale:.7}]
+ const state:SecondarySamplingState={remaining:0}
+ const out=secondaryBrushDabs(root,child,inputs,state,true,undefined,experimental)
+ expect(out.length).toBeGreaterThan(1)
+ for(const dab of out)expect(()=>assertBrushSourceInputs(child,[dab],undefined,experimental)).not.toThrow()
+})
 it('keeps own child fan/geometry/pressure state invariant across chunks, savepoint clones and END',()=>{
  const {root,child,execution}=pair()
  child.behavior!.strokeInput!.fanCorners={stepDegrees:15}

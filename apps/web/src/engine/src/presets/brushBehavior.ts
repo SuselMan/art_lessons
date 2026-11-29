@@ -176,6 +176,11 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
       const pressure=lerp(previous.pressure,raw.pressure)
       const point:Dab={...(nativeMask?{sourceSize:Math.fround(lerp(baseSize(previous),baseSize(raw))),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?pressure:1))}:{}),...(hasRecordedPenInput(previous)||hasRecordedPenInput(raw)?interpolatePenInput(previous,raw,t):EMPTY_RECORDED_PEN_INPUT),x:lerp(previous.x,raw.x),y:lerp(previous.y,raw.y),size:lerp(baseSize(previous),baseSize(raw))*curveAt(child.sizeByPressure,sizePressure?pressure:1),pressure,angle:child.tip.rotation==='fixed'?child.tip.angle:lerp(previous.angle,raw.angle),aspectRatio:child.tip.aspect,tiltX:lerp(previous.tiltX,dab.tiltX),tiltY:lerp(previous.tiltY,dab.tiltY),opacity:child.opacity ?? 1,t:lerp(previous.t,dab.t),...(previous.sourceTime===undefined||raw.sourceTime===undefined?{}:{sourceTime:(1-t)*previous.sourceTime+t*raw.sourceTime}),...(previous.normalizedSpeed!==undefined && raw.normalizedSpeed!==undefined ? {normalizedSpeed:Math.fround(lerp(previous.normalizedSpeed,raw.normalizedSpeed))} : {})}
       if(child.tip.generatorSize){point.generatorDiameter=recordedAutoGeneratorDiameter(primary,previous,'child')+t*(recordedAutoGeneratorDiameter(primary,raw,'child')-recordedAutoGeneratorDiameter(primary,previous,'child'));point.generatorSourceScale=curveAt(child.sizeByPressure,sizePressure?pressure:1)}
+      else if(nativeMask&&execution?.maskRole190?.needGenerator){
+        if(previous.generatorDiameter===undefined||raw.generatorDiameter===undefined||previous.generatorSourceScale===undefined||raw.generatorSourceScale===undefined)throw Error('Missing generator input for child sampling')
+        point.generatorDiameter=previous.generatorDiameter+t*(raw.generatorDiameter-previous.generatorDiameter)
+        point.generatorSourceScale=previous.generatorSourceScale+t*(raw.generatorSourceScale-previous.generatorSourceScale)
+      }
       travel+=Math.max(stepFloor,nativeMask?emit(point,lerp(baseSize(previous),baseSize(raw))):(()=>{capture?.(point);result.push(point);return spacing(point,direction)})())
     }
     state.remaining=travel-length;state.direction=direction;state.previous={...raw}
