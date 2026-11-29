@@ -120,7 +120,7 @@ export class RibbonReplayCache {
 
   replayChunkScratch(
     target: ILayerBuffer, strokeId: string | undefined, washId: string | undefined,
-    dabs: Dab[], profile: RibbonProfile,
+    dabs: Dab[], profile: RibbonProfile, allowEmpty = false,
   ): { scratch: RibbonStrokeScratch; prevDab?: Dab } | null {
     // (#468 v7) A wash groups more strongly than a gesture: several strokes
     // share one accumulation, so the key is the wash where there is one and the
@@ -128,7 +128,7 @@ export class RibbonReplayCache {
     // measured here is what keeps replay a pure function of the log — the live
     // client already decided, using wall-clock timing replay must never see.
     const key = washId ?? strokeId
-    if (!key || !dabs.length) return null
+    if (!key || (!dabs.length && !allowEmpty)) return null
     const cached = this.chunks.get(key)
     if (cached && cached.target === target) {
       // `prevDab` bridges the ribbon across a *gesture's* chunks. Across two
@@ -136,7 +136,7 @@ export class RibbonReplayCache {
       // so the band builder must not stitch them into one swept figure.
       const sameGesture = cached.washStrokeId === strokeId
       const prevDab = washId && !sameGesture ? undefined : cached.lastDab
-      cached.lastDab = dabs[dabs.length - 1]
+      if (dabs.length) cached.lastDab = dabs[dabs.length - 1]
       cached.washStrokeId = strokeId
       // Only when a *new* stroke of the wash starts. This read the flag it had
       // just overwritten, so it fired on every operation — including the chunks
@@ -167,7 +167,7 @@ export class RibbonReplayCache {
         this.chunks.set(key, { strokeId: key, washStrokeId: spilled.washStrokeId, target, scratch: back, lastDab: spilled.lastDab })
         if (spilled.userId) this.authors.set(key, spilled.userId)
         this.trimChunkCache()
-        return this.replayChunkScratch(target, strokeId, washId, dabs, profile)
+        return this.replayChunkScratch(target, strokeId, washId, dabs, profile, allowEmpty)
       }
       this.lost.set(key, target)
     }
@@ -175,6 +175,7 @@ export class RibbonReplayCache {
       this.lost.delete(key)
       this.ctx.rebuildLostWash(target)
     }
+    if (!dabs.length) throw Error('Generator operation-only replay requires an existing scratch')
     const scratch = new RibbonStrokeScratch(this.ctx.ribbonScratchPool(), profile.ink, profile.normalizeDeposit)
     scratch.beginStroke()
     this.chunks.set(key, {

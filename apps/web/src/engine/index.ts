@@ -1859,8 +1859,8 @@ export class PencilEngine implements PencilEngineAPI {
   private get _lostWashes() { return this._ribbonCache.lost }
   private get _spillJob() { return this._ribbonCache.spillJob }
   private _retireWashesOf(op: StrokeOperation): void { this._ribbonCache.retireWashesOf(op) }
-  private _replayChunkScratch(target: ILayerBuffer, strokeId: string | undefined, washId: string | undefined, dabs: Dab[], profile: RibbonProfile) {
-    return this._ribbonCache.replayChunkScratch(target, strokeId, washId, dabs, profile)
+  private _replayChunkScratch(target: ILayerBuffer, strokeId: string | undefined, washId: string | undefined, dabs: Dab[], profile: RibbonProfile, allowEmpty = false) {
+    return this._ribbonCache.replayChunkScratch(target, strokeId, washId, dabs, profile, allowEmpty)
   }
   private _trimChunkCache(): void { this._ribbonCache.trimChunkCache() }
   private _evictChunk(key: string, keep: boolean): void { this._ribbonCache.evictChunk(key, keep) }
@@ -8941,7 +8941,6 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     if (target instanceof AccumulationBuffer) return undefined
-    if(!dabs.length && generatorSecondaryInput264?.length && !ribbonScratch) throw Error('Generator operation-only replay requires retained scratch')
     if(!dabs.length && !generatorSecondaryInput264?.length) {
       const open=strokeId ? this._replayRibbonChunks.get(strokeId) : undefined
       if(strokeEnd && open?.target===target)this._brush.finish(open.scratch,strokeEndSample)
@@ -8956,7 +8955,7 @@ export class PencilEngine implements PencilEngineAPI {
     // batches slice their own digits, and the batch that decides the gesture's
     // cached scalars and its final recomposite is the first one.
     const initialProfile = ribbonProfileFor(tool, presetName, wetAt(wetProfile, 0))
-    const chunk = ribbonScratch ? null : this._replayChunkScratch(target, strokeId, washId, dabs, initialProfile)
+    const chunk = ribbonScratch ? null : this._replayChunkScratch(target, strokeId, washId, dabs, initialProfile, !!generatorSecondaryInput264?.length)
     const scratch = ribbonScratch ?? chunk?.scratch ?? new RibbonStrokeScratch(this._ribbonScratchPool, initialProfile.ink, initialProfile.normalizeDeposit)
     const profile = ribbonProfileFor(tool, presetName, scratch.finishContext?.landedWet ?? wetAt(wetProfile, 0))
     if (profile.normalizeDeposit && wetPeak(wetProfile) > 0 && scratch.foreignSources === null) {
