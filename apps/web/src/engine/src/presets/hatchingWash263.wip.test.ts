@@ -16,15 +16,20 @@ import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution,mask190ChildExecution}from'./independentMask190'
 import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,prepareLoadedHatchingMask265,requireHatchingMask265Child}from'./hatchingMask265'
 import{installBrushPixels}from'./importedBrushes'
+import{prepareLoadedHatchingTextureWash267}from'./hatchingTextureWash267'
 
 it('recognizes texture Wash structure without granting library admission',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor
  b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true}
  b.behavior!.rendering={mode:'buildUp',accumulation:'alphaDarken',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
- const texture={id:`asset:${'a'.repeat(64)}`,periodPx:8,strength:.5,application:{mode:'overlay',soft:false},patternSize:{width:4,height:4},offset:{x:0,y:0,randomX:false,randomY:false}}
+ const texture={id:`asset:${'c'.repeat(64)}`,periodPx:8,strength:.5,application:{mode:'overlay',soft:false},patternSize:{width:4,height:4},offset:{x:0,y:0,randomX:false,randomY:false}}
  const candidate={...b,version:267,texture}
  expect(hasHatchingTextureWash267Candidate(candidate)).toBe(true)
+ expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).toThrow('asset unavailable')
+ installBrushPixels(texture.id,new Uint8Array(64))
+ expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).not.toThrow()
+ expect(()=>prepareLoadedHatchingTextureWash267({...candidate,texture:{...texture,patternSize:{width:9,height:4}}} as typeof b)).toThrow('pattern dimensions')
  expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
  for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'height',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
 })
