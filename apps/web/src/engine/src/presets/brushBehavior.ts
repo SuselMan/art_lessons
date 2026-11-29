@@ -119,7 +119,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     assertBrushExecutionContext(child,execution)
   }
   const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212||primary.version===260||primary.version===265)&&execution?.maskRole190?.rootId===primary.id
-  const sourceAware=child.behavior?.strokeInput!==undefined
+  const sourceAware=child.behavior?.strokeInput!==undefined||nativeMask&&brushAnimationUsesMode(child.tip.animation,'angular')
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
   if(sourceAware||primary.version===212||primary.version===260||primary.version===265)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:primary.version===265?{version:265 as const}:{}),role:'primary'}}:execution)
   const capture=sourceAware?((dab:Dab):void=>{
@@ -534,7 +534,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(!mask190&&childTilt)throw Error('GIH tilt child is unsupported')
   if(!mask190&&!hatchingGih&&tiltSelector&&(brush.version<112||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||brush.tip.animation?.geometry&&brush.version<118||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('GIH tilt requires root static normal directOver Pixel')
   // Validate both selectors before advancing any real gesture state.
-  const velocity=brush.tip.animation?.mode==='velocity'||behavior?.dual?.brush.tip.animation?.mode==='velocity'||dimensions&&brushAnimationUsesMode(brush.tip.animation,'velocity')
+  const velocity=brushAnimationUsesMode(brush.tip.animation,'velocity')||brushAnimationUsesMode(behavior?.dual?.brush.tip.animation,'velocity')
   if(velocity){
     const speed=behavior?.speedInput
     if(brush.version<92||speed?.version!==1||speed.space!=='view'||speed.maximum!==30||speed.estimator!=='grafettoEMA30ms')throw Error('GIH velocity requires root captured speedInput30')
