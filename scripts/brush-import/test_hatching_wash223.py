@@ -7,6 +7,18 @@ from test_krita import kpp
 from convert import portable_bundle, validate_portable_profile
 
 class HatchingWash223(unittest.TestCase):
+ def test_private_mask265_assembles_hatching_and_pixel_child(self):
+  from native_mask190 import lower_pair
+  from krita_import import _preset_impl
+  from hatching_wash223 import hatching_mask_wash265_candidate
+  extra='<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/UseMasterSize">false</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" id="default" diameter="16" ratio="1" hfade="1" vfade="1" spikes="2"/></Brush>]]></param>'
+  options=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None)
+  with tempfile.TemporaryDirectory() as tmp:
+   result=lower_pair(kpp(engine='hatchingbrush',resources=extra),'mask.kpp',Catalog(Path(tmp)),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)
+   d=result['descriptor'];self.assertTrue(hatching_mask_wash265_candidate(d));self.assertIn('hatching',d);self.assertNotIn('hatching',d['behavior']['dual']['brush']);self.assertEqual(d['behavior']['dual']['brush']['version'],190)
+   other=lower_pair(kpp(engine='hatchingbrush',resources=extra+'<param name="Hatching/angle">12</param>'),'mask.kpp',Catalog(Path(tmp)/'other'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)['descriptor']
+   self.assertNotEqual(d['id'],other['id']);self.assertNotEqual(d['behavior']['dual']['brush']['id'],other['behavior']['dual']['brush']['id'])
+   with self.assertRaises(ValueError):preset(kpp(engine='hatchingbrush',resources=extra),'mask.kpp',Catalog(Path(tmp)/'public'),{})
  def test_mask265_candidate_is_only_a_whole_structural_probe(self):
   from hatching_wash223 import hatching_mask_wash265_candidate
   with tempfile.TemporaryDirectory() as tmp:
