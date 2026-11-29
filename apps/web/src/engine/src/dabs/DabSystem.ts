@@ -1226,7 +1226,7 @@ export class DabSystem {
       size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
       ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
-      ...(this.captureGeneratorSize ? {generatorDiameter:baseSize} : {}),
+      ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }

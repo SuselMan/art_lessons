@@ -257,9 +257,9 @@ export function strokeDabs(op: StrokeOperation): Dab[] {
 
 /** Whether descriptor-aware admission must inspect the new generator channel. */
 export function strokeMayHaveGeneratorDiameter(op: StrokeOperation): boolean {
-  return (Array.isArray(op.dabs)&&op.dabs.some(d=>d!=null&&typeof d==='object'&&d.generatorDiameter!==undefined))
+  return (Array.isArray(op.dabs)&&op.dabs.some(d=>d!=null&&typeof d==='object'&&(d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined)))
     || typeof op.dabsPacked==='string'&&(op.dabsPacked.startsWith('8:')||op.dabsPacked.startsWith('9:'))
-    || op.strokeEndSample?.generatorDiameter!==undefined
+    || op.strokeEndSample?.generatorDiameter!==undefined || op.strokeEndSample?.generatorSourceScale!==undefined
     || typeof op.strokeEndSamplePacked==='string'&&(op.strokeEndSamplePacked.startsWith('1|8:')||op.strokeEndSamplePacked.startsWith('1|9:'))
 }
 

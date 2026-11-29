@@ -62,12 +62,12 @@ export function canonicalStrokeStorage(op: Operation): Operation {
   if(op.type!=='stroke')return op
   if(!hasValidStrokeEndSample(op))throw Error('endpoint: invalid operation')
   let result=op
-  if(op.dabs?.some(d=>d.generatorDiameter!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
+  if(op.dabs?.some(d=>d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
     if(op.dabsPacked!==undefined)throw Error('dabs: conflicting representations')
     const {dabs,...rest}=result
     result={...rest,dabsPacked:packDabs(dabs!)}
   }
-  if(op.strokeEndSample && (op.strokeEndSample.generatorDiameter!==undefined||op.strokeEndSample.markerSourceSize!==undefined||op.strokeEndSample.markerSourceScale!==undefined||op.strokeEndSample.sourceAngle!==undefined||op.strokeEndSample.sourceTime!==undefined||op.strokeEndSample.sourceTwist!==undefined||op.strokeEndSample.sourceTangentialPressure!==undefined)){
+  if(op.strokeEndSample && (op.strokeEndSample.generatorDiameter!==undefined||op.strokeEndSample.generatorSourceScale!==undefined||op.strokeEndSample.markerSourceSize!==undefined||op.strokeEndSample.markerSourceScale!==undefined||op.strokeEndSample.sourceAngle!==undefined||op.strokeEndSample.sourceTime!==undefined||op.strokeEndSample.sourceTwist!==undefined||op.strokeEndSample.sourceTangentialPressure!==undefined)){
     const {strokeEndSample:sample,...rest}=result
     result={...rest,strokeEndSamplePacked:packStrokeEndSample(sample!)}
   }
