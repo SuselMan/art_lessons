@@ -51,6 +51,13 @@ def hatching_opaque_wash263_scope(d):
    axis=spacing['axisScale']
    if not isinstance(axis,dict) or set(axis)!={'x','y'} or any(not n(axis[k],5e-324,2) for k in axis):return False
   if 'dynamics' in spacing and (not isinstance(spacing['dynamics'],list) or len(spacing['dynamics'])>4):return False
+ from portable_dynamics import validate_portable_dynamics
+ try:
+  for controls in dynamics.values():validate_portable_dynamics(controls)
+  if spacing is not None and 'dynamics' in spacing:validate_portable_dynamics(spacing['dynamics'])
+  for section in ('dynamics','modulations'):
+   for controls in behavior.get(section,{}).values():validate_portable_dynamics([controls] if section=='dynamics' else controls)
+ except (ValueError,TypeError,KeyError):return False
  tip=d.get('tip')
  if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
  if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
@@ -60,7 +67,7 @@ def hatching_opaque_wash263_scope(d):
   if tip['kind']!='bitmap' or not isinstance(bounds,dict) or set(bounds)!={'x','y','width','height'} or not n(bounds['x'],0,1) or not n(bounds['y'],0,1) or not n(bounds['width'],1/2048,1) or not n(bounds['height'],1/2048,1) or bounds['x']+bounds['width']>1 or bounds['y']+bounds['height']>1:return False
  if 'profile' in tip:
   p=tip['profile']
-  if not isinstance(p,dict) or set(p)!={'kind','shape','horizontalFade','verticalFade','antialias'} or p['kind']!='standard' or p['shape'] not in ('ellipse','rectangle') or not n(p['horizontalFade'],0,1) or not n(p['verticalFade'],0,1) or type(p['antialias']) is not bool:return False
+  if tip['kind']!='procedural' or 'mask' in tip or not isinstance(p,dict) or set(p)!={'kind','shape','horizontalFade','verticalFade','antialias'} or p['kind']!='standard' or p['shape'] not in ('ellipse','rectangle') or not n(p['horizontalFade'],0,1) or not n(p['verticalFade'],0,1) or type(p['antialias']) is not bool:return False
  elif tip['kind']=='procedural':return False
  without_background={k:v for k,v in h.items() if k!='opaqueBackground'}
  return hatching_wash223_scope({**d,'version':223,'hatching':without_background})

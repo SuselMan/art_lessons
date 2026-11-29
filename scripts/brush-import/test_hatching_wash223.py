@@ -22,7 +22,7 @@ class HatchingWash223(unittest.TestCase):
    d=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',Catalog(Path(tmp)),{})['descriptor']
    d['version']=263;d['hatching']['opaqueBackground']=True
    self.assertTrue(hatching_opaque_wash263_scope(d))
-   for change in (lambda x:x['hatching'].pop('opaqueBackground'),lambda x:x['behavior'].update(dual={}),lambda x:x.update(texture={}),lambda x:x['behavior'].update(erase=True)):
+   for change in (lambda x:x['hatching'].pop('opaqueBackground'),lambda x:x['behavior'].update(dual={}),lambda x:x.update(texture={}),lambda x:x['behavior'].update(erase=True),lambda x:x['behavior'].update(dynamics={'size':{'control':'bogus'}}),lambda x:x['hatching'].update(dynamics={'angle':[{'control':'bogus'}]}),lambda x:x['tip'].update(kind='round'),lambda x:x['tip'].update(mask='asset:'+'a'*64)):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_opaque_wash263_scope(bad))
  def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
   with tempfile.TemporaryDirectory() as tmp:
