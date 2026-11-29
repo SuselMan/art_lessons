@@ -9,6 +9,16 @@ function system(capture=true,scale=(p:number)=>.485944+(1-.485944)*p):DabSystem 
   return s
 }
 describe('canonical source request capture',()=>{
+  it('captures authored zero generator diameter and a later resized diameter independently',()=>{
+    const s=system(false);s.captureGenerator264=true
+    const first=s.startStroke(0,20,1,0,0,0)[0]
+    expect(first.generatorDiameter).toBe(0)
+    expect(unpackDabs(packDabs([codecDab(first)]))[0].generatorDiameter).toBe(0)
+    expect(s.peekEndSample(0)?.generatorDiameter).toBe(0)
+    const resized=system(false);resized.captureGenerator264=true
+    expect(resized.startStroke(0,20,1,0,0,.01)[0].generatorDiameter).toBe(.01)
+    expect(resized.forkForPreview().captureGenerator264).toBe(true)
+  })
   it('records double marker geometry for author, preview and endpoint without changing legacy capture',()=>{
     const s=system(false,()=>.123456789012345);s.captureMarker258=true
     const first=s.startStroke(0,20,1,0,0,.01)[0]

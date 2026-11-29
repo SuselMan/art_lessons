@@ -12,7 +12,7 @@ export function isStrokeEndSample(value:unknown):value is Dab & {baseSize:number
   const number=(key:string,min:number,max:number)=>typeof v[key]==='number' && Number.isFinite(v[key]) && v[key]>=min && v[key]<=max
   return number('x',-1e8,1e8) && number('y',-1e8,1e8) && number('pressure',0,1)
     && number('tiltX',-90,90) && number('tiltY',-90,90) && number('size',0,100000)
-    && number('baseSize',Number.MIN_VALUE,100000) && number('aspectRatio',Number.MIN_VALUE,100)
+    && number('baseSize',v.generatorDiameter===0?0:Number.MIN_VALUE,100000) && number('aspectRatio',Number.MIN_VALUE,100)
     && number('angle',-100,100) && number('opacity',0,1) && number('t',0,86400000)
     && (v.normalizedSpeed===undefined || number('normalizedSpeed',0,1))
     && (v.generatorDiameter===undefined || number('generatorDiameter',0,100000))
