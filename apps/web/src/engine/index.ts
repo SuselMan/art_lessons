@@ -2120,7 +2120,11 @@ export class PencilEngine implements PencilEngineAPI {
    *  kept — see _diffuseField. */
   /** (§17.49) The settle's field: one entry, at exactly the size of the
    *  settle that asked for it last - see _diffuseFieldFor. */
-  private _fieldCache: Array<SettleField> = []
+  // Ownership wrapper keeps field-cache identity explicit. The active engine
+  // still owns this instance; isolated replay must use a different owner.
+  private readonly _liveSettleFields: { fields: Array<SettleField> } = { fields: [] }
+  private get _fieldCache(): Array<SettleField> { return this._liveSettleFields.fields }
+  private set _fieldCache(fields: Array<SettleField>) { this._liveSettleFields.fields = fields }
   // (#494) The transform, selection and image blits — see blitPasses.ts.
   private _passes!: BlitPasses
   private _quadBuf!: WebGLBuffer
