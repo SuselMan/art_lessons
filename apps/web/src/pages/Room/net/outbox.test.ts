@@ -50,16 +50,18 @@ describe('Outbox', () => {
     expect(send).toHaveBeenCalledTimes(2)
   })
 
-  it('does not release a staged batch when the durable release fails', async () => {
+  it('requires history restoration again after reload following release', async () => {
     const storage = createInMemoryOutboxStorage()
-    const send = vi.fn()
+    const send = vi.fn(() => new Promise<SendResult>(() => {}))
     const outbox = new Outbox({ roomId: ROOM, storage, send })
     await outbox.stageGeneratorBatch([op('staged')])
-    storage.putMany = async () => { throw Error('disk unavailable') }
-    await expect(outbox.releaseGeneratorBatch(['staged'])).rejects.toThrow('disk unavailable')
-    await outbox.resendAll()
-    expect(send).not.toHaveBeenCalled()
+    await outbox.releaseGeneratorBatch(['staged'])
     expect((await storage.getAll(ROOM))[0].generatorHistoryPending).toBe(true)
+    outbox.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(1)
   })
   it('does not send any target layer if atomic durable batch storage fails', async () => {
     const storage = createInMemoryOutboxStorage()
