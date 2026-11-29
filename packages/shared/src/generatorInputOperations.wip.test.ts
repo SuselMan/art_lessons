@@ -21,3 +21,13 @@ it('checks order across independently stored batches',()=>{
  expect(()=>advanceGeneratorInput264('initial',batch('move'))).toThrow()
  expect(()=>advanceGeneratorInput264('ended',batch('move'))).toThrow()
 })
+
+it('validates operation-only envelopes without accepting mixed dab payloads',async()=>{
+ const {isGeneratorInputStrokeChunk264}=await import('./generatorInputOperations.wip')
+ const p={kind:'start',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}
+ const base={type:'stroke',tool:'digitalBrush',strokeId:'g',generatorInput264:{version:1,operations:[p]}}
+ expect(isGeneratorInputStrokeChunk264(base)).toBe(true)
+ expect(isGeneratorInputStrokeChunk264({...base,dabs:[]})).toBe(false)
+ expect(isGeneratorInputStrokeChunk264({...base,strokeEnd:true})).toBe(false)
+ expect(isGeneratorInputStrokeChunk264({...base,generatorInput264:{version:1,operations:[{...p,kind:'end'}]},strokeEnd:true})).toBe(true)
+})

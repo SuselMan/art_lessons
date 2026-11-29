@@ -44,3 +44,14 @@ export function advanceGeneratorInput264(
   if(next==='initial')throw Error('generator input: missing start')
   return next
 }
+
+/** Stateless envelope validation; ordering across chunks must additionally be
+ * checked by the replay owner with advanceGeneratorInput264. */
+export function isGeneratorInputStrokeChunk264(value:unknown):boolean {
+  if(!value || typeof value!=='object' || Array.isArray(value))return false
+  const op=value as Record<string,unknown>
+  if(op.type!=='stroke' || op.tool!=='digitalBrush' || typeof op.strokeId!=='string' || !op.strokeId || op.dabs!==undefined || op.dabsPacked!==undefined || op.strokeEndSample!==undefined || op.strokeEndSamplePacked!==undefined || !isGeneratorInputOperations264(op.generatorInput264))return false
+  const operations=op.generatorInput264.operations
+  if(operations.some((item,index)=>item.kind==='start' && index!==0 || item.kind==='end' && index!==operations.length-1))return false
+  return (op.strokeEnd===true)===(operations[operations.length-1].kind==='end') && (op.strokeEnd===undefined || op.strokeEnd===true)
+}
