@@ -143,7 +143,20 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
             next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
         token=COMPONENT190.set(True);radial_token=MASK_RADIAL190.set(True)
         try:
-            result=impl(png_preset(node),name,catalog,resources,0,**{**options,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None})
+            component_data=png_preset(node)
+            component_options={**options,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None}
+            if _hatching_candidate and not child:
+                from native_timing195 import lower_timing195
+                component_values=native_params(node)
+                clock=_native_bool(component_values,'PaintOpSettings/isAirbrushing')
+                if clock != enabled(component_values.get('PaintOpSettings/isAirbrushing')):
+                    raise ValueError('Unsupported Qt Hatching masking airbrush flag')
+                if clock:
+                    result=lower_timing195(component_data,node,component_values,name,catalog,resources,impl,component_options)
+                else:
+                    result=impl(component_data,name,catalog,resources,0,**component_options)
+            else:
+                result=impl(component_data,name,catalog,resources,0,**component_options)
         finally:MASK_RADIAL190.reset(radial_token);COMPONENT190.reset(token)
         bad=[n for n in result['compatibility']if n['status']=='unsupported']
         if bad:raise ValueError('Unlowered native190 component options: '+', '.join(n['feature']for n in bad))

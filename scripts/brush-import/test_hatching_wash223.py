@@ -22,6 +22,11 @@ class HatchingWash223(unittest.TestCase):
    self.assertIs(opaque['hatching']['opaqueBackground'],True);self.assertEqual(opaque['behavior']['dual']['sizePolicy']['kind'],'resource')
    inherited=lower_pair(kpp(engine='hatchingbrush',resources=extra.replace('<param name="MaskingBrush/UseMasterSize">false</param>','<param name="MaskingBrush/UseMasterSize">true</param><param name="MaskingBrush/MasterSizeCoeff">0.5</param>')),'mask.kpp',Catalog(Path(tmp)/'inherited'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)['descriptor']
    self.assertNotIn('sizePolicy',inherited['behavior']['dual']);self.assertEqual(inherited['behavior']['dual']['brush']['sizeByPressure'][-1][1],.5)
+   timed_extra=extra+'<param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">2</param>'
+   timed=lower_pair(kpp(engine='hatchingbrush',resources=timed_extra),'mask.kpp',Catalog(Path(tmp)/'timed-mask'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)['descriptor']
+   self.assertEqual(timed['behavior']['timing']['rate'],2);self.assertNotIn('timing',timed['behavior']['dual']['brush']['behavior']);self.assertTrue(hatching_mask_wash265_candidate(timed))
+   with self.assertRaisesRegex(ValueError,'Qt Hatching masking airbrush flag'):
+    lower_pair(kpp(engine='hatchingbrush',resources=timed_extra.replace('>true</param><param name="PaintOpSettings/rate"','>yes</param><param name="PaintOpSettings/rate"')),'mask.kpp',Catalog(Path(tmp)/'bad-clock'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)
    with self.assertRaises(ValueError):preset(kpp(engine='hatchingbrush',resources=extra),'mask.kpp',Catalog(Path(tmp)/'public'),{})
  def test_mask265_candidate_is_only_a_whole_structural_probe(self):
   from hatching_wash223 import hatching_mask_wash265_candidate
