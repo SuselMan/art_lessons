@@ -2,7 +2,10 @@ import type {Dab} from '@grafetto/shared'
 
 /** Called after generator source inputs have been validated. */
 export function autoGeneratorDabAdmitted(dab:Dab):boolean {
- return dab.generatorDiameter!==0||dab.generatorSourceScale!>=.01
+ // The only admitted generator option currently records authored diameter 0.
+ // Krita's two-stage constructor fixes its width and height to one pixel;
+ // setUserEffectiveSize changes the generator, not these brush dimensions.
+ return nativeGeneratorSizeAdmitted(dab.generatorSourceScale!,1,1)
 }
 
 /** Krita's check uses the immutable native brush dimensions, established by
