@@ -93,6 +93,11 @@ it('WIP keeps generator input on every resampled ordinary mask child request',()
  const out=secondaryBrushDabs(root,child,inputs,state,true,undefined,experimental)
  expect(out.length).toBeGreaterThan(1)
  for(const dab of out)expect(()=>assertBrushSourceInputs(child,[dab],undefined,experimental)).not.toThrow()
+ let replayState:SecondarySamplingState={remaining:0}
+ const replay=secondaryBrushDabs(root,child,inputs.slice(0,1),replayState,true,undefined,experimental)
+ replayState=structuredClone(replayState)
+ replay.push(...secondaryBrushDabs(root,child,inputs.slice(1),replayState,true,undefined,experimental))
+ expect(replay).toEqual(out)
 })
 it('keeps own child fan/geometry/pressure state invariant across chunks, savepoint clones and END',()=>{
  const {root,child,execution}=pair()
