@@ -57,5 +57,9 @@ it('captures and reuses the background for a 263 opaque Wash',async()=>{
   const calls=uniform.mock.calls.filter(([location])=>location&&Reflect.get(location,'name')==='u_hatchBackground')
   expect(calls.length).toBeGreaterThan(0);expect(calls.every(([,r,g,b,a])=>r===20/255&&g===100/255&&b===180/255&&a===128/255)).toBe(true)
   expect(mode.mock.calls.some(([location,value])=>location&&Reflect.get(location,'name')==='u_washMode'&&value===2)).toBe(true)
+  uniform.mockClear();mode.mockClear();engine['_rebuildLayer']('L')
+  const replay=uniform.mock.calls.filter(([location])=>location&&Reflect.get(location,'name')==='u_hatchBackground')
+  expect(replay.length).toBeGreaterThan(0);expect(replay.every(([,r,g,b,a])=>r===20/255&&g===100/255&&b===180/255&&a===128/255)).toBe(true)
+  expect(mode.mock.calls.some(([location,value])=>location&&Reflect.get(location,'name')==='u_washMode'&&value===2)).toBe(true)
  }finally{engine.destroy()}
 })
