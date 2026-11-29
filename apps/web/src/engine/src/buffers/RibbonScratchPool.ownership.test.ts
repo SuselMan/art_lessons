@@ -7,7 +7,7 @@ vi.mock('./AccumulationBuffer', () => ({
   },
 }))
 
-import { RibbonScratchPool } from './RibbonScratchPool'
+import { RibbonScratchLeaseSet, RibbonScratchPool } from './RibbonScratchPool'
 
 describe('RibbonScratchPool ownership', () => {
   it('does not pool or count a buffer twice and restores ownership on acquire', () => {
@@ -31,6 +31,17 @@ describe('RibbonScratchPool ownership', () => {
     expect(pool.bytes).toEqual({ live: 24, free: 0 })
     current.release()
     current.release()
+    expect(pool.bytes).toEqual({ live: 0, free: 24 })
+  })
+  it('transfers a unique buffer lease between owners', () => {
+    const pool = new RibbonScratchPool({} as WebGLRenderingContext)
+    const scratch = new RibbonScratchLeaseSet(), parked = new RibbonScratchLeaseSet()
+    const lease = pool.acquireLease(2, 3)
+    scratch.add(lease)
+    expect(() => scratch.add(lease)).toThrow('already owned')
+    parked.add(scratch.take(lease.buffer))
+    expect(() => scratch.release(lease.buffer)).toThrow('lease missing')
+    parked.release(lease.buffer)
     expect(pool.bytes).toEqual({ live: 0, free: 24 })
   })
 })

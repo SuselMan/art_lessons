@@ -9,6 +9,35 @@ const MARKER_SCRATCH_POOL_PER_SIZE = 24
 /** (#536, §17.50) Ceiling on idle pooled scratch, all sizes. */
 const SCRATCH_POOL_FREE_BYTES = 64 * 1024 * 1024
 
+export interface RibbonScratchLease {
+  readonly buffer: AccumulationBuffer
+  release(): void
+}
+
+/** Unique-buffer ownership for transfers between scratch and parked state. */
+export class RibbonScratchLeaseSet {
+  private readonly leases = new Map<AccumulationBuffer, RibbonScratchLease>()
+
+  add(lease: RibbonScratchLease): void {
+    if (this.leases.has(lease.buffer)) throw new Error('Scratch buffer already owned')
+    this.leases.set(lease.buffer, lease)
+  }
+
+  take(buffer: AccumulationBuffer): RibbonScratchLease {
+    const lease = this.leases.get(buffer)
+    if (!lease) throw new Error('Scratch buffer lease missing')
+    this.leases.delete(buffer)
+    return lease
+  }
+
+  release(buffer: AccumulationBuffer): void {
+    const lease = this.leases.get(buffer)
+    if (!lease) throw new Error('Scratch buffer lease missing')
+    lease.release()
+    this.leases.delete(buffer)
+  }
+}
+
 /** (#385) Free list for RibbonStrokeScratch's buffers, so a gesture ending and
  *  the next one starting reuses GL objects instead of deleting three and
  *  allocating three more.
@@ -70,7 +99,7 @@ export class RibbonScratchPool {
   }
 
   /** A lease keeps its generation even when the same GL buffer is reused. */
-  acquireLease(width: number, height: number): { buffer: AccumulationBuffer; release(): void } {
+  acquireLease(width: number, height: number): RibbonScratchLease {
     const buffer = this.acquire(width, height)
     const generation = this._generation.get(buffer)!
     let released = false
