@@ -119,6 +119,7 @@ import {
 } from './src/oplog/OperationLog'
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
 import type { GeneratorInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
+import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
 import {
   PENCIL_PRESETS, PENCIL_GRADES, GRAPHITE_GRAIN_DEFAULT,
@@ -2310,11 +2311,9 @@ export class PencilEngine implements PencilEngineAPI {
   private _strokeDabs: Dab[]
   // Experimental author capture. Kept private while server admission and
   // operation-aware rendering remain closed. Never silently truncate a stroke.
-  private _generatorInput264: GeneratorInput264[] | null = null
+  private _generatorInput264: GeneratorAuthorCapture264 | null = null
   private _captureGeneratorInput264(input: GeneratorInput264): void {
-    if (!this._generatorInput264) return
-    if (this._generatorInput264.length >= 1024) throw Error('Generator input capture exceeds experimental limit')
-    this._generatorInput264.push(input)
+    this._generatorInput264?.append(input)
   }
   /** (#573) The last dab of the gesture's previous chunk, once
    *  _flushStrokeChunk has emptied _strokeDabs — so the next batch still
@@ -7755,7 +7754,7 @@ export class PencilEngine implements PencilEngineAPI {
     // SmudgePainter.paint does it off this stroke's own id, so the local and the
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
-    this._generatorInput264 = this._dabs.captureGeneratorSize ? [] : null
+    this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264() : null
     this._strokeChunkTail = undefined
     this._strokeChunkBox = null
     // #482: the running arc length and the speed-contact factor both used to
