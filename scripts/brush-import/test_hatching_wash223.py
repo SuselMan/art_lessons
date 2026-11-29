@@ -1,12 +1,21 @@
 """Ordinary native Hatching Wash uses the versioned alpha-darken path."""
-import copy, json, tempfile, unittest
+import base64, copy, json, tempfile, unittest
 from pathlib import Path
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import preset, convert_krita
 from test_krita import kpp
 from convert import portable_bundle, validate_portable_profile
 
 class HatchingWash223(unittest.TestCase):
+ def test_public_opaque_wash_and_portable_roundtrip(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'opaque.kpp'
+   path.write_bytes(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'))
+   source=Catalog(root/'source');convert_krita(path,source)
+   self.assertFalse(source.skipped);self.assertEqual(len(source.brushes),1);self.assertEqual(source.brushes[0]['descriptor']['version'],263)
+   library=source.write();assets={a['id']:base64.b64encode((source.output/a['file']).read_bytes()).decode() for a in library['assets']}
+   portable=root/'portable.json';portable.write_text(json.dumps({'library':library,'assets':assets}))
+   destination=Catalog(root/'destination');portable_bundle(portable,destination);self.assertEqual(destination.brushes,source.brushes)
  def test_opaque_wash263_private_scope(self):
   from hatching_wash223 import hatching_opaque_wash263_scope
   with tempfile.TemporaryDirectory() as tmp:
