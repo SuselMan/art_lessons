@@ -1130,6 +1130,27 @@ export class DabSystem {
     return sourceTimingInterval(this.timing!.rate,this.stationary195&&this.timing!.rate===0?0:factor)
   }
 
+  /** Experimental 264 child input: one unresampled point per input event.
+   * Use a dedicated instance; this state must not share the root sampler. */
+  generatorRawPoint264(kind:'start'|'move'|'end',x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Dab[] {
+    if(this.recordedPen188)assertRecordedPen188Values(pen)
+    const canonical=canonicalPenInput(pen)
+    if(kind==='end')return []
+    if(kind==='start')this._reset()
+    else if(!this._sourcePrevious)throw Error('Generator child input missing start')
+    this._speed=speed
+    const previous=this._sourcePrevious
+    const distance=previous?Math.hypot(x-previous.x,y-previous.y):0
+    const filtered=this._filterPressure(pressure,distance)
+    const sample={...canonical,x,y,pressure:filtered,tiltX,tiltY,t:time,angle:0,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
+    const angle=previous?sourceDrawingDirection(previous,sample,previous.angle):this.initialDirection
+    const dab=this._makeDab(x,y,filtered,tiltX,tiltY,baseSize,angle,distance,normalizedSpeed,canonical)
+    dab.t=time
+    if(this.captureSourceTime)dab.sourceTime=time
+    this._sourcePrevious={...sample,angle}
+    return [dab]
+  }
+
   /** One serial author input. Pump in bounded batches; do not interleave inputs
    * or prediction forks while a stream is suspended. Replay never calls this.
    */

@@ -4,7 +4,7 @@ import type { Dab } from '@grafetto/shared'
 
 /** Experimental sampler replay. Results retain one array per captured call,
  * including calls yielding no primary dab. Does not render or persist. */
-export function replayGeneratorInput264(sampler:DabSystem,state:'initial'|'active'|'ended',batch:GeneratorInputOperations264,onOperation?:(input:GeneratorInputOperations264['operations'][number],requests:readonly Dab[])=>void):{state:'active'|'ended';requests:Dab[][]} {
+export function replayGeneratorInput264(sampler:DabSystem,state:'initial'|'active'|'ended',batch:GeneratorInputOperations264,onOperation?:(input:GeneratorInputOperations264['operations'][number],requests:readonly Dab[],childInput:readonly Dab[])=>void,childSampler?:DabSystem):{state:'active'|'ended';requests:Dab[][]} {
  const next=advanceGeneratorInput264(state,batch)
  const requests=batch.operations.map(p=>{
    let result:Dab[]
@@ -12,7 +12,8 @@ export function replayGeneratorInput264(sampler:DabSystem,state:'initial'|'activ
    if(p.kind==='start')result=sampler.startStroke(p.x,p.y,p.pressure,p.tiltX,p.tiltY,p.baseSize,p.speed,p.normalizedSpeed,p.time,pen)
    else if(p.kind==='move')result=sampler.continueStroke(p.x,p.y,p.pressure,p.tiltX,p.tiltY,p.baseSize,p.speed,p.normalizedSpeed,p.time,pen)
    else result=sampler.endStroke(p.baseSize,p.speed)
-   onOperation?.(p,result)
+   const child=childSampler?.generatorRawPoint264(p.kind,p.x,p.y,p.pressure,p.tiltX,p.tiltY,p.baseSize,p.speed,p.normalizedSpeed,p.time,pen)??[]
+   onOperation?.(p,result,child)
    return result
  })
  return {state:next,requests}

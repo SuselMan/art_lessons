@@ -11,3 +11,12 @@ it('replays each source call including a move without root dabs',()=>{
  expect(boundaries).toHaveLength(4);expect(boundaries[1]).toBe('move:0')
  expect(replay.state).toBe('ended');expect(replay.requests).toEqual(expected);expect(replay.requests[1]).toEqual([])
 })
+it('keeps raw child points even when the root sampler emits no dab',()=>{
+ const root=new DabSystem(),child=new DabSystem()
+ const input:GeneratorInput264[]=[{kind:'start',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:5,speed:0,time:0},{kind:'move',x:1,y:0,pressure:.5,tiltX:0,tiltY:0,baseSize:5,speed:0,time:1},{kind:'end',x:1,y:0,pressure:.5,tiltX:0,tiltY:0,baseSize:5,speed:0,time:2}]
+ const seen:{root:number;child:readonly {x:number}[]}[]=[]
+ replayGeneratorInput264(root,'initial',{version:1,operations:input},(_event,dabs,raw)=>seen.push({root:dabs.length,child:raw}),child)
+ expect(seen.map(x=>x.child.length)).toEqual([1,1,0])
+ expect(seen[1].root).toBe(0)
+ expect(seen[1].child[0].x).toBe(1)
+})
