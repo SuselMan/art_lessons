@@ -1385,6 +1385,7 @@ def portable_bundle(path,catalog):
                    or rect['y']+rect['height']>asset_sizes[frame] for frame in frames):
                 raise ValueError('Portable integer image source exceeds asset')
         if 'texture' in d and (not isinstance(d['texture'],dict) or d['texture'].get('id') not in ids or d['texture'].get('eraseId',d['texture'].get('id')) not in ids): raise ValueError('Missing portable grain asset')
+        if d.get('version')==267 and isinstance(d.get('texture'),dict) and 'eraseId' in d['texture']:raise ValueError('Hatching texture Wash267 erase resource is not yet admitted')
         behavior=d.get('behavior',{})
         if not isinstance(behavior,dict): raise ValueError('Invalid portable behavior')
         texture=d.get('texture',{})

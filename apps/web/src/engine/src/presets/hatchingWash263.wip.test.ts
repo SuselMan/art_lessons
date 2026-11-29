@@ -36,6 +36,11 @@ it('admits texture Wash only with a valid library asset',()=>{
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).toThrow('asset unavailable')
  installBrushPixels(texture.id,new Uint8Array(64))
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).not.toThrow()
+ const eraseId=`asset:${'d'.repeat(64)}`,withErase={...candidate,texture:{...texture,eraseId}}
+ expect(hasHatchingTextureWash267Candidate(withErase)).toBe(true)
+ expect(()=>prepareLoadedHatchingTextureWash267(withErase as typeof b)).toThrow('asset unavailable')
+ installBrushPixels(eraseId,new Uint8Array(16))
+ expect(()=>prepareLoadedHatchingTextureWash267(withErase as typeof b)).toThrow('erase dimensions')
  expect(()=>prepareLoadedHatchingTextureWash267({...candidate,texture:{...texture,patternSize:{width:9,height:4}}} as typeof b)).toThrow('pattern dimensions')
  const painter=new BrushPainter({} as BrushContext)
  expect(()=>painter.paint({} as ILayerBuffer,[],{} as PencilPreset,{brush:{...candidate,texture:{...texture,patternSize:{width:9,height:4}}} as typeof b,pressure:{size:false,opacity:false}},[0,0,0],{} as BehaviorScratch,undefined)).toThrow('pattern dimensions')

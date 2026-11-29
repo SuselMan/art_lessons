@@ -107,7 +107,7 @@ export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  if(d.version!==267||!t||typeof t!=='object'||Array.isArray(t))return false
  const texture=t as Record<string,unknown>,app=texture.application
  const n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- if(Object.keys(texture).some(k=>!['id','periodPx','strength','application','patternSize','offset'].includes(k))||typeof texture.id!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.id)||!n(texture.periodPx,1,8192)||!n(texture.strength,0,1)||!app||typeof app!=='object'||Array.isArray(app))return false
+ if(Object.keys(texture).some(k=>!['id','eraseId','periodPx','strength','application','patternSize','offset'].includes(k))||typeof texture.id!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.id)||(texture.eraseId!==undefined&&(typeof texture.eraseId!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.eraseId)))||!n(texture.periodPx,1,8192)||!n(texture.strength,0,1)||!app||typeof app!=='object'||Array.isArray(app))return false
  const a=app as Record<string,unknown>
  if(Object.keys(a).sort().join(',')!=='mode,soft'||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(a.mode))||typeof a.soft!=='boolean')return false
  if(texture.patternSize!==undefined){const p=texture.patternSize as Record<string,unknown>;if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).sort().join(',')!=='height,width'||!Number.isInteger(p.width)||!Number.isInteger(p.height)||!n(p.width,1,8192)||!n(p.height,1,8192))return false}

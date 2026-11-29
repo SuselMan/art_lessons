@@ -94,9 +94,10 @@ def hatching_texture_wash267_candidate(d):
  """Structural candidate; asset ownership and runtime admission are separate."""
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=267:return False
  t=d.get('texture')
- if not isinstance(t,dict) or set(t)-{'id','periodPx','strength','application','patternSize','offset'}:return False
+ if not isinstance(t,dict) or set(t)-{'id','eraseId','periodPx','strength','application','patternSize','offset'}:return False
  n=lambda v,a,b:type(v) in (int,float) and math.isfinite(v) and a<=v<=b
  if not isinstance(t.get('id'),str) or re.fullmatch(r'asset:[a-f0-9]{64}',t['id']) is None or not n(t.get('periodPx'),1,8192) or not n(t.get('strength'),0,1):return False
+ if 'eraseId' in t and (not isinstance(t['eraseId'],str) or re.fullmatch(r'asset:[a-f0-9]{64}',t['eraseId']) is None):return False
  a=t.get('application')
  if not isinstance(a,dict) or set(a)!={'mode','soft'} or a['mode'] not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or type(a['soft']) is not bool:return False
  if 'patternSize' in t:

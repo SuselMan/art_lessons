@@ -7,4 +7,5 @@ export function prepareLoadedHatchingTextureWash267(brush:BrushDescriptor):void 
  for(const id of brushAssetIds(brush))if(id.startsWith('asset:'))importedAssetPixels(id)
  const side=Math.sqrt(importedAssetPixels(brush.texture.id).length),size=brush.texture.patternSize
  if(!Number.isInteger(side)||size&&(size.width>side||size.height>side))throw Error('Invalid Hatching texture Wash267 pattern dimensions')
+ if(brush.texture.eraseId&&importedAssetPixels(brush.texture.eraseId).length!==side*side)throw Error('Invalid Hatching texture Wash267 erase dimensions')
 }
