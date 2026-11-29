@@ -1,3 +1,4 @@
+import {assertBrushExecutionContext} from './brushExecutionContext'
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
 import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope}from'@grafetto/shared'
@@ -29,7 +30,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingMaskWash265Candidate(masked)).toBe(true);expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,brush:{...child,version:27}}}})).toBe(false)
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(true)
  const capability=prepareHatchingMask265Capability(masked,library.assets,false);requireHatchingMask265Child(capability,child)
- const rootExecution=mask190RootExecution(masked),childExecution=mask190ChildExecution(masked,rootExecution);expect(rootExecution!.maskRole190!.version).toBe(265);expect(childExecution!.maskRole190).toMatchObject({version:190,role:'child',rootId:masked.id,childId:child.id})
+ const rootExecution=mask190RootExecution(masked),childExecution=mask190ChildExecution(masked,rootExecution);expect(rootExecution!.maskRole190!.version).toBe(265);expect(()=>assertBrushExecutionContext(masked,{...rootExecution,brushRandom:{version:1,sequentialSeed:123,strokeSeed:456}})).toThrow('captured background');expect(()=>assertBrushExecutionContext(masked,{...rootExecution,brushRandom:{version:1,sequentialSeed:123,strokeSeed:456},brushSource:{version:1,background:[20,80,200,128]}})).not.toThrow();expect(childExecution!.maskRole190).toMatchObject({version:190,role:'child',rootId:masked.id,childId:child.id})
  expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
  const originalTip=child.tip,assetId=('asset:'+'a'.repeat(64)) as `asset:${string}`;child.tip={...child.tip,kind:'bitmap',mask:assetId};delete child.tip.profile
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(false)
