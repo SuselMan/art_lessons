@@ -76,7 +76,9 @@ it('WIP retains a zero resource generator separately from child allocation',()=>
  child.tip.generatorSize={version:1,authoredDiameter:0}
  root.behavior!.dual!.sizePolicy={kind:'resource',diameter:.01}
  const input={...point(),generatorDiameter:20}
- const out=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,execution)
+ // Synthetic capability only: public admission still rejects the option.
+ const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
+ const out=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,experimental)
  expect(out[0].generatorDiameter).toBe(0)
  expect(out[0].sourceSize).toBe(1)
  expect(out[0].size).toBe(0)
