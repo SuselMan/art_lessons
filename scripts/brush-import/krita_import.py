@@ -1414,6 +1414,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
+            # Hatching's background allocation uses the source brush size.
+            # For an equal-geometry pipe each selected frame has this same
+            # size; do not infer it from the padded, power-of-two asset.
+            if _hatching_source_capture is not None and not unequal and all(1<=v<=10000 for v in mask.size):
+                _hatching_source_capture.update(width=mask.width,height=mask.height)
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
             # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
             original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
