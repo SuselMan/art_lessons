@@ -28,6 +28,12 @@ class GeneratorDomDouble872(unittest.TestCase):
    self.assertEqual(brush['sourceDefaults']['sizePx'],0)
    self.assertEqual(brush['descriptor']['tip']['generatorSize'],{'version':1,'authoredDiameter':0})
    self.assertNotEqual(brush['descriptor']['id'],finalize_identity(copy.deepcopy(brush['descriptor']),fixtures.kpp(definition))['id'])
+ def test_zero_generator_scatter_carries_axis_random_policy(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   params='<param name="PressureScatter">true</param><param name="Scattering/AxisX">true</param><param name="Scattering/AxisY">false</param><param name="ScatterValue">1</param>'
+   brush=fixtures.imported(tmp,fixtures.generator(radius='0'),params)['descriptor']
+   self.assertEqual(brush['behavior']['scatter']['placement'],'pathUniform')
+   self.assertEqual(brush['behavior']['sequentialRandom'],{'version':1,'kind':'qt5Taus88','policy':'scatterAxes'})
  def test_authored_zero_changes_identity_even_without_numeric_change(self):
   import copy
   from brush_contract import finalize_identity

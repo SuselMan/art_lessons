@@ -3036,6 +3036,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # WIP: preserve generator zero separately from minimum allocation.
         # Public/portable validators reject this option until runtime is ready.
         d['tip']['generatorSize']={'version':1,'authoredDiameter':0}
+        # WIP: retain native axis-selected sequential placement in this new
+        # identity. Public validators still reject generatorSize until the
+        # root/child RNG ordering and replay contract are complete.
+        if d.get('scatter') and behavior.get('scatter'):
+            behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
         notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
