@@ -1097,9 +1097,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // Krita checks the dynamic scale against the generator's minimum 1px
       // allocation, then queues even a transparent zero-diameter mask. Its
       // queued opacity still contributes to subsequent Wash dabs.
-      if(emptyAutoGenerator && accumulation==='alphaDarken') {
-        for(const st of emitted)
+      if(emptyAutoGenerator) {
+        if(accumulation==='alphaDarken')for(const st of emitted)
           advanceWashOpacity(state.washOpacity??={average:0,maximum:0},clamp(opacity*st.opacityScale))
+        // The queued transparent native dab affects Wash history once but has
+        // no coverage. Do not let an allocation-sized stamp reach rendering.
+        return []
       }
       if(brush.bristle?.version===1){
         // The bristle producer returns fresh wrappers, never pending/state-owned stamps.

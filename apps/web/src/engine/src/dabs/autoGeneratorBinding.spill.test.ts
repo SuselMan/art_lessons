@@ -25,3 +25,19 @@ it('preserves generator gesture binding through scratch spill and unspill',()=>{
   expect(()=>autoGeneratorBinding(brush,restored!.brushBehavior!.autoGeneratorSignature,true)).toThrow('identity changed')
  }finally{restored?.destroy();scratch.destroy();target.destroy();pool.destroy()}
 })
+
+it('preserves a child-only binding without prematurely creating root behavior',()=>{
+ const gl=new MockGL() as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,64,64)
+ const scratch=new RibbonStrokeScratch(pool,false,false),brush=childSize187()
+ brush.behavior!.dual!.brush.tip.generatorSize={version:1,authoredDiameter:0}
+ scratch.autoGeneratorSignature=autoGeneratorBinding(brush,undefined,false)
+ let restored:RibbonStrokeScratch|null=null
+ try{
+  const parked=scratch.spill(()=>null);expect(parked).not.toBeNull()
+  restored=RibbonStrokeScratch.unspill(pool,parked!,target);expect(restored).not.toBeNull()
+  expect(restored!.brushBehavior).toBeUndefined()
+  expect(autoGeneratorBinding(brush,restored!.autoGeneratorSignature,true)).toBe(scratch.autoGeneratorSignature)
+  brush.behavior!.dual!.brush.tip.hardness=.25
+  expect(()=>autoGeneratorBinding(brush,restored!.autoGeneratorSignature,true)).toThrow('identity changed')
+ }finally{restored?.destroy();scratch.destroy();target.destroy();pool.destroy()}
+})
