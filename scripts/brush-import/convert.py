@@ -1225,7 +1225,7 @@ def portable_bundle(path,catalog):
         hatching_gih=not depth and any(f(projected) for f in (hatching_opaque_wash263_scope,hatching_mask_wash265_candidate,hatching_texture_wash267_candidate,hatching_timed_wash195_scope))
         parent_h=parent.get('hatching') if isinstance(parent,dict) else None
         projected_parent={**parent,'hatching':{**parent_h,'opaqueBackground':True}} if isinstance(parent_h,dict) else parent
-        child_capability=depth==1 and isinstance(projected_parent,dict) and hatching_mask_wash265_candidate(projected_parent) and parent.get('behavior',{}).get('dual',{}).get('brush')==d
+        child_capability=depth==1 and isinstance(projected_parent,dict) and hatching_mask_wash265_candidate(projected_parent) and parent.get('behavior',{}).get('dual',{}).get('brush') is d
         validate_dimensions(d,depth,structural_only=hatching_gih or child_capability)
         if child_capability and isinstance(own_animation,dict):
             mode=own_animation.get('mode')
@@ -1235,10 +1235,11 @@ def portable_bundle(path,catalog):
                 if mode=='angular' and own_animation.get('cursorPolicy')!='first-request-v1':raise ValueError('Invalid Hatching secondary angular policy')
                 if mode in ('xtilt','ytilt') and own_animation.get('roundingPolicy')!='qt5-half-up-v1':raise ValueError('Invalid Hatching secondary tilt policy')
         if isinstance(child_animation,dict)and child_animation.get('mode') in ('angular','dimensions') and not hatching_gih:raise ValueError('GIH secondary selector is unsupported')
-        if (isinstance(own_animation,dict)and own_animation.get('mode')=='velocity')or(isinstance(child_animation,dict)and child_animation.get('mode')=='velocity'):
-            speed=behavior.get('speedInput')
+        from gih_dimensions import uses_mode as animation_uses_mode
+        if animation_uses_mode(own_animation,'velocity') or animation_uses_mode(child_animation,'velocity'):
+            speed=(parent.get('behavior',{}) if child_capability else behavior).get('speedInput')
             if d['version']<92 or not isinstance(speed,dict) or speed!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'} or type(speed.get('version'))is not int or type(speed.get('maximum'))not in(int,float):raise ValueError('GIH velocity requires root captured speedInput30')
-        validate_variable_gih_descriptor(d,asset_sizes)
+        validate_variable_gih_descriptor(d,asset_sizes,component=child_capability)
         if is_sensor_original_rgba119(d):
             for index,row in enumerate(d['tip']['animation']['geometry']['frames']):
                 padding_ids=[d['tip']['animation']['frames'][index],*d['tip']['color']['frames'][index]];w=row['sourceWidth'];h=row['sourceHeight'];side=asset_sizes[padding_ids[0]];ox=(side-w)//2;oy=(side-h)//2

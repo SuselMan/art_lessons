@@ -1098,7 +1098,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     // The engine captures speed from the ROOT preset, including for independent masks.
     // Child-only speedInput would not capture a channel on the author pipeline.
     const velocityChild=record(d.behavior)&&record(d.behavior.dual)&&record(d.behavior.dual.brush)&&record(d.behavior.dual.brush.tip)?d.behavior.dual.brush.tip.animation:undefined
-    if(brushAnimationUsesMode(d.tip.animation,'velocity')||record(velocityChild)&&velocityChild.mode==='velocity'){
+    if(brushAnimationUsesMode(d.tip.animation,'velocity')||brushAnimationUsesMode(velocityChild,'velocity')){
       const speed=record(maskRoot)&&record(maskRoot.behavior)?maskRoot.behavior.speedInput:record(d.behavior)?d.behavior.speedInput:undefined
       if(Number(d.version)<92||!record(speed)||speed.version!==1||speed.space!=='view'||speed.maximum!==30||speed.estimator!=='grafettoEMA30ms')return false
     }

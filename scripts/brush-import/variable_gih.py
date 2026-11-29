@@ -61,7 +61,7 @@ def is_unequal_gradient_gih126(d):
 def is_unequal_lightness_gih124(d):
     return _is_sensor_original_rgba(d,False,'lightness')
 
-def validate_variable_gih_descriptor(d,asset_sizes):
+def validate_variable_gih_descriptor(d,asset_sizes,*,component=False):
     tip=d.get('tip',{});animation=tip.get('animation',{});b=d.get('behavior',{})
     from hatching_wash223 import hatching_opaque_wash263_scope, hatching_mask_wash265_candidate, hatching_texture_wash267_candidate, hatching_timed_wash195_scope
     h=d.get('hatching'); projected={**d,'hatching':{**h,'opaqueBackground':True}} if isinstance(h,dict) else d
@@ -73,7 +73,7 @@ def validate_variable_gih_descriptor(d,asset_sizes):
     if not isinstance(animation,dict)or 'geometry'not in animation:return
     if any(k in b and not isinstance(b[k],dict)for k in('rendering','dynamics','modulations')):raise ValueError('Invalid variable GIH behavior')
     g=animation['geometry'];frames=animation.get('frames');lightness=is_unequal_lightness_gih124(d);gradient=is_unequal_gradient_gih126(d)
-    if animation.get('mode')in('angular','xtilt','ytilt','dimensions'):
+    if not component and animation.get('mode')in('angular','xtilt','ytilt','dimensions'):
         scatter=d.get('scatter',{})
         if d.get('version',0)<118 or not isinstance(scatter,dict)or scatter.get('radius',0)>0 or('color'in tip and not(is_sensor_original_rgba119(d)or gradient))or any(k in tip and(k!='material'or not lightness)for k in('material','imageSampling','profile','autoNoise','autoShape')):raise ValueError('Sensor GIH original geometry requires118 alpha without positional scatter')
     if type(d.get('version'))is not int or d['version']<86 or d.get('model')!='stamp' or any(k in d and not(k=='hatching' and hatch) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or tip.get('kind')!='bitmap' or any(k in tip and(k!='material'or not lightness)for k in('profile','autoNoise','autoShape','imageSampling','material')) or any(k in b and not(k=='dual' and hatch and d.get('version')==265) for k in('dual','edgeBleed','colorAdjustment')) or b.get('rendering',{}).get('wetEdges') or any('sharpness'in b.get(k,{}) for k in('dynamics','modulations')):
