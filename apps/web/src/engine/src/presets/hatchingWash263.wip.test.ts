@@ -29,7 +29,9 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)
  expect(()=>assertHatchingMask265Child(masked,structuredClone(child),maskSignature)).toThrow()
- child.opacity=.2;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.opacity=1
+ const childOpacity=child.opacity;child.opacity=.2;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.opacity=childOpacity
+ expect(hatchingMask265Binding({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual}}},false,maskSignature)).toBe(maskSignature)
+ child.version=27;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.version=190
  expect(()=>hatchingMask265Binding(masked,true)).toThrow()
  for(const opaque of [false,true]){
   const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
