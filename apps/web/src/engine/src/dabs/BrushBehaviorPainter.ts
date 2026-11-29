@@ -814,7 +814,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     let hatchingSignature:string|undefined
     if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
       const timed=hasHatchingTimedWash195Scope(brush)
-      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||effectiveErase||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===267?effectiveErase!==!!brush.behavior?.erase:effectiveErase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
       hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }

@@ -107,6 +107,9 @@ def hatching_texture_wash267_candidate(d):
   o=t['offset']
   if not isinstance(o,dict) or set(o)!={'x','y','randomX','randomY'} or any(not n(o[k],-8192,8192) for k in ('x','y')) or any(type(o[k]) is not bool for k in ('randomX','randomY')):return False
  plain={k:v for k,v in d.items() if k!='texture'}
+ b=plain.get('behavior')
+ if not isinstance(b,dict) or ('erase' in b and b['erase'] is not True):return False
+ plain['behavior']={k:v for k,v in b.items() if k!='erase'}
  return hatching_opaque_wash263_scope({**plain,'version':263}) or hatching_noisy_wash266_candidate({**plain,'version':266})
 
 def hatching_timed_wash195_scope(d):

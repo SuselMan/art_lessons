@@ -113,7 +113,13 @@ export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  if(texture.patternSize!==undefined){const p=texture.patternSize as Record<string,unknown>;if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).sort().join(',')!=='height,width'||!Number.isInteger(p.width)||!Number.isInteger(p.height)||!n(p.width,1,8192)||!n(p.height,1,8192))return false}
  if(texture.offset!==undefined){const o=texture.offset as Record<string,unknown>;if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(',')!=='randomX,randomY,x,y'||!n(o.x,-8192,8192)||!n(o.y,-8192,8192)||typeof o.randomX!=='boolean'||typeof o.randomY!=='boolean')return false}
  const {texture:_,...plain}=d
- return hasHatchingOpaqueWash263Scope({...plain,version:263})||hasHatchingNoisyWash266Candidate({...plain,version:266})
+ const behavior=plain.behavior
+ if(!behavior||typeof behavior!=='object'||Array.isArray(behavior))return false
+ const b=behavior as Record<string,unknown>
+ if(b.erase!==undefined&&b.erase!==true)return false
+ const {erase:__,...normalBehavior}=b
+ const normal={...plain,behavior:normalBehavior}
+ return hasHatchingOpaqueWash263Scope({...normal,version:263})||hasHatchingNoisyWash266Candidate({...normal,version:266})
 }
 
 /** WIP: previously rejected 195 Hatching Wash through native host cadence. */
