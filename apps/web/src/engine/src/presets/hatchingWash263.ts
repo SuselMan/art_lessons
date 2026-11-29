@@ -1,0 +1,9 @@
+import{hasHatchingOpaqueWash263Scope,type BrushDescriptor}from'@grafetto/shared'
+
+/** WIP guard: bind a gesture to its original opaque Wash descriptor. */
+export function hatchingWash263Binding(brush:BrushDescriptor,erase:boolean,previous?:string):string{
+ if(!hasHatchingOpaqueWash263Scope(brush)||erase)throw Error('Invalid Hatching opaque Wash263 scope')
+ const signature=JSON.stringify(brush,(_key,value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)
+ if(previous!==undefined&&previous!==signature)throw Error('Hatching opaque Wash263 descriptor changed during gesture')
+ return signature
+}

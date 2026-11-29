@@ -1,4 +1,5 @@
 import {assertWideRandomMask190} from './wideRandomMask190'
+import {hatchingWash263Binding} from '../presets/hatchingWash263'
 import{hasGihRandom234Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
@@ -228,6 +229,8 @@ export class BrushPainter {
   }
   paint(target:ILayerBuffer,dabs:Dab[],preset:PencilPreset,stamp:{brush:BrushDescriptor;pressure:BrushPressureSettings},color:[number,number,number],scratch:BehaviorScratch,_previous:Dab|undefined,execution?:BrushExecutionContext,runtime?:CanonicalBeginRuntime):void|CanonicalBeginPaintResult {
     const brush=stamp.brush
+    const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
+    if(brush.version===263||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)
     if(brush.version===212&&this.ctx.particle212Staging){
       if(!dabs.length)return

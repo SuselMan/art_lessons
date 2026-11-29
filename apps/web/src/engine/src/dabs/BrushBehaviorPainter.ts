@@ -1,5 +1,6 @@
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import {hasHatchingOpaqueWash263Scope} from '@grafetto/shared'
+import {hatchingWash263Binding} from '../presets/hatchingWash263'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
@@ -808,8 +809,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===263||savedHatchingSignature!==undefined){
       if(!hasHatchingOpaqueWash263Scope(brush)||effectiveErase||execution?.maskRole190)throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
-      hatchingSignature=marker258Signature(brush)
-      if(savedHatchingSignature!==undefined&&savedHatchingSignature!==hatchingSignature)throw Error('Hatching opaque Wash263 descriptor changed during gesture')
+      hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
