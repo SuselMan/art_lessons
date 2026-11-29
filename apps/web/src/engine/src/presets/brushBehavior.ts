@@ -120,7 +120,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212||primary.version===260||primary.version===265)&&execution?.maskRole190?.rootId===primary.id
   const sourceAware=child.behavior?.strokeInput!==undefined
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
-  if(sourceAware||primary.version===212||primary.version===260||primary.version===265)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)
+  if(sourceAware||primary.version===212||primary.version===260||primary.version===265)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:primary.version===265?{version:265 as const}:{}),role:'primary'}}:execution)
   const capture=sourceAware?((dab:Dab):void=>{
     const previous=state.sourceCursor
     const angle=previous?sourceDrawingDirection(previous,dab,previous.angle):dab.sourceAngle

@@ -1,3 +1,4 @@
+import {secondaryBrushDabs} from './brushBehavior'
 import {assertBrushExecutionContext,assertBrushSourceInputs} from './brushExecutionContext'
 import {assertRecordedPen188Brush,captureLatchedRecordedPenInput} from './recordedPen188'
 import{it,expect,vi}from'vitest'
@@ -36,6 +37,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const capturedSampler=new DabSystem({shaping:shapingForDigitalBrush(masked,{size:true,opacity:true})});capturedSampler.recordedPen188=masked;capturedSampler.captureSourceSize=true;capturedSampler.captureSourceAngle=true;capturedSampler.brushExecution=rootExecution
  const pen=captureLatchedRecordedPenInput(masked,{pointerType:'pen',sourceTwist:.2,sourceTangentialPressure:.7}),captured=capturedSampler.startStroke(1,2,.5,0,0,12,0,0,0,pen)
  expect(captured).toHaveLength(1);expect(captured[0].sourceSize).toBe(12);expect(captured[0].sourceAngle).toBeDefined();expect(captured[0].sourceTwist).toBeDefined();expect(()=>assertBrushSourceInputs(masked,captured,undefined,rootExecution)).not.toThrow()
+ const sampled=secondaryBrushDabs(masked,child,captured,{remaining:0},true,undefined,childExecution);expect(sampled.length).toBeGreaterThan(0);expect(sampled[0].sourceSize).toBe(12);expect(()=>secondaryBrushDabs(masked,structuredClone(child),captured,{remaining:0},true,undefined,childExecution)).toThrow()
  expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
  const originalTip=child.tip,assetId=('asset:'+'a'.repeat(64)) as `asset:${string}`;child.tip={...child.tip,kind:'bitmap',mask:assetId};delete child.tip.profile
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(false)
