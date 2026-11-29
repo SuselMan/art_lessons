@@ -280,10 +280,11 @@ def hatching_preset(data,root,params,name,catalog,external):
         d['behavior']['erase']=True
         if not hatching_erase224_scope(d):raise ValueError('Hatching Erase224 requires ordinary untextured root')
     if wash:
-        from hatching_wash223 import hatching_wash223_scope
-        d['version']=223
+        from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope
+        opaque=h.get('opaqueBackground') is True
+        d['version']=263 if opaque else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
-        if not hatching_wash223_scope(d):raise ValueError('Hatching Wash223 requires ordinary untextured root')
+        if not (hatching_opaque_wash263_scope(d) if opaque else hatching_wash223_scope(d)):raise ValueError('Hatching Wash223 requires ordinary untextured root')
     if texture_mode in (4,5,6,7,8,9,10,11):
         from hatching_texture222 import hatching_texture222_scope
         d['version']=222

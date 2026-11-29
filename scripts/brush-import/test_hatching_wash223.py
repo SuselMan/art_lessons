@@ -17,10 +17,10 @@ class HatchingWash223(unittest.TestCase):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_opaque_wash263_scope(bad))
  def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp);source=Catalog(root/'source');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',source,{});record['descriptor']['version']=263;record['descriptor']['hatching']['opaqueBackground']=True;source.brushes.append(record)
+   root=Path(tmp);source=Catalog(root/'source');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'),'wash.kpp',source,{});source.brushes.append(record)
    env={'library':source.write(),'assets':{}};path=root/'bundle.json'
    path.write_text(json.dumps(env));good=Catalog(root/'good');portable_bundle(path,good);self.assertEqual(len(good.brushes),1)
-   patches=(lambda d:d['hatching'].update(angle='bogus'),lambda d:d['behavior'].update(modulations='bogus'),lambda d:d['tip'].update(kind='bogus'),lambda d:d.update(spacing=float('nan')),lambda d:d['behavior'].update(speedInput={'version':999}))
+   patches=(lambda d:d['hatching'].update(angle='bogus'),lambda d:d['behavior'].update(modulations='bogus'),lambda d:d['tip'].update(kind='bogus'),lambda d:d.update(spacing=float('nan')),lambda d:d['behavior'].update(speedInput={'version':999}),lambda d:d.update(unknown=True),lambda d:d['behavior']['rendering'].update(gammaCorrect=True),lambda d:d['hatching'].update(dynamics={'angle':[{'control':'bogus'}]}))
    for index,patch in enumerate(patches):
     bad=copy.deepcopy(env);patch(bad['library']['brushes'][0]['descriptor']);path.write_text(json.dumps(bad))
     with self.subTest(index=index),self.assertRaises((ValueError,TypeError)):portable_bundle(path,Catalog(root/f'bad{index}'))
@@ -35,7 +35,7 @@ class HatchingWash223(unittest.TestCase):
     bad=copy.deepcopy(env);patch(bad['library']['brushes'][0]['descriptor']);path.write_text(json.dumps(bad));out=Catalog(root/f'bad{index}')
     with self.subTest(index=index),self.assertRaises(ValueError):portable_bundle(path,out)
     self.assertFalse(out.brushes);self.assertFalse(out.assets);self.assertEqual(list(out.output.iterdir()),[])
- def test_opaque_background_is_refused(self):
+ def test_opaque_background_uses_versioned_wash(self):
   with tempfile.TemporaryDirectory() as tmp:
-   with self.assertRaisesRegex(ValueError,'Hatching Wash223'):
-    preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'),'wash.kpp',Catalog(Path(tmp)),{})
+   d=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'),'wash.kpp',Catalog(Path(tmp)),{})['descriptor']
+   self.assertEqual(d['version'],263);self.assertIs(d['hatching']['opaqueBackground'],True);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')

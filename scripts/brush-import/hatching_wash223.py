@@ -10,11 +10,23 @@ def hatching_wash223_scope(d):
  return isinstance(r,dict) and r.get('mode')=='buildUp' and r.get('accumulation')=='alphaDarken' and r.get('blendMode')=='normal' and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0
 
 def hatching_opaque_wash263_scope(d):
- if not isinstance(d,dict) or d.get('version')!=263:return False
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=263 or set(d)-{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'}:return False
  h=d.get('hatching')
  if not isinstance(h,dict) or h.get('opaqueBackground') is not True:return False
  if set(h)-{'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground'} or type(h.get('version')) is not int or h['version']!=1:return False
  def n(v,lo,hi):return type(v) in (int,float) and math.isfinite(v) and lo<=v<=hi
+ if not isinstance(d.get('id'),str) or re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id']) is None or d.get('category') not in ('line','paint','wet','soft','texture','scatter') or not n(d.get('paperInteraction'),0,0) or not n(d.get('spacing'),.000001,2) or not n(d.get('flow'),0,1) or d.get('flowPer') not in ('pass','stamp') or not n(d.get('opacity'),0,1) or not n(d.get('pressureSmoothingPx'),0,100) or 'flowSpan' in d and not n(d['flowSpan'],.01,1):return False
+ def curve(v,maximum):
+  if isinstance(v,list):
+   if not 2<=len(v)<=32:return False
+   previous=-1
+   for point in v:
+    if not isinstance(point,list) or len(point)!=2 or not n(point[0],0,1) or not n(point[1],0,maximum) or point[0]<previous:return False
+    previous=point[0]
+   return True
+  if not isinstance(v,dict) or set(v)-{'kind','samples','endpointEpsilon','preserveInputSign'} or v.get('kind')!='uniform' or not isinstance(v.get('samples'),list) or not 2<=len(v['samples'])<=256 or any(not n(x,0,maximum) for x in v['samples']):return False
+  return ('endpointEpsilon' not in v or n(v['endpointEpsilon'],0,.001)) and ('preserveInputSign' not in v or type(v['preserveInputSign']) is bool)
+ if not curve(d.get('sizeByPressure'),8) or not curve(d.get('flowByPressure'),2) or not curve(d.get('opacityByPressure'),2):return False
  origin=h.get('origin')
  if not n(h.get('angle'),-360,360) or not n(h.get('separation'),.1,10000) or not n(h.get('thickness'),0,1000) or not isinstance(origin,list) or len(origin)!=2 or any(not n(v,-1e9,1e9) for v in origin) or h.get('style') not in ('none','perpendicular','minusPlus','plusMinus','moire') or type(h.get('intervals')) is not int or not 2<=h['intervals']<=7 or type(h.get('antialias')) is not bool or type(h.get('subpixel')) is not bool:return False
  dynamics=h.get('dynamics',{})
@@ -24,6 +36,10 @@ def hatching_opaque_wash263_scope(d):
  render=behavior.get('rendering')
  if not isinstance(render,dict) or set(render)-{'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'} or render.get('burntEdgesMode')!='multiply':return False
  if any(k in behavior and not isinstance(behavior[k],dict) for k in ('dynamics','modulations')):return False
+ targets={'size','angle','roundness','scatter','count','flow','opacity','hue','saturation','brightness','grainDepth','sharpness','softness','lightnessStrength'}
+ for section in ('dynamics','modulations'):
+  controls=behavior.get(section,{})
+  if set(controls)-targets or section=='modulations' and any(not isinstance(v,list) or len(v)>4 for v in controls.values()):return False
  speed=behavior.get('speedInput')
  if speed is not None and (not isinstance(speed,dict) or set(speed)!={'version','space','maximum','estimator'} or type(speed.get('version')) is not int or speed['version']!=1 or speed.get('space')!='view' or speed.get('estimator')!='grafettoEMA30ms' or not n(speed.get('maximum'),.001,1000)):return False
  spacing=behavior.get('spacing')
