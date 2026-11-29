@@ -147,6 +147,15 @@ class HatchingWash223(unittest.TestCase):
    self.assertTrue(hatching_noisy_wash266_candidate(d));self.assertFalse(hatching_opaque_wash263_scope(d))
    for change in (lambda x:x['tip']['autoNoise'].update(density=float('nan')),lambda x:x['tip']['autoNoise'].update(randomness=2),lambda x:x['tip']['autoNoise'].update(version=True),lambda x:x['tip'].update(kind='round'),lambda x:x['behavior'].update(erase=True)):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_noisy_wash266_candidate(bad))
+ def test_texture_wash267_structural_candidate(self):
+  from hatching_wash223 import hatching_texture_wash267_candidate
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',Catalog(Path(tmp)),{})['descriptor']
+   d['version']=267;d['hatching']['opaqueBackground']=True
+   d['texture']={'id':'asset:'+'a'*64,'periodPx':8,'strength':.5,'application':{'mode':'overlay','soft':False},'patternSize':{'width':4,'height':4},'offset':{'x':0,'y':0,'randomX':False,'randomY':False}}
+   self.assertTrue(hatching_texture_wash267_candidate(d))
+   for change in (lambda x:x['texture'].update(id='bad'),lambda x:x['texture'].update(periodPx=float('inf')),lambda x:x['texture']['application'].update(mode='height'),lambda x:x['texture']['patternSize'].update(width=0),lambda x:x['texture']['offset'].update(randomX=None)):
+    bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_texture_wash267_candidate(bad))
  def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);source=Catalog(root/'source');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'),'wash.kpp',source,{});source.brushes.append(record)
