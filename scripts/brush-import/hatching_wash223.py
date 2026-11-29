@@ -80,6 +80,16 @@ def hatching_opaque_wash263_scope(d):
  without_background={k:v for k,v in h.items() if k!='opaqueBackground'}
  return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'tip':{k:v for k,v in tip.items() if k!='imageSampling'}})
 
+def hatching_noisy_wash266_candidate(d):
+ """Structural probe only; does not grant runtime or portable authority."""
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=266:return False
+ tip=d.get('tip')
+ if not isinstance(tip,dict) or tip.get('kind')!='procedural':return False
+ noise=tip.get('autoNoise')
+ if not isinstance(noise,dict) or set(noise)!={'version','density','randomness'} or type(noise['version']) is not int or noise['version']!=1:return False
+ if any(type(noise[k]) not in (int,float) or not math.isfinite(noise[k]) or not 0<=noise[k]<=1 for k in ('density','randomness')):return False
+ return hatching_opaque_wash263_scope({**d,'version':263,'tip':{k:v for k,v in tip.items() if k!='autoNoise'}})
+
 def hatching_timed_wash195_scope(d):
  if not isinstance(d,dict) or d.get('version')!=195:return False
  h=d.get('hatching');b=d.get('behavior')

@@ -128,6 +128,14 @@ class HatchingWash223(unittest.TestCase):
    self.assertTrue(hatching_opaque_wash263_scope(d))
    for change in (lambda x:x['hatching'].pop('opaqueBackground'),lambda x:x['behavior'].update(dual={}),lambda x:x.update(texture={}),lambda x:x['behavior'].update(erase=True),lambda x:x['behavior'].update(dynamics={'size':{'control':'bogus'}}),lambda x:x['hatching'].update(dynamics={'angle':[{'control':'bogus'}]}),lambda x:x['tip'].update(kind='round'),lambda x:x['tip'].update(mask='asset:'+'a'*64),lambda x:x['behavior'].update(speedInput=None),lambda x:x['behavior'].update(spacing=None),lambda x:x['behavior']['rendering'].pop('wetEdges')):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_opaque_wash263_scope(bad))
+ def test_noisy_wash266_candidate_is_closed(self):
+  from hatching_wash223 import hatching_noisy_wash266_candidate,hatching_opaque_wash263_scope
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',Catalog(Path(tmp)),{})['descriptor']
+   d['version']=266;d['hatching']['opaqueBackground']=True;d['tip']['autoNoise']={'version':1,'density':.5,'randomness':.25}
+   self.assertTrue(hatching_noisy_wash266_candidate(d));self.assertFalse(hatching_opaque_wash263_scope(d))
+   for change in (lambda x:x['tip']['autoNoise'].update(density=float('nan')),lambda x:x['tip']['autoNoise'].update(randomness=2),lambda x:x['tip']['autoNoise'].update(version=True),lambda x:x['tip'].update(kind='round'),lambda x:x['behavior'].update(erase=True)):
+    bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_noisy_wash266_candidate(bad))
  def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);source=Catalog(root/'source');record=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>'),'wash.kpp',source,{});source.brushes.append(record)

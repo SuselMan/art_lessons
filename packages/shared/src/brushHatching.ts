@@ -87,6 +87,19 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  return hasHatchingWash223Scope({...d,version:223,hatching:rest,tip:tipWithoutSampling})
 }
 
+/** Structural probe only; does not grant runtime or library authority. */
+export function hasHatchingNoisyWash266Candidate(v:unknown):boolean {
+ if(!v||typeof v!=='object'||Array.isArray(v))return false
+ const d=v as Record<string,unknown>,tip=d.tip
+ if(d.version!==266||!tip||typeof tip!=='object'||Array.isArray(tip))return false
+ const t=tip as Record<string,unknown>,noise=t.autoNoise
+ if(t.kind!=='procedural'||!noise||typeof noise!=='object'||Array.isArray(noise))return false
+ const n=noise as Record<string,unknown>
+ if(Object.keys(n).sort().join(',')!=='density,randomness,version'||n.version!==1||!['density','randomness'].every(k=>typeof n[k]==='number'&&Number.isFinite(n[k])&&(n[k] as number)>=0&&(n[k] as number)<=1))return false
+ const {autoNoise:_,...plain}=t
+ return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain})
+}
+
 /** WIP: previously rejected 195 Hatching Wash through native host cadence. */
 export function hasHatchingTimedWash195Scope(v:unknown):boolean {
  if(!v||typeof v!=='object'||Array.isArray(v))return false
