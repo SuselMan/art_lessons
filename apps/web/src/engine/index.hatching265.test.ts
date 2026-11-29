@@ -1,13 +1,35 @@
 import { expect, it, vi } from 'vitest'
 import candidate from './testing/hatching265.fixture.json'
 import { isBrushLibrary, packDabs, strokeDabs, type BrushDescriptor } from '@grafetto/shared'
-import { installBrushLibrary } from './brushLibrary'
+import { installBrushLibrary, installBrushPixels } from './brushLibrary'
 import { createTestEngine, makeLayerAdd, makeStroke, paperReady, pointerSample } from './testing/engineTestUtils'
 
 // Captured from the synthetic timed Hatching KPP used by the public-import test.
 const brush=structuredClone(candidate) as BrushDescriptor
 brush.hatching!.nativeGeometry={version:1,width:20,height:12,brushScale:1}
 const preset=`brush:${brush.id}@265`
+
+it('preflights the grayscale image bank and rejects an out-of-bounds source before upload',async()=>{
+ const id=`asset:${'a'.repeat(64)}` as const
+ const image=structuredClone(brush)
+ image.tip={kind:'bitmap',mask:id,hardness:1,aspect:1,angle:0,rotation:'fixed',imageSampling:{kind:'integer-pyramid',signal:'inverse-gray',sourceRect:{x:1,y:1,width:4,height:4}}}
+ image.hatching!.nativeGeometry={version:2,width:4,height:4}
+ installBrushPixels(id,new Uint8Array(64).fill(127))
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine)
+  const painter=engine['_brush'],upload=vi.spyOn(engine['gl'],'texImage2D')
+  expect(()=>painter.prepareRecordedStampResources(image)).not.toThrow()
+  expect(upload).toHaveBeenCalled()
+  const ordinary=structuredClone(image);ordinary.version=263
+  delete ordinary.behavior!.dual;delete ordinary.behavior!.timing
+  expect(()=>painter.prepareRecordedStampResources(ordinary)).not.toThrow()
+  const bad=structuredClone(image);bad.tip.imageSampling!.sourceRect.x=7
+  upload.mockClear()
+  expect(()=>painter.prepareRecordedStampResources(bad)).toThrow(/rectangle/)
+  expect(upload).not.toHaveBeenCalled()
+ }finally{engine.destroy()}
+})
 
 it('captures timed hatching mask inputs through author, preview and replay',async()=>{
  const library={schemaVersion:1 as const,assets:[],skipped:[],brushes:[{descriptor:brush,name:'WIP hatching mask',source:'test',warnings:[]}]}
