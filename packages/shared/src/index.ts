@@ -35,7 +35,7 @@ export * from './rest.js'
 export * from './roomOpen.js'
 
 // (#366) Stroke dab encoding — see dabCodec.ts.
-export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs } from './dabCodec.js'
+export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs, strokeMayHaveGeneratorDiameter } from './dabCodec.js'
 
 export type {
   AdminActionList, AdminActionRow, AdminDevice, AdminIpBan, AdminIpBanList, AdminIpDetail, AdminLessonList,

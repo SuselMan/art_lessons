@@ -63,6 +63,14 @@ export function assertSameBrushExecutionContext(previous: BrushExecutionContext 
 
 /** Validate the entire logical batch before state, queue, log or GL effects. */
 export function assertBrushSourceInputs(brush: BrushDescriptor, dabs: readonly Dab[], endpoint?: Dab, execution?:BrushExecutionContext): void {
+  // Existing bound mask roles deliberately avoid re-reading the descriptor on
+  // every dab. New generator profiles remain closed until their capability
+  // records the generator requirement as part of that binding.
+  if(execution?.maskRole190?.role!=='child'&&(!execution?.maskRole190||dabs.some(d=>d.generatorDiameter!==undefined)||endpoint?.generatorDiameter!==undefined)){
+    const enabled=!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize
+    const valid=(d:Dab)=>enabled?typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000:d.generatorDiameter===undefined
+    if(!dabs.every(valid)||endpoint&&!valid(endpoint))throw Error('Invalid generator diameter for brush')
+  }
   execution=mask190RootExecution(brush,execution)
   const role=mask190Role(brush,execution)
   assertRecordedPen188Inputs(brush,dabs,endpoint,role!==undefined)

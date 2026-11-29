@@ -256,3 +256,9 @@ it('stationary195 child uses captured sourceTime in independently sampled size a
  const run=(chunks:Dab[][])=>{const sampling:SecondarySamplingState={remaining:0},state=beginBrushBehavior(inputs[0],execution),emitted:Dab[]=[],sizes:number[]=[];for(const chunk of chunks)for(const dab of secondaryBrushDabs(root,child,chunk,sampling,true,undefined,execution)){emitted.push(dab);sizes.push(...behaviorStampsForDab(child,dab,state,[1,1,1]).map(s=>s.size))}return{emitted,sizes}}
  const whole=run([inputs]);expect(run(inputs.map(d=>[d]))).toEqual(whole);expect(whole.emitted.map(d=>d.sourceTime)).toEqual(inputs.map(d=>d.sourceTime));expect(new Set(whole.sizes).size).toBeGreaterThan(1)
 })
+it('rejects a generator channel on legacy primary input before role execution',()=>{
+ const {root,primary}=pair()
+ expect(()=>assertBrushSourceInputs(root,[point()],undefined,primary)).not.toThrow()
+ expect(()=>assertBrushSourceInputs(root,[{...point(),generatorDiameter:0}],undefined,primary)).toThrow('Invalid generator diameter')
+ expect(()=>assertBrushSourceInputs(root,[],{...point(),generatorDiameter:0},primary)).toThrow('Invalid generator diameter')
+})

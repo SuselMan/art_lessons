@@ -1289,6 +1289,8 @@ export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
 /** Recorded source channels are mandatory for each opted-in logical request.
  * Empty final chunks have no new request to validate; endpoint-only input does. */
 export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly import('./stroke.js').Dab[], endpoint?: import('./stroke.js').Dab): boolean {
+  const generator=!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize
+  if(!generator&&(dabs.some(d=>d.generatorDiameter!==undefined)||endpoint?.generatorDiameter!==undefined))return false
   const stationaryRole=resolveStationary195Role(brush)
   const stationaryMask=stationaryRole!==null&&['pixel','smudge','filter','sketch','spray'].includes(stationaryRole.family)
   const rateInputs=stationaryRole?stationary195RateInputRequirements(brush):undefined
@@ -1314,7 +1316,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   }
   const initializedSize=resize140?(dabs[0]?.sourceSize??endpoint?.sourceSize):undefined
   const valid=(d: import('./stroke.js').Dab):boolean=>!!d
-    &&(!(brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize)||typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000)
+    &&(!generator||typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000)
     &&(brush.version!==258||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
     &&(!resize140||d.sourceSize===initializedSize&&d.sourceSize!<=64)
     &&validTilt(d)

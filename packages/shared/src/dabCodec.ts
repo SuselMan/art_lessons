@@ -252,6 +252,14 @@ export function strokeDabs(op: StrokeOperation): Dab[] {
   return op.dabsPacked ? unpackDabs(op.dabsPacked) : []
 }
 
+/** Whether descriptor-aware admission must inspect the new generator channel. */
+export function strokeMayHaveGeneratorDiameter(op: StrokeOperation): boolean {
+  return (Array.isArray(op.dabs)&&op.dabs.some(d=>d!=null&&typeof d==='object'&&d.generatorDiameter!==undefined))
+    || typeof op.dabsPacked==='string'&&op.dabsPacked.startsWith('8:')
+    || op.strokeEndSample?.generatorDiameter!==undefined
+    || typeof op.strokeEndSamplePacked==='string'&&op.strokeEndSamplePacked.startsWith('1|8:')
+}
+
 /** Binary scalar for endpoint metadata; uses the same explicit endian/base64 law. */
 export function packEndpointBaseSize(value: number): string {
   const bytes=new Uint8Array(8)

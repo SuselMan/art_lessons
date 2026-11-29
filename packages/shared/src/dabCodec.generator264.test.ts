@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {packDabs,unpackDabs,strokeDabs} from './dabCodec'
+import {packDabs,unpackDabs,strokeDabs,strokeMayHaveGeneratorDiameter} from './dabCodec'
 import type {Dab,StrokeOperation} from './stroke'
 import {packStrokeEndSample,unpackStrokeEndSample} from './strokeEndSample'
 import {isBrushLibrary,brushRequiresSourceInputs,hasBrushSourceInputs,type BrushDescriptor} from './brushes'
@@ -25,5 +25,11 @@ describe('WIP generator diameter wire capture',()=>{
   expect(brushRequiresSourceInputs(wip)).toBe(true)
   expect(hasBrushSourceInputs(wip,[dab])).toBe(false)
   expect(hasBrushSourceInputs(wip,[{...dab,generatorDiameter:0}])).toBe(true)
+  const old={...wip,tip:{...wip.tip,generatorSize:undefined}}
+  expect(hasBrushSourceInputs(old,[dab])).toBe(true)
+  expect(hasBrushSourceInputs(old,[{...dab,generatorDiameter:0}])).toBe(false)
+  expect(hasBrushSourceInputs(old,[],{...dab,generatorDiameter:0})).toBe(false)
+  for(const packet of [{dabs:[{...dab,generatorDiameter:0}]},{dabsPacked:packDabs([{...dab,generatorDiameter:0}])},{strokeEndSample:{...dab,baseSize:0,generatorDiameter:0}},{strokeEndSamplePacked:packStrokeEndSample({...dab,baseSize:0,generatorDiameter:0})}])expect(strokeMayHaveGeneratorDiameter(packet as StrokeOperation)).toBe(true)
+  expect(strokeMayHaveGeneratorDiameter({dabsPacked:packDabs([dab])} as StrokeOperation)).toBe(false)
  })
 })
