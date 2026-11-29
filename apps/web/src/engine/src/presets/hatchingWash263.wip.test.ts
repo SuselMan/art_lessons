@@ -3,7 +3,7 @@ import {assertBrushExecutionContext,assertBrushSourceInputs} from './brushExecut
 import {assertRecordedPen188Brush,captureLatchedRecordedPenInput} from './recordedPen188'
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
-import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope}from'@grafetto/shared'
+import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope,hasBrushSourceInputs}from'@grafetto/shared'
 import{hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate}from'../../../../../../packages/shared/src/brushHatching'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
 import{MockGL}from'../../testing/mockGL'
@@ -37,6 +37,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const capturedSampler=new DabSystem({shaping:shapingForDigitalBrush(masked,{size:true,opacity:true})});capturedSampler.recordedPen188=masked;capturedSampler.captureSourceSize=true;capturedSampler.captureSourceAngle=true;capturedSampler.brushExecution=rootExecution
  const pen=captureLatchedRecordedPenInput(masked,{pointerType:'pen',sourceTwist:.2,sourceTangentialPressure:.7}),captured=capturedSampler.startStroke(1,2,.5,0,0,12,0,0,0,pen)
  expect(captured).toHaveLength(1);expect(captured[0].sourceSize).toBe(12);expect(captured[0].sourceAngle).toBeDefined();expect(captured[0].sourceTwist).toBeDefined();expect(()=>assertBrushSourceInputs(masked,captured,undefined,rootExecution)).not.toThrow()
+ expect(hasBrushSourceInputs(masked,captured)).toBe(true);for(const key of ['sourceSize','sourceScale','sourceAngle'] as const)expect(hasBrushSourceInputs(masked,[{...captured[0],[key]:undefined}])).toBe(false)
  const sampled=secondaryBrushDabs(masked,child,captured,{remaining:0},true,undefined,childExecution);expect(sampled.length).toBeGreaterThan(0);expect(sampled[0].sourceSize).toBe(12);expect(()=>secondaryBrushDabs(masked,structuredClone(child),captured,{remaining:0},true,undefined,childExecution)).toThrow()
  expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
  const timedMasked=structuredClone(masked);timedMasked.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false};expect(hasHatchingMaskWash265Candidate(timedMasked)).toBe(true);expect(mask190RootExecution(timedMasked)!.maskRole190!.stationary195).toEqual({family:'hatching',callback:'refreshOnly'});const timedExecution=mask190RootExecution(timedMasked)!,timer=new DabSystem({shaping:shapingForDigitalBrush(timedMasked,{size:true,opacity:true})});timer.recordedPen188=timedMasked;timer.captureSourceSize=true;timer.captureSourceAngle=true;timer.captureSourceTime=true;timer.brushExecution=timedExecution;timer.stationary195={...timedExecution.maskRole190!.stationary195!,updateSpacingBetweenDabs:false};timer.timing=timedMasked.behavior!.timing;const timedStart=timer.startStroke(1,2,.5,0,0,.5,0,0,0,pen);expect(timedStart).toHaveLength(1);expect(timedStart[0].sourceSize).toBe(.5);expect([...timer.continueTimedStroke(1,2,.5,0,0,.5,0,0,500,'hold',pen)]).toEqual([])
@@ -60,7 +61,17 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  }
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),p=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto:vi.fn()}as unknown as AccumulationBuffer),coverage=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:buffer(),contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer,scratch={getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
  p.initGL();try{p.prepareHatching();const uniforms=vi.spyOn(gl,'uniform1f'),draw=vi.spyOn(gl,'drawArrays'),dab={x:10,y:10,size:4,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0},paint=()=>p.paint(target,[dab,dab],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,{brushSource:{version:1,background:[20,80,200,128]}})
-  expect(()=>p.paint(target,[dab],{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:false,opacity:false}},[1,0,0],scratch)).toThrow('mask265 runtime is not admitted');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
+  expect(()=>p.paint(target,[dab],{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:false,opacity:false}},[1,0,0],scratch)).toThrow('recorded pen188');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
+  const childScratch={getOrCreate:()=>({original:buffer(),coverage:buffer()}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
+  const maskScratch={getOrCreate:()=>({original:buffer(),coverage:buffer()}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0,brushSecondary:()=>({scratch:childScratch,sampling:{remaining:0},tile:()=>buffer()})}as unknown as BehaviorScratch
+  p.prepareRecordedStampResources(masked)
+  const maskExecution={brushRandom:{version:1 as const,sequentialSeed:123,strokeSeed:456},brushSource:{version:1 as const,background:[20,80,200,128] as [number,number,number,number]}}
+  p.paint(target,captured,{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:true,opacity:true}},[1,0,0],maskScratch,undefined,maskExecution)
+  expect(childScratch.brushBehavior?.execution?.maskRole190?.role).toBe('child');expect(uniforms.mock.calls.some(([loc,v])=>loc.name==='u_secondaryEnabled'&&v===1)).toBe(true)
+  const second={...captured[0],x:captured[0].x+8,t:1};p.paint(target,[second],{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:true,opacity:true}},[1,0,0],maskScratch,undefined,maskExecution)
+  const savedAngle=masked.hatching!.angle;masked.hatching!.angle+=1
+  expect(()=>p.paint(target,[second],{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:true,opacity:true}},[1,0,0],maskScratch,undefined,maskExecution)).toThrow('descriptor changed');masked.hatching!.angle=savedAngle
+  draw.mockClear()
   b.tip.profile=procedural.tip.profile;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
   b.tip.kind='procedural';b.tip.mask=('asset:'+'a'.repeat(64)) as `asset:${string}`;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
   b.tip.kind='round';delete b.tip.mask;delete b.tip.profile

@@ -230,7 +230,7 @@ export class BrushPainter {
   }
   paint(target:ILayerBuffer,dabs:Dab[],preset:PencilPreset,stamp:{brush:BrushDescriptor;pressure:BrushPressureSettings},color:[number,number,number],scratch:BehaviorScratch,_previous:Dab|undefined,execution?:BrushExecutionContext,runtime?:CanonicalBeginRuntime):void|CanonicalBeginPaintResult {
     const brush=stamp.brush
-    if(brush.version===265){prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase);throw Error('Hatching mask265 runtime is not admitted')}
+    if(brush.version===265)prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase)
     const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
     if(brush.version===265||brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)

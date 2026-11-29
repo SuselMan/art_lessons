@@ -2,6 +2,7 @@ import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import {hasHatchingOpaqueWash263Scope} from '@grafetto/shared'
 import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
+import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
@@ -805,7 +806,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
-    if(brush.version===265)throw Error('Hatching mask265 runtime is not admitted')
+    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
     const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
     let hatchingSignature:string|undefined
     if(brush.version===265||brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
