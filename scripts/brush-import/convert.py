@@ -1136,6 +1136,9 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==223:
             from hatching_wash223 import hatching_wash223_scope
             if depth or not hatching_wash223_scope(d):raise ValueError('Invalid Hatching Wash223 scope')
+        if isinstance(d,dict) and d.get('version')==263:
+            from hatching_wash223 import hatching_opaque_wash263_scope
+            if depth or not hatching_opaque_wash263_scope(d):raise ValueError('Invalid Hatching opaque Wash263 scope')
         if isinstance(d,dict) and d.get('version')==222:
             from hatching_texture222 import hatching_texture222_scope
             if depth or not hatching_texture222_scope(d):raise ValueError('Invalid Hatching Texture222 scope')

@@ -1,4 +1,5 @@
 import {hasImageStampErase262Scope} from '@grafetto/shared'
+import {hasHatchingOpaqueWash263Scope} from '@grafetto/shared'
 import {hasPixelHsy254Scope} from '@grafetto/shared'
 import {hasPixelHsl253Scope} from '@grafetto/shared'
 import {hasPixelHsi252Scope} from '@grafetto/shared'
@@ -156,6 +157,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
   if(brush.version===260&&capturedErase)throw Error('Master mask260 erase override is not supported')
   if(brush.version===262&&(!hasImageStampErase262Scope(brush)||!capturedErase))throw Error('Invalid IMAGESTAMP erase262 preparation scope')
+  if(brush.version===263&&(!hasHatchingOpaqueWash263Scope(brush)||capturedErase))throw Error('Invalid Hatching opaque Wash263 preparation scope')
   const mask190=brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):usesNativeSketchSpray(brush)?hasSketchSpray194Scope(brush):usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):usesNativeFilterMask(brush)?hasFilterMask192Scope(brush):usesNativePixelMaterials(brush)?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush)
   if((brush.version===202||brush.version===195||brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush))&&!mask190)throw Error('Invalid whole Mask190 preparation scope')
   if(!mask190)assertAnimatedAlphaChild184Ready(brush,capturedErase)

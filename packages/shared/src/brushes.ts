@@ -32,7 +32,7 @@ import {STATIONARY195_STRUCTURE} from './brushStructurePolicy.js'
 export {STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBristleDescriptor} from './brushBristle.js'
 import {isCurveTraceDescriptor,hasCurveErase225Scope} from './brushCurveTrace.js'
-import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
+import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash263Scope,hasHatchingErase224Scope,isHatchingDescriptor} from './brushHatching.js'
 import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope}from'./brushColorSmudge193.js'
@@ -127,7 +127,7 @@ import{isGridDescriptor,hasGridWash137Scope,type BrushGrid}from'./brushGrid.js'
 export type{BrushGrid}from'./brushGrid.js'
 export{hasGridWash137Scope,hasGridBeginIdentity137}from'./brushGrid.js'
 import{type BrushHatching}from'./brushHatching.js'
-export{hasHatchingTexture222Scope}from'./brushHatching.js'
+export{hasHatchingTexture222Scope,hasHatchingOpaqueWash263Scope}from'./brushHatching.js'
 export type{BrushHatching}from'./brushHatching.js'
 import {type BrushCurveTrace}from'./brushCurveTrace.js'
 export type {BrushCurveTrace}from'./brushCurveTrace.js'
@@ -571,6 +571,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===225&&(maskRoot!==undefined||!hasCurveErase225Scope(d)))return false
     if(d.version===224&&(maskRoot!==undefined||!hasHatchingErase224Scope(d)))return false
     if(d.version===223&&(maskRoot!==undefined||!hasHatchingWash223Scope(d)))return false
+    if(d.version===263&&(maskRoot!==undefined||!hasHatchingOpaqueWash263Scope(d)))return false
     if(d.version===222&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false

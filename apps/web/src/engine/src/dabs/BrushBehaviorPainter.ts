@@ -1,4 +1,5 @@
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
+import {hasHatchingOpaqueWash263Scope} from '@grafetto/shared'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
@@ -802,6 +803,14 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
+    const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
+    let hatchingSignature:string|undefined
+    if(brush.version===263||savedHatchingSignature!==undefined){
+      if(!hasHatchingOpaqueWash263Scope(brush)||effectiveErase||execution?.maskRole190)throw Error('Invalid Hatching opaque Wash263 scope')
+      if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
+      hatchingSignature=marker258Signature(brush)
+      if(savedHatchingSignature!==undefined&&savedHatchingSignature!==hatchingSignature)throw Error('Hatching opaque Wash263 descriptor changed during gesture')
+    }
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
@@ -984,6 +993,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
+    if(hatchingSignature!==undefined)state.hatchingWash263Signature=hatchingSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The
