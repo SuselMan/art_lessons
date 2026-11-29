@@ -1,3 +1,4 @@
+import type { GeneratorInputOperations264 } from './generatorInputOperations.wip.js'
 import type { BrushSourceContext } from './brushSource.js'
 import type { BrushRandomSeeds } from './brushRandom.js'
 import type { OperationBase } from './operationBase.js'
@@ -69,6 +70,8 @@ export type Dab = {
 
 export type StrokeOperation = OperationBase & {
   type: 'stroke'
+  /** Experimental: server must reject until generator replay is integrated. */
+  generatorInput264?: GeneratorInputOperations264
   /** Explicit two-source context, shared by all chunks/layers of one gesture. */
   brushRandom?: BrushRandomSeeds
   brushSource?: BrushSourceContext
