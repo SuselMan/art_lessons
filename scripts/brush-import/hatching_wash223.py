@@ -89,6 +89,6 @@ def hatching_mask_wash265_candidate(d):
  dual=b.get('dual')
  if not isinstance(dual,dict) or set(dual)-{'brush','blendMode','sampling','sizePolicy'} or dual.get('sampling')!='independent' or dual.get('blendMode') not in MODES.values() or not component190(dual.get('brush'),False,190):return False
  size=dual.get('sizePolicy')
- if size is not None and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
+ if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
  return hatching_opaque_wash263_scope({**d,'version':263,'hatching':{**h,'opaqueBackground':True},'behavior':{k:v for k,v in b.items() if k!='dual'}})
