@@ -493,6 +493,10 @@ export type ClientToServerEvents = {
   // confirmed buffer; that's `operation_confirmed` alone, which now reaches
   // the author too (reliable history spec v0.2, §7/§9).
   operation: (op: Operation, ack?: (result: SendResult) => void) => void
+  /** Resolve a bounded page of this author's durable generator operation IDs. */
+  reconcile_generator264: (ids: string[], ack: (result:
+    | { ok: true; found: Array<{ id: string; seq: number; layerId: string; coveredSeq: number }> }
+    | { ok: false }) => void) => void
   // (#429) One packet of the stroke currently under the pen — see
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation

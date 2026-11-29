@@ -30,6 +30,8 @@ import { pressureOf, readMemory } from '../health/memory.js'
 import { describeClient } from '../health/clientDescription.js'
 import { createSnapshotLagWatch } from '../health/snapshotLagWatch.js'
 import { reportException, reportIssue } from '../instrument.js'
+import { prisma } from '../db/prisma.js'
+import { flushRoomWrites, rooms } from './roomRegistry.js'
 
 import type { SocketData } from './socketData.js'
 export type { SocketData } from './socketData.js'
@@ -608,6 +610,29 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // that happened in production (root cause fixed separately in
     // leaveRoom/currentSocketForParticipant — see rooms.ts — but this stays
     // as a backstop against *any* unexpected throw here, not just that one).
+    socket.on('reconcile_generator264', async (ids, ack) => {
+      const { roomId, userId } = socket.data
+      if (!roomId || !userId || !Array.isArray(ids) || ids.length > 256 || ids.some(id => typeof id !== 'string' || id.length > 128) || new Set(ids).size !== ids.length) { ack({ ok: false }); return }
+      try {
+        await flushRoomWrites(roomId)
+        const rows = await prisma.operation.findMany({ where: { roomId, userId, id: { in: ids }, type: 'stroke' }, select: { id: true, seq: true, layerId: true, data: true } })
+        const record = rooms.get(roomId)
+        if (socket.data.roomId !== roomId || socket.data.userId !== userId || !record) { ack({ ok: false }); return }
+        const found = rows.flatMap(row => {
+          const op = row.data as Operation
+          return row.layerId && op.type === 'stroke' && op.generatorInput264 !== undefined
+            ? [{ id: row.id, seq: row.seq, layerId: row.layerId, coveredSeq: record.coveredSeqByLayer.get(row.layerId) ?? 0 }] : []
+        })
+        const foundIds = new Set(found.map(row => row.id))
+        for (const id of ids) {
+          const op = record.operationsById.get(id)
+          if (!foundIds.has(id) && op?.type === 'stroke' && op.userId === userId && op.generatorInput264 !== undefined && op.seq !== undefined) {
+            found.push({ id, seq: op.seq, layerId: op.layerId, coveredSeq: record.coveredSeqByLayer.get(op.layerId) ?? 0 })
+          }
+        }
+        ack({ ok: true, found })
+      } catch { ack({ ok: false }) }
+    })
     socket.on('operation', async (op: Operation, ack) => {
       const { roomId, userId } = socket.data
       if (!roomId || !userId) {
