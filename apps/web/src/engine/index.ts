@@ -2032,7 +2032,8 @@ export class PencilEngine implements PencilEngineAPI {
     failed: error => { this._wcAsyncError = error },
   })
 
-  private readonly _settleQueue = new WatercolorSettleQueue({
+  private _createSettleQueue(): WatercolorSettleQueue {
+    return new WatercolorSettleQueue({
     beforeStart: () => {
       if (this._fieldReleaseTimer) { clearTimeout(this._fieldReleaseTimer); this._fieldReleaseTimer = 0 }
     },
@@ -2046,7 +2047,10 @@ export class PencilEngine implements PencilEngineAPI {
     continuationFailed: error => { this._wcAsyncError = error; this._cancelSettle() },
     noteActivity: now => { this._washActiveAt = now },
     scheduleFieldRelease: () => this._scheduleFieldRelease(),
-  })
+    })
+  }
+
+  private readonly _settleQueue = this._createSettleQueue()
 
   private readonly _watercolorPasses = new WatercolorPasses({
     gl: () => this.gl,
