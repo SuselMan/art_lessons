@@ -11,7 +11,8 @@ import type{PencilPreset}from'./pencilPresets'
 import{DabSystem}from'../dabs/DabSystem'
 import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution}from'./independentMask190'
-import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,requireHatchingMask265Child}from'./hatchingMask265'
+import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,prepareLoadedHatchingMask265,requireHatchingMask265Child}from'./hatchingMask265'
+import{installBrushPixels}from'./importedBrushes'
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
@@ -31,7 +32,8 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
  const originalTip=child.tip,assetId=('asset:'+'a'.repeat(64)) as `asset:${string}`;child.tip={...child.tip,kind:'bitmap',mask:assetId};delete child.tip.profile
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(false)
- expect(validateHatchingMask265Child(masked,[...library.assets,{id:assetId,size:8,file:assetId.slice(6)+'.bin'}])).toBe(true);child.tip=originalTip
+ expect(validateHatchingMask265Child(masked,[...library.assets,{id:assetId,size:8,file:assetId.slice(6)+'.bin'}])).toBe(true)
+ expect(()=>prepareLoadedHatchingMask265(masked,false)).toThrow('asset unavailable');installBrushPixels(assetId,new Uint8Array(64));requireHatchingMask265Child(prepareLoadedHatchingMask265(masked,false),child);child.tip=originalTip
  const originalAspect=child.tip.aspect;child.tip.aspect=-1;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.aspect=originalAspect
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)

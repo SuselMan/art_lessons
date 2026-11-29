@@ -1,4 +1,5 @@
-import {hasHatchingMaskWash265Candidate,validateHatchingMask265Child,type BrushDescriptor} from '@grafetto/shared'
+import {brushAssetIds,hasHatchingMaskWash265Candidate,validateHatchingMask265Child,type BrushDescriptor} from '@grafetto/shared'
+import {importedAssetPixels} from './importedBrushes'
 
 /** Private capability prototype; the public paint paths still reject 265. */
 export interface HatchingMask265Capability { readonly root:BrushDescriptor; readonly signature:string }
@@ -9,6 +10,12 @@ export function prepareHatchingMask265Capability(root:BrushDescriptor,assets:unk
 }
 export function requireHatchingMask265Child(capability:HatchingMask265Capability,child:BrushDescriptor):void {
  assertHatchingMask265Child(capability.root,child,capability.signature)
+}
+/** Build the same asset metadata proof from the immutable local pixel registry.
+ * This is still private preflight; callers must not treat it as paint admission. */
+export function prepareLoadedHatchingMask265(root:BrushDescriptor,erase:boolean):HatchingMask265Capability {
+ const assets=brushAssetIds(root).filter(id=>id.startsWith('asset:')).map(id=>({id,size:Math.sqrt(importedAssetPixels(id).length),file:id.slice(6)+'.bin'}))
+ return prepareHatchingMask265Capability(root,assets,erase)
 }
 
 /** Private WIP preflight. This does not authorize rendering or library admission. */

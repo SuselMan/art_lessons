@@ -1,5 +1,6 @@
 import {assertWideRandomMask190} from './wideRandomMask190'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
+import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import{hasGihRandom234Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
@@ -231,7 +232,7 @@ export class BrushPainter {
     const brush=stamp.brush
     // A private 265 assembly is not yet an admitted whole-root execution.
     // Reject before resource preparation or any other painter side effects.
-    if(brush.version===265)throw Error('Hatching mask265 runtime is not admitted')
+    if(brush.version===265){prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase);throw Error('Hatching mask265 runtime is not admitted')}
     const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
     if(brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,!!brush.behavior?.erase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)
