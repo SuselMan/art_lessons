@@ -34,6 +34,32 @@ async function flushMicrotasks(times = 6): Promise<void> {
 }
 
 describe('Outbox', () => {
+  it('durable handoff retains caller ownership on storage failure', async () => {
+    const storage = createInMemoryOutboxStorage()
+    storage.put = async () => { throw new Error('disk unavailable') }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await expect(outbox.enqueueDurable(op('durable-failure'))).rejects.toThrow('disk unavailable')
+    expect(outbox.pendingCount).toBe(0)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('keeps a durable entry for later hydration when disposed during its write', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const put = storage.put.bind(storage)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    storage.put = async entry => { await gate; await put(entry) }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    const writing = outbox.enqueueDurable(op('durable-disposed'))
+    outbox.dispose()
+    release()
+    await writing
+    expect((await storage.getAll(ROOM)).map(entry => entry.op.id)).toEqual(['durable-disposed'])
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('removes the entry and reports ok once send resolves', async () => {
     const storage = createInMemoryOutboxStorage()
     const onSettled = vi.fn()

@@ -111,6 +111,7 @@ export class Outbox {
   // from desktop. A crashed tab is a very ordinary way to leave IndexedDB
   // unopenable, so this failed exactly when it was needed most.
   private readonly pending = new Map<string, OutboxEntry>()
+  private readonly durableWrites = new Set<string>()
   // (#358) Set by dispose(): this queue's room is behind us and nothing it
   // still holds may reach the wire or the UI. See dispose's own comment.
   private disposed = false
@@ -211,6 +212,25 @@ export class Outbox {
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     await this.persist(entry)
     this.attempt(op.id)
+  }
+
+  /** Experimental durable handoff: unlike enqueue, storage failure is fatal.
+   * Once put resolves the caller may release its copy, even if this room was
+   * disposed while the write was in flight: a later hydrate owns the entry. */
+  async enqueueDurable(op: Operation): Promise<void> {
+    if (this.disposed) throw new Error('outbox: disposed')
+    if (this.pending.has(op.id) || this.durableWrites.has(op.id)) throw new Error('outbox: duplicate durable operation')
+    this.durableWrites.add(op.id)
+    const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }
+    try {
+      await this.storage.put(entry)
+      if (this.disposed) return
+      this.pending.set(op.id, entry)
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      this.attempt(op.id)
+    } finally {
+      this.durableWrites.delete(op.id)
+    }
   }
 
   /** (#313) Pulls a previous page load's unconfirmed work into the live
