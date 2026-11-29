@@ -1,5 +1,7 @@
 """Qt text booleans through ordinary public Hatching texture bridge."""
 import base64,copy,io,tempfile,unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
 from brush_contract import Catalog
@@ -7,6 +9,26 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 class HatchingTextureQt872(unittest.TestCase):
+ def test_wash_normalizes_qt_values_in_private_bridge(self):
+  captured=[]
+  from krita_import import preset as original_preset
+  def bridge(data,*args,**kwargs):
+   if not kwargs.get('_adapter_private'):return original_preset(data,*args,**kwargs)
+   captured.append(ET.fromstring(Image.open(io.BytesIO(data)).info['preset']))
+   raise ValueError('stop after bridge capture')
+  with tempfile.TemporaryDirectory() as tmp:
+   xml=('<param name="PaintOpAction">2</param><param name="Texture/Pattern/Enabled">no</param><param name="Texture/Pattern/PatternFileName">a.png</param>'
+        '<param name="Texture/Pattern/Invert" type="bytearray">'+base64.b64encode(b'yes').decode()+'</param>'
+        '<param name="Texture/Pattern/OffsetX" type="bytearray">'+base64.b64encode(b'1.5').decode()+'</param>')
+   p=Path(tmp)/'wash.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out')
+   png=io.BytesIO();Image.new('L',(2,2),128).save(png,format='PNG')
+   with patch('krita_import.preset',side_effect=bridge):convert_krita(p,c,{'a.png':png.getvalue()})
+  self.assertEqual(len(captured),1,c.skipped)
+  nodes={node.get('name'):node for node in captured[0].findall('param')}
+  for key,value in (('PaintOpAction','1'),('Texture/Pattern/Enabled','true'),('Texture/Pattern/Invert','true'),('Texture/Pattern/OffsetX','0')):
+   self.assertEqual(nodes[key].text,value);self.assertNotEqual(nodes[key].get('type'),'bytearray')
+  self.assertEqual(c.brushes,[])
+
  def test_true_options_match_qt_and_retain_authored_identity(self):
   image=Image.new('L',(2,2));image.putdata([10,60,150,240]);png=io.BytesIO();image.save(png,format='PNG')
   flags=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','PressureTexture/Strength/','Texture/Strength/UseCurve')

@@ -114,8 +114,11 @@ def hatching_preset(data,root,params,name,catalog,external):
     # operations Multiply/Subtract are implemented for this family. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
     # Erase inversion is refused explicitly.
+    # Texture options use the same Qt conversions for Wash and Build-up.
+    # Keep family sensor normalization independently scoped above.
+    texture_qt_scope=family_qt_scope or (wash and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     raw_texture_enabled=params.get('Texture/Pattern/Enabled')
-    texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if family_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
+    texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if texture_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
     texture_qt_keys=('Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase')
     texture_qt_normalized=set()
@@ -123,7 +126,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Ordinary Build-up Hatching reads these same texture flags with Qt
     # getBool before forwarding them to its dab cache. Canonicalize only the
     # private Pixel bridge; the original KPP remains the identity source.
-    if family_qt_scope and texture_enabled and texture_mode in (0,1,4,5,6,7,8,9,10,11):
+    if texture_qt_scope and texture_enabled and texture_mode in (0,1,4,5,6,7,8,9,10,11):
         params=dict(params)
         for key in (*texture_qt_keys,'Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve'):
             value=params.get(key)
