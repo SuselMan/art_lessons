@@ -3,7 +3,7 @@ import {assertBrushExecutionContext,assertBrushSourceInputs} from './brushExecut
 import {assertRecordedPen188Brush,captureLatchedRecordedPenInput} from './recordedPen188'
 import{it,expect,vi}from'vitest'
 import{scatterLibrary148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
-import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope,hasBrushSourceInputs}from'@grafetto/shared'
+import{isBrushLibrary,validateHatchingMask265Child,resolveStationary195Role,hasHatchingTimedWash195Scope,hasBrushSourceInputs,brushRequiresSourceInputs}from'@grafetto/shared'
 import{hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate}from'../../../../../../packages/shared/src/brushHatching'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
 import{MockGL}from'../../testing/mockGL'
@@ -16,6 +16,18 @@ import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution,mask190ChildExecution}from'./independentMask190'
 import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,prepareLoadedHatchingMask265,requireHatchingMask265Child}from'./hatchingMask265'
 import{installBrushPixels}from'./importedBrushes'
+
+it('requires captured allocation inputs only when native hatching geometry is present',()=>{
+ const b=scatterLibrary148().brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true}
+ const dab={x:0,y:0,size:12,pressure:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0}
+ expect(brushRequiresSourceInputs(b)).toBe(false)
+ b.hatching.nativeGeometry={version:1,width:12,height:12,brushScale:1}
+ expect(brushRequiresSourceInputs(b)).toBe(true)
+ expect(hasBrushSourceInputs(b,[dab])).toBe(false)
+ expect(hasBrushSourceInputs(b,[{...dab,sourceSize:12,sourceScale:.5}])).toBe(true)
+ expect(hasBrushSourceInputs(b,[{...dab,sourceSize:12,sourceScale:2}])).toBe(false)
+})
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
