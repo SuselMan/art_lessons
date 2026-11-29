@@ -11,6 +11,7 @@ export function codecDab(dab: Dab): Dab {
     opacity: Math.fround(dab.opacity), t: Math.fround(dab.t),
     ...canonicalPenInput(dab),
     ...(dab.generatorDiameter===undefined?{}:{generatorDiameter:dab.generatorDiameter}),
+    ...(dab.generatorSourceScale===undefined?{}:{generatorSourceScale:dab.generatorSourceScale}),
     ...(dab.markerSourceSize===undefined?{}:{markerSourceSize:dab.markerSourceSize}),
     ...(dab.markerSourceScale===undefined?{}:{markerSourceScale:dab.markerSourceScale}),
     ...(dab.sourceTime===undefined?{}:{sourceTime:dab.sourceTime}),
