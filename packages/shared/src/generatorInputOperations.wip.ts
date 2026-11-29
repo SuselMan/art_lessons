@@ -5,7 +5,20 @@ export type GeneratorInput264 = {
   baseSize: number; speed: number; time: number
   normalizedSpeed?: number; sourceTwist?: number; sourceTangentialPressure?: number
 }
-export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[] }
+/** Latched author settings needed to rebuild the sampler, recorded once on start. */
+export type GeneratorSamplerSettings264 = {
+  cameraAngle:number; nibAngle:number; initialDirection:number; opacity:number
+  nibAnchor:'canvas'|'screen'|'barrel'; tiltResponse:'restrained'|'smooth'|'linear'
+}
+export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[]; sampler?:GeneratorSamplerSettings264 }
+export function isGeneratorSamplerSettings264(value:unknown):value is GeneratorSamplerSettings264 {
+  if(!value || typeof value!=='object' || Array.isArray(value))return false
+  const v=value as Record<string,unknown>
+  return Object.keys(v).length===6 && ['cameraAngle','nibAngle','initialDirection'].every(k=>typeof v[k]==='number' && Number.isFinite(v[k]))
+    && typeof v.opacity==='number' && Number.isFinite(v.opacity) && v.opacity>=0 && v.opacity<=1
+    && ['canvas','screen','barrel'].includes(v.nibAnchor as string)
+    && ['restrained','smooth','linear'].includes(v.tiltResponse as string)
+}
 const required = ['kind','x','y','pressure','tiltX','tiltY','baseSize','speed','time'] as const
 const optional = ['normalizedSpeed','sourceTwist','sourceTangentialPressure'] as const
 const fields: readonly string[] = [...required,...optional]
@@ -14,7 +27,7 @@ const numberIn = (n:unknown,min:number,max:number):n is number => typeof n==='nu
 export function isGeneratorInputOperations264(value:unknown):value is GeneratorInputOperations264 {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
-  if(Object.keys(v).length!==2 || v.version!==1 || !Array.isArray(v.operations) || v.operations.length<1 || v.operations.length>1024)return false
+  if(Object.keys(v).some(k=>!['version','operations','sampler'].includes(k)) || v.sampler!==undefined && !isGeneratorSamplerSettings264(v.sampler) || v.version!==1 || !Array.isArray(v.operations) || v.operations.length<1 || v.operations.length>1024)return false
   return v.operations.every((item:unknown)=>{
     if(!item || typeof item!=='object' || Array.isArray(item))return false
     const p=item as Record<string,unknown>
@@ -34,6 +47,7 @@ export function advanceGeneratorInput264(
   state: 'initial' | 'active' | 'ended', batch: GeneratorInputOperations264,
 ): 'active' | 'ended' {
   if(!isGeneratorInputOperations264(batch))throw Error('generator input: invalid batch')
+  if(batch.sampler!==undefined && state!=='initial')throw Error('generator input: sampler settings after start')
   let next: 'initial' | 'active' | 'ended' = state
   for(const operation of batch.operations){
     if(next==='initial' && operation.kind==='start')next='active'

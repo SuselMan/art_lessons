@@ -9,5 +9,5 @@ export function generatorInputChunk264(
  if(!id || !base.strokeId || base.tool!=='digitalBrush')throw Error('generator input: missing stroke identity')
  const next=advanceGeneratorInput264(state,batch)
  const {dabs: _dabs,dabsPacked: _packed,strokeEndSample: _end,strokeEndSamplePacked: _packedEnd,strokeEnd: _strokeEnd,generatorInput264: _previous,...rest}=base
- return {operation:{...rest,id,generatorInput264:{version:1,operations:batch.operations.map(input=>({...input}))},...(next==='ended'?{strokeEnd:true}:{})},state:next}
+ return {operation:{...rest,id,generatorInput264:{version:1,operations:batch.operations.map(input=>({...input})),...(batch.sampler?{sampler:{...batch.sampler}}:{})},...(next==='ended'?{strokeEnd:true}:{})},state:next}
 }

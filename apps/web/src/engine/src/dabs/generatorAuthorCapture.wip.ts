@@ -1,4 +1,4 @@
-import type { GeneratorInput264, GeneratorInputOperations264 } from '../../../../../../packages/shared/src/generatorInputOperations.wip'
+import type { GeneratorInput264, GeneratorInputOperations264, GeneratorSamplerSettings264 } from '../../../../../../packages/shared/src/generatorInputOperations.wip'
 
 /** Experimental capture: batches preserve input boundaries, including inputs
  * that produce no dabs. Drain only after the caller has accepted ownership. */
@@ -7,6 +7,7 @@ export class GeneratorAuthorCapture264 {
   private current: GeneratorInput264[] = []
   private count = 0
   private transferring = false
+  constructor(private settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
   append(input: GeneratorInput264): void {
     if(this.transferring)throw Error('Generator input transfer is in progress')
     // Bounded until the author transport can drain accepted operations.
@@ -23,16 +24,17 @@ export class GeneratorAuthorCapture264 {
     if(this.transferring)throw Error('Generator input transfer is in progress')
     const batch=this.batches[0] ?? (this.current.length ? {version:1 as const,operations:this.current} : undefined)
     if(!batch)return false
-    const copy:GeneratorInputOperations264={version:1,operations:batch.operations.map(input=>({...input}))}
+    const copy:GeneratorInputOperations264={version:1,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
     this.transferring=true
     try{accept(copy)}finally{this.transferring=false}
     if(this.batches.length)this.batches.shift()
     else this.current=[]
     this.count-=batch.operations.length
+    this.settings=undefined
     return true
   }
   snapshot(): GeneratorInputOperations264[] {
     return [...this.batches, ...(this.current.length ? [{version:1 as const,operations:this.current}] : [])]
-      .map(batch => ({version:1 as const,operations:batch.operations.map(input=>({...input}))}))
+      .map((batch,index) => ({version:1 as const,operations:batch.operations.map(input=>({...input})),...(index===0 && this.settings?{sampler:{...this.settings}}:{})}))
   }
 }

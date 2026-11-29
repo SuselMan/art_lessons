@@ -22,3 +22,14 @@ it('retains the oldest batch on failed transfer and releases it only after accep
  expect(received).toEqual(Array.from({length:1025},(_,i)=>i))
  expect(capture.snapshot()).toEqual([])
 })
+it('transfers a detached sampler snapshot exactly once after acceptance',()=>{
+ const settings={cameraAngle:1,nibAngle:2,initialDirection:3,opacity:.5,nibAnchor:'canvas' as const,tiltResponse:'smooth' as const}
+ const capture=new GeneratorAuthorCapture264(settings)
+ settings.cameraAngle=20
+ capture.append({kind:'start',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0})
+ expect(()=>capture.drain(()=>{throw Error('no')})).toThrow()
+ expect(capture.snapshot()[0].sampler?.cameraAngle).toBe(1)
+ capture.drain(batch=>expect(batch.sampler?.cameraAngle).toBe(1))
+ capture.append({kind:'move',x:1,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:1})
+ expect(capture.snapshot()[0].sampler).toBeUndefined()
+})
