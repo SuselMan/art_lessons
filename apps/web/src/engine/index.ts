@@ -2319,7 +2319,9 @@ export class PencilEngine implements PencilEngineAPI {
   // gesture's samplers. Public admission remains closed until every replay
   // path and failure recovery is covered.
   private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string }>>()
+  private _generatorReplayFailed264 = new WeakSet<object>()
   private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
+    if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
     if (!isGeneratorInputStrokeChunk264(op) || !op.generatorInput264 || !op.strokeId) throw Error('generator replay: invalid chunk')
     let gestures=this._generatorReplay264.get(target)
     if (!gestures) { gestures=new Map(); this._generatorReplay264.set(target,gestures) }
@@ -2345,7 +2347,14 @@ export class PencilEngine implements PencilEngineAPI {
         this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
       },replay.child)
       if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
-    } catch(error) { gestures.delete(key); throw error }
+    } catch(error) {
+      // Painting can have partially changed the target. Never continue on it
+      // as though the failed chunk had been atomic; a fresh rebuild owns a
+      // different target and therefore a fresh replay lifecycle.
+      gestures.clear()
+      this._generatorReplayFailed264.add(target)
+      throw error
+    }
   }
   private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
     this._generatorInput264?.append(input)
@@ -3667,6 +3676,16 @@ export class PencilEngine implements PencilEngineAPI {
           this._checkpointBeforeWash(op.layerId, op.washId, op.userId, op.timestamp, op.id)
         }
         if (buf) {
+          // WIP operation-only input has its own sampler lifecycle. It cannot
+          // pass through strokeDabs or the live-dab claim path. Admission is
+          // still closed until live reconciliation and recovery are wired.
+          if (op.generatorInput264) {
+            this._replayGeneratorChunk264(buf,op,false)
+            this._snapshots.markDirty(op.layerId)
+            if (op.layerId !== this._activeId) this._invalidateSplitCache()
+            this._displayIfNotSuspended()
+            break
+          }
           // Smudge (#416) needs no seeding here anymore: an operation is
           // self-sufficient again, because the imprint the tool carries is
           // reset at every gesture boundary and rebuilt from this op's own
