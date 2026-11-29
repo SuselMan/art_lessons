@@ -7,6 +7,15 @@ from test_krita import kpp
 from convert import portable_bundle, validate_portable_profile
 
 class HatchingWash223(unittest.TestCase):
+ def test_mask265_candidate_is_only_a_whole_structural_probe(self):
+  from hatching_wash223 import hatching_mask_wash265_candidate
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog=Catalog(Path(tmp)); d=preset(kpp(engine='hatchingbrush',resources='<param name="PaintOpAction">2</param>'),'wash.kpp',catalog,{})['descriptor']
+   child=preset(kpp(),'child.kpp',catalog,{})['descriptor'];child['version']=190
+   d['version']=265;d['behavior']['dual']={'brush':child,'sampling':'independent','blendMode':'multiply'}
+   self.assertTrue(hatching_mask_wash265_candidate(d))
+   for change in (lambda x:x['behavior']['dual'].update(sampling='joint'),lambda x:x['behavior']['dual']['brush'].update(version=27),lambda x:x['behavior']['dual'].update(sizePolicy={'kind':'resource','diameter':float('nan')}),lambda x:x['behavior'].update(erase=True)):
+    bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_mask_wash265_candidate(bad))
  def test_public_timed_wash_uses_native195_refresh_only(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
