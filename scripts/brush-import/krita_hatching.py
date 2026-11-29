@@ -113,7 +113,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
     # operations Multiply/Subtract are implemented for this family. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
-    # Erase inversion is refused explicitly.
+    # Wash retains paired texture resources for the captured erase state.
     # Texture options use the same Qt conversions for Wash and Build-up.
     # Keep family sensor normalization independently scoped above.
     texture_qt_scope=family_qt_scope or (wash and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
@@ -150,8 +150,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
-    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not (wash and enabled(params.get('Hatching/bool_opaquebackground'))):
-        raise ValueError('Hatching texture erase inversion is not implemented')
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not wash:
+        raise ValueError('Hatching texture erase inversion is not implemented for Build-up')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
     ignored_flow=strip_unused_native_flow(transformed)

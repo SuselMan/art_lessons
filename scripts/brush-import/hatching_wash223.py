@@ -97,6 +97,7 @@ def hatching_opaque_wash263_scope(d):
   bounds=tip['maskBounds']
   if tip['kind']!='bitmap' or not isinstance(bounds,dict) or set(bounds)!={'x','y','width','height'} or not n(bounds['x'],0,1) or not n(bounds['y'],0,1) or not n(bounds['width'],1/2048,1) or not n(bounds['height'],1/2048,1) or bounds['x']+bounds['width']>1 or bounds['y']+bounds['height']>1:return False
  if 'imageSampling' in tip:
+  if isinstance(tip.get('animation'),dict) and 'geometry' in tip['animation']:return False
   sampling=tip['imageSampling']
   if tip['kind']!='bitmap' or not isinstance(sampling,dict) or set(sampling)!={'kind','signal','sourceRect'} or sampling['kind']!='integer-pyramid' or sampling['signal']!='inverse-gray':return False
   rect=sampling['sourceRect']
@@ -156,6 +157,8 @@ def hatching_mask_wash265_candidate(d):
  if not isinstance(b,dict) or not isinstance(h,dict):return False
  dual=b.get('dual')
  if not isinstance(dual,dict) or set(dual)-{'brush','blendMode','sampling','sizePolicy'} or dual.get('sampling')!='independent' or dual.get('blendMode') not in MODES.values() or not component190(dual.get('brush'),False,190):return False
+ child_tip=dual['brush'].get('tip',{})
+ if 'imageSampling' in child_tip and isinstance(child_tip.get('animation'),dict) and 'geometry' in child_tip['animation']:return False
  size=dual.get('sizePolicy')
  if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False

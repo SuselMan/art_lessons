@@ -93,6 +93,7 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(typeof d.id!=='string'||!/^imported-[a-f0-9]{16,64}$/.test(d.id)||!['line','paint','wet','soft','texture','scatter'].includes(String(d.category))||!['round','bitmap','procedural'].includes(String(t.kind))||!n(t.hardness,0,1)||!n(t.aspect,1,16)||!n(t.angle,-Math.PI*2,Math.PI*2)||!['fixed','path','travel'].includes(String(t.rotation)))return false
  if((t.kind==='bitmap'||t.mask!==undefined)&&(typeof t.mask!=='string'||!/^asset:[a-f0-9]{64}$/.test(t.mask)))return false
  if(t.maskBounds!==undefined){const m=t.maskBounds as Record<string,unknown>;if(t.kind!=='bitmap'||!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).some(k=>!['x','y','width','height'].includes(k))||!n(m.x,0,1)||!n(m.y,0,1)||!n(m.width,1/2048,1)||!n(m.height,1/2048,1)||Number(m.x)+Number(m.width)>1||Number(m.y)+Number(m.height)>1)return false}
+ if(t.imageSampling!==undefined&&t.animation&&typeof t.animation==='object'&&!Array.isArray(t.animation)&&(t.animation as Record<string,unknown>).geometry!==undefined)return false
  if(t.imageSampling!==undefined){const s=t.imageSampling as Record<string,unknown>,r=s?.sourceRect as Record<string,unknown>;if(t.kind!=='bitmap'||!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).sort().join(',')!=='kind,signal,sourceRect'||s.kind!=='integer-pyramid'||s.signal!=='inverse-gray'||!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).sort().join(',')!=='height,width,x,y'||!['x','y','width','height'].every(k=>Number.isInteger(r[k])&&n(r[k],k==='x'||k==='y'?0:1,k==='x'||k==='y'?2047:2048)))return false}
  if(t.profile!==undefined){const p=t.profile as Record<string,unknown>;if(t.kind!=='procedural'||t.mask!==undefined||!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['kind','shape','horizontalFade','verticalFade','antialias'].includes(k))||p.kind!=='standard'||!['ellipse','rectangle'].includes(String(p.shape))||!n(p.horizontalFade,0,1)||!n(p.verticalFade,0,1)||typeof p.antialias!=='boolean')return false}
  if(t.kind==='procedural'&&t.profile===undefined)return false
@@ -171,6 +172,8 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(!dual||typeof dual!=='object'||Array.isArray(dual))return false
  const mask=dual as Record<string,unknown>
  if(Object.keys(mask).some(k=>!['brush','blendMode','sampling','sizePolicy'].includes(k))||mask.sampling!=='independent'||typeof mask.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(mask.blendMode)||!nativeMaskComponentStructure(mask.brush,false,190))return false
+ const child=mask.brush as {tip?:{imageSampling?:unknown;animation?:{geometry?:unknown}}}
+ if(child.tip?.imageSampling!==undefined&&child.tip.animation?.geometry!==undefined)return false
  if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
  const {dual:_,timing,erase,...withoutDual}=behavior
