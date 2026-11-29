@@ -30,6 +30,13 @@ class HatchingWash223(unittest.TestCase):
    root=Path(tmp);path=root/'preset.kpp';path.write_bytes(kpp(definition,'<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>',engine='hatchingbrush'))
    catalog=Catalog(root/'out');convert_krita(path,catalog,{'tip.gbr':raw})
    self.assertFalse(catalog.skipped);self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':12,'height':7})
+ def test_opaque_gray_gbr_native_image_sampling(self):
+  raw=struct.pack('>7I',29,2,12,7,1,0x47494d50,25)+b'\0'+bytes(range(84))
+  definition='<Brush type="gbr_brush" filename="tip.gbr" BrushVersion="2"/>'
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'preset.kpp';path.write_bytes(kpp(definition,'<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>',engine='hatchingbrush'))
+   catalog=Catalog(root/'out');convert_krita(path,catalog,{'tip.gbr':raw})
+   self.assertFalse(catalog.skipped);d=catalog.brushes[0]['descriptor'];self.assertEqual(d['tip']['imageSampling']['sourceRect']['width'],12);self.assertEqual(d['hatching']['nativeGeometry']['height'],7)
  def test_abr_native_geometry_survives_public_import(self):
   from test_native_abr_samples import fixture
   definition='<Brush type="abr_brush" filename="own_2" BrushVersion="2"/>'
