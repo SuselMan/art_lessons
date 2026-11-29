@@ -50,6 +50,15 @@ describe('explicit per-request sequential XY',()=>{
     expect(placed[0].y).toBe(input.y+(2*random.generateNormalized()-1)*.09)
     expect(s.sequentialRandom).toEqual(random.snapshot())
   })
+  it('replays generator scatter across chunk snapshots without consuming RNG on rejected requests',()=>{
+    const generator={...brush,tip:{...brush.tip,generatorSize:{version:1 as const,authoredDiameter:0 as const}}}
+    const inputs=[.01,.009,.25,1].map((scale,i)=>({...dab(i),sourceSize:24,sourceScale:Math.fround(scale),generatorDiameter:i?24:0,generatorSourceScale:scale}))
+    const render=(chunks:Dab[][])=>{let s=state(inputs[0]);const out=[];for(const chunk of chunks){out.push(...chunk.flatMap(d=>behaviorStampsForDab(generator,d,s,rgb)));s=structuredClone(s)}return {out,snapshot:s.sequentialRandom}}
+    const continuous=render([inputs]),replayed=render([inputs.slice(0,1),inputs.slice(1,3),inputs.slice(3)])
+    expect(replayed).toEqual(continuous)
+    expect(continuous.out).toHaveLength(3)
+    expect(continuous.snapshot?.draws).toBe(6)
+  })
   it('probes source spacing without moving the placement cursor or gesture state',()=>{
     const d={...dab(),size:2.3,sourceSize:2},s=state(d),before=structuredClone(s)
     for(let i=0;i<10;i++) {
