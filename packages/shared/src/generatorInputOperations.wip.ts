@@ -7,14 +7,15 @@ export type GeneratorInput264 = {
 }
 /** Latched author settings needed to rebuild the sampler, recorded once on start. */
 export type GeneratorSamplerSettings264 = {
-  cameraAngle:number; nibAngle:number; initialDirection:number; opacity:number
+  cameraAngle:number; nibAngle:number; initialDirection:number; opacity:number; initialSize:number
   nibAnchor:'canvas'|'screen'|'barrel'; tiltResponse:'restrained'|'smooth'|'linear'
 }
 export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[]; sampler?:GeneratorSamplerSettings264 }
 export function isGeneratorSamplerSettings264(value:unknown):value is GeneratorSamplerSettings264 {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
-  return Object.keys(v).length===6 && ['cameraAngle','nibAngle','initialDirection'].every(k=>typeof v[k]==='number' && Number.isFinite(v[k]))
+  return Object.keys(v).length===7 && ['cameraAngle','nibAngle','initialDirection'].every(k=>typeof v[k]==='number' && Number.isFinite(v[k]))
+    && typeof v.initialSize==='number' && Number.isFinite(v.initialSize) && v.initialSize>=0 && v.initialSize<=100000
     && typeof v.opacity==='number' && Number.isFinite(v.opacity) && v.opacity>=0 && v.opacity<=1
     && ['canvas','screen','barrel'].includes(v.nibAnchor as string)
     && ['restrained','smooth','linear'].includes(v.tiltResponse as string)

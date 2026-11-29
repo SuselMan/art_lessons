@@ -7756,7 +7756,7 @@ export class PencilEngine implements PencilEngineAPI {
     // SmudgePainter.paint does it off this stroke's own id, so the local and the
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
-    this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
+    this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,initialSize:snapshot.opts.size,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
     this._generatorChildSampler264=this._generatorInput264?new DabSystem():null
     if(this._generatorChildSampler264)this._configureAuthorSampler(this._generatorChildSampler264,snapshot,brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource))
     this._strokeChunkTail = undefined

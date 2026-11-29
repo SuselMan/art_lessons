@@ -12,7 +12,7 @@ it('builds ordered operation-only chunks and retains input boundaries',()=>{
  expect(()=>generatorInputChunk264(base,{version:1,operations:[event]},first.state,'bad')).toThrow()
 })
 it('retains the latched sampler settings on the start chunk only',()=>{
- const sampler={cameraAngle:1,nibAngle:2,initialDirection:3,opacity:.7,nibAnchor:'canvas' as const,tiltResponse:'linear' as const}
+ const sampler={cameraAngle:1,nibAngle:2,initialDirection:3,opacity:.7,initialSize:5,nibAnchor:'canvas' as const,tiltResponse:'linear' as const}
  const first=generatorInputChunk264(base,{version:1,operations:[event],sampler},'initial','first')
  sampler.cameraAngle=9
  expect(first.operation.generatorInput264?.sampler?.cameraAngle).toBe(1)

@@ -23,7 +23,7 @@ it('retains the oldest batch on failed transfer and releases it only after accep
  expect(capture.snapshot()).toEqual([])
 })
 it('transfers a detached sampler snapshot exactly once after acceptance',()=>{
- const settings={cameraAngle:1,nibAngle:2,initialDirection:3,opacity:.5,nibAnchor:'canvas' as const,tiltResponse:'smooth' as const}
+ const settings={cameraAngle:1,nibAngle:2,initialDirection:3,opacity:.5,initialSize:5,nibAnchor:'canvas' as const,tiltResponse:'smooth' as const}
  const capture=new GeneratorAuthorCapture264(settings)
  settings.cameraAngle=20
  capture.append({kind:'start',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0})
