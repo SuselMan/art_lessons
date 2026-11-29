@@ -93,7 +93,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         if separation_fallback and not params.get('Hatching/separation'):
             raise ValueError('Hatching invalid intervals require explicit separation')
     wash=params.get('PaintOpAction','1')=='2'
-    if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing')):
+    if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','AirbrushOption/isAirbrushing')):
         raise ValueError('Hatching Wash223 requires an unmasked, non-erase, untimed root')
     if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
@@ -107,7 +107,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     erase_flag=enabled(erase_text)
     erase=erase_flag or params.get('CompositeOp','normal')=='erase'
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
-    if erase and (wash or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Hatching Erase224 requires ordinary Build-up root')
+    if erase and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
@@ -150,7 +150,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
-    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not (wash and not erase and enabled(params.get('Hatching/bool_opaquebackground'))):
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not (wash and enabled(params.get('Hatching/bool_opaquebackground'))):
         raise ValueError('Hatching texture erase inversion is not implemented')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
@@ -290,7 +290,7 @@ def hatching_preset(data,root,params,name,catalog,external):
                 h['nativeGeometry']={'version':2,'width':native_image_geometry['width'],'height':native_image_geometry['height']}
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
-    if erase:
+    if erase and not wash:
         from hatching_erase224 import hatching_erase224_scope
         d['version']=224
         d['behavior']['erase']=True
@@ -298,6 +298,8 @@ def hatching_preset(data,root,params,name,catalog,external):
     if wash:
         from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope,hatching_noisy_wash266_candidate,hatching_texture_wash267_candidate
         opaque=h.get('opaqueBackground') is True
+        if erase and (not opaque or not d.get('texture')):raise ValueError('Hatching Wash erase requires opaque textured root')
+        if erase:d['behavior']['erase']=True
         d['version']=(267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263) if opaque else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
         if not (hatching_texture_wash267_candidate(d) if d['version']==267 else hatching_noisy_wash266_candidate(d) if d['version']==266 else hatching_opaque_wash263_scope(d) if opaque else hatching_wash223_scope(d)):raise ValueError('Hatching Wash requires a supported root profile')

@@ -17,5 +17,7 @@ it.skipIf(process.env.GRAFETTO_GPU_TEST!=='1')('renders textured Hatching and re
   expect(result.different).toBe(0)
   expect(result.neutralReplay).toBe(0)
   expect(result.noiseEffect).toBeGreaterThan(0)
+  expect(result.erased).toBeGreaterThan(0)
+  expect(result.eraseReplay).toBe(0)
  }finally{await browser.close()}
 },60000)
