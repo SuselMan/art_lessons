@@ -25,6 +25,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingOpaqueWash263Scope(procedural)).toBe(true);expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:procedural}]})).toBe(true)
  const masked=structuredClone(procedural),child=structuredClone(procedural);child.version=190;delete child.hatching;masked.version=265;masked.behavior!.dual={brush:child,sampling:'independent',blendMode:'multiply'}
  expect(hasHatchingMaskWash265Candidate(masked)).toBe(true);expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,brush:{...child,version:27}}}})).toBe(false)
+ expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  for(const opaque of [false,true]){
   const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
   const role=resolveStationary195Role(timed)!;expect(hasHatchingTimedWash195Scope(timed)).toBe(true);expect(role).toEqual({family:'hatching',callback:'refreshOnly'});expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:timed}]})).toBe(true)
