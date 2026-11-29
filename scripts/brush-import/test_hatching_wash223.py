@@ -1,5 +1,5 @@
 """Ordinary native Hatching Wash uses the versioned alpha-darken path."""
-import base64, copy, io, json, tempfile, unittest
+import base64, copy, io, json, struct, tempfile, unittest
 from PIL import Image
 from pathlib import Path
 from brush_contract import Catalog
@@ -23,6 +23,13 @@ class HatchingWash223(unittest.TestCase):
     library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']}
     bundle=root/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}));restored=Catalog(root/'restored');portable_bundle(bundle,restored)
     self.assertEqual(restored.brushes,catalog.brushes)
+ def test_gbr_native_geometry_survives_public_import(self):
+  raw=struct.pack('>7I',29,2,12,7,4,0x47494d50,25)+b'\0'+bytes([0,0,0,128])*84
+  definition='<Brush type="gbr_brush" filename="tip.gbr" BrushVersion="2"/>'
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'preset.kpp';path.write_bytes(kpp(definition,'<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>',engine='hatchingbrush'))
+   catalog=Catalog(root/'out');convert_krita(path,catalog,{'tip.gbr':raw})
+   self.assertFalse(catalog.skipped);self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':12,'height':7})
  def test_private_mask265_assembles_hatching_and_pixel_child(self):
   from native_mask190 import lower_pair
   from krita_import import _preset_impl
