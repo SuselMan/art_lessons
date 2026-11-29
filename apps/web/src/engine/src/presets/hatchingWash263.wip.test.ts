@@ -11,6 +11,7 @@ import type{PencilPreset}from'./pencilPresets'
 import{DabSystem}from'../dabs/DabSystem'
 import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution}from'./independentMask190'
+import{hatchingMask265Binding,assertHatchingMask265Child}from'./hatchingMask265'
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
@@ -26,6 +27,10 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const masked=structuredClone(procedural),child=structuredClone(procedural);child.version=190;delete child.hatching;masked.version=265;masked.behavior!.dual={brush:child,sampling:'independent',blendMode:'multiply'}
  expect(hasHatchingMaskWash265Candidate(masked)).toBe(true);expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,brush:{...child,version:27}}}})).toBe(false)
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
+ const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)
+ expect(()=>assertHatchingMask265Child(masked,structuredClone(child),maskSignature)).toThrow()
+ child.opacity=.2;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.opacity=1
+ expect(()=>hatchingMask265Binding(masked,true)).toThrow()
  for(const opaque of [false,true]){
   const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
   const role=resolveStationary195Role(timed)!;expect(hasHatchingTimedWash195Scope(timed)).toBe(true);expect(role).toEqual({family:'hatching',callback:'refreshOnly'});expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:timed}]})).toBe(true)
