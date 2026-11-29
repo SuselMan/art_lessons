@@ -1078,6 +1078,14 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // Geometry/RNG still advance above, but a discarded tiny footprint must
       // not leave a high average behind for the next visible low-opacity dab.
       const emitted=behaviorStampsForDab(brush, dab, state, brush.tangentNormal?tangentNormalColor(brush.tangentNormal,dab,execution!.brushSource!.normalRotation!):color,sketchMask?{sketchMask}:undefined)
+      // Krita checks the dynamic scale against the generator's minimum 1px
+      // allocation, then queues even a transparent zero-diameter mask. Its
+      // queued opacity still contributes to subsequent Wash dabs.
+      if(emptyAutoGenerator && accumulation==='alphaDarken') {
+        if(typeof dab.sourceScale!=='number'||!Number.isFinite(dab.sourceScale))throw Error('Missing zero-generator source scale')
+        if(dab.sourceScale>=.01)for(const st of emitted)
+          advanceWashOpacity(state.washOpacity??={average:0,maximum:0},clamp(opacity*st.opacityScale))
+      }
       if(brush.bristle?.version===1){
         // The bristle producer returns fresh wrappers, never pending/state-owned stamps.
         // Compact only this invocation's array and place its wrappers without cloning each hair.

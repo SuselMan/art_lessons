@@ -7,7 +7,7 @@ import { hasIndependentMask190Scope, type Dab } from '@grafetto/shared'
 import { childSize187 } from '../../../../../../packages/shared/src/childAbsoluteSize187.testFixture'
 import { brush124, assets124, pixels124 } from '../../../../../../packages/shared/src/gihUnequalLightness124.testFixture'
 import { mask190ChildExecution, mask190RootExecution } from './independentMask190'
-import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs } from './brushExecutionContext'
+import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs, assertSameBrushExecutionContext } from './brushExecutionContext'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, type SecondarySamplingState } from './brushBehavior'
 import { captureLatchedRecordedPenInput, assertRecordedPen188Brush } from './recordedPen188'
 import { installBrushPixels } from './importedBrushes'
@@ -264,4 +264,11 @@ it('rejects a generator channel on legacy primary input before role execution',(
  expect(()=>assertBrushSourceInputs(root,[point()],undefined,primary)).not.toThrow()
  expect(()=>assertBrushSourceInputs(root,[{...point(),generatorDiameter:0}],undefined,primary)).toThrow('Invalid generator diameter')
  expect(()=>assertBrushSourceInputs(root,[],{...point(),generatorDiameter:0},primary)).toThrow('Invalid generator diameter')
+})
+
+it('rejects a generator capture policy change during a mask gesture',()=>{
+ const {primary}=pair()
+ const changed={...primary,maskRole190:{...primary.maskRole190!,needGenerator:!primary.maskRole190!.needGenerator}}
+ expect(()=>assertSameBrushExecutionContext(primary,changed)).toThrow('execution role changed')
+ expect(()=>assertSameBrushExecutionContext(primary,structuredClone(primary))).not.toThrow()
 })
