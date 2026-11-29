@@ -1,3 +1,4 @@
+import {autoGeneratorBinding} from './autoGeneratorBinding'
 import {autoGeneratorDabAdmitted} from './autoGeneratorAdmission'
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
@@ -804,6 +805,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
     if(brush.tip.generatorSize!==undefined||brush.behavior?.dual?.brush.tip.generatorSize!==undefined)throw Error('Auto-generator size option is not yet supported')
+    const autoGeneratorSignature=autoGeneratorBinding(brush,scratch.brushBehavior?.autoGeneratorSignature,!!scratch.brushBehavior)
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
@@ -989,6 +991,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
+    if(autoGeneratorSignature!==undefined)state.autoGeneratorSignature=autoGeneratorSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The

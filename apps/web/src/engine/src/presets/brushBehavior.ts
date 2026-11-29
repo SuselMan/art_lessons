@@ -34,6 +34,7 @@ import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushSta
 export interface BrushBehaviorState {
   /** Cloneable gesture identity survives RibbonScratch spill and replay. */
   imageErase262Signature?:string
+  autoGeneratorSignature?:string
   dyna?:DynaState
   tangentPoint209?:boolean
   maxPressure?:number
