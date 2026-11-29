@@ -73,6 +73,8 @@ def hatching_opaque_wash263_scope(d):
     if not isinstance(row,dict) or set(row)!={'sourceWidth','sourceHeight','maskBounds'} or any(type(row[k]) is not int or not 1<=row[k]<=2048 for k in ('sourceWidth','sourceHeight')):return False
     m=row['maskBounds']
     if not isinstance(m,dict) or set(m)!={'x','y','width','height'} or not all(n(m[k],0,1) for k in m) or m['width']<1/2048 or m['height']<1/2048 or m['x']+m['width']>1 or m['y']+m['height']>1:return False
+   native=h.get('nativeGeometry')
+   if native is not None and (native['version']!=2 or native['width']!=g['frames'][0]['sourceWidth'] or native['height']!=g['frames'][0]['sourceHeight']):return False
   if a['mode'] in ('pressure','velocity'):
    if type(a.get('rank')) is not int or not 1<=a['rank']<=(256 if a['mode']=='velocity' else 2147483647):return False
   elif 'rank' in a:return False
