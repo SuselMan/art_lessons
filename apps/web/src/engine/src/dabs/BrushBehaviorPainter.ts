@@ -808,7 +808,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
     let hatchingSignature:string|undefined
     if(brush.version===263||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
-      if(!(hasHatchingOpaqueWash263Scope(brush)||hasHatchingTimedWash195Scope(brush))||effectiveErase||execution?.maskRole190)throw Error('Invalid Hatching opaque Wash263 scope')
+      const timed=hasHatchingTimedWash195Scope(brush)
+      if(!(hasHatchingOpaqueWash263Scope(brush)||timed)||effectiveErase||execution?.maskRole190&&(!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
       hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }

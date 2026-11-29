@@ -8,6 +8,9 @@ import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{BehaviorScratch}from'../dabs/BrushBehaviorPainter'
 import type{PencilPreset}from'./pencilPresets'
+import{DabSystem}from'../dabs/DabSystem'
+import{shapingForDigitalBrush}from'./digitalBrushPresets'
+import{mask190RootExecution}from'./independentMask190'
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
@@ -20,7 +23,12 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,spacing:null}})).toBe(false)
  const procedural=structuredClone(b);procedural.tip={...procedural.tip,kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}}
  expect(hasHatchingOpaqueWash263Scope(procedural)).toBe(true);expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:procedural}]})).toBe(true)
- for(const opaque of [false,true]){const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false};expect(hasHatchingTimedWash195Scope(timed)).toBe(true);expect(resolveStationary195Role(timed)).toEqual({family:'hatching',callback:'refreshOnly'});expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:timed}]})).toBe(true)}
+ for(const opaque of [false,true]){
+  const timed=structuredClone(procedural);timed.version=195;if(!opaque)delete timed.hatching!.opaqueBackground;timed.behavior!.timing={version:2,rate:2,hostRate:2,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
+  const role=resolveStationary195Role(timed)!;expect(hasHatchingTimedWash195Scope(timed)).toBe(true);expect(role).toEqual({family:'hatching',callback:'refreshOnly'});expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:timed}]})).toBe(true)
+  const sampler=new DabSystem({shaping:shapingForDigitalBrush(timed,{size:true,opacity:true})}),pen={sourceTwist:0,sourceTangentialPressure:.5};sampler.recordedPen188=timed;sampler.captureSourceSize=true;sampler.captureSourceTime=true;sampler.captureSourceAngle=true;sampler.brushExecution=mask190RootExecution(timed,{brushRandom:{version:1,sequentialSeed:123,strokeSeed:456},...(opaque?{brushSource:{version:1,background:[20,80,200,128]}}:{})});sampler.stationary195={...role,updateSpacingBetweenDabs:false};sampler.timing=timed.behavior!.timing
+  expect(sampler.startStroke(20,20,1,0,0,16,0,0,0,pen)).toHaveLength(1);expect([100,200,300,400,500].flatMap(t=>[...sampler.continueTimedStroke(20,20,1,0,0,16,0,0,t,'hold',pen)])).toEqual([])
+ }
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),p=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto:vi.fn()}as unknown as AccumulationBuffer),coverage=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:buffer(),contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer,scratch={getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
  p.initGL();try{p.prepareHatching();const uniforms=vi.spyOn(gl,'uniform1f'),draw=vi.spyOn(gl,'drawArrays'),dab={x:10,y:10,size:4,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0},paint=()=>p.paint(target,[dab,dab],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,{brushSource:{version:1,background:[20,80,200,128]}})
   b.tip.profile=procedural.tip.profile;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
