@@ -9,6 +9,7 @@ export class GeneratorAuthorCapture264 {
   private transferring = false
   private durableTransfer = false
   private sequence = 0
+  private lastInput?: GeneratorInput264
   constructor(private settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
   append(input: GeneratorInput264): void {
     if(this.transferring && !this.durableTransfer)throw Error('Generator input transfer is in progress')
@@ -19,6 +20,7 @@ export class GeneratorAuthorCapture264 {
       this.current = []
     }
     this.current.push({...input})
+    this.lastInput = {...input}
     this.count++
   }
   /** Transfer exactly the oldest batch after its consumer accepts it. */
@@ -63,7 +65,9 @@ export class GeneratorAuthorCapture264 {
   }
   /** Cancellation retains the accepted prefix and ends at its last input. */
   finishCancelled(): boolean {
-    const last=this.current[this.current.length-1] ?? this.batches[this.batches.length-1]?.operations.at(-1)
+    // The accepted prefix may already belong to the durable outbox. Keep the
+    // final input separately so cancellation can still append its END.
+    const last=this.lastInput
     if(!last)return false
     if(last.kind!=='end')this.append({...last,kind:'end'})
     return true

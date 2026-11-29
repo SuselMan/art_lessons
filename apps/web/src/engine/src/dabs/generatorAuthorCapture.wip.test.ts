@@ -1,6 +1,14 @@
 import {expect,it} from 'vitest'
 import {GeneratorAuthorCapture264} from './generatorAuthorCapture.wip'
 import type {GeneratorInput264} from '../../../../../../packages/shared/src/generatorInputOperations.wip'
+it('ends a cancelled gesture after the accepted prefix was durably drained',async()=>{
+ const capture=new GeneratorAuthorCapture264()
+ capture.append({kind:'start',x:1,y:2,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0})
+ await capture.drainDurable(async()=>{})
+ expect(capture.finishCancelled()).toBe(true)
+ expect(capture.finishCancelled()).toBe(true)
+ expect(capture.snapshot()[0].operations).toMatchObject([{kind:'end',x:1,y:2}])
+})
 it('ends a cancelled accepted prefix exactly once at its last input',()=>{
  const capture=new GeneratorAuthorCapture264()
  expect(capture.finishCancelled()).toBe(false)
