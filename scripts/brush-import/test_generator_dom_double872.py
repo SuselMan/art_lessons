@@ -40,6 +40,14 @@ class GeneratorDomDouble872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().masking_brush(tmp,{'diameter':'1_0'})
    self.assertEqual(brush['descriptor']['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':.01})
+ def test_outside_runtime_diameter_is_explicitly_rejected(self):
+  from pathlib import Path
+  from brush_contract import Catalog
+  from krita_import import preset
+  for text in ('-1','10001'):
+   with self.subTest(value=text),tempfile.TemporaryDirectory() as tmp:
+    with self.assertRaisesRegex(ValueError,'outside supported'):
+     preset(fixtures.kpp(fixtures.generator(radius=text)),'radius.kpp',Catalog(Path(tmp)/'out'),{})
  def test_sketch_closed_scope_accepts_german_diameter(self):
   with tempfile.TemporaryDirectory() as tmp:
    brush=fixtures.LegacyRadius872Tests().sketch_import(tmp,radius='1,5')

@@ -1174,6 +1174,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if generator is None:
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
+        if source_size<0 or source_size>10000:
+            # Krita accepts these values; the engine's source/default geometry
+            # is bounded and silently clamping would change their behaviour.
+            raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
