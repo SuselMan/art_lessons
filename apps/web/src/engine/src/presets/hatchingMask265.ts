@@ -1,7 +1,7 @@
 import {brushAssetIds,hasHatchingMaskWash265Candidate,validateHatchingMask265Child,type BrushDescriptor} from '@grafetto/shared'
 import {importedAssetPixels} from './importedBrushes'
 
-/** Private capability prototype; the public paint paths still reject 265. */
+/** Validated root and child capability for Hatching's independent mask. */
 export interface HatchingMask265Capability { readonly root:BrushDescriptor; readonly signature:string }
 export function prepareHatchingMask265Capability(root:BrushDescriptor,assets:unknown,erase:boolean):HatchingMask265Capability {
  const signature=hatchingMask265Binding(root,erase)
