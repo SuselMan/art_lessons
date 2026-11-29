@@ -7,9 +7,10 @@ export class GeneratorAuthorCapture264 {
   private current: GeneratorInput264[] = []
   private count = 0
   private transferring = false
+  private durableTransfer = false
   constructor(private settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
   append(input: GeneratorInput264): void {
-    if(this.transferring)throw Error('Generator input transfer is in progress')
+    if(this.transferring && !this.durableTransfer)throw Error('Generator input transfer is in progress')
     // Bounded until the author transport can drain accepted operations.
     if (this.count >= 65536) throw Error('Generator input capture exceeds experimental limit')
     if (this.current.length === 1024) {
@@ -32,6 +33,26 @@ export class GeneratorAuthorCapture264 {
     this.count-=batch.operations.length
     this.settings=undefined
     return true
+  }
+  /** Keep capture ownership until durable transport explicitly accepts it. */
+  async drainDurable(accept: (batch: GeneratorInputOperations264) => Promise<void>): Promise<boolean> {
+    if(this.transferring)throw Error('Generator input transfer is in progress')
+    if(!this.batches.length && this.current.length) {
+      this.batches.push({version:1,operations:this.current})
+      this.current=[]
+    }
+    const batch=this.batches[0]
+    if(!batch)return false
+    const copy:GeneratorInputOperations264={version:1,operations:batch.operations.map(input=>({...input})),...(this.settings?{sampler:{...this.settings}}:{})}
+    this.transferring=true
+    this.durableTransfer=true
+    try {
+      await accept(copy)
+      this.batches.shift()
+      this.count-=batch.operations.length
+      this.settings=undefined
+      return true
+    } finally { this.durableTransfer=false; this.transferring=false }
   }
   snapshot(): GeneratorInputOperations264[] {
     return [...this.batches, ...(this.current.length ? [{version:1 as const,operations:this.current}] : [])]

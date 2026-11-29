@@ -1,6 +1,20 @@
 import {expect,it} from 'vitest'
 import {GeneratorAuthorCapture264} from './generatorAuthorCapture.wip'
 import type {GeneratorInput264} from '../../../../../../packages/shared/src/generatorInputOperations.wip'
+it('retains failed durable transfers and records inputs while storage is pending',async()=>{
+ const capture=new GeneratorAuthorCapture264()
+ const event:GeneratorInput264={kind:'move',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}
+ capture.append(event)
+ let reject!: (error:Error)=>void
+ const pending=new Promise<void>((_,fail)=>{reject=fail})
+ const transfer=capture.drainDurable(()=>pending)
+ capture.append({...event,x:1})
+ reject(Error('storage failed'))
+ await expect(transfer).rejects.toThrow('storage failed')
+ expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([0,1])
+ await capture.drainDurable(async()=>{})
+ expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([1])
+})
 it('preserves all input boundaries when the buffer splits and snapshots are isolated',()=>{
  const capture=new GeneratorAuthorCapture264()
  const event:GeneratorInput264={kind:'move',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}
