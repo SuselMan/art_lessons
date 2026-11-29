@@ -118,6 +118,7 @@ import {
   OperationLog, pixelReadLayerIds, pixelWriteLayerIds, type LogEntry, type PixelOperation,
 } from './src/oplog/OperationLog'
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
+import type { GeneratorInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
 import {
   PENCIL_PRESETS, PENCIL_GRADES, GRAPHITE_GRAIN_DEFAULT,
@@ -2307,6 +2308,14 @@ export class PencilEngine implements PencilEngineAPI {
   private _strokePreset: string
   private _strokeColor: [number, number, number]
   private _strokeDabs: Dab[]
+  // Experimental author capture. Kept private while server admission and
+  // operation-aware rendering remain closed. Never silently truncate a stroke.
+  private _generatorInput264: GeneratorInput264[] | null = null
+  private _captureGeneratorInput264(input: GeneratorInput264): void {
+    if (!this._generatorInput264) return
+    if (this._generatorInput264.length >= 1024) throw Error('Generator input capture exceeds experimental limit')
+    this._generatorInput264.push(input)
+  }
   /** (#573) The last dab of the gesture's previous chunk, once
    *  _flushStrokeChunk has emptied _strokeDabs — so the next batch still
    *  knows its predecessor. Without it the first dab after every 800-dab
@@ -7746,6 +7755,7 @@ export class PencilEngine implements PencilEngineAPI {
     // SmudgePainter.paint does it off this stroke's own id, so the local and the
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
+    this._generatorInput264 = this._dabs.captureGeneratorSize ? [] : null
     this._strokeChunkTail = undefined
     this._strokeChunkBox = null
     // #482: the running arc length and the speed-contact factor both used to
@@ -7809,7 +7819,9 @@ export class PencilEngine implements PencilEngineAPI {
       const cfg = this._dwellCfg
       this._dwellTimer = setInterval(() => this._paintDwellDab(cfg), cfg.intervalMs)
     }
-    const dabs = this._gridAuthor?.committed?(()=>{this._dabs=this._gridAuthor!.sampler;return this._gridAuthor!.dabs})():this._dabs.startStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,this._normalizedBrushSpeed(e),e.timeStamp-this._strokeStartTimestamp,captureLatchedRecordedPenInput(this._dabs.recordedPen188,e))
+    const startSpeed=this._normalizedBrushSpeed(e), startTime=e.timeStamp-this._strokeStartTimestamp, startPen=captureLatchedRecordedPenInput(this._dabs.recordedPen188,e)
+    this._captureGeneratorInput264({kind:'start',x,y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:startTime,...(startSpeed===undefined?{}:{normalizedSpeed:startSpeed}),...startPen})
+    const dabs = this._gridAuthor?.committed?(()=>{this._dabs=this._gridAuthor!.sampler;return this._gridAuthor!.dabs})():this._dabs.startStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,startSpeed,startTime,startPen)
     this._paintStrokeDabs(dabs, e.speed, this._gridAuthor?.firstElapsed??0)
     this._display()
     this._handlers.strokeStart?.(e)
@@ -7853,7 +7865,9 @@ export class PencilEngine implements PencilEngineAPI {
     }
     if(this._dabs.timing)this._airbrushInput={...e,x,y}
     const sourceTime=this._dabs.timing?this._timedElapsed():e.timeStamp-this._strokeStartTimestamp
-    const dabs = this._dabs.continueStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,this._normalizedBrushSpeed(e),sourceTime,captureLatchedRecordedPenInput(this._dabs.recordedPen188,e))
+    const normalizedSpeed=this._normalizedBrushSpeed(e), pen=captureLatchedRecordedPenInput(this._dabs.recordedPen188,e)
+    this._captureGeneratorInput264({kind:'move',x,y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:sourceTime,...(normalizedSpeed===undefined?{}:{normalizedSpeed}),...pen})
+    const dabs = this._dabs.continueStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,normalizedSpeed,sourceTime,pen)
     let painted = false
     if (dabs.length) {
       const t0 = performance.now()
@@ -7973,7 +7987,9 @@ export class PencilEngine implements PencilEngineAPI {
     const t0 = this._debug ? performance.now() : 0
     const held=this._airbrushInput
     const finalTime=capturedTime??(this._dabs.timing?this._timedElapsed():e.timeStamp-this._strokeStartTimestamp)
+    if(!catchupDone && held && !e.cancelled)this._captureGeneratorInput264({kind:'move',x:held.x,y:held.y,pressure:held.pressure,tiltX:held.tiltX,tiltY:held.tiltY,baseSize:this._physicalSize,speed:0,normalizedSpeed:0,time:finalTime,...captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)})
     const dabs = !catchupDone && held && !e.cancelled ? this._dabs.continueStroke(held.x,held.y,held.pressure,held.tiltX,held.tiltY,this._physicalSize,0,0,finalTime,captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)) : []
+    this._captureGeneratorInput264({kind:'end',x:e.x,y:e.y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:finalTime})
     dabs.push(...this._dabs.endStroke(this._physicalSize, e.speed))
     const endpointBrush=this._strokeTool==='digitalBrush' ? digitalBrushFromPreset(this._strokePreset) : undefined
     const endInput=endpointBrush?.mypaint||endpointBrush?.behavior?.dual?.sampling==='independent' ? this._dabs.peekEndSample(this._physicalSize,e.speed) : undefined
@@ -8122,6 +8138,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._strokeLayerId = null
     this._strokeExtraLayerIds = []
     this._strokeDabs = []
+    this._generatorInput264 = null
     this._strokeChunkTail = undefined
     this._strokeChunkBox = null
     // (#536) …and only now may the *next* stroke read it. It has been on screen
