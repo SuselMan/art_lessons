@@ -34,7 +34,8 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
     const child=brush.behavior!.dual!.brush,previous=execution?.maskRole190
     if(previous){if(previous.version!==265||previous.role!=='primary'||previous.rootId!==brush.id||previous.childId!==child.id||previous.hatching265Snapshot!==signature)throw Error('Invalid or changed Hatching mask265 execution');return execution}
     const speed=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;if('control'in v&&v.control==='speed')return true;return Object.entries(v).some(([k,x])=>k!=='dual'&&speed(x))}
-    return {...execution,maskRole190:{version:265,rootId:brush.id,childId:child.id,role:'primary',hatching265Snapshot:signature,needTime:brushRequiresSourceTime(brush),needSpeed:[brush,child].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speed(b.behavior)),needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush)}}
+    const stationary195=brush.behavior?.timing?{family:'hatching' as const,callback:'refreshOnly' as const}:undefined
+    return {...execution,maskRole190:{version:265,...(stationary195?{stationary195}:{}),rootId:brush.id,childId:child.id,role:'primary',hatching265Snapshot:signature,needTime:brushRequiresSourceTime(brush),needSpeed:[brush,child].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speed(b.behavior)),needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush)}}
   }
   if (brush.version !== 190 && brush.version !== 191 && brush.version !== 192 && brush.version !== 193 && brush.version !== 194 && brush.version !== 195 && brush.version !== 202 && brush.version !== 212 && brush.version !== 260) return execution
   if (execution?.maskRole190?.role === 'child') {

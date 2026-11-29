@@ -106,6 +106,7 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
  const {dual:_,...withoutDual}=behavior
+ if(withoutDual.timing!==undefined)return hasHatchingTimedWash195Scope({...d,version:195,behavior:withoutDual})
  return hasHatchingOpaqueWash263Scope({...d,version:263,hatching:{...hatching,opaqueBackground:true},behavior:withoutDual})
 }
 
