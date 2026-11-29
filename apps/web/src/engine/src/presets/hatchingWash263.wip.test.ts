@@ -11,7 +11,7 @@ import type{PencilPreset}from'./pencilPresets'
 import{DabSystem}from'../dabs/DabSystem'
 import{shapingForDigitalBrush}from'./digitalBrushPresets'
 import{mask190RootExecution}from'./independentMask190'
-import{hatchingMask265Binding,assertHatchingMask265Child}from'./hatchingMask265'
+import{hatchingMask265Binding,assertHatchingMask265Child,prepareHatchingMask265Capability,requireHatchingMask265Child}from'./hatchingMask265'
 
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
@@ -27,12 +27,14 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const masked=structuredClone(procedural),child=structuredClone(procedural);child.version=190;delete child.hatching;masked.version=265;masked.behavior!.dual={brush:child,sampling:'independent',blendMode:'multiply'}
  expect(hasHatchingMaskWash265Candidate(masked)).toBe(true);expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,brush:{...child,version:27}}}})).toBe(false)
  expect(validateHatchingMask265Child(masked,library.assets)).toBe(true)
+ const capability=prepareHatchingMask265Capability(masked,library.assets,false);requireHatchingMask265Child(capability,child)
+ expect(()=>requireHatchingMask265Child(capability,structuredClone(child))).toThrow()
  const originalMask=child.tip.mask;child.tip.mask=('asset:'+'a'.repeat(64)) as `asset:${string}`;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.mask=originalMask
  const originalAspect=child.tip.aspect;child.tip.aspect=-1;expect(validateHatchingMask265Child(masked,library.assets)).toBe(false);child.tip.aspect=originalAspect
  expect(hasHatchingMaskWash265Candidate({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual,sizePolicy:null}}})).toBe(false)
  const maskSignature=hatchingMask265Binding(masked,false);assertHatchingMask265Child(masked,child,maskSignature)
  expect(()=>assertHatchingMask265Child(masked,structuredClone(child),maskSignature)).toThrow()
- const childOpacity=child.opacity;child.opacity=.2;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.opacity=childOpacity
+ const childOpacity=child.opacity;child.opacity=.2;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();expect(()=>requireHatchingMask265Child(capability,child)).toThrow();child.opacity=childOpacity
  expect(hatchingMask265Binding({...masked,behavior:{...masked.behavior,dual:{...masked.behavior!.dual}}},false,maskSignature)).toBe(maskSignature)
  child.version=27;expect(()=>assertHatchingMask265Child(masked,child,maskSignature)).toThrow();child.version=190
  expect(()=>hatchingMask265Binding(masked,true)).toThrow()

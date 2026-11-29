@@ -1,4 +1,15 @@
-import {hasHatchingMaskWash265Candidate,type BrushDescriptor} from '@grafetto/shared'
+import {hasHatchingMaskWash265Candidate,validateHatchingMask265Child,type BrushDescriptor} from '@grafetto/shared'
+
+/** Private capability prototype; the public paint paths still reject 265. */
+export interface HatchingMask265Capability { readonly root:BrushDescriptor; readonly signature:string }
+export function prepareHatchingMask265Capability(root:BrushDescriptor,assets:unknown,erase:boolean):HatchingMask265Capability {
+ const signature=hatchingMask265Binding(root,erase)
+ if(!validateHatchingMask265Child(root,assets))throw Error('Invalid Hatching mask265 child or resources')
+ return Object.freeze({root,signature})
+}
+export function requireHatchingMask265Child(capability:HatchingMask265Capability,child:BrushDescriptor):void {
+ assertHatchingMask265Child(capability.root,child,capability.signature)
+}
 
 /** Private WIP preflight. This does not authorize rendering or library admission. */
 export function hatchingMask265Binding(root:BrushDescriptor,erase:boolean,previous?:string):string {
