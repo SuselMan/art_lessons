@@ -52,6 +52,19 @@ it('captures timed hatching mask inputs through author, preview and replay',asyn
   const pixels=(tiles:typeof authorTiles)=>tiles.slice().sort((a,b)=>a.originY-b.originY||a.originX-b.originX).map(t=>({x:t.originX,y:t.originY,data:t.buffer.readPixels()}))
   expect(pixels(peerTiles)).toEqual(pixels(authorTiles))
   expect(pixels(chunked['_layers'].get('ink')!.allResident())).toEqual(pixels(authorTiles))
+  // KisAutoBrush::setUserEffectiveSize changes the generator diameter, but
+  // the brush's constructor allocation dimensions remain unchanged.
+  const rects=()=>geometryUniform.mock.calls.filter(([location])=>(location as unknown as {name?:string})?.name==='u_hatchBackgroundRect')
+  const before=rects().at(-1)!;expect(before).toBeDefined()
+  geometryUniform.mockClear();author.setSize(32)
+  author['_onStart'](pointerSample(8,8,{pressure:1,timeStamp:100}))
+  author['_onMove'](pointerSample(20,8,{pressure:1,timeStamp:105}))
+  author['_onEnd'](pointerSample(32,8,{pressure:1,timeStamp:110}))
+  await vi.waitFor(()=>expect(author['_authorInput'].pending).toBe(false))
+  if(author['_authorInputError'])throw author['_authorInputError']
+  const after=rects().at(-1)!;expect(after).toBeDefined()
+  expect(after[3]-after[1]).toBe(before[3]-before[1])
+  expect(after[4]-after[2]).toBe(before[4]-before[2])
   const bad={...dabs[0],sourceSize:undefined,sourceScale:undefined}
   const invalid=makeStroke('peer','ink',[],{tool:'digitalBrush',preset,strokeId:op.strokeId,brushSource:op.brushSource,brushRandom:op.brushRandom,dabs:undefined,dabsPacked:packDabs([bad])})
   const draw=vi.spyOn(peer['gl'],'drawArrays')
