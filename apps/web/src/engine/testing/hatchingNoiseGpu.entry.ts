@@ -21,7 +21,7 @@ async function run(invert=false,masked=false) {
   author._onStart(pointerSample(20,40,{pressure:1,timeStamp:0}));author._onMove(pointerSample(40,40,{pressure:1,timeStamp:10}));author._onMove(pointerSample(60,40,{pressure:1,timeStamp:20}));author._onEnd(pointerSample(80,40,{pressure:1,timeStamp:30}))
   for(let i=0;i<100&&author._authorInput.pending;i++)await new Promise(r=>setTimeout(r,10))
   if(author._authorInputError)throw author._authorInputError
-  const op=author.getOperations().find((x:any)=>x.type==='stroke');if(!op)throw Error('missing stroke')
+  const op=author.getOperations().find((x:any)=>x.type==='stroke');if(!op)throw Error('missing stroke');if(!op.brushRandom||!op.brushSource?.background)throw Error('missing captured seed or background')
   peer.appendOperation(op,'remote')
   const pixels=(e:any)=>e._layers.get('ink').allResident().sort((a:any,b:any)=>a.originY-b.originY||a.originX-b.originX).flatMap((t:any)=>Array.from(t.buffer.readPixels()) as number[])
   const a=pixels(author),b=pixels(peer)

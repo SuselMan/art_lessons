@@ -81,7 +81,7 @@ def hatching_opaque_wash263_scope(d):
  return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'tip':{k:v for k,v in tip.items() if k!='imageSampling'}})
 
 def hatching_noisy_wash266_candidate(d):
- """Structural probe only; does not grant runtime or portable authority."""
+ """Closed procedural noisy opaque Wash scope for revision 266."""
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=266:return False
  tip=d.get('tip')
  if not isinstance(tip,dict) or tip.get('kind')!='procedural':return False

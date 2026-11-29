@@ -87,7 +87,7 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  return hasHatchingWash223Scope({...d,version:223,hatching:rest,tip:tipWithoutSampling})
 }
 
-/** Structural probe only; does not grant runtime or library authority. */
+/** Closed procedural noisy opaque Wash scope for revision 266. */
 export function hasHatchingNoisyWash266Candidate(v:unknown):boolean {
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const d=v as Record<string,unknown>,tip=d.tip
