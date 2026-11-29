@@ -299,9 +299,8 @@ def hatching_preset(data,root,params,name,catalog,external):
         from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope,hatching_noisy_wash266_candidate,hatching_texture_wash267_candidate
         opaque=h.get('opaqueBackground') is True
         from independent_mask190 import COMPONENT190
-        if erase and not COMPONENT190.get() and not d.get('texture'):raise ValueError('Hatching Wash erase requires textured or masked root')
         if erase:d['behavior']['erase']=True
-        d['version']=267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263 if opaque or COMPONENT190.get() else 223
+        d['version']=267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263 if opaque or erase or COMPONENT190.get() else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
         scope_d={**d,'behavior':{k:v for k,v in d['behavior'].items() if k!='erase'}} if erase and not d.get('texture') and COMPONENT190.get() else d
         if not opaque and COMPONENT190.get():scope_d={**scope_d,'hatching':{**scope_d['hatching'],'opaqueBackground':True}}

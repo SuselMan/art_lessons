@@ -12,7 +12,7 @@ def hatching_wash223_scope(d):
 def hatching_opaque_wash263_scope(d):
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=263 or set(d)-{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'}:return False
  h=d.get('hatching')
- if not isinstance(h,dict) or h.get('opaqueBackground') is not True:return False
+ if not isinstance(h,dict) or h.get('opaqueBackground',True) is not True:return False
  if set(h)-{'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'} or type(h.get('version')) is not int or h['version']!=1:return False
  if 'nativeGeometry' in h:
   g=h['nativeGeometry']
@@ -35,7 +35,7 @@ def hatching_opaque_wash263_scope(d):
  dynamics=h.get('dynamics',{})
  if not isinstance(dynamics,dict) or set(dynamics)-{'angle','cross','separation','thickness'} or any(not isinstance(v,list) or len(v)>4 for v in dynamics.values()):return False
  behavior=d.get('behavior')
- if not isinstance(behavior,dict) or set(behavior)-{'version','speedInput','rendering','spacing','dynamics','modulations'} or type(behavior.get('version')) is not int or behavior['version']!=2:return False
+ if not isinstance(behavior,dict) or set(behavior)-{'version','speedInput','rendering','spacing','dynamics','modulations','erase'} or 'erase' in behavior and behavior['erase'] is not True or type(behavior.get('version')) is not int or behavior['version']!=2:return False
  render=behavior.get('rendering')
  if not isinstance(render,dict) or set(render)!={'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'} or render.get('burntEdgesMode')!='multiply':return False
  if any(k in behavior and not isinstance(behavior[k],dict) for k in ('dynamics','modulations')):return False
@@ -78,7 +78,7 @@ def hatching_opaque_wash263_scope(d):
   if tip['kind']!='procedural' or 'mask' in tip or not isinstance(p,dict) or set(p)!={'kind','shape','horizontalFade','verticalFade','antialias'} or p['kind']!='standard' or p['shape'] not in ('ellipse','rectangle') or not n(p['horizontalFade'],0,1) or not n(p['verticalFade'],0,1) or type(p['antialias']) is not bool:return False
  elif tip['kind']=='procedural':return False
  without_background={k:v for k,v in h.items() if k!='opaqueBackground'}
- return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'tip':{k:v for k,v in tip.items() if k!='imageSampling'}})
+ return hatching_wash223_scope({**d,'version':223,'hatching':without_background,'behavior':{k:v for k,v in behavior.items() if k!='erase'},'tip':{k:v for k,v in tip.items() if k!='imageSampling'}})
 
 def hatching_noisy_wash266_candidate(d):
  """Closed procedural noisy opaque Wash scope for revision 266."""
