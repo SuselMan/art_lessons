@@ -28,3 +28,19 @@ export function isGeneratorInputOperations264(value:unknown):value is GeneratorI
       && (p.sourceTangentialPressure===undefined || numberIn(p.sourceTangentialPressure,0,1))
   })
 }
+
+/** Validate boundaries across chunks before mutating an input sampler. */
+export function advanceGeneratorInput264(
+  state: 'initial' | 'active' | 'ended', batch: GeneratorInputOperations264,
+): 'active' | 'ended' {
+  if(!isGeneratorInputOperations264(batch))throw Error('generator input: invalid batch')
+  let next: 'initial' | 'active' | 'ended' = state
+  for(const operation of batch.operations){
+    if(next==='initial' && operation.kind==='start')next='active'
+    else if(next==='active' && operation.kind==='move')continue
+    else if(next==='active' && operation.kind==='end')next='ended'
+    else throw Error('generator input: invalid operation order')
+  }
+  if(next==='initial')throw Error('generator input: missing start')
+  return next
+}
