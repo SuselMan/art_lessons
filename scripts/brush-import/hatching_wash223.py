@@ -34,16 +34,16 @@ def hatching_opaque_wash263_scope(d):
  behavior=d.get('behavior')
  if not isinstance(behavior,dict) or set(behavior)-{'version','speedInput','rendering','spacing','dynamics','modulations'} or type(behavior.get('version')) is not int or behavior['version']!=2:return False
  render=behavior.get('rendering')
- if not isinstance(render,dict) or set(render)-{'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'} or render.get('burntEdgesMode')!='multiply':return False
+ if not isinstance(render,dict) or set(render)!={'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'} or render.get('burntEdgesMode')!='multiply':return False
  if any(k in behavior and not isinstance(behavior[k],dict) for k in ('dynamics','modulations')):return False
  targets={'size','angle','roundness','scatter','count','flow','opacity','hue','saturation','brightness','grainDepth','sharpness','softness','lightnessStrength'}
  for section in ('dynamics','modulations'):
   controls=behavior.get(section,{})
   if set(controls)-targets or section=='modulations' and any(not isinstance(v,list) or len(v)>4 for v in controls.values()):return False
  speed=behavior.get('speedInput')
- if speed is not None and (not isinstance(speed,dict) or set(speed)!={'version','space','maximum','estimator'} or type(speed.get('version')) is not int or speed['version']!=1 or speed.get('space')!='view' or speed.get('estimator')!='grafettoEMA30ms' or not n(speed.get('maximum'),.001,1000)):return False
+ if 'speedInput' in behavior and (not isinstance(speed,dict) or set(speed)!={'version','space','maximum','estimator'} or type(speed.get('version')) is not int or speed['version']!=1 or speed.get('space')!='view' or speed.get('estimator')!='grafettoEMA30ms' or not n(speed.get('maximum'),.001,1000)):return False
  spacing=behavior.get('spacing')
- if spacing is not None:
+ if 'spacing' in behavior:
   if not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','dynamics','isotropic','axisScale','angleOffset'} or spacing.get('mode') not in ('kritaAuto','diameter') or not n(spacing.get('coefficient'),0 if spacing.get('mode')=='diameter' else .001,100):return False
   if 'isotropic' in spacing and type(spacing['isotropic']) is not bool:return False
   if 'angleOffset' in spacing and not n(spacing['angleOffset'],-math.pi,math.pi):return False

@@ -16,6 +16,8 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  expect(hasHatchingOpaqueWash263Scope({...b,spacing:NaN})).toBe(false)
  expect(hasHatchingOpaqueWash263Scope({...b,tip:{...b.tip,kind:'bogus'}})).toBe(false)
  expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,modulations:'bogus'}})).toBe(false)
+ expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,speedInput:null}})).toBe(false)
+ expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,spacing:null}})).toBe(false)
  const procedural=structuredClone(b);procedural.tip={...procedural.tip,kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}}
  expect(hasHatchingOpaqueWash263Scope(procedural)).toBe(true);expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:procedural}]})).toBe(true)
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),p=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto:vi.fn()}as unknown as AccumulationBuffer),coverage=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:buffer(),contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer,scratch={getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
