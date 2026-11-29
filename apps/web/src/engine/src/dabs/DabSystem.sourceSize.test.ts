@@ -13,6 +13,7 @@ describe('canonical source request capture',()=>{
     const s=system(false);s.captureGeneratorSize=true
     const first=s.startStroke(0,20,1,0,0,0)[0]
     expect(first.generatorDiameter).toBe(0)
+    expect(first.size).toBe(0)
     expect(unpackDabs(packDabs([codecDab(first)]))[0].generatorDiameter).toBe(0)
     expect(s.peekEndSample(0)?.generatorDiameter).toBe(0)
     const resized=system(false);resized.captureGeneratorSize=true
