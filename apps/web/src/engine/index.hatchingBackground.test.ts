@@ -42,3 +42,24 @@ it('renders recorded background through the real hatching request shader without
   expect(calls.every(([,r,g,b,a])=>r===20/255&&g===100/255&&b===180/255&&a===128/255)).toBe(true)
  }finally{engine.destroy()}
 })
+
+it('captures and reuses the background for a 263 opaque Wash',async()=>{
+ const brush=descriptor();brush.version=263;brush.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'alphaDarken',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+ installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'Opaque wash WIP',source:'qa',warnings:[],descriptor:brush}]})
+ const{engine}=createTestEngine({}, {width:96,height:64})
+ try{
+  await paperReady(engine);engine.initLayer('L');engine.setActiveLayer('L');engine.setTool('digitalBrush');engine.setPencil(`brush:${brush.id}@263`)
+  engine.setHatchingBackground([20,100,180,128]);const captured=engine['_captureAuthorStart'](pointerSample(10,20),0)?.brushSource
+  expect(captured?.background).toEqual([20,100,180,128]);engine.setHatchingBackground([255,0,0,255])
+  const uniform=vi.spyOn(engine['gl'],'uniform4f'),mode=vi.spyOn(engine['gl'],'uniform1f')
+  const operation=makeStroke('peer','L',[dab(20,32,{size:20,pressure:.5}),dab(40,32,{size:20,pressure:.5})],{tool:'digitalBrush',preset:`brush:${brush.id}@263`,color:[1,0,0],strokeEnd:true,brushSource:captured!,strokeId:createBrushSourceNonce('hatchsource263',captured!)})
+  engine.appendOperation(operation,'remote')
+  const calls=uniform.mock.calls.filter(([location])=>location&&Reflect.get(location,'name')==='u_hatchBackground')
+  expect(calls.length).toBeGreaterThan(0);expect(calls.every(([,r,g,b,a])=>r===20/255&&g===100/255&&b===180/255&&a===128/255)).toBe(true)
+  expect(mode.mock.calls.some(([location,value])=>location&&Reflect.get(location,'name')==='u_washMode'&&value===2)).toBe(true)
+  uniform.mockClear();mode.mockClear();engine['_rebuildLayer']('L')
+  const replay=uniform.mock.calls.filter(([location])=>location&&Reflect.get(location,'name')==='u_hatchBackground')
+  expect(replay.length).toBeGreaterThan(0);expect(replay.every(([,r,g,b,a])=>r===20/255&&g===100/255&&b===180/255&&a===128/255)).toBe(true)
+  expect(mode.mock.calls.some(([location,value])=>location&&Reflect.get(location,'name')==='u_washMode'&&value===2)).toBe(true)
+ }finally{engine.destroy()}
+})
