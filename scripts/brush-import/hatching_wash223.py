@@ -131,9 +131,9 @@ def hatching_mask_wash265_candidate(d):
  size=dual.get('sizePolicy')
  if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
- if 'erase' in b:return False
- behavior={k:v for k,v in b.items() if k not in ('dual','timing')}
- root={**d,'hatching':{**h,'opaqueBackground':True},'behavior':behavior}
+ if 'erase' in b and (b['erase'] is not True or 'texture' not in d):return False
+ behavior={k:v for k,v in b.items() if k not in ('dual','timing','erase')}
+ root={**d,'hatching':{**h,'opaqueBackground':True},'behavior':{**behavior,**({'erase':True} if b.get('erase') is True else {})}}
  if 'timing' in b:
   tip=root.get('tip')
   if not isinstance(tip,dict):return False

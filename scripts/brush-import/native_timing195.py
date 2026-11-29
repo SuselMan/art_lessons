@@ -140,5 +140,6 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
         if engine!='hatchingbrush':raise ValueError('Invalid Hatching mask timer authority')
         validation={k:v for k,v in d.items() if k!='texture'}
         validation['tip']={k:v for k,v in d['tip'].items() if k!='autoNoise'}
+        validation['behavior']={k:v for k,v in d['behavior'].items() if k!='erase'}
     validate_portable195(validation,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
     return result

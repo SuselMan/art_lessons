@@ -107,7 +107,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     erase_flag=enabled(erase_text)
     erase=erase_flag or params.get('CompositeOp','normal')=='erase'
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
-    if erase and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')
+    if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha

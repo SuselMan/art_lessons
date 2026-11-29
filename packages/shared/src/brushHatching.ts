@@ -144,9 +144,9 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(Object.keys(mask).some(k=>!['brush','blendMode','sampling','sizePolicy'].includes(k))||mask.sampling!=='independent'||typeof mask.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(mask.blendMode)||!nativeMaskComponentStructure(mask.brush,false,190))return false
  if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
- const {dual:_,timing,...withoutDual}=behavior
- if(withoutDual.erase!==undefined)return false
- const root={...d,hatching:{...hatching,opaqueBackground:true},behavior:withoutDual}
+ const {dual:_,timing,erase,...withoutDual}=behavior
+ if(erase!==undefined&&(erase!==true||d.texture===undefined))return false
+ const root={...d,hatching:{...hatching,opaqueBackground:true},behavior:{...withoutDual,...(erase===true?{erase:true}:{})}}
  if(timing!==undefined){
   const {texture:__,...plain}=root
   const tip=plain.tip as Record<string,unknown>

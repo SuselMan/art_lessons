@@ -66,10 +66,10 @@ export function assertMaster260BoundChild(root:BrushDescriptor,child:BrushDescri
 export function assertHatching265BoundChild(root:BrushDescriptor,child:BrushDescriptor,execution?:BrushExecutionContext):void {
  const role=execution?.maskRole190
  if(root.version!==265||root.behavior?.dual?.brush!==child||role?.version!==190||role.role!=='child'||role.rootId!==root.id||role.childId!==child.id||!role.hatching265Snapshot)throw Error('Invalid Hatching mask265 child capability')
- hatchingMask265Binding(root,false,role.hatching265Snapshot)
+ hatchingMask265Binding(root,!!root.behavior?.erase,role.hatching265Snapshot)
 }
 export function mask190ChildExecution(root: BrushDescriptor, execution?: BrushExecutionContext): BrushExecutionContext | undefined {
-  if(root.version===265){const role=execution?.maskRole190;if(!role||role.version!==265||role.role!=='primary'||role.rootId!==root.id||role.childId!==root.behavior?.dual?.brush.id||!role.hatching265Snapshot)throw Error('Missing Hatching mask265 primary capability');hatchingMask265Binding(root,false,role.hatching265Snapshot);return {...execution,maskRole190:{...role,version:190,role:'child'}}}
+  if(root.version===265){const role=execution?.maskRole190;if(!role||role.version!==265||role.role!=='primary'||role.rootId!==root.id||role.childId!==root.behavior?.dual?.brush.id||!role.hatching265Snapshot)throw Error('Missing Hatching mask265 primary capability');hatchingMask265Binding(root,!!root.behavior?.erase,role.hatching265Snapshot);return {...execution,maskRole190:{...role,version:190,role:'child'}}}
   if (root.version !== 190 && root.version !== 191 && root.version !== 194 && root.version !== 195 && root.version !== 212 && root.version !== 260) return execution
   if (!root.behavior?.dual || mask190Role(root, execution) !== 'primary' || (root.version===212 && (!hasParticleMask212Candidate(root) || root.behavior.dual.brush.id!==execution?.maskRole190?.childId))) throw Error('Mask190 child requires validated primary execution')
   // The194/195/212 roots own a child of its own revision family. The child role
