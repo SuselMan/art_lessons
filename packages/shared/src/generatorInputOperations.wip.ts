@@ -1,0 +1,30 @@
+/** Experimental capture for generator replay. Not admitted by the public protocol. */
+export type GeneratorInput264 = {
+  kind: 'start' | 'move' | 'end'
+  x: number; y: number; pressure: number; tiltX: number; tiltY: number
+  baseSize: number; speed: number; time: number
+  normalizedSpeed?: number; sourceTwist?: number; sourceTangentialPressure?: number
+}
+export type GeneratorInputOperations264 = { version: 1; operations: GeneratorInput264[] }
+const required = ['kind','x','y','pressure','tiltX','tiltY','baseSize','speed','time'] as const
+const optional = ['normalizedSpeed','sourceTwist','sourceTangentialPressure'] as const
+const fields: readonly string[] = [...required,...optional]
+const numberIn = (n:unknown,min:number,max:number):n is number => typeof n==='number' && Number.isFinite(n) && n>=min && n<=max
+/** Reject unknown fields and unbounded batches before replay or allocation. */
+export function isGeneratorInputOperations264(value:unknown):value is GeneratorInputOperations264 {
+  if(!value || typeof value!=='object' || Array.isArray(value))return false
+  const v=value as Record<string,unknown>
+  if(Object.keys(v).length!==2 || v.version!==1 || !Array.isArray(v.operations) || v.operations.length<1 || v.operations.length>1024)return false
+  return v.operations.every((item:unknown)=>{
+    if(!item || typeof item!=='object' || Array.isArray(item))return false
+    const p=item as Record<string,unknown>
+    if(Object.keys(p).some(k=>!fields.includes(k)) || required.some(k=>!Object.hasOwn(p,k)))return false
+    return (p.kind==='start'||p.kind==='move'||p.kind==='end')
+      && numberIn(p.x,-1e8,1e8) && numberIn(p.y,-1e8,1e8) && numberIn(p.pressure,0,1)
+      && numberIn(p.tiltX,-90,90) && numberIn(p.tiltY,-90,90) && numberIn(p.baseSize,0,100000)
+      && numberIn(p.speed,0,1e8) && numberIn(p.time,0,86400000)
+      && (p.normalizedSpeed===undefined || numberIn(p.normalizedSpeed,0,1))
+      && (p.sourceTwist===undefined || numberIn(p.sourceTwist,0,359.99999999999994))
+      && (p.sourceTangentialPressure===undefined || numberIn(p.sourceTangentialPressure,0,1))
+  })
+}
