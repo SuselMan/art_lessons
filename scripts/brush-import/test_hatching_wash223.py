@@ -37,6 +37,13 @@ class HatchingWash223(unittest.TestCase):
    root=Path(tmp);path=root/'preset.kpp';path.write_bytes(kpp(definition,'<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>',engine='hatchingbrush'))
    catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.abr':fixture()})
    self.assertFalse(catalog.skipped);self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':2,'height':1})
+ def test_svg_native_geometry_survives_public_import(self):
+  from test_captured_svg import SVG
+  definition='<Brush type="svg_brush" filename="own.svg" BrushVersion="2"/>'
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'preset.kpp';path.write_bytes(kpp(definition,'<param name="PaintOpAction">2</param><param name="Hatching/bool_opaquebackground">true</param>',engine='hatchingbrush'))
+   catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.svg':SVG})
+   self.assertFalse(catalog.skipped);self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':1000,'height':500})
  def test_private_mask265_assembles_hatching_and_pixel_child(self):
   from native_mask190 import lower_pair
   from krita_import import _preset_impl
