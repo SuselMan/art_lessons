@@ -100,15 +100,15 @@ class ChildSensorQtBoolTests(unittest.TestCase):
                 self.assertEqual(results['yes'],results['true'])
                 self.assertEqual(results['no'],results['true'])
 
-    def test_unrelated_child_size_guard_remains_active(self):
+    def test_typed_size_remains_active_with_mirror(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw=fixture('Mirror','no')
             root=ET.fromstring(Image.open(io.BytesIO(raw)).text['preset'])
             node=next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Preset/PressureSize')
             node.set('type','bytearray');node.text=base64.b64encode(b'yes').decode()
             c=convert(png_preset(root),Path(tmp))
-            self.assertEqual(len(c.skipped),1)
-            self.assertIn('Unsupported noncanonical',c.skipped[0]['reasons'][0])
+            self.assertEqual(c.skipped,[])
+            self.assertIn('dual',c.brushes[0]['descriptor']['behavior'])
 
 
 if __name__=='__main__':unittest.main()

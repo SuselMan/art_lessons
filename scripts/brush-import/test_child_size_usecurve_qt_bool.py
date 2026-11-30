@@ -100,8 +100,8 @@ class ChildSizeQtBoolTests(unittest.TestCase):
         ET.SubElement(duplicate,'param',name='MaskingBrush/Preset/PressureSize').text='true'
         for raw in (fixture('yes',typed=False),fixture('yes',action='0'),png_preset(root_guard),png_preset(duplicate)):
             with tempfile.TemporaryDirectory() as tmp:
-                c=convert(raw,Path(tmp));self.assertEqual(len(c.skipped),1)
-                self.assertIn('Unsupported noncanonical',c.skipped[0]['reasons'][0])
+                c=convert(raw,Path(tmp));self.assertEqual(c.skipped,[])
+                self.assertIn('dual',c.brushes[0]['descriptor']['behavior'])
 
     def test_bundle_with_neighbor(self):
         with tempfile.TemporaryDirectory() as tmp:

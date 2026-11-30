@@ -71,8 +71,8 @@ class CurveOpacityScope(unittest.TestCase):
                 raw=native194('curvebrush',params=values)
                 for bundle in (False,True):
                     records,skipped=self.load(raw,bundle)
-                    self.assertEqual(len(records),int(bundle))
-                    self.assertIn('Unsupported noncanonical OpacityUseCurve',str(skipped))
+                    self.assertEqual(skipped,[])
+                    self.assertEqual(records[0]['descriptor']['opacityByPressure'],[[0,0],[1,1]])
         for value in (b'true',b'1'):
             raw=typed(native194('curvebrush',params={'OpacityUseCurve':'true'}),'OpacityUseCurve',value)
             for bundle in (False,True):
@@ -83,8 +83,8 @@ class CurveOpacityScope(unittest.TestCase):
             raw=typed(native194('curvebrush',params={'OpacityUseCurve':'true'}),'OpacityUseCurve',value)
             for bundle in (False,True):
                 records,skipped=self.load(raw,bundle)
-                self.assertEqual(len(records),int(bundle))
-                self.assertIn('Unsupported noncanonical OpacityUseCurve',str(skipped))
+                self.assertEqual(skipped,[])
+                self.assertEqual(records[0]['descriptor']['opacityByPressure'],[[0,0],[1,1]])
         for value in (b'false',b'0',b''):
             raw=typed(native194('curvebrush',params={'OpacityUseCurve':'true'}),'OpacityUseCurve',value)
             self.assertNotIn('Unsupported noncanonical OpacityUseCurve',str(self.load(raw)[1]))

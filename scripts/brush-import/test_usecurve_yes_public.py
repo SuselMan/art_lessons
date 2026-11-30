@@ -1,4 +1,4 @@
-"""Public-input witnesses for the narrow UseCurve=yes guard."""
+"""Public KPP and bundle witnesses for QVariant sensor booleans."""
 import base64
 import io
 import tempfile
@@ -33,55 +33,18 @@ class UseCurveYesPublic(unittest.TestCase):
             catalog=Catalog(root/'out');convert_krita(path,catalog,resources or {})
             return catalog.brushes,catalog.skipped
 
-    def test_active_root_options(self):
+    def test_qvariant_sensor_flags_match_canonical_rendering(self):
         for option in ('Size','Opacity','Flow'):
-            for check in ('true','false',None):
-                for curve in ('yes','true','false',''):
-                    params={option+'UseCurve':curve,option+'Sensor':'<params id="pressure"/>'}
-                    if check is not None:params['Pressure'+option]=check
-                    active=option!='Size' or check=='true'
+            field=option+'UseCurve'
+            for value,truth in (('yes','true'),('no','true'),(' true ','true'),('FALSE','false')):
+                props={'Pressure'+option:'true', field:truth}
+                control,_=self.load(authored(props))
+                for raw in (authored({**props,field:value}),typed(authored(props),field,value.encode())):
                     for bundle in (False,True):
-                        with self.subTest(option=option,check=check,curve=curve,bundle=bundle):
-                            brushes,skipped=self.load(authored(params),bundle=bundle)
-                            if active and curve=='yes':
-                                self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped));self.assertEqual(len(brushes),int(bundle))
-                            else:self.assertEqual(skipped,[])
-
-    def test_sketch_and_typed_checked_flags(self):
-        for check in ('true','false',''):
-            raw=native194(params={'PressureLine width':check,'Line widthUseCurve':'yes','Line widthSensor':'<params id="pressure"/>'})
-            brushes,skipped=self.load(raw)
-            if check=='true':self.assertIn('Unsupported noncanonical Line widthUseCurve',str(skipped))
-            else:self.assertEqual(skipped,[])
-        raw=typed(authored({'PressureSize':'true','SizeUseCurve':'yes'}),'PressureSize',b'yes')
-        self.assertIn('Unsupported noncanonical SizeUseCurve',str(self.load(raw)[1]))
-        raw=typed(authored({'PressureSize':'true','SizeUseCurve':'yes'}),'PressureSize',b'false')
-        self.assertEqual(self.load(raw)[1],[])
-        raw=typed(authored({'PressureSize':'true','SizeUseCurve':'true'}),'SizeUseCurve',b'yes')
-        self.assertIn('Unsupported noncanonical SizeUseCurve',str(self.load(raw)[1]))
-        raw=typed(authored({'PressureSize':'true','SizeUseCurve':'true'}),'SizeUseCurve',b'false')
-        self.assertEqual(self.load(raw)[1],[])
-
-    def test_mask_action_and_disabled(self):
-        for action in (None,'1','2','0','3','02'):
-            for mask in (None,'false','true'):
-                params={**params132(),'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'yes'}
-                if action is None:params.pop('PaintOpAction',None)
-                else:params['PaintOpAction']=action
-                if mask is None:params.pop('MaskingBrush/Enabled',None)
-                else:params['MaskingBrush/Enabled']=mask
-                brushes,skipped=self.load(authored(params),resources132())
-                if mask=='true' and action not in (None,'1'):
-                    self.assertIn('Unsupported noncanonical MaskingBrush/Preset/SizeUseCurve',str(skipped))
-                else:self.assertNotIn('Unsupported noncanonical MaskingBrush/Preset/SizeUseCurve',str(skipped))
-        raw=authored({**params132(),'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'yes'})
-        for action,expected in ((b'1',False),(b'2',True)):
-            self.assertEqual('Unsupported noncanonical MaskingBrush/Preset/SizeUseCurve' in str(self.load(typed(raw,'PaintOpAction',action),resources132())[1]),expected)
-        for mask,expected in ((b'false',False),(b'0',False),(b'',False),(b'true',True)):
-            result=self.load(typed(raw,'MaskingBrush/Enabled',mask),resources132())[1]
-            # Existing public mask guard may report typed enabled earlier/later.
-            if expected:self.assertTrue(result)
-            else:self.assertNotIn('Unsupported noncanonical MaskingBrush/Preset/SizeUseCurve',str(result))
+                        brushes,skipped=self.load(raw,bundle=bundle)
+                        self.assertEqual(skipped,[])
+                        self.assertEqual(brushes[0]['descriptor'][option.lower()+'ByPressure'],
+                                         control[0]['descriptor'][option.lower()+'ByPressure'])
 
     def test_private_adapter_and_malformed_typed_values(self):
         raw=authored({'PressureSize':'true','SizeUseCurve':'yes'})
@@ -99,35 +62,6 @@ class UseCurveYesPublic(unittest.TestCase):
             brushes,skipped=self.load(output.getvalue(),bundle=bundle)
             self.assertIn('Unsupported malformed typed PressureSize',str(skipped))
             self.assertEqual(len(brushes),int(bundle))
-
-    def test_pixel_notcheckable_noncanonical_qt_truth_is_never_silently_dropped(self):
-        for option in ('Opacity','Flow'):
-            for value in ('yes','no','00',' true '):
-                raw=authored({option+'UseCurve':value,option+'Sensor':'<params id="pressure"/>'})
-                for bundle in (False,True):
-                    with self.subTest(option=option,value=value,bundle=bundle):
-                        brushes,skipped=self.load(raw,bundle=bundle)
-                        self.assertEqual(len(brushes),int(bundle))
-                        self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped))
-                typed_raw=typed(authored({option+'UseCurve':'true'}),option+'UseCurve',value.encode())
-                brushes,skipped=self.load(typed_raw)
-                self.assertEqual(brushes,[])
-                self.assertIn('Unsupported noncanonical '+option+'UseCurve',str(skipped))
-
-    def test_pixel_active_size_noncanonical_qt_truth_fails_closed(self):
-        for value in ('no','00',' true '):
-            for checked in ('true','false'):
-                raw=authored({'PressureSize':checked,'SizeUseCurve':value,'SizeSensor':'<params id="pressure"/>'})
-                for candidate in (raw,typed(raw,'SizeUseCurve',value.encode())):
-                    for bundle in (False,True):
-                        with self.subTest(value=value,checked=checked,bundle=bundle,typed=candidate is not raw):
-                            brushes,skipped=self.load(candidate,bundle=bundle)
-                            if checked=='true':
-                                self.assertEqual(len(brushes),int(bundle))
-                                self.assertIn('Unsupported noncanonical SizeUseCurve',str(skipped))
-                            else:
-                                self.assertEqual(skipped,[])
-                                self.assertEqual(len(brushes),1+int(bundle))
 
     def test_canonical_typed_true_keeps_pressure_curve(self):
         for option in ('Size','Opacity','Flow'):

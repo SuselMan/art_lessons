@@ -31,50 +31,20 @@ class PressureBoolGuard(unittest.TestCase):
         raw=native194('sketchbrush',params=params) if role=='sketch' else authored(params)
         return (typed(raw,flag,checked.encode()) if typed_checked else raw), flag
 
-    def test_noncanonical_checked_is_rejected_in_kpp_and_bundle(self):
+    def test_checked_matches_canonical_for_each_role(self):
         for role in ('size','scatter','sketch','child'):
-            for value in ('yes','no'):
-                for typed_checked in (False,True):
-                    for bundle in (False,True):
-                        with self.subTest(role=role,value=value,typed=typed_checked,bundle=bundle):
-                            raw,flag=self.make(role,value,typed_checked=typed_checked)
-                            brushes,skipped=self.load(raw,resources132() if role=='child' else None,bundle)
-                            if role=='sketch':
-                                # Qt treats QString/QByteArray yes and no as true.
-                                self.assertEqual(skipped,[]);self.assertEqual(len(brushes),1+int(bundle))
-                                result=next(b for b in brushes if b['source']==('bad.kpp' if bundle else 'one.kpp'))
-                                self.assertEqual(result['descriptor']['sketch']['dynamics']['width'][0]['control'],'pressure')
-                            else:
-                                self.assertEqual(len(brushes),int(bundle));self.assertIn('Unsupported noncanonical '+flag,str(skipped))
-                            self.assertIsNone(_SOURCE_SCOPE.get())
-
-    def test_canonical_and_disabled_curve_controls(self):
-        for role in ('size','scatter','sketch','child'):
-            for checked in ('true','false'):
-                raw,_=self.make(role,checked)
-                brushes,skipped=self.load(raw,resources132() if role=='child' else None)
-                self.assertEqual(skipped,[]);self.assertEqual(len(brushes),1)
-            for checked in ('yes','no'):
-                neutral=({'MaskingBrush/Preset/SizeValue':'1'} if role=='child' else
-                         {'ScatterValue':'0'} if role=='scatter' else {})
-                raw,flag=self.make(role,checked,usecurve='false',**neutral)
-                _,skipped=self.load(raw,resources132() if role=='child' else None)
-                self.assertNotIn('Unsupported noncanonical '+flag,str(skipped))
-
-    def test_inactive_mask_and_buildup_do_not_gain_guard(self):
-        for extra in ({'MaskingBrush/Enabled':'false'},{'PaintOpAction':'1'}, {'PaintOpAction':'02','MaskingBrush/Enabled':'false'}):
-            raw,flag=self.make('child','yes',**extra)
-            _,skipped=self.load(raw,resources132())
-            self.assertNotIn('Unsupported noncanonical '+flag,str(skipped))
-
-    def test_typed_action_and_mask_boundaries(self):
-        raw,flag=self.make('child','no')
-        for action,active in ((b'1',False),(b'2',True),(b'0',True)):
-            _,skipped=self.load(typed(raw,'PaintOpAction',action),resources132())
-            self.assertEqual('Unsupported noncanonical '+flag in str(skipped),active)
-        for mask,active in ((b'false',False),(b'0',False),(b'true',True)):
-            _,skipped=self.load(typed(raw,'MaskingBrush/Enabled',mask),resources132())
-            self.assertEqual('Unsupported noncanonical '+flag in str(skipped),active)
+            resources=resources132() if role=='child' else None
+            for curve in ('true','false'):
+                canonical,_=self.make(role,'true',usecurve=curve)
+                for bundle in (False,True):
+                    expected,errors=self.load(canonical,resources,bundle)
+                    for spelling in ('yes','no'):
+                        raw,_=self.make(role,spelling,usecurve=curve,typed_checked=True)
+                        actual,skipped=self.load(raw,resources,bundle)
+                        self.assertEqual(skipped,errors)
+                        def rendering(brushes):
+                            return [{k:v for k,v in b['descriptor'].items() if k!='id'} for b in brushes]
+                        self.assertEqual(rendering(actual),rendering(expected))
 
     def test_accepted_kpp_keeps_identity_derived_from_original_bytes(self):
         raw,_=self.make('size','true')
@@ -82,29 +52,6 @@ class PressureBoolGuard(unittest.TestCase):
         self.assertEqual(skipped,[])
         descriptor=brushes[0]['descriptor']
         self.assertEqual(finalize_identity(copy.deepcopy(descriptor),raw)['id'],descriptor['id'])
-
-    def test_checked_size_constant_with_disabled_curve(self):
-        for role in ('size','child'):
-            field='MaskingBrush/Preset/SizeValue' if role=='child' else 'SizeValue'
-            for value,expected in (('.52',True),('1',False)):
-                raw,flag=self.make(role,'yes',usecurve='false',**{field:value})
-                _,skipped=self.load(raw,resources132() if role=='child' else None)
-                self.assertEqual('Unsupported noncanonical '+flag in str(skipped),expected)
-
-    def test_checked_scatter_and_line_width_constant_with_disabled_curve(self):
-        for role,field,values in (('scatter','ScatterValue',(('.5',True),('0',False))),
-                                  ('sketch','Line widthValue',(('.5',True),('1',False)))):
-            for value,expected in values:
-                raw,flag=self.make(role,'yes',usecurve='false',**{field:value})
-                brushes,skipped=self.load(raw)
-                if role=='sketch':
-                    self.assertEqual(skipped,[]);self.assertEqual(len(brushes),1)
-                    dynamics=brushes[0]['descriptor']['sketch'].get('dynamics',{}).get('width')
-                    if value=='.5':self.assertEqual(dynamics,[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}])
-                    else:self.assertIsNone(dynamics)
-                else:self.assertEqual('Unsupported noncanonical '+flag in str(skipped),expected)
-        raw,flag=self.make('scatter','yes',usecurve='false',**{'Scattering/AxisX':'false','Scattering/AxisY':'false'})
-        self.assertNotIn('Unsupported noncanonical '+flag,str(self.load(raw)[1]))
 
     def test_private_adapter_does_not_gain_public_guard(self):
         raw,_=self.make('size','yes')

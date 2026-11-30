@@ -26,9 +26,5 @@ class RotationUseCurveGuardTests(unittest.TestCase):
                         path.write_bytes(raw)
                     catalog = convert.Catalog(Path(tmp)/'out')
                     convert_krita(path, catalog)
-                    if rejected:
-                        self.assertFalse(catalog.brushes)
-                        self.assertIn('Unsupported noncanonical RotationUseCurve', str(catalog.skipped))
-                    else:
-                        self.assertEqual(catalog.skipped, [])
-                        self.assertEqual(len(catalog.brushes), 1)
+                    self.assertEqual(catalog.skipped, [])
+                    self.assertEqual(len(catalog.brushes), 1)

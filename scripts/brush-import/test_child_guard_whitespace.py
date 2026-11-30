@@ -36,7 +36,6 @@ class GuardWhitespace(unittest.TestCase):
                                 d=c.brushes[0]['descriptor'];self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),data)['id'])
                                 out.append(('ok',normalized(d) if mask else {k:v for k,v in d.items() if k!='id'}))
                         self.assertEqual(out[0],out[1])
-                        if role=='Size' and mask and value in ('yes','no'):self.assertEqual(out[0][0],'skip')
     def test_strict_and_public_duplicate(self):
         root=ET.fromstring(Image.open(io.BytesIO(raw('Opacity','yes',True))).text['preset']);node=next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Preset/PressureOpacity');self.assertEqual(_qt_guard_text(node),'yes')
         node.text=' eW !Vz '
@@ -45,7 +44,7 @@ class GuardWhitespace(unittest.TestCase):
             c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
         root=ET.fromstring(Image.open(io.BytesIO(raw('Opacity','yes',True))).text['preset']);ET.SubElement(root,'param',name='PaintOpAction').text='2'
         with tempfile.TemporaryDirectory() as tmp:
-            c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
+            c=convert(png_preset(root),Path(tmp));self.assertEqual(c.skipped,[])
     def test_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'x.bundle'
@@ -69,9 +68,9 @@ class GuardWhitespace(unittest.TestCase):
                     c=convert(kpp(resources=fields),Path(tmp));results.append(('skip',c.skipped[0]['reasons']) if c.skipped else ('ok',normalized(c.brushes[0]['descriptor'])))
             self.assertEqual(results[0],results[1],role)
             if results[0][0]=='ok' and results[0][1]['version']==27:self.assertEqual(results[0][1]['behavior']['dual']['brush']['behavior']['rendering']['accumulation'],'alphaDarken')
-    def test_root_pressure_guard_preserves_explicit_refusal(self):
+    def test_root_pressure_reads_spaced_base64(self):
         from test_krita import kpp
         for text in ('eWVz',' eW Vz '):
             fields='<param name="PressureSize" type="bytearray">'+text+'</param><param name="SizeUseCurve">true</param><param name="SizeSensor"><![CDATA[<params id="pressure"/>]]></param>'
             with tempfile.TemporaryDirectory() as tmp:
-                c=convert(kpp(resources=fields),Path(tmp));self.assertEqual(len(c.skipped),1);self.assertIn('Unsupported noncanonical PressureSize',c.skipped[0]['reasons'][0])
+                c=convert(kpp(resources=fields),Path(tmp));self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['sizeByPressure'],[[0,0],[1,1]])

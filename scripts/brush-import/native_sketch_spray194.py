@@ -225,42 +225,6 @@ def lower194(data,root,params,name,catalog,external,resource):
     n=float(weight)
     if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow drawing angle weight outside0..1')
     values['ShapeDynamics/followDrawingAngleWeigth']=str(n)
- # Sketch Density uses the same checkable Qt curve option. Limit the
- # normalized path to an explicit ordinary, unmasked, untimed Build-up.
- density_qt=(engine=='sketchbrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
- if density_qt:
-  density_changed=False
-  for key in ('PressureDensity','DensityUseCurve'):
-   if key in values:
-    value=values[key]
-    if not isinstance(value,str):raise ValueError('Unsupported Sketch Density boolean type')
-    normalized='false' if value.lower() in ('','0','false') else 'true'
-    original=next((p for p in root.findall('param') if p.get('name')==key),None)
-    density_changed|=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
-    values[key]=normalized
-  # The earlier generic preflight did not see noncanonical checked flags.
-  # Only the ordinary pressure sensor is safe without rerunning that preflight.
-  if density_changed and values.get('PressureDensity')=='true' and values.get('DensityUseCurve','true')=='true':
-   sensor=xml(values.get('DensitySensor') or '<params id="pressure"/>')
-   if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
-    raise ValueError('Noncanonical Sketch Density requires ordinary pressure sensor')
- # Offset scale shares Density's native checkable curve reader. Reuse the
- # ordinary root boundary and preserve the preflight guard for typed values.
- if density_qt:
-  offset_changed=False
-  for key in ('PressureOffset scale','Offset scaleUseCurve'):
-   if key in values:
-    value=values[key]
-    if not isinstance(value,str):raise ValueError('Unsupported Sketch Offset scale boolean type')
-    original=next((p for p in root.findall('param') if p.get('name')==key),None)
-    offset_changed|=value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
-    values[key]='false' if value.lower() in ('','0','false') else 'true'
-  if offset_changed and values.get('PressureOffset scale')=='true' and values.get('Offset scaleUseCurve','true')=='true':
-   sensor=xml(values.get('Offset scaleSensor') or '<params id="pressure"/>')
-   if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
-    raise ValueError('Noncanonical Sketch Offset scale requires ordinary pressure sensor')
- if engine=='sketchbrush' and values.get('PressureLine width','').lower() in ('yes','no'):
-  values['PressureLine width']='true'
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
  unused={'Flow','Softness','Sharpness','Scatter','Ratio','Mirror','Texture/Strength/','LightnessStrength','PaintThickness','Gradient','Hue','Saturation','Value','h','s','v','SmudgeRate','ColorRate','SmudgeRadius'}|({'Line width','Offset scale','Density'}if engine=='spraybrush'else set())
@@ -282,25 +246,11 @@ def lower194(data,root,params,name,catalog,external,resource):
   if k=='brush_definition' and text_warning:attrs.pop('type',None)
   if k in ('MaskingBrush/Enabled','PaintOpAction','PaintOpSettings/isAirbrushing'):
    attrs.pop('type',None)
-  # Values here have already passed the outer bytearray decoder.  These
-  # Sketch options must not be decoded again by the private Pixel bridge.
-  # Limit the conversion to canonical booleans; existing guards and the
-  # behaviour of unrelated or noncanonical properties remain unchanged.
-  if (engine=='sketchbrush' and k in ('PressureOffset scale','Offset scaleUseCurve','PressureLine width','Line widthUseCurve')
-      and attrs.get('type')=='bytearray' and v in ('true','false','1','0')):
-   attrs.pop('type')
-  if density_qt and k in ('PressureOffset scale','Offset scaleUseCurve') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  elif density_qt and (k.startswith('Offset scale') or k in ('CustomOffset scale','CurveOffset scale')) and attrs.get('type')=='bytearray':
-   # Outer reader already decoded these; private preflight expects XML text.
-   attrs.pop('type')
-  if density_qt and k in ('PressureDensity','DensityUseCurve') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  elif density_qt and (k.startswith('Density') or k in ('CustomDensity','CurveDensity')) and attrs.get('type')=='bytearray':
-   # The outer reader already decoded these values. The bridge preflight
-   # reads sensor XML before its own bytearray decoder, so retain decoded
-   # text as QString rather than decoding it twice or parsing base64 as XML.
-   attrs.pop('type')
+  if (engine=='sketchbrush' and attrs.get('type')=='bytearray'
+      and any(k.startswith(option) for option in ('Density','Offset scale','Line width'))):
+   # Boolean and QString curve properties are canonicalized at XML load.
+   # Preserve original bytes for the remaining numeric QVariant properties.
+   v=original.text or ''
   if engine=='spraybrush' and k in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':

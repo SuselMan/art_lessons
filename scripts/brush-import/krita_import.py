@@ -61,6 +61,34 @@ def preset_preview(image):
     return 'data:image/png;base64,' + encoded
 
 
+# KisCurveOptionData and its sensor pack read these settings with getBool.
+# Keep the vocabulary explicit: Pressure-prefixed plugin data can have other types.
+_CURVE_OPTIONS = (
+    'Size','Opacity','Flow','Rotation','Ratio','Mirror','Scatter','Spacing','Rate',
+    'Sharpness','Softness','LightnessStrength','PaintThickness','Texture/Strength/',
+    'Texture/Strength','Strength','ColorRate','SmudgeRate','SmudgeRadius',
+    'Gradient','Mix','Darken','h','s','v','Density','Offset scale','Line width',
+    'Curves opacity','Angle','Crosshatching','Thickness','Separation',
+)
+_CURVE_FLAGS = {key for option in _CURVE_OPTIONS for key in
+                ('Pressure'+option,option+'UseCurve',option+'UseSameCurve','Custom'+option)}
+_CURVE_TEXT = {key for option in _CURVE_OPTIONS for key in
+               (option+'Sensor',option+'commonCurve','Curve'+option)}
+_COMMON_FLAGS = _CURVE_FLAGS | {
+    'MaskingBrush/Enabled','MaskingBrush/UseMasterSize','Texture/Pattern/Enabled',
+    'Spacing/Isotropic','Scattering/AxisX','Scattering/AxisY',
+    'HorizontalMirrorEnabled','VerticalMirrorEnabled',
+}
+_PAINTOP_FLAGS = {
+    'hairybrush': {'HairyBristle/antialias','HairyBristle/isConnected'},
+    'hatchingbrush': {'Hatching/bool_antialias'},
+    'experimentbrush': {'Experiment/windingFill'},
+    'filter': {'Filter/smudgeMode'}, 'mypaintbrush': {'EraserMode'},
+    'gridbrush': {'Grid/pressureDivision'}, 'roundmarker': {'useAutoSpacing'},
+    'duplicate': {'Duplicateop/MoveSourcePoint'}, 'dynabrush': {'Dyna/useTwoCirles'},
+}
+
+
 def xml(data):
     if len(data) > MAX_XML or re.search(r'<!ENTITY',data,re.IGNORECASE):
         raise ValueError('Krita XML exceeds limit or declares entities')
@@ -89,8 +117,33 @@ def xml(data):
             slots.update(p.get('name') for p in root.findall('param')
                          if (p.get('name') or '').startswith('MaskingBrush/'))
             slots.update(('PaintOpAction','PaintOpSettings/isAirbrushing'))
+        engine=root.get('paintopid')
+        boolean_keys=_COMMON_FLAGS | _PAINTOP_FLAGS.get(engine,set())
+        child_prefix='MaskingBrush/Preset/'
+        boolean_keys=boolean_keys | {child_prefix+key for key in _COMMON_FLAGS}
+        curve_text=_CURVE_TEXT | {child_prefix+key for key in _CURVE_TEXT}
+        slots.update(boolean_keys | curve_text)
+        if engine=='paintbrush':slots.add('PaintOpAction')
         definitions={p.get('name'):p for p in root.findall('param') if p.get('name') in slots}
         root[:]=[p for p in root if p.tag!='param' or p.get('name') not in slots or definitions[p.get('name')] is p]
+        # Convert once before any engine wrapper reserializes a QString as a
+        # QByteArray or inspects a checked flag. Missing settings keep each
+        # consumer's own default. Native comparisons do not trim whitespace.
+        for key,node in definitions.items():
+            if key in boolean_keys:
+                node.text='false' if _qt_guard_text(node).lower() in ('','0','false') else 'true'
+                node.attrib.pop('type',None)
+            elif key in curve_text and node.get('type')=='bytearray':
+                # getString() reads the UTF-8 C-string. Wrappers may now write
+                # this decoded sensor XML or transfer curve directly as text.
+                payload=_qt_guard_text(node).encode('latin-1')
+                node.text=payload.partition(b'\0')[0].decode('utf-8',errors='replace')
+                node.attrib.pop('type')
+        if engine=='paintbrush' and 'PaintOpAction' in definitions:
+            from brush_numeric import qt_paintop_action
+            action=definitions['PaintOpAction']
+            action.text=qt_paintop_action(_qt_guard_text(action),bytearray=action.get('type')=='bytearray')
+            action.attrib.pop('type',None)
         # Text is a QString even when saved as QByteArray. Decode the effective
         # slot once so that private texture, timing and mask adapters see the
         # same Unicode string as the public reader.
@@ -842,37 +895,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         and params.get('Texture/Pattern/TexturingMode','0')=='0'
         and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
     if null_texture:params['Texture/Pattern/Enabled']='false'
-    # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
-    # only to the checked root Pixel texture Strength flag; other checkboxes
-    # keep their existing policies.
-    if (engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
-            and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
-            and not enabled(params.get('MaskingBrush/Enabled'))
-            and enabled(params.get('Texture/Pattern/Enabled'))):
-        strength_node=next((p for p in root.findall('param') if p.get('name')=='PressureTexture/Strength/'),None)
-        if strength_node is not None and params.get('PressureTexture/Strength/') in ('yes','no'):
-            params['PressureTexture/Strength/']='true'
-    # Only the checked public Pixel Wash case has already passed the scoped
-    # guard.  Keep the original PNG as identity authority; normalize the
-    # decoded child value before the existing legacy child is assembled.
-    if (not depth and _allow_texture_material and _SOURCE_SCOPE.get()==('paintbrush','2')
-            and _child_size_bytearray_wash(root)):
-        params['MaskingBrush/Preset/SizeUseCurve']='true'
-    if not depth and _allow_texture_material and _SOURCE_SCOPE.get()==('paintbrush','2'):
-        for role in ('Opacity','Flow'):
-            for key,value in _child_notcheckable_string(root,role).items():
-                params['MaskingBrush/Preset/'+key]=value
-        for role in ('Rotation','Ratio','Mirror','Scatter'):
-            mixed=_child_mixed_qt_wash(root,role)
-            if mixed is not None:
-                params['MaskingBrush/Preset/Pressure'+role],params['MaskingBrush/Preset/'+role+'UseCurve']=mixed
-            if _child_curve_bytearray_wash(root,role):
-                params['MaskingBrush/Preset/'+role+'UseCurve']='true'
-                checked=next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Preset/Pressure'+role)
-                if checked.get('type')=='bytearray' and _qt_guard_text(checked) in ('yes','no'):
-                    params['MaskingBrush/Preset/Pressure'+role]='true'
-            elif _child_checked_bytearray_wash(root,role):
-                params['MaskingBrush/Preset/Pressure'+role]='true'
     # A Time sensor reads the recorded stroke clock even without airbrushing.
     # Keep explicit legacy False and independent masking/host timers unchanged.
     source_clock_only=(_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY and engine=='paintbrush'
@@ -2171,6 +2193,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         x=enabled(params.get('Scattering/AxisX','true'));y=enabled(params.get('Scattering/AxisY','true'))
         if x or y:
             d['scatter']={'count':1,'radius':amount,'scale':1,'sizeJitter':0,'angleJitter':0,'flowJitter':0}
+            if amount==0 and enabled(params.get('OpacityUseCurve','true')) and 'fuzzy' in params.get('OpacitySensor',''):
+                notes.append(compatibility('scatterRandomOrder','Checked zero scatter consumes native random draws before fuzzy opacity. Grafetto random streams can produce different samples.'))
             behavior['scatter']={'countJitter':0,'bothAxes':x and y,'placement':'xyUniform' if x and y else 'pathUniform' if x else 'normalUniform'}
             notes.append(compatibility('scatter','Native axis-selected uniform placement and full diameter amplitude retained; deterministic Grafetto RNG and nominal diameter differ from native RNG and integer dab-bbox diameter.'))
         else:
@@ -3441,100 +3465,6 @@ def _child_notcheckable_string(root,role):
     return out
 
 
-def _reject_active_usecurve_yes(root):
-    """Prevent confirmed silent loss, only for original public source roles."""
-    nodes={p.get('name'):p for p in root.findall('param')}
-    def text(name): return _qt_guard_text(nodes.get(name))
-    def qt_true(name):
-        value=text(name)
-        return value is not None and value.lower() not in ('','0','false')
-    def yes(name):
-        value=text(name)
-        return value is not None and value.lower()=='yes'
-    engine=root.get('paintopid')
-    candidates=[]
-    if engine=='paintbrush':
-        # Pixel Opacity and Flow are NotCheckable in Krita. QVariant strings
-        # such as 'no' or ' true ' are true, but enabled() cannot represent
-        # them; fail closed rather than silently dropping the active curve.
-        for option in ('Opacity','Flow'):
-            value=text(option+'UseCurve')
-            if value is not None and value.lower() not in ('','0','false') and not enabled(value):
-                raise ValueError('Unsupported noncanonical '+option+'UseCurve')
-        value=text('SizeUseCurve')
-        if value is not None and value.lower() not in ('','0','false') and not enabled(value) and qt_true('PressureSize'):
-            raise ValueError('Unsupported noncanonical SizeUseCurve')
-        candidates.extend(('Opacity','Flow'))  # NotCheckable in native Pixel
-        child_option='MaskingBrush/Preset/Size'
-        if (child_option+'UseCurve' in nodes and qt_true('MaskingBrush/Enabled')
-                and qt_true('MaskingBrush/Preset/PressureSize') and yes(child_option+'UseCurve')):
-            action=text('PaintOpAction')
-            # Missing action means BuildUp; an unparseable typed value remains
-            # outside this guard rather than rejecting an inactive mask.
-            typed_unknown='PaintOpAction' in nodes and action is None
-            wash=action is not None and re.fullmatch(r'\+?0*1',action.strip()) is None
-            if wash and not typed_unknown and not _child_size_bytearray_wash(root):
-                candidates.append(child_option)
-    elif engine=='curvebrush':
-        value=text('OpacityUseCurve')
-        if value is not None and value.lower() not in ('','0','false') and not enabled(value):
-            raise ValueError('Unsupported noncanonical OpacityUseCurve')
-    elif engine=='sketchbrush' and yes('Line widthUseCurve') and qt_true('PressureLine width'):
-        candidates.append('Line width')
-    for option in candidates:
-        if yes(option+'UseCurve'):
-            raise ValueError('Unsupported noncanonical '+option+'UseCurve')
-
-
-def _reject_active_pressure_bool(root):
-    """Reject confirmed checked-flag loss on live public source roles."""
-    nodes={p.get('name'):p for p in root.findall('param')}
-    unknown=object()
-    def text(name):
-        try: return _qt_guard_text(nodes.get(name))
-        except ValueError: return unknown  # This guard only covers decoded yes/no.
-    def noncanonical_checked(name):
-        value=text(name)
-        return isinstance(value,str) and value.lower() in ('yes','no')
-    def curve_active(name):
-        value=text(name+'UseCurve')
-        return value is None or isinstance(value,str) and value.lower() not in ('','0','false')
-    def size_constant_affects(name):
-        value=text(name+'Value')
-        if value is None: return False  # Krita Size default strength is one.
-        if not isinstance(value,str): return True
-        try: return float(value) != 1
-        except ValueError: return True
-    def scatter_axes_active():
-        axes=[text('Scattering/AxisX'),text('Scattering/AxisY')]
-        return not all(isinstance(v,str) and v.lower() in ('','0','false') for v in axes)
-    def scatter_constant_affects():
-        value=text('ScatterValue')
-        if value is None: value=text('Scattering/Amount')
-        if value is None: return True  # Krita default scatter strength is five.
-        if not isinstance(value,str): return True
-        try: return float(value) != 0
-        except ValueError: return True
-    def relevant(flag,option,size=False):
-        return noncanonical_checked(flag) and (curve_active(option) or size and size_constant_affects(option))
-    def reject(flag,option,size=False):
-        if relevant(flag,option,size):
-            raise ValueError('Unsupported noncanonical '+flag)
-    engine=root.get('paintopid')
-    if engine=='paintbrush':
-        reject('PressureSize','Size',True)
-        if noncanonical_checked('PressureScatter') and scatter_axes_active() and (curve_active('Scatter') or scatter_constant_affects()):
-            raise ValueError('Unsupported noncanonical PressureScatter')
-        child='MaskingBrush/Preset/'
-        flag=child+'PressureSize'
-        if relevant(flag,child+'Size',True):
-            mask=text('MaskingBrush/Enabled')
-            if isinstance(mask,str) and mask.lower() not in ('','0','false'):
-                action=text('PaintOpAction')
-                if isinstance(action,str) and re.fullmatch(r'\+?0*1',action.strip()) is None:
-                    raise ValueError('Unsupported noncanonical '+flag)
-
-
 def preset(data,name,catalog,external,depth=0,**options):
     if type(options.get('_primary_clock_read',False)) is not bool:
         raise ValueError('Private primary clock read must be boolean')
@@ -3562,8 +3492,6 @@ def preset(data,name,catalog,external,depth=0,**options):
         if source_version not in ('2.2','5.0'):
             raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
         root=xml(source.info.get('preset',''))
-    _reject_active_usecurve_yes(root)
-    _reject_active_pressure_bool(root)
     params={p.get('name'):p.text or '' for p in root.findall('param')}
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
@@ -3603,19 +3531,6 @@ def preset(data,name,catalog,external,depth=0,**options):
                 value=_qt_guard_text(nodes.get(flag))
                 if value is not None and value.lower() not in ('','0','false'):
                     raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
-        node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
-        if node is not None:
-            action_text=_qt_guard_text(node)
-            # Existing paths implement the serialized canonical values. Any
-            # other QVariant::toInt value selects native Wash, but can otherwise
-            # silently reach a BuildUp descriptor. Fail closed until those
-            # values are lowered through the complete Wash admission path.
-            # Equivalent QString/QByteArray spellings of integer 1 still
-            # select the existing BuildUp path. Keep supported ordinary 2;
-            # other values must not pass through as BuildUp.
-            qt_text=action_text.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else action_text.strip()
-            if not re.fullmatch(r'\+?0*1',qt_text) and action_text!='2':
-                raise ValueError('Unsupported noncanonical Pixel PaintOpAction; native Wash is not silently approximated')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
     resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
@@ -3762,36 +3677,6 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                     options['_default_input_policy']=DEFAULT_NATIVE_INPUT_POLICY
                 if options['_default_input_policy']!=DEFAULT_NATIVE_INPUT_POLICY or not options.get('_allow_texture_material',True):
                     raise ValueError('Masked Sketch/Spray timer requires the native host clock')
-        if root.get('paintopid')=='paintbrush':
-            rotation_params={p.get('name'):p.text or '' for p in root.findall('param')}
-            mask=rotation_params.get('MaskingBrush/Enabled')
-            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
-            if mask_node is not None and mask_node.get('type')=='bytearray':
-                try:
-                    decoded_mask=base64.b64decode(''.join((mask or '').split()),validate=True).decode('ascii')
-                    # Typed disabled values are also disabled by the importer;
-                    # typed enabled values are not, so they must fail closed.
-                    canonical_mask=decoded_mask.lower() in ('','false','0')
-                except (ValueError, UnicodeError):
-                    canonical_mask=False
-            else:
-                canonical_mask=mask is None or mask.lower() in ('','true','false','1','0')
-            action=rotation_params.get('PaintOpAction')
-            action_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
-            if (options.get('_allow_texture_material', True) and not canonical_mask and action_node is not None
-                    and action_node.get('type')=='bytearray'):
-                try:
-                    action=base64.b64decode(''.join((action or '').split()),validate=True).decode('ascii')
-                except (ValueError, UnicodeError):
-                    raise ValueError('Unsupported typed PaintOpAction for noncanonical MaskingBrush/Enabled') from None
-            # Present values other than QString integer 1 select Wash in
-            # Krita. A missing value selects BuildUp; preserve source bytes.
-            wash=action is not None and re.fullmatch(r'\+?0*1', action.strip()) is None
-            if (options.get('_allow_texture_material', True) and wash and not canonical_mask):
-                raise ValueError('Unsupported noncanonical MaskingBrush/Enabled for Pixel Wash')
-            value=rotation_params.get('RotationUseCurve')
-            if enabled(rotation_params.get('PressureRotation')) and value is not None and value.lower() not in ('true','false','1','0'):
-                raise ValueError('Unsupported noncanonical RotationUseCurve')
     if not depth and not TIMING195.get() and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
         image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
         params=native_params(node)
