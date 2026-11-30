@@ -26,6 +26,10 @@ SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeCon
 
 
 def decode_native_property(engine,key,raw):
+    if engine=='paintbrush' and key=='ColorSource/Type':
+        # KisPropertiesConfiguration::getString calls QVariant::toString.
+        # Qt 5 converts QByteArray through QString::fromUtf8(constData()).
+        return raw.partition(b'\0')[0].decode('utf-8',errors='replace')
     # Preserve the C-string bytes consumed by each family's QVariant::toInt.
     if engine in ('hatchingbrush','hairybrush','dynabrush','curvebrush') and key=='PaintOpAction':return raw.decode('latin-1')
     if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
