@@ -40,6 +40,7 @@ def lower_smudge193(data,name,catalog,external,impl,options):
         if key in ('CompositeOp','EraserMode','Krita/erase'):attributes.pop('type',None)
         if key=='SizeUseCurve' and size_curve is not None and size_curve.lower() in ('yes','no'):
             attributes.pop('type',None)
+        if key=='brush_definition' and text_warning is not None:attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value
     preview=preset_preview(image);preset_name=root.get('name')or name;bridge=png_preset(node)
     del image,root,node,params,values,definition

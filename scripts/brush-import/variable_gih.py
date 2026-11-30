@@ -76,10 +76,17 @@ def validate_variable_gih_descriptor(d,asset_sizes,*,component=False):
     if not component and animation.get('mode')in('angular','xtilt','ytilt','dimensions'):
         scatter=d.get('scatter',{})
         if d.get('version',0)<118 or not isinstance(scatter,dict)or scatter.get('radius',0)>0 or('color'in tip and not(is_sensor_original_rgba119(d)or gradient))or any(k in tip and(k!='material'or not lightness)for k in('material','imageSampling','profile','autoNoise','autoShape')):raise ValueError('Sensor GIH original geometry requires118 alpha without positional scatter')
-    if type(d.get('version'))is not int or d['version']<86 or d.get('model')!='stamp' or any(k in d and not(k=='hatching' and hatch) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or tip.get('kind')!='bitmap' or any(k in tip and(k!='material'or not lightness)for k in('profile','autoNoise','autoShape','imageSampling','material')) or any(k in b and not(k=='dual' and hatch and d.get('version')==265) for k in('dual','edgeBleed','colorAdjustment')) or b.get('rendering',{}).get('wetEdges') or any('sharpness'in b.get(k,{}) for k in('dynamics','modulations')):
+    family={47:'hatching',54:'clone',56:'tangentNormal'}.get(d.get('version')) if type(d.get('version')) is int else None
+    if not (family and isinstance(d.get(family),dict) and animation.get('mode')=='incremental'
+            and 'texture' not in d and 'color' not in tip and 'material' not in tip
+            and 'dual' not in b and 'timing' not in b and b.get('erase') is not True
+            and b.get('rendering',{}).get('accumulation')=='directOver'):
+        family=None
+    if type(d.get('version'))is not int or (d['version']<86 and not family) or d.get('model')!='stamp' or any(k in d and k!=family and not(k=='hatching' and hatch) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or tip.get('kind')!='bitmap' or any(k in tip and(k!='material'or not lightness)for k in('profile','autoNoise','autoShape','imageSampling','material')) or any(k in b and not(k=='dual' and hatch and d.get('version')==265) for k in('dual','edgeBleed','colorAdjustment')) or b.get('rendering',{}).get('wetEdges') or any('sharpness'in b.get(k,{}) for k in('dynamics','modulations')):
         raise ValueError('Unsupported variable GIH geometry combination')
     if not isinstance(g,dict) or set(g)!={'version','frames'} or type(g['version'])is not int or g['version']!=1 or not isinstance(frames,list) or not 2<=len(frames)<=(1024 if animation.get('mode') in ('dimensions','random') else 256) or any(not isinstance(a,str)or a not in asset_sizes for a in frames) or not isinstance(g['frames'],list) or len(g['frames'])!=len(frames):
         raise ValueError('Invalid variable GIH geometry inventory')
+    if family and sum(asset_sizes[a]**2 for a in frames)>1024**2:raise ValueError('Text pipe exceeds bounded alpha bank')
     for index,row in enumerate(g['frames']):
         if not isinstance(row,dict) or set(row)!={'sourceWidth','sourceHeight','maskBounds'}:raise ValueError('Invalid variable GIH geometry fields')
         side=asset_sizes.get(frames[index],0);expected=frame_bounds(row['sourceWidth'],row['sourceHeight'],side)

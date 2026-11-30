@@ -271,7 +271,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
   if (_native_bool(params,k) if k=='MaskingBrush/Enabled' else clock_enabled(params,k))and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
- if definition.get('type')=='kis_text_brush':
+ if definition.get('type')=='kis_text_brush' and (engine=='sketchbrush' or not enabled(values.get('SprayShape/enabled','true'))):
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
  for p in list(node):
   if p.tag=='param':node.remove(p)
@@ -279,6 +279,7 @@ def lower194(data,root,params,name,catalog,external,resource):
   if k.startswith('MaskingBrush/') and k!='MaskingBrush/Enabled':continue
   original=next((p for p in root.findall('param') if p.get('name')==k),None)
   attrs=dict(original.attrib) if original is not None else {'name':k}
+  if k=='brush_definition' and text_warning:attrs.pop('type',None)
   if k in ('MaskingBrush/Enabled','PaintOpAction','PaintOpSettings/isAirbrushing'):
    attrs.pop('type',None)
   # Values here have already passed the outer bytearray decoder.  These
