@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { isBrushBehavior } from './brushBehavior.js'
 import { isBrushLibrary, hasBrushSourceInputs, stationary195RateInputRequirements, resolveStationary195Role, hasStationary195Scope, isStationary195Component, type BrushDescriptor, type BrushLibrary } from './brushes.js'
+import { realSketch194, realSpray194 } from './brushSketchSpray194.testFixture.js'
 import { library133 } from './sprayWash133.testFixture.js'
 import { library137 } from './gridWash137.testFixture.js'
 import { library160, dab160 } from './deformTimer160.testFixture.js'
@@ -54,6 +55,18 @@ describe('whole root Stationary195 admission', () => {
       d.behavior!.timing = timing()
       expect(resolveStationary195Role(d), family).toEqual({ family, callback })
       expect(isBrushLibrary(l), family).toBe(true)
+    }
+  })
+  it('keeps the independent Wash child under a timed Sketch or Spray root', () => {
+    for (const original of [realSketch194, realSpray194]) {
+      const root = structuredClone(original)
+      root.version = 195
+      root.behavior!.timing = timing()
+      const child = root.behavior!.dual!.brush
+      expect(isStationary195Component(root, child)).toBe(true)
+      expect(isBrushLibrary(library(root))).toBe(true)
+      child.behavior!.timing = timing()
+      expect(hasStationary195Scope(root)).toBe(false)
     }
   })
   it('admits only the actual190/191 child under the root and rejects nested195', () => {

@@ -16,12 +16,12 @@ function common(v:unknown,policy?:BrushStructurePolicy):v is Record<string,unkno
  if(!obj(v)||v.version!==(stationary?195:194)||v.model!=='stamp'||v.paperInteraction!==0||!obj(v.tip)||!obj(v.behavior)||!isBrushBehavior(v.behavior))return false
  if(['mixer','wet','texture','scatter','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined))return false
  const b=v.behavior,r=b.rendering,t=v.tip
- if(!keys(b,['version',...(stationary?['timing']:['dual']),'rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment'])||!obj(r)||r.mode!=='buildUp'||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation))||r.gammaCorrect===true||r.luminance===true||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0)return false
+ if(!keys(b,['version','dual',...(stationary?['timing']:[]),'rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment'])||!obj(r)||r.mode!=='buildUp'||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation))||r.gammaCorrect===true||r.luminance===true||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0)return false
  // Krita freehand paints the child mask only for indirect Wash. The component
  // is the ordinary native190 Pixel mask with its own cursor, state and GrayA.
  if(b.dual!==undefined){
   const dual=b.dual
-  if(stationary||r.accumulation!=='alphaDarken'||!obj(dual)||!keys(dual,['brush','blendMode','sampling','sizePolicy'])||dual.sampling!=='independent'||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode)||!nativeMaskComponentStructure(dual.brush,false,190,policy))return false
+  if(r.accumulation!=='alphaDarken'||!obj(dual)||!keys(dual,['brush','blendMode','sampling','sizePolicy'])||dual.sampling!=='independent'||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode)||!nativeMaskComponentStructure(dual.brush,false,190))return false
   const size=dual.sizePolicy
   if(size!==undefined&&(!obj(size)||!keys(size,['kind','diameter'])||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000))return false
  }
