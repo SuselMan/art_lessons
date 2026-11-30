@@ -14,11 +14,11 @@ export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect) {
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
   const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
-  return {bounds, needed, side}
+  return {bounds, needed, side, cpuPlanes: 2 as const}
 }
 
 /** A complete dab in premultiplied RGBA8, with the bottom row first as in WebGL readPixels. */
-export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan: ReturnType<typeof planKritaSpatialFilter>, seeds?: readonly number[]) {
+export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan: {bounds: WorldRect; needed: WorldRect; side: number}, seeds?: readonly number[]) {
   const {bounds, needed, side} = plan
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
@@ -58,7 +58,8 @@ export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan
           const src = offset(x+i, y+j), a = source[src+3]
           if (!a) continue
           const straight = 255 / a
-          const intensity = Math.round((.299*source[src]+.587*source[src+1]+.114*source[src+2])*straight)
+          const red = Math.round(source[src]*straight), green = Math.round(source[src+1]*straight), blue = Math.round(source[src+2]*straight)
+          const intensity = Math.floor((30*red + 59*green + 11*blue + 50)/100)
           const bin = Math.min(f.smooth, Math.floor(intensity*f.smooth/255))
           bins[bin]++
           for (let c = 0; c < 3; c++) sums[bin*3+c] += source[src+c]*straight
