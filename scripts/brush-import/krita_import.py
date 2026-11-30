@@ -345,7 +345,7 @@ def gih(data, preserve_color=False):
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
         sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt','angular') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=(1024 if sel0=='random' else 256)))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'
@@ -354,7 +354,7 @@ def gih(data, preserve_color=False):
     mode='dimensions'if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
-    if mode in ('random','incremental') and count>256 and not (mode=='random' and count<=1024 and rank==count and params.get('ncells')==str(count)):
+    if mode in ('random','incremental') and count>256 and not (mode=='random' and 1<=rank<=2147483647 and int(params.get('ncells','0'))==count):
         raise ValueError('Unsupported legacy GIH declared frame count')
     if mode=='angular' and not 2<=count<=256:raise ValueError('GIH angular rank must be2..256')
     if mode in('xtilt','ytilt')and not 2<=count<=256:raise ValueError('GIH tilt rank must be2..256')
@@ -366,6 +366,8 @@ def gih(data, preserve_color=False):
         # actual count. Its official fairy-dust pipe declares4 but contains1.
         if offset==len(data) and frames:
             break
+        if mode=='random' and rank>1024 and frames:
+            raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
         if len(frames)>=(1024 if dimensions is not None or mode=='random' and count>256 else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
@@ -374,14 +376,19 @@ def gih(data, preserve_color=False):
         if header_size>MAX_XML or w*h>MAX_PIXELS or channels not in (1,4):
             raise ValueError('GIH frame exceeds limits')
         length=header_size+w*h*channels
-        pixel_limit=1024*1024 if mode=='random' and count>256 else MAX_PIXELS
-        if w*h>pixel_limit-pixels:
+        if w*h>MAX_PIXELS-pixels:
             raise ValueError('GIH cumulative pixel limit')
         frame=gbr(data[offset:offset+length],preserve_color)
         frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
     if offset!=len(data):
         raise ValueError('GIH trailing bytes or frame count mismatch')
     decoded_count=len(frames)
+    if mode=='random' and 256<count<=1024 and 1<decoded_count<count and rank==count:
+        # Keep the distribution of draw(0,rank-1) % actual EOF for every
+        # consumer. Expanded references share images until material conversion.
+        if sum(frames[i%decoded_count].width*frames[i%decoded_count].height for i in range(count))>MAX_PIXELS:
+            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
+        frames=[frames[i%decoded_count] for i in range(count)]
     if deferred_dimension_stride:
         # Native and row-major strides may differ by whole EOF frame cycles.
         # A power-of-two EOF count also preserves the uint32 sum wrap.
@@ -404,7 +411,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    if dimensions is None and mode in('random','incremental') and rank not in(0,count):
+    if dimensions is None and mode in('random','incremental') and rank not in(0,count) and not(mode=='random' and decoded_count==1 and max(count,rank)>256):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
         # actual EOF frame count modulo. Repeated references encode the same
         # selector distribution using the existing animation contract. A zero
@@ -1183,7 +1190,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     d['version']=27
     child_drawing_angle=None
     source_size=None
-    wide_random234=False; wide_random_mask190=False
+    wide_random234=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1384,10 +1391,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
-            if pipe['declaredCount']>256 and pipe['mode']=='random':
-                if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
-                    raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
-                wide_random234=not COMPONENT190.get(); wide_random_mask190=COMPONENT190.get()
+            wide_random234=(pipe['mode']=='random' and len(pipe['frames'])>256 and
+                engine=='paintbrush' and not depth and _allow_texture_material and not COMPONENT190.get()
+                and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush')
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
@@ -1426,11 +1432,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 frames=[frame.getchannel('A') for frame in stamp_images]
             else:
                 frames=[frame if frame.mode=='L' else image_coverage(frame,application) for frame in pipe['frames']]
-            if _native_sampling_candidate is not None and pipe['mode']=='random'and 2<=len(frames)<=256 and all(frame.mode=='L'for frame in pipe['frames'])and numeric(definition.get('BrightnessAdjustment'),0)==0 and numeric(definition.get('ContrastAdjustment'),0)==0 and numeric(definition.get('AdjustmentMidPoint'),127)==127 and not material_gray and not gradient_gray and not stamp_images and application==0 and len({frame.size for frame in frames})==1:
+            if _native_sampling_candidate is not None and pipe['mode']=='random'and 2<=len(frames)<=1024 and all(frame.mode=='L'for frame in pipe['frames'])and numeric(definition.get('BrightnessAdjustment'),0)==0 and numeric(definition.get('ContrastAdjustment'),0)==0 and numeric(definition.get('AdjustmentMidPoint'),127)==127 and not material_gray and not gradient_gray and not stamp_images and application==0 and len({frame.size for frame in frames})==1:
                 candidates=[integer_image_sampling(frame,application,512)for frame in pipe['frames']]
                 if all(candidates)and all(v==candidates[0]for v in candidates):_native_sampling_candidate.update({'width':frames[0].width,'height':frames[0].height})
             if _native_sampling_candidate is not None and depth and pipe['mode']in('constant','incremental','pressure','random'):
-                _native_sampling_candidate['animatedAlpha184']=bool(application==0 and not pipe['coloured'] and all(frame.mode=='L'for frame in pipe['frames']) and 2<=len(frames)<=256 and len({frame.size for frame in frames})==1 and all(max(frame.size)<=512 for frame in frames))
+                _native_sampling_candidate['animatedAlpha184']=bool(application==0 and not pipe['coloured'] and all(frame.mode=='L'for frame in pipe['frames']) and 2<=len(frames)<=1024 and len({frame.size for frame in frames})==1 and all(max(frame.size)<=512 for frame in frames))
             unequal=len({frame.size for frame in frames})!=1
             alignment_frames_equal=not unequal
             unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
@@ -1440,7 +1446,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
-            if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
             # The first frame defines the pipe's nominal source scale; do not
@@ -2788,7 +2793,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush',structural_only=_hatching_source_capture is not None)
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}
-        animated_pair130=bool(d['tip'].get('material',{}).get('kind')=='lightness'and d['tip'].get('animation',{}).get('mode')=='random'and 2<=len(d['tip'].get('animation',{}).get('frames',[]))<=256 and child['tip'].get('animation',{}).get('mode')=='random'and 2<=len(child['tip'].get('animation',{}).get('frames',[]))<=256 and child_sampling_candidate)
+        animated_pair130=bool(d['tip'].get('material',{}).get('kind')=='lightness'and d['tip'].get('animation',{}).get('mode')=='random'and 2<=len(d['tip'].get('animation',{}).get('frames',[]))<=1024 and child['tip'].get('animation',{}).get('mode')=='random'and 2<=len(child['tip'].get('animation',{}).get('frames',[]))<=1024 and child_sampling_candidate)
         from child_absolute_size187 import child_absolute_size187_control,locked_child_absolute_size189_control
         absolute_size187=child_absolute_size187_control(child)
         absolute_size189=locked_child_absolute_size189_control(child)
@@ -2961,10 +2966,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if wide_random234:
         warnings=list(dict.fromkeys(warnings))
         from gih_random234 import gih_random234_scope
-        d['version']=234
-        if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
-        note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
-        notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+        if gih_random234_scope({**d,'version':234}) and not any(n['status']=='unsupported' for n in notes):
+            d['version']=234
+            note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
+            notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if equivalence_requested:
         for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
             node=next((n for n in root.findall('param') if n.get('name')==key),None)
@@ -3645,6 +3650,12 @@ def preset(data,name,catalog,external,depth=0,**options):
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
         from krita_tilt215 import finalize_native_tilt
         finalize_native_tilt(result['descriptor'])
+        from gih_random234 import validate_random_bank
+        def validate_banks(descriptor):
+            validate_random_bank(descriptor['tip'],lambda ref:catalog.assets[ref]['size'])
+            child=descriptor.get('behavior',{}).get('dual',{}).get('brush')
+            if child:validate_banks(child)
+        validate_banks(result['descriptor'])
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)

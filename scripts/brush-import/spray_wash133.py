@@ -31,7 +31,7 @@ def spray_wash133_scope(d):
     if s['particle'].get('shape')=='tip'and(t.get('kind')!='bitmap'or 'profile'in t or not isinstance(t.get('mask'),str)):return False
     if 'animation'in t:
         a=t['animation']
-        if s['particle'].get('shape')!='tip'or not isinstance(a,dict)or a.get('mode')not in('random','incremental')or set(a)-{'mode','frames'}or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=256 or not all(isinstance(v,str)for v in a['frames']):return False
+        if s['particle'].get('shape')!='tip'or not isinstance(a,dict)or a.get('mode')not in('random','incremental')or set(a)-{'mode','frames'}or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=(1024 if a['mode']=='random' else 256) or not all(isinstance(v,str)for v in a['frames']):return False
     return True
 
 def validate_spray_wash133(d,depth=0):

@@ -110,8 +110,9 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     if animation is not None:
         if not isinstance(animation,dict)or set(animation)-{'mode','frames','rank','cursorPolicy','roundingPolicy','randomPolicy','dimensions','geometry'}or animation.get('mode')not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental','dimensions'):raise ValueError('Invalid190 animation')
         frames=animation.get('frames');mode=animation['mode']
-        if not isinstance(frames,list)or not 1<=len(frames)<=(1024 if animation.get('mode')=='dimensions' or d.get('version')==190 and animation.get('mode')=='random' and not any(k in tip for k in ('color','material','imageSampling')) else 256) or not all(ref(a)for a in frames)or frames[0]!=tip.get('mask'):raise ValueError('Invalid190 frame inventory')
-        if len(frames)>256 and mode=='random' and (animation.get('geometry') is not None or len({asset_sizes[a] for a in frames})!=1 or len(frames)*asset_sizes[frames[0]]**2>1024*1024):raise ValueError('Wide random mask190 frame bank exceeds bounded scope')
+        if not isinstance(frames,list)or not 1<=len(frames)<=(1024 if mode in ('dimensions','random') else 256) or not all(ref(a)for a in frames)or frames[0]!=tip.get('mask'):raise ValueError('Invalid190 frame inventory')
+        from gih_random234 import validate_random_bank
+        validate_random_bank(tip,lambda ref:asset_sizes.get(ref,65536))
         dims=animation.get('dimensions');modes=[mode]
         if mode=='dimensions':
             if not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(x,dict)or set(x)!={'mode','rank'}or x['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or type(x['rank'])is not int or not 1<=x['rank']<=256 or (x['rank']==1 and x['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for x in dims)or math.prod(x['rank']for x in dims)>1024 or len(frames)>min(1024,math.prod(x['rank']for x in dims)+dims[0]['rank']-1):raise ValueError('Invalid190 tensor')

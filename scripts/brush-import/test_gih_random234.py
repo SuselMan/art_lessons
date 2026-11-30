@@ -11,9 +11,9 @@ class WideRandom234(unittest.TestCase):
   import struct
   from unittest.mock import patch
   from krita_import import gih
-  header=b'Own\n257 dim:1 ncells:257 rank0:257 sel0:random\n'+struct.pack('>5I',29,2,1025,1024,1)
+  header=b'Own\n257 dim:1 ncells:257 rank0:257 sel0:random\n'+struct.pack('>5I',29,2,8193,8192,1)
   with patch('krita_import.gbr',side_effect=AssertionError('decoder called')) as decode:
-   with self.assertRaisesRegex(ValueError,'cumulative pixel limit'):gih(header)
+   with self.assertRaisesRegex(ValueError,'frame exceeds limits'):gih(header)
    decode.assert_not_called()
  def test_public_import_and_portable_roundtrip(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -22,5 +22,22 @@ class WideRandom234(unittest.TestCase):
    self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],234);self.assertEqual(len(d['tip']['animation']['frames']),257)
    payload={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
    p=root/'portable.json';p.write_text(json.dumps(payload));out=convert.Catalog(root/'round');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
-   bad=copy.deepcopy(payload);bad['library']['brushes'][0]['descriptor']['version']=27;p.write_text(json.dumps(bad))
+   bad=copy.deepcopy(payload);bad['library']['brushes'][0]['descriptor']['tip']['animation']['frames']*=4;p.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):convert.portable_bundle(p,convert.Catalog(root/'bad'))
+
+ def test_exact_eof_and_single_frame_do_not_require_the_declared_bank(self):
+  from krita_import import gih
+  single=gih(pipe(2147483647,1,'random'))
+  self.assertEqual(len(single['frames']),1)
+  short=gih(pipe(257,3,'random'))
+  self.assertEqual(short['decodedCount'],3)
+  self.assertEqual(len(short['frames']),257)
+  self.assertIs(short['frames'][256],short['frames'][1])
+
+ def test_physical_plane_budget_deduplicates_gray_and_rgb(self):
+  from gih_random234 import validate_random_bank
+  refs=['asset:'+str(i)*64 for i in range(5)]
+  tip={'animation':{'mode':'random','frames':[refs[0]]*257},'color':{'frames':[refs[1:4]]*257}}
+  validate_random_bank(tip,lambda _:2048)
+  tip['color']['frames'][-1]=[refs[1],refs[2],refs[4]]
+  with self.assertRaisesRegex(ValueError,'unique plane budget'):validate_random_bank(tip,lambda _:2048)

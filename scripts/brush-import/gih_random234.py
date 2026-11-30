@@ -9,3 +9,25 @@ def gih_random234_scope(d):
  if set(b)-{'version','rendering','spacing','speedInput'} or b.get('version')!=2:return False
  r=b.get('rendering')
  return isinstance(r,dict) and r.get('mode')=='buildUp' and r.get('blendMode')=='normal' and r.get('accumulation')=='directOver' and r.get('wetEdges')==0 and r.get('burntEdges')==0
+
+def validate_random_bank(tip, side_for):
+    """Count physical R8 planes once across alpha, RGB, gray and sampling references."""
+    animation=tip.get('animation') or {}
+    frames=animation.get('frames')
+    if animation.get('mode')!='random' or not isinstance(frames,list) or len(frames)<=256:
+        return
+    if len(frames)>1024:
+        raise ValueError('Wide random GIH exceeds 1024 frame references')
+    refs=set()
+    def collect(value):
+        if isinstance(value,str) and value.startswith('asset:'):
+            refs.add(value)
+        elif isinstance(value,list):
+            for item in value:collect(item)
+        elif isinstance(value,dict):
+            for item in value.values():collect(item)
+    collect(frames)
+    for section in ('color','material','imageSampling'):
+        collect(tip.get(section))
+    if sum(side_for(ref)**2 for ref in refs)>16*1024*1024:
+        raise ValueError('Wide random GIH exceeds 16 MiPixel unique plane budget')

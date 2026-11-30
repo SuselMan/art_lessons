@@ -30,7 +30,7 @@ def smudge191_core(d):
    return isinstance(x,list)and any(clock(v)for v in x)
   if'timing'in b or clock(b)or clock(m):return False
   a=t.get('animation')
-  if a is not None and(not isinstance(a,dict)or set(a)!={'mode','frames'}or a.get('mode')not in('random','incremental')or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=256):return False
+  if a is not None and(not isinstance(a,dict)or set(a)!={'mode','frames'}or a.get('mode')not in('random','incremental')or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=(1024 if a['mode']=='random' else 256)):return False
   if m['algorithm']not in('krita-mask','krita-stamp')or t.get('kind')!='bitmap'or obj(t.get('animation'))and'geometry'in t['animation']:return False
   if 'colorRateComposite'in m and m['colorRateComposite']not in('hardMixPhotoshop','grainMerge','grainExtract','negation','erase'):return False
  return True
