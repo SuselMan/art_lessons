@@ -1653,12 +1653,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               gl.uniform1f(u.u_tipImageEnabled, mainImage ? 1 : 0)
               gl.uniform1f(u.u_dualImageEnabled, dualImage ? 1 : 0)
               const tipShift = mainImage ? nativeImageUVShift(mainImage, s.radius*s.aspect, s.radius, s.angle, s.flipX, s.flipY) : [0,0] as const
-              gl.uniform2f(u.u_tipImageUVShift, tipShift[0], tipShift[1])
-              gl.uniform2f(u.u_dualImageUVShift, 0, 0)
+              gl.uniform4f(u.u_tipImageUVShift, tipShift[0], tipShift[1], mainImage?.nearest ? mainImage.width : 0, mainImage?.nearest ? mainImage.height : 0)
+              gl.uniform4f(u.u_dualImageUVShift, 0, 0, 0, 0)
               if (mainImage) gl.uniform4f(u.u_tipImageDomain, ...nativeImageDomainUniform(nativeImageDomain(brush.tip,s.x,s.y,s.radius*s.aspect,s.radius,s.angle), tile.originX,tile.originY,coverage.height))
               if (dualImage && secondary) {
                 const childAngle = secondary.tip.rotation === 'fixed' ? secondary.tip.angle : s.angle
-                gl.uniform2f(u.u_dualImageUVShift, ...nativeImageUVShift(dualImage, childRadiusX, childRadiusX/secondary.tip.aspect, childAngle))
+                gl.uniform4f(u.u_dualImageUVShift, ...nativeImageUVShift(dualImage, childRadiusX, childRadiusX/secondary.tip.aspect, childAngle), dualImage.nearest ? dualImage.width : 0, dualImage.nearest ? dualImage.height : 0)
                 gl.uniform4f(u.u_dualImageDomain, ...nativeImageDomainUniform(nativeImageDomain(secondary.tip,s.x,s.y,childRadiusX,childRadiusX/secondary.tip.aspect,childAngle), tile.originX,tile.originY,coverage.height))
               }
             }

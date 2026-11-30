@@ -250,7 +250,7 @@ def validate_descriptor190_primitives(d,asset_sizes,*,texture191=False,native195
         if not(scope193(d)or scope194(d)or native195)or not isinstance(g,dict)or set(g)!={'version','width','height'}or type(g.get('version'))is not int or g['version']!=1 or any(type(g.get(k))is not int or not 1<=g[k]<=2048 for k in('width','height'))or not ref(tip.get('mask')):fail()
         if not same_bounds(tip.get('maskBounds'),frame_bounds(g['width'],g['height'],asset_sizes[tip['mask']])):fail()
     if 'imageSampling'in tip:
-        sampling=tip['imageSampling'];obj(sampling,{'kind':lambda x:x=='integer-pyramid','signal':lambda x:x=='inverse-gray','sourceRect':lambda x:isinstance(x,dict)})
+        sampling=tip['imageSampling'];obj(sampling,{'kind':lambda x:x=='integer-pyramid','signal':lambda x:x in ('inverse-gray','inverse-gray-qt'),'sourceRect':lambda x:isinstance(x,dict)})
         rect=sampling['sourceRect'];obj(rect,{'x':lambda x:integer(x,0,2047),'y':lambda x:integer(x,0,2047),'width':lambda x:integer(x,1,2048),'height':lambda x:integer(x,1,2048)})
         if tip['kind']!='bitmap'or 'material'in tip:fail()
         for aid in tip.get('animation',{}).get('frames',[tip.get('mask')]):

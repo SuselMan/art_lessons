@@ -38,7 +38,7 @@ class IntegerImageSamplingTests(unittest.TestCase):
             catalog=convert.Catalog(root/'out');convert_krita(path,catalog,{'authored.png':png(image)})
             self.assertEqual(catalog.skipped,[])
             tip=catalog.brushes[0]['descriptor']['tip'];sampling=tip['imageSampling']
-            self.assertEqual(sampling,{'kind':'integer-pyramid','signal':'inverse-gray','sourceRect':{'x':2,'y':1,'width':3,'height':5}})
+            self.assertEqual(sampling,{'kind':'integer-pyramid','signal':'inverse-gray-qt','sourceRect':{'x':2,'y':1,'width':3,'height':5}})
             asset=catalog.assets[tip['mask']];raw=(catalog.output/asset['file']).read_bytes()
             cropped=bytes(raw[(y+1)*8+x+2]for y in range(5)for x in range(3))
             self.assertEqual(cropped,bytes(255-v for v in range(15)))

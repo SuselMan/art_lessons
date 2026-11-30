@@ -4,6 +4,7 @@ import type { WorldRect } from '../buffers/tileMath'
 
 type SourceRect = NonNullable<BrushTip['imageSampling']>['sourceRect']
 export interface NativeImageResource extends NativeImageLevelSelection {
+  nearest?: true
   key: string
   id: TipMaskId
   rect: SourceRect
@@ -32,7 +33,8 @@ export function nativeImageBank(id: TipMaskId, tip: BrushTip): readonly NativeIm
       const spanY = longest / rect.height * selected.nativeHeight
       levels.set(selected.scale, {
         ...selected, id, rect, width, height,
-        key: `t:integer-pyramid:inverse-gray:${id}:${rect.x},${rect.y},${rect.width},${rect.height}:${selected.scale}`,
+        ...(policy.signal === 'inverse-gray-qt' ? {nearest:true as const} : {}),
+        key: `t:integer-pyramid:${policy.signal}:${id}:${rect.x},${rect.y},${rect.width},${rect.height}:${selected.scale}`,
         bounds: { x: (1 + (selected.nativeWidth - spanX) / 2) / width,
           y: (1 + (selected.nativeHeight - spanY) / 2) / height, width: spanX / width, height: spanY / height },
       })

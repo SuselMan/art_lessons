@@ -1676,9 +1676,9 @@ export class SmudgePainter {
       gl.uniform1f(u.u_tipImageEnabled,mainImage ? 1 : 0)
       gl.uniform1f(u.u_dualImageEnabled,childImage ? 1 : 0)
       const tipShift = mainImage ? nativeImageUVShift(mainImage, radius*(wet?.stamp.aspect ?? 1), radius, wet?.stamp.angle ?? 0, wet?.stamp.flipX ?? 1, wet?.stamp.flipY ?? 1) : [0,0] as const
-      gl.uniform2f(u.u_tipImageUVShift, tipShift[0], tipShift[1])
+      gl.uniform4f(u.u_tipImageUVShift, tipShift[0], tipShift[1], mainImage?.nearest ? mainImage.width : 0, mainImage?.nearest ? mainImage.height : 0)
       const dualShift = childImage && dual ? nativeImageUVShift(childImage, imageChildRx, imageChildRx/dual.brush.tip.aspect, dual.brush.tip.rotation==='fixed' ? dual.brush.tip.angle ?? 0 : wet?.stamp.angle ?? 0) : [0,0] as const
-      gl.uniform2f(u.u_dualImageUVShift, dualShift[0], dualShift[1])
+      gl.uniform4f(u.u_dualImageUVShift, dualShift[0], dualShift[1], childImage?.nearest ? childImage.width : 0, childImage?.nearest ? childImage.height : 0)
       if(mainImage && brush) gl.uniform4f(u.u_tipImageDomain,...nativeImageDomainUniform(nativeImageDomain(brush.tip,dab.x,dab.y,radius*(wet?.stamp.aspect ?? 1),radius,wet?.stamp.angle ?? 0),tile.originX,tile.originY,buffer.height))
       if(childImage && dual) gl.uniform4f(u.u_dualImageDomain,...nativeImageDomainUniform(nativeImageDomain(dual.brush.tip,dab.x,dab.y,imageChildRx,imageChildRx/dual.brush.tip.aspect,dual.brush.tip.rotation==='fixed' ? dual.brush.tip.angle ?? 0 : wet?.stamp.angle ?? 0),tile.originX,tile.originY,buffer.height))
     }

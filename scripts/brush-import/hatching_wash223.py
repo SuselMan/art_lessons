@@ -100,7 +100,7 @@ def hatching_opaque_wash263_scope(d):
  if 'imageSampling' in tip:
   if isinstance(tip.get('animation'),dict) and 'geometry' in tip['animation']:return False
   sampling=tip['imageSampling']
-  if tip['kind']!='bitmap' or not isinstance(sampling,dict) or set(sampling)!={'kind','signal','sourceRect'} or sampling['kind']!='integer-pyramid' or sampling['signal']!='inverse-gray':return False
+  if tip['kind']!='bitmap' or not isinstance(sampling,dict) or set(sampling)!={'kind','signal','sourceRect'} or sampling['kind']!='integer-pyramid' or sampling['signal'] not in ('inverse-gray','inverse-gray-qt'):return False
   rect=sampling['sourceRect']
   if not isinstance(rect,dict) or set(rect)!={'x','y','width','height'} or any(type(rect[k]) is not int or not (0<=rect[k]<=2047 if k in ('x','y') else 1<=rect[k]<=2048) for k in rect):return False
  if 'profile' in tip:

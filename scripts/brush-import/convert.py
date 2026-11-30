@@ -1465,7 +1465,7 @@ def portable_bundle(path,catalog):
             sampling=tip['imageSampling']
             if (tip.get('kind')!='bitmap' or 'material' in tip or not isinstance(sampling,dict)
                     or set(sampling)!={'kind','signal','sourceRect'} or sampling['kind']!='integer-pyramid'
-                    or sampling['signal']!='inverse-gray' or not isinstance(sampling['sourceRect'],dict)):
+                    or sampling['signal'] not in ('inverse-gray','inverse-gray-qt') or not isinstance(sampling['sourceRect'],dict)):
                 raise ValueError('Invalid portable integer image policy')
             rect=sampling['sourceRect']
             if (set(rect)!={'x','y','width','height'} or any(type(v)!=int for v in rect.values())

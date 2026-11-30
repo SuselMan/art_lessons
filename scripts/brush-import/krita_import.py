@@ -547,7 +547,7 @@ def integer_image_sampling(image, application, asset_size):
     if image.convert('RGBA').getchannel('A').getextrema() != (255, 255):
         return None
     width, height = image.size
-    return {'kind':'integer-pyramid', 'signal':'inverse-gray',
+    return {'kind':'integer-pyramid', 'signal':'inverse-gray-qt',
             'sourceRect':{'x':(asset_size-width)//2, 'y':(asset_size-height)//2,
                           'width':width, 'height':height}}
 
@@ -1709,7 +1709,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 sampling=integer_image_sampling(original_sampling_image,application,catalog.assets[d['tip']['mask']]['size'])
                 if sampling:
                     d['tip']['imageSampling']=sampling
-                    notes.append(compatibility('integerImagePyramid','Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison.'))
+                    notes.append(compatibility('integerImagePyramid','Opaque grayscale source grid uses integer pyramid levels and separate quantized brightness and alpha at transformed edges. Qt scanline coordinate and SIMD rounding may differ.'))
             if kind=='svg_brush':
                 notes.append(compatibility('svgRasterizer','Captured SVG mask rasterized on white at1000px by bounded librsvg policy; Qt edge/indexed-gray rounding may differ. Unsupported external resources/fonts/filters are rejected.'if captured_svg_source else'Pinned official stock SVG rasterized on white at native1000px using librsvg; Qt SVG edge antialiasing may differ. General SVG uploads remain unsupported.'))
         # The predefined factory doubles the model scale; fromXMLLoadResult
@@ -2846,7 +2846,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         candidate_child={**child,'version':max(child['version'],pair_version),'behavior':{**child['behavior'],'strokeInput':identity_policy.copy()}}
         if animated_pair130:
             side=catalog.assets[child['tip']['mask']]['size'];w=child_sampling_candidate['width'];h=child_sampling_candidate['height']
-            candidate_child={**candidate_child,'tip':{**candidate_child['tip'],'imageSampling':{'kind':'integer-pyramid','signal':'inverse-gray','sourceRect':{'x':(side-w)//2,'y':(side-h)//2,'width':w,'height':h}}}}
+            candidate_child={**candidate_child,'tip':{**candidate_child['tip'],'imageSampling':{'kind':'integer-pyramid','signal':'inverse-gray-qt','sourceRect':{'x':(side-w)//2,'y':(side-h)//2,'width':w,'height':h}}}}
         candidate={**d,'version':max(d['version'],pair_version),'behavior':{**behavior,'strokeInput':identity_policy.copy(),'dual':{**dual,'brush':candidate_child}}}
         pair_ready=independent_drawing_angle_pair(candidate)
         if pair_ready:
