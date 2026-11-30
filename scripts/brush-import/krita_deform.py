@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True):
+def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True,native_clock=False):
     from krita_import import preset,enabled,numeric
     def number(key,default,lo,hi):
         value=numeric(params.get(key),default)
@@ -27,7 +27,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     if not erase and composite not in ('copy','normal'):raise ValueError('Unsupported Deform composition')
     old_data=_native_bool(params,'Deform/useOldData') if wide_spacing else enabled(params.get('Deform/useOldData'))
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
-    if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
+    if timer or not native_clock and clock_enabled(params,'AirbrushOption/isAirbrushing'):
         if not timed_input:raise ValueError('Deform timed input requires closed160 opt-in')
         ignore_spacing=(_native_bool(params,'PaintOpSettings/ignoreSpacing') if wide_spacing else enabled(params.get('PaintOpSettings/ignoreSpacing')))
         if not timer or not old_data or ignore_spacing or (not erase and enabled(params.get('Krita/erase'))):raise ValueError('Deform160 requires static canonical checked timer and OLD source')
@@ -60,7 +60,15 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         if erase and node.get('name') in ('EraserMode','Krita/erase'):
             transformed.remove(node)
             continue
-        if node.get('name')=='PressureRate':node.text='false'
+        # Host settings were consumed on the original KPP. Pixel has no role
+        # in Deform timing and must not decode their source bytes a second time.
+        if (node.get('name')=='Deform/useMovementPaint' or
+                native_clock and node.get('name')=='AirbrushOption/isAirbrushing' or
+                TIMING195.get() and node.get('name')=='PaintOpSettings/isAirbrushing'):
+            transformed.remove(node)
+            continue
+        if node.get('name')=='PressureRate':
+            node.attrib.pop('type',None);node.text='false'
         if node.get('name')in('brush_definition','CompositeOp','PaintOpAction','paintop')or(timer and node.get('name')in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal'
     ET.SubElement(transformed,'param',name='PaintOpAction').text='1'

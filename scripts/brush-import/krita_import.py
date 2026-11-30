@@ -1115,7 +1115,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(filter_preset(data,root,params,name,catalog,external))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
-        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,root_brush=depth==0,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'dynabrush':
         if depth:raise ValueError('DynaDraw requires root preset')
         from krita_dyna import dyna_preset
@@ -3687,13 +3687,12 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
         # before accessing first(). Do not silently invent a 12-point trace.
         if node.get('paintopid')=='curvebrush' and 'Curve/strokeHistorySize' not in params:
             raise ValueError('Unsupported Curve missing strokeHistorySize (native zero history)')
-        if node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' in params and params['PaintOpSettings/isAirbrushing'].lower() not in ('','0','false','1','true'):
-            raise ValueError('Unsupported Deform isAirbrushing encoding')
         host_only=(node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' not in params and _native_bool(params,'Deform/useMovementPaint'))
         if host_only:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
-        if enabled(params.get('PaintOpSettings/isAirbrushing')):
+        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid')=='deformbrush' else enabled(params.get('PaintOpSettings/isAirbrushing')))
+        if modern_timer:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))
         del image,node,params

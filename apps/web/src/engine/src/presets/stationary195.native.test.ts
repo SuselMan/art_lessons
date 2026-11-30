@@ -18,11 +18,15 @@ const seeds={version:1 as const,sequentialSeed:123,strokeSeed:456}
 const pen={sourceTwist:0,sourceTangentialPressure:.5}
 const input=(time:number):Dab=>({...pen,x:20,y:20,size:16,pressure:1,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:time,sourceTime:time,sourceAngle:0,sourceSize:16,sourceScale:1,normalizedSpeed:0})
 it('Deform legacy host refresh emits no stationary paint requests',()=>{
- const b=library160().brushes[0].descriptor;b.version=195;b.behavior!.timing={version:2,rate:0,hostRate:1,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false,hostOnly:true}
+ const b=library160().brushes[0].descriptor;b.version=195;b.behavior!.timing={version:2,rate:0,hostRate:1,ignoreDistanceSpacing:true,updateSpacingBetweenDabs:false,hostOnly:true}
  const role=resolveStationary195Role(b)!;expect(role).toEqual({family:'deform',callback:'refreshOnly'})
  const sampler=new DabSystem({shaping:shapingForDigitalBrush(b,{size:true,opacity:true})});sampler.recordedPen188=b;sampler.captureSourceSize=true;sampler.captureSourceTime=true;sampler.captureSourceAngle=true;sampler.brushExecution=mask190RootExecution(b,{brushRandom:seeds});sampler.stationary195={...role,updateSpacingBetweenDabs:false};sampler.timing=b.behavior!.timing
  expect(sampler.startStroke(20,20,1,0,0,16,0,0,0,pen)).toHaveLength(1)
  expect([...[100,200,300,400,500].flatMap(t=>[...sampler.continueTimedStroke(20,20,1,0,0,16,0,0,t,'hold',pen)])]).toEqual([])
+ const moved=[...sampler.continueTimedStroke(24,20,1,0,0,16,0,0,550,'real',pen)]
+ expect(moved).toHaveLength(3)
+ moved.forEach((dab,i)=>expect(dab.x).toBeCloseTo(20+(i+1)*1.2))
+ expect([...sampler.continueTimedStroke(24,20,1,0,0,16,0,0,1050,'hold',pen)]).toEqual([])
 })
 describe.skipIf(!library)('actual native195 payload dispatch and stationary inputs',()=>{
  it('prepares every admitted native descriptor through the public resource plan without a proxy',()=>{

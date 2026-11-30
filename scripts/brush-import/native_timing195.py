@@ -26,6 +26,8 @@ SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeCon
 
 
 def decode_native_property(engine,key,raw):
+    if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
     if engine=='sketchbrush':
         if key in SKETCH_BOOL_FIELDS:return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
         if key=='Sketch/lineWidth':
@@ -75,10 +77,10 @@ def _native_bool(params,key):
     return value.lower() not in ('','0','false')
 
 
-def native_timing(params,engine):
+def native_timing(params,engine,*,host_only=False):
     from krita_import import enabled,size_like_controls
     from independent_mask190 import COMPONENT190
-    timing={'version':2,'rate':_number(params,'PaintOpSettings/rate',20),
+    timing={'version':2,'rate':0 if host_only else _number(params,'PaintOpSettings/rate',20),
             'hostRate':_number(params,'PaintOpSettings/rate',1),
             'ignoreDistanceSpacing':_native_bool(params,'PaintOpSettings/ignoreSpacing'),
             'updateSpacingBetweenDabs':_native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs')}
@@ -93,7 +95,7 @@ def native_timing(params,engine):
         for key in ('PressureRate','RateUseCurve'):
             if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
-    if engine in RATE_ENGINES and enabled(params.get('PressureRate')):
+    if not host_only and engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
         try:controls=size_like_controls(params,'Rate',notes,allow_time=True)
         finally:COMPONENT190.reset(token)
@@ -112,10 +114,10 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     from brush_contract import compatibility,finalize_identity
     engine=node.get('paintopid')
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
-    timing,notes=native_timing({**params,'PressureRate':'false'} if host_only else params,engine)
+    timing,notes=native_timing(params,engine,host_only=host_only)
     if host_only:
         if engine!='deformbrush':raise ValueError('Host-only timer requires Deform')
-        timing['rate']=0;timing['hostOnly']=True
+        timing['hostOnly']=True
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
     finally:TIMING195.reset(token)
