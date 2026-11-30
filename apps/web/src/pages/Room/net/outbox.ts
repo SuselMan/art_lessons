@@ -256,6 +256,8 @@ export class Outbox {
   async stageGeneratorBatch(ops: readonly Operation[]): Promise<void> {
     if (this.disposed || !ops.length) throw new Error('outbox: disposed or empty batch')
     const ids = new Set(ops.map(op => op.id))
+    const existing = ops.map(op => this.pending.get(op.id))
+    if (existing.every((entry, i) => entry?.generatorHistoryPending && JSON.stringify(entry.op) === JSON.stringify(ops[i]))) return
     if (ids.size !== ops.length || ops.some(op => this.pending.has(op.id) || this.durableWrites.has(op.id))) throw new Error('outbox: duplicate durable operation')
     for (const id of ids) this.durableWrites.add(id)
     const entries: OutboxEntry[] = ops.map(op => ({ op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now(), generatorHistoryPending: true }))

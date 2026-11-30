@@ -2338,9 +2338,37 @@ export class PencilEngine implements PencilEngineAPI {
   // operation-aware rendering remain closed. Never silently truncate a stroke.
   private _generatorInput264: GeneratorAuthorCapture264 | null = null
   private _generatorTransfer264: GeneratorDurableTransfer264 | null = null
-  // WIP: hold accepted cancelled inputs and immutable metadata until the
-  // durable generator transport owns them. Public admission remains closed.
-  private _cancelledGenerator264 = new Map<string, {capture:GeneratorAuthorCapture264; operation:StrokeOperation; layers:string[]}>()
+  private _beginGeneratorTransfer264(capture:GeneratorAuthorCapture264, operation:StrokeOperation, layers:string[]):void {
+    if (this._generatorTransfer264) throw Error('generator input: previous transfer is pending')
+    const callback = this._onDurableGeneratorBatch264
+    const installed = new Set<string>()
+    const transfer = new GeneratorDurableTransfer264(capture,operation,layers,()=>nanoid(10),async ops => {
+      if (!callback) throw Error('generator input: durable transport unavailable')
+      await callback(ops, () => {
+        if (this._destroyed) throw Error('generator input: engine disposed before history installation')
+        for (const op of ops) {
+          if (installed.has(op.id)) continue
+          try { this._log.append(op,{pending:true},false) }
+          catch (error) {
+            if (this._log.doneOperations().some(existing => existing.id === op.id)) installed.add(op.id)
+            throw error
+          }
+          installed.add(op.id)
+        }
+      })
+    })
+    this._generatorTransfer264 = transfer
+    const attempt = () => {
+      if (this._destroyed || this._generatorTransfer264 !== transfer) return
+      void transfer.drain().then(() => {
+        if (this._generatorTransfer264 === transfer) this._generatorTransfer264 = null
+      }).catch(error => {
+        console.error('generator input handoff failed; retrying retained capture',error)
+        if (!this._destroyed && this._generatorTransfer264 === transfer) setTimeout(attempt, 1000)
+      })
+    }
+    attempt()
+  }
   private _generatorChildSampler264: DabSystem | null = null
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
@@ -7456,7 +7484,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._cancelLiveDabFlush()
     // Only accepted input has entered _strokeDabs; cancellation may discard the
     // parked remainder but must first preserve that accepted prefix and its END.
-    if(!lost&&this._gridAuthor?.committed&&this._strokeId&&this._strokeLayerId&&(!this._gridAuthor.capability||!canonicalBeginIsStamp(this._gridAuthor.capability)||this._gridAuthor.strokeId===this._strokeId)){
+    if(!lost&&!this._generatorInput264&&this._gridAuthor?.committed&&this._strokeId&&this._strokeLayerId&&(!this._gridAuthor.capability||!canonicalBeginIsStamp(this._gridAuthor.capability)||this._gridAuthor.strokeId===this._strokeId)){
       this._flushStrokeChunk()
       const op:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
         tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,dabs:[],timestamp:Date.now(),
@@ -7474,7 +7502,7 @@ export class PencilEngine implements PencilEngineAPI {
       const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
         tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:id,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
-      this._cancelledGenerator264.set(id,{capture:this._generatorInput264,operation,layers:[...layers]})
+      this._beginGeneratorTransfer264(this._generatorInput264,operation,[...layers])
       this._generatorInput264=null
     }
     const scratch=this._ribbonStrokeScratch
@@ -8195,14 +8223,7 @@ export class PencilEngine implements PencilEngineAPI {
       const operation: StrokeOperation = {id:nanoid(10),type:'stroke',userId:this._userId,layerId,
         tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
-      const callback = this._onDurableGeneratorBatch264
-      const transfer = new GeneratorDurableTransfer264(generatorCapture,operation,[layerId,...this._strokeExtraLayerIds],()=>nanoid(10),async ops => {
-        if (!callback) throw Error('generator input: durable transport unavailable')
-        await callback(ops, () => { for (const op of ops) this._log.append(op,{pending:true}) })
-      })
-      this._generatorTransfer264 = transfer
-      void transfer.drain().then(() => { if (this._generatorTransfer264 === transfer) this._generatorTransfer264 = null })
-        .catch(error => { console.error('generator input handoff failed; capture retained',error) })
+      this._beginGeneratorTransfer264(generatorCapture,operation,[layerId,...this._strokeExtraLayerIds])
     } else if (this._strokeDabs.length || strokeEndSample || completedGrid?.firstPublished) {
       // (#520) One operation per layer the gesture painted into — normally
       // exactly one, and several only under a cross-layer erase. They share

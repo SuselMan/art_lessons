@@ -44,7 +44,7 @@ export function createEngineNetworkCallbacks({
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
     onDurableGeneratorBatch264: async (ops, install) => {
-      if (isBoardObserver() || ops.some(op => appliedOpIdsRef.current.has(op.id))) throw Error('generator input: read only or duplicate operation')
+      if (isBoardObserver()) throw Error('generator input: read only')
       await outbox.stageGeneratorBatch(ops)
       for (const op of ops) appliedOpIdsRef.current.add(op.id)
       // The durable source inputs are retained on failure. Never release them
