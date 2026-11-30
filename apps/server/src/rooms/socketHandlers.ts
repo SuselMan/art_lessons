@@ -764,6 +764,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           if (!foundIds.has(id) && op?.type === 'stroke' && op.userId === userId && op.generatorInput264 !== undefined && op.seq !== undefined) {
             await ensureGeneratorDurable264(roomId, op)
             if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId || rooms.get(roomId) !== record) { ack({ ok: false }); return }
+            io.to(roomId).emit('operation_confirmed', { seq: op.seq, operation: op })
             found.push({ id, seq: op.seq, layerId: op.layerId, coveredSeq: record.coveredSeqByLayer.get(op.layerId) ?? 0 })
           }
         }
