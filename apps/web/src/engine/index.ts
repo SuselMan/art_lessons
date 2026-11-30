@@ -118,7 +118,7 @@ import {
   OperationLog, pixelReadLayerIds, pixelWriteLayerIds, type LogEntry, type PixelOperation,
 } from './src/oplog/OperationLog'
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
-import type { GeneratorInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
+import type { GeneratorInput264, GeneratorLiveInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
 import { GeneratorDurableTransfer264 } from './src/dabs/generatorDurableTransfer.wip'
 import { replayGeneratorInput264 } from './src/dabs/generatorInputReplay.wip'
@@ -1201,6 +1201,7 @@ function blobToDataUrl(blob: Blob): Promise<string | null> {
  *  everywhere else, and keeping the unpacking at the socket seam means a test
  *  can drive this without going through the codec. */
 export interface PeerLivePacket {
+  generatorLive264?: GeneratorLiveInput264
   brushRandom?: BrushRandomSeeds
   brushSource?:BrushSourceContext
   strokeId: string
@@ -4822,6 +4823,9 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** See PencilEngineAPI's doc comment. */
   appendPeerLiveDabs(peerId: string, packet: PeerLivePacket, canonicalExecution = false): void {
+    // Until generator input shares the confirmed sampler, treating this as
+    // an empty dab packet would silently acknowledge ink that was not drawn.
+    if (packet.generatorLive264) throw new Error('generator live replay is not connected')
     assertBrushRandomContext(packet)
     if(packet.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(packet.preset)

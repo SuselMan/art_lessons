@@ -120,6 +120,7 @@ export function createEngineNetworkCallbacks({
         strokeId: packet.strokeId, layerId: packet.layerId, tool: packet.tool,
         preset: packet.preset, color: packet.color, packetSeq: packet.packetSeq,
         dabsPacked: packDabs(packet.dabs),
+        ...(packet.generatorLive264 ? { generatorLive264: packet.generatorLive264 } : {}),
         ...(packet.brushRandom ? { brushRandom: { ...packet.brushRandom } } : {}),
         ...(packet.brushSource ? { brushSource: copyBrushSourceContext(packet.brushSource) } : {}),
         // (#468) Watercolor only. Without it a peer groups this gesture by
