@@ -1,5 +1,5 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
-from native_timing195 import clock_enabled,SKETCH_BOOL_FIELDS
+from native_timing195 import clock_enabled,SKETCH_BOOL_FIELDS,_native_bool
 import base64,copy,io,math,re,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
@@ -17,11 +17,11 @@ def lower_masking_child194(root,params,name,catalog,resources):
  prefix='MaskingBrush/Preset/'
  child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
  if not child_params:raise ValueError('Missing native masking component')
- if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
+ if _native_bool(child_params,'MaskingBrush/Enabled'):raise ValueError('Nested native masks unsupported')
  options7={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter'}
  for key,value in child_params.items():
   if key.startswith('Pressure')and enabled(value)and key[8:]not in options7:raise ValueError('Active option outside native masking UI: '+key)
- if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
+ if any(_native_bool(child_params,k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
  node=ET.Element('Preset',{'paintopid':'paintbrush','name':(root.get('name')or name)+' masking component'})
  for key,value in child_params.items():
   original=next((p for p in root.findall('param')if p.get('name')==prefix+key),None)
@@ -64,7 +64,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
  # Krita freehand creates the masking renderer only for indirect Wash; BuildUp
  # never paints the child, so a canonical mask is lowered only for Wash.
- masking=enabled(params.get('MaskingBrush/Enabled'))and action=='2'
+ masking=_native_bool(params,'MaskingBrush/Enabled')and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
  if engine=='sketchbrush':
   for key in SKETCH_BOOL_FIELDS.intersection(values):
@@ -73,11 +73,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
  if engine=='spraybrush':
-  from native_timing195 import _native_bool
   for key in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor'):
    if key in values:values[key]='true' if _native_bool(params,key) else 'false'
  if engine=='spraybrush' and not spray_opacity_qt:
-  from native_timing195 import _native_bool
   for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in params and enabled(params[key]) != _native_bool(params,key):
     raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
@@ -271,15 +269,18 @@ def lower194(data,root,params,name,catalog,external,resource):
    if enabled(v):ignored.append(k)
    values[k]='false'
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
-  if clock_enabled(params, k)and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
+  if (_native_bool(params,k) if k=='MaskingBrush/Enabled' else clock_enabled(params,k))and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
  if definition.get('type')=='kis_text_brush':
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
  for p in list(node):
   if p.tag=='param':node.remove(p)
  for k,v in values.items():
+  if k.startswith('MaskingBrush/') and k!='MaskingBrush/Enabled':continue
   original=next((p for p in root.findall('param') if p.get('name')==k),None)
   attrs=dict(original.attrib) if original is not None else {'name':k}
+  if k in ('MaskingBrush/Enabled','PaintOpAction','PaintOpSettings/isAirbrushing'):
+   attrs.pop('type',None)
   # Values here have already passed the outer bytearray decoder.  These
   # Sketch options must not be decoded again by the private Pixel bridge.
   # Limit the conversion to canonical booleans; existing guards and the
@@ -366,7 +367,7 @@ def lower194(data,root,params,name,catalog,external,resource):
   child,child_result,text_warning_child=lower_masking_child194(root,params,name,catalog,resources)
   dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
   if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
-  if enabled(params.get('MaskingBrush/UseMasterSize','true')):
+  if 'MaskingBrush/UseMasterSize' not in params or _native_bool(params,'MaskingBrush/UseMasterSize'):
    ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
    if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)

@@ -110,7 +110,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
       case 'mypaint': valid = isMyPaintDescriptor(value, policy); break
       case 'tangentNormal': valid = isTangentNormalDescriptor(value, policy); break
     }
-    if (b.dual !== undefined) valid = false
+    if (b.dual !== undefined && family !== 'sketch' && family !== 'spray') valid = false
   }
   if (!valid) return null
   if ((family === 'mypaint' || variant === 'roundMarker') && b.timing.rateDynamics !== undefined) return null
@@ -124,10 +124,10 @@ export function hasStationary195Scope(value: unknown): boolean {
 }
 
 /** A child keeps its own literal190/191. Only real identity under this195
- * Pixel root grants a mask role; arbitrary clones and nested195 are rejected. */
+ * Pixel, Sketch or Spray root grants a mask role; arbitrary clones and nested195 are rejected. */
 export function isStationary195Component(root: unknown, node: unknown): boolean {
   const role = resolveStationary195Role(root)
-  return role?.family === 'pixel' && obj(root) && obj(root.behavior) && obj(root.behavior.dual)
+  return (role?.family === 'pixel' || role?.family === 'sketch' || role?.family === 'spray') && obj(root) && obj(root.behavior) && obj(root.behavior.dual)
     && node === root.behavior.dual.brush && obj(node) && (node.version === 190 || node.version === 191)
 }
 

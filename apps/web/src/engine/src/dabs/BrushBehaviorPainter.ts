@@ -1088,7 +1088,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const canvasPattern=brush.experiment?.fill!==undefined
     if(canvasPattern&&(!hasExperimentCurrentPattern158Scope(brush)||effectiveErase))throw Error('Invalid Experiment Pattern158 scope')
     if(!usesNativeSketchSpray(brush)&&brush.sketch?.maskSignal!==undefined&&((!hasSketchImageAlpha162Scope(brush)&&!hasSketchProcedural173Scope(brush)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))||effectiveErase))throw Error('Invalid Sketch162 alpha selector scope')
-    if(brush.sketch&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='sketch')&&!hasSketchTimer161Scope(brush)||effectiveErase)throw Error('Invalid Sketch timer161 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
+    if(brush.sketch && brush.behavior?.timing){
+      const nativeTimedSketch = mask190 && execution?.maskRole190?.stationary195?.family === 'sketch'
+      if(!nativeTimedSketch && (!hasSketchTimer161Scope(brush) || effectiveErase))throw Error('Invalid Sketch timer161 scope')
+      assertBrushSourceInputs(brush,dabs,endpoint,execution)
+      assertBrushExecutionContext(brush,execution)
+    }
     if(brush.particle&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='particle')&&!hasParticleTimer157Scope(brush)||effectiveErase)throw Error('Invalid Particle timer157 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(brush.deform&&brush.behavior?.timing)throw Error('Deform timer160 requires the ordinary SmudgePainter path')
     const healing=brush.clone?.healing!==undefined

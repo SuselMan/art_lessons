@@ -12,7 +12,7 @@ def scope194(d,*,clock195=False):
  if any(k in d for k in('mixer','wet','texture','scatter','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
  t,b=d.get('tip'),d.get('behavior')
  if not obj(t)or not obj(b)or t.get('kind')not in('round','procedural','bitmap')or'alphaThreshold'in t:return False
- if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment'}-({'dual'}if not clock195 else set())or b.get('version')!=2:return False
+ if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment','dual'}or b.get('version')!=2:return False
  r=b.get('rendering')
  if not obj(r)or r.get('mode')!='buildUp'or r.get('blendMode')!='normal'or r.get('accumulation')not in('directOver','alphaDarken')or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('gammaCorrect')is True or r.get('luminance')is True:return False
  if 'dual'in b:
