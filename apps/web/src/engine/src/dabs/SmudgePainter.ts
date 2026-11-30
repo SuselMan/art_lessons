@@ -552,6 +552,7 @@ export class SmudgePainter {
     if(paint?.brush?.grid&&(paint.brush.grid.sourcePolicy!==undefined||(paint.brush.version>=137&&paint.brush.behavior?.rendering?.accumulation==='alphaDarken'))){
       if(!hasGridWash137Scope(paint.brush))throw Error('Invalid Grid Wash137 scope')
       assertBrushExecutionContext(paint.brush,execution);assertBrushSourceInputs(paint.brush,dabs)
+      if(paint.brush.grid.scale===0)return{kind:'painted',acceptedDabs:dabs.length}
       if(target instanceof AccumulationBuffer)throw Error('Grid Wash requires its ordinary layer target')
       if(!gridRuntime)return{...gridNotReady({prefixKey:'missing-host'}as GridWashBinding,'prefix'),acceptedDabs:0}
       if(strokeId!==undefined&&strokeId!==gridRuntime.binding.strokeId)throw Error('Grid stroke identity mismatch')
@@ -846,6 +847,7 @@ export class SmudgePainter {
     if(brush)execution=mask190RootExecution(brush,execution)
     if(!isGridRenderableDab137(firstDab))return{kind:'ready'}
     if(!brush||!hasGridWash137Scope(brush)||!hasGridBeginIdentity137({type:'stroke',strokeId:binding.strokeId})||binding.userId!==userId||!binding.layerId||!binding.prefixKey||!Number.isSafeInteger(binding.targetGeneration)||binding.targetGeneration<0)throw Error('Invalid Grid Wash137 binding/scope')
+    if(brush.grid!.scale===0)return{kind:'ready'}
     if(!(target instanceof TiledLayerBuffer))throw Error('Grid Wash requires its tiled layer target')
     if(paint.strength!==1||paint.sizeMultiplier!==1)throw Error('Grid Wash137 requires its native unit request')
     assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,[firstDab])

@@ -34,3 +34,12 @@ it('mixes captured colour using independently truncated pressure weights and alp
  expect(gridBackgroundMix([255,0,0,128],[0,0,255,255],1)).toEqual([255,0,0,128])
  expect(()=>gridBackgroundMix([0,0,0,0],[0,0,0,0],NaN)).toThrow('pressure')
 })
+it('keeps a zero-scale Grid empty when the toolbar diameter changes',()=>{
+ const empty={...grid,scale:0}
+ expect(isBrushGrid(empty)).toBe(true)
+ expect(isBrushGrid({...grid,scale:.001})).toBe(false)
+ for(const size of [1,20,1000]){
+  expect(gridCells(empty,{...dab,size},1)).toEqual([])
+  expect(gridBackgroundRect(empty,{...dab,size})).toEqual({minX:0,minY:0,maxX:0,maxY:0})
+ }
+})
