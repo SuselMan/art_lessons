@@ -178,7 +178,7 @@ export class BrushPainter {
     const plan=brushTextureLeasePlan(resources,'stamp'),release=streaming?this.textures.lease(plan):this.textures.leaseRequired(plan)
     try{
       if(prepare){
-        if((brush?.version===195||brush?.version===209)&&brush.tangentNormal?.sharpnessChecked)this.prepareSketchLines()
+        if((brush?.version===195||brush?.version===209||brush?.version===273)&&brush.tangentNormal?.sharpnessChecked){if(brush.tangentNormal.alphaDarken)this.prepareTangentWashLines();else this.prepareSketchLines()}
         if(brush&&usesNativeSketchSpray(brush)){this.prepareCompositeEffects(true);if(brush.sketch){this.prepareSketchLines();if(brush.behavior?.rendering?.accumulation==='alphaDarken')this.prepareBristleWash()}if(brush.spray){this.prepareSprayShapes();this.prepareSprayImages();this.prepareSpraySources(false,true);this.prepareSpraySources(true,true)}}
         if(brush&&usesNativePixelMaterials(brush)){
           this.prepareStampEffects(usesFilteredPixelGradient(brush),textureMaterialVariant(brush,true))
@@ -400,6 +400,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   }
   prepareBristleRequests():void{this.behavior.prepareBristleRequests()}
   prepareBristleNativeAA142():void{this.behavior.prepareBristleNativeAA142()}
+  prepareTangentWashLines():void{this.behavior.prepareTangentWashLines()}
   prepareSketchLines():void{this.behavior.prepareSketchLines()}
   prepareGridWash():void{
     const resources:BrushPreparationResource[]=[{id:'cloud',grain:true,painter:'stamp'},{id:'grit',grain:true,painter:'stamp'}]

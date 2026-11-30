@@ -86,6 +86,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if ('source'in v or'healing'in v)!=('sourcePolicy'in v):raise ValueError('Invalid native195 Clone source pair')
             if ('source'in v or'healing'in v)and(b.get('erase')is True or any(k in t for k in('color','material','imageSampling','animation','autoNoise'))):raise ValueError('Invalid native195 Clone captured source role')
             if 'healing'in v and'autoShape'in t:raise ValueError('Invalid native195 Clone healing tip')
+        elif family=='tangentNormal' and v.get('version')==274:
+            from tangent_wash136 import tangent_wash136_scope
+            if not tangent_wash136_scope(d):raise ValueError('Invalid timed Tangent Flow Wash')
         elif family=='tangentNormal':obj(v,{'version':exact(1),'direction':enum('tilt','direction','mix'),'channels':sequence(3,integer(0,5)),'elevationSensitivity':number(0,1),'mix':number(),'sharpnessChecked':boolean})
         elif family=='mypaint':validate_mypaint195(v)
         elif family=='bristle':validate_bristle195(d,sizes,raw_assets)

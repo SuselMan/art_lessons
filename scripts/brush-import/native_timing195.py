@@ -121,7 +121,9 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
     finally:TIMING195.reset(token)
-    d=result['descriptor'];d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
+    d=result['descriptor']
+    if engine=='tangentnormal' and d['version']==273:d['tangentNormal']['version']=274
+    d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
     if engine=='tangentnormal':
         from krita_import import enabled
         d['tangentNormal']['sharpnessChecked']=enabled(params.get('PressureSharpness'))
