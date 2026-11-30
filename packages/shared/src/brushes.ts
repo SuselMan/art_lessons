@@ -632,6 +632,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
+    if(d.version===273&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===208&&(maskRoot!==undefined||!hasGridWash137Scope(d)))return false
     if(d.version===207&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
@@ -711,7 +712,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const hatching265Child=hasHatchingMaskWash265Candidate(maskRoot)&&record(maskRoot)&&record(maskRoot.behavior)&&record(maskRoot.behavior.dual)&&maskRoot.behavior.dual.brush===d
     const mask190=particle212||particle212Child||hatching265||hatching265Child||native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
     if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
-    if(!mask190&&!stationary195&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
+    if(!mask190&&!stationary195&&d.version!==273&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false
     if(d.version===189&&!hasLockedChildAbsoluteSize189Scope(d))return false
     if(d.version===184||d.version===185){
@@ -1354,7 +1355,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
     &&(!time||isDabSourceTime(d.sourceTime))
     &&(!velocity||(typeof d.normalizedSpeed==='number'&&Number.isFinite(d.normalizedSpeed)&&d.normalizedSpeed>=0&&d.normalizedSpeed<=1))
     &&(!direction||(typeof d.sourceAngle==='number'&&Number.isFinite(d.sourceAngle)))
-    &&(brush.version!==216&&brush.version!==217||(typeof d.sourceTwist==='number'&&Number.isFinite(d.sourceTwist)&&d.sourceTwist>=0&&d.sourceTwist<360&&Math.fround(d.sourceTwist)===d.sourceTwist&&typeof d.sourceTangentialPressure==='number'&&Number.isFinite(d.sourceTangentialPressure)&&d.sourceTangentialPressure>=0&&d.sourceTangentialPressure<=1&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure))
+    &&(brush.version!==216&&brush.version!==217&&brush.version!==273||(typeof d.sourceTwist==='number'&&Number.isFinite(d.sourceTwist)&&d.sourceTwist>=0&&d.sourceTwist<360&&Math.fround(d.sourceTwist)===d.sourceTwist&&typeof d.sourceTangentialPressure==='number'&&Number.isFinite(d.sourceTangentialPressure)&&d.sourceTangentialPressure>=0&&d.sourceTangentialPressure<=1&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure))
     &&(!allocation||((mask190?typeof d.sourceSize==='number'&&Number.isFinite(d.sourceSize)&&d.sourceSize>0&&d.sourceSize<=100000&&Math.fround(d.sourceSize)===d.sourceSize:Number.isInteger(d.sourceSize)&&d.sourceSize!>=1&&d.sourceSize!<=100000)
       &&typeof d.sourceScale==='number'&&Number.isFinite(d.sourceScale)&&d.sourceScale>=0&&d.sourceScale<=1&&(!mask190||Math.fround(d.sourceScale)===d.sourceScale)))
   return dabs.every(valid)&&(!endpoint||valid(endpoint))

@@ -285,7 +285,7 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const marker258=!!token&&Number(token[1])===258
  const generatorValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const n=(v as Record<string,unknown>).generatorDiameter;return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100000}
  const markerValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isDabSourceSize(d.markerSourceSize)&&isDabSourceScale(d.markerSourceScale)}
- const required=!!token&&(Number(token[1])===188||Number(token[1])===216||Number(token[1])===217||stationary195||capturedGeometry)
+ const required=!!token&&(Number(token[1])===188||Number(token[1])===216||Number(token[1])===217||Number(token[1])===273||stationary195||capturedGeometry)
  let decoded:Dab[]|undefined
  const both=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isSourceTwist(d.sourceTwist)&&isSourceTangentialPressure(d.sourceTangentialPressure)&&Math.fround(d.sourceTwist)===d.sourceTwist&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure}
  const canonical=(v:unknown):boolean=>{if(!both(v)||stationary195&&!isDabSourceTime((v as Record<string,unknown>).sourceTime))return false;if(!capturedGeometry)return true;const d=v as Record<string,unknown>;return isDabSourceSize(d.sourceSize)&&isDabSourceScale(d.sourceScale)&&isDabSourceAngle(d.sourceAngle)&&Math.fround(d.sourceSize)===d.sourceSize&&Math.fround(d.sourceScale)===d.sourceScale}

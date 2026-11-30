@@ -386,6 +386,7 @@ export class BrushBehaviorPainter {
   releaseBristleSaturation():void{this.bristleRequests?.releaseSaturationResource()}
   prepareBristleNativeAA142():void{(this.bristleRequests??=new BristleRequestBatch(this.ctx.gl,this.sharedLineStaging())).prepareNativeAA142()}
   prepareBristleRequests():void{(this.bristleRequests??=new BristleRequestBatch(this.ctx.gl,this.sharedLineStaging())).preparePrograms()}
+  prepareTangentWashLines():void{(this.sketchBatch??=new SketchLineBatch(this.ctx.gl,this.sharedLineStaging())).prepareTangentWashLines()}
   prepareSketchLines():void{(this.sketchBatch??=new SketchLineBatch(this.ctx.gl,this.sharedLineStaging())).prepare()}
   prepareSpraySources(wash=false,native194=false):void{
     this.sprayRequestPainter??=new SprayRequestPainter(this.ctx,(w,h)=>{if(!this.ctx.acquireSprayScratch)throw Error('Spray scratch owner is unavailable');return this.ctx.acquireSprayScratch(w,h)},(stamp,brush,plan)=>{const id=stamp.mask??brush.tip.mask,planes=stamp.colorPlanes;if(!id||!planes)throw Error('Spray original image is unavailable');return this.preparedImage(id,planes,plan?.frames?.[stamp.frameIndex??0]?.maskBounds??brush.tip.maskBounds)},(stamp,brush,plan)=>{if(brush.spray?.particle.shape!=='tip')return undefined;if(plan?.lookup){const id=plan.lookup,side=plan.lookupSide!,texture=this.tip(id,undefined,undefined,undefined,true);return{texture,width:side,height:side,crop:{x:0,y:0,width:side,height:side},assertCurrent:()=>{if(this.tip(id,undefined,undefined,undefined,true)!==texture)throw Error('Spray194 lookup generation changed')}}}const id=stamp.mask??brush.tip.mask,bounds=plan?.frames?.[stamp.frameIndex??0]?.maskBounds??brush.tip.maskBounds;if(plan?.application==='gradient'){const planes=stamp.colorPlanes;if(!id||!planes)throw Error('Spray194 gradient source missing');return this.preparedImage(id,planes,bounds,plan.gradient,'filteredGray-v1')}if(plan?.application==='lightness'){const gray=stamp.gray??brush.tip.material?.gray;if(!id||!gray)throw Error('Spray194 Lightness source missing');return this.preparedImage(id,[gray,gray,gray],bounds)}return id?this.preparedSprayMask(id,bounds):undefined})
@@ -677,7 +678,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.uniform1i(c[name], unit)
       }
       gl.uniform1f(c.u_opacity,nativeRequestOpacity??(accumulation==='directOver' ? 1 : opacity))
-      gl.uniform1f(c.u_physicalAccumulation,accumulation?1:0)
+      gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined
       gl.uniform1f(c.u_blend,render?.pixelComposite==='dissolve'?33:render?.pixelComposite==='greater'?32:nativeMode==='copy'?31:nativeMode==='grainMerge'?28:nativeMode==='grainExtract'?29:nativeMode==='negation'?30:blend(nativeMode??render?.blendMode))
@@ -1078,7 +1079,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(gradientWash&&!brush.texture?.material&&!this.gradientStamp)throw Error('Pixel Gradient Wash138 program was not prepared')
     const tangentWash=!!brush.tangentNormal&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(tangentWash&&(!hasTangentNormalWash136Scope(brush)||effectiveErase))throw Error('Invalid Tangent Wash136 scope')
-    if(tangentWash&&!(brush.version===207?this.imageStamp:this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
+    if(tangentWash&&!(brush.tip.kind==='bitmap'?this.imageStamp:this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
@@ -1099,7 +1100,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!mask190&&brush.behavior?.dual&&usesVariableGih(brush.behavior.dual.brush.tip))throw Error('Variable GIH child is unsupported')
     // Bound expanded populations independently of network/author batch size.
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
-    const tangentLine195=(brush.version===195||brush.version===209)&&!!brush.tangentNormal?.sharpnessChecked
+    const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
     const requestBatch=tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
@@ -1334,11 +1335,31 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       }).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
-        const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
-        const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
+        let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
+        let placedFlow=flow*st.flowScale
+        let wash
+        if(brush.tangentNormal?.alphaDarken){
+          const painter=state.tangentWashPainter??={flow:1,average:1,averageAliasesOpacity:true}
+          // paintAt restores opacityF after the blit. ParameterInfo.lastOpacity
+          // can point to that same scalar, or to an independent running average.
+          if(st.segmentLength!==undefined){
+            ceiling=1
+            placedFlow=painter.flow
+            wash={average:painter.averageAliasesOpacity?1:painter.average,canBlend:false}
+          }else{
+            const incoming=Math.fround(ceiling)
+            const previousAverage=painter.averageAliasesOpacity?incoming:painter.average
+            painter.averageAliasesOpacity=previousAverage<incoming
+            painter.average=painter.averageAliasesOpacity?incoming:Math.fround(.1*incoming+.9*previousAverage)
+            painter.flow=Math.fround(placedFlow)
+            wash={average:painter.average,canBlend:false}
+          }
+        }else if(accumulation==='alphaDarken'){
+          wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
+        }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
         const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment):undefined
-        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:flow*st.flowScale,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
+        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })
@@ -1670,7 +1691,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const flowValue=clamp(s.flow)
           if(lastFlow!==flowValue){gl.uniform1f(accumulation?u.u_washFlow:u.u_opacity,flowValue);lastFlow=flowValue}
           if(accumulation==='alphaDarken'){
-            const average=s.washAverage??0, mode=s.washFeedback?2:3
+            const average=s.washAverage??0, mode=brush.tangentNormal?.alphaDarken==='hard'?6:brush.tangentNormal?.alphaDarken==='creamy'?5:s.washFeedback?2:3
             if(lastAverage!==average){gl.uniform1f(u.u_washAverage,average);lastAverage=average}
             if(lastMode!==mode){gl.uniform1f(u.u_washMode,mode);lastMode=mode}
           }
@@ -1724,9 +1745,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.bindTexture(gl.TEXTURE_2D, paper.texture)
       }
       const drawPhysical=(list:BehaviorPlaced[]):void=>{
-        if((brush.version===195||brush.version===209)&&brush.tangentNormal&&list[0]?.segmentLength!==undefined){
+        if((brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&list[0]?.segmentLength!==undefined){
           if(!this.sketchBatch)throw Error('Tangent195 line programs were not prepared')
-          this.sketchBatch.paint(list,coverage,ceiling,tile.originX,tile.originY,false)
+          if(brush.tangentNormal.alphaDarken)this.sketchBatch.paintTangentWashLines(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,brush.tangentNormal.alphaDarken==='hard')
+          else this.sketchBatch.paint(list,coverage,ceiling,tile.originX,tile.originY,false)
           return
         }
         if(brush.dyna){

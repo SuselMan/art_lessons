@@ -100,7 +100,7 @@ def _canonical_not_checkable(params, option):
     if engine=='paintbrush': return option in ('Opacity','Flow')
     if option=='Opacity':
         return engine in ('sketchbrush','spraybrush','deformbrush','colorsmudge','duplicate','tangentnormal','curvebrush')
-    return option=='Flow' and engine=='tangentnormal' and action in (None,'1')
+    return option=='Flow' and engine=='tangentnormal' and action in (None,'1','2')
 
 
 def enabled(value):
@@ -705,13 +705,27 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if engine=='sketchbrush':
         mode=next((p for p in root.findall('param') if p.get('name')=='Sketch/simpleMode'),None)
         simple_sketch=(_qt_guard_text(mode) or '').lower() not in ('','0','false')
+    tangent_flow_wash=_SOURCE_SCOPE.get()==('tangentnormal','2') and engine in ('tangentnormal','paintbrush')
+    if tangent_flow_wash:
+        # KisFlowOption is not checkable. Qt's explicit false spellings apply
+        # to UseCurve, while an absent UseCurve enables the default pressure sensor.
+        params['PressureFlow']='true'
+        for node in root.findall('param'):
+            key=node.get('name')
+            if key=='FlowSensor' and node.get('type')=='bytearray':
+                params[key]=base64.b64decode(''.join((node.text or '').split()),validate=True).decode('utf-8')
+            if key in ('FlowUseCurve','FlowUseSameCurve','CustomFlow'):
+                text=_qt_guard_text(node)
+                params[key]='false' if text.lower() in ('','0','false') else 'true'
+                node.attrib.pop('type',None)
+                node.text=params[key]
     native_source_time=False
     for pen_key,pen_value in params.items():
         if TIMING195.get()and pen_key=='RateSensor':continue
         # These native paintops never consume Flow/Mirror; their adapters strip
         # the captured fields. Do not parse stale, potentially invalid sensors
         # before that family-specific filtering has happened.
-        if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
+        if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and not tangent_flow_wash and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
         if engine=='roundmarker' and pen_key in ('FlowSensor','OpacitySensor','RotationSensor','MirrorSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','Texture/Strength/Sensor','hSensor','sSensor','vSensor','DarkenSensor'):continue
         if engine=='gridbrush' and pen_key=='OpacitySensor':continue
         if engine=='spraybrush' and pen_key=='SpacingSensor':continue
@@ -733,7 +747,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             pen_value='<params id="pressure"/>'
         pen_nodes=xml(pen_value);pen_nodes=list(pen_nodes.findall('ChildSensor'))if pen_nodes.get('id')=='sensorslist'else[pen_nodes]
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
-        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush'or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
+        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
@@ -1056,6 +1070,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 result.setdefault('warnings',[]).append('resourceChecksum: '+detail)
         return result
     if engine == 'tangentnormal':
+        if depth and _tangent_source_action(root)=='2':
+            raise ValueError('Tangent Wash requires a root brush')
         from krita_tangent_normal import tangent_normal_preset
         return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external))
     if engine == 'mypaintbrush':

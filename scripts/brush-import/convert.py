@@ -657,6 +657,9 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==210 or 'dyna'in descriptor:
         from dyna_scope import dyna210_scope
         if parent is not None or not dyna210_scope(descriptor):raise ValueError('Invalid DynaDraw210 scope')
+    if descriptor.get('version')==273:
+        from tangent_wash136 import tangent_wash136_scope
+        if parent is not None or not tangent_wash136_scope(descriptor):raise ValueError('Invalid Tangent Flow Wash')
     if descriptor.get('version')==209:
         from tangent_wash136 import tangent_wash136_scope
         if parent is not None or not tangent_wash136_scope(descriptor):raise ValueError('Invalid point Tangent Wash209 scope')
@@ -1161,7 +1164,7 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version') in (218,219,220,221):
             from clone_texture218 import clone_texture218_scope
             if depth or not clone_texture218_scope(d):raise ValueError('Invalid Clone Texture218 scope')
-        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
+        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation' and d.get('version')!=273 and d['tangentNormal'].get('version')!=274):
             t=d.get('tangentNormal');b=d.get('behavior')
             if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
         if isinstance(d,dict) and d.get('version') in (271,272):
@@ -1265,7 +1268,7 @@ def portable_bundle(path,catalog):
         validate_sequential_xy_policy(d,depth)
         validate_stroke_input_policy(d,depth,parent)
         from recorded_pen188 import validate_recorded_pen188
-        validate_recorded_pen188(d,depth)
+        if d.get('version')!=273:validate_recorded_pen188(d,depth)
         validate_independent_pair_assets(d,asset_sizes)
         profile=tip.get('profile',{})
         if depth and tip.get('autoNoise') is not None and profile.get('kind')in('gaussian2D','curveRectangle','curveRectangleSoftness'):raise ValueError('Rectangle Auto-mask noise is root-only')

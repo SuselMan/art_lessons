@@ -139,6 +139,28 @@ function packedEdgeSampler(template: string): string {
 }
 const BRUSH_PACKED_EDGE_BLEED_GLSL = packedEdgeSampler(BRUSH_EDGE_BLEED_GLSL)
 
+export const TANGENT_WASH_GLSL = `
+vec4 tangentWash(vec4 previous, vec3 pigment, float M, float O, float F, float averageOpacity, bool hard) {
+  float dst=previous.a;
+  float multiplier=hard ? F : 1.0;
+  float opacity=O*multiplier;
+  float average=averageOpacity*multiplier;
+  float sourceMask=floor(M*255.0+0.5)/255.0;
+  float source=sourceMask*opacity;
+  float full=dst;
+  if (average>opacity && average>dst)
+    full=mix(source,average,dst/average);
+  else if (opacity>=average && opacity>dst)
+    full=mix(dst,opacity,sourceMask);
+  float zero=hard ? source+dst-source*dst : dst;
+  float alpha=mix(zero,full,F);
+  vec3 dabColor=floor(clamp(pigment,0.0,1.0)*255.0+0.5)/255.0;
+  vec3 color=dst>0.0 ? mix(previous.rgb,dabColor,source) : dabColor;
+  // The intermediate RGBA8 surface rounds each straight channel per dab.
+  return vec4(color,alpha);
+}
+`
+
 export const BRUSH_STAMP_FRAG = `
   precision highp float;
 
@@ -217,6 +239,7 @@ export const BRUSH_STAMP_FRAG = `
   ${BRUSH_LIGHTNESS_GLSL}
   ${BRUSH_TEXTURE_APPLICATION_GLSL}
   ${BRUSH_GAUSSIAN_GLSL}
+  ${TANGENT_WASH_GLSL}
   void main() {
     float shape;
     vec3 pigment=u_color;
@@ -321,6 +344,14 @@ export const BRUSH_STAMP_FRAG = `
 
     if (u_washMode > 0.5) {
       float M=clamp(amount,0.0,1.0), O=clamp(u_ceiling,0.0,1.0), F=u_washFlow;
+      if (u_washMode > 4.5) {
+        // Tangent pigment changes per dab. Both Krita alpha-darken variants
+        // blend straight RGB before interpolating the full- and zero-flow alpha.
+        vec4 previous=texture2D(u_previousCeiling,gl_FragCoord.xy/u_resolution);
+        bool hard=u_washMode>5.5;
+        gl_FragColor=tangentWash(previous,pigment,M,O,F,u_washAverage,hard);
+        return;
+      }
       if (u_washMode < 1.5 || u_washMode > 3.5) {
         // Native normal OVER consumes opacity; its composite ignores Flow.
         float a=M*O*(u_washMode>3.5 ? 1.0 : F); gl_FragColor=vec4(pigment*a,a); return;
@@ -383,7 +414,7 @@ void main() {
  vec4 ink=texture2D(u_strokeCoverage,uv);
 
  vec4 base=texture2D(u_original,uv);
- vec3 pigment=ink.rgb/max(ink.a,0.00392157);
+ vec3 pigment=u_physicalAccumulation>1.5 ? ink.rgb : ink.rgb/max(ink.a,0.00392157);
  float coverage=ink.a;
  if(u_secondaryEnabled>0.5 && coverage>0.0) {
   vec4 maskSurface=texture2D(u_secondaryCoverage,uv);
