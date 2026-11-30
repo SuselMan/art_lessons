@@ -752,7 +752,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         await flushRoomWrites(roomId)
         const rows = await prisma.operation.findMany({ where: { roomId, userId, id: { in: ids }, type: 'stroke' }, select: { id: true, seq: true, layerId: true, data: true } })
         const record = rooms.get(roomId)
-        if (socket.data.roomId !== roomId || socket.data.userId !== userId || !record) { ack({ ok: false }); return }
+        if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId || !record) { ack({ ok: false }); return }
         const found = rows.flatMap(row => {
           const op = row.data as Operation
           return row.layerId && op.type === 'stroke' && op.generatorInput264 !== undefined
@@ -762,6 +762,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         for (const id of ids) {
           const op = record.operationsById.get(id)
           if (!foundIds.has(id) && op?.type === 'stroke' && op.userId === userId && op.generatorInput264 !== undefined && op.seq !== undefined) {
+            await ensureGeneratorDurable264(roomId, op)
+            if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId || rooms.get(roomId) !== record) { ack({ ok: false }); return }
             found.push({ id, seq: op.seq, layerId: op.layerId, coveredSeq: record.coveredSeqByLayer.get(op.layerId) ?? 0 })
           }
         }
