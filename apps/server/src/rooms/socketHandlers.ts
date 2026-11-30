@@ -244,24 +244,36 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     const previous = expiryTimers264.get(key)
     if (previous) clearTimeout(previous)
     const timer = setTimeout(() => {
-      expiryTimers264.delete(key)
+      const current = () => expiryTimers264.get(key) === timer
+      const reschedule = (wait: number) => {
+        if (!current()) return
+        const record = rooms.get(roomId)
+        const last = record && unfinishedGenerators264(record.operations, userId)
+          .find(op => op.layerId === layerId && op.strokeId === strokeId)
+        if (last?.id === lastId) scheduleExpiry264(roomId, userId, layerId, strokeId, lastId, wait)
+      }
       void (async () => {
         const record = rooms.get(roomId)
         if (!record) return // cold reload schedules again from the durable journal
         if (liveGenerators264.has(key) && !endedLive264.has(key)) {
-          scheduleExpiry264(roomId, userId, layerId, strokeId, lastId)
+          reschedule(expiryMs264)
           return
         }
         await flushRoomWrites(roomId)
         const row = await prisma.operation.findUnique({ where: { id: lastId }, select: { roomId: true, createdAt: true } })
-        if (!row || row.roomId !== roomId) return
+        if (!current() || !row || row.roomId !== roomId) return
         const remaining = row.createdAt.getTime() + expiryMs264 - Date.now()
-        if (remaining > 0) { scheduleExpiry264(roomId, userId, layerId, strokeId, lastId, remaining); return }
+        if (remaining > 0) { reschedule(remaining); return }
         // Compare-and-append is synchronous and rejects a prefix that advanced.
         if (liveGenerators264.has(key) && !endedLive264.has(key)) return
         const operation = finalizeGenerator264(roomId, userId, layerId, strokeId, lastId)
         if (operation) io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
-      })().catch(err => log.error({ err, roomId }, 'generator expiry failed'))
+      })().catch(err => {
+        log.error({ err, roomId }, 'generator expiry failed')
+        reschedule(30_000)
+      }).finally(() => {
+        if (current()) expiryTimers264.delete(key)
+      })
     }, Math.max(0, delay))
     timer.unref()
     expiryTimers264.set(key, timer)
