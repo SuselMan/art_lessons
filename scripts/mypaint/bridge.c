@@ -68,6 +68,9 @@ static void krita_get_color(MyPaintSurface*s,float x,float y,float radius,float*
 void grafetto_krita_sampling(Kernel*k){k->surface.parent.get_color=krita_get_color;}
 void grafetto_begin(Kernel*k){mypaint_surface_begin_atomic(&k->surface.parent);}
 void grafetto_end(Kernel*k){MyPaintRectangle roi;mypaint_surface_end_atomic(&k->surface.parent,&roi);}
+int grafetto_stroke_started(Kernel*k){
+    return mypaint_brush_get_state(k->brush,MYPAINT_BRUSH_STATE_STROKE_STARTED)!=0;
+}
 int grafetto_stroke(Kernel*k,float x,float y,float p,float tx,float ty,double dt){return mypaint_brush_stroke_to(k->brush,&k->surface.parent,x,y,p,tx,ty,dt);}
 /* Preserve Grafetto's exact per-input RGBA8 boundary using integer math.
  * One page contains Q15RGBA followed by its canonical RGBA8 mirror. */

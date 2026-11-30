@@ -18,6 +18,7 @@ export interface MyPaintKernel{
  grafetto_krita_round(value:number):number
  grafetto_begin(handle:number):void
  grafetto_end(handle:number):void
+ grafetto_stroke_started(handle:number):number
  grafetto_stroke(handle:number,x:number,y:number,pressure:number,tiltX:number,tiltY:number,seconds:number):number
  _initialize():void
 }
