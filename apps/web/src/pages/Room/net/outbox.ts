@@ -293,13 +293,13 @@ export class Outbox {
    *  opening a room with no connection. Separating the load lets the offline
    *  screen say how much work is waiting instead of leaving the user to
    *  guess whether any of it survived. */
-  async hydrate(): Promise<void> {
-    await this.loadPersisted()
+  async hydrate(strict = false): Promise<void> {
+    await this.loadPersisted(strict)
     if (this.disposed) return
     this.onPendingChange?.(this.pending.size, this.stalled.size)
   }
 
-  private async loadPersisted(): Promise<void> {
+  private async loadPersisted(strict = false): Promise<void> {
     // Checked again *after* the read below, not only here: a room switch is
     // exactly the kind of thing that happens while an IndexedDB read is in
     // flight, and repopulating `pending` after dispose would undo it (#358).
@@ -319,6 +319,7 @@ export class Outbox {
     } catch (err) {
       // Nothing to recover from a broken store, but everything queued in
       // this session still has to go out.
+      if (strict) throw err
       console.error('outbox: could not read persisted queue', err)
     }
   }
