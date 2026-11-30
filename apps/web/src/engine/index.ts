@@ -2372,6 +2372,7 @@ export class PencilEngine implements PencilEngineAPI {
     attempt()
   }
   private _generatorChildSampler264: DabSystem | null = null
+  private _generatorLiveOffset264 = 0
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
   // path and failure recovery is covered.
@@ -2429,7 +2430,20 @@ export class PencilEngine implements PencilEngineAPI {
     this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
   }
   private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
-    this._generatorInput264?.append(input)
+    const capture=this._generatorInput264
+    const first=this._generatorLiveOffset264===0 ? capture?.snapshot()[0]?.sampler : undefined
+    capture?.append(input)
+    if(capture && this._onLiveStrokeDabs && this._strokeId && this._strokeLayerId) {
+      // Snapshot is empty before START; obtain the sampler after appending it.
+      const sampler=first ?? (this._generatorLiveOffset264===0 ? capture.snapshot()[0]?.sampler : undefined)
+      const start=this._generatorLiveOffset264++
+      const packetSeq=this._livePacketSeq++
+      for(const layerId of [this._strokeLayerId,...this._strokeExtraLayerIds]) {
+        this._onLiveStrokeDabs({strokeId:this._strokeId,layerId,tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,
+          packetSeq,dabs:[],generatorLive264:{start,batch:{version:1,operations:[{...input}],...(sampler?{sampler}: {})}},
+          ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})})
+      }
+    }
     return this._generatorChildSampler264?.generatorRawPoint264(input.kind,input.x,input.y,input.pressure,input.tiltX,input.tiltY,input.baseSize,input.speed,input.normalizedSpeed,input.time,{...(input.sourceTwist===undefined?{}:{sourceTwist:input.sourceTwist}),...(input.sourceTangentialPressure===undefined?{}:{sourceTangentialPressure:input.sourceTangentialPressure})})??[]
   }
   /** (#573) The last dab of the gesture's previous chunk, once
@@ -3760,7 +3774,23 @@ export class PencilEngine implements PencilEngineAPI {
           // pass through strokeDabs or the live-dab claim path. Admission is
           // still closed until live reconciliation and recovery are wired.
           if (op.generatorInput264) {
-            this._replayGeneratorChunk264(buf,op,false)
+            if (this._generatorReplayFailed264.has(buf)) {
+              if (op.strokeEnd) {
+                if (op.strokeId) this._peerLiveStrokes.delete(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+                this._unsettledLayers.add(op.layerId)
+              }
+              break
+            }
+            try { this._replayGeneratorChunk264(buf,op,false) } catch {
+              this._generatorReplayFailed264.add(buf)
+              if (op.strokeId) {
+                const failed=this._peerLiveStrokes.get(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+                if (failed) failed.desynced=true
+                if (op.strokeEnd) this._peerLiveStrokes.delete(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+              }
+              if (op.strokeEnd) this._unsettledLayers.add(op.layerId)
+              break
+            }
             if (source === 'remote') this._claimLivePaintedDabs(op,op.generatorInput264.operations.length)
             this._snapshots.markDirty(op.layerId)
             if (op.layerId !== this._activeId) this._invalidateSplitCache()
@@ -4873,7 +4903,7 @@ export class PencilEngine implements PencilEngineAPI {
         const op = entry.op
         return !entry.pending && entry.goneReason !== 'reject' && op.type === 'stroke'
           && op.userId === peerId && op.strokeId === packet.strokeId && op.layerId === packet.layerId
-          ? count + strokeDabs(op).length : count
+          ? count + (op.generatorInput264?.operations.length ?? strokeDabs(op).length) : count
       }, 0) : 0
       live = {
         peerId, strokeId: packet.strokeId, layerId: packet.layerId, tool: packet.tool,
@@ -4911,7 +4941,14 @@ export class PencilEngine implements PencilEngineAPI {
         ...(packet.washId ? { washId: packet.washId } : {}),
         ...brushRandomMetadata(packet.brushRandom,packet.brushSource),
       }
-      this._replayGeneratorChunk264(buf,operation,false,incoming.start)
+      try { this._replayGeneratorChunk264(buf,operation,false,incoming.start) } catch {
+        this._generatorReplayFailed264.add(buf)
+        live.desynced = true
+        // Some pixels may have been painted before the sampler failed. Keep
+        // the gesture until durable END, then rebuild from confirmed history.
+        live.paintedTotal = Math.max(live.paintedTotal,live.committedOffset+1)
+        return
+      }
       live.liveOffset += incoming.batch.operations.length
       live.paintedTotal = Math.max(live.paintedTotal,live.liveOffset)
       this._snapshots.markDirty(packet.layerId)
@@ -7938,6 +7975,7 @@ export class PencilEngine implements PencilEngineAPI {
     // SmudgePainter.paint does it off this stroke's own id, so the local and the
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
+    this._generatorLiveOffset264 = 0
     this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,initialSize:snapshot.opts.size,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
     this._generatorChildSampler264=this._generatorInput264?new DabSystem():null
     if(this._generatorChildSampler264)this._configureAuthorSampler(this._generatorChildSampler264,snapshot,brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource))
