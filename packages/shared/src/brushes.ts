@@ -566,8 +566,12 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
-    // WIP independent option: no public admission until all paths are wired.
-    if(record(d.tip)&&d.tip.generatorSize!==undefined)return false
+    if(record(d.tip)&&d.tip.generatorSize!==undefined){
+      const g=d.tip.generatorSize
+      if(!record(g)||Object.keys(g).some(k=>!['version','authoredDiameter','masterCoefficient','maxDiameter'].includes(k))||g.version!==1||g.authoredDiameter!==0||!['round','procedural'].includes(String(d.tip.kind)))return false
+      if((g.masterCoefficient===undefined)!==(g.maxDiameter===undefined))return false
+      if(g.masterCoefficient!==undefined&&(maskRoot===undefined||!numberIn(g.masterCoefficient,.01,8)||g.maxDiameter!==3000))return false
+    }
     if(d.version===262&&(maskRoot!==undefined||!hasImageStampErase262Scope(d)))return false
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false

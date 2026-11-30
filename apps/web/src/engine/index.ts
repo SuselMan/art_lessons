@@ -4744,6 +4744,9 @@ export class PencilEngine implements PencilEngineAPI {
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
       if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
+    // Generator input has its own ordered sampler; commit it directly instead
+    // of sending empty dabs through the peer preview queue.
+    if (op.generatorInput264) { this._onPreviewApplied?.(op); return }
     if (this.isSnapshotHistoryRepairPending(op.layerId)) { this._onPreviewApplied?.(op); return }
     if (this._contextLost || this.gl.isContextLost()) {
       // This callback commits the confirmed operation, not just its preview.

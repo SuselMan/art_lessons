@@ -572,7 +572,15 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None):
-    if isinstance(descriptor.get('tip'),dict) and 'generatorSize' in descriptor['tip']:raise ValueError('Auto-generator size option is not yet supported')
+    tip=descriptor.get('tip')
+    if isinstance(tip,dict) and 'generatorSize' in tip:
+        g=tip['generatorSize']
+        if (not isinstance(g,dict) or set(g)-{'version','authoredDiameter','masterCoefficient','maxDiameter'}
+                or type(g.get('version')) is not int or g['version']!=1 or type(g.get('authoredDiameter')) not in (int,float) or g['authoredDiameter']!=0
+                or tip.get('kind') not in ('round','procedural') or ('masterCoefficient' in g)!=('maxDiameter' in g)):
+            raise ValueError('Invalid auto-generator size option')
+        if 'masterCoefficient' in g and (parent is None or type(g['masterCoefficient']) not in (int,float) or not math.isfinite(g['masterCoefficient']) or not .01<=g['masterCoefficient']<=8 or type(g['maxDiameter']) not in (int,float) or g['maxDiameter']!=3000):
+            raise ValueError('Invalid child auto-generator master policy')
     if descriptor.get('version')==262:
         from image_stamp_erase262 import image_stamp_erase_scope
         if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
