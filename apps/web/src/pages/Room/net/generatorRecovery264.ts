@@ -65,15 +65,30 @@ export async function recoverGenerator264(
   }
   const plan = planGeneratorRecovery264(staged, found, engine.getOperations(),
     (layerId, seq) => engine.isOperationCoveredByLoadedSnapshot(layerId, seq))
-  // IndexedDB order is by operation ID, not gesture order. Replay each
-  // layer's source stream in sequence, while retaining durable entries until
-  // every layer is installed. A failure may have touched pixels or the log;
-  // that engine must be rebuilt before retrying.
+  // IndexedDB order is by operation ID, not gesture order. Distinct gestures
+  // on a layer must retain their creation order; sorting by random stroke ID
+  // can change the image. Equal timestamps cannot establish that order.
+  const gestureTimes = new Map<string, Map<number, string>>()
+  const gestureTimestamp = new Map<string, number>()
+  for (const op of plan.replay) {
+    if (op.type !== 'stroke' || !op.strokeId || !Number.isSafeInteger(op.timestamp)) throw Error('generator recovery: invalid gesture timestamp')
+    const gesture = JSON.stringify([op.userId, op.layerId, op.strokeId])
+    const previous = gestureTimestamp.get(gesture)
+    if (previous !== undefined && previous !== op.timestamp) throw Error('generator recovery: inconsistent gesture timestamp')
+    gestureTimestamp.set(gesture, op.timestamp)
+    let times = gestureTimes.get(op.layerId)
+    if (!times) { times = new Map(); gestureTimes.set(op.layerId, times) }
+    const other = times.get(op.timestamp)
+    if (other !== undefined && other !== gesture) throw Error('generator recovery: ambiguous gesture order')
+    times.set(op.timestamp, gesture)
+  }
+  // A failure may have touched pixels or the log; that engine must be rebuilt
+  // before retrying. Durable entries remain staged until all are installed.
   const replay = [...plan.replay].sort((a, b) => {
     if (a.type !== 'stroke' || b.type !== 'stroke') throw Error('generator recovery: invalid replay')
     const ka = JSON.stringify([a.userId, a.layerId, a.strokeId])
     const kb = JSON.stringify([b.userId, b.layerId, b.strokeId])
-    return ka.localeCompare(kb) || (a.generatorInput264!.sequence! - b.generatorInput264!.sequence!)
+    return a.timestamp - b.timestamp || ka.localeCompare(kb) || (a.generatorInput264!.sequence! - b.generatorInput264!.sequence!)
   })
   try {
     for (const op of replay) {
