@@ -139,6 +139,28 @@ function packedEdgeSampler(template: string): string {
 }
 const BRUSH_PACKED_EDGE_BLEED_GLSL = packedEdgeSampler(BRUSH_EDGE_BLEED_GLSL)
 
+export const TANGENT_WASH_GLSL = `
+vec4 tangentWash(vec4 previous, vec3 pigment, float M, float O, float F, float averageOpacity, bool hard) {
+  float dst=previous.a;
+  float multiplier=hard ? F : 1.0;
+  float opacity=O*multiplier;
+  float average=averageOpacity*multiplier;
+  float sourceMask=floor(M*255.0+0.5)/255.0;
+  float source=sourceMask*opacity;
+  float full=dst;
+  if (average>opacity && average>dst)
+    full=mix(source,average,dst/average);
+  else if (opacity>=average && opacity>dst)
+    full=mix(dst,opacity,sourceMask);
+  float zero=hard ? source+dst-source*dst : dst;
+  float alpha=mix(zero,full,F);
+  vec3 dabColor=floor(clamp(pigment,0.0,1.0)*255.0+0.5)/255.0;
+  vec3 color=dst>0.0 ? mix(previous.rgb,dabColor,source) : dabColor;
+  // The intermediate RGBA8 surface rounds each straight channel per dab.
+  return vec4(color,alpha);
+}
+`
+
 export const BRUSH_STAMP_FRAG = `
   precision highp float;
 
@@ -217,6 +239,7 @@ export const BRUSH_STAMP_FRAG = `
   ${BRUSH_LIGHTNESS_GLSL}
   ${BRUSH_TEXTURE_APPLICATION_GLSL}
   ${BRUSH_GAUSSIAN_GLSL}
+  ${TANGENT_WASH_GLSL}
   void main() {
     float shape;
     vec3 pigment=u_color;
@@ -326,23 +349,7 @@ export const BRUSH_STAMP_FRAG = `
         // blend straight RGB before interpolating the full- and zero-flow alpha.
         vec4 previous=texture2D(u_previousCeiling,gl_FragCoord.xy/u_resolution);
         bool hard=u_washMode>5.5;
-        float dst=previous.a;
-        float multiplier=hard ? F : 1.0;
-        float opacity=O*multiplier;
-        float average=u_washAverage*multiplier;
-        float sourceMask=floor(M*255.0+0.5)/255.0;
-        float source=sourceMask*opacity;
-        float full=dst;
-        if (average>opacity && average>dst)
-          full=mix(source,average,dst/average);
-        else if (opacity>=average && opacity>dst)
-          full=mix(dst,opacity,sourceMask);
-        float zero=hard ? source+dst-source*dst : dst;
-        float alpha=mix(zero,full,F);
-        vec3 dabColor=floor(clamp(pigment,0.0,1.0)*255.0+0.5)/255.0;
-        vec3 color=dst>0.0 ? mix(previous.rgb,dabColor,source) : dabColor;
-        // The intermediate RGBA8 surface rounds each straight channel per dab.
-        gl_FragColor=vec4(color,alpha);
+        gl_FragColor=tangentWash(previous,pigment,M,O,F,u_washAverage,hard);
         return;
       }
       if (u_washMode < 1.5 || u_washMode > 3.5) {
