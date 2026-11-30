@@ -12,7 +12,23 @@ export function gridCells(g:BrushGrid,dab:Dab,seed:number):GridCell[]{
  if(nx<1||ny<1)return[]
  let x=input.x-input.size/2+cw/2-g.offset[0],y=input.y-input.size/2+ch/2-g.offset[1];x=x-x%cw+g.offset[0];y=y-y%ch+g.offset[1]
  const random=(n:number)=>brushDabRandom(seed,n),factor=g.randomBorder?random(0):1,bx=g.border[0]*factor,by=g.border[1]*(g.randomBorder&&g.border[0]!==g.border[1]?random(1):factor),out:GridCell[]=[]
- for(let yy=0;yy<ny;yy++)for(let xx=0;xx<nx;xx++){const cx=x+(xx+.5)*sx,cy=y+(yy+.5)*sy,r=g.randomOpacity?random(g.colorPerCell?2+yy*nx+xx:2):1;out.push({x:cx,y:cy,width:Math.abs(sx-2*bx),height:Math.abs(sy-2*by),sampleX:g.colorPerCell?cx:x+sx/2,sampleY:g.colorPerCell?cy:y+sy/2,alpha:g.shape===1?r:r*r,...(g.hsv?{hsv:gridHsv(g,seed,g.colorPerCell?yy*nx+xx:0)}:{})})}
+ for (let row = 0; row < ny; row++) {
+   for (let column = 0; column < nx; column++) {
+     const cx = x + (column + .5) * sx, cy = y + (row + .5) * sy
+     const colorIndex = g.colorPerCell ? row * nx + column : 0
+     const opacity = g.randomOpacity ? random(2 + colorIndex) : 1
+     // KoColor::setOpacity writes the replacement alpha to the RGBA8
+     // colour. Painter-drawn shapes also apply the painter's opacity.
+     const colorAlpha = Math.round(opacity * 255) / 255
+     out.push({
+       x: cx, y: cy, width: Math.abs(sx - 2 * bx), height: Math.abs(sy - 2 * by),
+       sampleX: g.colorPerCell ? cx : x + sx / 2,
+       sampleY: g.colorPerCell ? cy : y + sy / 2,
+       alpha: g.shape === 1 ? colorAlpha : colorAlpha * opacity,
+       ...(g.hsv ? {hsv: gridHsv(g, seed, colorIndex)} : {}),
+     })
+   }
+ }
  return out
 }
 
