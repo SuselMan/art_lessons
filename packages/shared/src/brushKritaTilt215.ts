@@ -10,7 +10,8 @@ import {isTangentNormalDescriptor} from './brushTangentNormal.js'
 import {resolveStationary195Role} from './brushStationary195.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
-const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
+const revision215=['kritaTiltX','kritaTiltY','kritaTiltElevation']
+const names=[...revision215,'kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination']
 function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  // Geometry arrays are not sensor graphs. Child descriptors are validated by
  // the library walker; never traverse them from the parent's sensor scan.
@@ -30,7 +31,7 @@ function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  }
  return result
 }
-export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,names).length>0}
+export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,revision215).length>0}
 /** Existing 194 renderer with explicitly named new sensors; old controls keep their law. */
 export function hasSketchTilt194Scope(d:unknown):boolean {
  if(!obj(d)||!hasSketchSpray194Scope(d)||!obj(d.behavior))return false

@@ -311,14 +311,14 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
   const p=state.worldDistancePoint
   return (state.worldDistance??0)+(p?Math.hypot(dab.x-p.x,dab.y-p.y):0)
 }
-export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1'): number {
+export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1', tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
   if (!d)
     return 1
   if(d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')random=sourceTimeRandomValue(d.randomSource,state.execution?.brushRandom?.strokeSeed,dab.sourceTime)
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){
     const c=d.combine,seed=Math.floor(clamp(random)*4294967295)>>>0
-    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy))
+    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy,'scaling'))
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
     const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),absolutePolicy)-1,0)):1
     if(c.policy==='native-darken-v1')return 1-clamp((c.constant??1)*scaling*additive)
@@ -327,7 +327,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
       return (1-strength)/2+strength*clamp(strength*scaling*additive)
     }
     if(c.policy==='native-hue-v1'){
-      const native=(values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0)
+      const native=(c.constant??1)*((values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0))
       const wrapped=((native+1)%2+2)%2-1
       return (wrapped+1)*.5
     }
@@ -339,6 +339,21 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
     const rawAbsolute=.5+direction
     const absolute=identity187?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
     return constant===0?0:(c.policy==='native-scatter-v1'?Math.max(0,Math.min(5,constant*absolute*scaling*additive)):clamp(constant*absolute*scaling*additive))/constant
+  }
+  if(d.control==='kritaXTiltDegrees'||d.control==='kritaYTiltDegrees'||d.control==='kritaDeclination'){
+    const raw=d.control==='kritaDeclination'?kritaTiltElevation(dab)
+      : 1-Math.abs(d.control==='kritaXTiltDegrees'?dab.tiltX:dab.tiltY)/60
+    // Krita bypasses the transfer table for identity. A custom spline clamps
+    // its lookup coordinate and restores its sign before option composition.
+    const curve=d.curve
+    const identity=!curve||Array.isArray(curve)&&curve.length===2&&curve[0][0]===0&&curve[0][1]===0&&curve[1][0]===1&&curve[1][1]===1
+    const response=curve&&!identity?curveAt(curve,raw):raw
+    const strength=d.strength??1
+    if(tiltUse==='hue')return .5+strength*(response-.5)
+    if(tiltUse==='saturation'||tiltUse==='value')return (1-strength)/2+strength*clamp(strength*response)
+    const influenced=d.strength===undefined?response:strength>=0?1-strength+strength*response:1+strength*response
+    const value=(d.minimum+(1-d.minimum)*influenced)*(1-d.jitter*random)
+    return tiltUse==='scaling'?value:clamp(value)
   }
   const prev = state.previous
   const travel = prev ? Math.hypot(dab.x - prev.x, dab.y - prev.y) : 0
@@ -373,7 +388,7 @@ export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescrip
   if(!profile)return 0
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const additive=profile.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0000+i))-1,0)
-  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i)))??[]
+  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),undefined,'scaling'))??[]
   const factor=!values.length?1:values.length===1?values[0]:profile.scalingMode==='sum'?values.reduce((a,b)=>a+b,0):profile.scalingMode==='max'?Math.max(...values):profile.scalingMode==='min'?Math.min(...values):profile.scalingMode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
   const scaling=values.length?2*factor-1:0
   const absolute=profile.absolute
@@ -690,7 +705,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     sourceColor=color.map((v,i)=>(v*weight+(background[i]/255)*(255-weight))/255) as [number,number,number]
   }
   const adjustment=behavior?.colorAdjustment
-  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i))-1 : 0) as [number,number,number]) : sourceColor
+  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
   const tangentPoint=brush.version===209?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
   if(brush.tangentNormal&&state.previous&&tangentPoint){
     const previous=state.previous,dx=dab.x-previous.x,dy=dab.y-previous.y,length=Math.hypot(dx,dy),group=state.dabSequence??0

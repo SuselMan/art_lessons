@@ -230,3 +230,10 @@ it('admits explicit Krita tilt for native Rate while preserving old controls and
 })
 
 it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})
+
+it('accepts degree-axis modulation and Rate together in the native stationary role',()=>{
+ const d=pixel()
+ d.behavior!.timing={...timing(),rateDynamics:[{control:'kritaYTiltDegrees',minimum:0,jitter:0}]}
+ d.behavior!.modulations={size:[{control:'kritaDeclination',minimum:0,jitter:0}]}
+ expect(isBrushLibrary(library(d))).toBe(true)
+})
