@@ -218,3 +218,16 @@ and its separate mask-only experiment changes execution role during a gesture,
 which the engine rejects by contract. The latter is an invalid test scenario,
 not evidence of a product regression. No native Krita or hardware GPU comparison
 was performed.
+
+### Spray image colour source (#872, static review)
+
+Krita reads the old canvas colour into `m_inkColor`. Shape 4 draws its
+transformed QImage and IMAGESTAMP draws the brush paint device. Neither image
+reads that ink. Mask application receives it directly. The image HSV transform
+and painter opacity remain active. [Krita spray_brush.cpp](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops/spray/spray_brush.cpp#L258-L406)
+
+New imports omit both `sampleInput` and `sourcePolicy` for these image paths.
+The engine selects its frozen stroke-BEGIN layer from the stored policy.
+Existing brush IDs retain their recorded dependency. Fill background still
+uses the captured background colour. This change was traced through the
+painter and importer without a GPU run or a pixel comparison.

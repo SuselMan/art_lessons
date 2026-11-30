@@ -201,6 +201,10 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     result=preset(output.getvalue(),name,catalog,external,timed_input=True,_allow_texture_material=False,_adapter_private=True)
     common_profile_revision=result['descriptor']['version']
     d=result['descriptor'];particle_size=result['sourceDefaults']['sizePx']
+    # Spray's QImage and IMAGESTAMP branches paint the resource pixels.
+    # sampleOldColor only sets m_inkColor, which these two branches never use.
+    if image_shape or whole194 and not shape and 'planes' in d['tip'].get('color',{}):
+        source_flags.pop('sampleInput',None)
     if not shape:width=particle_size;height=particle_size/d['tip']['aspect']
     if image_shape:
         if 'color' not in d['tip'] or 'planes' not in d['tip']['color']:

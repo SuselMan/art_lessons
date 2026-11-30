@@ -17,7 +17,7 @@ class SpraySampleQt872(unittest.TestCase):
      self.assertEqual(c.skipped,[]);color=c.brushes[0]['descriptor']['spray']['color']
      if expected:self.assertTrue(color['sampleInput']);self.assertEqual(color['sourcePolicy'],'canonical-begin-v1')
      else:self.assertNotIn('sampleInput',color)
- def test_new_qt_true_flags_reject_image_snapshot_scope(self):
+ def test_image_and_rgba_tip_omit_unused_snapshot(self):
   import io,xml.etree.ElementTree as ET
   from PIL import Image
   from krita_import import preset
@@ -26,16 +26,14 @@ class SpraySampleQt872(unittest.TestCase):
   tip='<Brush type="png_brush" filename="own.png" brushApplication="1"/>'
   cases=[(None,{'SprayShape/enabled':'true','SprayShape/shape':'4','SprayShape/imageUrl':'own.png'}),(tip,{'SprayShape/enabled':'false'})]
   for tip,shape in cases:
-   for value,typed in (('yes',False),('no',True),('true',True)):
+   for value,typed in (('true',False),('yes',False),('no',True),('true',True)):
     with self.subTest(tip=tip,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
      raw=native194('spraybrush',tip,{**shape,'ColorOption/sampleInputColor':value})
      if typed:
       node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
       p=next(p for p in node.findall('param') if p.get('name')=='ColorOption/sampleInputColor')
       p.set('type','bytearray');p.text=base64.b64encode(value.encode()).decode();raw=png_preset(node)
-     with self.assertRaisesRegex(ValueError,'snapshot policy'):
-      preset(raw,'x.kpp',Catalog(Path(tmp)/'out'),{'own.png':rgba_png()})
-   with tempfile.TemporaryDirectory() as tmp:
-    raw=native194('spraybrush',tip,{**shape,'ColorOption/sampleInputColor':'true'})
-    row=preset(raw,'x.kpp',Catalog(Path(tmp)/'out'),{'own.png':rgba_png()})
-    self.assertTrue(row['descriptor']['spray']['color']['sampleInput'])
+     row=preset(raw,'x.kpp',Catalog(Path(tmp)/'out'),{'own.png':rgba_png()})
+     color=row['descriptor']['spray']['color']
+     self.assertNotIn('sampleInput',color)
+     self.assertNotIn('sourcePolicy',color)

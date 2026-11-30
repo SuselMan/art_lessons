@@ -72,12 +72,13 @@ def lower194(data,root,params,name,catalog,external,resource):
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
- if engine=='spraybrush' and 'ColorOption/colorPerParticle' in values:
+ if engine=='spraybrush':
   from native_timing195 import _native_bool
-  values['ColorOption/colorPerParticle']='true' if _native_bool(params,'ColorOption/colorPerParticle') else 'false'
+  for key in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor'):
+   if key in values:values[key]='true' if _native_bool(params,key) else 'false'
  if engine=='spraybrush' and not spray_opacity_qt:
   from native_timing195 import _native_bool
-  for key in ('ColorOption/useRandomOpacity','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+  for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in params and enabled(params[key]) != _native_bool(params,key):
     raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
  # Native getInt/getDouble return zero when these properties are absent.
@@ -114,11 +115,8 @@ def lower194(data,root,params,name,catalog,external,resource):
    if key in params:
     original=next((p for p in root.findall('param') if p.get('name')==key),None)
     values[key]=str(qt_text_int(params[key],bytearray=original is not None and original.get('type')=='bytearray'))
- sample_source_node=next((p for p in root.findall('param') if p.get('name')=='ColorOption/sampleInputColor'),None)
- sample_source_value=params.get('ColorOption/sampleInputColor','')
- sample_new_qt=bool(spray_opacity_qt and sample_source_node is not None and isinstance(sample_source_value,str) and (sample_source_node.get('type')=='bytearray' or sample_source_value.lower() not in ('','0','1','true','false')))
  if spray_opacity_qt:
-  for key in ('ColorOption/useRandomOpacity','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+  for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in values:
     value=values[key]
     if not isinstance(value,str):raise ValueError('Unsupported Spray color boolean type')
@@ -301,9 +299,9 @@ def lower194(data,root,params,name,catalog,external,resource):
    # reads sensor XML before its own bytearray decoder, so retain decoded
    # text as QString rather than decoding it twice or parsing base64 as XML.
    attrs.pop('type')
-  if engine=='spraybrush' and k=='ColorOption/colorPerParticle' and attrs.get('type')=='bytearray':
+  if engine=='spraybrush' and k in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor') and attrs.get('type')=='bytearray':
    attrs.pop('type')
-  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
+  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
    attrs.pop('type')
@@ -359,13 +357,6 @@ def lower194(data,root,params,name,catalog,external,resource):
   if family['mode']=='mask':family['maskSignal']='native-dab-v1'
   else:family.pop('maskSignal',None);family.pop('maskSize',None)
  else:
-  # A sampled image particle never reads the captured canvas. Avoid opening
-  # that known snapshot issue to newly admitted typed/noncanonical Qt flags.
-  # Existing canonical imports retain their historical descriptor behavior.
-  tip_color=d.get('tip',{}).get('color')
-  if sample_new_qt and family['color'].get('sampleInput') and (family['particle'].get('image') or isinstance(tip_color,dict) and 'planes' in tip_color):
-   raise ValueError('Noncanonical Spray image sampling requires separate snapshot policy')
-  # Only a genuinely consumed mask colour source needs the BEGIN snapshot.
   if family['particle'].get('image'):d['tip'].pop('sourceGeometry',None)
   if family['color'].get('sampleInput'):family['color']['sourcePolicy']='canonical-begin-v1'
  if masking:
