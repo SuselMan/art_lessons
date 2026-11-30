@@ -32,6 +32,7 @@ import { createSnapshotLagWatch } from '../health/snapshotLagWatch.js'
 import { reportException, reportIssue } from '../instrument.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
+import { advanceGeneratorInput264, isGeneratorLiveInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
 
 import type { SocketData } from './socketData.js'
 export type { SocketData } from './socketData.js'
@@ -333,11 +334,13 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // Each transport owns only its own unrecorded live tails. A sibling tab
     // keeps the logical participant present when this transport leaves.
     const activeLiveStrokes = new Map<string, string>()
+    const generatorLive = new Map<string, Map<string, { offset:number; state:'active'|'ended'; identity:string }>>()
     const cancelLiveStrokes = (userId: string) => {
       for (const [strokeId, boardId] of activeLiveStrokes) {
         socket.to(boardId).emit('peer_stroke_live_end', { userId, strokeId, cancelled: true })
       }
       activeLiveStrokes.clear()
+      generatorLive.clear()
     }
     // (#480) Устройство здесь же, рядом с userId — см. clientDescription.ts:
     // до этого связать одно с другим можно было только склейкой с nginx по
@@ -677,6 +680,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           // remain canonical. Transient failures still owe a retry.
           if (!isTransientReject(reason) && op.type === 'stroke' && op.strokeId) {
             activeLiveStrokes.delete(op.strokeId)
+            generatorLive.delete(op.strokeId)
             socket.to(roomId).emit('peer_stroke_live_end', { userId, strokeId: op.strokeId, cancelled: true })
           }
           return
@@ -776,9 +780,22 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (!roomId || !userId) return
       if (typeof data.strokeId !== 'string' || !data.strokeId || data.strokeId.length > 256) return
       if (!activeLiveStrokes.has(data.strokeId) && activeLiveStrokes.size >= 128) return
+      const raw = data.generatorLive264
+      if (raw !== undefined && !isGeneratorLiveInput264(raw)) return
+      let generatorNext: { offset:number; state:'active'|'ended'; identity:string } | undefined
+      if (raw) {
+        const previous = generatorLive.get(data.strokeId)?.get(data.layerId)
+        if (!previous && (generatorLive.get(data.strokeId)?.size ?? 0) >= 128) return
+        const identity = JSON.stringify([roomId,data.tool,data.preset,data.color,data.brushRandom,data.brushSource])
+        if ((previous?.offset ?? 0) !== raw.start || (previous && previous.identity !== identity)) return
+        try {
+          generatorNext = { offset:raw.start + raw.batch.operations.length, state:advanceGeneratorInput264(previous?.state ?? 'initial',raw.batch), identity }
+        } catch { return }
+      }
       const standIn: Operation = {
         id: data.strokeId, type: 'stroke', userId, timestamp: 0,
-        layerId: data.layerId, tool: data.tool, preset: data.preset, color: data.color, dabsPacked: data.dabsPacked,
+        layerId: data.layerId, tool: data.tool, preset: data.preset, color: data.color,
+        ...(raw ? { generatorInput264:raw.batch, ...(generatorNext?.state === 'ended' ? {strokeEnd:true} : {}) } : {dabsPacked:data.dabsPacked}),
         strokeId: data.strokeId, ...(data.brushRandom ? { brushRandom: data.brushRandom } : {}),...(data.brushSource ? {brushSource:copyBrushSourceContext(data.brushSource)} : {}),
       }
       if (getOperationRejectReason(roomId, userId, standIn)) return
@@ -786,6 +803,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (!hasRequiredOperationBrushContext(roomId, userId, standIn)) return
         pinOperationBrush(roomId,userId,standIn)
       } catch { return }
+      if (generatorNext) {
+        let layers = generatorLive.get(data.strokeId)
+        if (!layers) { layers = new Map(); generatorLive.set(data.strokeId, layers) }
+        layers.set(data.layerId, generatorNext)
+      }
       activeLiveStrokes.set(data.strokeId, roomId)
       socket.to(roomId).emit('peer_stroke_live', { ...data, userId })
     })
@@ -801,6 +823,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       const { roomId, userId } = socket.data
       if (!roomId || !userId) return
       activeLiveStrokes.delete(strokeId)
+      generatorLive.delete(strokeId)
       socket.to(roomId).emit('peer_stroke_live_end', { userId, strokeId, ...(cancelled === true ? { cancelled: true } : {}) })
     })
 
