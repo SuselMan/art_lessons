@@ -749,9 +749,14 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   if(brush.dyna){
     const dyna=state.dyna??={x:0,y:0,vx:0,vy:0,initialized:false}
-    const stamps=brush.dyna.version===3?dynaActionStamps(brush.dyna,dab,dyna,adjustedColor,state.dynaCanvas):dynaStamps(brush.dyna,dab,dyna,adjustedColor)
-    state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
-    return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
+    // paintLine(pi1, pi2) consumes pi1. Keep the final knot pending
+    // across batches; lifting the pen does not create another segment.
+    const requestGroup=state.dabSequence??0
+    const stamps=brush.dyna.version===3
+      ? state.previous?dynaActionStamps(brush.dyna,state.previous,dyna,adjustedColor,state.dynaCanvas):[]
+      : dynaStamps(brush.dyna,dab,dyna,adjustedColor)
+    state.previous={...dab};state.dabSequence=requestGroup+1
+    return stamps.map(stamp=>({...stamp,...(brush.dyna!.version===3?{requestGroup}:{}),wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }
   if(brush.experiment){
     const experiment=state.experiment??={points:[],firstLine:true,speedCoeff:0,smoothDistance:0}

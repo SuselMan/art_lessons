@@ -101,6 +101,10 @@ export function hasValidBrushSourceContext(value:unknown):boolean {
   const id=typeof value.strokeId==='string'?value.strokeId:''
   const nonce=/^br1\.([A-Za-z0-9_-]{10,64})\./.exec(id)?.[1] ?? id
   const marker=/^bs1_([a-f0-9]{16})_[A-Za-z0-9_-]{10,32}$/.exec(nonce)
+  if(typeof value.preset==='string'){
+    const version=/^brush:[A-Za-z0-9-]+@(\d+)(?::[A-Za-z0-9-]+)*$/.exec(value.preset)?.[1]
+    if((version==='278')!==(object(value.brushSource)&&value.brushSource.dynaCanvas!==undefined))return false
+  }
   if(value.brushSource===undefined)return !/^bs[0-9]+_/.test(nonce)
   return !!marker&&(value.type===undefined||value.type==='stroke')&&value.tool==='digitalBrush'
     &&isBrushSourceContext(value.brushSource)&&matchesSourceKey(value.brushSource,marker[1])

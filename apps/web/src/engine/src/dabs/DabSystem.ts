@@ -705,7 +705,8 @@ export class DabSystem {
     const travel = prev ? Math.hypot(x - prev.x, y - prev.y) : 0
     pressure = this._filterPressure(pressure, travel)
     if(this.inputKnots){
-      if(prev && travel===0)return []
+      // Dyna still advances its inertial filter at repeated input positions.
+      if(prev && travel===0 && !this.brushExecution?.brushSource?.dynaCanvas)return []
       this._buf=[{...canonicalPenInput(pen),x,y,pressure,tiltX,tiltY,time,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}]
       return this._sourceRequests({...canonicalPenInput(pen),x,y,pressure,tiltX,tiltY,t:time,angle:this._pathAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})},baseSize)
     }
