@@ -744,7 +744,10 @@ export class SmudgePainter {
         frozen?.assertCurrent();this.gatherPatch(source,frozen?[...frozen.resolveForRead(request.source)]:target.resolveForRead?.(request.source)??target.resolveVisible?.(request.source)??target.resolveForPaint(request.source),request.source,size,request.span)
         const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity*stamp.opacityScale,0,1)
         const batch=this.effectBatch??=new CanvasEffectBatch(this.gl)
-        for(const tile of target.resolveForPaint(request.bounds))batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,!!brush.mixer?.smearAlpha)
+        const composite=brush.behavior?.erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
+        for(const tile of target.resolveForPaint(request.bounds)){
+          batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite)
+        }
         target.markContentPainted(request.bounds)
       }finally{this.releaseScratch(source)}
     }
