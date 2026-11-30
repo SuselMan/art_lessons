@@ -4367,7 +4367,10 @@ export class PencilEngine implements PencilEngineAPI {
     const programJobs = [...(pattern?[()=>this._brush.prepareExperimentPatternPrograms()]:[]),...[...capabilities].map(painter => () => {
       if(painter === 'native194')this._brush.prepareCompositeEffects(true)
       else if(painter === 'nativeSpray194'){this._brush.prepareSpraySources(false,true);this._brush.prepareSpraySources(true,true)}
-      else if(painter === 'compositeEffects')this._brush.prepareCompositeEffects()
+      else if(painter === 'compositeEffects'){
+        this._brush.prepareCompositeEffects()
+        this._brush.preparePixelModulo(descriptor.behavior?.rendering?.blendMode)
+      }
       else if(painter === 'greater198')this._brush.prepareGreaterComposite198()
       else if(painter === 'cloneBrush')this._brush.prepareClone()
       else if(painter === 'filterBrush')this._brush.prepareFilter()
@@ -9400,6 +9403,7 @@ export class PencilEngine implements PencilEngineAPI {
     // Recorded/peer/cold brushes need not be the locally selected tool.
     // Prepare this exact capability before the painter advances gesture state.
     if(hasExperimentCurrentPattern158Scope(stamp.brush)){assertBrushExecutionContext(stamp.brush,execution);this._brush.prepareExperimentPattern(stamp.brush,execution?.brushSource?.pattern)}
+    this._brush.preparePixelModulo(stamp.brush.behavior?.rendering?.blendMode)
     this._brush.prepareRecordedStampResources(stamp.brush)
     if(usesNativeSketchSpray(stamp.brush)?brushUsesGradient(stamp.brush):stamp.brush.model==='stamp'&&!stamp.brush.spray&&(stamp.brush.tip.color&&'gradient'in stamp.brush.tip.color||(stamp.brush.version===190||stamp.brush.version===191)&&brushUsesGradient(stamp.brush)))this._brush.preparePixelGradient(stamp.brush,execution)
     if((stamp.brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||stamp.brush.behavior?.rendering?.blendMode==='kritaHardMix'))this._brush.prepareCompositeEffects()
