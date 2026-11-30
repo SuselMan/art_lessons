@@ -19,7 +19,7 @@ export function particleMask212RealOwnerGuard(
  tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>,
  scratch:RibbonStrokeScratch,
  authority:{gl:WebGLRenderingContext;assertCurrent:()=>void},
-):{assertCurrent:()=>void;release:()=>void;prepareTargetTransfer:(replacements:readonly AccumulationBuffer[],bounds?:readonly (WorldRect|null)[])=>{validate:()=>void;applyUnchecked:()=>readonly AccumulationBuffer[];apply:()=>readonly AccumulationBuffer[];revert:()=>void}} {
+):{assertCurrent:()=>void;release:()=>void;prepareTargetTransfer:(replacements:readonly AccumulationBuffer[],bounds?:readonly (WorldRect|null)[],stableTiles?:boolean)=>{validate:()=>void;applyUnchecked:()=>readonly AccumulationBuffer[];apply:()=>readonly AccumulationBuffer[];revert:()=>void}} {
  const pin=target.pinGridDestinations(tiles)
  try {
   if(!tiles.length)throw Error('Particle212 requires a target context')
@@ -53,6 +53,6 @@ export function particleMask212RealOwnerGuard(
    }
   }
   assertCurrent()
-  return {assertCurrent,release:()=>pin.release(),prepareTargetTransfer:(replacements,bounds)=>{assertCurrent();return pin.particle212PrepareTransfer(replacements,bounds)}}
+  return {assertCurrent,release:()=>pin.release(),prepareTargetTransfer:(replacements,bounds,stableTiles)=>{assertCurrent();return pin.particle212PrepareTransfer(replacements,bounds,stableTiles)}}
  } catch(error){try{pin.release()}catch(cleanup){throw new Particle212StageSetupFailure(error,[cleanup],[pin])}throw error}
 }

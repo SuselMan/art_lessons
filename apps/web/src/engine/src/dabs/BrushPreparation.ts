@@ -1,3 +1,4 @@
+import {hasParticleWideScope} from '@grafetto/shared'
 import {hasImageStampErase262Scope} from '@grafetto/shared'
 import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate} from '@grafetto/shared'
 import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
@@ -178,7 +179,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(!usesNativePixelMaterials(brush)&&!usesNativeSmudgeFeatures(brush)&&assertTextureGradientWash180Scope(brush)&&capturedErase)throw Error('Texture Gradient Wash180 erase is outside scope')
   const bristleWash=hasBristleWash135Scope(brush)
   if(brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&!bristleWash)throw Error('Invalid Bristle Wash135 scope')
-  const particleWash=hasParticleWash134Scope(brush)||brush.version===212&&mask190
+  const particleWash=hasParticleWideScope(brush)&&brush.behavior?.rendering?.accumulation==='alphaDarken'||hasParticleWash134Scope(brush)||brush.version===212&&mask190
   if(brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&!particleWash)throw Error('Invalid Particle Wash134 scope')
   const sprayWash=hasSprayWash133Scope(brush)||usesNativeSketchSpray(brush)&&!!brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'
   if(brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&(!sprayWash||!isBrushSpray(brush.spray)))throw Error('Invalid Spray Wash133 scope')

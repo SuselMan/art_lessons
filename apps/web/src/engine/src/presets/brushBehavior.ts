@@ -43,6 +43,7 @@ export interface BrushBehaviorState {
   sprayPainterOpacity?:number
   deform?:DeformState
   experiment?:ExperimentState
+  particleWideIdentity?:string
   particle?:ParticleState
   curveTrace?:CurveTraceState
   bristle?:BristleState

@@ -20,7 +20,7 @@ import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 import {hasGihRandom234Scope} from './brushGihRandom234.js'
 import {hasPixelThin233Scope} from './brushPixelThin233.js'
 import {hasBristleErase226Scope} from './brushBristle.js'
-import {hasParticleErase232Scope} from './brushParticle.js'
+import {hasParticleWideScope,hasParticleErase232Scope} from './brushParticle.js'
 import {hasPixelPressureIn231Scope} from './brushPressureIn231.js'
 import {hasPixelDarken230Scope} from './brushDarken230.js'
 import {hasKritaTilt215Controls,hasKritaTilt215Scope,hasSketchTilt194Scope,hasSmudgeTilt193Scope,hasFilterTilt192Scope,hasCloneTiltScope,hasTangentTiltScope,hasStationaryRateTiltScope} from './brushKritaTilt215.js'
@@ -597,6 +597,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)&&!hasFilterTilt192Scope(d)&&!hasCloneTiltScope(d)&&!hasTangentTiltScope(d)&&!hasStationaryRateTiltScope(d)))return false
+    if(d.version===271&&(maskRoot!==undefined||!hasParticleWideScope(d)))return false
     if(d.version===270&&(maskRoot!==undefined||!hasDeformTimer160Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false

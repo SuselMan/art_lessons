@@ -5,6 +5,9 @@ import type{SprayShapeBatch}from'./SprayShapeBatch'
 import type {BehaviorPlaced} from '../presets/brushBehavior'
 import type {AccumulationBuffer} from '../buffers/AccumulationBuffer'
 import {createProgram} from '../raster/utils'
+import type {BrushParticle,Dab} from '@grafetto/shared'
+import {planParticleChunks,type ParticleState} from '../presets/brushParticle'
+import {particleWidePlacementChunks} from '../presets/particleWidePlacement'
 const CORNERS=[[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]] as const
 const VERT=`attribute vec2 a_position;attribute vec2 a_local;attribute vec4 a_color;attribute vec2 a_extent;
 uniform vec2 u_resolution;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;
@@ -26,6 +29,7 @@ export class SketchLineBatch{
  private buffer?:WebGLBuffer
  private quad?:WebGLBuffer
  private readonly data:Float32Array
+ private particleWideActive=false
  constructor(gl:WebGLRenderingContext,staging=new Float32Array(2048*6*10)){if(staging.length!==2048*6*10)throw RangeError('Exact line staging required');this.gl=gl;this.data=staging}
  assertPrepared():void{if(!this.program||!this.composite||!this.buffer||!this.quad)throw Error('Line programs are not prepared')}
  paintRequest(stamps:readonly BehaviorPlaced[],request:AccumulationBuffer,originX:number,originY:number,aa=true,additive=true):void{
@@ -87,6 +91,46 @@ export class SketchLineBatch{
    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
    first=end
   }
+ }
+ /** Private-stage prototype: create the solver stream internally before GL.
+  * The returned state is not published; caller must commit it transactionally. */
+ paintParticlePlannedGroup(p:BrushParticle,dab:Dab,state:ParticleState,color:[number,number,number],settings:{flow:number;ceiling:number;pressure:number;distance:number;sizeMultiplier:number},coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):ParticleState{
+  if(this.particleWideActive)throw Error('Particle wide rendering reentry')
+  this.particleWideActive=true
+  try{
+   const plan=planParticleChunks(p,dab,state,color)
+   const {flow,ceiling,pressure,distance,sizeMultiplier}=settings
+   if(![flow,ceiling,pressure].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||!Number.isFinite(distance)||distance<0||distance>Number.MAX_SAFE_INTEGER||!Number.isFinite(sizeMultiplier)||sizeMultiplier<.5||sizeMultiplier>100)throw RangeError('Invalid wide Particle placement settings')
+   this.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,pressure,distance,sizeMultiplier),coverage,temporary,originX,originY,shapes)
+   return plan.finalState
+  }finally{this.particleWideActive=false}
+ }
+ /** Private WIP: accumulate one logical Particle group across bounded chunks,
+  * then composite once. Only use against a disposable private stage. */
+ paintParticleGroupChunks(chunks:Iterable<readonly BehaviorPlaced[]>,coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,shapes:SprayShapeBatch):void{
+  this.prepare();const gl=this.gl,program=this.composite!
+  let first:{group:number|undefined;ceiling:number;color:[number,number,number]}|undefined,total=0,chunkCount=0
+  temporary.clear();temporary.beginDraw();gl.blendFunc(gl.ONE,gl.ONE)
+  try{
+   for(const chunk of chunks){
+    if(++chunkCount>150000)throw RangeError('Particle stream exceeds chunk limit')
+    if(!chunk.length||chunk.length>2048)throw RangeError('Invalid particle chunk size')
+    total+=chunk.length;if(total>150000)throw RangeError('Particle group exceeds 150000')
+    for(const stamp of chunk){
+     if(!first)first={group:stamp.group,ceiling:stamp.ceiling,color:[...stamp.color]}
+     if(stamp.group!==first.group||stamp.ceiling!==first.ceiling||stamp.color.some((value,i)=>value!==first!.color[i]))throw Error('Particle group changed during stream')
+    }
+    if(chunk.length)shapes.paint(chunk.map(s=>({...s,ceiling:1})),'bilinear',originX,originY,temporary.width,temporary.height)
+   }
+  }finally{temporary.endDraw()}
+  if(!first)return
+  coverage.beginDraw()
+  try{
+   gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,temporary.texture)
+   gl.uniform1i(gl.getUniformLocation(program,'u_source'),0);gl.uniform1f(gl.getUniformLocation(program,'u_opacity'),first.ceiling)
+   gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),...first.color,1)
+   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position)
+  }finally{coverage.endDraw()}
  }
  /** Build each path with opaque geometry before applying its path opacity,
   * then apply request opacity once across connection/curve intersections.

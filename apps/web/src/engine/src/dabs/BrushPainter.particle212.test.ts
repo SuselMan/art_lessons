@@ -151,3 +151,25 @@ it('retains Particle reservation when pin cleanup fails during setup',()=>{
   failing=false;(failure!.owners[0]as {release:()=>void}).release();failure!.retainedReservation!();expect(releases).toBe(1)
  }finally{pin.mockRestore();scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
 })
+
+it.each(['directOver','alphaDarken'] as const)('publishes complete wide Particle requests with %s accumulation',accumulation=>{
+ const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl)
+ const target=new TiledLayerBuffer(gl,64,64),scratch=new RibbonStrokeScratch(pool,false)
+ let reserved=0
+ o.painter['ctx'].particle212Staging=()=>({pool,authority:{gl,assertCurrent:()=>{}},maxBytes:16*1024*1024,reserve:bytes=>{reserved+=bytes;return()=>{reserved-=bytes}}})
+ try{
+  const brush=particle134();brush.version=271;brush.behavior!.rendering!.accumulation=accumulation
+  Object.assign(brush.particle!,{count:100,iterations:200,gravity:0})
+  const dab={...dab134(),x:16,y:16}
+  o.painter.prepareParticleWash()
+  const live=target.resolveForPaint({minX:0,minY:0,maxX:64,maxY:64})[0].buffer
+  const paint=(dabs:Dab[])=>o.painter.paint(target,dabs,{sizeMultiplier:1}as PencilPreset,{brush,pressure:{size:true,opacity:true}},[.8,.2,.1],scratch,undefined)
+  paint([dab]);expect(scratch.brushBehavior?.particle?.ordinal).toBe(1)
+  const first=live.texture
+  const fault=vi.spyOn(o.gl,'getError').mockReturnValue(1)
+  try{expect(()=>paint([dab,dab])).toThrow()}finally{fault.mockRestore()}
+  expect(live.texture).toBe(first);expect(scratch.brushBehavior?.particle?.ordinal).toBe(1)
+  paint([dab,dab]);expect(scratch.brushBehavior?.particle?.ordinal).toBe(3)
+  expect(target.allResident()[0].buffer).toBe(live);expect(reserved).toBe(0)
+ }finally{scratch.destroy();target.destroy();pool.destroy();o.painter.destroy()}
+})

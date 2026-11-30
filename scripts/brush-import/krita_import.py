@@ -1126,7 +1126,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             from native_particle_mask212 import lower_particle_mask212
             return with_resource_notes(lower_particle_mask212(data,root,params,name,catalog,external))
         from krita_particle import particle_preset
-        return with_resource_notes(particle_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        result=particle_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY))
+        if depth and result['descriptor']['version']==271:raise ValueError('Wide Particle requires a root preset')
+        return with_resource_notes(result)
     if engine == 'gridbrush':
         from krita_grid import grid_preset
         return with_resource_notes(grid_preset(data,root,params,name,catalog,external))

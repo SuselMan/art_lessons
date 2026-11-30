@@ -83,6 +83,14 @@ export class RibbonScratchPool {
     return { live: this._allocatedBytes - this._freeBytes, free: this._freeBytes }
   }
 
+  /** WIP observation only: a free buffer is still allocated. This does not
+   * transfer a reservation or prove memory was returned to the driver. */
+  particleWideFreeOccurrences(buffer:AccumulationBuffer):number {
+    let count=0
+    for(const list of this._free.values())for(const entry of list)if(entry===buffer)count++
+    return count
+  }
+
   acquire(width: number, height: number): AccumulationBuffer {
     const list = this._free.get(`${width}x${height}`)
     const reused = list?.pop()

@@ -679,6 +679,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if isinstance(whole212,dict) and whole212.get('version')==212:
         from native_particle_mask212 import particle_mask212_scope
         particle212=particle_mask212_scope(whole212) and (parent is None and descriptor is whole212 or parent is whole212 and whole212['behavior']['dual']['brush'] is descriptor)
+    population=descriptor.get('particle')
+    if isinstance(population,dict) and type(population.get('count')) is int and type(population.get('iterations')) is int and population['count']*population['iterations']>16384 or descriptor.get('version')==271:
+        from particle_wash134 import particle_wide_scope
+        if parent is not None or not particle_wide_scope(descriptor):raise ValueError('Invalid wide Particle scope')
     if descriptor.get('version')==212 and not particle212:raise ValueError('Invalid Particle mask212 scope')
     if particle212:mask190=True
     elif descriptor.get('version')==202:
@@ -1147,6 +1151,9 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
             t=d.get('tangentNormal');b=d.get('behavior')
             if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
+        if isinstance(d,dict) and d.get('version')==271:
+            from particle_wash134 import particle_wide_scope
+            if depth or not particle_wide_scope(d):raise ValueError('Invalid wide Particle271 scope')
         if isinstance(d,dict) and d.get('version')==270 and (depth or not deform_timer160_scope(d)):
             raise ValueError('Invalid Deform270 wide timed scope')
         if isinstance(d,dict) and d.get('version')==214:
