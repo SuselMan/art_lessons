@@ -40,15 +40,21 @@ export class MyPaintStrokePainter{
     }
    }
    if(!pressure.opacity)k.grafetto_mapping(handle,1,0,0)
-   const max=Math.max(...color),min=Math.min(...color),delta=max-min,h=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
-   for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   const nativeSettings=brush.mypaint!.inputPolicy==='krita-freehand-v2'
+   const max=Math.max(...color),min=Math.min(...color),delta=max-min
+   const saturation=max>(nativeSettings?1e-6:0)?delta/max:0
+   const sector=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
+   // KoColorConversions::RGBToHSV uses an undefined hue of -1 degree.
+   const hue=nativeSettings&&saturation<1e-6?-1/360:sector/6
+   for(const[name,value]of[['color_h',hue],['color_s',saturation],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
    if(brush.version===255||brush.version===256)k.grafetto_external_erase(handle)
    if(brush.mypaint!.kritaSampling)k.grafetto_krita_sampling(handle)
    this.states.set(scratch,state);scratch.brushNative=state;return state
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
-  const kritaFreehand=brush.mypaint?.inputPolicy==='krita-freehand-v1'
+  const nativeBaseRadius=brush.mypaint?.inputPolicy==='krita-freehand-v2'
+  const kritaFreehand=nativeBaseRadius||brush.mypaint?.inputPolicy==='krita-freehand-v1'
   if(brush.version===195)execution=mask190RootExecution(brush,execution)
   if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
   if((brush.version===255||brush.version===256||brush.mypaint?.kritaEraseResetBase!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint external erase255 policy')
@@ -138,7 +144,9 @@ export class MyPaintStrokePainter{
    const elapsed=previous?dab.sourceTime!-previous.sourceTime!:0
    const dt=restart ? .015 : (kritaFreehand?Math.abs(elapsed):Math.max(0,elapsed))/1000
    const tiltX=myPaintTiltInput(dab.tiltX,brush.version,kritaFreehand),tiltY=myPaintTiltInput(dab.tiltY,brush.version,kritaFreehand)
-   k.grafetto_base(state!.handle,3,Math.log(Math.max(.2,dab.size/2)))
+   // libmypaint clamps the computed dab radius after evaluating mappings.
+   const radius=nativeBaseRadius&&dab.size>0 ? dab.size/2 : Math.max(.2,dab.size/2)
+   k.grafetto_base(state!.handle,3,Math.log(radius))
    k.grafetto_begin(state!.handle)
    try{
     if(restart)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)

@@ -101,7 +101,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
 
 
 def validate_mypaint195(v):
-    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'inputPolicy':exact('krita-freehand-v1'),'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1')})
+    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'inputPolicy':enum('krita-freehand-v1','krita-freehand-v2'),'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1')})
     from mypaint_legacy156 import validate_mypaint_settings
     validate_mypaint_settings(v['settings'])
 

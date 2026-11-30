@@ -7,7 +7,7 @@ import zipfile
 
 from brush_contract import Catalog
 from krita_import import convert_krita
-from mypaint_import import mypaint_preset
+from convert import validate_portable_profile
 from test_krita import kpp
 
 
@@ -40,19 +40,27 @@ class MyPaintCategoryTests(unittest.TestCase):
                                 results.append(d)
                             self.assertEqual(results[0],results[1])
 
-    def test_json_bundle_and_standalone_keep_internal_eraser(self):
+    def test_json_bundle_and_standalone_derive_eraser_mode_from_kernel_float(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);bundle=root/'brushes.bundle'
+            bases=(0.49,0.499999999,0.5,1)
             with zipfile.ZipFile(bundle,'w') as z:
-                for inner in (0,1):z.writestr(f'paintoppresets/{inner}.myb',json.dumps(self.document(inner)))
+                for base in bases:z.writestr(f'paintoppresets/{base}.myb',json.dumps(self.document(base)))
             catalog=Catalog(root/'bundle');convert_krita(bundle,catalog)
-            self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),2)
-            for inner in (0,1):
-                record=next(x for x in catalog.brushes if x['source']==f'{inner}.myb')
-                direct=mypaint_preset(json.dumps(self.document(inner)).encode(),f'{inner}.myb',Catalog(root/f'direct-{inner}'))
-                for d in (record['descriptor'],direct['descriptor']):
-                    self.assertEqual(d['category'],'paint');self.assertFalse(d['mypaint']['erase'])
-                    self.assertEqual(next(x for x in d['mypaint']['settings'] if x['id']==32)['base'],inner)
+            self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),len(bases))
+            for base in bases:
+                path=root/f'{base}.myb';path.write_text(json.dumps(self.document(base)))
+                direct=Catalog(root/f'direct-{base}');convert_krita(path,direct)
+                expected=base!=0.49
+                d=next(x['descriptor'] for x in catalog.brushes if x['source']==path.name)
+                self.assertEqual(d,direct.brushes[0]['descriptor'])
+                self.assertEqual(d['category'],'paint');self.assertEqual(d['mypaint']['erase'],expected)
+                self.assertEqual(d['mypaint'].get('kritaEraseResetBase',False),expected)
+                self.assertEqual(d['version'],255 if expected else 55)
+                setting=next(x for x in d['mypaint']['settings'] if x['id']==32)
+                self.assertEqual(setting['base'],base)
+                self.assertEqual(setting['inputs'],[{'id':0,'points':[[0,0],[1,1]]}])
+                validate_portable_profile(d)
 
 
 if __name__=='__main__':
