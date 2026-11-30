@@ -22,7 +22,15 @@ def clock_enabled(params, key, default=None):
     return False if TIMING195.get() and key in CLOCK_FLAGS else enabled(params.get(key,default))
 
 
+SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeConnection','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antiAliasing'))
+
+
 def decode_native_property(engine,key,raw):
+    if engine=='sketchbrush':
+        if key in SKETCH_BOOL_FIELDS:return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+        if key=='Sketch/lineWidth':
+            from brush_numeric import qt_text_int
+            return str(qt_text_int(raw.decode('latin-1'),bytearray=True))
     if engine=='spraybrush' and key in ('SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
         return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
     encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'

@@ -663,7 +663,7 @@ def size_like_controls(params, option, notes, *, allow_time=False):
 # Public native entry policy; private adapters and explicit legacyFalse stay unchanged.
 DEFAULT_NATIVE_INPUT_POLICY='bounded-root-pixel-timing-v1'
 
-def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None):
+def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
     if type(sequential_xy) is not bool: raise ValueError('Sequential XY opt-in must be an explicit boolean')
     if type(stroke_input) is not bool: raise ValueError('Stroke input opt-in must be an explicit boolean')
     if type(_allow_texture_material) is not bool: raise ValueError('Private texture origin must be boolean')
@@ -701,6 +701,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth or any(clock_enabled(params, k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
             raise ValueError('Implicit Krita Wash with timer or nested brush is not supported')
         params['PaintOpAction']='2'
+    simple_sketch=False
+    if engine=='sketchbrush':
+        mode=next((p for p in root.findall('param') if p.get('name')=='Sketch/simpleMode'),None)
+        simple_sketch=(_qt_guard_text(mode) or '').lower() not in ('','0','false')
     native_source_time=False
     for pen_key,pen_value in params.items():
         if TIMING195.get()and pen_key=='RateSensor':continue
@@ -714,7 +718,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # DuplicateOp does not read these options. Its adapter discards them,
         # so even malformed unused sensor XML must not affect import.
         if engine=='duplicate' and pen_key in ('FlowSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','SpacingSensor'):continue
-        if pen_key=='RotationSensor' and (engine in ('hatchingbrush','curvebrush') or engine=='sketchbrush' and enabled(params.get('Sketch/simpleMode'))):continue
+        if pen_key=='RotationSensor' and (engine in ('hatchingbrush','curvebrush') or simple_sketch):continue
         if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush') and pen_key=='MirrorSensor':continue
         option=pen_key[:-6] if pen_key.endswith('Sensor') else ''
         checked='true' if _canonical_not_checkable(params,option) else params.get('Pressure'+option,params.get(option+'UseCurve','false') if option in ('Opacity','Flow') else 'false')
@@ -3056,6 +3060,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=262
         if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
         notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
+    if _sketch_source_capture is not None:
+        if kind=='auto_brush':
+            # KisAutoBrush initializes integral brush dimensions before setAngle.
+            # A generator with more than two spikes has a square source box.
+            ratio=numeric(generator.get('ratio'),1) if numeric(generator.get('spikes'),2)==2 else 1
+            _sketch_source_capture['autoRatio']=ratio
+        elif source_metric is not None:
+            _sketch_source_capture['dimensions']=list(source_metric)
     if kind=='auto_brush' and source_size==0:
         # WIP: preserve generator zero separately from minimum allocation.
         # Public/portable validators reject this option until runtime is ready.
@@ -3074,8 +3086,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
 
 
 
-def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None, _hatching_source_capture=None):
-    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture,_hatching_source_capture=_hatching_source_capture)
+def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
+    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture,_hatching_source_capture=_hatching_source_capture,_sketch_source_capture=_sketch_source_capture)
     if depth or COMPONENT190.get():return _preset_impl(data,name,catalog,external,depth,**options)
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
@@ -3146,7 +3158,7 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
         except ValueError:
             if not candidate:raise
     from native_texture191 import lower_texture191
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None,_sketch_source_capture=None)
     defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_texture191(data,name,catalog,external,_preset_impl,defaults))
 
@@ -3189,7 +3201,7 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
     except ValueError:
         if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise
     from native_smudge193 import lower_smudge193
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None);defaults.update(options)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None,_sketch_source_capture=None);defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_smudge193(data,name,catalog,external,_preset_impl,defaults))
 
 

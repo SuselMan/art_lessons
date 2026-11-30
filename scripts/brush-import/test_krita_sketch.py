@@ -11,7 +11,7 @@ class SketchTests(unittest.TestCase):
     def test_public_qt_line_width_parsing_and_nonpositive_clamp(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            cases=[('missing',None,None,1),('integer','2',None,2),('decimal','2.9',None,.01),('zero','0',None,.01),('negative','-2',None,.01),('overflow','2147483648',None,.01),('bytes',base64.b64encode(b' 1.5 ').decode(),'bytearray',.01),('bytes-integer',base64.b64encode(b' 2 ').decode(),'bytearray',2)]
+            cases=[('missing',None,None,1),('integer','2',None,2),('narrowed','4294967297',None,1),('invalid-bytes',base64.b64encode(b'\xff').decode(),'bytearray',.01),('decimal','2.9',None,.01),('zero','0',None,.01),('negative','-2',None,.01),('overflow','2147483648',None,.01),('bytes',base64.b64encode(b' 1.5 ').decode(),'bytearray',.01),('bytes-integer',base64.b64encode(b' 2 ').decode(),'bytearray',2)]
             for label,value,kind,expected in cases:
                 with self.subTest(label=label):
                     width='' if value is None else '<param name="Sketch/lineWidth"'+(' type="'+kind+'"' if kind else '')+'>'+value+'</param>'

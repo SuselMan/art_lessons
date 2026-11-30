@@ -646,7 +646,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')not in(194,195):
         for family in ('sketch','spray'):
             config=descriptor.get(family)
-            if isinstance(config,dict)and('composite'in config or config.get('maskSignal')=='native-dab-v1'):raise ValueError('Native194 family metadata cannot upgrade historical versions')
+            if isinstance(config,dict)and('precision'in config or 'simpleGeometry'in config or 'composite'in config or config.get('maskSignal')=='native-dab-v1'):raise ValueError('Native194 family metadata cannot upgrade historical versions')
     from independent_mask190 import validate_independent_mask190
     tip_for_alignment=descriptor.get('tip',{});threshold_for_alignment=tip_for_alignment.get('alphaThreshold',{}) if isinstance(tip_for_alignment,dict) else {}
     if descriptor.get('version')==211 or isinstance(threshold_for_alignment,dict) and 'alignment'in threshold_for_alignment:

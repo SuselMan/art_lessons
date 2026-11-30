@@ -4,6 +4,9 @@ import type{SketchSprayComposite194}from'./brushSketchSpray194.js'
 export interface BrushSketch {
  version:1
  composite?:SketchSprayComposite194
+ precision?:'krita-v1'
+ /** Auto-generator height ratio or predefined brush's original pixel dimensions. */
+ simpleGeometry?:number|readonly[number,number]
  mode:'simple'|'mask'
  maskSize?:readonly[number,number]
  /** Native IMAGESTAMP is a point selector through raw alpha, never source RGB. */
@@ -25,7 +28,12 @@ export interface BrushSketch {
 export function isBrushSketch(value:unknown):value is BrushSketch{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,number=(x:unknown,lo:number,hi:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi
- if(Object.keys(v).some(k=>!['version','composite','mode','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias','dynamics','maskSize','distanceOpacityPolicy','maskSignal'].includes(k)))return false
+ if(Object.keys(v).some(k=>!['version','composite','mode','precision','simpleGeometry','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias','dynamics','maskSize','distanceOpacityPolicy','maskSignal'].includes(k)))return false
+ if(v.precision!==undefined){
+  if(v.precision!=='krita-v1'||v.composite===undefined)return false
+  const g=v.simpleGeometry
+  if(v.mode==='simple' ? !(number(g,0,1)||Array.isArray(g)&&g.length===2&&g.every(n=>number(n,1,10000)&&Number.isInteger(n))) : g!==undefined)return false
+ }else if(v.simpleGeometry!==undefined)return false
  if(v.composite!==undefined&&![...BRUSH_BLEND_MODES,'copy','grainMerge','grainExtract','negation'].includes(String(v.composite)))return false
  if(v.version!==1||(v.mode!=='simple'&&v.mode!=='mask')||!number(v.width,.01,1000)||!number(v.offset,-10,10)||!number(v.probability,0,1)||!['connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias'].every(k=>typeof v[k]==='boolean'))return false
  if(v.maskSignal==='native-dab-v1'){

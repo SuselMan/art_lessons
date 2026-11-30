@@ -36,8 +36,15 @@ def scope194(d,*,clock195=False):
  if not obj(family)or family.get('composite')not in COMPOSITES:return False
  if b.get('erase')is True and family['composite']!='normal':return False
  if 'sketch'in d:
-  allowed={'version','mode','maskSignal','maskSize','composite','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','distanceOpacityPolicy','antialias','dynamics'}
+  allowed={'version','mode','maskSignal','maskSize','composite','precision','simpleGeometry','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','distanceOpacityPolicy','antialias','dynamics'}
   if set(family)-allowed or family.get('version')!=1:return False
+  if 'precision' in family:
+   if family['precision']!='krita-v1':return False
+   if family.get('mode')=='simple':
+    geometry=family.get('simpleGeometry')
+    if not (type(geometry) in (int,float) and 0<=geometry<=1 or isinstance(geometry,list) and len(geometry)==2 and all(type(v)is int and 1<=v<=10000 for v in geometry)):return False
+   elif 'simpleGeometry' in family:return False
+  elif 'simpleGeometry' in family:return False
   for k,lo,hi in[('width',.01,1000),('offset',-10,10),('probability',0,1)]:
    v=family.get(k)
    if type(v)not in(int,float)or not math.isfinite(v)or not lo<=v<=hi:return False

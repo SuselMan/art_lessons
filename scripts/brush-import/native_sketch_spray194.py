@@ -1,5 +1,5 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
-from native_timing195 import clock_enabled
+from native_timing195 import clock_enabled,SKETCH_BOOL_FIELDS
 import base64,copy,io,math,re,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
@@ -66,6 +66,9 @@ def lower194(data,root,params,name,catalog,external,resource):
  # never paints the child, so a canonical mask is lowered only for Wash.
  masking=enabled(params.get('MaskingBrush/Enabled'))and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
+ if engine=='sketchbrush':
+  for key in SKETCH_BOOL_FIELDS.intersection(values):
+   values[key]='false' if str(values[key]).lower() in ('','0','false') else 'true'
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
@@ -324,6 +327,7 @@ def lower194(data,root,params,name,catalog,external,resource):
    attrs.pop('type')
   # This value was decoded by the public reader. Preserve its QByteArray type
   # and restore its encoding for the private Pixel reader's own decode.
+  if engine=='sketchbrush' and k in SKETCH_BOOL_FIELDS:attrs.pop('type',None)
   if engine=='sketchbrush' and k=='Sketch/lineWidth' and attrs.get('type')=='bytearray':v=base64.b64encode(v.encode('utf-8')).decode('ascii')
   ET.SubElement(node,'param',attrs).text=v
  private=png_preset(node)
