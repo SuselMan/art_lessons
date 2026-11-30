@@ -28,7 +28,7 @@ if(u_style.x<.5)a=clamp(.5+(1.-length(p/h))*min(h.x,h.y),0.,1.);
 else if(u_style.x<1.5)a=step(abs(p.x),h.x)*step(abs(p.y),h.y);
 else{vec2 start=vec2(h.x,-h.y),delta=vec2(-2.*h.x,2.*h.y);float t=clamp(dot(p-start,delta)/max(dot(delta,delta),.0001),0.,1.),radius=u_style.x>3.5?(1.+9.*t)*.5:.5;float d=length(p-start-t*delta);a=u_style.x<2.5?step(d,radius):clamp(.5+radius-d,0.,1.);}
 if(a<=0.)discard;vec4 color=u_style.y>.5?texture2D(u_source,v_sample.xy):u_color;if(u_mix.x>=0.){float wa=floor(u_mix.x*255.),wb=floor((1.-u_mix.x)*255.);vec4 straight=vec4(color.rgb/max(color.a,.00392157),color.a);float sum=straight.a*wa+u_background.a*wb;color=sum>0.?vec4((straight.rgb*straight.a*wa+u_background.rgb*u_background.a*wb)/sum,floor(sum+.5)/255.):vec4(0.);color.rgb=floor(color.rgb*255.+.5)/255.;color.rgb*=color.a;}
-if(any(notEqual(v_hsv,vec3(0.)))){vec3 adjusted=adjustGridColor(color.rgb/max(color.a,.00392157),v_hsv);color.rgb=adjusted*color.a;}if(u_style.w>.5)color=vec4(color.rgb/max(color.a,.00392157),1.);gl_FragColor=color*(a*v_sample.z*u_style.z);}`
+if(any(notEqual(v_hsv,vec3(0.)))){vec3 adjusted=adjustGridColor(color.rgb/max(color.a,.00392157),v_hsv);color.rgb=floor(adjusted*255.+.5)/255.*color.a;}if(u_style.w>.5)color=vec4(color.rgb/max(color.a,.00392157),1.);gl_FragColor=color*(a*v_sample.z*u_style.z);}`
 const CORNERS=[[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]]as const
 /** Bounded ordered cell batch; source is gathered once before any write. */
 export class GridCellBatch{
