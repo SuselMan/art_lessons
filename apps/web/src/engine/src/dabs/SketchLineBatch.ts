@@ -71,10 +71,30 @@ function sketchLinePixels(
   }
  }
 }
+// Within one float32 exponent interval, the grid spacing stays constant.
+// Once two consecutive additions give the same increment, even half-ULP
+// ties repeat that increment. Jump to just before the next grid boundary.
+function advanceDynaEdge(value:number,slope:number,steps:number):number{
+ while(steps>0){
+  const next=Math.fround(value+slope)
+  if(next===value)return value
+  const delta=next-value
+  if(steps>2&&value!==0&&Math.fround(next+slope)-next===delta){
+   const lower=2**Math.max(-126,Math.floor(Math.log2(Math.abs(value))))
+   const boundary=Math.sign(value)*(Math.sign(delta)===Math.sign(value)?lower*2:lower)
+   const jump=Math.min(steps,Math.ceil((boundary-value)/delta)-1)
+   if(jump>1){value+=jump*delta;steps-=jump;continue}
+  }
+  value=next
+  steps--
+ }
+ return value
+}
 // Krita 3.1 drawThickLine(start,end,1,1) uses integer endpoints and a
 // single float edge accumulator. The two endpoint fringes use input order.
 function dynaLinePixels(line: readonly [number,number,number,number],originX:number,originY:number,
  width:number,height:number,emit:(x:number,y:number,weight:number)=>void):void{
+ // Qt 5 qRound(-1.5) gives -1, matching Math.round for negative ties.
  const [x0,y0,x1,y1]=line.map(Math.round)
  const vertical=Math.abs(y1-y0)>=Math.abs(x1-x0)
  const put=(major:number,minor:number,weight:number)=>{
@@ -92,10 +112,9 @@ function dynaLinePixels(line: readonly [number,number,number,number],originX:num
  const first=Math.max(start+1,origin),last=Math.min(end-1,origin+(vertical?height:width)-1)
  if(first>last)return
  const slope=Math.fround((b-a)/(end-start))
- let minor=Math.fround(a)
- for(let pos=start+1;pos<=last;pos++){
+ let minor=advanceDynaEdge(Math.fround(a),slope,first-start-1)
+ for(let pos=first;pos<=last;pos++){
   minor=Math.fround(minor+slope)
-  if(pos<first)continue
   const base=Math.floor(minor),fraction=minor-base
   put(pos,base,1-fraction)
   if(slope!==0&&slope!==1)put(pos,base+1,fraction)
@@ -106,8 +125,10 @@ void main(){v_color=a_color;vec2 p=a_position/u_resolution*2.-1.;gl_Position=vec
 const DYNA_FRAG=`precision highp float;uniform sampler2D u_previous;uniform vec2 u_resolution;varying vec4 v_color;
 void main(){
  float previous=texture2D(u_previous,gl_FragCoord.xy/u_resolution).a;
- float a=floor(mix(previous,1.,v_color.a)*255.+.5)/255.;
- gl_FragColor=vec4(v_color.rgb*a,a);
+ // KisPainter passes this interpolated SOURCE opacity to compositeOnePixel
+ // with COMPOSITE_OVER. beginDraw performs that second, distinct operation.
+ float sourceAlpha=floor(mix(previous,1.,v_color.a)*255.+.5)/255.;
+ gl_FragColor=vec4(v_color.rgb*sourceAlpha,sourceAlpha);
 }`
 /** One temporary request image preserves group opacity at intersecting lines.
  * Both images are the existing coverage/ceiling scratch; no new tile surfaces. */
