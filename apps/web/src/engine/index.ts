@@ -122,6 +122,7 @@ import type { GeneratorInput264, GeneratorLiveInput264 } from '../../../../packa
 import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
 import { GeneratorDurableTransfer264 } from './src/dabs/generatorDurableTransfer.wip'
 import { replayGeneratorInput264 } from './src/dabs/generatorInputReplay.wip'
+import { GeneratorLiveReconcile264 } from './src/dabs/generatorLiveReconcile264.wip'
 import { isGeneratorInputStrokeChunk264, type GeneratorSamplerSettings264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
 import {
@@ -2374,7 +2375,7 @@ export class PencilEngine implements PencilEngineAPI {
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
   // path and failure recovery is covered.
-  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number; inputState:'initial'|'active'|'ended' }>>()
+  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number; inputState:'initial'|'active'|'ended'; watermark:GeneratorLiveReconcile264 }>>()
   private _generatorReplayFailed264 = new WeakSet<object>()
   private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
     if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
@@ -2392,13 +2393,22 @@ export class PencilEngine implements PencilEngineAPI {
       const execution=brushExecutionContext(op.brushRandom,op.brushSource)
       this._configureAuthorSampler(root,snapshot,execution)
       this._configureAuthorSampler(child,snapshot,execution)
-      entry={root,child,settings:{...settings},identity,nextSequence:0,inputState:'initial'}
+      entry={root,child,settings:{...settings},identity,nextSequence:0,inputState:'initial',watermark:new GeneratorLiveReconcile264()}
     } else if (entry.identity!==identity || op.generatorInput264.sampler) throw Error('generator replay: changed gesture identity')
     if(!entry)throw Error('generator replay: missing state')
     if(op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
     const replay=entry
     try {
-      const result=replayGeneratorInput264(replay.root,replay.inputState,op.generatorInput264,(input,dabs,childInput)=>{
+      const skip=replay.watermark.claimConfirmed(op.generatorInput264.operations)
+      if(skip===undefined)throw Error('generator replay: conflicting live input requires rebuild')
+      const remaining=op.generatorInput264.operations.slice(skip)
+      if(!remaining.length) {
+        replay.nextSequence++
+        if(op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
+        return
+      }
+      const batch={version:1 as const,operations:remaining,...(replay.inputState==='initial' ? {sampler:op.generatorInput264.sampler} : {})}
+      const result=replayGeneratorInput264(replay.root,replay.inputState,batch,(input,dabs,childInput)=>{
         const baked=[...dabs]
         bakeDabOpacity(baked,input.speed,op.tool,op.preset,replay.settings.opacity,input.baseSize,replay.root.spacingFactor)
         this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
