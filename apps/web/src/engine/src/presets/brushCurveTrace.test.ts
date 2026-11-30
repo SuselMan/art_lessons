@@ -14,3 +14,18 @@ it('keeps only the authored history and preserves replay from a clone',()=>{cons
 it('supports cubic controls without the connecting line',()=>{const b={...brush,curveTrace:{...brush.curveTrace!,history:4,smoothing:false,connect:false}},s=state();curveTraceStamps(b,dab,s,[1,0,0],controls);for(let i=1;i<4;i++)expect(curveTraceStamps(b,{...dab,x:i*10,y:i%2*20},s,[1,0,0],controls)).toEqual([]);expect(curveTraceStamps(b,{...dab,x:40},s,[1,0,0],controls).length).toBeGreaterThan(1)})
 it('retains a full 300 point window before drawing the native curve',()=>{const b={...brush,curveTrace:{...brush.curveTrace!,history:300,connect:false}},s=state();curveTraceStamps(b,dab,s,[1,0,0],controls);for(let i=1;i<300;i++)expect(curveTraceStamps(b,{...dab,x:i,y:i%2},s,[1,0,0],controls)).toEqual([]);expect(curveTraceStamps(b,{...dab,x:300},s,[1,0,0],controls).length).toBeGreaterThan(0);expect(s.points).toHaveLength(300);curveTraceStamps(b,{...dab,x:301},s,[1,0,0],controls);expect(s.points).toHaveLength(300);expect(s.points[0].x).toBe(2)})
 it('rejects unknown options and malformed history',()=>{expect(isBrushCurveTrace(brush.curveTrace)).toBe(true);for(const history of[1,301,3.5,NaN])expect(isBrushCurveTrace({...brush.curveTrace,history})).toBe(false);expect(isBrushCurveTrace({...brush.curveTrace,extra:true})).toBe(false)})
+
+it('uses the recorded cosmetic pen until the authored width changes',()=>{
+ const native:BrushDescriptor={...brush,version:259,curveTrace:{...brush.curveTrace!,version:3,history:1}}
+ function connectionWidth(size:number,width:number){
+  const s=state()
+  curveTraceStamps(native,{...dab,size},s,[1,0,0],{width,opacity:1})
+  const stamps=curveTraceStamps(native,{...dab,size,x:10},s,[1,0,0],{width,opacity:1})
+  expect(stamps).toHaveLength(1)
+  return stamps[0].size
+ }
+ expect(connectionWidth(.5,.25)).toBe(1)
+ expect(connectionWidth(1,.25)).toBe(.25)
+ expect(connectionWidth(4,.25)).toBe(1)
+ expect(connectionWidth(4,0)).toBe(1)
+})

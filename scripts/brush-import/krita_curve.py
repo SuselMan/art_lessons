@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
+def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_input=False):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     if 'PaintOpAction' in params and params['PaintOpAction'] != '1':
         raise ValueError('Unsupported Curve PaintOpAction (Wash is not supported)')
@@ -44,13 +44,11 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
         if not low<=value<=high:raise ValueError('Curve '+key+' outside bounded native integer range')
         return value
-    history=qt_curve_int('strokeHistorySize',12,2,300)
-    # Krita's getInt has no fallback here: absence means a zero-width Qt
-    # cosmetic pen. It cannot be represented by the existing size slider and
-    # stroke history, so do not silently reinterpret it as a one-pixel pen.
-    if 'Curve/lineWidth' not in params:
-        raise ValueError('Unsupported Curve missing lineWidth (native cosmetic pen)')
-    width=qt_curve_int('lineWidth',1,1,1000)
+    if 'Curve/strokeHistorySize' not in params:
+        raise ValueError('Unsupported Curve missing strokeHistorySize (native zero history)')
+    history=qt_curve_int('strokeHistorySize',0,1,300)
+    width=qt_curve_int('lineWidth',0,0,1000)
+    if not root_brush and (width==0 or history==1):raise ValueError('Native Curve pen requires a root preset')
     def qt_curve_bool(key):
         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
         value=_qt_guard_text(node)
@@ -97,7 +95,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     d['sizeByPressure']=[[0,1],[1,1]]
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     # KisCurveOpOptionData::read uses getDouble without an explicit default.
-    trace={'version':2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
+    trace={'version':3 if width==0 or history==1 else 2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         if not enabled(params.get('Pressure'+option)):continue
@@ -110,6 +108,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if controls:dynamics[key]=controls
         notes+=local
     if dynamics:trace['dynamics']=dynamics
+    if trace['version']==3:d['version']=259
     d['curveTrace']=trace
     if erase:
         from curve_erase225 import curve_erase225_scope

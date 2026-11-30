@@ -973,6 +973,28 @@ def portable_bundle(path,catalog):
             behavior=d['behavior']
             if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):
                 raise ValueError('Invalid portable brush behavior')
+        trace=d.get('curveTrace') if isinstance(d,dict) else None
+        if isinstance(d,dict) and (d.get('version')==259 or isinstance(trace,dict) and trace.get('version')==3):
+            if (depth or d.get('version') not in (167,195,215,225,259) or not isinstance(trace,dict)
+                or trace.get('version')!=3 or set(trace)-{'version','history','smoothing','connect','opacity','dynamics'}
+                or type(trace.get('history')) is not int or not 1<=trace['history']<=300
+                or type(trace.get('connect')) is not bool or type(trace.get('smoothing')) is not bool
+                or type(trace.get('opacity')) not in (int,float) or not 0<=trace['opacity']<=1
+                or d.get('model')!='stamp' or d.get('tip',{}).get('kind')!='round' or d.get('paperInteraction')!=0):
+                raise ValueError('Invalid portable native Curve pen')
+            behavior=d.get('behavior',{})
+            tip=d.get('tip',{})
+            response=d.get('sizeByPressure')
+            if (tip.get('aspect')!=1 or not isinstance(response,list) or len(response)<2
+                or any(not isinstance(p,list) or len(p)!=2 or p[1]!=1 for p in response)
+                or any(k in d for k in ('spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','clone','filter','mypaint','tangentNormal'))
+                or any(k in behavior for k in ('dual','wetMix','taper')) or behavior.get('version')!=2
+                or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('blendMode')!='normal'
+                or d.get('version') not in (195,167) and 'timing' in behavior):
+                raise ValueError('Invalid portable native Curve rendering configuration')
+            dynamics=trace.get('dynamics',{})
+            if not isinstance(dynamics,dict) or set(dynamics)-{'width','opacity'}:raise ValueError('Invalid Curve dynamics')
+            for controls in dynamics.values():validate_portable_dynamics(controls)
         if isinstance(d,dict) and d.get('version')==234:
             from gih_random234 import gih_random234_scope
             if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')

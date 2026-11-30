@@ -29,8 +29,8 @@ class CurveTests(unittest.TestCase):
                 preset(data,'missing.kpp',Catalog(Path(tmp)),{},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)
 
     def test_history_and_timer_are_bounded(self):
-        with self.assertRaisesRegex(ValueError,'[hH]istory'):self.convert('<param name="Curve/strokeHistorySize">1</param>')
-        for size in (128,129,300):
+        with self.assertRaisesRegex(ValueError,'[hH]istory'):self.convert('<param name="Curve/strokeHistorySize">0</param>')
+        for size in (1,128,129,300):
             with self.subTest(size=size):
                 d=self.convert(f'<param name="Curve/strokeHistorySize">{size}</param>')['descriptor']
                 self.assertEqual(d['curveTrace']['history'],size)

@@ -567,7 +567,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.archived !== undefined && typeof b.archived !== 'boolean') return false
     if (b.sourceDefaults !== undefined && (!record(b.sourceDefaults)
       || Object.keys(b.sourceDefaults).some(key => !['sizePx','opacity','flow'].includes(key))
-      || !numberIn(b.sourceDefaults.sizePx, record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1?0:0.01, 10000)
+      || !numberIn(b.sourceDefaults.sizePx, (record(b.descriptor.curveTrace)&&b.descriptor.curveTrace.version===3)||(record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1)?0:0.01, 10000)
       || !numberIn(b.sourceDefaults.opacity, 0, 1) || !numberIn(b.sourceDefaults.flow, 0, 1))) return false
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
@@ -578,6 +578,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if((g.masterCoefficient===undefined)!==(g.maxDiameter===undefined))return false
       if(g.masterCoefficient!==undefined&&(maskRoot===undefined||!numberIn(g.masterCoefficient,.01,8)||g.maxDiameter!==3000))return false
     }
+    if(record(d.curveTrace)&&d.curveTrace.version===3 && (maskRoot!==undefined
+      || !Array.isArray(d.sizeByPressure) || !d.sizeByPressure.every(p=>Array.isArray(p)&&p[1]===1)
+      || !record(d.tip) || d.tip.aspect!==1))return false
     if(d.version===262&&(maskRoot!==undefined||!hasImageStampErase262Scope(d)))return false
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
@@ -1207,7 +1210,7 @@ export function brushRequiresSourceTime(brush: BrushDescriptor): boolean {
   const visit=(b: BrushDescriptor):boolean=>{
     if(seen.has(b))return false
     seen.add(b)
-    return !!b.mypaint||b.curveTrace?.version===2||!!b.behavior?.timing||brushDynamicInputs(b).some(d=>d.control==='time'||d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')||!!(b.behavior?.dual&&visit(b.behavior.dual.brush))
+    return !!b.mypaint||(b.curveTrace!==undefined&&b.curveTrace.version>=2)||!!b.behavior?.timing||brushDynamicInputs(b).some(d=>d.control==='time'||d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')||!!(b.behavior?.dual&&visit(b.behavior.dual.brush))
   }
   return visit(brush)
 }
@@ -1341,6 +1344,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   const initializedSize=resize140?(dabs[0]?.sourceSize??endpoint?.sourceSize):undefined
   const valid=(d: import('./stroke.js').Dab):boolean=>!!d
     &&(!generator||typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000&&typeof d.generatorSourceScale==='number'&&Number.isFinite(d.generatorSourceScale)&&d.generatorSourceScale>=0&&d.generatorSourceScale<=1&&typeof d.sourceScale==='number'&&Number.isFinite(d.sourceScale)&&d.sourceScale>=0&&d.sourceScale<=1&&Math.fround(d.sourceScale)===d.sourceScale)
+    &&(brush.curveTrace?.version!==3||d.size===.5||Number.isInteger(d.size)&&d.size>=1&&d.size<=10000)
     &&(brush.version!==258||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
     &&(!resize140||d.sourceSize===initializedSize&&d.sourceSize!<=64)
     &&validTilt(d)

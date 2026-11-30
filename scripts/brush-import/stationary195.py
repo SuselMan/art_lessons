@@ -68,7 +68,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
         elif family=='deform':obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True)})
         elif family=='curveTrace':
-            obj(v,{'version':enum(1,2),'history':integer(2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
+            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)

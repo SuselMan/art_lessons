@@ -93,7 +93,7 @@ export function hasStationaryRateTiltScope(d:unknown):boolean {
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
- const curve=d.model==='stamp'&&obj(d.curveTrace)&&d.curveTrace.version===2&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
+ const curve=d.model==='stamp'&&obj(d.curveTrace)&&(d.curveTrace.version===2||d.curveTrace.version===3)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
  const hatch=d.model==='stamp'&&obj(d.hatching)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid'].every(k=>d[k]===undefined)&&isHatchingDescriptor(d)
  const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&(d.bristle.initialization===undefined||hasBristleResize141Scope(d)||hasBristleSource143Scope(d))&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
  const clone=d.model==='stamp'&&obj(d.clone)&&d.clone.sourcePolicy===undefined&&d.clone.source===undefined&&d.clone.healing===undefined&&d.clone.resetSourcePoint===undefined&&isCloneDescriptor(d)

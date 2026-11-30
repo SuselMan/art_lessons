@@ -182,6 +182,7 @@ export class DabSystem {
   mypaintTiming177?:BrushDescriptor
   deformTiming160?:BrushDescriptor
   sketchTiming161?:BrushDescriptor
+  curvePenWidth?:number
   curveHostTiming167?:BrushDescriptor
   particleTiming157?:BrushDescriptor
   stationary195?:StationaryAuthorPolicy195
@@ -596,6 +597,7 @@ export class DabSystem {
     fork.mypaintTiming177=this.mypaintTiming177
     fork.deformTiming160=this.deformTiming160
     fork.sketchTiming161=this.sketchTiming161
+    fork.curvePenWidth=this.curvePenWidth
     fork.curveHostTiming167=this.curveHostTiming167
     fork.particleTiming157=this.particleTiming157
     fork.stationary195=this.stationary195
@@ -1248,7 +1250,7 @@ export class DabSystem {
     // is the only place that knows elapsed wall-clock time.
     return {
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
-      size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
+      size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
       ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
