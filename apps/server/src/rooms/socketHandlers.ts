@@ -265,7 +265,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         const remaining = row.createdAt.getTime() + expiryMs264 - Date.now()
         if (remaining > 0) { reschedule(remaining); return }
         // Compare-and-append is synchronous and rejects a prefix that advanced.
-        if (liveGenerators264.has(key) && !endedLive264.has(key)) return
+        if (liveGenerators264.has(key) && !endedLive264.has(key)) { reschedule(expiryMs264); return }
         const operation = finalizeGenerator264(roomId, userId, layerId, strokeId, lastId)
         if (operation) io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
       })().catch(err => {
@@ -283,7 +283,9 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     if (!record) return
     const owners = new Set(record.operations.flatMap(op => op.type === 'stroke' && op.generatorInput264 ? [op.userId] : []))
     for (const owner of owners) for (const op of unfinishedGenerators264(record.operations, owner)) {
-      if (op.strokeId) scheduleExpiry264(roomId, owner, op.layerId, op.strokeId, op.id, 0)
+      // Allow the joining client time to restore its persisted outbox, even
+      // when the original durable deadline elapsed while the room was cold.
+      if (op.strokeId) scheduleExpiry264(roomId, owner, op.layerId, op.strokeId, op.id, 60_000)
     }
   }
   // (#480) Один на процесс, как и io: состояние в нём — «о чём по этой
