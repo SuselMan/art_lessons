@@ -1242,6 +1242,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const gihPlan=(stamp:BehaviorPlaced)=>{if(!gihFrames)return undefined;let p=gihPlans.get(stamp);if(!p){p=variableGihStamp(brush,gihFrames,stamp);gihPlans.set(stamp,p)}return p}
     const allocationFor=(stamp:BehaviorPlaced)=>brush.tip.autoShape?autoSpikeAllocation(stamp.radius,stamp.aspect,brush.tip.autoShape.spikes):stamp
     const footprintFor=(stamp:BehaviorPlaced,pad:number)=>{
+      if (stamp.sketchLine) {
+        const [x1,y1,x2,y2] = stamp.sketchLine
+        return {
+          minX: Math.floor(Math.min(x1,x2))-pad, minY: Math.floor(Math.min(y1,y2))-pad,
+          maxX: Math.floor(Math.max(x1,x2))+2+pad, maxY: Math.floor(Math.max(y1,y2))+2+pad,
+        }
+      }
       if(hasBristleNativePointCoverage(brush)){const line=(stamp as BehaviorPlaced&{bristleTrajectory142?:{start:readonly[number,number];end:readonly[number,number]}}).bristleTrajectory142;if(!line)throw Error('Missing native AA142 footprint');return bristleNativeAA142Bounds(line,pad)}
       const selected=gihPlan(stamp);if(selected)return {minX:selected.x-pad,minY:selected.y-pad,maxX:selected.x+selected.width+pad,maxY:selected.y+selected.height+pad}
       const allocation=allocationFor(stamp)
