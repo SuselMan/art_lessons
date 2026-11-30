@@ -1767,7 +1767,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           // request must reach the canvas, in order, as its own composite.
           const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
           const polygons=this.polygonBatch??=new PolygonFillBatch(gl)
-          if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
+          if(brush.version===278){
+            for(const primitive of list){
+              if(primitive.polygon)batch.paintPolygon([primitive],coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
+              else if(primitive.sketchLine)batch.paintDynaLines([primitive],coverage,ceiling,tile.originX,tile.originY)
+            }
+          }else if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           else batch.paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           return
         }
