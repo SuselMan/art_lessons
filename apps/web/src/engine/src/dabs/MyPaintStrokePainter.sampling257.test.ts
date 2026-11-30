@@ -22,16 +22,12 @@ function paint(version:number,chunks:number){
  const d=brush(version).brushes[0].descriptor,painter=new MyPaintStrokePainter(),scratch={}as BehaviorScratch,execution={brushRandom:{version:1 as const,strokeSeed:5,sequentialSeed:1}},dabs=Array.from({length:12},(_,i)=>({x:10+i*3,y:32,size:8,pressure:1,opacity:1,tiltX:0,tiltY:0,sourceTime:i*16})as Dab)
  try{for(let i=0;i<dabs.length;i+=chunks)painter.paint(target,dabs.slice(i,i+chunks),d,[1,0,0],{size:true,opacity:true},scratch,execution,i+chunks>=dabs.length);return data}finally{scratch.brushNative?.destroy();painter.destroy()}
 }
-it('rejects the WIP descriptor before touching brush state or target',()=>{
+it('rejects a missing sampling policy before touching brush state or target',()=>{
  const lib=brush(),d=lib.brushes[0].descriptor,painter=new MyPaintStrokePainter(),destroy=vi.fn(),target={resolveForPaint:vi.fn()},scratch={brushNative:{destroy}}as unknown as BehaviorScratch
+ delete d.mypaint!.kritaSampling
  expect(isBrushLibrary(lib)).toBe(false)
  try{expect(()=>painter.paint(target as unknown as ILayerBuffer,[],d,[1,0,0],{size:true,opacity:true},scratch)).toThrow('sampling257');expect(destroy).not.toHaveBeenCalled();expect(target.resolveForPaint).not.toHaveBeenCalled()}finally{painter.destroy()}
 })
-it.skip('WIP: bounded smudge sampling preserves packet-independent output and old revision',()=>{
+it('Krita smudge sampling preserves packet-independent output and old revision',()=>{
  const lib=brush();expect(isBrushLibrary(lib)).toBe(true);const whole=paint(257,12);expect(paint(257,1)).toEqual(whole);expect(paint(244,12)).not.toEqual(whole)
 },15000)
-it.skip('WIP: rejects over-budget batch before touching existing brush state or target',()=>{
- const d=brush().brushes[0].descriptor,painter=new MyPaintStrokePainter(),destroy=vi.fn(),target={resolveForPaint:vi.fn()},scratch={brushNative:{destroy}}as unknown as BehaviorScratch
- const dab=(x:number,time:number)=>({x,y:0,size:8,pressure:1,opacity:1,tiltX:0,tiltY:0,sourceTime:time})as Dab
- try{expect(()=>painter.paint(target as unknown as ILayerBuffer,[dab(0,0),dab(100000,1)],d,[1,0,0],{size:true,opacity:true},scratch,{brushRandom:{version:1,strokeSeed:1,sequentialSeed:2}})).toThrow('tile budget');expect(destroy).not.toHaveBeenCalled();expect(target.resolveForPaint).not.toHaveBeenCalled()}finally{painter.destroy()}
-})

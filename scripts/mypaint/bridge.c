@@ -35,11 +35,10 @@ int grafetto_krita_weight(int px,int py,float x,float y,float radius){
     }
     return grafetto_krita_round((1.0f-rr)*255);
 }
-/* Experimental source-derived sampling oracle. This entry is not used by
- * authored brushes until the descriptor and resource policy are validated. */
+/* Krita MyPaintSurface::getColorImpl, on the premultiplied Q15 surface. */
 void grafetto_krita_sample(Kernel*k,float x,float y,float radius,float*out){
     out[0]=out[1]=out[2]=out[3]=0;
-    if(!isfinite(x)||!isfinite(y)||!isfinite(radius)||radius>64||fabsf(x)>100000000||fabsf(y)>100000000)return;
+    if(!isfinite(x)||!isfinite(y)||!isfinite(radius)||radius>1000||fabsf(x)>100000000||fabsf(y)>100000000)return;
     if(radius<1)radius=1;
     int left=(int)(x-radius),top=(int)(y-radius),side=(int)(2*radius);
     int right=left+side,bottom=top+side;
@@ -48,7 +47,7 @@ void grafetto_krita_sample(Kernel*k,float x,float y,float radius,float*out){
     int64_t weight_sum=0,alpha_sum=0,red=0,green=0,blue=0;
     for(int ty=ty0;ty<=ty1;ty++)for(int tx=tx0;tx<=tx1;tx++){
         tiled_surface_process_tile(&k->surface,tx,ty);
-        uint16_t*tile=(uint16_t*)grafetto_tile(tx,ty,1);
+        uint16_t*tile=(uint16_t*)grafetto_tile(tx,ty,2);
         if(!tile)return;
         int x0=left>tx*64?left:tx*64,x1=right<(tx+1)*64?right:(tx+1)*64;
         int y0=top>ty*64?top:ty*64,y1=bottom<(ty+1)*64?bottom:(ty+1)*64;

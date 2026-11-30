@@ -517,6 +517,8 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None,native265Root=None):
+    from mypaint_sampling257 import sampling_profile
+    descriptor=sampling_profile(descriptor,parent)
     tip=descriptor.get('tip')
     if isinstance(tip,dict) and 'generatorSize' in tip:
         g=tip['generatorSize']
@@ -713,8 +715,6 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if not texture191_role(descriptor,parent):raise ValueError('Missing191 profile component authority')
         mask190=True
     else:mask190=validate_independent_mask190(descriptor,parent)
-    from mypaint_sampling257 import validate_sampling257
-    validate_sampling257(descriptor,parent)
     mypaint255=descriptor.get('mypaint')
     has_erase255=isinstance(mypaint255,dict) and 'kritaEraseResetBase' in mypaint255
     if descriptor.get('version')==256:

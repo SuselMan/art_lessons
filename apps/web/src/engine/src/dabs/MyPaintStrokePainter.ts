@@ -19,8 +19,9 @@ export const myPaintTiltInput=(tilt:number,version:number)=>clamp(version===244|
  * Quantize after every recorded input, independent of network batch sizes. */
 export class MyPaintStrokePainter{
  private readonly states=new WeakMap<BehaviorScratch,State>()
+ private samplePage=0
  private readonly pool:number[]=[]
- destroy():void{if(!this.pool.length)return;const k=mypaintKernel();for(const p of this.pool)k.grafetto_free(p);this.pool.length=0}
+ destroy():void{if(!this.pool.length&&!this.samplePage)return;const k=mypaintKernel();if(this.samplePage){k.grafetto_free(this.samplePage);this.samplePage=0}for(const p of this.pool)k.grafetto_free(p);this.pool.length=0}
  private create(scratch:BehaviorScratch,brush:BrushDescriptor,dab:Dab,color:[number,number,number],pressure:BrushPressureSettings,execution?:BrushExecutionContext):State{
   scratch.brushNative?.destroy()
   const k=mypaintKernel(),handle=k.grafetto_create(execution!.brushRandom!.strokeSeed)
@@ -41,34 +42,22 @@ export class MyPaintStrokePainter{
    const max=Math.max(...color),min=Math.min(...color),delta=max-min,h=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
    for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
    if(brush.version===255||brush.version===256)k.grafetto_external_erase(handle)
-   if(brush.version===257)k.grafetto_krita_sampling(handle)
+   if(brush.mypaint!.kritaSampling)k.grafetto_krita_sampling(handle)
    this.states.set(scratch,state);scratch.brushNative=state;return state
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
+  if(brush.version===195)execution=mask190RootExecution(brush,execution)
   if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
   if((brush.version===255||brush.version===256||brush.mypaint?.kritaEraseResetBase!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint external erase255 policy')
   if(brush.version===257||brush.mypaint?.kritaSampling!==undefined){
    if(!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint sampling257 policy')
    assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
    if(color.some(v=>!Number.isFinite(v)||v<0||v>1))throw Error('Invalid MyPaint sampling257 color')
-   const prior=this.states.get(scratch)?.previous,points=[...(prior?[prior]:[]),...dabs,...(endpoint?[endpoint]:[])]
-   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,previous=-Infinity
-   for(const p of points){
-    if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>1000000||Math.abs(p.y)>1000000||!Number.isFinite(p.size)||p.size<=0||p.size>128||!Number.isFinite(p.pressure)||p.pressure<0||p.pressure>1||!Number.isFinite(p.opacity)||p.opacity<0||p.opacity>1||!Number.isFinite(p.tiltX)||!Number.isFinite(p.tiltY)||typeof p.sourceTime!=='number'||!Number.isFinite(p.sourceTime)||p.sourceTime<0||p.sourceTime>Number.MAX_SAFE_INTEGER||p.sourceTime<previous)throw Error('Invalid MyPaint sampling257 source')
-    previous=p.sourceTime;minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y)
-   }
-   if(points.length){
-    // Fixed positions and radius<=64 bound every interpolated dab and sample.
-    // Reserve this conservative rectangle before brush state or tiles change.
-    const margin=68,cols=Math.floor((maxX+margin)/64)-Math.floor((minX-margin)/64)+1,rows=Math.floor((maxY+margin)/64)-Math.floor((minY-margin)/64)+1,count=cols*rows
-    if(count>512)throw Error('MyPaint sampling257 transaction exceeds tile budget')
-    const k=mypaintKernel(),initial=this.pool.length
-    try{while(this.pool.length<count){const p=k.grafetto_alloc(64*64*12);if(!p)throw Error('MyPaint sampling257 reservation failed');this.pool.push(p)}}
-    catch(error){for(const p of this.pool.splice(initial))k.grafetto_free(p);throw error}
-   }
+   // Sampling may cover more than the 512 writable tile leases in a stroke.
+   // The native loop consumes each read page before requesting the next.
+   if(!this.samplePage){this.samplePage=mypaintKernel().grafetto_alloc(64*64*12);if(!this.samplePage)throw Error('MyPaint sampling page allocation failed')}
   }
-  if(brush.version===195)execution=mask190RootExecution(brush,execution)
   if(brush.version===177||brush.version===195||brush.version===256){
    if(!hasMyPaintTimer177Scope(brush))throw Error('Invalid MyPaint timer177 policy')
    assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
@@ -80,9 +69,27 @@ export class MyPaintStrokePainter{
   state??=this.create(scratch,brush,dabs[0],color,pressure,execution)
   assertSameBrushExecutionContext(state.execution,execution)
   if(state.finished){if(dabs.length)throw Error('MyPaint input already finished');return}
-  const k=mypaintKernel(),tiles=new Map<string,Tile>();let used=0
+  const k=mypaintKernel(),tiles=new Map<string,Tile>();let used=0,lastSampleKey:string|undefined
   const request=(tx:number,ty:number,readonly:number):number=>{
    const key=tx+','+ty;let tile=tiles.get(key)
+   if(readonly===2){
+    if(tile)return tile.pointer
+    if(key===lastSampleKey)return this.samplePage
+    const x=tx*64,y=ty*64,rect={minX:x,minY:y,maxX:x+64,maxY:y+64}
+    const rgba=new Uint8Array(k.memory.buffer,this.samplePage+64*64*8,64*64*4)
+    rgba.fill(0)
+    const sources=target.resolveExistingForPaint?.(rect)??target.resolveVisible?.(rect)??target.resolveForPaint(rect)
+    for(const t of sources){
+     const left=Math.max(x,t.originX),top=Math.max(y,t.originY),right=Math.min(x+64,t.originX+t.buffer.width),bottom=Math.min(y+64,t.originY+t.buffer.height)
+     const w=right-left,h=bottom-top
+     if(w<=0||h<=0)continue
+     const bytes=t.buffer.readPixelsRegion(left-t.originX,t.buffer.height-(bottom-t.originY),w,h)
+     for(let row=0;row<h;row++)rgba.set(bytes.subarray((h-1-row)*w*4,(h-row)*w*4),((top-y+row)*64+left-x)*4)
+    }
+    lastSampleKey=key
+    k.grafetto_unpack(this.samplePage)
+    return this.samplePage
+   }
    if(!tile){
     if(used>=512)throw Error('MyPaint transaction exceeds tile budget')
     const pointer=this.pool[used]??(this.pool[used]=k.grafetto_alloc(64*64*12));used++

@@ -68,7 +68,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if preview is not None:
         im=Image.open(io.BytesIO(preview));im.load();thumbnail=preset_preview(im)
     else:thumbnail=preset_preview(Image.new('RGBA',(64,64),(0,0,0,0)))
-    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Dwell sampled at60Hz; pigment paint_mode rejected; legacy blending/smudging retained.')
+    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Dwell sampled at60Hz; pigment paint_mode rejected; layer blending uses the tiled renderer.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Embedded Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
     if ignored_constant_mappings:
@@ -79,4 +79,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         notes.append(compatibility('mypaintUnknownInput',f'{partial_inputs} settings stopped at an unknown input; their base and earlier mappings were retained, and later inputs were not applied as in pinned libmypaint 1.6.1.','approximate'))
     if ignored_lock_alpha:
         notes.append(compatibility('mypaintLockAlpha','Krita MyPaint surface ignores lock_alpha and its mappings; this does not imply identical surface blending.','supported'))
+    if surface_policy=='krita-legacy-v1' and not embedded:
+        from mypaint_sampling257 import apply_krita_sampling
+        apply_krita_sampling(d,notes)
     return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':1,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}

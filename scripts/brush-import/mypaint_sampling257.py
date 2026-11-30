@@ -1,41 +1,53 @@
-"""Bounded root MyPaint sampling policy; historical records are unchanged."""
+"""Krita's rectangular colour sampler for newly imported root MyPaint brushes."""
+from brush_contract import compatibility
 from mypaint_import import SETTINGS
 
-_FIXED_ZERO=(9,14,15,17,18,19,31,50,51,52,53,54,55,56,57,58,59,60)
 
-def active_smudge(d):
- m=d.get('mypaint',{}) if isinstance(d,dict) else {}
- return any(s.get('id')==SETTINGS['smudge']['id'] and (s.get('base',0)!=0 or s.get('inputs')) for s in m.get('settings',[]) if isinstance(s,dict))
+def active_setting(settings, name):
+    setting_id = SETTINGS[name]['id']
+    return any(isinstance(s, dict) and s.get('id') == setting_id and
+               (s.get('base') != 0 or isinstance(s.get('inputs'), list) and any(i.get('points') for i in s['inputs'] if isinstance(i, dict)))
+               for s in settings)
 
-def sampling257_candidate(d):
- if not isinstance(d,dict) or d.get('version')!=244:return False
- m=d.get('mypaint');b=d.get('behavior')
- if not isinstance(m,dict) or m.get('erase') is not False or m.get('baseRadius',float('inf'))>64 or 'surfacePolicy' in m or not isinstance(b,dict) or 'timing' in b:return False
- for s in m.get('settings',[]):
-  if s['id']==3 and s['inputs']:return False
-  if s['id'] in _FIXED_ZERO and (s['base']!=0 or s['inputs']):return False
- return active_smudge(d)
 
-def validate_sampling257(d,parent=None):
- if not isinstance(d,dict):return
- m=d.get('mypaint');marker=isinstance(m,dict) and 'kritaSampling' in m
- if d.get('version')!=257 and not marker:return
- raise ValueError('MyPaint sampling257 is WIP and not enabled')
+def apply_krita_sampling(descriptor, notes):
+    surface = descriptor['mypaint']
+    if active_setting(surface['settings'], 'smudge'):
+        if descriptor['version'] == 244:
+            descriptor['version'] = 257
+        surface['kritaSampling'] = 'rectangle-v1'
+        notes.append(compatibility('mypaintSampling', 'Krita rectangular smudge weights and alpha-weighted colour are evaluated on the Grafetto premultiplied surface. Colour-space conversion and pixel rounding remain approximate.', 'approximate'))
 
-def validate_sampling257_draft(d,parent=None):
- m=d.get('mypaint')
- def fail():raise ValueError('Invalid MyPaint sampling257 scope')
- if type(d.get('version')) is not int or d['version']!=257 or parent is not None or not isinstance(m,dict) or m.get('kritaSampling')!='rectangle-v1' or m.get('erase') is not False or 'surfacePolicy' in m:fail()
- b=d.get('behavior');t=d.get('tip')
- if (not isinstance(b,dict) or set(b)!={'version','rendering'} or type(b.get('version')) is not int or b['version']!=2 or
-     b.get('rendering')!={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'} or
-     t!={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}):fail()
- if any(type(b['rendering'][k]) not in(int,float) for k in ('wetEdges','burntEdges')) or any(type(t[k]) not in(int,float) for k in ('hardness','aspect','angle')):fail()
- proxy_m=dict(m);del proxy_m['kritaSampling'];proxy_m['surfacePolicy']='krita-legacy-v1'
- from mypaint_legacy156 import validate_mypaint_legacy156
- validate_mypaint_legacy156({**d,'version':156,'mypaint':proxy_m},parent)
- if m['baseRadius']>64:fail()
- for s in m['settings']:
-  if s['id']==3 and s['inputs']:fail()
-  if s['id'] in _FIXED_ZERO and (s['base']!=0 or s['inputs']):fail()
-  if s['id']==SETTINGS['paint_mode']['id'] and (s['base']!=0 or s['inputs']):fail()
+
+def sampling_profile(descriptor, parent):
+    """Validate the surface extension, then reuse the underlying profile checks."""
+    surface = descriptor.get('mypaint')
+    version = descriptor.get('version')
+    if not isinstance(surface, dict) or 'kritaSampling' not in surface:
+        if version == 257:
+            raise ValueError('Missing MyPaint sampling257 policy')
+        return descriptor
+    if (parent is not None or version not in (55, 156, 177, 195, 255, 256, 257)
+            or surface['kritaSampling'] != 'rectangle-v1'
+            or not isinstance(surface.get('settings'), list)
+            or not active_setting(surface['settings'], 'smudge')
+            or active_setting(surface['settings'], 'lock_alpha')):
+        raise ValueError('Invalid MyPaint sampling257 scope')
+    base = dict(surface)
+    del base['kritaSampling']
+    if version == 257:
+        behavior = descriptor.get('behavior')
+        tip = descriptor.get('tip')
+        if (surface.get('erase') is not False or 'surfacePolicy' in base
+                or not isinstance(behavior, dict) or set(behavior) != {'version', 'rendering'}
+                or behavior.get('rendering') != {'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
+                or tip != {'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
+                or any(type(behavior['rendering'][key]) not in (int, float) for key in ('wetEdges','burntEdges'))
+                or any(type(tip[key]) not in (int, float) for key in ('hardness','aspect','angle'))):
+            raise ValueError('Invalid MyPaint sampling257 contact profile')
+    if version in (55, 257):
+        from mypaint_legacy156 import validate_mypaint_legacy156
+        validate_mypaint_legacy156({**descriptor, 'version': 156, 'mypaint': {**base, 'surfacePolicy': 'krita-legacy-v1'}})
+        if active_setting(base['settings'], 'paint_mode'):
+            raise ValueError('Invalid MyPaint sampling paint mode')
+    return {**descriptor, 'version': 244 if version == 257 else version, 'mypaint': base}

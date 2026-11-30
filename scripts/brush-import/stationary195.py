@@ -98,7 +98,7 @@ def validate_mypaint195(v):
     import json
     from pathlib import Path
     schema=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text());settings=schema['settings']
-    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'surfacePolicy':exact('krita-legacy-v1')})
+    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1')})
     ids=set();count=0
     for setting in v['settings']:
         obj(setting,{'id':integer(0,len(settings)-1),'base':number(-1e6,1e6),'inputs':lambda x:isinstance(x,list)and len(x)<=16})
