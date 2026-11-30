@@ -70,6 +70,7 @@ import { BrushBehaviorPainter, type BehaviorScratch } from './BrushBehaviorPaint
 
 export interface BrushContext {
   /** Experimental 212 owner; absent in production until replay and budget are wired. */
+  particleSheet?():import('../presets/brushParticle').ParticleSheet
   particle212Staging?():{pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}
   canonicalResourcesReleased?():void
   reserveCanonicalBeginSource?(binding:CanonicalBeginBinding,bytes:number):(()=>void)|CanonicalBeginNotReady
@@ -422,6 +423,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   prepareProcedural(): void { this.behavior.prepareProcedural() }
   private imageDimensionLimit(): number { return this.maximumImageSide ??= this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number }
   prepareStampEffects(filteredGradient=false,textureLightness:TextureMaterialVariant=false):void{this.imageDimensionLimit();this.behavior.prepareStampEffects(filteredGradient,textureLightness)}
+  preparePixelModulo(mode:unknown):void{this.behavior.preparePixelModulo(mode)}
   prepareCompositeEffects(native194=false):void{this.behavior.prepareCompositeEffects(native194)}
   prepareGreaterComposite198():void{this.behavior.prepareGreaterComposite198()}
   prepareAutoNoise():void{this.prepareStampEffects()}

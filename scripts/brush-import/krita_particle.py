@@ -33,8 +33,9 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
         v=numeric(params.get('Particle/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi or integer and int(v)!=v:raise ValueError('Particle setting outside bounded range: '+key)
         return int(v)if integer else v
-    p={'version':1,'count':number('count',50,1,500,True),'iterations':number('iterations',10,1,300,True),'gravity':number('gravity',.989,0,1),'weight':number('weight',.2,0,1),'scaleX':number('scaleX',.3,0,10),'scaleY':number('scaleY',.3,0,10)}
-    wide=p['count']*p['iterations']>16384
+    p={'version':1,'count':number('count',50,1,500,True),'iterations':number('iterations',10,1,300,True),'gravity':number('gravity',.989,-1,1),'weight':number('weight',.2,0,1),'scaleX':number('scaleX',.3,-10,10),'scaleY':number('scaleY',.3,-10,10)}
+    signed=min(p['gravity'],p['scaleX'],p['scaleY'])<0
+    wide=signed or p['count']*p['iterations']>16384
     if wide and timer:raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
@@ -60,9 +61,10 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if d['version']==232:note=compatibility('particleErase232','Each request first accumulates bilinear particle coverage, then erases through the captured brush role. Native particle position, U8 rounding and exact pixels are not claimed.','approximate')
     if wide:
         from particle_wash134 import particle_wide_scope
-        d['version']=271
+        d['version']=272 if signed else 271
         if not particle_wide_scope(d):raise ValueError('Invalid wide Particle root scope')
         note=compatibility('particleWide271','Up to 500 × 300 ordered bilinear deposits per input, bounded by available tile memory. GPU rounding can differ from Krita.','approximate')
+    if signed:note=compatibility('particleSigned272','Signed forces retain the native solver trajectory. Deposits use the rounded particle centre and finite sheet bounds. GPU rounding can differ from Krita.','approximate')
     im=Image.open(io.BytesIO(data));im.load()
     notes=[note]
     if ignored_mask:notes.append(compatibility('nativeIgnored.particleBuildUpMask','Krita freehand applies its masking brush only in indirect painting; BuildUp paints without the copied mask.','supported'))

@@ -20,3 +20,16 @@ Live tile objects retain their identity across publication. Nonrepresentable
 coordinates and unavailable staging are failures. Widely separated dabs may
 exceed the tile budget through their bounding rectangle. CPU work increases
 with the number of tiles or Wash regions requiring replay.
+
+## Signed gravity and axis forces
+
+Descriptor 272 covers root Build-up, its eraser mode and Wash when gravity
+or either axis scale is negative. It uses the same ordered renderer for small
+and large populations. Gravity ranges from −1 to 1 and each axis scale from
+−10 to 10. The solver advances every particle even when a request deposits
+nothing. On finite sheets it checks the rounded centre against the document
+pixel rectangle before emitting the native bilinear footprint. These centre
+checks use the default Qt 5 build's half-up rounding. On infinite sheets
+there is no document rectangle. Both modes omit nonfinite coordinates and
+coordinates outside ±2147483600. Infinite-room staging can still hit the tile
+budget. Live drawing and replay obtain the sheet from the same engine instance.

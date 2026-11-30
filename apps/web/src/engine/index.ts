@@ -3269,6 +3269,7 @@ export class PencilEngine implements PencilEngineAPI {
     // (#494) The digital brush — see BrushPainter.ts; its programs are
     // built by _initGL below too.
     this._brush = new BrushPainter({
+      particleSheet:()=>{if(this._infinite)return null;const {w,h}=this._pageSize();return {width:w,height:h}},
       particle212Staging:()=>this._particle212StagingOwner(),
       openCanonicalBegin:(target,binding,capability)=>this._openCanonicalBegin(target,binding,capability),
       openLayeredCanonicalBegin:(target,binding,projection,capability)=>this._openLayeredCanonicalBegin(target,binding,projection,capability),
