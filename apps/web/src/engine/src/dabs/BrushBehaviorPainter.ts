@@ -1,3 +1,4 @@
+import {noiseRequestSeeds} from './kritaFilterNoise'
 import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
 import {particleWideRegionBytes} from '../buffers/particleWideBudget'
 import {createParticleWideFirstStage} from '../buffers/particleWideFirstStage'
@@ -526,7 +527,9 @@ export class BrushBehaviorPainter {
         const planned=state.prepareRequest(temporaryTiles,spatial);if(planned.kind==='notReady')throw new FilterSmudge147Blocked(planned,accepted);request=planned.request
         let staged=base
         const proxy=new Proxy(scratch,{get:(target,key)=>key==='brushBehavior'?staged:typeof Reflect.get(target,key)==='function'?Reflect.get(target,key).bind(target):Reflect.get(target,key),set:(target,key,value)=>{if(key==='brushBehavior'){staged=value;return true}return Reflect.set(target,key,value)}})
-        this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames})
+        const noiseSeeds=f?.kind==='noise'&&f.version===280?noiseRequestSeeds(f.seeds,execution?.brushRandom,state.acceptedRequests):undefined
+        this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames,noiseSeeds})
+        state.acceptedRequests++
         scratch.brushBehavior=staged;scratch.filterSmudge147State=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase:false,runtime});published=true;accepted++
       }catch(error){failed=true;failure=error}
       finally{for(const release of[()=>request?.release(),()=>{if(!existing&&!published)state.release()}])try{release()}catch(error){if(!failed){failed=true;failure=error}}}
@@ -969,7 +972,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number,
     number
-  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
+  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{noiseSeeds?:number[];state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
     if(brush.version===272||brush.particle && (brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0) || scratch.brushBehavior?.particleWideIdentity!==undefined){
       if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190)throw Error('Invalid wide Particle scope')
       assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
@@ -1872,7 +1875,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         continue
       }
       if(filter147){
-        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190)
+        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
         continue
       }
       if(brush.filter){
