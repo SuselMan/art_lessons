@@ -2374,7 +2374,7 @@ export class PencilEngine implements PencilEngineAPI {
   // WIP: scoped to the destination so a history rebuild cannot reuse a live
   // gesture's samplers. Public admission remains closed until every replay
   // path and failure recovery is covered.
-  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number }>>()
+  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number; inputState:'initial'|'active'|'ended' }>>()
   private _generatorReplayFailed264 = new WeakSet<object>()
   private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
     if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
@@ -2392,17 +2392,18 @@ export class PencilEngine implements PencilEngineAPI {
       const execution=brushExecutionContext(op.brushRandom,op.brushSource)
       this._configureAuthorSampler(root,snapshot,execution)
       this._configureAuthorSampler(child,snapshot,execution)
-      entry={root,child,settings:{...settings},identity,nextSequence:0}
+      entry={root,child,settings:{...settings},identity,nextSequence:0,inputState:'initial'}
     } else if (entry.identity!==identity || op.generatorInput264.sampler) throw Error('generator replay: changed gesture identity')
     if(!entry)throw Error('generator replay: missing state')
     if(op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
     const replay=entry
     try {
-      const result=replayGeneratorInput264(replay.root,gestures.has(key)?'active':'initial',op.generatorInput264,(input,dabs,childInput)=>{
+      const result=replayGeneratorInput264(replay.root,replay.inputState,op.generatorInput264,(input,dabs,childInput)=>{
         const baked=[...dabs]
         bakeDabOpacity(baked,input.speed,op.tool,op.preset,replay.settings.opacity,input.baseSize,replay.root.spacingFactor)
         this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
       },replay.child)
+      replay.inputState=result.state
       replay.nextSequence++
       if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
     } catch(error) {
