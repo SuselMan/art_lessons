@@ -5,24 +5,30 @@ import type { GeneratorInput264 } from '../../../../../../packages/shared/src/ge
 export class GeneratorLiveReconcile264 {
   private readonly inputs: GeneratorInput264[] = []
   private confirmed = 0
+  private live = 0
   private desynced = false
 
   appendLive(start: number, inputs: readonly GeneratorInput264[]): boolean {
-    if (this.desynced || start !== this.inputs.length || this.inputs.length + inputs.length > 65537) {
-      this.desynced = true
-      return false
-    }
-    this.inputs.push(...inputs.map(input => ({ ...input })))
-    return true
+    return this.claimLive(start, inputs) !== undefined
   }
 
-  /** Returns how many confirmed inputs were already painted, or undefined
-   * when replay must be rebuilt because the two streams disagree. */
-  claimConfirmed(inputs: readonly GeneratorInput264[]): number | undefined {
-    if (this.desynced) return undefined
+  /** Number of inputs already painted by confirmed operations. The caller
+   * paints only the suffix, through the same sampler as confirmed input. */
+  claimLive(start: number, inputs: readonly GeneratorInput264[]): number | undefined {
+    if (this.desynced || start !== this.live || start + inputs.length > 65537) {
+      this.desynced = true
+      return undefined
+    }
+    const overlap = this.record(start, inputs)
+    if (overlap === undefined) return undefined
+    this.live += inputs.length
+    return overlap
+  }
+
+  private record(start: number, inputs: readonly GeneratorInput264[]): number | undefined {
     let overlap = 0
-    while (overlap < inputs.length && this.confirmed + overlap < this.inputs.length) {
-      const a = this.inputs[this.confirmed + overlap], b = inputs[overlap]
+    while (overlap < inputs.length && start + overlap < this.inputs.length) {
+      const a = this.inputs[start + overlap], b = inputs[overlap]
       const keys = new Set([...Object.keys(a), ...Object.keys(b)])
       if ([...keys].some(key => a[key as keyof GeneratorInput264] !== b[key as keyof GeneratorInput264])) {
         this.desynced = true
@@ -30,10 +36,18 @@ export class GeneratorLiveReconcile264 {
       }
       overlap++
     }
+    this.inputs.push(...inputs.slice(overlap).map(input => ({ ...input })))
+    return overlap
+  }
+
+  /** Returns how many confirmed inputs were already painted, or undefined
+   * when replay must be rebuilt because the two streams disagree. */
+  claimConfirmed(inputs: readonly GeneratorInput264[]): number | undefined {
+    if (this.desynced) return undefined
+    if (this.confirmed + inputs.length > 65537) { this.desynced = true; return undefined }
+    const overlap = this.record(this.confirmed, inputs)
+    if (overlap === undefined) return undefined
     this.confirmed += inputs.length
-    // Confirmed data may overtake live. Later live packets cannot safely be
-    // painted against the old watermark; the owner must use canonical replay.
-    if (this.confirmed > this.inputs.length) this.desynced = true
     return overlap
   }
 }
