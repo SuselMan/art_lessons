@@ -13,11 +13,20 @@ class CloneReset213(unittest.TestCase):
     text=base64.b64encode(value.encode()).decode() if kind=='bytearray' else value
     raw=kpp(engine='duplicate',resources='<param name="Duplicateop/ResetSourcePoint" type="'+kind+'">'+text+'</param>');path=root/(str(index)+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+str(index)));convert_krita(path,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],213 if expected else 54);self.assertEqual(d['clone'].get('resetSourcePoint'),True if expected else None)
     if not expected:continue
+    self.assertEqual(d['clone']['localSourcePolicy'],'canonical-begin-v1')
     env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};p=root/(str(index)+'.json');p.write_text(json.dumps(env));out=Catalog(root/('portable'+str(index)));portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
     for label,change in [('false',lambda x:x['clone'].update(resetSourcePoint=False)),('old',lambda x:x.update(version=54)),('missing',lambda x:x.pop('clone'))]:
      bad=copy.deepcopy(env);change(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad))
      with self.subTest(value=value,label=label),self.assertRaises(ValueError):portable_bundle(p,Catalog(root/(str(index)+label)))
  def test_unsupported_true_combination_rejected(self):
-  for extra in ('<param name="Duplicateop/MoveSourcePoint">false</param>','<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/CloneFromProjection">true</param>'):
+  for extra in ('<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/CloneFromProjection">true</param>'):
    with tempfile.TemporaryDirectory() as tmp:
     raw=kpp(engine='duplicate',resources='<param name="Duplicateop/ResetSourcePoint">true</param>'+extra);p=Path(tmp)/'x.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+
+ def test_fixed_source_ignores_reset_as_native_uses_the_hotspot(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'fixed.kpp'
+   path.write_bytes(kpp(engine='duplicate',resources='<param name="Duplicateop/ResetSourcePoint">true</param><param name="Duplicateop/MoveSourcePoint">false</param>'))
+   catalog=Catalog(root/'out');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[])
+   self.assertEqual(catalog.brushes[0]['descriptor']['clone'],{'version':1,'moveSourcePoint':False})
