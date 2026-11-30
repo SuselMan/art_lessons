@@ -39,7 +39,10 @@ def channel(mode,src,dst):
     if mode=='divisive_modulo':return u8(divisive(s,d,1.0))
     if mode in ('divisive_modulo_continuous','modulo_continuous'):
         if d==0:value=0
-        elif s==0:value=u8(divisive(s,d,EPS))
+        elif s==0:
+            # cfDivisiveModuloContinuous<U8> returns the qreal result directly.
+            # This branch uses the C++ implicit integer conversion, without scale<U8>.
+            value=int(divisive(s,d,EPS))
         else:
             inner=divisive(s,d,EPS)
             value=u8(inner if math.ceil(d/s)%2 else 1-inner)

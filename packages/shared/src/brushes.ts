@@ -1,3 +1,4 @@
+import {hasPixelModuloScope, isPixelModuloMode} from './brushPixelModulo.js'
 import {hasPixelHsy254Scope} from './brushPixelHsy254.js'
 import {hasPixelHsl253Scope} from './brushPixelHsl253.js'
 import {hasPixelHsi252Scope} from './brushPixelHsi252.js'
@@ -598,6 +599,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if (d.version === 268 || record(d.behavior) && record(d.behavior.rendering) && isPixelModuloMode(d.behavior.rendering.blendMode)) {
+      if (maskRoot !== undefined || !hasPixelModuloScope(d)) return false
+    }
     if((d.version===254||record(d.behavior)&&record(d.behavior.rendering)&&['hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsy254Scope(d)))return false
     if((d.version===253||record(d.behavior)&&record(d.behavior.rendering)&&['hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsl253Scope(d)))return false
     if((d.version===252||record(d.behavior)&&record(d.behavior.rendering)&&['hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsi252Scope(d)))return false
