@@ -13,12 +13,51 @@ const VERT=`attribute vec2 a_position;attribute vec2 a_local;attribute vec4 a_co
 uniform vec2 u_resolution;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;
 void main(){v_local=a_local;v_color=a_color;v_extent=a_extent;vec2 p=a_position/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const FRAG=`precision highp float;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;uniform float u_aa;
-void main(){float d=length(vec2(max(abs(v_local.x)-v_extent.x,0.),v_local.y))-v_extent.y;
-float a=(u_aa>.5?clamp(.5-d,0.,1.):(d<=0.?1.:0.))*v_color.a;if(a<=0.)discard;gl_FragColor=vec4(v_color.rgb*a,a);}`
+void main(){bool sketchWide=v_extent.x<0.;
+float halfLength=sketchWide?-v_extent.x-1.:v_extent.x;
+float d=length(vec2(max(abs(v_local.x)-halfLength,0.),v_local.y))-v_extent.y;
+float edge=sketchWide?floor(clamp(-d,0.,1.)*256.)/256.:clamp(.5-d,0.,1.);
+float a=(u_aa>.5?edge:(d<=0.?1.:0.))*v_color.a;if(a<=0.)discard;gl_FragColor=vec4(v_color.rgb*a,a);}`
 const COPY_VERT=`attribute vec2 a_position;varying vec2 v_uv;void main(){v_uv=(a_position+1.)*.5;gl_Position=vec4(a_position,0.,1.);}`
 const COPY_FRAG=`precision highp float;uniform sampler2D u_source;uniform float u_opacity;uniform vec4 u_flatColor;varying vec2 v_uv;void main(){vec4 ink=texture2D(u_source,v_uv);gl_FragColor=(u_flatColor.a>.5?vec4(u_flatColor.rgb*ink.a,ink.a):ink)*u_opacity;}`
 const PATTERN_FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_pattern;uniform vec2 u_origin;uniform vec2 u_size;uniform vec4 u_rect;uniform float u_side;uniform float u_opacity;varying vec2 v_uv;
 void main(){vec2 world=u_origin+vec2(floor(v_uv.x*u_size.x),u_size.y-1.-floor(v_uv.y*u_size.y));vec2 phase=world-u_rect.zw*floor((world+.5)/u_rect.zw);vec2 uv=(u_rect.xy+phase+.5)/u_side;gl_FragColor=texture2D(u_pattern,uv)*(texture2D(u_source,v_uv).a*u_opacity);}`
+/** Clip the dominant axis to the tile before walking a one-pixel Sketch line.
+ * Pixel ownership is evaluated in document coordinates so adjacent tiles agree. */
+function sketchLinePixels(
+ line: readonly [number, number, number, number], aa: boolean,
+ originX: number, originY: number, width: number, height: number,
+ emit: (x: number, y: number, alpha: number) => void,
+): void {
+ const [x1,y1,x2,y2] = line.map(Math.floor)
+ const dx = x2-x1, dy = y2-y1
+ const vertical = Math.abs(dy) > Math.abs(dx) || (aa && Math.abs(dy) === Math.abs(dx))
+ const start = vertical ? y1 : x1, end = vertical ? y2 : x2
+ const minor = vertical ? x1 : y1, minorEnd = vertical ? x2 : y2
+ const offset = vertical ? originY : originX
+ const low = Math.max(Math.min(start,end), offset)
+ const high = Math.min(Math.max(start,end), offset + (vertical ? height : width) - 1)
+ const axial = dx === 0 || dy === 0
+ const slope = start === end ? 0 : Math.fround((minorEnd-minor)/(end-start))
+ const deposit = (major: number, secondary: number, alpha: number) => {
+  const x = (vertical ? secondary : major) - originX
+  const y = (vertical ? major : secondary) - originY
+  if (alpha > 0 && x >= 0 && x < width && y >= 0 && y < height) emit(x,y,alpha)
+ }
+ for (let pos = low; pos <= high; pos++) {
+  if (aa && axial && pos === start) continue
+  const value = pos === end ? minorEnd : minor + (pos-start)*slope
+  if (!aa || axial) {
+   deposit(pos,Math.floor(value+.5),1)
+  } else {
+   const base = Math.floor(value), fraction = value-base
+   // KisPainter uses the lower Y coordinate as the first steep endpoint gain.
+   const gain = vertical && pos === Math.min(start,end) ? pos : pos === start || pos === end ? .5 : 1
+   deposit(pos,base,(Math.trunc((1-fraction)*gain*255) & 255)/255)
+   deposit(pos,base+1,(Math.trunc(fraction*gain*255) & 255)/255)
+  }
+ }
+}
 /** One temporary request image preserves group opacity at intersecting lines.
  * Both images are the existing coverage/ceiling scratch; no new tile surfaces. */
 export class SketchLineBatch{
@@ -162,6 +201,40 @@ export class SketchLineBatch{
    try{
     for(let i=first;i<end;i++){
      const s=stamps[i],length=(s.segmentLength??0)*.5,width=s.radius,cx=s.x-originX,cy=s.y-originY,rx=length+width+1,ry=width+1
+     if (s.sketchLine && s.size === 1) {
+      sketchLinePixels(s.sketchLine,aa,originX,originY,temporary.width,temporary.height,(x,y,alpha)=>{
+       if (vertices===2048*6) flush()
+       for (const [a,b] of CORNERS) {
+        const at=vertices++*10, d=this.data
+        d[at]=x+(a+1)*.5; d[at+1]=y+(b+1)*.5
+        d[at+2]=0; d[at+3]=0
+        d[at+4]=s.color[0]; d[at+5]=s.color[1]; d[at+6]=s.color[2]
+        d[at+7]=s.flow*alpha; d[at+8]=0; d[at+9]=1
+       }
+      })
+      continue
+     }
+     if (s.sketchLine) {
+      const [startX,startY,endX,endY]=s.sketchLine
+      const x1=Math.floor(startX), y1=Math.floor(startY)
+      const dx=Math.floor(endX)-x1, dy=Math.floor(endY)-y1
+      if (!dx && !dy) continue
+      const span=Math.hypot(dx,dy), c=dx/span, sn=dy/span
+      const subPixel=Math.abs(dx)>Math.abs(dy)?startX-x1:startY-y1
+      const halfWidth=s.size*.5+subPixel, halfLength=span*.5
+      // Fragment centers sample the integer coordinates used by KisPainter.
+      const centerX=x1+dx*.5-originX+.5, centerY=y1+dy*.5-originY+.5
+      if (vertices===2048*6) flush()
+      for (const [a,b] of CORNERS) {
+       const at=vertices++*10, d=this.data
+       const lx=a*(halfLength+halfWidth+1), ly=b*(halfWidth+1)
+       d[at]=centerX+lx*c-ly*sn; d[at+1]=centerY+lx*sn+ly*c
+       d[at+2]=lx; d[at+3]=ly
+       d[at+4]=s.color[0]; d[at+5]=s.color[1]; d[at+6]=s.color[2]
+       d[at+7]=s.flow; d[at+8]=-halfLength-1; d[at+9]=halfWidth
+      }
+      continue
+     }
      if(cx+rx+ry<0||cy+rx+ry<0||cx-rx-ry>coverage.width||cy-rx-ry>coverage.height)continue
      if(vertices===2048*6)flush()
      const c=Math.cos(s.angle),sn=Math.sin(s.angle),d=this.data
