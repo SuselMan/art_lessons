@@ -736,6 +736,11 @@ export class SmudgePainter {
    * Source dependencies/replay ordering are the common canvas mixer contract. */
   private paintDeformDab(target:SmudgeLayer,dab:Dab,paint:MixerPaint,state:BrushBehaviorState,frozen?:CanonicalBeginSource):void{
     const brush=paint.brush!,g=brush.deform!,motion=state.deform??={counter:1}
+    // Older Deform descriptors replay with their original COPY/OVER selection.
+    const spacing=brush.behavior?.spacing?.coefficient??0
+    const erase=brush.behavior?.erase===true && spacing>100 && spacing<=500
+      && (brush.version===214||brush.version===195||brush.version===270)
+    const composite=erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
     for(const stamp of behaviorStampsForDab(brush,dab,state,paint.color)){
       const request=deformRequest(g,dab,stamp,paint.sizeMultiplier,motion,state.seed)
       if(!request)continue
@@ -744,7 +749,6 @@ export class SmudgePainter {
         frozen?.assertCurrent();this.gatherPatch(source,frozen?[...frozen.resolveForRead(request.source)]:target.resolveForRead?.(request.source)??target.resolveVisible?.(request.source)??target.resolveForPaint(request.source),request.source,size,request.span)
         const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity*stamp.opacityScale,0,1)
         const batch=this.effectBatch??=new CanvasEffectBatch(this.gl)
-        const composite=brush.behavior?.erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
         for(const tile of target.resolveForPaint(request.bounds)){
           batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite)
         }
