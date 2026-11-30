@@ -1,13 +1,23 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
-export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
- if(d.mypaint===undefined)return true
+ if(d.mypaint===undefined)return d.version!==255&&d.version!==256
  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),m=d.mypaint,b=d.behavior
- if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(d.version===255){
+  if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
+  const r=b.rendering,t=d.tip
+  if(!object(r)||Object.keys(r).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||r.mode!=='buildUp'||r.blendMode!=='normal'||r.accumulation!=='directOver'||r.wetEdges!==0||r.burntEdges!==0||r.burntEdgesMode!=='multiply')return false
+  if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
+ }else if(d.version===256){
+  if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!=='krita-legacy-v1'||!isMyPaintTimer177Header(d,policy))return false
+  if(!object(b)||!object(b.rendering)||Object.keys(b.rendering).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||b.rendering.wetEdges!==0||b.rendering.burntEdges!==0||b.rendering.burntEdgesMode!=='multiply')return false
+  const t=d.tip;if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
+ }else if(m.kritaEraseResetBase!==undefined)return false
  const timer177=isMyPaintTimer177Header(d,policy),legacy156=(d.version===156||stationary)&&m.surfacePolicy==='krita-legacy-v1'
- if(d.version===177&&!timer177)return false
+ if((d.version===177||d.version===256)&&!timer177)return false
  if(m.surfacePolicy!==undefined&&!legacy156&&!timer177||d.version===156&&!legacy156)return false
  const ids=new Set<number>();let points=0
  for(const setting of m.settings){
@@ -30,7 +40,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
 function isMyPaintTimer177Header(value:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(value,policy)
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
- if(!obj(value)||value.version!==177||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.mypaint)||value.mypaint.surfacePolicy!=='krita-legacy-v1'||!obj(value.behavior)||!obj(value.tip))return false
+ if(!obj(value)||(value.version!==177&&value.version!==256)||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.mypaint)||value.mypaint.surfacePolicy!=='krita-legacy-v1'||!obj(value.behavior)||!obj(value.tip))return false
  const b=value.behavior,t=b.timing,s=b.spacing,tip=value.tip
  if(b.version!==2||Object.keys(b).some(k=>!['version',...(stationary?['timing']:[]),'rendering','timing','spacing'].includes(k))||!obj(t)||Object.keys(t).length!==3||t.version!==1||typeof t.rate!=='number'||!Number.isFinite(t.rate)||t.rate<0||t.rate>1000||typeof t.ignoreDistanceSpacing!=='boolean')return false
  if(!obj(s)||Object.keys(s).length!==3||s.mode!=='kritaAuto'||s.coefficient!==1||s.isotropic!==false)return false

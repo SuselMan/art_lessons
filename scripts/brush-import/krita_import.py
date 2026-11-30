@@ -494,11 +494,19 @@ def image_coverage(image, application=0):
 def lightness_planes(image, definition):
     # Native metadata absence matters: explicit AutoAdjustMidPoint=false
     # suppresses the pre-version2 adjustment migration.
+    version_text=definition.get('AdjustmentVersion','1')
+    version_text=version_text.strip()
+    if re.fullmatch(r'[+-]?[0-9]+',version_text):
+        digits=version_text.lstrip('+-').lstrip('0') or '0'
+        version_value=int(digits) if len(digits)<=10 else 2147483649
+        if version_text.startswith('-'):version_value=-version_value
+        if not -2147483648<=version_value<=2147483647:version_value=0
+    else:version_value=0
     return compile_lightness_planes(image,
         midpoint=int(numeric(definition.get('AdjustmentMidPoint'),127)),
         brightness=numeric(definition.get('BrightnessAdjustment'),0),
         contrast=numeric(definition.get('ContrastAdjustment'),0),
-        adjustment_version=int(numeric(definition.get('AdjustmentVersion'),1)),
+        adjustment_version=version_value,
         auto_midpoint=enabled(definition.get('AutoAdjustMidPoint')) if definition.get('AutoAdjustMidPoint') is not None else None)
 
 
@@ -655,7 +663,7 @@ def size_like_controls(params, option, notes, *, allow_time=False):
 # Public native entry policy; private adapters and explicit legacyFalse stay unchanged.
 DEFAULT_NATIVE_INPUT_POLICY='bounded-root-pixel-timing-v1'
 
-def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None):
+def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None):
     if type(sequential_xy) is not bool: raise ValueError('Sequential XY opt-in must be an explicit boolean')
     if type(stroke_input) is not bool: raise ValueError('Stroke input opt-in must be an explicit boolean')
     if type(_allow_texture_material) is not bool: raise ValueError('Private texture origin must be boolean')
@@ -726,7 +734,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
-            params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
+            raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
+            # QVariant retains raw QByteArray; this particular option is
+            # converted by Hatching itself, including embedded NUL bytes.
+            params[p.get('name')]=raw.decode('latin-1' if engine=='hatchingbrush' and p.get('name')=='PaintOpAction' else 'utf-8')
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
@@ -832,6 +843,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
     pattern_external = _pattern_bundle_resources(external)
+    archive_external = _archive_resource_keys(external)
     abr_external = _abr_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
@@ -840,14 +852,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         resources={key:(lambda key=key:native_resource190(key))for key in external}
     else:resources=dict(external)
     resources = _BundleResources(resources, pattern_external, abr_external)
+    resources.archive_keys.update(archive_external)
     reference_resources = {}
     reference_resource_names = {}
+    reference_resource_types = {}
+    reference_resource_origins = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
     def external_match(filename, md5, *, pattern=False):
         pool = dict(external)
         if pattern:
+            # Pattern lookup must not consider a brush, gradient, or other
+            # typed bundle member just because it shares the checksum. A
+            # bare explicitly supplied filename retains its legacy binding.
+            pool={key:value for key,value in pool.items() if
+                  (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower()=='patterns' and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')))
+                  or (len(PurePosixPath(key).parts)==1 and key==PurePosixPath(filename).name and key not in archive_external and not isinstance(value,_ArchiveResource))}
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         named = [key for key in pool if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         def match(keys):
@@ -912,23 +933,38 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Conflicting Krita resource reference: '+filename)
         reference_resources[filename] = payload
         reference_resource_names[filename] = selected_name
+        reference_resource_types.setdefault(filename,set()).add(resource.get('type'))
+        reference_resource_origins[filename]=selected_name if selected is not None else None
         resources[filename] = payload
         # Krita 5/6 may store a brush resource name without the PNG suffix.
         if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
             alias=filename+'.png'
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
-            reference_resources[alias]=payload;resources[alias]=payload
-    def resource(filename, *, pattern=False, md5=''):
-        # Texture bestMatch prefers checksum over filename. Restrict this new
-        # behavior to BMP/TIFF candidates so legacy resource resolution stays
-        # unchanged; a later pass can migrate the other formats separately.
+            reference_resources[alias]=payload;reference_resource_types.setdefault(alias,set()).add('brushes');resources[alias]=payload
+    name_matched=False
+    def resource(filename, *, pattern=False, md5='', name=''):
+        nonlocal name_matched
+        # Texture bestMatch prefers checksum over filename, regardless of the
+        # filename's extension. Only explicitly scoped pattern resources may
+        # participate in this cross-name lookup.
         if pattern and md5:
             candidates = dict(pattern_external)
-            if filename.lower().endswith(('.bmp','.tif','.tiff')):
-                for key, value in resources.items():
-                    if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
+            for key, value in resources.items():
+                if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns'
+                    and (key not in reference_resource_types or 'patterns' in reference_resource_types[key])
+                    and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))):
+                    candidates.setdefault(key, value)
+            candidate_items=list(candidates.items())
+            # KPP 5 side-loaded patterns enter Krita's resource DB before the
+            # texture's bestMatch lookup, even if the texture has no filename.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')):continue
+                if reference_resource_origins.get(key) in candidates:continue
+                candidate_items.append((candidate_name,payload))
             matched = []
-            for candidate_name, value in candidates.items():
+            for candidate_name, value in candidate_items:
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
                 if digest is not None and digest != md5: continue
                 payload = value() if callable(value) else value
@@ -938,19 +974,67 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 if digest == md5: matched.append((candidate_name, payload))
             if matched:
                 if any(value != matched[0][1] for _, value in matched): raise ValueError('Ambiguous Krita pattern checksum')
-                # PAT requires its actual suffix; use the archive member rather
-                # than a differently named KPP lookup hint.
-                matched.sort(key=lambda item: not item[0].lower().endswith('.pat'))
+                # PAT bytes need the PAT decoder. Raster bytes with an invalid
+                # PAT suffix must not outrank an otherwise identical PNG.
+                pat_payload=len(matched[0][1])>=24 and matched[0][1][20:24]==b'GPAT'
+                matched.sort(key=lambda item: item[0].lower().endswith('.pat') != pat_payload)
                 return matched[0][1], matched[0][0]
+        # Krita checks resource name only if filename is empty and MD5 did
+        # not match. PAT uses its valid header name (or filename if empty);
+        # PNG/BMP/TIFF/JPEG use the filename as initialized by KoResource.
+        if pattern and not filename and name:
+            if '\ufffd' in name or len(name.encode('utf-8'))>4096:
+                raise ValueError('Unsupported Krita PAT name lookup encoding or length')
+            named=None
+            for candidate_name,value in pattern_external.items():
+                payload=None
+                suffix=PurePosixPath(candidate_name).suffix.lower()
+                if suffix=='.pat':
+                    pat_name=value.pattern_name if isinstance(value,_ArchiveResource) else ...
+                    if pat_name is ...:
+                        if isinstance(value,_ArchiveResource):
+                            pat_name=_archive_pat_header_name(value);value.pattern_name=pat_name
+                        else:
+                            payload=value() if callable(value) else value
+                            pat_name=_valid_pat_header_name(payload,len(payload),PurePosixPath(candidate_name).name)
+                    if not pat_name or pat_name!=name:continue
+                elif suffix not in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg') or PurePosixPath(candidate_name).name!=name:
+                    continue
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,value,payload)
+            # KPP 5.0 side-loaded patterns are imported into Krita's memory
+            # storage before linked resources are resolved. Only nonempty PAT
+            # header names are stable when that import deduplicates filenames.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith('.pat'):continue
+                if reference_resource_origins.get(key) in pattern_external:continue
+                if _valid_pat_header_name(payload,len(payload))!=name:continue
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,payload,payload)
+            if named is not None:
+                name_matched=True
+                payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
+                return payload,named[0]
+            # Other KoPattern formats or a global resource can have this name;
+            # a local miss cannot justify silently choosing embedded data.
+            raise ValueError('Unsupported unresolved Krita pattern name: '+name)
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
-        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
+        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
         if bound:
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
         pool = dict(resources)
         if pattern:
+            for key,types in reference_resource_types.items():
+                if 'patterns' not in types:pool.pop(key,None)
+            for key,value in list(pool.items()):
+                parts=PurePosixPath(key).parts
+                if parts and ((len(parts)>1 and parts[0].lower()!='patterns' and 'patterns' not in reference_resource_types.get(key,set())) or (len(parts)==1 and (key in archive_external or isinstance(value,_ArchiveResource)) and key not in reference_resource_types)):
+                    pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if not filename or not matches:
@@ -982,14 +1066,33 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # pressure-opacity mapping. The runtime already initializes that kernel.
         missing_json='MyPaint/json' not in params
         mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
-        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase',surface_policy='krita-legacy-v1',embedded=True)
+        erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+        reset_eraser=_native_bool({'value':_qt_guard_text(erase_node) if erase_node is not None else 'false'},'value')
+        external_erase=reset_eraser or params.get('CompositeOp')=='erase'
+        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')
         if timer177:
+            if external_erase and not re.fullmatch(r'[ \t\r\n\v\f]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[ \t\r\n\v\f]*',params.get('PaintOpSettings/rate','20')):
+                raise ValueError('Unsupported MyPaint256 Qt host rate encoding')
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
-        if not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+        if external_erase and timer177 and not depth and result['descriptor']['version']==177:
+            result['descriptor']['version']=256
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+            result['descriptor']['behavior']['timing']['ignoreDistanceSpacing']=_native_bool(params,'PaintOpSettings/ignoreSpacing')
+            result['compatibility'].append(compatibility('mypaintExternalErase256','Krita external erase applies at each timed MyPaint dab; surface raster, timing jitter and colour-space rounding remain approximate.'))
+            result['warnings'].append('mypaintExternalErase256: Native surface raster, timing jitter and colour-space rounding remain approximate.')
+        if external_erase and not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+            result['descriptor']['version']=255
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+            result['compatibility'].append(compatibility('mypaintExternalErase255','Krita external erase is applied at each MyPaint dab; surface raster and native colour-space rounding remain approximate.'))
+            result['warnings'].append('mypaintExternalErase255: Native surface raster and colour-space rounding remain approximate.')
+        elif external_erase and result['descriptor']['version']!=256:
+            result['compatibility'].append(compatibility('mypaintExternalErase','Timed and legacy MyPaint eraser uses the historical kernel alpha approximation; Krita applies erase at the surface.'))
+            result['warnings'].append('mypaintExternalErase: Timed and legacy MyPaint eraser uses the historical kernel alpha approximation.')
+        elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
             result['descriptor']['version']=244
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)
@@ -1053,7 +1156,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     d['version']=27
     child_drawing_angle=None
     source_size=None
-    wide_random234=False
+    wide_random234=False; wide_random_mask190=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -1070,8 +1173,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if generator is None:
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
+        if source_size<0 or source_size>10000:
+            # Krita accepts these values; the engine's source/default geometry
+            # is bounded and silently clamping would change their behaviour.
+            raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
-            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute read as the generator diameter and preferred over "diameter", as the pinned KisAutoBrushFactory does; an unparsable legacy radius is read as 0.0, because the pinned snapshot does not contain kis_dom_utils.cpp and KisDomUtils::toDouble could not be compared against it.','supported'))
+            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
         # Older authored bundles contain rct; Krita reads non-circle shapes as rectangular.
         if shape == 'rct': shape = 'rect'
@@ -1248,13 +1355,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(compatibility('autoSpacing','Krita adaptive spacing coefficient retained; anisotropic axis metrics and spacing sensors require separate calibration.'))
     elif kind in ('gbr_brush', 'png_brush', 'svg_brush', 'abr_brush'):
         filename = definition.get('filename','')
+        image_erase262=False
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
             if pipe['declaredCount']>256 and pipe['mode']=='random':
                 if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
                     raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
-                wide_random234=True
+                wide_random234=not COMPONENT190.get(); wide_random_mask190=COMPONENT190.get()
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
@@ -1307,18 +1415,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
-            if wide_random234 and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
+            if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
+            # The first frame defines the pipe's nominal source scale; do not
+            # infer it from the padded, power-of-two asset.
+            if _hatching_source_capture is not None and all(1<=v<=10000 for v in mask.size):
+                _hatching_source_capture.update(width=mask.width,height=mask.height)
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
             # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
             original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_gradient_gih125=bool(not unequal and len(frames)>=2 and gradient_gray and application==3 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='angular' and (not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH angular requires root equal alpha Pixel frames')
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']in('xtilt','ytilt')and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH tilt requires root equal alpha Pixel frames')
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
+            hatching_sensor=(_hatching_source_capture is not None and engine=='paintbrush' and not depth and application==0 and not pipe['coloured'])
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='angular' and not hatching_sensor and (not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH angular requires root equal alpha Pixel frames')
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']in('xtilt','ytilt')and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH tilt requires root equal alpha Pixel frames')
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
                 if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
@@ -1397,7 +1510,45 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('abrNativeSample','Krita v6 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
+            rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                       and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24]==16 and payload[25] in (2,4,6)
+                       and engine in ('paintbrush','colorsmudge'))
+            if rgb16_png:
+                # Bound dimensions before Pillow can
+                # allocate or decompress an otherwise unsupported source.
+                from png_rgb16 import preflight_rgb16
+                preflight_rgb16(payload)
             image=abr_image if abr_image is not None else gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
+            # Pillow narrows RGB/RGBA16 PNG by discarding low bytes, whereas
+            # Qt's QImageReader and ARGB32 conversion round 16-bit channels.
+            # Decode only the bounded PNG subset we can validate ourselves;
+            # reject larger files and unverified combinations rather than silently misimport.
+            if rgb16_png:
+                from png_rgb16 import decode_rgb16
+                image=decode_rgb16(payload)
+                notes.append(compatibility('rgb16PngSamples','Bounded gray-alpha/RGB/RGBA16 samples and transparency, including Adam7, are rounded to 8-bit using the checked Qt5 law. PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+            # Pillow's I;16 -> RGBA saturates grayscale samples and loses PNG
+            # tRNS alpha. Krita keeps the original key until RGBA64 -> ARGB32.
+            # For ALPHAMASK, opaque gray is also converted to the same 8-bit
+            # MASK source before coverage and optional image adjustments.
+            gray16_mask=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                         and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
+                         and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' not in image.info
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image])==0)
+            if gray16_mask:
+                image=Image.frombytes('L',image.size,bytes((v+128)//257 for v in image.get_flattened_data()))
+                notes.append(compatibility('gray16PngAlphaMask','Opaque gray16 PNG MASK uses the checked Qt5 8-bit conversion before coverage. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+            gray16_trns=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                         and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
+                         and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' in image.info
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image]) in (0,2,3))
+            if gray16_trns:
+                transparent=image.info['transparency']
+                if type(transparent) is not int or not 0<=transparent<=65535:raise ValueError('Unsupported grayscale16 PNG transparency key')
+                gray=Image.frombytes('L',image.size,bytes((v+128)//257 for v in image.get_flattened_data()))
+                alpha=Image.frombytes('L',image.size,bytes(0 if v==transparent else 255 for v in image.get_flattened_data()))
+                image=Image.merge('RGBA',(gray,gray,gray,alpha))
+                notes.append(compatibility('gray16PngTransparency','Gray16 samples and PNG transparency key are captured before Qt-style 8-bit conversion. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
                 native_application=brush_application(definition,[image])
@@ -1409,14 +1560,42 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
+            from image_stamp_erase262 import is_png_native_image
+            if (application==1 and eraser and engine=='paintbrush' and not depth
+                    and kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26 and payload[:8]==b'\x89PNG\r\n\x1a\n'
+                    and payload[24:26] in (b'\x08\x02',b'\x08\x06') and image.mode in ('RGB','RGBA') and is_png_native_image(image)):
+                from native_timing195 import _native_bool
+                eraser_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+                eraser_text=_qt_guard_text(eraser_node) if eraser_node is not None else 'false'
+                composite_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='CompositeOp'),None)
+                composite_text=_qt_guard_text(composite_node) if composite_node is not None else 'normal'
+                if (eraser_text.lower() not in ('','0','false','1','true') or composite_text not in ('normal','erase')
+                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase')
+                        or params.get('PaintOpAction')!='1'
+                        or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+                    raise ValueError('Unsupported IMAGESTAMP erase source scope')
+                image_erase262=True
+            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
             gray_png_mask=kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
             if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or gray_png_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
                 if gray_png_mask:
                     # KisPngBrush classifies opaque gray PNG as MASK. An explicit
                     # LIGHTNESSMAP or GRADIENTMAP still reaches its dab path, but
                     # KisColorfulBrush ignores adjustments for MASK resources.
-                    gray=image.convert('L')
+                    # Qt5 draws an opaque Grayscale16 image and converts the
+                    # result to Grayscale8 with nearest /257, whereas Pillow's
+                    # I-to-L conversion saturates almost all 16-bit values.
+                    # Limit this to actual gray16 PNG without a transparency
+                    # chunk; colored/alpha formats have different Qt paths.
+                    gray16=(len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
+                            and payload[24:26]==b'\x10\x00' and image.mode in ('I','I;16','I;16B','I;16L')
+                            and 'transparency' not in image.info)
+                    if gray16:
+                        values=image.get_flattened_data()
+                        gray=Image.frombytes('L',image.size,bytes((v+128)//257 for v in values))
+                        notes.append(compatibility('gray16PngLightness','Opaque grayscale16 MASK is converted to 8-bit with the checked Qt5 nearest-/257 law; PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+                    else:
+                        gray=image.convert('L')
                     mask=Image.new('L',image.size,255)
                 else:
                     gray,mask=lightness_planes(image,definition)
@@ -1427,6 +1606,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             else:
                 mask=image if filename.lower().endswith('.gbr') and image.mode=='L' or FILTER192.get()and native_application==1 else image_coverage(image,application)
             d['tip']['mask'],d['tip']['maskBounds']=tip_asset(mask,catalog,warnings)
+            if _hatching_source_capture is not None and kind in ('png_brush','gbr_brush','svg_brush','abr_brush') and all(1<=v<=10000 for v in mask.size):
+                _hatching_source_capture.update(width=mask.width,height=mask.height)
             if _bristle_source_capture is not None and kind in('png_brush','gbr_brush') and max(mask.size)<=1024:
                 _bristle_source_capture.update(width=mask.width,height=mask.height,angle=numeric(definition.get('angle'),0))
             if not (COMPONENT193.get()or COMPONENT194.get())and kind in ('png_brush','gbr_brush') and filename.lower().endswith(('.png','.gbr')) and not material_gray and not gradient_gray and not stamp_images:
@@ -1571,7 +1752,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
     # linear burn in SDR. Limit the alias to the Pixel compositing path;
     # other engines may use CompositeOp for a different foreground stage.
-    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x'})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity','tint':'hsyTint','luminize':'hsyLuminize','inc_saturation':'hsyIncreaseSaturation','dec_saturation':'hsyDecreaseSaturation','inc_luminosity':'hsyIncreaseLuminosity','dec_luminosity':'hsyDecreaseLuminosity','color_hsl':'hslColor','hue_hsl':'hslHue','saturation_hsl':'hslSaturation','inc_saturation_hsl':'hslIncreaseSaturation','dec_saturation_hsl':'hslDecreaseSaturation','lightness':'hslLightness','inc_lightness':'hslIncreaseLightness','dec_lightness':'hslDecreaseLightness','color_hsv':'hsvColor','hue_hsv':'hsvHue','saturation_hsv':'hsvSaturation','inc_saturation_hsv':'hsvIncreaseSaturation','dec_saturation_hsv':'hsvDecreaseSaturation','value':'hsvValue','inc_value':'hsvIncreaseValue','dec_value':'hsvDecreaseValue'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
@@ -1892,8 +2073,19 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
-            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5)
+            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
+            suffix=PurePosixPath(resolved_name).suffix.lower()
+            expected={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}.get(suffix)
+            if expected:
+                try:
+                    with Image.open(io.BytesIO(payload)) as probe:
+                        if probe.format!=expected:raise ValueError('Krita pattern format does not match filename')
+                except (OSError,Image.DecompressionBombError) as error:
+                    raise ValueError('Invalid Krita pattern raster') from error
             mask=raster(payload,resolved_name)
+            if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle or KPP pattern; Krita global resources and registration may select differently.','approximate'))
+            if resolved_name.lower().endswith(('.jpg','.jpeg')):
+                notes.append(compatibility('patternJpegCodec','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
@@ -2220,6 +2412,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth==0 and engine=='paintbrush'and _allow_texture_material and root_policy==identity_policy and child_policy==identity_policy and behavior.get('rotation')=={'follow':1,'random':'none'}and child.get('behavior',{}).get('rotation')=={'follow':1,'random':'none'}:
             child_drawing_angle=child_png.getvalue()
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+        from native_timing195 import _native_bool
+        master_enabled=enabled(params.get('MaskingBrush/UseMasterSize','true'))
+        if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value') != master_enabled:
+            raise ValueError('Unsupported native master size boolean')
+        if master_enabled and not .01<=ratio<=8:
+            # The old curve path cannot represent the native final-size cap.
+            # Do not silently clamp a serialized coefficient into this range.
+            raise ValueError('Native master size coefficient outside existing.01..8 bound')
         if not enabled(params.get('MaskingBrush/UseMasterSize','true')):
             child_definition=xml(params.get(prefix+'brush_definition',''))
             parent_generator=definition.find('MaskGenerator');child_generator=child_definition.find('MaskGenerator')
@@ -2229,6 +2429,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('maskingSize','Absolute size of linked masking tip requires calibration; saved master ratio used.'))
         ratio=clamp(ratio,.01,8)
         child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        if master_enabled and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+            child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+            notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
         child=finalize_identity(child,child_png.getvalue())
         if child['version']==31: d['version']=31
         mode=params.get('MaskingBrush/MaskingCompositeOp','multiply')
@@ -2516,10 +2719,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         notes.append(compatibility('gihUnequalSensorGradient'if geometry else'gihEqualSensorGradient',('Unequal original GRADIENTMAP frames retain118 physical geometry; selected adjusted gray and alpha are filtered before the captured256 palette. Existing bound finite bank readiness reused; native ICC/filtering/byte projection differ.'if geometry else'Equal native GRADIENTMAP frames filter selected independent adjusted gray and alpha before the captured 256-sample palette. Required finite bound bank readiness is reused. Native ICC, subpixel filtering and byte projection differ.')))
     if behavior.get('dual',{}).get('brush',{}).get('tip',{}).get('animation',{}).get('mode')=='velocity':d['version']=max(d['version'],92)
     if d['tip'].get('animation',{}).get('mode')=='angular':
-        if not COMPONENT190.get()and (engine!='paintbrush' or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Angular GIH requires root static normal directOver Pixel without timers/erase/dual')
+        if not COMPONENT190.get()and _hatching_source_capture is None and (engine!='paintbrush' or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Angular GIH requires root static normal directOver Pixel without timers/erase/dual')
         d['version']=max(d['version'],110)
     if d['tip'].get('animation',{}).get('mode')in('xtilt','ytilt'):
-        if not COMPONENT190.get()and(engine!='paintbrush' or not _allow_texture_material or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('GIH tilt requires root static normal directOver Pixel')
+        if not COMPONENT190.get()and _hatching_source_capture is None and(engine!='paintbrush' or not _allow_texture_material or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('GIH tilt requires root static normal directOver Pixel')
         d['version']=max(d['version'],112)
         strided_tilt=any(n.get('feature')=='gihSelectorRank' for n in notes)
         notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.' + (' Strided selection is equivalent only when native signed index times stride does not overflow; Grafetto does not reject larger inputs.' if strided_tilt else ''),'approximate' if strided_tilt else 'supported'))
@@ -2527,7 +2730,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
         dims=d['tip']['animation'].get('dimensions',[])
         if COMPONENT190.get() and any(v['rank']==1 for v in dims) and any(k in d['tip'] for k in ('color','material')) and (math.prod(v['rank'] for v in dims)>256 or len(d['tip']['animation']['frames'])>math.prod(v['rank'] for v in dims)):raise ValueError('Rank-one GIH native material component exceeds bounds')
-        if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush')
+        if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush',structural_only=_hatching_source_capture is not None)
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}
         animated_pair130=bool(d['tip'].get('material',{}).get('kind')=='lightness'and d['tip'].get('animation',{}).get('mode')=='random'and 2<=len(d['tip'].get('animation',{}).get('frames',[]))<=256 and child['tip'].get('animation',{}).get('mode')=='random'and 2<=len(child['tip'].get('animation',{}).get('frames',[]))<=256 and child_sampling_candidate)
@@ -2722,6 +2925,54 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity'):
+        from pixel_hsy254 import pixel_hsy254_scope
+        if d['version']!=27:raise ValueError('HSY requires closed Pixel254 scope')
+        d['version']=254
+        if depth or not pixel_hsy254_scope(d):raise ValueError('HSY outside closed Pixel254 scope')
+        notes.append(compatibility('hsy254','HSY source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness'):
+        from pixel_hsl253 import pixel_hsl253_scope
+        if d['version']!=27:raise ValueError('HSL requires closed Pixel253 scope')
+        d['version']=253
+        if depth or not pixel_hsl253_scope(d):raise ValueError('HSL outside closed Pixel253 scope')
+        notes.append(compatibility('hsl253','HSL source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'):
+        from pixel_hsi252 import pixel_hsi252_scope
+        if d['version']!=27:raise ValueError('HSI requires closed Pixel252 scope')
+        d['version']=252
+        if depth or not pixel_hsi252_scope(d):raise ValueError('HSI outside closed Pixel252 scope')
+        notes.append(compatibility('hsi252','HSI source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'):
+        from pixel_hsv251 import pixel_hsv251_scope
+        if d['version']!=27:raise ValueError('HSV requires closed Pixel251 scope')
+        d['version']=251
+        if depth or not pixel_hsv251_scope(d):raise ValueError('HSV outside closed Pixel251 scope')
+        notes.append(compatibility('hsv251','HSV source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('easyDodge','easyBurn'):
+        from pixel_easy250 import pixel_easy250_scope
+        if d['version']!=27:raise ValueError('Easy Dodge/Burn require closed Pixel250 scope')
+        d['version']=250
+        if depth or not pixel_easy250_scope(d):raise ValueError('Easy Dodge/Burn outside closed Pixel250 scope')
+        notes.append(compatibility('easy250','Normalized SDR Easy Dodge/Burn use the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('pNormA','pNormB'):
+        from pixel_pnorm247 import pixel_pnorm247_scope
+        if d['version']!=27:raise ValueError('P-Norm requires closed Pixel247 scope')
+        d['version']=247
+        if depth or not pixel_pnorm247_scope(d):raise ValueError('P-Norm outside closed Pixel247 scope')
+        notes.append(compatibility('pnorm247','Normalized SDR P-Norm uses the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop'):
+        from pixel_soft_variants249 import pixel_soft_variants249_scope
+        if d['version']!=27:raise ValueError('Soft Light variants require closed Pixel249 scope')
+        d['version']=249
+        if depth or not pixel_soft_variants249_scope(d):raise ValueError('Soft Light variants outside closed Pixel249 scope')
+        notes.append(compatibility('softVariants249','Normalized SDR Soft Light variants use the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD'):
+        from pixel_penumbra248 import pixel_penumbra248_scope
+        if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
+        d['version']=248
+        if depth or not pixel_penumbra248_scope(d):raise ValueError('Penumbra outside closed Pixel248 scope')
+        notes.append(compatibility('penumbra248','Normalized SDR Penumbra uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
         from pixel_interpolation246 import pixel_interpolation246_scope
         if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
@@ -2782,23 +3033,63 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=236
         if depth or not pixel_allanon236_scope(d):raise ValueError('Allanon outside closed Pixel236 scope')
         notes.append(compatibility('allanon236','Allanon channel mean through existing premultiplied SDR compositor; native U8 rounding, alpha and ICC require comparison.'))
+    if locals().get('image_erase262',False):
+        from image_stamp_erase262 import image_stamp_erase_scope
+        d['version']=262
+        if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
+        notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
+    if kind=='auto_brush' and source_size==0:
+        # WIP: preserve generator zero separately from minimum allocation.
+        # Public/portable validators reject this option until runtime is ready.
+        d['tip']['generatorSize']={'version':1,'authoredDiameter':0}
+        # WIP: retain native axis-selected sequential placement in this new
+        # identity. Public validators still reject generatorSize until the
+        # root/child RNG ordering and replay contract are complete.
+        if d.get('scatter') and behavior.get('scatter'):
+            behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
+        notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
-        result['sourceDefaults']={'sizePx':clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
+        result['sourceDefaults']={'sizePx':0 if kind=='auto_brush' and source_size==0 else clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
     return with_resource_notes(result)
 
 
 
-def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None):
-    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture)
+def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None, _hatching_source_capture=None):
+    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture,_hatching_source_capture=_hatching_source_capture)
     if depth or COMPONENT190.get():return _preset_impl(data,name,catalog,external,depth,**options)
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
     params={n.get('name'):n.text or''for n in root.findall('param') if n.get('name') in keys}
+    if root.get('paintopid')=='paintbrush':
+        from native_timing195 import _native_bool
+        mask_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
+        mask_value=_qt_guard_text(mask_node) if mask_node is not None else 'false'
+        if _native_bool({'value':mask_value},'value') != enabled(params.get('MaskingBrush/Enabled')):
+            raise ValueError('Unsupported native masking enabled boolean')
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
+    master260_candidate=False
+    if needs_mask:
+        from native_timing195 import _native_bool
+        master_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/UseMasterSize'),None)
+        master_value=_qt_guard_text(master_node) if master_node is not None else 'true'
+        if _native_bool({'value':master_value},'value') != enabled(master_value):
+            raise ValueError('Unsupported native master size boolean')
+        if _native_bool({'value':master_value},'value'):
+            coeff_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+            if coeff_node is not None:
+                coeff_text=_qt_guard_text(coeff_node)
+                if (coeff_node.get('type')=='bytearray' or not re.fullmatch(r'[\t\n\r ]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[\t\n\r ]*',coeff_text)
+                        or not math.isfinite(float(coeff_text)) or not .000001<=float(coeff_text)<=100000):
+                    raise ValueError('Native master size coefficient outside supported bound')
+                master260_candidate=not .01<=float(coeff_text)<=8
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
+    if master260_candidate:
+        if TIMING195.get():raise ValueError('Timed master size260 is not supported')
+        from native_mask190 import lower_pair
+        return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
     if TIMING195.get():
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
@@ -2837,7 +3128,7 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
         except ValueError:
             if not candidate:raise
     from native_texture191 import lower_texture191
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None)
     defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_texture191(data,name,catalog,external,_preset_impl,defaults))
 
@@ -2880,7 +3171,7 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
     except ValueError:
         if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise
     from native_smudge193 import lower_smudge193
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None);defaults.update(options)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None);defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_smudge193(data,name,catalog,external,_preset_impl,defaults))
 
 
@@ -3155,7 +3446,7 @@ def preset(data,name,catalog,external,depth=0,**options):
     if engine=='paintbrush':
         composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
         composite_text=_qt_guard_text(composite_node)
-        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x'):
+        if composite_text in ('allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity','tint','luminize','inc_saturation','dec_saturation','inc_luminosity','dec_luminosity','color_hsl','hue_hsl','saturation_hsl','inc_saturation_hsl','dec_saturation_hsl','lightness','inc_lightness','dec_lightness','color_hsv','hue_hsv','saturation_hsv','inc_saturation_hsv','dec_saturation_hsv','value','inc_value','dec_value'):
             for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
                 node=next((p for p in root.findall('param') if p.get('name')==key),None)
                 value=_qt_guard_text(node)
@@ -3262,6 +3553,19 @@ def preset(data,name,catalog,external,depth=0,**options):
             finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
         if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
+        if definition is not None and definition.get('type')=='auto_brush' and result.get('sourceDefaults') is not None:
+            generator=definition.find('MaskGenerator')
+            if generator is not None:
+                radius=generator.get('radius')
+                raw=radius if radius is not None else generator.get('diameter')
+                old=numeric(raw,0 if radius is not None else 1)
+                new=auto_generator_diameter(generator,1)
+                if (isinstance(raw,str) and
+                    new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
+                    result['sourceDefaults'].get('sizePx') == (0 if new==0 else clamp(new,.01,10000))):
+                    from legacy_radius872 import definitely_invalid_ascii
+                    revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
+                    finalize_identity(result['descriptor'],data,identity_revision=revision)
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)
@@ -3281,6 +3585,14 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                 raise ValueError('KPP must be a bounded PNG')
             source.load()  # PNG text chunks may follow IDAT.
             root=xml(source.info.get('preset',''))
+        if root.get('paintopid')=='hatchingbrush' and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
+            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
+            mask_value=_qt_guard_text(mask_node) if mask_node is not None else ''
+            if _native_bool({'value':mask_value},'value'):
+                if not enabled(mask_value):raise ValueError('Unsupported Qt Hatching masking enabled boolean')
+                from native_mask190 import lower_pair
+                from hatching_wash223 import hatching_mask_wash265_candidate
+                return _native_preset_transaction(catalog,lambda:lower_pair(data,name,catalog,external,_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True))
         # Freehand Wash uses the masking painter for both native families. The
         # 194 bridge lowers a canonical enabled mask as an independent dual; a
         # noncanonical boolean, a typed value or an independent timer cannot.
@@ -3396,6 +3708,19 @@ class _BundleResources(dict):
         super().__init__(values)
         self.pattern_resources = dict(patterns or {})
         self.abr_resources = dict(abr or {})
+        self.archive_keys = set()
+
+
+def _archive_resource_keys(resources):
+    # Keep ZIP origin through ChainMap and the lazy mask-component wrappers.
+    from collections import ChainMap
+    if isinstance(resources,ChainMap):
+        archive=set();seen=set()
+        for mapping in resources.maps:
+            archive.update(_archive_resource_keys(mapping)-seen)
+            seen.update(mapping)
+        return archive
+    return set(getattr(resources,'archive_keys',())) | {key for key,value in resources.items() if isinstance(value,_ArchiveResource)}
 
 
 def _pattern_bundle_resources(resources):
@@ -3422,9 +3747,31 @@ class _ArchiveResource:
     # One callable per immutable ZIP member for the lifetime of a conversion.
     # Keep only the digest across presets; release unselected decoded bytes.
     def __init__(self,archive,name):
-        self.archive=archive;self.name=name;self.digest=None
+        self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
     def __call__(self):
         return self.archive.read(self.name)
+
+
+def _archive_pat_header_name(value):
+    size=value.archive.getinfo(value.name).file_size
+    with value.archive.open(value.name) as source:
+        prefix=source.read(24)
+        if len(prefix)!=24:return None
+        header=int.from_bytes(prefix[:4],'big')
+        if header<25 or header>4121 or header>size:return None
+        prefix+=source.read(header-24)
+    return _valid_pat_header_name(prefix,size,PurePosixPath(value.name).name)
+
+
+def _valid_pat_header_name(prefix,total_size,fallback_name=''):
+    if len(prefix)<25 or prefix[20:24]!=b'GPAT':return None
+    header,version,w,h,channels,magic=struct.unpack('>6I',prefix[:24])
+    if (header<25 or header>4121 or header>len(prefix) or prefix[header-1]!=0 or version!=1 or magic!=0x47504154 or
+        w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,2,3,4) or total_size!=header+w*h*channels):return None
+    try:name=prefix[24:header-1].decode('utf-8')
+    except UnicodeDecodeError:return None
+    name=name or fallback_name
+    return name if name and len(name.encode('utf-8'))<=4096 and '\ufffd' not in name else None
 
 
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
@@ -3449,12 +3796,13 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
             raise ValueError('Unsafe or duplicate Krita bundle member')
         resources=_BundleResources(external or {})
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
-        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.bmp','.tif','.tiff'))})
+        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
         resources.update({n:_ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         for name in sorted(n for n in names if n.lower().endswith(('.kpp','.myb'))):
             try:
                 if name.lower().endswith('.myb'):

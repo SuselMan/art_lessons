@@ -58,7 +58,10 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in('particle','curveTrace','bristle','hatching','experiment','mypaint','clone','tangentNormal')and d.get('model')!='stamp':raise ValueError('Native195 family requires stamp')
         if family in('deform','grid')and d.get('model')!='mixer':raise ValueError('Native195 family requires mixer')
         if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','texture','scatter'))and family!='tangentNormal':raise ValueError('Invalid native195 family tip/material')
-        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        if family=='hatching' and r.get('accumulation')=='alphaDarken':
+            from hatching_wash223 import hatching_timed_wash195_scope
+            if not hatching_timed_wash195_scope(d):raise ValueError('Invalid native195 Hatching Wash scope')
         v=d[family]
         if family=='particle':
             obj(v,{'version':exact(1),'count':integer(1,500),'iterations':integer(1,300),'gravity':number(0,1),'weight':number(),'scaleX':number(0,10),'scaleY':number(0,10)})
@@ -70,7 +73,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)
         elif family=='hatching':
-            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True)})
+            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True),'nativeGeometry':lambda x:obj(x,{'version':exact(2),'width':integer(1,10000),'height':integer(1,10000)}) if isinstance(x,dict) and x.get('version')==2 else obj(x,{'version':exact(1),'width':integer(1,10000),'height':integer(1,10000),'brushScale':enum(1,2)})})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'angle','cross','separation','thickness'}:raise ValueError('Invalid native195 Hatching dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)

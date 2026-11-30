@@ -68,13 +68,15 @@ def roundmarker_preset(data, root, params, name):
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise ValueError('Unsupported round-marker parameters: ' + ', '.join(unknown))
+    if not TIMING195.get() and _native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs'):
+        raise ValueError('Round-marker spacing refresh between dabs is unsupported')
     is_enabled = lambda value: str(value).lower() in ('true', '1')
     # Native Size is checkable and its flags are QVariant booleans. Work on a
     # local decoded copy; the original KPP bytes still determine identity.
     params=dict(params)
     for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve','PressureSpacing','SpacingUseCurve','SpacingUseSameCurve'):
         if key in params:params[key]='true' if _native_bool(params,key) else 'false'
-    if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
+    if any(_native_bool(params,key) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
     active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing','PressureScatter','PressureRotation','PressureMirror','PressureRatio','PressureSoftness','PressureSharpness','PressureTexture/Strength/','Pressureh','Pressures','Pressurev','PressureDarken') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity')))
     if active:
@@ -142,7 +144,14 @@ def roundmarker_preset(data, root, params, name):
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
     if eraser:d['behavior']['erase']=True
+    # The scoped marker profile records native size/scale in double precision.
+    # Keep every unhandled/timed marker on its previous rendering version.
+    if not TIMING195.get():
+        from round_marker258 import has_round_marker258_scope
+        candidate={**d,'version':258}
+        if has_round_marker258_scope(candidate):d=candidate
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
+    if d['version']==258:notes.append(compatibility('roundMarkerSmallSize','Captured double source size and response control small-diameter admission before marker state changes. The next request uses the native minimum spacing after rejection; pressure-curve sampling, full spacing cadence, host LOD and native/GPU pixels remain unverified.','approximate'))
     if eraser:notes.append(compatibility('roundMarkerEraser','EraserMode or CompositeOp=erase uses max-alpha marker coverage with the existing erase composite; EraserMode overrides the stored CompositeOp. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
     if eraser and TIMING195.get():notes.append(compatibility('roundMarkerEraserTimer','The existing native195 host timer is refresh-only for Round Marker and adds no stationary erase dab; cursor, host opacity and actual native/GPU replay remain unverified.','approximate'))
     if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):

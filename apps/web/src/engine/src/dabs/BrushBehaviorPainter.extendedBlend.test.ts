@@ -5,6 +5,7 @@ import type {BrushContext} from './BrushPainter'
 import type {AccumulationBuffer} from '../buffers/AccumulationBuffer'
 import type {PencilPreset} from '../presets/pencilPresets'
 import {DIGITAL_BRUSHES} from '../presets/digitalBrushPresets'
+import {filter147} from '../../../../../../packages/shared/src/filterSmudge147.testFixture'
 const brush:BrushDescriptor={...DIGITAL_BRUSHES[0],version:102,behavior:{version:2,rendering:{mode:'buildUp',blendMode:'hardMixPhotoshop',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
 function fixture(tiles=0,selectedBrush:BrushDescriptor=brush,glOverride?:WebGLRenderingContext){
  const gl=glOverride??new Proxy({}, {get:(_t,key)=>{
@@ -37,6 +38,24 @@ it('prepares Krita27 with the same private program and fails before state after 
  expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.prepareCompositeEffects();expect(()=>f.paint([20])).not.toThrow();expect(f.scratch.brushBehavior).toBeDefined();f.painter.initGL();expect(()=>f.paint([24])).toThrow('Extended composite is not prepared');f.painter.destroy()
 })
 
+it('rejects malformed IMAGESTAMP erase262 before stroke state',()=>{
+ const selected=structuredClone(brush);selected.version=262;selected.behavior!.erase=true
+ const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid IMAGESTAMP erase262 scope')
+ expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it('rejects master mask erase override before creating stroke state',()=>{
+ const selected=structuredClone(brush);selected.version=260;selected.behavior!.erase=true
+ const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Master mask260 erase override')
+ expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it('rejects forged wide Gaussian erase before creating stroke state',()=>{
+ const selected=filter147();selected.version=52;selected.filter={version:1,kind:'gaussian',radiusX:19,radiusY:1,amount:.5,threshold:0,lightnessOnly:true};selected.behavior!.erase=true
+ const f=fixture(0,selected);expect(()=>f.paint([20])).toThrow('Invalid wide spatial Filter brush scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
 it('requires a separate Greater198 composite before mutating stroke state',()=>{
  const selected=structuredClone(brush);selected.version=198;selected.behavior!.rendering!.blendMode='normal';selected.behavior!.rendering!.accumulation='alphaDarken';selected.behavior!.rendering!.pixelComposite='greater'
  const f=fixture(0,selected);expect(()=>f.paint([20])).toThrow('Greater198 composite is not prepared');expect(f.scratch.brushBehavior).toBeUndefined()
@@ -237,4 +256,102 @@ it.each([['interpolation',50],['interpolation2x',51]] as const)('routes Pixel246
 it('rejects invalid Pixel246 before painter effects',()=>{
  const selected=structuredClone(brush);selected.version=246;selected.behavior!.rendering!.blendMode='interpolation';const f=fixture(0,selected)
  expect(()=>f.paint([20])).toThrow('Invalid PixelInterpolation246 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['penumbraA',52],['penumbraB',53],['penumbraC',54],['penumbraD',55]] as const)('routes Pixel248 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=248;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('float brushPenumbra('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel248 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=248;selected.behavior!.rendering!.blendMode='penumbraA';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelPenumbra248 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['softLightIFS',56],['softLightPegtop',57]] as const)('routes Pixel249 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=249;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('float brushSoftIFS('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel249 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=249;selected.behavior!.rendering!.blendMode='softLightIFS';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelSoftVariants249 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['pNormA',58],['pNormB',59]] as const)('routes Pixel247 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=247;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('float brushPNorm('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel247 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=247;selected.behavior!.rendering!.blendMode='pNormA';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelPNorm247 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['easyDodge',60],['easyBurn',61]] as const)('routes Pixel250 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=250;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('float brushEasyDodge('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel250 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=250;selected.behavior!.rendering!.blendMode='easyDodge';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelEasy250 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['hsyTint',86],['hsyLuminize',87],['hsyIncreaseSaturation',88],['hsyDecreaseSaturation',89],['hsyIncreaseLuminosity',90],['hsyDecreaseLuminosity',91]] as const)('routes Pixel254 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=254;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('vec3 hsy254Blend('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel254 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=254;selected.behavior!.rendering!.blendMode='hsyTint';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelHsy254 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['hslColor',78],['hslHue',79],['hslSaturation',80],['hslIncreaseSaturation',81],['hslDecreaseSaturation',82],['hslLightness',83],['hslIncreaseLightness',84],['hslDecreaseLightness',85]] as const)('routes Pixel253 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=253;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('vec3 hsl253Blend('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel253 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=253;selected.behavior!.rendering!.blendMode='hslColor';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelHsl253 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([['hsiColor',70],['hsiHue',71],['hsiSaturation',72],['hsiIncreaseSaturation',73],['hsiDecreaseSaturation',74],['hsiIntensity',75],['hsiIncreaseIntensity',76],['hsiDecreaseIntensity',77]] as const)('routes Pixel252 %s through extended composite',async(mode,code)=>{
+ const {isBrushLibrary}=await import('@grafetto/shared')
+ const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=252;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
+ const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
+ const uniforms:{name:unknown;value:unknown}[]=[],sources:string[]=[]
+ const gl=new Proxy({}, {get:(_t,key)=>{if(key==='getUniformLocation')return (_p:unknown,name:string)=>name;if(key==='uniform1f')return(name:unknown,value:unknown)=>uniforms.push({name,value});if(key==='shaderSource')return(_s:unknown,source:string)=>sources.push(source);if(key==='getShaderParameter'||key==='getProgramParameter')return()=>true;if(key==='getAttribLocation')return()=>0;if(key==='getExtension')return()=>null;if(String(key).startsWith('create'))return()=>({});return()=>{}}}) as WebGLRenderingContext
+ const f=fixture(1,selected,gl);expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');f.painter.prepareCompositeEffects();f.paint([20,24]);expect(uniforms.some(x=>x.name==='u_blend'&&x.value===code)).toBe(true);expect(sources.some(s=>s.includes('vec3 hsi252Blend('))).toBe(true);f.painter.destroy()
+ selected.version=27;expect(isBrushLibrary(lib)).toBe(false)
+})
+it('rejects invalid Pixel252 before painter effects',()=>{
+ const selected=structuredClone(brush);selected.version=252;selected.behavior!.rendering!.blendMode='hsiColor';const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid PixelHsi252 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
 })

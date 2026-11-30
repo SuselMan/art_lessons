@@ -358,3 +358,14 @@ it('requires a captured palette for genuine Pixel texture Gradient111 raw packed
   const changed={...captured,brushSource:{version:1 as const,gradient:makeBrushGradient([0,1,0,0],[1,0,1,1])}};expect(storage.acceptsExecutionInputs('room111','author111',changed)).toBe(false)
  }
 })
+
+it('rejects generator diameter on a legacy brush in plain, packed and endpoint input',async()=>{
+ const {packDabs,packStrokeEndSample}=await import('@grafetto/shared')
+ const {storage}=fixture(),library=empty()
+ library.brushes.push({name:'legacy',source:'test',warnings:[],descriptor:{id:'imported-aaaaaaaaaaaaaaaaaaaaaaaa',version:1,model:'stamp',category:'paint',tip:{kind:'round',hardness:1,aspect:1,rotation:'fixed',angle:0},paperInteraction:0,spacing:.1,flow:1,flowPer:'pass',opacity:1,pressureSmoothingPx:0,sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]]}})
+ storage.install('author',library,new Map())
+ const dab={x:1,y:2,size:1,pressure:1,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:0}, end={...dab,baseSize:0,generatorDiameter:0}
+ const base:import('@grafetto/shared').StrokeOperation={id:'op',type:'stroke',userId:'author',timestamp:0,layerId:'ink',tool:'digitalBrush',preset:'brush:imported-aaaaaaaaaaaaaaaaaaaaaaaa@1',color:[0,0,0],strokeId:'stroke',strokeEnd:true}
+ expect(storage.acceptsExecutionInputs('room','author',{...base,dabs:[dab]})).toBe(true)
+ for(const packet of [{dabs:[{...dab,generatorDiameter:0}]},{dabsPacked:packDabs([{...dab,generatorDiameter:0}])},{dabs:[],strokeEndSample:end},{dabs:[],strokeEndSamplePacked:packStrokeEndSample(end)}])expect(storage.acceptsExecutionInputs('room','author',{...base,...packet})).toBe(false)
+})

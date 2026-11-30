@@ -166,6 +166,21 @@ export interface SmudgeContext {
   readonly paper: PaperSampling
 }
 
+/** Owns native smudge imprints independently of the scratch free list. */
+export class SmudgeImprintOwner {
+  readonly entries = new Map<string, { buf: AccumulationBuffer | null; strokeId: string | null }>()
+  readonly wetGestures = new Map<string, WetGesture>()
+  readonly replayChunks = new Map<string, { strokeId: string; lastDab: Dab; target?: ILayerBuffer }>()
+
+  /** The GL context is gone; its objects cannot be destroyed. */
+  forget(): void { this.entries.clear() }
+
+  destroy(): void {
+    for (const imprint of this.entries.values()) imprint.buf?.destroy()
+    this.entries.clear()
+  }
+}
+
 interface CarriedState {
   imprints: Map<string, { buf: AccumulationBuffer | null; strokeId: string | null }>
   replayChunks: Map<string, { strokeId: string; lastDab: Dab }>
@@ -240,7 +255,18 @@ export class SmudgePainter {
   // stroke from its own dabs alone, with no cross-operation state to carry,
   // which is why StrokeOperation.smudgeLoadAtStart/End stopped being
   // written (see that field's own comment in packages/shared).
-  private readonly imprints = new Map<string, { buf: AccumulationBuffer | null; strokeId: string | null }>()
+  private readonly imprintOwner = new SmudgeImprintOwner()
+  private activeImprintOwner = this.imprintOwner
+  private get imprints() { return this.activeImprintOwner.entries }
+
+  /** Switch only for a synchronous slice. The caller retains and disposes its
+   * owner; the live owner is restored even when the slice throws. Other smudge
+   * resources and scratch pool are not isolated by this method. */
+  withImprintOwner<T>(owner: SmudgeImprintOwner, work: () => T): T {
+    const previous = this.activeImprintOwner
+    this.activeImprintOwner = owner
+    try { return work() } finally { this.activeImprintOwner = previous }
+  }
   // The dab a replayed chunk should treat as its predecessor, per user: a
   // gesture long enough to be split across several operations (see
   // the engine's _flushStrokeChunk) must not restart its imprint at every chunk
@@ -248,7 +274,7 @@ export class SmudgePainter {
   // Keyed by user (unlike marker's single _replayRibbonChunk slot) because
   // smudge state is per-user by construction — two peers' chunked strokes
   // interleaving in the log would otherwise each reset the other.
-  private readonly wetGestures = new Map<string, WetGesture>()
+  private get wetGestures() { return this.activeImprintOwner.wetGestures }
   private readonly projectionSampler:CanvasProjectionSampler
   private readonly wetTextures: BrushTextureCache
   private readonly imageMips: BrushMipCache
@@ -267,7 +293,7 @@ export class SmudgePainter {
   private colorSmudgeLegacyDodgeBurnTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private curveTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private imageTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
-  private readonly replayChunks = new Map<string, { strokeId: string; lastDab: Dab;target?:ILayerBuffer }>()
+  private get replayChunks() { return this.activeImprintOwner.replayChunks }
   // A replay/export buffer is a separate canvas even when it contains the
   // same layer and author. Never let its pickup replace a live tool's ink.
   // The buffer owner calls releaseTarget on destroy; context loss forgets all.
@@ -381,7 +407,7 @@ export class SmudgePainter {
     this.wetTextures.clear(true)
     for(const state of this.wetGestures.values()){this.retireGridState(state,true);state.secondary?.forget()}
     this.wetGestures.clear()
-    this.imprints.clear() // same reasoning — pooled GL objects are dead too
+    this.imprintOwner.forget() // same reasoning — pooled GL objects are dead too
     this.replayChunks.clear()
     this.carried.clear() // all carried GL objects are dead too
   }
@@ -395,8 +421,7 @@ export class SmudgePainter {
     this.scratchPool.destroy()
     // A live imprint's buffer was spliced *out* of the scratch pool drained
     // above and is held only here, so it needs destroying on its own.
-    for (const imprint of this.imprints.values()) imprint.buf?.destroy()
-    this.imprints.clear()
+    this.imprintOwner.destroy()
     this.replayChunks.clear()
     this.wetTextures.clear()
     if (this.ownsMipCache) this.imageMips.clear()

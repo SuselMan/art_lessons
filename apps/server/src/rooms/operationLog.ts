@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { generatorOrder264, unfinishedGenerators264 } from './generatorOrder264.wip.js'
 import type { Operation, RejectReason } from '@grafetto/shared'
 
 import { operationRejectReason } from './operationGate.js'
@@ -88,6 +90,14 @@ export function findDuplicateOperation(roomId: string, operationId: string): Ope
   return rooms.get(roomId)?.operationsById.get(operationId)
 }
 
+/** A completed generator gesture may already have been trimmed by a snapshot.
+ * Check durable history before assigning another sequence to a retry. */
+export async function findStoredGeneratorDuplicate264(roomId: string, operationId: string): Promise<Operation | undefined> {
+  const { prisma } = await import('../db/prisma.js')
+  const row = await prisma.operation.findUnique({ where: { id: operationId }, select: { roomId: true, data: true } })
+  return row?.roomId === roomId ? row.data as Operation : undefined
+}
+
 /** Appends an operation to the room's log (#34/#35), stamping it with the
  *  next `seq` — the server assigns total order per ADR 002, since clients
  *  only know their own local order. Returns the stamped copy; that copy (not
@@ -96,6 +106,42 @@ export function findDuplicateOperation(roomId: string, operationId: string): Ope
  *  ever called for a room a socket has already successfully joined, so an
  *  unknown roomId here indicates a caller bug, not a normal runtime
  *  condition. */
+export function generatorAdmission264(roomId: string, op: Operation): 'ok' | 'waiting' | 'invalid' {
+  if (op.type !== 'stroke' || op.generatorInput264 === undefined) return 'ok'
+  const record = rooms.get(roomId)
+  return record ? generatorOrder264(record.operations, op) : 'invalid'
+}
+
+/** Distinguish a late durable suffix from malformed input. */
+export function generatorAlreadyClosed264(roomId: string, op: Operation): boolean {
+  if (op.type !== 'stroke' || !op.generatorInput264 || !op.strokeId) return false
+  const record = rooms.get(roomId)
+  return !!record?.operations.some(previous => previous.type === 'stroke' && previous.userId === op.userId
+    && previous.layerId === op.layerId && previous.strokeId === op.strokeId
+    && previous.generatorInput264 !== undefined && previous.strokeEnd === true)
+}
+
+/** Finalize only the exact prefix reconciled by the caller.  The compare and
+ * append are synchronous, so a newly admitted suffix cannot be cut off. */
+export function finalizeGenerator264(
+  roomId: string, userId: string, layerId: string, strokeId: string, expectedLastId: string,
+): Operation | null {
+  const record = rooms.get(roomId)
+  if (!record) return null
+  const last = unfinishedGenerators264(record.operations, userId)
+    .find(op => op.layerId === layerId && op.strokeId === strokeId)
+  if (!last || last.id !== expectedLastId || last.generatorInput264?.sequence === undefined) return null
+  const batch = last.generatorInput264
+  const input = batch.operations[batch.operations.length - 1]
+  const { seq: _seq, ...base } = last
+  const end = {
+    ...base, id: randomUUID(), strokeEnd: true as const,
+    generatorInput264: { version: 1 as const, sequence: batch.sequence + 1, operations: [{ ...input, kind: 'end' as const }] },
+  }
+  if (generatorAdmission264(roomId, end) !== 'ok') return null
+  return recordOperation(roomId, end)
+}
+
 export function recordOperation(roomId: string, op: Operation): Operation {
   const record = rooms.get(roomId)
   if (!record) throw new Error(`recordOperation: unknown room "${roomId}"`)

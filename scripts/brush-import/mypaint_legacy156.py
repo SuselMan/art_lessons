@@ -6,6 +6,18 @@ from mypaint_import import SCHEMA
 def validate_mypaint_legacy156(d,parent=None):
     if not isinstance(d,dict):return
     m=d.get('mypaint')
+    if d.get('version')==256:
+        if type(d.get('version')) is not int or parent is not None or not isinstance(m,dict) or type(m.get('kritaEraseResetBase')) is not bool or m.get('erase') is not True:
+            raise ValueError('Invalid MyPaint timed external erase256 policy')
+        b=d.get('behavior');t=d.get('tip')
+        if (not isinstance(b,dict) or set(b)!={'version','rendering','timing','spacing'} or
+            b.get('rendering')!={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'} or
+            t!={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0} or
+            any(type(b['rendering'][k]) not in(int,float) for k in ('wetEdges','burntEdges')) or
+            any(type(t[k]) not in(int,float) for k in ('hardness','aspect','angle'))):
+            raise ValueError('Invalid MyPaint timed external erase256 rendering')
+        proxy_m=dict(m);del proxy_m['kritaEraseResetBase']
+        return validate_mypaint_legacy156({**d,'version':177,'mypaint':proxy_m},parent)
     if not isinstance(m,dict)or not('surfacePolicy'in m or d.get('version')in(156,177)):return
     def fail():raise ValueError('Invalid Krita legacy MyPaint156 policy')
     timer177=mypaint_timer177_header(d)

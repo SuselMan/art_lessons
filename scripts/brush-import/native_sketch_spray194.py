@@ -69,6 +69,11 @@ def lower194(data,root,params,name,catalog,external,resource):
  # Native Spray reads this independent colour flag using Qt getBool.
  # The outer reader already decoded QByteArray before this bridge.
  spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+ if engine=='spraybrush' and not spray_opacity_qt:
+  from native_timing195 import _native_bool
+  for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+   if key in params and enabled(params[key]) != _native_bool(params,key):
+    raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
  # Native getInt/getDouble return zero when these properties are absent.
  # The positive-geometry descriptor cannot represent that case yet: do not
  # silently substitute the synthetic bridge defaults 100, 1 and 1.
@@ -122,16 +127,17 @@ def lower194(data,root,params,name,catalog,external,resource):
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
  # Modern native read() defaults missing ShapeDynamics/enabled to false;
  # do not inherit the unrelated SprayShape/enabled field in this scope.
- if spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and 'ShapeDynamics/enabled' not in params:
+ modern_shape_dynamics=params.get('ShapeDynamicsVersion','2.2')!='2.2'
+ if spray_opacity_qt and modern_shape_dynamics and 'ShapeDynamics/enabled' not in params:
   values['ShapeDynamics/enabled']='false'
  # ShapeDynamics 2.3 uses getBool for enabled and its individual switches.
  # New typed/noncanonical enabled admits bounded size, rotation and follow controls.
  shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
  shape_value=params.get('ShapeDynamics/enabled','')
- shape_enabled_new=bool(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
+ shape_enabled_new=bool(spray_opacity_qt and modern_shape_dynamics and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
  if shape_enabled_new:
   values['ShapeDynamics/enabled']='false' if shape_value.lower() in ('','0','false') else 'true'
- random_size_qt=(spray_opacity_qt and params.get('ShapeDynamicsVersion')=='2.3' and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
+ random_size_qt=(spray_opacity_qt and modern_shape_dynamics and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
  # Native getDouble(key) has a zero default; the legacy adapter's historical
  # .5/1 defaults must not be used for missing active rotation weights. Keep
  # the newly admitted noncanonical/typed flags under their existing guard.
@@ -364,8 +370,12 @@ def lower194(data,root,params,name,catalog,external,resource):
    ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
    if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+   if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+    child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+    child_result['compatibility'].append(compatibility('zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
   else:
    size=child_result.get('sourceDefaults',{}).get('sizePx')
+   if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01
    if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
    dual['sizePolicy']={'kind':'resource','diameter':size}
   b['dual']=dual
