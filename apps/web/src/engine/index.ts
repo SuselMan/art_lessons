@@ -2340,8 +2340,15 @@ export class PencilEngine implements PencilEngineAPI {
   // operation-aware rendering remain closed. Never silently truncate a stroke.
   private _generatorInput264: GeneratorAuthorCapture264 | null = null
   private _generatorTransfer264: GeneratorDurableTransfer264 | null = null
+  private _generatorTransferCapture264: GeneratorAuthorCapture264 | null = null
+  private _generatorTransferBusy264 = false
+  private _generatorTransferKick264?: () => void
   private _beginGeneratorTransfer264(capture:GeneratorAuthorCapture264, operation:StrokeOperation, layers:string[]):void {
-    if (this._generatorTransfer264) throw Error('generator input: previous transfer is pending')
+    if (this._generatorTransfer264) {
+      if (this._generatorTransferCapture264 !== capture) throw Error('generator input: previous transfer is pending')
+      this._generatorTransferKick264?.()
+      return
+    }
     const callback = this._onDurableGeneratorBatch264
     const installed = new Set<string>()
     const transfer = new GeneratorDurableTransfer264(capture,operation,layers,()=>nanoid(10),async ops => {
@@ -2360,15 +2367,26 @@ export class PencilEngine implements PencilEngineAPI {
       })
     })
     this._generatorTransfer264 = transfer
+    this._generatorTransferCapture264 = capture
     const attempt = () => {
-      if (this._destroyed || this._generatorTransfer264 !== transfer) return
+      if (this._destroyed || this._generatorTransfer264 !== transfer || this._generatorTransferBusy264) return
+      this._generatorTransferBusy264 = true
       void transfer.drain().then(() => {
-        if (this._generatorTransfer264 === transfer) this._generatorTransfer264 = null
+        this._generatorTransferBusy264 = false
+        if (this._generatorTransfer264 !== transfer) return
+        if (capture.hasReadyBatch()) { attempt(); return }
+        if (capture.ended) {
+          this._generatorTransfer264 = null
+          this._generatorTransferCapture264 = null
+          this._generatorTransferKick264 = undefined
+        }
       }).catch(error => {
+        this._generatorTransferBusy264 = false
         console.error('generator input handoff failed; retrying retained capture',error)
         if (!this._destroyed && this._generatorTransfer264 === transfer) setTimeout(attempt, 1000)
       })
     }
+    this._generatorTransferKick264 = attempt
     attempt()
   }
   private _generatorChildSampler264: DabSystem | null = null
@@ -2433,6 +2451,12 @@ export class PencilEngine implements PencilEngineAPI {
     const capture=this._generatorInput264
     const first=this._generatorLiveOffset264===0 ? capture?.snapshot()[0]?.sampler : undefined
     capture?.append(input)
+    if (capture?.hasReadyBatch() && this._strokeId && this._strokeLayerId) {
+      const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      this._beginGeneratorTransfer264(capture,operation,[this._strokeLayerId,...this._strokeExtraLayerIds])
+    }
     if(capture && this._onLiveStrokeDabs && this._strokeId && this._strokeLayerId) {
       // Snapshot is empty before START; obtain the sampler after appending it.
       const sampler=first ?? (this._generatorLiveOffset264===0 ? capture.snapshot()[0]?.sampler : undefined)

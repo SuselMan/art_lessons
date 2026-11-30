@@ -15,7 +15,7 @@ export class GeneratorLiveReconcile264 {
   /** Number of inputs already painted by confirmed operations. The caller
    * paints only the suffix, through the same sampler as confirmed input. */
   claimLive(start: number, inputs: readonly GeneratorInput264[]): number | undefined {
-    if (this.desynced || start !== this.live || start + inputs.length > 65537) {
+    if (this.desynced || start !== this.live || !Number.isSafeInteger(start + inputs.length)) {
       this.desynced = true
       return undefined
     }
@@ -44,7 +44,7 @@ export class GeneratorLiveReconcile264 {
    * when replay must be rebuilt because the two streams disagree. */
   claimConfirmed(inputs: readonly GeneratorInput264[]): number | undefined {
     if (this.desynced) return undefined
-    if (this.confirmed + inputs.length > 65537) { this.desynced = true; return undefined }
+    if (!Number.isSafeInteger(this.confirmed + inputs.length)) { this.desynced = true; return undefined }
     const overlap = this.record(this.confirmed, inputs)
     if (overlap === undefined) return undefined
     this.confirmed += inputs.length

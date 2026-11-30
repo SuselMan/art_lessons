@@ -77,9 +77,9 @@ export type GeneratorLiveInput264 = { start: number; batch: GeneratorInputOperat
 export function isGeneratorLiveInput264(value: unknown): value is GeneratorLiveInput264 {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const v=value as Record<string,unknown>
-  if (Object.keys(v).some(k=>k!=='start' && k!=='batch') || !Number.isSafeInteger(v.start) || (v.start as number)<0 || (v.start as number)>65536 || !isGeneratorInputOperations264(v.batch)) return false
+  if (Object.keys(v).some(k=>k!=='start' && k!=='batch') || !Number.isSafeInteger(v.start) || (v.start as number)<0 || !isGeneratorInputOperations264(v.batch)) return false
   const batch=v.batch
-  return batch.sequence===undefined && (v.start as number)+batch.operations.length<=65537
+  return batch.sequence===undefined && Number.isSafeInteger((v.start as number)+batch.operations.length)
     && ((v.start===0) === (batch.sampler!==undefined))
     && (v.start!==0 || batch.operations[0].kind==='start')
     && batch.operations.every((input,index)=>input.kind!=='start' || v.start===0 && index===0)
