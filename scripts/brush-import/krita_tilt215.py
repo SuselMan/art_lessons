@@ -1,6 +1,8 @@
 """Root Pixel size/opacity/flow axis tilt, retaining old descriptor semantics."""
 import math
-NEW = ('kritaTiltX', 'kritaTiltY', 'kritaTiltElevation')
+REV215 = ('kritaTiltX', 'kritaTiltY', 'kritaTiltElevation')
+DEGREES = ('kritaXTiltDegrees', 'kritaYTiltDegrees', 'kritaDeclination')
+NEW = REV215 + DEGREES
 OLD = ('tiltX', 'tiltY', 'tiltElevation')
 FORBIDDEN = ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')
 
@@ -242,7 +244,31 @@ def upgrade_stationary_rate(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def finalize_native_tilt(d):
+    """Update each executable KPP component after its engine-specific lowering."""
+    from brush_contract import finalize_identity
+    mapping = dict(zip(OLD, DEGREES)) | dict(zip(REV215, DEGREES))
+    child = d.get('behavior', {}).get('dual', {}).get('brush')
+    changed = isinstance(child, dict) and finalize_native_tilt(child)
+    stack = [d]
+    while stack:
+        entry = stack.pop()
+        if isinstance(entry, dict):
+            control = entry.get('control')
+            if isinstance(control, str) and control in mapping:
+                entry['control'] = mapping[control]
+                changed = True
+            stack.extend(value for key, value in entry.items()
+                         if key not in ('dual', 'curve', 'hairs') and isinstance(value, (dict, list)))
+        elif isinstance(entry, list):
+            stack.extend(value for value in entry if isinstance(value, (dict, list)))
+    if changed:
+        # The previous identity includes the component source and any adapter revision.
+        finalize_identity(d, d['id'].encode(), identity_revision='native-degree-tilt-v1')
+    return changed
+
+
 def validate_tilt215(d,depth):
-    found=controls(d,NEW)
+    found=controls(d,REV215)
     if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d) or tangent_versioned_scope(d) or stationary_rate_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

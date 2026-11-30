@@ -576,7 +576,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     mode=numeric(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
-    compound=option!='Rotation' and (option in ('h','s','v') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
+    compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
         return []
@@ -1814,7 +1814,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['sizeByPressure']=scaled_curve(d['sizeByPressure'],size_strength)
         notes.append(compatibility('SizeStrength','Checked native SizeValue retained once as per-dab size multiplier, including constant UseCurve=false.','supported'))
     color_decoded=[]
-    axis_color_targets=[]
+    tilt_sensors=('xtilt','ytilt','declination')
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
         hsv_nodes={p.get('name'):p for p in root.findall('param') if p.get('name') in ('Pressure'+option,option+'UseCurve',option+'Value')}
         simple_hsv_types=all(p.get('type') in (None,'string','internal') for p in hsv_nodes.values())
@@ -1873,6 +1873,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if safe_types and numeric_text and (qt_curve or params.get(option+'UseCurve') in ('true','1')):
                 strength=float(raw)
                 node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
+                if node.get('id') in tilt_sensors and math.isfinite(strength) and 0<=strength<=1 and numeric(params.get(option+'curveMode'),0)==0:
+                    local=[]
+                    controls=sensor_controls({**params,option+'UseCurve':'true'},option,local)
+                    if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
+                        if strength!=1:controls[0]['strength']=strength
+                        behavior.setdefault('colorAdjustment',{})[target]=controls[0]
+                        color_decoded.append('Pressure'+option)
+                        notes.extend(local)
+                        continue
                 if math.isfinite(strength) and 0<=strength<=1 and node.get('id')=='pressure' and numeric(params.get(option+'curveMode'),0)==0:
                     curve_params={**params,option+'UseCurve':'true'} if qt_curve else params
                     local=[];controls=sensor_controls(curve_params,option,local)
@@ -1891,24 +1900,37 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if not enabled(params.get('Pressure'+option)):continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
         sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
+        pixel_tilt=engine=='paintbrush' and (_SOURCE_SCOPE.get() or ('',))[0]=='paintbrush'
+        has_tilt=pixel_tilt and any(node.get('id') in tilt_sensors for node in sensors)
+        single_tilt=has_tilt and len(sensors)==1
         supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') or option=='h' and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false') else ())+(('time',) if timed_input else ())
         strength=numeric(params.get(option+'Value'),1)
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
-                and (strength==1 or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id') in ('pressure','speed','distance') and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
-                and numeric(params.get(option+'curveMode'),0)==0 and sensors
-                and all(sensor.get('id') in supported_color_sensors or len(sensors)==1 and sensor.get('id') in ('xtilt','ytilt') and engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' for sensor in sensors)):
+                and (strength==1 or has_tilt or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id') in ('pressure','speed','distance') and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
+                and (has_tilt or numeric(params.get(option+'curveMode'),0)==0) and sensors
+                and all(sensor.get('id') in supported_color_sensors or pixel_tilt and sensor.get('id') in tilt_sensors for sensor in sensors)):
             local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
             if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
-                if option=='h' and len(sensors)>1:
+                tilt_group=controls[0].get('combine') if has_tilt else None
+                if tilt_group is not None:
+                    tilt_group['policy']='native-hue-v1' if option=='h' else 'native-hsv-strength-v1'
+                    tilt_group['constant']=strength
+                    from krita_tilt215 import OLD, DEGREES
+                    for member in tilt_group['scaling']:
+                        if member['control'] in OLD:
+                            member['control']=DEGREES[OLD.index(member['control'])]
+                elif option=='h' and len(sensors)>1:
                     combination=controls[0].get('combine')
                     if not combination or combination.get('mode')!='product' or len(combination['scaling'])>1 or not combination['additive'] or any(c['control']not in ('pressure','time','distance') for c in combination['scaling']) or any(c['control']not in ('random','strokeRandom') for c in combination['additive']):continue
                     combination['policy']='native-hue-v1'
-                if strength!=1 and option=='h':
+                if strength!=1 and single_tilt:
+                    controls[0]['strength']=strength
+                elif strength!=1 and tilt_group is None and option=='h':
                     curve=controls[0].get('curve')
                     if isinstance(curve,dict):curve['samples']=[.5+strength*(x-.5) for x in curve['samples']]
                     elif isinstance(curve,list):controls[0]['curve']=[[x,.5+strength*(y-.5)] for x,y in curve]
                     else:continue
-                elif strength!=1:
+                elif strength!=1 and tilt_group is None:
                     # KisHSVOption applies the stored strength twice around
                     # neutral for saturation/value after sizeLikeValue().
                     if 'combine' in controls[0]:
@@ -1922,7 +1944,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     else:controls[0]['curve']=[[x,(1-strength)/2+strength*strength*y]for x,y in curve]
                 notes.extend(local)
                 behavior.setdefault('colorAdjustment',{})[target]=controls[0]
-                if len(sensors)==1 and sensors[0].get('id') in ('xtilt','ytilt'):axis_color_targets.append(target)
                 color_decoded.append('Pressure'+option)
                 notes.append(compatibility('hsvAdjustment.'+option,'Per-dab signed HSV adjustment retains supported sensor combinations; U8 colorspace quantization and vendor random sequence remain approximate.'))
     ratio_decoded=False
@@ -2879,16 +2900,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del d['tip']['alphaThreshold']['alignment']
-    tilt215=False
     if engine=='paintbrush' and depth==0 and d['version'] in (27,28,29,30,31,57,58,59,60,64,68,75,77,78,79,80,105) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
-            tilt215=True
             notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity, flow, ratio, scatter, softness, sharpness, spacing, mirror and rotation scaling; native device input and rendered strokes require comparison.'))
-    if axis_color_targets and not tilt215:
-        for target in axis_color_targets:behavior['colorAdjustment'].pop(target,None)
-        if not behavior['colorAdjustment']:del behavior['colorAdjustment']
-        notes.append(compatibility('hsvTilt','Axis tilt color response outside revision 215 scope is unsupported.','unsupported'))
     pressurein_controls=[(key,c) for key,items in behavior.get('modulations',{}).items() for c in items if c.get('control')=='pressureIn']
     if pressurein_controls and not COMPONENT190.get():
         old_version=d['version'];d['version']=231
@@ -3610,6 +3625,8 @@ def preset(data,name,catalog,external,depth=0,**options):
                     from legacy_radius872 import definitely_invalid_ascii
                     revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
+        from krita_tilt215 import finalize_native_tilt
+        finalize_native_tilt(result['descriptor'])
         return result
     finally:
         _LEGACY_RESOURCE_POLICY.reset(resource_token)

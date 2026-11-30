@@ -183,6 +183,6 @@ class NativeRateTilt872(unittest.TestCase):
             root=Path(tmp);write_bundle195(root/'own.bundle');catalog=Catalog(root/'out');convert_krita(root/'own.bundle',catalog)
             self.assertEqual(catalog.skipped,[])
             records={Path(r['source']).stem:r['descriptor'] for r in catalog.brushes}
-            for name,control in [('rate-xtilt','kritaTiltX'),('rate-declination','kritaTiltElevation')]:
+            for name,control in [('rate-xtilt','kritaXTiltDegrees'),('rate-declination','kritaDeclination')]:
                 descriptor=records[name];self.assertEqual(descriptor['version'],195)
                 self.assertEqual(descriptor['behavior']['timing']['rateDynamics'][0]['control'],control)

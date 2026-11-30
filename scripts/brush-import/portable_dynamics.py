@@ -18,8 +18,14 @@ def validate_portable_dynamics(controls):
                 raise ValueError('Invalid portable combined dynamic')
             if 'policy'in c and c['policy'] not in ('native-scatter-v1','native-hue-v1','native-hsv-strength-v1','native-darken-v1'):raise ValueError('Invalid combined dynamic policy')
             if c.get('policy')=='native-darken-v1' and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control')!='pressure' or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control')!='random'):raise ValueError('Invalid native darken combination')
-            if c.get('policy')=='native-hue-v1' and (c['mode']!='product' or 'constant'in c or 'absolute'in c or len(c['scaling'])>1 or not 1<=len(c['additive'])<=2 or any(not isinstance(v,dict)or v.get('control')not in ('pressure','time','distance') for v in c['scaling']) or any(not isinstance(v,dict)or v.get('control')not in ('random','strokeRandom') for v in c['additive'])):raise ValueError('Invalid native hue combination')
-            if c.get('policy')=='native-hsv-strength-v1' and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control') not in ('pressure','speed','time','distance') or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control') not in ('random','strokeRandom')):raise ValueError('Invalid native HSV strength combination')
+            from krita_tilt215 import DEGREES
+            tilt_hsv=(c.get('policy') in ('native-hue-v1','native-hsv-strength-v1')
+                      and any(isinstance(v,dict) and v.get('control') in DEGREES for v in c['scaling'])
+                      and 'absolute' not in c and finite(c.get('constant'))
+                      and all(isinstance(v,dict) and v.get('control') in DEGREES+('pressure','speed','time','distance') for v in c['scaling'])
+                      and all(isinstance(v,dict) and v.get('control') in ('random','strokeRandom') for v in c['additive']))
+            if c.get('policy')=='native-hue-v1' and not tilt_hsv and (c['mode']!='product' or 'constant'in c or 'absolute'in c or len(c['scaling'])>1 or not 1<=len(c['additive'])<=2 or any(not isinstance(v,dict)or v.get('control')not in ('pressure','time','distance') for v in c['scaling']) or any(not isinstance(v,dict)or v.get('control')not in ('random','strokeRandom') for v in c['additive'])):raise ValueError('Invalid native hue combination')
+            if c.get('policy')=='native-hsv-strength-v1' and not tilt_hsv and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control') not in ('pressure','speed','time','distance') or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control') not in ('random','strokeRandom')):raise ValueError('Invalid native HSV strength combination')
             if 'constant'in c and not finite(c['constant'],0,5 if c.get('policy')=='native-scatter-v1'else 1):raise ValueError('Invalid combined dynamic constant')
             children=c['scaling']+c['additive']
             absolute=c.get('absolute')
@@ -30,7 +36,7 @@ def validate_portable_dynamics(controls):
             for child in children:validate_portable_dynamics([child])
             continue
         if (not isinstance(control,dict) or set(control)-{'control','minimum','jitter','strength','fade','curve','randomStream','randomSource','period','periodic'}
-                or control.get('control') not in ('pressureIn','perspective','barrelRotation','tangentialPressure','off','pressure','tilt','speed','fade','direction','initialDirection','tiltElevation','kritaTiltElevation','tiltX','tiltY','kritaTiltX','kritaTiltY','azimuth','tiltDirection','random','strokeRandom','dabProgress','time','distance')
+                or control.get('control') not in ('pressureIn','perspective','barrelRotation','tangentialPressure','off','pressure','tilt','speed','fade','direction','initialDirection','tiltElevation','kritaTiltElevation','tiltX','tiltY','kritaTiltX','kritaTiltY','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','azimuth','tiltDirection','random','strokeRandom','dabProgress','time','distance')
                 or (control.get('control')=='strokeRandom' and not (
                     ('randomSource' not in control and type(control.get('randomStream')) is int and 0<=control['randomStream']<=4294967295)
                     or ('randomStream' not in control and keyed(control.get('randomSource')))))
