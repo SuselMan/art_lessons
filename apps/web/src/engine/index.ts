@@ -2774,7 +2774,7 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.curvePenWidth = spacingBrush?.curveTrace?.version===3 ? Math.trunc(snapshot.opts.size) : undefined
     sampler.curveHostTiming167=hasCurveHostTimer167Scope(spacingBrush)?spacingBrush!:undefined
     sampler.particleTiming157=hasParticleTimer157Scope(spacingBrush)?spacingBrush!:undefined
-    sampler.inputKnots=!!(spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
+    sampler.inputKnots=!!(spacingBrush?.version===278&&spacingBrush.dyna||spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
     sampler.captureSourceTime=!!spacingBrush && brushRequiresSourceTime(spacingBrush)
     sampler.initialDirection=snapshot.initialDirection
     sampler.captureSourceAngle=(spacingBrush?.version===265||spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
@@ -7701,10 +7701,16 @@ export class PencilEngine implements PencilEngineAPI {
       const offset=brush.clone.resetSourcePoint||!this._cloneOffset?{x:picked.x-start.x,y:picked.y-start.y}:this._cloneOffset
       clone={...picked,offsetX:offset.x,offsetY:offset.y}
     }
+    let dynaCanvas:BrushSourceContext['dynaCanvas']
+    if(brush?.version===278&&brush.dyna){
+      if(this._infinite)throw Error('Legacy Dyna requires a finite sheet')
+      const {w,h}=this._pageSize()
+      dynaCanvas={width:w,height:h}
+    }
     const normalRotation=brush?.tangentNormal ? Math.atan2(Math.sin(this._authorCameraAngle),Math.cos(this._authorCameraAngle)) : undefined
     const background=brush&&(brush.behavior?.colorMix||brush.hatching?.opaqueBackground||brush.grid?.fillBackground||brush.grid?.mixBackground||brush.spray?.color.mixBackground||brush.spray?.color.fillBackground)?captureHatchingBackground(this._hatchingBackground):undefined
     const pattern=brush&&hasExperimentCurrentPattern158Scope(brush)?this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
-    const brushSource:BrushSourceContext|undefined=projection||gradient||clone||normalRotation!==undefined||background||pattern ? copyBrushSourceContext({version:1,...(pattern?{pattern}:{}),...(background?{background}:{}),...(normalRotation===undefined?{}:{normalRotation}),...(projection?{projection}:{}),...(gradient?{gradient}:{}),...(clone?{clone}:{})}) : undefined
+    const brushSource:BrushSourceContext|undefined=dynaCanvas||projection||gradient||clone||normalRotation!==undefined||background||pattern ? copyBrushSourceContext({version:1,...(dynaCanvas?{dynaCanvas}:{}),...(pattern?{pattern}:{}),...(background?{background}:{}),...(normalRotation===undefined?{}:{normalRotation}),...(projection?{projection}:{}),...(gradient?{gradient}:{}),...(clone?{clone}:{})}) : undefined
     if(brush?.clone?.moveSourcePoint&&!brush.clone.resetSourcePoint&&!this._cloneOffset&&clone)this._cloneOffset={x:clone.offsetX,y:clone.offsetY}
     return {brushSource,opts:{...this._opts,graphiteColor:[...this._opts.graphiteColor],deskColor:[...this._opts.deskColor]},layerId,
       initialDirection:sourceZoom===undefined?0:startCursorDirection(this._sourceCursorHistory,e,sourceZoom,e.pointerType==='touch'),sourceZoom,

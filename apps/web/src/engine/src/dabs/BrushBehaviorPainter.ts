@@ -1190,6 +1190,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(brush.version===278&&brush.dyna)state.dynaCanvas=execution!.brushSource!.dynaCanvas!
     if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
@@ -1418,6 +1419,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Only current changes are dirty. Historical primary coverage remains in
     // scratch and the output tile; it does not require recompositing.
     const bounds = {minX:Math.floor(dirty.minX),minY:Math.floor(dirty.minY),maxX:Math.ceil(dirty.maxX),maxY:Math.ceil(dirty.maxY)}
+    if(brush.version===278&&state.dynaCanvas){
+      bounds.minX=Math.max(0,bounds.minX)
+      bounds.minY=Math.max(0,bounds.minY)
+      bounds.maxX=Math.min(state.dynaCanvas.width,bounds.maxX)
+      bounds.maxY=Math.min(state.dynaCanvas.height,bounds.maxY)
+      if(bounds.maxX<=bounds.minX||bounds.maxY<=bounds.minY)return
+    }
     const secondary = independent ? undefined : behavior.dual?.brush
     const protect=(tip?:TipMaskId,grain?:BrushTextureId,dual?:TipMaskId,dualGrain?:BrushTextureId,grid?:boolean,dualGrid?:boolean,gray?:string,dualGray?:string,mainImage?:NativeImageResource,dualImage?:NativeImageResource,planes?:readonly[string,string,string]):void=>{
       const colorPlanes=planes??originalFrames?.[0].planes
