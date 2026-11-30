@@ -229,6 +229,18 @@ it('admits explicit Krita tilt for native Rate while preserving old controls and
  d.behavior!.modulations.size![0].control='tiltX';d.behavior!.timing.rateDynamics![0].control='tiltX';expect(isBrushLibrary(library(d))).toBe(true)
 })
 
+it('retains the hair compositing choice for timed Bristle Wash',()=>{
+  const lib=library135(), d=lib.brushes[0].descriptor
+  d.version=195
+  d.behavior!.timing=timing()
+  for(const compositing of [false,true]){
+    d.bristle!.compositing=compositing
+    expect(isBrushLibrary(lib)).toBe(true)
+  }
+  d.bristle!.antialias=false
+  expect(isBrushLibrary(lib)).toBe(false)
+})
+
 it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})
 
 it('accepts degree-axis modulation and Rate together in the native stationary role',()=>{

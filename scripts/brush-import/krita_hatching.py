@@ -8,23 +8,11 @@ from brush_contract import finalize_identity,compatibility
 
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
-    # fromXML stores bytearray separately; all other types are QString.
-    # QVariant::toInt first reads a signed 64-bit decimal, then narrows to
-    # signed 32-bit; failed conversions produce 0, which selects Wash.
+    from brush_numeric import qt_paintop_action
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
     if action_node is not None:
-        whitespace=' \t\r\n\v\f' if action_node.get('type')=='bytearray' else ' \t\r\n\v\f\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000'
-        action=_qt_guard_text(action_node)
-        if action_node.get('type')=='bytearray': action=action.split('\x00',1)[0]
-        action=action.strip(whitespace)
-        native_int=0
-        if re.fullmatch(r'[+-]?[0-9]+',action):
-            digits=action.lstrip('+-').lstrip('0') or '0'
-            parsed=int(digits) if len(digits)<=19 else 2**63
-            if action.startswith('-'): parsed=-parsed
-            native_int=((parsed+2**31)%2**32)-2**31 if len(digits)<=19 and -(2**63)<=parsed<2**63 else 0
-        params=dict(params)
-        params['PaintOpAction']='1' if native_int==1 else '2'
+        action=qt_paintop_action(_qt_guard_text(action_node),bytearray=action_node.get('type')=='bytearray')
+        params={**params,'PaintOpAction':action}
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
