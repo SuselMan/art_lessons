@@ -1,10 +1,11 @@
+import {isKritaSpatialFilter} from './kritaSpatialFilter'
 import {noiseRectangle} from './kritaFilterNoise'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
 import{hasFilterGaussian153Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope}from'../presets/stationary195Scopes'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
 import{FilterGaussian153Pass}from'./FilterGaussian153'
 
-const spatialFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp'||(brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush)
+const spatialFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?isKritaSpatialFilter(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp'||(brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush)
 const unsharpFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush)
 import{type BrushDescriptor,type BrushFilter}from'@grafetto/shared'
 import type{PaintTarget}from'../buffers/ILayerBuffer'
@@ -114,6 +115,6 @@ export class FilterSmudge147Pass{
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
   tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}
  }
- finishSpatial(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false):void{if(spatialFilter(brush,validated192)){if(!this.gaussian)throw Error('Gaussian153 programs not prepared');this.gaussian.paint(brush,state,request,validated192)}}
+ finishSpatial(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{if(spatialFilter(brush,validated192)){if(!this.gaussian)throw Error('Gaussian153 programs not prepared');this.gaussian.paint(brush,state,request,validated192,seeds)}}
 
 }

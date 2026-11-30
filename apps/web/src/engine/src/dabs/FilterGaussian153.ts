@@ -1,3 +1,4 @@
+import {isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
 import type{BrushDescriptor}from'@grafetto/shared'
 import{hasFilterUnsharp159Scope,hasFilterGaussian153Scope}from'../presets/stationary195Scopes'
@@ -41,9 +42,9 @@ export class FilterGaussian153Pass{
  private draw(program:WebGLProgram,target:AccumulationBuffer,r:WorldRect):void{const g=this.gl;g.useProgram(program);g.uniform2f(g.getUniformLocation(program,'u_resolution'),target.width,target.height);g.uniform4f(g.getUniformLocation(program,'u_rect'),r.minX,r.minY,r.maxX-r.minX,r.maxY-r.minY);g.bindBuffer(g.ARRAY_BUFFER,this.geometry!);const a=g.getAttribLocation(program,'a_position');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);try{g.drawArrays(g.TRIANGLES,0,6)}finally{g.disableVertexAttribArray(a)}}
  private bind(program:WebGLProgram,items:readonly(readonly[number,AccumulationBuffer,string])[]):void{for(const[unit,buffer,name]of items){this.gl.activeTexture(this.gl.TEXTURE0+unit);this.gl.bindTexture(this.gl.TEXTURE_2D,buffer.texture);this.gl.uniform1i(this.gl.getUniformLocation(program,name),unit)}}
  private store(source:AccumulationBuffer,origin:{x:number;y:number},tile:PaintTarget,r:WorldRect):void{const hit=intersection(extent(tile),r);if(!hit)return;source.copyRegionInto(tile.buffer,hit.minX-origin.x,source.height-(hit.maxY-origin.y),hit.minX-tile.originX,tile.buffer.height-(hit.maxY-tile.originY),hit.maxX-hit.minX,hit.maxY-hit.minY)}
- paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false):void{
-  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
-  if(unsharp&&!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared');const f=brush.filter!;if(!('radiusX'in f))throw Error('Gaussian153 radii missing');request.assertCurrent()
+ paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{
+  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?isKritaSpatialFilter(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
+  if(unsharp&&!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared');const f=brush.filter!;if(!isKritaSpatialFilter(f)&&!('radiusX'in f))throw Error('Gaussian153 radii missing');request.assertCurrent()
   const plan=request.spatial,[filtered,old,u,horizontal]=request.stages.map(x=>x.buffer),g=this.gl,side=plan.side,origin={x:plan.needed.minX,y:plan.needed.minY},world={minX:origin.x,minY:origin.y,maxX:origin.x+side,maxY:origin.y+side},full={minX:0,minY:0,maxX:side,maxY:side},temporary=request.temporaryTiles()
   const privateTextures=new Set([...request.stages.map(x=>x.buffer.texture),...temporary.map(x=>x.buffer.texture)])
   for(const{tile,mask}of plan.destinations)if(privateTextures.has(tile.buffer.texture)||privateTextures.has(mask.texture)||tile.buffer.texture===mask.texture||mask.width!==tile.buffer.width||mask.height!==tile.buffer.height)throw Error('Gaussian153 sampled destination/mask alias')
@@ -52,7 +53,10 @@ export class FilterGaussian153Pass{
   this.sampler.gather(old,world,[{opacity:1,buffer:{resolveVisible:()=>temporary.map(t=>({...t,contentRect:extent(t)}))}}])
   u.beginReplaceDraw();try{g.useProgram(this.over);this.bind(this.over,[[0,filtered,'u_source'],[1,old,'u_old']]);g.uniform1f(g.getUniformLocation(this.over,'u_sourceOver'),filterSourceOver192(brush));g.uniform4f(g.getUniformLocation(this.over,'u_needed'),(plan.update??plan.needed).minX-origin.x,(plan.update??plan.needed).minY-origin.y,(plan.update??plan.needed).maxX-origin.x,(plan.update??plan.needed).maxY-origin.y);this.draw(this.over,u,full)}finally{u.endDraw()}
   // S stage is dead after OVER, so vertical output reuses it; no fifth plane/bank.
-  if(f.kind==='hardBlur'){if(!this.hardBlur)throw Error('Hard Blur program not prepared');filtered.beginReplaceDraw();try{g.useProgram(this.hardBlur);this.bind(this.hardBlur,[[0,u,'u_source']]);this.draw(this.hardBlur,filtered,full)}finally{filtered.endDraw()}}
+  if(isKritaSpatialFilter(f)){
+   const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
+   filtered.writePixels(pixels)
+  }else if(f.kind==='hardBlur'){if(!this.hardBlur)throw Error('Hard Blur program not prepared');filtered.beginReplaceDraw();try{g.useProgram(this.hardBlur);this.bind(this.hardBlur,[[0,u,'u_source']]);this.draw(this.hardBlur,filtered,full)}finally{filtered.endDraw()}}
   else for(const[input,output,axis,radius]of[[u,horizontal,0,f.radiusX],[horizontal,filtered,1,f.radiusY]]as const){
    const wide=f.kind!=='softBlur'&&radius>19,program=wide?this.wideBlur:this.blur
    if(!program)throw Error('Gaussian blur program not prepared')
