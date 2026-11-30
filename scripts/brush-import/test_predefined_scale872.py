@@ -1,7 +1,7 @@
 """Legacy predefined size on public KPP/bundle imports."""
 import copy,io,json,tempfile,unittest,zipfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image,PngImagePlugin
 from brush_contract import Catalog,finalize_identity
 from convert import portable_bundle
 from krita_import import convert_krita
@@ -22,8 +22,43 @@ class PredefinedScale872(unittest.TestCase):
       with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/a.kpp',raw);z.writestr('brushes/own.png',image())
       external=None
      else:path.write_bytes(raw);external={'own.png':image()}
-     c=Catalog(root/'out');convert_krita(path,c,external);self.assertEqual(c.skipped,[]);rec=c.brushes[0];self.assertEqual(rec['sourceDefaults']['sizePx'],expected);self.assertEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw)['id'],rec['descriptor']['id'])
+     c=Catalog(root/'out');convert_krita(path,c,external);self.assertEqual(c.skipped,[]);rec=c.brushes[0];self.assertEqual(rec['sourceDefaults']['sizePx'],expected);self.assertEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw,identity_revision='predefined-legacy-scale-v1' if version in (None,'1') else None)['id'],rec['descriptor']['id']);
+     if version in (None,'1'):self.assertNotEqual(finalize_identity(copy.deepcopy(rec['descriptor']),raw)['id'],rec['descriptor']['id'])
      payload={'library':c.write(),'assets':{a:__import__('base64').b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}};f=root/'portable.json';f.write_text(json.dumps(payload));reopened=Catalog(root/'reopened');portable_bundle(f,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_public_hatching_adapter_cannot_overwrite_revision(self):
+  raw=kpp(engine='hatchingbrush',definition='<Brush type="png_brush" filename="own.png" scale="1"/>')
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'own.png':image()})
+   self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];self.assertIn('hatching',row['descriptor'])
+   self.assertEqual(row['sourceDefaults']['sizePx'],20)
+   self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
+   self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw,identity_revision='predefined-legacy-scale-v1')['id'],row['descriptor']['id'])
+ def test_ignored_invalid_definition_does_not_change_particle_import(self):
+  raw=kpp(engine='particlebrush',definition='<not-well-formed')
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0]
+   self.assertEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
+ def test_public_adapters_preserving_legacy_defaults(self):
+  for engine in ('hairybrush','duplicate','filter','tangentnormal','sketchbrush','colorsmudge'):
+   with self.subTest(engine=engine),tempfile.TemporaryDirectory() as tmp:
+    raw=kpp(engine=engine,mode='copy' if engine=='filter' else 'normal',definition='<Brush type="png_brush" filename="own.png" scale="1"/>',resources='<param name="Filter/id">gaussian blur</param>' if engine=='filter' else '')
+    path=Path(tmp)/'a.kpp';path.write_bytes(raw);catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog,{'own.png':image()})
+    self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0]
+    self.assertEqual(row['sourceDefaults']['sizePx'],20)
+    self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
+ def test_typed_definition_kpp_and_bundle(self):
+  import base64,xml.etree.ElementTree as ET
+  original=Image.open(io.BytesIO(source(None)));root=ET.fromstring(original.info['preset']);node=next(p for p in root.findall('param') if p.get('name')=='brush_definition')
+  node.set('type','bytearray');node.text=base64.b64encode(node.text.encode()).decode();meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();original.save(out,format='PNG',pnginfo=meta);raw=out.getvalue()
+  with tempfile.TemporaryDirectory() as tmp:
+   for bundle in (False,True):
+    folder=Path(tmp)/str(bundle);folder.mkdir();path=folder/('x.bundle' if bundle else 'x.kpp')
+    if bundle:
+     with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/x.kpp',raw);z.writestr('brushes/own.png',image())
+    else:path.write_bytes(raw)
+    catalog=Catalog(folder/'out');convert_krita(path,catalog,None if bundle else {'own.png':image()});self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];self.assertEqual(row['sourceDefaults']['sizePx'],20)
+    self.assertNotEqual(finalize_identity(copy.deepcopy(row['descriptor']),raw)['id'],row['descriptor']['id'])
  def test_independent_child_uses_corrected_resource_diameter(self):
   from test_independent_mask190 import PARAMS
   from test_krita_size_strength import authored

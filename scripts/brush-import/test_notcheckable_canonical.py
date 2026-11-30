@@ -91,7 +91,7 @@ class CanonicalNotCheckable(unittest.TestCase):
             node=next(p for p in root.findall('param') if p.get('name')=='PaintOpAction')
             node.text=action
             if typ:node.set('type',typ)
-            info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'))
+            info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'))
             out=io.BytesIO();image.save(out,format='PNG',pnginfo=info);return out.getvalue()
         for value,typ in (('1',None),(' +001 ',None),('MQ==','bytearray')):
             for bundle in (False,True):

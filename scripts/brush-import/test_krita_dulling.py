@@ -16,7 +16,7 @@ class DullingImportTests(unittest.TestCase):
                 sampling=self.brush(extra)['descriptor']['mixer']['sampling']
                 self.assertEqual(sampling['radius'],.01)
                 combine=sampling['radiusDynamics'][0]['combine'];self.assertEqual(combine['mode'],'sum');self.assertEqual(combine['constant'],.01)
-                self.assertEqual([c['control'] for c in combine['scaling']],['pressure','tiltElevation'])
+                self.assertEqual([c['control'] for c in combine['scaling']],['pressure','kritaDeclination'])
                 extra['SmudgeRadiusValue']='20'
                 sampling=self.brush(extra)['descriptor']['mixer']['sampling'];self.assertEqual(sampling['radius'],.2)
                 self.assertEqual(sampling['radiusDynamics'][0]['combine']['constant'],.2)

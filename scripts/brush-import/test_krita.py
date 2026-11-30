@@ -11,10 +11,22 @@ import convert
 from krita_import import convert_krita, gbr, gih, xml, gaussian_circle, tip_asset
 
 
-def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, implicit_action=False, default_size_sensor=True):
+def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, implicit_action=False, default_size_sensor=True, implicit_curve_history=False, implicit_curve_width=False, implicit_hatching_separation=False):
     definition=definition or '<Brush type="auto_brush" spacing="0.2" angle="0"><MaskGenerator type="circle" ratio="0.5" hfade="1" vfade="1"/></Brush>'
     if not implicit_action and engine in ('sketchbrush', 'curvebrush', 'particlebrush', 'gridbrush', 'spraybrush') and 'name="PaintOpAction"' not in resources:
         resources='<param name="PaintOpAction">1</param>'+resources
+    if engine == 'curvebrush' and not implicit_curve_history and 'name="Curve/strokeHistorySize"' not in resources:
+        resources='<param name="Curve/strokeHistorySize">12</param>'+resources
+    if engine == 'curvebrush' and not implicit_curve_width and 'name="Curve/lineWidth"' not in resources:
+        resources='<param name="Curve/lineWidth">1</param>'+resources
+    if engine == 'hatchingbrush' and not implicit_hatching_separation and 'name="Hatching/separation"' not in resources:
+        resources='<param name="Hatching/separation">6</param>'+resources
+    if engine == 'spraybrush':
+        # Synthetic fixtures must explicitly author positive native geometry;
+        # Krita's absent configuration fields resolve to zero, not defaults.
+        for key,value in (('Spray/diameter','100'),('Spray/scale','1'),('Spray/aspect','1')):
+            if f'name="{key}"' not in resources:
+                resources=f'<param name="{key}">{value}</param>'+resources
     size_use = '' if engine == 'duplicate' and 'name="SizeUseCurve"' in resources else '<param name="SizeUseCurve">true</param>'
     size_sensor = '<param name="SizeSensor"><![CDATA[<params id="pressure"><curve>0,0;0.5,0.2;1,1;</curve></params>]]></param>' if default_size_sensor and not (engine == 'duplicate' and 'name="SizeSensor"' in resources) else ''
     preset=f'<Preset name="QA Krita" paintopid="{engine}"><param name="brush_definition"><![CDATA[{definition}]]></param><param name="CompositeOp">{mode}</param>{size_use}{size_sensor}{resources}</Preset>'
@@ -24,6 +36,38 @@ def kpp(definition=None, resources='', engine='paintbrush', mode='normal', *, im
 
 
 class KritaTests(unittest.TestCase):
+    def test_kpp_version_and_legacy_embedded_resources(self):
+        source=Image.open(io.BytesIO(kpp()))
+        original=source.info['preset']
+        for version,embedded,accepted in [('2.2',False,True),('5.0',False,True),('2.2',True,True),('5.0',True,False),('5.1',False,False),('',False,False),(None,False,False)]:
+            with self.subTest(version=version,embedded=embedded),tempfile.TemporaryDirectory() as tmp:
+                text=original.replace('</Preset>','<resources><resource filename="x.gbr" md5sum="invalid">AA==</resource></resources></Preset>') if embedded else original
+                meta=PngImagePlugin.PngInfo();meta.add_text('preset',text)
+                if version is not None:meta.add_text('version',version)
+                path=Path(tmp)/'Version.kpp';Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=meta)
+                catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                self.assertEqual(bool(catalog.brushes),accepted)
+                self.assertEqual(bool(catalog.skipped),not accepted)
+                if version not in ('2.2','5.0'):
+                    self.assertIn('KPP version',catalog.skipped[0]['reasons'][0])
+
+    def test_legacy_resource_policy_survives_adapters_and_is_reset(self):
+        mask='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
+        cases=[('paintbrush',''),('paintbrush','<param name="PaintOpSettings/isAirbrushing">true</param>'),('paintbrush',mask),('duplicate',''),('spraybrush','<param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>')]
+        invalid='<resources><resource filename="x.gbr" md5sum="invalid">AA==</resource></resources>'
+        for engine,extra in cases:
+            with self.subTest(engine=engine,extra=extra),tempfile.TemporaryDirectory() as tmp:
+                source=Image.open(io.BytesIO(kpp(engine=engine,resources=extra)));source.load()
+                xml_text=source.info['preset'].replace('</Preset>',invalid+'</Preset>')
+                results=[]
+                for version in ('2.2','5.0'):
+                    meta=PngImagePlugin.PngInfo();meta.add_text('version',version);meta.add_text('preset',xml_text)
+                    path=Path(tmp)/(version+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=meta)
+                    catalog=convert.Catalog(Path(tmp)/('out'+version));convert_krita(path,catalog);results.append(catalog)
+                self.assertEqual(len(results[0].brushes),1,results[0].skipped)
+                self.assertEqual(results[1].brushes,[])
+                self.assertIn('checksum',results[1].skipped[0]['reasons'][0])
+
     def test_entity_rejection_is_case_insensitive_with_bounded_scan(self):
         from krita_import import xml
         self.assertEqual(xml('<Preset><param name="safe">ok</param></Preset>').tag,'Preset')
@@ -265,7 +309,7 @@ class KritaTests(unittest.TestCase):
                 original=Image.open(io.BytesIO(kpp(engine='colorsmudge')))
                 root=E.fromstring(original.info['preset'])
                 for key,value in params.items(): E.SubElement(root,'param',{'name':key}).text=value
-                meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+                meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
                 p=Path(tmp)/'Rates.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
                 c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
                 self.assertEqual(c.skipped,[])
@@ -346,7 +390,7 @@ class KritaTests(unittest.TestCase):
             original=Image.open(io.BytesIO(kpp()));root=E.fromstring(original.info['preset'])
             child='<Brush type="auto_brush" spacing="0.5"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>'
             for name,value in [('MaskingBrush/Enabled','true'),('MaskingBrush/MasterSizeCoeff','0.5'),('MaskingBrush/Preset/brush_definition',child)]:E.SubElement(root,'param',{'name':name}).text=value
-            meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+            meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
             p=Path(tmp)/'Mask.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
             c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
             dual=c.brushes[0]['descriptor']['behavior']['dual']
@@ -373,7 +417,7 @@ class KritaTests(unittest.TestCase):
         import xml.etree.ElementTree as E
         original=Image.open(io.BytesIO(kpp()));root=E.fromstring(original.info['preset'])
         for key,value in [('PressureScatter','true'),('ScatterValue','0.8'),('Scattering/AxisX','false'),('Scattering/AxisY','true'),('ScatterSensor','<params id="pressure"/>')]:E.SubElement(root,'param',{'name':key}).text=value
-        meta=PngImagePlugin.PngInfo();meta.add_text('preset',E.tostring(root,encoding='unicode'))
+        meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'Scatter.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
             c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c);d=c.brushes[0]['descriptor']
@@ -383,10 +427,25 @@ class KritaTests(unittest.TestCase):
             self.assertFalse(any(n['feature']=='activeDynamics' for n in c.brushes[0]['compatibility']))
 
     def test_native_krita_composite_identifiers(self):
-        for source,target in [('linear light','linearLight'),('hard mix','kritaHardMix'),('darker color','darkerColor')]:
+        for source,target in [('linear light','linearLight'),('hard mix','kritaHardMix'),('darker color','darkerColor'),('inverse_subtract','linearBurn')]:
             with tempfile.TemporaryDirectory() as tmp:
                 p=Path(tmp)/'Mode.kpp';p.write_bytes(kpp(mode=source));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)
                 self.assertEqual(c.brushes[0]['descriptor']['behavior']['rendering']['blendMode'],target)
+
+    def test_inverse_subtract_uses_sdr_linear_burn_in_both_painting_modes(self):
+        for action in ('1','2'):
+            descriptors=[]
+            for mode in ('inverse_subtract','linear_burn'):
+                with tempfile.TemporaryDirectory() as tmp:
+                    p=Path(tmp)/'Mode.kpp'
+                    p.write_bytes(kpp(mode=mode, resources=f'<param name="PaintOpAction">{action}</param>'))
+                    catalog=convert.Catalog(Path(tmp)/'out');convert_krita(p,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    brush=catalog.brushes[0]
+                    self.assertFalse(any(n['feature']=='blendMode' and n['status']=='unsupported' for n in brush['compatibility']))
+                    descriptor=brush['descriptor'].copy();descriptor.pop('id')
+                    descriptors.append(descriptor)
+            self.assertEqual(*descriptors)
 
     def test_rejects_xml_entities_and_bad_gbr(self):
         with self.assertRaises(ValueError):xml('<!DOCTYPE a [<!ENTITY x "bad">]><a>&x;</a>')

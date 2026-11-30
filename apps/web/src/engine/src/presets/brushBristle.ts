@@ -32,7 +32,7 @@ export function bristleGeometryStamps(brush:BrushDescriptor,dab:Dab,state:Bristl
  const ordinal=state.ordinal++,dx=dab.x-previous.x,dy=dab.y-previous.y
  let mouse=1
  if(b.mousePressure){state.oldPressure=(4*state.oldPressure+.02+Math.max(0,1-Math.hypot(dx,dy)/20))/5;mouse=1-state.oldPressure}
- const scale=dab.size*b.scale*mouse,shear=2*dab.pressure*mouse*b.shear,c=Math.cos(-dab.angle),sn=Math.sin(-dab.angle),out:BristleGeometryStamp[]=[]
+ const scale=dab.size*(b.scale*(b.maskExpansion??1))*mouse,shear=2*dab.pressure*mouse*b.shear,c=Math.cos(-dab.angle),sn=Math.sin(-dab.angle),out:BristleGeometryStamp[]=[]
  const hairs=resize?state.initialization!.hairs:b.hairs
  for(let i=0;i<hairs.length;i++){
   const [x,y,length]=hairs[i],random=(salt:number)=>(brushDabRandom(seed^Math.imul(ordinal+1,0x9e3779b9),i*2+salt)*2-1)*b.random

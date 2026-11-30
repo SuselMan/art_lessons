@@ -11,7 +11,7 @@ FIXTURE=json.loads((Path(__file__).parent/'fixtures/grid_wash137_controls.json')
 def authored(action='2',extra=None):
  tree=ET.Element('Preset',{'name':'Own Grid137 derivative','paintopid':'gridbrush'})
  for k,v in{**FIXTURE['params'],'PaintOpAction':action,**(extra or{})}.items():ET.SubElement(tree,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
 class GridWash137(unittest.TestCase):
  def native(self,tmp,action='2',extra=None):
   raw=authored(action,extra);file=Path(tmp)/'Own.kpp';file.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(file,c);self.assertFalse(c.skipped);self.assertEqual(len(c.brushes),1);return c,raw
@@ -74,7 +74,7 @@ class GridWash137(unittest.TestCase):
     elif case in ('flowCurve','opacityCurve','sizeCurve'):d[{'flowCurve':'flowByPressure','opacityCurve':'opacityByPressure','sizeCurve':'sizeByPressure'}[case]]=[[0,0],[1,1]]
     elif case=='dynamics':b['dynamics']={'opacity':{}}
     elif case=='width':g['width']=1025
-    elif case=='division':g['division']=17
+    elif case=='division':g['division']=26
     else:g['border']=[-1,0]
     file.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)

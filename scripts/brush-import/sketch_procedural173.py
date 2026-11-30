@@ -8,7 +8,7 @@ def sketch_procedural173_scope(d):
     t,b,s=d.get('tip'),d.get('behavior'),d.get('sketch')
     if not all(obj(v)for v in(t,b,s)):return False
     p,r=t.get('profile'),b.get('rendering')
-    if t.get('kind')!='procedural'or t.get('rotation')!='fixed'or t.get('hardness')!=1 or type(t.get('aspect'))not in(int,float)or not math.isfinite(t['aspect'])or not 1<=t['aspect']<=16 or any(k not in('kind','hardness','aspect','angle','rotation','profile')for k in t):return False
+    if t.get('kind')!='procedural'or t.get('rotation')!='fixed'or t.get('hardness')!=1 or type(t.get('aspect'))not in(int,float)or not math.isfinite(t['aspect'])or not 1<=t['aspect']<=100 or any(k not in('kind','hardness','aspect','angle','rotation','profile')for k in t):return False
     if not obj(p)or p.get('kind')!='standard'or p.get('shape')not in('ellipse','rectangle')or type(p.get('antialias'))is not bool or any(k not in('kind','shape','horizontalFade','verticalFade','antialias')for k in p)or any(type(p.get(k))not in(int,float)or not math.isfinite(p[k])or not 0<=p[k]<=1 for k in('horizontalFade','verticalFade')):return False
     if s.get('version')!=1 or s.get('mode')!='mask'or s.get('maskSignal')!='procedural-standard-v1'or 'maskSize'in s or any(k not in('version','mode','maskSignal','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','distanceOpacityPolicy','antialias','dynamics')for k in s):return False
     if any(type(s.get(k))not in(int,float)or not math.isfinite(s[k])or not lo<=s[k]<=hi for k,lo,hi in [('width',.01,1000),('offset',-10,10),('probability',0,1)]):return False

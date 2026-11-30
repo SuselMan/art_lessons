@@ -1,0 +1,73 @@
+"""Public Pixel text tips use a captured immutable coverage bank."""
+import base64,io,json,tempfile,unittest,zipfile
+from pathlib import Path
+from PIL import Image
+from brush_contract import Catalog,finalize_identity
+from krita_import import convert_krita
+from convert import portable_bundle
+from test_krita import kpp
+
+FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+class PixelTextTip872(unittest.TestCase):
+ def test_shared_helper_ignores_predefined_fields_and_uses_native_spacing(self):
+  import xml.etree.ElementTree as ET
+  from native_mask190 import text_resource
+  base='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"'
+  plain,extra={},{}
+  a,_=text_resource(ET.fromstring(base+'/>'),plain)
+  b,_=text_resource(ET.fromstring(base+' scale="9" angle="2" useAutoSpacing="1" autoSpacingCoeff="7"/>'),extra)
+  self.assertEqual(a.attrib,b.attrib);self.assertEqual(plain,extra);self.assertEqual(a.get('spacing'),'1.0')
+  self.assertEqual(a.get('BrushVersion'),'1');self.assertNotIn('scale',a.attrib)
+ def test_filter_text_ignores_foreign_scale_and_preserves_identity(self):
+  with tempfile.TemporaryDirectory() as t:
+   sizes=[]
+   for i,scale in enumerate(('1','9')):
+    raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'" scale="'+scale+'"/>',engine='filter',mode='copy',resources='<param name="Filter/id">invert</param>')
+    path=Path(t)/(str(i)+'.kpp');path.write_bytes(raw);c=Catalog(Path(t)/('filter'+str(i)));convert_krita(path,c)
+    self.assertFalse(c.skipped);row=c.brushes[0];sizes.append(row['sourceDefaults']['sizePx'])
+    self.assertEqual(row['descriptor']['id'],finalize_identity(dict(row['descriptor']),raw,identity_revision='text-ignored-scale-v1')['id'])
+   self.assertEqual(sizes[0],sizes[1])
+ def test_native_legacy_brush_version_doubles_text_size(self):
+  with tempfile.TemporaryDirectory() as t:
+   sizes=[]
+   for i,version in enumerate((None,'1','2','')):
+    attr='' if version is None else ' BrushVersion="'+version+'"'
+    raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'"'+attr+'/>')
+    path=Path(t)/(str(i)+'.kpp');path.write_bytes(raw);c=Catalog(Path(t)/('out'+str(i)));convert_krita(path,c)
+    self.assertFalse(c.skipped);row=c.brushes[0];sizes.append(row['sourceDefaults']['sizePx'])
+    revision='text-legacy-scale-v1' if version in (None,'1') else None
+    self.assertEqual(row['descriptor']['id'],finalize_identity(dict(row['descriptor']),raw,identity_revision=revision)['id'])
+   self.assertEqual(sizes[0],2*sizes[2]);self.assertEqual(sizes[1],sizes[0]);self.assertEqual(sizes[3],sizes[2])
+ def test_empty_pipe_fails_closed_public_pixel(self):
+  with tempfile.TemporaryDirectory() as t:
+   raw=kpp('<Brush type="kis_text_brush" text="" pipe="true" font="'+FONT+'"/>')
+   path=Path(t)/'empty.kpp';path.write_bytes(raw);c=Catalog(Path(t)/'out');convert_krita(path,c)
+   self.assertFalse(c.brushes);self.assertIn('Empty text pipe',c.skipped[0]['reasons'][0])
+ def test_raster_budget_rejects_before_image_allocation(self):
+  import xml.etree.ElementTree as ET
+  from unittest.mock import patch
+  from native_mask190 import text_resource
+  definition=ET.fromstring('<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>')
+  with patch('native_mask190._TEXT_RASTER_BUDGET',1),patch('native_mask190.Image.new',side_effect=AssertionError('image allocated')) as image:
+   with self.assertRaisesRegex(ValueError,'Text frames exceed resource budget'):text_resource(definition,{})
+   image.assert_not_called()
+ def test_public_static_pipe_and_portable(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   for mode,expect_pipe in [('false',False),('TRUE',False),('true',True)]:
+    with self.subTest(mode=mode):
+     raw=kpp('<Brush type="kis_text_brush" text="AB" font="'+FONT+'" pipe="'+mode+'"/>')
+     path=root/(mode+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+mode));convert_krita(path,c)
+     self.assertEqual(c.skipped,[]);row=c.brushes[0];d=row['descriptor'];self.assertEqual(row['source'],path.name)
+     self.assertEqual(d.get('tip',{}).get('animation',{}).get('mode')=='incremental',expect_pipe)
+     self.assertEqual(d['id'],finalize_identity(dict(d),raw,identity_revision='text-legacy-scale-v1')['id'])
+     self.assertTrue(any(n['feature']=='pixelTextTip' and n['status']=='approximate' for n in row['compatibility']))
+     self.assertEqual(Image.open(io.BytesIO(base64.b64decode(row['preview'].split(',')[1]))).size,(2,2))
+     data={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
+     portable=root/(mode+'.json');portable.write_text(json.dumps(data));reopened=Catalog(root/('round'+mode));portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_bundle_and_unsupported_texture_do_not_drop_other_presets(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);p=root/'x.bundle';definition='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>'
+   with zipfile.ZipFile(p,'w') as z:
+    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/bad.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param>'))
+   c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(len(c.brushes),1);self.assertEqual(len(c.skipped),1)

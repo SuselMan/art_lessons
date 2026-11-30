@@ -1,7 +1,9 @@
+import {isBrushCurve} from './brushCurves.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 /** RGB normal-vector encoding over the ordinary brush mask. */
 export interface BrushTangentNormal {
-  version:1
+  version:1|274
+  alphaDarken?:'creamy'|'hard'
   direction:'tilt'|'direction'|'mix'|'rotation'
   channels:[number,number,number]
   elevationSensitivity:number
@@ -14,6 +16,7 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   if(d.tangentNormal===undefined)return true
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const t=d.tangentNormal,b=d.behavior
+  if(d.version===273||record(t)&&t.version===274)return hasTangentNormalWash136Scope(d,policy)
   return isTangentNormalOptions(t,stationary||d.version===209,[216,217].includes(Number(d.version)))
     &&([216,217].includes(Number(d.version)) ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation')    &&d.model==='stamp'&&d.paperInteraction===0
     &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet'].every(k=>d[k]===undefined)
@@ -37,6 +40,31 @@ function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boole
 export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(value,policy)
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),n=(v:unknown,a:number,b:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b
+ if(obj(value)&&obj(value.tangentNormal)&&(value.version===273||value.tangentNormal.version===274)){
+   const options={...value.tangentNormal},tip=value.tip,behavior=value.behavior
+   const timed=stationary&&options.version===274
+   if(!(timed||value.version===273&&options.version===1)||!obj(tip)||!obj(behavior)
+     ||!['creamy','hard'].includes(String(options.alphaDarken))||typeof options.alphaDarken!=='string'
+     ||!n(value.flow,0,1)||!isBrushCurve(value.flowByPressure,1,256,true))return false
+   const projected={...behavior}
+   for(const key of ['modulations','dynamics']){
+     const controls=behavior[key]
+     if(controls!==undefined){
+       if(!obj(controls))return false
+       const copy={...controls};delete copy.flow;projected[key]=copy
+     }
+   }
+   if(timed){
+     if(typeof options.sharpnessChecked!=='boolean')return false
+     delete projected.timing
+     if(!tip.alphaThreshold)delete options.sharpnessChecked
+   }
+   const geometry=tip.alphaThreshold?209:tip.kind==='bitmap'?207:tip.aspect!==1?206:136
+   delete options.alphaDarken
+   options.version=1
+   if(options.direction==='rotation')options.direction='tilt'
+   return hasTangentNormalWash136Scope({...value,version:geometry,behavior:projected,tangentNormal:options,flow:1,flowByPressure:[[0,1],[1,1]]})
+ }
  if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.tangentNormal)||typeof value.tangentNormal.direction!=='string'||!isTangentNormalOptions(value.tangentNormal,stationary||value.version===209,value.version===217))return false
  const t=value.tip,b=value.behavior,g=t.profile,r=b.rendering
  const bitmap=value.version===207,point=value.version===209
@@ -44,7 +72,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
  const one=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&n(p[0],0,1)&&p[1]===1)
  return Number.isInteger(value.version)&&Number(value.version)>=136&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)
  &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet','texture','scatter'].every(k=>value[k]===undefined)
- &&(!point||one(value.sizeByPressure))&&maskOk&&([206,207].includes(Number(value.version))?n(t.aspect,1,16):t.aspect===1)&&n(t.hardness,0,1)&&t.rotation==='fixed'&&typeof t.angle==='number'&&Number.isFinite(t.angle)
+ &&(!point||one(value.sizeByPressure))&&maskOk&&([206,207].includes(Number(value.version))?n(t.aspect,1,value.version===206?100:16):t.aspect===1)&&n(t.hardness,0,1)&&t.rotation==='fixed'&&typeof t.angle==='number'&&Number.isFinite(t.angle)
  &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'speedInput','rendering','spacing','rotation','modulations','dynamics','strokeInput'].includes(k))
  &&(b.modulations===undefined||obj(b.modulations)&&Object.keys(b.modulations).every(k=>['size','opacity','angle'].includes(k)))
  &&(b.dynamics===undefined||obj(b.dynamics)&&Object.keys(b.dynamics).every(k=>['size','opacity','angle'].includes(k)))

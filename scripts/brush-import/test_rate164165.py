@@ -28,7 +28,7 @@ class Rate164165Tests(unittest.TestCase):
     with tempfile.TemporaryDirectory()as tmp:
      current=preset(raw,'own.kpp',Catalog(Path(tmp)/'current'),{},timed_input=True);args=[raw,root,params,'own.kpp',Catalog(Path(tmp)/'baseline'),{}]
      if family=='Sketch':args.append(lambda name:None)
-     if family=='Sketch':
+     if family in ('Sketch','Deform'):
       # The pinned adapter predates the explicit private bridge. Keep its old
       # adapter semantics while using current dependencies (mixed baseline).
       import krita_import
@@ -37,17 +37,12 @@ class Rate164165Tests(unittest.TestCase):
       with patch.object(krita_import,'preset',side_effect=lambda *a,**kw:real(*a,**{**kw,'_adapter_private':True})):
        previous=baseline(*args,timed_input=True)
      else:previous=baseline(*args,timed_input=True)
-     if family=='Sketch':
+     if family in ('Sketch','Deform'):
       old=previous['descriptor'];new=current['descriptor']
       self.assertEqual(old['opacityByPressure'],[[0,1],[1,1]]);self.assertEqual(new['opacityByPressure'],[[0,0],[1,1]]);old['opacityByPressure']=new['opacityByPressure']
       self.assertNotEqual(old['id'],new['id']);self.assertEqual(finalize_identity(copy.deepcopy(new),raw)['id'],new['id']);old['id']=new['id']
       notes=[n for n in current['compatibility'] if n['feature']=='OpacityCurve'];self.assertEqual(len(notes),1);self.assertEqual(notes[0]['status'],'approximate');current['compatibility']=[n for n in current['compatibility'] if n['feature']!='OpacityCurve']
       warnings=[w for w in current['warnings'] if w.startswith('OpacityCurve:')];self.assertEqual(len(warnings),1);current['warnings']=[w for w in current['warnings'] if not w.startswith('OpacityCurve:')]
-     elif family=='Deform':
-      # Native Deform does not consume Pixel Flow; the newer adapter removes
-      # that misleading copied diagnostic without altering its descriptor.
-      notes=[n for n in previous['compatibility'] if n['feature']=='FlowCurve'];self.assertEqual(len(notes),1);previous['compatibility']=[n for n in previous['compatibility'] if n['feature']!='FlowCurve']
-      warnings=[w for w in previous['warnings'] if w.startswith('FlowCurve:')];self.assertEqual(len(warnings),1);previous['warnings']=[w for w in previous['warnings'] if not w.startswith('FlowCurve:')]
      self.assertEqual(current,previous)
  def test_native_fuzzy_ignore_wash_and_portable_invalid_preoutput(self):
   for family in['Sketch','Deform']:

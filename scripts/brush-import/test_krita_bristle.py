@@ -46,12 +46,14 @@ class BristleTests(unittest.TestCase):
 
     def test_rotated_soak_preserves_raw_source_pixel_coordinates(self):
         definition='<Brush type="auto_brush" density="1" randomness="0" angle="1.58825"><MaskGenerator id="default" type="circle" ratio=".43" hfade=".5" vfade=".5" diameter="57" spikes="2" antialiasEdges="0"/></Brush>'
-        options='<param name="HairyBristle/density">32</param><param name="HairyBristle/scale">5</param><param name="HairyInk/enabled">true</param><param name="HairyInk/soak">true</param><param name="HairyInk/inkAmount">4</param><param name="PressureRotation">true</param><param name="RotationSensor">&lt;params id="ascension"/&gt;</param>'
+        options='<param name="HairyBristle/density">32</param><param name="HairyBristle/scale">-10</param><param name="HairyInk/enabled">true</param><param name="HairyInk/soak">true</param><param name="HairyInk/inkAmount">4</param><param name="PressureRotation">true</param><param name="RotationSensor">&lt;params id="ascension"/&gt;</param>'
         data=kpp(engine='hairybrush',definition=definition,resources=options)
         with tempfile.TemporaryDirectory() as tmp:
             result=preset(data,'soak.kpp',Catalog(Path(tmp)),{})
         d=result['descriptor'];h=d['bristle'];self.assertEqual(d['version'],205)
         self.assertGreater(h['soak']['initialSide'],57)
+        self.assertEqual(h['scale'],-10)
+        self.assertAlmostEqual(h['maskExpansion'],h['soak']['initialSide']/57)
         self.assertTrue(all(abs(v*h['soak']['initialSide']-round(v*h['soak']['initialSide']))<1e-9 for x,y,_ in h['hairs'] for v in (x,y)))
         from bristle_soak139 import bristle_soak139_scope
         self.assertTrue(bristle_soak139_scope(d))
@@ -84,13 +86,45 @@ class BristleTests(unittest.TestCase):
         self.assertEqual(d['version'],140);self.assertEqual(d['bristle']['soak'],{'sourcePolicy':'canonical-begin-v1','initialSide':4,'resizePolicy':'mask-population-v1'})
         old=self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param>')['descriptor']
         self.assertEqual(old['version'],72);self.assertNotIn('soak',old['bristle'])
-    def test_signed_scale_retains_authored_noink_geometry_but_not_ink_scope(self):
-        d=self.convert('<param name="HairyBristle/scale">-0.78</param>')['descriptor']
-        self.assertEqual(d['bristle']['scale'],-.78)
-        with self.assertRaisesRegex(ValueError,'scale'):self.convert('<param name="HairyInk/enabled">true</param><param name="HairyBristle/scale">-0.78</param>')
+    def test_signed_scale_reaches_ink_and_noink_profiles(self):
+        from convert import validate_portable_profile
+        for scale in (-10,-.78,0,10):
+            for options in ('','<param name="HairyInk/enabled">true</param>','<param name="HairyInk/enabled">true</param><param name="HairyInk/soak">true</param>'):
+                with self.subTest(scale=scale,options=options):
+                    d=self.convert(options+f'<param name="HairyBristle/scale">{scale}</param>')['descriptor']
+                    self.assertEqual(d['bristle']['scale'],scale)
+                    validate_portable_profile(d)
 
     def test_density_is_checked(self):
         with self.assertRaisesRegex(ValueError,'density'):self.convert('<param name="HairyBristle/density">101</param>')
+    def test_zero_density_is_an_empty_fixed_population(self):
+        d=self.convert('<param name="HairyBristle/density">0</param>')['descriptor']
+        self.assertEqual(d['bristle']['hairs'],[])
+        self.assertNotIn('initialization',d['bristle'])
+        from convert import validate_portable_profile
+        validate_portable_profile(d)
+        with self.assertRaisesRegex(ValueError,'Empty Bristle'):
+            self.convert('<param name="HairyBristle/density">0</param><param name="HairyInk/enabled">true</param>')
+
+    def test_low_density_retains_native_seventh_opaque_pixel(self):
+        from convert import validate_portable_profile
+        extra = '<param name="HairyBristle/density">0.01</param>'
+        first = self.convert(extra)['descriptor']
+        self.assertEqual(first['bristle']['hairs'], [[0, -.25, 1]])
+        self.assertEqual(self.convert(extra)['descriptor'], first)
+        validate_portable_profile(first)
+
+    def test_signed_bristle_random_is_preserved_in_ink_and_noink(self):
+        for ink in (False,True):
+            extra='<param name="HairyBristle/random">-3</param>'
+            if ink:extra+='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param>'
+            with self.subTest(ink=ink):
+                descriptor=self.convert(extra)['descriptor']
+                self.assertEqual(descriptor['bristle']['random'],-3)
+                import convert
+                convert.validate_portable_profile(descriptor)
+        with self.assertRaisesRegex(ValueError,'random'):
+            self.convert('<param name="HairyBristle/random">-101</param>')
 
     def test_aliased_alpha_winner_is_admitted_separately_from_legacy(self):
         b=self.convert('<param name="HairyBristle/useCompositing">false</param>',aa=False)['descriptor']
@@ -102,6 +136,30 @@ class BristleTests(unittest.TestCase):
         ink=d['bristle']['ink'];self.assertEqual(len(ink['depletion']),4)
         self.assertEqual(ink['pressureWeight'],.25);self.assertEqual(ink['inkDepletionWeight'],70)
         self.assertTrue(ink['useOpacity']);self.assertFalse(ink['useSaturation'])
+    def test_disabled_out_of_range_weights_normalize_but_enabled_reject(self):
+        base='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param>'
+        for key,output in [('pressureWeights','pressureWeight'),('bristleLengthWeights','bristleLengthWeight'),('bristleInkAmountWeight','bristleInkAmountWeight'),('inkDepletionWeight','inkDepletionWeight')]:
+            for value in ('-1','101'):
+                param=f'<param name="HairyInk/{key}">{value}</param>'
+                with self.subTest(key=key,value=value):
+                    row=self.convert(base+'<param name="HairyInk/useWeights">false</param>'+param)
+                    self.assertFalse(row['descriptor']['bristle']['ink']['useWeights'])
+                    self.assertEqual(row['descriptor']['bristle']['ink'][output],50 if output=='inkDepletionWeight' else .5)
+                    self.assertTrue(any(n['feature']=='nativeIgnored.bristleWeights' for n in row['compatibility']))
+                    with self.assertRaisesRegex(ValueError,'Bristle ink setting outside bounded range'):
+                        self.convert(base+'<param name="HairyInk/useWeights">true</param>'+param)
+
+    def test_active_weights_use_native_integer_fields(self):
+        base='<param name="HairyInk/enabled">true</param><param name="HairyInk/inkAmount">4</param><param name="HairyInk/useWeights">true</param>'
+        for value,expected in [('0',0),('50',0),('99',0),('100',1)]:
+            options=''.join(f'<param name="HairyInk/{key}">{value}</param>' for key in ('pressureWeights','bristleLengthWeights','bristleInkAmountWeight','inkDepletionWeight'))
+            with self.subTest(value=value):
+                ink=self.convert(base+options)['descriptor']['bristle']['ink']
+                self.assertEqual([ink[k] for k in ('pressureWeight','bristleLengthWeight','bristleInkAmountWeight')],[expected]*3)
+                self.assertEqual(ink['inkDepletionWeight'],int(value))
+        with self.assertRaisesRegex(ValueError,'Noncanonical active Bristle integer weight'):
+            self.convert(base+'<param name="HairyInk/pressureWeights">50.5</param>')
+
     def test_invalid_amount_remains_explicit(self):
         for key,value in [('inkAmount','1'),('inkAmount','65537')]:
             with self.assertRaises(ValueError):self.convert('<param name="HairyInk/enabled">true</param><param name="HairyInk/'+key+'">'+value+'</param>')

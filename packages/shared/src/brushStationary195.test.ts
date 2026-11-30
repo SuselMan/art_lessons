@@ -28,6 +28,15 @@ function pixel(): BrushDescriptor {
 const library = (d: BrushDescriptor): BrushLibrary => ({ schemaVersion: 1, assets: [], skipped: [], brushes: [{ name: 'Authored195', source: 'own.kpp', warnings: [], descriptor: d }] })
 
 describe('whole root Stationary195 admission', () => {
+  it('admits Deform host-only refresh and rejects invalid recipients or rates', () => {
+    const l=library160(),d=l.brushes[0].descriptor
+    d.version=195;d.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(d)).toEqual({family:'deform',callback:'refreshOnly'})
+    expect(isBrushLibrary(l)).toBe(true)
+    const p=pixel();p.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(p)).toBeNull()
+    d.behavior!.timing={...timing(),hostOnly:true};expect(isBrushLibrary(l)).toBe(false)
+  })
   it('admits a real full Pixel and preserves its literal identity', () => {
     const d = pixel(), before = JSON.stringify(d)
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'effective' })
@@ -105,6 +114,9 @@ describe('whole root Stationary195 admission', () => {
     const d = pixel()
     d.tip = { ...d.tip, kind: 'procedural', profile: { kind: 'circleBand', antialias: true } }
     d.behavior!.rendering!.accumulation = 'maxAlpha'
+    expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
+    expect(isBrushLibrary(library(d))).toBe(true)
+    d.behavior!.erase = true
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
     expect(isBrushLibrary(library(d))).toBe(true)
     d.behavior!.timing!.rateDynamics = [{ control: 'pressure', minimum: 0, jitter: 0 }]
@@ -215,4 +227,25 @@ it('admits explicit Krita tilt for native Rate while preserving old controls and
  d.behavior!.modulations={size:[{control:'tiltX',minimum:0,jitter:0}]};expect(isBrushLibrary(library(d))).toBe(true)
  d.behavior!.modulations.size![0].control='kritaTiltY';expect(isBrushLibrary(library(d))).toBe(false)
  d.behavior!.modulations.size![0].control='tiltX';d.behavior!.timing.rateDynamics![0].control='tiltX';expect(isBrushLibrary(library(d))).toBe(true)
+})
+
+it('retains the hair compositing choice for timed Bristle Wash',()=>{
+  const lib=library135(), d=lib.brushes[0].descriptor
+  d.version=195
+  d.behavior!.timing=timing()
+  for(const compositing of [false,true]){
+    d.bristle!.compositing=compositing
+    expect(isBrushLibrary(lib)).toBe(true)
+  }
+  d.bristle!.antialias=false
+  expect(isBrushLibrary(lib)).toBe(false)
+})
+
+it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})
+
+it('accepts degree-axis modulation and Rate together in the native stationary role',()=>{
+ const d=pixel()
+ d.behavior!.timing={...timing(),rateDynamics:[{control:'kritaYTiltDegrees',minimum:0,jitter:0}]}
+ d.behavior!.modulations={size:[{control:'kritaDeclination',minimum:0,jitter:0}]}
+ expect(isBrushLibrary(library(d))).toBe(true)
 })

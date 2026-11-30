@@ -7,11 +7,11 @@ from native_timing195 import clock_enabled
 import io
 import struct
 import hashlib
-import math,re
+import math
 import xml.etree.ElementTree as ET
 from PIL import Image, PngImagePlugin
 from brush_contract import finalize_identity,compatibility
-from brush_numeric import numeric
+from brush_numeric import numeric, qt_text_int
 from legacy_radius872 import auto_generator_diameter
 
 
@@ -47,7 +47,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
             # The closed scope bounds the diameter Krita actually applies, which
             # for a legacy 2.2 bundle is the "radius" attribute (#872): resolve
             # it through the shared helper so the bounds cannot be bypassed.
-            if not whole194 and (g is None or g.get('id','default')!='default'or g.get('type','circle')not in('circle','rect')or numeric(g.get('spikes'),2)!=2 or numeric(definition.get('density'),1)!=1 or numeric(definition.get('randomness'),0)!=0 or not .01<=auto_generator_diameter(g,1)<=256 or not .0625<=numeric(g.get('ratio'),1)<=1):raise ValueError('Sketch173 mask-selected procedural generator outside closed scope')
+            if not whole194 and (g is None or g.get('id','default')!='default'or g.get('type','circle')not in('circle','rect')or numeric(g.get('spikes'),2)!=2 or numeric(definition.get('density'),1)!=1 or numeric(definition.get('randomness'),0)!=0 or not .01<=auto_generator_diameter(g,1)<=256 or not .01<=numeric(g.get('ratio'),1)<=1):raise ValueError('Sketch173 mask-selected procedural generator outside closed scope')
             if not whole194 and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase','MaskingBrush/Enabled','PressureSoftness','PressureSharpness'))or params.get('PaintOpAction','1')!='1':raise ValueError('Sketch173 outside static root ordinary scope')
             procedural=True
         elif definition.get('type')not in('gbr_brush','png_brush'):raise ValueError('Sketch mask-selected mode requires captured static bitmap alpha')
@@ -85,10 +85,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if width_text is None:width=1
     else:
         node=next((p for p in reversed(root.findall('param')) if p.get('name')=='Sketch/lineWidth'),None)
-        text=width_text.strip(' \t\r\n\v\f') if node is not None and node.get('type')=='bytearray' else width_text.strip()
-        digits=text.lstrip('+-').lstrip('0')
-        width=int(text) if re.fullmatch(r'[+-]?[0-9]+',text) and len(digits)<=10 and len(text)<4000 else 0
-        if not -2147483648<=width<=2147483647:width=0
+        width=qt_text_int(width_text,bytearray=node is not None and node.get('type')=='bytearray')
         if width>1000:raise ValueError('Sketch setting outside bounded range: Sketch/lineWidth')
     nonpositive_width=width<=0
     width=max(width,.01)
@@ -126,7 +123,8 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         if node.get('name') in qt_sketch_true:
             node.attrib.pop('type',None);node.text='true'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,private_external,_allow_texture_material=False,_adapter_private=True)
+    simple_source={} if simple and whole194 else None
+    result=preset(out.getvalue(),name,catalog,private_external,_allow_texture_material=False,_adapter_private=True,_sketch_source_capture=simple_source)
     d=result['descriptor'];d['version']=44 if simple else(114 if enabled(params.get('Sketch/distanceOpacity'))else 101)
     # Pixel's derived integer-image bank is not Sketch's native selection mask.
     # New101 reads the already-captured alpha plane with its explicit own law.
@@ -140,6 +138,12 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     behavior['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     d['sketch']={'version':1,'mode':'simple'if simple else'mask',**({'maskSize':mask_size}if not simple and not procedural else{}),'width':width,'offset':number('Sketch/offset',30,-1000,1000)/100,'probability':number('Sketch/probability',.5,0,1),
                  **{target:enabled(params.get('Sketch/'+source,str(default).lower())) for target,source,default in [('connect','makeConnection',True),('magnetify','magnetify',True),('randomRGB','randomRGB',False),('randomOpacity','randomOpacity',False),('distanceDensity','distanceDensity',True),('distanceOpacity','distanceOpacity',False),('antialias','antiAliasing',False)]}}
+    if whole194:
+        d['sketch']['precision']='krita-v1'
+        if simple:
+            geometry=simple_source.get('autoRatio',simple_source.get('dimensions'))
+            if geometry is None:raise ValueError('Missing native Sketch brush geometry')
+            d['sketch']['simpleGeometry']=geometry
     if not simple and d['sketch']['distanceOpacity']:d['sketch']['distanceOpacityPolicy']='generic-clamp-v1'
     notes=[];controls={}
     for option,key in [('Line width','width'),('Offset scale','offset'),('Density','probability')]:

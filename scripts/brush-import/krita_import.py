@@ -86,6 +86,7 @@ def xml(data):
 
 # Retain original engine through adapters that construct private Pixel presets.
 _SOURCE_SCOPE = ContextVar('krita_canonical_source_scope', default=None)
+_LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=False)
 
 
 def _canonical_not_checkable(params, option):
@@ -99,7 +100,7 @@ def _canonical_not_checkable(params, option):
     if engine=='paintbrush': return option in ('Opacity','Flow')
     if option=='Opacity':
         return engine in ('sketchbrush','spraybrush','deformbrush','colorsmudge','duplicate','tangentnormal','curvebrush')
-    return option=='Flow' and engine=='tangentnormal' and action in (None,'1')
+    return option=='Flow' and engine=='tangentnormal' and action in (None,'1','2')
 
 
 def enabled(value):
@@ -225,7 +226,7 @@ def gih(data, preserve_color=False):
         params=dict(pairs)
         if len(params)!=len(pairs):
             raise ValueError('Duplicate GIH header parameter')
-        dimensions=None
+        dimensions=None;deferred_dimension_stride=False
         dim_text=params.get('dim','1')
         # QStringView::toInt() returns 0 on invalid/overflow input; Krita
         # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
@@ -241,11 +242,16 @@ def gih(data, preserve_color=False):
             keys=list(params)
             if any(keys.index('dim')>keys.index(key)for key in names):raise ValueError('GIH dim must precede dimension selectors')
             dimensions=[{'mode':params[f'sel{i}'],'rank':int(params[f'rank{i}'])}for i in range(dim)]
-            if any(v['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental')) for v in dimensions)or all(v['mode']=='constant'for v in dimensions):raise ValueError('Unsupported GIH dimension selector')
+            if any(v['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for v in dimensions)or all(v['mode']=='constant'for v in dimensions):raise ValueError('Unsupported GIH dimension selector')
             product=math.prod(v['rank']for v in dimensions)
             # Krita divides ncells by each rank using integer division. Permit
             # surplus cells only when every resulting stride remains unchanged.
-            if count<product or count//dimensions[0]['rank']!=product//dimensions[0]['rank']:raise ValueError('Unsupported GIH ncells strides')
+            if count<product:raise ValueError('Unsupported GIH ncells strides')
+            if count//dimensions[0]['rank']!=product//dimensions[0]['rank']:
+                # Defer only bounded, non-random modes until actual EOF is known.
+                if count>256 or product>256 or any(v['mode'] not in ('constant','pressure','incremental') for v in dimensions):
+                    raise ValueError('Unsupported GIH ncells strides')
+                deferred_dimension_stride=True
         # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
         # A positive rank gives zero stride for a missing ncells; for explicit
         # zero (clamped to one) the rank must exceed one. Pressure/incremental
@@ -302,11 +308,27 @@ def gih(data, preserve_color=False):
             sel0='constant'
         if dim==1 and 'dim' in params and 'ncells' not in params and (active_angular or sel0!='constant' and not zero_stride and not(sel0=='incremental' and rank==0)):
             raise ValueError('Unsupported GIH selection without ncells: native zero stride may retain RNG or movement effects')
-        if dim==1 and active_angular and sel0!='angular':
-            # Krita never clears needsMovement when a later selector overwrites
-            # Angular. A non-angular descriptor would lose canPaintFor's gate.
+        overwritten_angular=(dim==1 and active_angular and sel0=='constant' and declared_sel0=='constant')
+        if dim==1 and active_angular and sel0!='angular' and not overwritten_angular:
+            # Other overwritten selectors need their own selection semantics.
             raise ValueError('Unsupported GIH overwritten angular movement gate')
         demotion=None
+        # For finite nonnegative native drawing speed the bounded velocity law at
+        # rank zero is qRound([-0.5, 0]), i.e. zero under Qt5 rounding.
+        # Unlike Angular, Velocity does not enable needsMovement.
+        if dim==1 and rank==0 and sel0=='velocity':
+            demotion={'declaredMode':'velocity','declaredRank':0}
+            sel0='constant'
+        # In native pressure's bounded 0..1 domain, int(.5-pressure) is
+        # zero by truncation toward zero, and Pressure has no movement gate.
+        if dim==1 and rank==0 and sel0=='pressure':
+            demotion={'declaredMode':'pressure','declaredRank':0}
+            sel0='constant'
+        # Finite tilt times rank zero and integer rank/2 both yield zero.
+        # Tilt modes do not enable the Angular needsMovement gate.
+        if dim==1 and rank==0 and sel0 in ('xtilt','ytilt'):
+            demotion={'declaredMode':sel0,'declaredRank':0}
+            sel0='constant'
         if dim==1 and declared_sel0 is not None and rank==0 and sel0 in('incremental','angular'):
             # Krita sanitize() demotes a zero-rank incremental/angular selection
             # to constant, because selectPost() would divide by zero. The
@@ -321,8 +343,9 @@ def gih(data, preserve_color=False):
             # selection with a zero rank survives and selectPost() then asks
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
-            raise ValueError('Unsupported GIH random selection with a zero rank')
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and (sel0 not in('random','incremental')or not 1<=rank<=256))):
+            raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
+        sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt','angular') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
+        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
         if zero_stride:
             sel0='constant'
@@ -331,19 +354,19 @@ def gih(data, preserve_color=False):
     mode='dimensions'if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
-    if mode in ('random','incremental') and count>256:
+    if mode in ('random','incremental') and count>256 and not (mode=='random' and count<=1024 and rank==count and params.get('ncells')==str(count)):
         raise ValueError('Unsupported legacy GIH declared frame count')
     if mode=='angular' and not 2<=count<=256:raise ValueError('GIH angular rank must be2..256')
     if mode in('xtilt','ytilt')and not 2<=count<=256:raise ValueError('GIH tilt rank must be2..256')
     if mode=='velocity' and count>256:
         raise ValueError('Unsupported GIH velocity declared rank above256')
-    frames=[];offset=second+1;pixels=0;coloured=False
+    frames=[];frame_channels=[];offset=second+1;pixels=0;coloured=False
     for _ in range(count):
         # Krita loads valid frames until exact EOF, then indexes modulo the
         # actual count. Its official fairy-dust pipe declares4 but contains1.
         if offset==len(data) and frames:
             break
-        if len(frames)>=(1024 if dimensions is not None else 256):
+        if len(frames)>=(1024 if dimensions is not None or mode=='random' and count>256 else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
             raise ValueError('Truncated GIH frame')
@@ -351,20 +374,37 @@ def gih(data, preserve_color=False):
         if header_size>MAX_XML or w*h>MAX_PIXELS or channels not in (1,4):
             raise ValueError('GIH frame exceeds limits')
         length=header_size+w*h*channels
+        if mode=='random' and count>256 and (w*h>1024*1024-pixels):
+            raise ValueError('GIH cumulative pixel limit')
         frame=gbr(data[offset:offset+length],preserve_color)
-        frames.append(frame);pixels+=w*h;coloured|=channels==4;offset+=length
-        if pixels>MAX_PIXELS:
+        frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
+        if pixels>(1024*1024 if mode=='random' and count>256 else MAX_PIXELS):
             raise ValueError('GIH cumulative pixel limit')
     if offset!=len(data):
         raise ValueError('GIH trailing bytes or frame count mismatch')
     decoded_count=len(frames)
-    # The color/material GIH contracts currently admit at most 256 tensor
-    # cells and no surplus frames. Keep new rank-one descriptors within those
-    # shared bounds until all material paths support the wider alpha policy.
-    if dimensions and any(v['rank']==1 for v in dimensions):
-        product=math.prod(v['rank'] for v in dimensions)
-        if product>256 or decoded_count>product:
-            raise ValueError('Rank-one GIH tensor exceeds shared material bounds')
+    if deferred_dimension_stride:
+        # Native and row-major strides may differ by whole EOF frame cycles.
+        # A power-of-two EOF count also preserves the uint32 sum wrap.
+        if decoded_count & (decoded_count-1) or decoded_count>product or len(set(frame_channels))!=1:
+            raise ValueError('Unsupported GIH deferred ncells strides')
+        native_stride=count;portable_stride=product
+        for dimension in dimensions:
+            native_stride//=dimension['rank'];portable_stride//=dimension['rank']
+            if (native_stride-portable_stride)%decoded_count:
+                raise ValueError('Unsupported GIH deferred ncells strides')
+    if sensor_stride and dimensions is None:
+        # The uint32 wrap and the selector cycle both disappear modulo the
+        # actual frame count when it divides 2**32 and stride*rank=ncells.
+        # Signed overflow in Krita's multiplication is undefined and is not
+        # claimed as equivalent; only its defined input domain is supported.
+        if decoded_count & (decoded_count-1) or count%decoded_count:
+            raise ValueError('Strided GIH sensor selection requires a power-of-two actual frame count dividing ncells')
+        if len(set(frame_channels))!=1:raise ValueError('Strided GIH sensor selection requires uniform frame channels')
+        stride=count//rank
+        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
+            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
+        frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
     if dimensions is None and mode in('random','incremental') and rank not in(0,count):
         # Krita multiplies the selector by floor(ncells/rank), then takes the
         # actual EOF frame count modulo. Repeated references encode the same
@@ -374,7 +414,7 @@ def gih(data, preserve_color=False):
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and mode in('random','incremental') and rank not in(0,count) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{})}
+    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'overwrittenAngular':True}if overwritten_angular else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{}),**({'equivalentDimensionStride':True}if deferred_dimension_stride else{})}
 
 
 def tip_asset(mask,catalog,warnings):
@@ -454,11 +494,19 @@ def image_coverage(image, application=0):
 def lightness_planes(image, definition):
     # Native metadata absence matters: explicit AutoAdjustMidPoint=false
     # suppresses the pre-version2 adjustment migration.
+    version_text=definition.get('AdjustmentVersion','1')
+    version_text=version_text.strip()
+    if re.fullmatch(r'[+-]?[0-9]+',version_text):
+        digits=version_text.lstrip('+-').lstrip('0') or '0'
+        version_value=int(digits) if len(digits)<=10 else 2147483649
+        if version_text.startswith('-'):version_value=-version_value
+        if not -2147483648<=version_value<=2147483647:version_value=0
+    else:version_value=0
     return compile_lightness_planes(image,
         midpoint=int(numeric(definition.get('AdjustmentMidPoint'),127)),
         brightness=numeric(definition.get('BrightnessAdjustment'),0),
         contrast=numeric(definition.get('ContrastAdjustment'),0),
-        adjustment_version=int(numeric(definition.get('AdjustmentVersion'),1)),
+        adjustment_version=version_value,
         auto_midpoint=enabled(definition.get('AutoAdjustMidPoint')) if definition.get('AutoAdjustMidPoint') is not None else None)
 
 
@@ -528,7 +576,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     mode=numeric(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
-    compound=option!='Rotation' and (option in ('h','s','v') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
+    compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
         return []
@@ -615,7 +663,7 @@ def size_like_controls(params, option, notes, *, allow_time=False):
 # Public native entry policy; private adapters and explicit legacyFalse stay unchanged.
 DEFAULT_NATIVE_INPUT_POLICY='bounded-root-pixel-timing-v1'
 
-def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None):
+def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=False, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
     if type(sequential_xy) is not bool: raise ValueError('Sequential XY opt-in must be an explicit boolean')
     if type(stroke_input) is not bool: raise ValueError('Stroke input opt-in must be an explicit boolean')
     if type(_allow_texture_material) is not bool: raise ValueError('Private texture origin must be boolean')
@@ -653,34 +701,61 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth or any(clock_enabled(params, k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
             raise ValueError('Implicit Krita Wash with timer or nested brush is not supported')
         params['PaintOpAction']='2'
+    simple_sketch=False
+    if engine=='sketchbrush':
+        mode=next((p for p in root.findall('param') if p.get('name')=='Sketch/simpleMode'),None)
+        simple_sketch=(_qt_guard_text(mode) or '').lower() not in ('','0','false')
+    tangent_flow_wash=_SOURCE_SCOPE.get()==('tangentnormal','2') and engine in ('tangentnormal','paintbrush')
+    if tangent_flow_wash:
+        # KisFlowOption is not checkable. Qt's explicit false spellings apply
+        # to UseCurve, while an absent UseCurve enables the default pressure sensor.
+        params['PressureFlow']='true'
+        for node in root.findall('param'):
+            key=node.get('name')
+            if key=='FlowSensor' and node.get('type')=='bytearray':
+                params[key]=base64.b64decode(''.join((node.text or '').split()),validate=True).decode('utf-8')
+            if key in ('FlowUseCurve','FlowUseSameCurve','CustomFlow'):
+                text=_qt_guard_text(node)
+                params[key]='false' if text.lower() in ('','0','false') else 'true'
+                node.attrib.pop('type',None)
+                node.text=params[key]
     native_source_time=False
     for pen_key,pen_value in params.items():
         if TIMING195.get()and pen_key=='RateSensor':continue
         # These native paintops never consume Flow/Mirror; their adapters strip
         # the captured fields. Do not parse stale, potentially invalid sensors
         # before that family-specific filtering has happened.
-        if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
+        if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush','gridbrush','tangentnormal') and not tangent_flow_wash and pen_key=='FlowSensor' and not _canonical_not_checkable(params,'Flow'):continue
+        if engine=='roundmarker' and pen_key in ('FlowSensor','OpacitySensor','RotationSensor','MirrorSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','Texture/Strength/Sensor','hSensor','sSensor','vSensor','DarkenSensor'):continue
         if engine=='gridbrush' and pen_key=='OpacitySensor':continue
         if engine=='spraybrush' and pen_key=='SpacingSensor':continue
         # DuplicateOp does not read these options. Its adapter discards them,
         # so even malformed unused sensor XML must not affect import.
         if engine=='duplicate' and pen_key in ('FlowSensor','ScatterSensor','RatioSensor','SoftnessSensor','SharpnessSensor','SpacingSensor'):continue
-        if pen_key=='RotationSensor' and (engine in ('hatchingbrush','curvebrush') or engine=='sketchbrush' and enabled(params.get('Sketch/simpleMode'))):continue
+        if pen_key=='RotationSensor' and (engine in ('hatchingbrush','curvebrush') or simple_sketch):continue
         if engine in ('hairybrush','hatchingbrush','sketchbrush','curvebrush') and pen_key=='MirrorSensor':continue
         option=pen_key[:-6] if pen_key.endswith('Sensor') else ''
         checked='true' if _canonical_not_checkable(params,option) else params.get('Pressure'+option,params.get(option+'UseCurve','false') if option in ('Opacity','Flow') else 'false')
         if not option or not enabled(checked)or not enabled(params.get(option+'UseCurve','true')):continue
+        if engine=='roundmarker' and pen_key=='SpacingSensor':
+            sensor_node=next((p for p in root.findall('param') if p.get('name')==pen_key),None)
+            if sensor_node is not None and sensor_node.get('type')=='bytearray':
+                try:pen_value=base64.b64decode(''.join(pen_value.split()),validate=True).decode('utf-8')
+                except (ValueError,UnicodeError):raise ValueError('Unsupported typed Round-marker SpacingSensor') from None
         if pen_value=='':
             # Krita's sensor pack resolves an empty definition to pressure.
             pen_value='<params id="pressure"/>'
         pen_nodes=xml(pen_value);pen_nodes=list(pen_nodes.findall('ChildSensor'))if pen_nodes.get('id')=='sensorslist'else[pen_nodes]
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
-        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush'or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
+        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
-            params[p.get('name')]=base64.b64decode(''.join((p.text or '').split()),validate=True).decode('utf-8')
+            raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
+            from native_timing195 import decode_native_property
+            key=p.get('name')
+            params[key]=decode_native_property(engine,key,raw)
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
@@ -719,6 +794,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 field='Texture/Pattern/'+key
                 if field in params:
                     params[field]=str(qt_text_int(params[field],bytearray=nodes[field].get('type')=='bytearray'))
+    # KisEmbeddedTextureData::isNull disables the option before lookup,
+    # including when an orphaned embedded payload exists. Limit this path to
+    # ordinary root Pixel with the canonical multiply mode and no mask.
+    null_texture_candidate=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
+        and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+        and enabled(params.get('Texture/Pattern/Enabled'))
+        and params.get('Texture/Pattern/TexturingMode','0')=='0'
+        and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
+    null_texture_mask_node=next((p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled'),None) if null_texture_candidate else None
+    null_texture_mask=_qt_guard_text(null_texture_mask_node) if null_texture_candidate else None
+    null_texture=(engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None
+        and _SOURCE_SCOPE.get()[0]=='paintbrush' and _allow_texture_material
+        and (null_texture_mask is None or null_texture_mask.lower() in ('','0','false'))
+        and enabled(params.get('Texture/Pattern/Enabled'))
+        and params.get('Texture/Pattern/TexturingMode','0')=='0'
+        and all(not params.get('Texture/Pattern/'+field,'') for field in ('PatternMD5','PatternMD5Sum','PatternFileName','Name')))
+    if null_texture:params['Texture/Pattern/Enabled']='false'
     # Qt QVariant(QString/QByteArray) converts literal yes/no to true. Apply
     # only to the checked root Pixel texture Strength flag; other checkboxes
     # keep their existing policies.
@@ -764,22 +856,37 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             and depth==0 and _allow_texture_material and clock_enabled(params, 'PaintOpSettings/isAirbrushing')):
         timed_input=True
     eraser=params.get('CompositeOp') in ('erase','destination-out') or enabled(params.get('Krita/erase'))
+    # The source Pixel preset's EraserMode takes precedence over CompositeOp.
+    # Synthetic bridges and masking children do not own that source flag.
+    if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
+        eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
     pattern_external = _pattern_bundle_resources(external)
+    archive_external = _archive_resource_keys(external)
+    abr_external = _abr_bundle_resources(external)
     if COMPONENT190.get():
         def native_resource190(key):
             value=external[key]
             return value()if callable(value)else value
         resources={key:(lambda key=key:native_resource190(key))for key in external}
     else:resources=dict(external)
-    resources = _BundleResources(resources, pattern_external)
+    resources = _BundleResources(resources, pattern_external, abr_external)
+    resources.archive_keys.update(archive_external)
     reference_resources = {}
     reference_resource_names = {}
+    reference_resource_types = {}
+    reference_resource_origins = {}
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
     def external_match(filename, md5, *, pattern=False):
         pool = dict(external)
         if pattern:
+            # Pattern lookup must not consider a brush, gradient, or other
+            # typed bundle member just because it shares the checksum. A
+            # bare explicitly supplied filename retains its legacy binding.
+            pool={key:value for key,value in pool.items() if
+                  (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower()=='patterns' and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')))
+                  or (len(PurePosixPath(key).parts)==1 and key==PurePosixPath(filename).name and key not in archive_external and not isinstance(value,_ArchiveResource))}
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         named = [key for key in pool if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         def match(keys):
@@ -817,7 +924,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             named_set = set(named)
             selected = match(key for key in pool if key not in named_set)
         return selected
-    for resource in root.findall('./resources/resource'):
+    # Native 2.2 presets resolve linked resources externally; only 5.0
+    # interprets the embedded resource element. Carry the root policy through
+    # synthetic adapters and mask PNGs even if their metadata is absent/5.0.
+    for resource in ([] if _LEGACY_RESOURCE_POLICY.get() or image.info.get('version')=='2.2' else root.findall('./resources/resource')):
         filename = resource.get('filename') or resource.get('name', '')
         if not filename or len(resource.text or '') > MAX_XML:
             raise ValueError('Invalid embedded Krita resource')
@@ -841,23 +951,38 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             raise ValueError('Conflicting Krita resource reference: '+filename)
         reference_resources[filename] = payload
         reference_resource_names[filename] = selected_name
+        reference_resource_types.setdefault(filename,set()).add(resource.get('type'))
+        reference_resource_origins[filename]=selected_name if selected is not None else None
         resources[filename] = payload
         # Krita 5/6 may store a brush resource name without the PNG suffix.
         if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
             alias=filename+'.png'
             if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
-            reference_resources[alias]=payload;resources[alias]=payload
-    def resource(filename, *, pattern=False, md5=''):
-        # Texture bestMatch prefers checksum over filename. Restrict this new
-        # behavior to BMP/TIFF candidates so legacy resource resolution stays
-        # unchanged; a later pass can migrate the other formats separately.
+            reference_resources[alias]=payload;reference_resource_types.setdefault(alias,set()).add('brushes');resources[alias]=payload
+    name_matched=False
+    def resource(filename, *, pattern=False, md5='', name=''):
+        nonlocal name_matched
+        # Texture bestMatch prefers checksum over filename, regardless of the
+        # filename's extension. Only explicitly scoped pattern resources may
+        # participate in this cross-name lookup.
         if pattern and md5:
             candidates = dict(pattern_external)
-            if filename.lower().endswith(('.bmp','.tif','.tiff')):
-                for key, value in resources.items():
-                    if PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns': candidates.setdefault(key, value)
+            for key, value in resources.items():
+                if (PurePosixPath(key).parts and PurePosixPath(key).parts[0].lower() == 'patterns'
+                    and (key not in reference_resource_types or 'patterns' in reference_resource_types[key])
+                    and key.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))):
+                    candidates.setdefault(key, value)
+            candidate_items=list(candidates.items())
+            # KPP 5 side-loaded patterns enter Krita's resource DB before the
+            # texture's bestMatch lookup, even if the texture has no filename.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff')):continue
+                if reference_resource_origins.get(key) in candidates:continue
+                candidate_items.append((candidate_name,payload))
             matched = []
-            for candidate_name, value in candidates.items():
+            for candidate_name, value in candidate_items:
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
                 if digest is not None and digest != md5: continue
                 payload = value() if callable(value) else value
@@ -867,19 +992,67 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 if digest == md5: matched.append((candidate_name, payload))
             if matched:
                 if any(value != matched[0][1] for _, value in matched): raise ValueError('Ambiguous Krita pattern checksum')
-                # PAT requires its actual suffix; use the archive member rather
-                # than a differently named KPP lookup hint.
-                matched.sort(key=lambda item: not item[0].lower().endswith('.pat'))
+                # PAT bytes need the PAT decoder. Raster bytes with an invalid
+                # PAT suffix must not outrank an otherwise identical PNG.
+                pat_payload=len(matched[0][1])>=24 and matched[0][1][20:24]==b'GPAT'
+                matched.sort(key=lambda item: item[0].lower().endswith('.pat') != pat_payload)
                 return matched[0][1], matched[0][0]
+        # Krita checks resource name only if filename is empty and MD5 did
+        # not match. PAT uses its valid header name (or filename if empty);
+        # PNG/BMP/TIFF/JPEG use the filename as initialized by KoResource.
+        if pattern and not filename and name:
+            if '\ufffd' in name or len(name.encode('utf-8'))>4096:
+                raise ValueError('Unsupported Krita PAT name lookup encoding or length')
+            named=None
+            for candidate_name,value in pattern_external.items():
+                payload=None
+                suffix=PurePosixPath(candidate_name).suffix.lower()
+                if suffix=='.pat':
+                    pat_name=value.pattern_name if isinstance(value,_ArchiveResource) else ...
+                    if pat_name is ...:
+                        if isinstance(value,_ArchiveResource):
+                            pat_name=_archive_pat_header_name(value);value.pattern_name=pat_name
+                        else:
+                            payload=value() if callable(value) else value
+                            pat_name=_valid_pat_header_name(payload,len(payload),PurePosixPath(candidate_name).name)
+                    if not pat_name or pat_name!=name:continue
+                elif suffix not in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg') or PurePosixPath(candidate_name).name!=name:
+                    continue
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,value,payload)
+            # KPP 5.0 side-loaded patterns are imported into Krita's memory
+            # storage before linked resources are resolved. Only nonempty PAT
+            # header names are stable when that import deduplicates filenames.
+            for key,payload in reference_resources.items():
+                if 'patterns' not in reference_resource_types.get(key,set()):continue
+                candidate_name=reference_resource_names.get(key,key)
+                if not candidate_name.lower().endswith('.pat'):continue
+                if reference_resource_origins.get(key) in pattern_external:continue
+                if _valid_pat_header_name(payload,len(payload))!=name:continue
+                if named is not None:raise ValueError('Ambiguous Krita pattern name: '+name)
+                named=(candidate_name,payload,payload)
+            if named is not None:
+                name_matched=True
+                payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
+                return payload,named[0]
+            # Other KoPattern formats or a global resource can have this name;
+            # a local miss cannot justify silently choosing embedded data.
+            raise ValueError('Unsupported unresolved Krita pattern name: '+name)
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
-        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
+        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
         if bound:
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
         pool = dict(resources)
         if pattern:
+            for key,types in reference_resource_types.items():
+                if 'patterns' not in types:pool.pop(key,None)
+            for key,value in list(pool.items()):
+                parts=PurePosixPath(key).parts
+                if parts and ((len(parts)>1 and parts[0].lower()!='patterns' and 'patterns' not in reference_resource_types.get(key,set())) or (len(parts)==1 and (key in archive_external or isinstance(value,_ArchiveResource)) and key not in reference_resource_types)):
+                    pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
         if not filename or not matches:
@@ -897,11 +1070,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 result.setdefault('warnings',[]).append('resourceChecksum: '+detail)
         return result
     if engine == 'tangentnormal':
+        if depth and _tangent_source_action(root)=='2':
+            raise ValueError('Tangent Wash requires a root brush')
         from krita_tangent_normal import tangent_normal_preset
         return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external))
     if engine == 'mypaintbrush':
         from mypaint_import import mypaint_preset
-        if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Unsupported MyPaint composite/timing mode')
+        from native_timing195 import _native_bool
+        if any(_native_bool(params,k) and not clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Unsupported MyPaint timer boolean')
         timer177=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
         if clock_enabled(params, 'AirbrushOption/isAirbrushing')and not timer177:raise ValueError('Unsupported MyPaint composite/timing mode')
         if timer177 and(depth or not _allow_texture_material):raise ValueError('MyPaint177 requires root genuine KPP')
@@ -909,13 +1085,45 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         # pressure-opacity mapping. The runtime already initializes that kernel.
         missing_json='MyPaint/json' not in params
         mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
-        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase',surface_policy='krita-legacy-v1',embedded=True)
+        erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+        reset_eraser=_native_bool({'value':_qt_guard_text(erase_node) if erase_node is not None else 'false'},'value')
+        if not reset_eraser and params.get('CompositeOp','normal') not in ('normal','erase'):
+            raise ValueError('Unsupported MyPaint composite/timing mode')
+        external_erase=reset_eraser or params.get('CompositeOp')=='erase'
+        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
+        if depth:result['descriptor']['mypaint'].pop('inputPolicy')
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')
         if timer177:
+            if external_erase and not re.fullmatch(r'[ \t\r\n\v\f]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[ \t\r\n\v\f]*',params.get('PaintOpSettings/rate','20')):
+                raise ValueError('Unsupported MyPaint256 Qt host rate encoding')
             from mypaint_timer177 import apply_kpp_mypaint_timer177
             result=apply_kpp_mypaint_timer177(result,params,depth=depth)
+        if external_erase and timer177 and not depth and result['descriptor']['version']==177:
+            result['descriptor']['version']=256
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+            result['descriptor']['behavior']['timing']['ignoreDistanceSpacing']=_native_bool(params,'PaintOpSettings/ignoreSpacing')
+            result['compatibility'].append(compatibility('mypaintExternalErase256','Krita external erase applies at each timed MyPaint dab; surface raster, timing jitter and colour-space rounding remain approximate.'))
+            result['warnings'].append('mypaintExternalErase256: Native surface raster, timing jitter and colour-space rounding remain approximate.')
+        if external_erase and not depth and not timer177 and result['descriptor']['version'] in (55,156):
+            # The same legacy callback ignores paint_mode and applies external erase
+            # for both movement and libmypaint's internal dabs_per_second.
+            result['descriptor']['mypaint'].pop('surfacePolicy',None)
+            result['descriptor']['version']=255
+            result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
+            result['compatibility'].append(compatibility('mypaintExternalErase255','Krita external erase is applied at each MyPaint dab; surface raster and native colour-space rounding remain approximate.'))
+            result['warnings'].append('mypaintExternalErase255: Native surface raster and colour-space rounding remain approximate.')
+        elif external_erase and depth:
+            raise ValueError('Nested MyPaint external erase requires a supported surface compositor')
+        elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+            result['descriptor']['version']=244
+        if not depth:
+            from mypaint_sampling257 import apply_krita_sampling
+            apply_krita_sampling(result['descriptor'],result['compatibility'])
+            if 'kritaSampling' in result['descriptor']['mypaint']:
+                note=result['compatibility'][-1]
+                result['warnings'].append(note['feature']+': '+note['detail'])
         result['name']=root.get('name')or result['name']
         result['descriptor']=finalize_identity(result['descriptor'],data)
         return with_resource_notes(result)
@@ -927,7 +1135,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(filter_preset(data,root,params,name,catalog,external))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
-        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'dynabrush':
         if depth:raise ValueError('DynaDraw requires root preset')
         from krita_dyna import dyna_preset
@@ -942,7 +1150,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             from native_particle_mask212 import lower_particle_mask212
             return with_resource_notes(lower_particle_mask212(data,root,params,name,catalog,external))
         from krita_particle import particle_preset
-        return with_resource_notes(particle_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        result=particle_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY))
+        if depth and result['descriptor']['version'] in (271,272):raise ValueError('Wide Particle requires a root preset')
+        return with_resource_notes(result)
     if engine == 'gridbrush':
         from krita_grid import grid_preset
         return with_resource_notes(grid_preset(data,root,params,name,catalog,external))
@@ -951,7 +1161,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(hatching_preset(data,root,params,name,catalog,external))
     if engine == 'curvebrush':
         from krita_curve import curve_preset
-        return with_resource_notes(curve_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(curve_preset(data,root,params,name,catalog,external,root_brush=depth==0,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'hairybrush':
         if enabled(params.get('HairyInk/enabled'))and enabled(params.get('HairyInk/soak'))and(depth or not _allow_texture_material):raise ValueError('Bristle Soak139 requires genuine root native Bristle origin')
         from krita_bristle import bristle_preset
@@ -972,11 +1182,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     definition = xml(params.get('brush_definition', ''))
     warnings = []
     notes = [compatibility('kritaEngine', 'Krita '+engine+' settings translated to Grafetto; vendor pixel equivalence is not claimed.')]
+    if null_texture:notes.append(compatibility('nullTexture','Krita disables the empty texture identity before resource lookup; orphaned embedded bytes are ignored.','supported'))
     if source_clock_only:notes.append(compatibility('sourceClock','Time sensors use the author-recorded stroke clock without enabling an airbrush timer.','supported'))
     d = descriptor(data, '')
     d['version']=27
     child_drawing_angle=None
     source_size=None
+    wide_random234=False; wide_random_mask190=False
     source_metric=None
     alignment_frames_equal=False
     application=0
@@ -987,20 +1199,30 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     radial_aa196=False
     radial_aa199=False
     kind = definition.get('type')
+    thin_ratio=False
     if kind == 'auto_brush':
         generator = definition.find('MaskGenerator')
         if generator is None:
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
+        if source_size<0 or source_size>10000:
+            # Krita accepts these values; the engine's source/default geometry
+            # is bounded and silently clamping would change their behaviour.
+            raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
-            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute read as the generator diameter and preferred over "diameter", as the pinned KisAutoBrushFactory does; an unparsable legacy radius is read as 0.0, because the pinned snapshot does not contain kis_dom_utils.cpp and KisDomUtils::toDouble could not be compared against it.','supported'))
+            notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
         # Older authored bundles contain rct; Krita reads non-circle shapes as rectangular.
         if shape == 'rct': shape = 'rect'
         if shape not in ('circle', 'rect'):
             raise ValueError('Unsupported Krita auto-brush shape: '+shape)
         hardness = clamp((numeric(generator.get('hfade'),1)+numeric(generator.get('vfade'),1))/2)
-        ratio = clamp(numeric(generator.get('ratio'),1),0.0625,1)
+        authored_ratio=numeric(generator.get('ratio'),1)
+        if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
+            raise ValueError('Thin auto-mask ratio below Krita UI minimum')
+        if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:
+            ratio=authored_ratio;thin_ratio=True
+        else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
         spikes=numeric(generator.get('spikes'),2)
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
@@ -1163,9 +1385,31 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(compatibility('autoSpacing','Krita adaptive spacing coefficient retained; anisotropic axis metrics and spacing sensors require separate calibration.'))
     elif kind in ('gbr_brush', 'png_brush', 'svg_brush', 'abr_brush'):
         filename = definition.get('filename','')
-        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False
+        image_erase262=False
+        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename),preserve_color=True)
+            if pipe['declaredCount']>256 and pipe['mode']=='random':
+                if engine!='paintbrush' or depth or not _allow_texture_material or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush' or pipe['coloured'] or pipe['declaredCount']!=pipe['decodedCount'] or len({f.size for f in pipe['frames']})!=1:
+                    raise ValueError('Wide random GIH requires complete equal alpha frames on root Pixel')
+                wide_random234=not COMPONENT190.get(); wide_random_mask190=COMPONENT190.get()
+            # sanitize() demotes rank-zero Angular to Constant but the
+            # parasite keeps needsMovement. Reuse the existing functional
+            # Angular gate with a single retained first frame, for plain root
+            # alpha Pixel only. Freehand distance starts at the stroke origin.
+            from native_timing195 import _native_bool
+            rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
+            overwritten_angular=pipe.get('overwrittenAngular',False)
+            needs_constant_gate=rank_zero_angular or overwritten_angular
+            restricted_flags=('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')
+            # getBool uses QVariant: nonempty values such as yes/no are true.
+            # Do not fall back to a constant pipe after losing a mask or clock.
+            if needs_constant_gate and engine=='paintbrush' and not depth and any(_native_bool(params,k) for k in restricted_flags):
+                raise ValueError('Unsupported rank-zero Angular GIH with active mask, texture, timer or erase')
+            rank_zero_gate=(needs_constant_gate and engine=='paintbrush' and not depth and _allow_texture_material
+                and not pipe['coloured'] and not eraser and params.get('CompositeOp','normal')=='normal')
+            if rank_zero_gate:
+                pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
                 native_application=brush_application(definition,pipe['frames'])
@@ -1201,25 +1445,31 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
                 if any(max(frame.size)>2048 for frame in frames):raise ValueError('Unequal GIH original dimensions exceed 2048; resizing is forbidden')
 
+            if (wide_random234 or wide_random_mask190) and (application!=0 or len(frames)*max(2,2**math.ceil(math.log2(max(frames[0].size))))**2>1024*1024):raise ValueError('Wide random GIH alpha bank exceeds bounded size')
             assets=[tip_asset(frame,catalog,warnings) for frame in frames]
             mask=frames[0]
+            # The first frame defines the pipe's nominal source scale; do not
+            # infer it from the padded, power-of-two asset.
+            if _hatching_source_capture is not None and all(1<=v<=10000 for v in mask.size):
+                _hatching_source_capture.update(width=mask.width,height=mask.height)
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
             # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
             original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_gradient_gih125=bool(not unequal and len(frames)>=2 and gradient_gray and application==3 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='angular' and (not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH angular requires root equal alpha Pixel frames')
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']in('xtilt','ytilt')and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH tilt requires root equal alpha Pixel frames')
-            if not(FILTER192.get()or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
+            hatching_sensor=(_hatching_source_capture is not None and engine=='paintbrush' and not depth and application==0 and not pipe['coloured'])
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='angular' and not hatching_sensor and (not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH angular requires root equal alpha Pixel frames')
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']in('xtilt','ytilt')and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH tilt requires root equal alpha Pixel frames')
+            if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
-                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe['declaredCount']
+                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
                 if pipe['mode']=='angular':d['tip']['animation']['cursorPolicy']='first-request-v1'
                 if pipe['mode']=='dimensions':
                     d['tip']['animation']['dimensions']=pipe['dimensions']
                     if gih_uses_mode(d['tip']['animation'],'random'):d['tip']['animation']['randomPolicy']='grafetto-dim-stream-v1'
-                    if gih_uses_mode(d['tip']['animation'],'angular'):d['tip']['animation']['cursorPolicy']='first-request-v1'
+                    if gih_uses_mode(d['tip']['animation'],'angular'):d['tip']['animation']['cursorPolicy']='stroke-origin-v1' if rank_zero_gate else 'first-request-v1'
                     if gih_uses_mode(d['tip']['animation'],'xtilt')or gih_uses_mode(d['tip']['animation'],'ytilt'):d['tip']['animation']['roundingPolicy']='qt5-half-up-v1'
                 if pipe['mode']in('xtilt','ytilt'):d['tip']['animation']['roundingPolicy']='qt5-half-up-v1'
                 if unequal:
@@ -1230,10 +1480,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if pipe['mode'] in ('constant','pressure'):d['version']=max(d['version'],91)
             if pipe['mode']=='velocity':d['version']=max(d['version'],92)
             if pipe['declaredCount']!=pipe['decodedCount']:
-                notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; retained actual frames as Krita does."))
+                notes.append(compatibility('gihFrameCount',f"Header declares {pipe['declaredCount']} frames, but exactly {pipe['decodedCount']} valid frames end at EOF; " + ('strided selector references those actual frames.' if pipe.get('selectorRank') else 'retained actual frames as Krita does.')))
             if pipe.get('zeroStrideSelection'):
                 reason='The missing ncells defaults to 0' if pipe['zeroStrideMissingCells'] else 'Krita clamps ncells:0 to 1'
                 notes.append(compatibility('gihZeroStride',reason+'; integer division by the declared rank gives a zero frame stride, so this pipe selects its first frame.','supported'))
+            if pipe.get('equivalentDimensionStride'):
+                notes.append(compatibility('gihEquivalentDimensionStride','Native ncells strides differ from row-major strides by whole actual EOF frame cycles; bounded constant/pressure/incremental selectors choose identical frame indices for captured inputs.','supported'))
             if pipe.get('defaultSelection'):
                 # No active selection means either Constant or zero axes.
                 notes.append(compatibility('gihDefaultSelection','The header has no active first-axis selection (absent, before dim, or no dim); Krita and Grafetto both paint the first frame of the pipe.','supported'))
@@ -1243,25 +1495,90 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 # both Krita and Grafetto paint the first frame of the pipe.
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
-                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo.",'supported'))
+                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; Grafetto does not reject those inputs and no equivalence is claimed there.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
+            if overwritten_angular:
+                notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with a stroke-origin movement threshold.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
                 # The frame choice then matches, but the angular parasite keeps
                 # needsMovement=true, so Krita still withholds painting until the
                 # pointer moves; Grafetto's constant pipe has no such gate.
                 if pipe['rankZeroDemotion']['declaredMode']=='angular':
-                    notes.append(compatibility('gihRankZeroAngular','Declared rank0 is 0 or absent, so Krita sanitize() demotes the angular selection to constant while the parasite keeps needsMovement=true and withholds painting until drawingDistance>=0.5. Grafetto emits a constant pipe without that movement gate, so this pipe is not equivalent to Krita and visual match is not proven.','unsupported'))
+                    notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and requires movement from the stroke origin, then from the preceding attempt.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
+                elif pipe['rankZeroDemotion']['declaredMode']=='velocity':
+                    notes.append(compatibility('gihRankZeroVelocity','For finite nonnegative native drawing speed Qt5 rounds the rank-zero velocity selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
+                elif pipe['rankZeroDemotion']['declaredMode']=='pressure':
+                    notes.append(compatibility('gihRankZeroPressure','For finite native pressure in 0..1 truncation makes the rank-zero pressure selector zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
+                elif pipe['rankZeroDemotion']['declaredMode'] in ('xtilt','ytilt'):
+                    notes.append(compatibility('gihRankZeroTilt','For finite native tilt Qt5 rounds the rank-zero tilt selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
                 else:
                     notes.append(compatibility('gihRankZeroSelection','Declared rank0 is 0 or absent, so Krita sanitize() demotes the incremental selection to constant to avoid a divide by zero; both Krita and Grafetto then retain the first frame.','approximate'))
             selection_note=('Tilt selection collapses to the single actual EOF frame; no selector policy is emitted.'if pipe['mode']in('xtilt','ytilt')and len(frames)==1 else'Captured degree-axis F32 chooses Qt5 half-up round(tilt/2*rank)+integer(rank/2), uint32 then actual frame modulo; explicit qt5-half-up-v1, not normalized or native-device precision identity.'if pipe['mode']in('xtilt','ytilt')else'All pipe frames retained; random selection uses deterministic Grafetto per-dab randomness rather than Krita RNG.' if pipe['mode']=='random' else 'Incremental pipe selection uses dab sequence modulo actual frame count.' if pipe['mode']=='incremental' else 'Constant pipe selection retains the first frame.' if pipe['mode']=='constant' else 'Pressure pipe selection uses captured float32 pressure, native signed-int truncation and uint32 modulo actual frame count; declared rank is retained. Native input precision is not claimed.' if pipe['mode']=='pressure' else 'Angular pipe selection uses captured DrawingAngle and explicit first-request-v1 per-attempt movement policy; see gihAngular qualification.' if pipe['mode']=='angular' else 'Velocity pipe selection uses captured normalized float32 speed and round(log(1+speed)/3*(declared rank-.5)), modulo actual frames; declared rank<=256. Grafetto view-space EMA/max30 input differs from native smoothing; no native float-bit identity is claimed.')
             if pipe['mode']=='dimensions':selection_note='Versioned row-major GIH dimensions use signed raw sensor indices, uint32 sum and one final actual-EOF modulo; explicit angular first-request/Qt5 tilt policies retained. Incremental axes share the logical attempt ordinal (LCM correlation, not odometer); random axes use captured strokeSeed with dimension salts under grafetto-dim-stream-v1, not native RNG sequence identity. Native first-point/filter/input rounding remains qualified.'
             notes.append(compatibility('gihSelection',selection_note))
+            if pipe['mode']=='dimensions' and any(x['mode']=='velocity' and x['rank']==1 for x in pipe['dimensions']):notes.append(compatibility('gihRankOneVelocity','Grafetto captured speed is normalized to 0..1, so this rank-one axis selects 0; Krita high native speeds may select 1. Native speed and frame identity are not reproduced.','approximate'))
             if pipe['coloured'] and application!=0 and not material_gray and not gradient_gray and not stamp_images:
                 notes.append(compatibility('gihColour','RGBA pipe colour is approximated as alpha coverage; coloured stamp pixels are not retained.','unsupported'))
         else:
-            payload=resource(filename)
+            abr_image=None
+            try:payload=resource(filename)
+            except ValueError as error:
+                if kind!='abr_brush' or not str(error).startswith('Missing Krita resource: '):raise
+                # Qt computes the sample MD5 from its own PNG encoding. Do not
+                # guess equality from PIL output or ignore linked checksums.
+                if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or root.findall('./resources/resource'):
+                    raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
+                match=re.fullmatch(r'(.+)_([1-9][0-9]*)',PurePosixPath(filename).name,re.IGNORECASE)
+                if not match:raise ValueError('Unsupported Krita ABR sample name') from None
+                collection_name,number=match.group(1),int(match.group(2))
+                pool={**{key:value for key,value in external.items() if key.lower().endswith('.abr')},**abr_external}
+                candidates=[value for key,value in pool.items() if PurePosixPath(key).name.lower()==(collection_name+'.abr').lower()]
+                if len(candidates)!=1:raise ValueError('Missing or ambiguous Krita ABR collection') from None
+                value=candidates[0];raw=value() if callable(value) else value
+                from native_abr_samples import krita_abr_sample
+                abr_image=krita_abr_sample(raw,number)
+                notes.append(compatibility('abrNativeSample','Krita v6 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
+                payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
-            image=gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
+            rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                       and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24]==16 and payload[25] in (2,4,6)
+                       and engine in ('paintbrush','colorsmudge'))
+            if rgb16_png:
+                # Bound dimensions before Pillow can
+                # allocate or decompress an otherwise unsupported source.
+                from png_rgb16 import preflight_rgb16
+                preflight_rgb16(payload)
+            image=abr_image if abr_image is not None else gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
+            # Pillow narrows RGB/RGBA16 PNG by discarding low bytes, whereas
+            # Qt's QImageReader and ARGB32 conversion round 16-bit channels.
+            # Decode only the bounded PNG subset we can validate ourselves;
+            # reject larger files and unverified combinations rather than silently misimport.
+            if rgb16_png:
+                from png_rgb16 import decode_rgb16
+                image=decode_rgb16(payload)
+                notes.append(compatibility('rgb16PngSamples','Bounded gray-alpha/RGB/RGBA16 samples and transparency, including Adam7, are rounded to 8-bit using the checked Qt5 law. PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+            # Pillow's I;16 -> RGBA saturates grayscale samples and loses PNG
+            # tRNS alpha. Krita keeps the original key until RGBA64 -> ARGB32.
+            # For ALPHAMASK, opaque gray is also converted to the same 8-bit
+            # MASK source before coverage and optional image adjustments.
+            gray16_mask=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                         and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
+                         and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' not in image.info
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image])==0)
+            if gray16_mask:
+                image=Image.frombytes('L',image.size,bytes((v+128)//257 for v in image.get_flattened_data()))
+                notes.append(compatibility('gray16PngAlphaMask','Opaque gray16 PNG MASK uses the checked Qt5 8-bit conversion before coverage. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+            gray16_trns=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
+                         and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24:26]==b'\x10\x00'
+                         and image.mode in ('I','I;16','I;16B','I;16L') and 'transparency' in image.info
+                         and engine in ('paintbrush','colorsmudge') and brush_application(definition,[image]) in (0,2,3))
+            if gray16_trns:
+                transparent=image.info['transparency']
+                if type(transparent) is not int or not 0<=transparent<=65535:raise ValueError('Unsupported grayscale16 PNG transparency key')
+                gray=Image.frombytes('L',image.size,bytes((v+128)//257 for v in image.get_flattened_data()))
+                alpha=Image.frombytes('L',image.size,bytes(0 if v==transparent else 255 for v in image.get_flattened_data()))
+                image=Image.merge('RGBA',(gray,gray,gray,alpha))
+                notes.append(compatibility('gray16PngTransparency','Gray16 samples and PNG transparency key are captured before Qt-style 8-bit conversion. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
                 native_application=brush_application(definition,[image])
@@ -1273,14 +1590,42 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
+            from image_stamp_erase262 import is_png_native_image
+            if (application==1 and eraser and engine=='paintbrush' and not depth
+                    and kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26 and payload[:8]==b'\x89PNG\r\n\x1a\n'
+                    and payload[24:26] in (b'\x08\x02',b'\x08\x06') and image.mode in ('RGB','RGBA') and is_png_native_image(image)):
+                from native_timing195 import _native_bool
+                eraser_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+                eraser_text=_qt_guard_text(eraser_node) if eraser_node is not None else 'false'
+                composite_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='CompositeOp'),None)
+                composite_text=_qt_guard_text(composite_node) if composite_node is not None else 'normal'
+                if (eraser_text.lower() not in ('','0','false','1','true') or composite_text not in ('normal','erase')
+                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase')
+                        or params.get('PaintOpAction')!='1'
+                        or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+                    raise ValueError('Unsupported IMAGESTAMP erase source scope')
+                image_erase262=True
+            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
             gray_png_mask=kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
             if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or gray_png_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
-                if application==2 and gray_png_mask:
+                if gray_png_mask:
                     # KisPngBrush classifies opaque gray PNG as MASK. An explicit
-                    # LIGHTNESSMAP still reaches the lightness dab path, but
+                    # LIGHTNESSMAP or GRADIENTMAP still reaches its dab path, but
                     # KisColorfulBrush ignores adjustments for MASK resources.
-                    gray=image.convert('L')
+                    # Qt5 draws an opaque Grayscale16 image and converts the
+                    # result to Grayscale8 with nearest /257, whereas Pillow's
+                    # I-to-L conversion saturates almost all 16-bit values.
+                    # Limit this to actual gray16 PNG without a transparency
+                    # chunk; colored/alpha formats have different Qt paths.
+                    gray16=(len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
+                            and payload[24:26]==b'\x10\x00' and image.mode in ('I','I;16','I;16B','I;16L')
+                            and 'transparency' not in image.info)
+                    if gray16:
+                        values=image.get_flattened_data()
+                        gray=Image.frombytes('L',image.size,bytes((v+128)//257 for v in values))
+                        notes.append(compatibility('gray16PngLightness','Opaque grayscale16 MASK is converted to 8-bit with the checked Qt5 nearest-/257 law; PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+                    else:
+                        gray=image.convert('L')
                     mask=Image.new('L',image.size,255)
                 else:
                     gray,mask=lightness_planes(image,definition)
@@ -1291,6 +1636,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             else:
                 mask=image if filename.lower().endswith('.gbr') and image.mode=='L' or FILTER192.get()and native_application==1 else image_coverage(image,application)
             d['tip']['mask'],d['tip']['maskBounds']=tip_asset(mask,catalog,warnings)
+            if _hatching_source_capture is not None and kind in ('png_brush','gbr_brush','svg_brush','abr_brush') and all(1<=v<=10000 for v in mask.size):
+                _hatching_source_capture.update(width=mask.width,height=mask.height)
             if _bristle_source_capture is not None and kind in('png_brush','gbr_brush') and max(mask.size)<=1024:
                 _bristle_source_capture.update(width=mask.width,height=mask.height,angle=numeric(definition.get('angle'),0))
             if not (COMPONENT193.get()or COMPONENT194.get())and kind in ('png_brush','gbr_brush') and filename.lower().endswith(('.png','.gbr')) and not material_gray and not gradient_gray and not stamp_images:
@@ -1326,7 +1673,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if not COMPONENT194.get()and engine=='paintbrush' and (len(gray_assets)!=1 and not(equal_gradient_gih125 or unequal_gradient_gih126) or any(catalog.assets[asset]['size']>512 for asset,bounds in gray_assets)):raise ValueError('Pixel gradient requires one bitmap frame with side<=512')
             if engine=='paintbrush':d['tip']['color']['gradient']['sampling']='filteredGray-v1'
             if len(gray_assets)>1:d['tip']['color']['gradient']['grayFrames']=[asset for asset,bounds in gray_assets]
-            notes.append(compatibility('gradientTip','Independent adjusted gray and alpha are filtered before lookup in the captured 256-sample canvas palette; palette alpha is multiplied once by filtered source alpha. Native QImage filtering kernel, ICC and colour-space rounding may differ.' if engine=='paintbrush' else 'Adjusted gray and alpha retained;256-sample captured canvas palette is packed once per frame into premultiplied RGBA. Native maps the filtered gray dab, whereas Grafetto filters the mapped resource; nonlinear gradients and colour-space rounding may differ.'))
+            gradient_note='Independent adjusted gray and alpha are filtered before lookup in the captured 256-sample canvas palette; palette alpha is multiplied once by filtered source alpha. Native QImage filtering kernel, ICC and colour-space rounding may differ.' if engine=='paintbrush' else 'Adjusted gray and alpha retained;256-sample captured canvas palette is packed once per frame into premultiplied RGBA. Native maps the filtered gray dab, whereas Grafetto filters the mapped resource; nonlinear gradients and colour-space rounding may differ.'
+            if gray_png_mask:gradient_note=gradient_note.replace('adjusted gray','unadjusted gray').replace('Adjusted gray','Unadjusted gray')
+            notes.append(compatibility('gradientTip',gradient_note))
         elif material_gray:
             gray_assets=[tip_asset(gray,catalog,warnings) for gray in material_gray]
             if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip']['maskBounds'])for index,(asset,bounds)in enumerate(gray_assets)):
@@ -1430,8 +1779,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     if spacing_checked or isotropic:
         notes.append(compatibility('spacingDynamics','Native spacing strength/response retained after fixed/auto law and before distance floor; update-between-dabs clock, rotated characteristic dimensions and subpixel accumulation still require calibration.'))
     modes={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','soft_light_svg':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix' if engine=='paintbrush' else 'hardMix','hard_mix_photoshop':'hardMixPhotoshop' if engine=='paintbrush' else 'hardMix','darker color':'darkerColor','lighter color':'lighterColor'}
+    # Krita's U8 inverse subtract is clamp(dst - (255 - src)), exactly
+    # linear burn in SDR. Limit the alias to the Pixel compositing path;
+    # other engines may use CompositeOp for a different foreground stage.
+    from pixel_modulo import MODULO_MODES, pixel_modulo_scope
+    if engine == 'paintbrush':
+        modes.update({name: name for name in MODULO_MODES})
+    if engine=='paintbrush': modes.update({'inverse_subtract':'linearBurn','allanon':'allanon','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','equivalence':'difference','additive_subtractive':'additiveSubtractive','arc_tangent':'arcTangent','geometric_mean':'geometricMean','parallel':'parallel','gamma_dark':'gammaDark','gamma_light':'gammaLight','gamma_illumination':'gammaIllumination','glow':'glow','reflect':'reflect','heat':'heat','freeze':'freeze','glow_heat':'glowHeat','heat_glow':'heatGlow','reflect_freeze':'reflectFreeze','freeze_reflect':'freezeReflect','heat_glow_freeze_reflect_hybrid':'heatGlowFreezeReflectHybrid','interpolation':'interpolation','interpolation 2x':'interpolation2x','penumbra a':'penumbraA','penumbra b':'penumbraB','penumbra c':'penumbraC','penumbra d':'penumbraD','soft_light_ifs_illusions':'softLightIFS','soft_light_pegtop_delphi':'softLightPegtop','pnorm_a':'pNormA','pnorm_b':'pNormB','easy dodge':'easyDodge','easy burn':'easyBurn','color_hsi':'hsiColor','hue_hsi':'hsiHue','saturation_hsi':'hsiSaturation','inc_saturation_hsi':'hsiIncreaseSaturation','dec_saturation_hsi':'hsiDecreaseSaturation','intensity':'hsiIntensity','inc_intensity':'hsiIncreaseIntensity','dec_intensity':'hsiDecreaseIntensity','tint':'hsyTint','luminize':'hsyLuminize','inc_saturation':'hsyIncreaseSaturation','dec_saturation':'hsyDecreaseSaturation','inc_luminosity':'hsyIncreaseLuminosity','dec_luminosity':'hsyDecreaseLuminosity','color_hsl':'hslColor','hue_hsl':'hslHue','saturation_hsl':'hslSaturation','inc_saturation_hsl':'hslIncreaseSaturation','dec_saturation_hsl':'hslDecreaseSaturation','lightness':'hslLightness','inc_lightness':'hslIncreaseLightness','dec_lightness':'hslDecreaseLightness','color_hsv':'hsvColor','hue_hsv':'hsvHue','saturation_hsv':'hsvSaturation','inc_saturation_hsv':'hsvIncreaseSaturation','dec_saturation_hsv':'hsvDecreaseSaturation','value':'hsvValue','inc_value':'hsvIncreaseValue','dec_value':'hsvDecreaseValue'})
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
+    equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
     else:
@@ -1472,29 +1829,123 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['sizeByPressure']=scaled_curve(d['sizeByPressure'],size_strength)
         notes.append(compatibility('SizeStrength','Checked native SizeValue retained once as per-dab size multiplier, including constant UseCurve=false.','supported'))
     color_decoded=[]
-    axis_color_targets=[]
+    tilt_sensors=('xtilt','ytilt','declination')
     for option,target in [('h','hue'),('s','saturation'),('v','value')]:
-        if not enabled(params.get('Pressure'+option)): continue
+        hsv_nodes={p.get('name'):p for p in root.findall('param') if p.get('name') in ('Pressure'+option,option+'UseCurve',option+'Value')}
+        simple_hsv_types=all(p.get('type') in (None,'string','internal') for p in hsv_nodes.values())
+        typed_hsv=any(p.get('type')=='bytearray' for p in hsv_nodes.values())
+        byte_hsv=typed_hsv and all(p.get('type') in (None,'string','internal','bytearray') for p in hsv_nodes.values())
+        static_scope=(engine=='paintbrush' and depth==0 and not COMPONENT190.get()
+                and _SOURCE_SCOPE.get()==('paintbrush','1')
+                and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
+                and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'))
+                and params.get('CompositeOp','normal')=='normal' and not d['tip'].get('color'))
+        decoded_hsv={}
+        if byte_hsv:
+            try: decoded_hsv={key:_qt_guard_text(node) for key,node in hsv_nodes.items()}
+            except ValueError: byte_hsv=False
+        if static_scope and typed_hsv and not byte_hsv and (enabled(params.get('Pressure'+option)) or hsv_nodes.get('Pressure'+option) is not None and hsv_nodes['Pressure'+option].get('type')=='bytearray'):
+            raise ValueError('Unsupported typed HSV encoding: '+option)
+        byte_checked=byte_hsv and decoded_hsv.get('Pressure'+option,'').lower() not in ('','false','0')
+        checked_node=hsv_nodes.get('Pressure'+option)
+        qt_checked=(static_scope and simple_hsv_types and checked_node is not None
+                    and checked_node.get('type') in (None,'string')
+                    and (checked_node.text or '').lower() not in ('','false','0'))
+        if static_scope and byte_hsv and not byte_checked:continue
+        if not enabled(params.get('Pressure'+option)) and not byte_checked and not qt_checked: continue
+        # With a checked option and UseCurve=false Krita evaluates no sensors.
+        # Hue's rotation-like result is zero; S/V use the stored strength in
+        # sizeLikeValue and once more around neutral in KisHSVOption::apply.
+        curve_value=params.get(option+'UseCurve') if simple_hsv_types else decoded_hsv.get(option+'UseCurve')
+        if (static_scope and (simple_hsv_types or byte_checked)
+                and isinstance(curve_value,str) and curve_value.lower() in ('','false','0')):
+            raw_strength=params.get(option+'Value',1) if simple_hsv_types else decoded_hsv.get(option+'Value','1')
+            newly_normalized=not simple_hsv_types or not enabled(params.get('Pressure'+option)) or curve_value not in ('false','0')
+            if newly_normalized and option+'Value' in hsv_nodes and (not isinstance(raw_strength,str) or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw_strength.strip())):raw_strength=None
+            try: strength=float(raw_strength)
+            except (TypeError,ValueError): strength=float('nan')
+            if math.isfinite(strength) and 0<=strength<=1:
+                value=.5 if option=='h' else (1-strength)/2+strength*strength
+                behavior.setdefault('colorAdjustment',{})[target]={'control':'off','minimum':0,'jitter':0,'curve':[[0,value],[1,value]]}
+                color_decoded.append('Pressure'+option)
+                notes.append(compatibility('hsvStatic.'+option,'Checked HSV with disabled curve uses the native constant response; RGB/U8 and ICC differences remain approximate.'))
+                continue
+        if static_scope and byte_hsv and byte_checked:
+            raise ValueError('Unsupported active typed HSV outside static scope: '+option)
+        curve_node=hsv_nodes.get(option+'UseCurve')
+        qt_curve=(static_scope and simple_hsv_types and curve_node is not None
+                  and curve_node.get('type') in (None,'string')
+                  and (curve_node.text or '').lower() in ('yes','no')
+                  and (qt_checked or enabled(params.get('Pressure'+option))))
+        if qt_curve or qt_checked and not enabled(params.get('Pressure'+option)):
+            # Admit a single ordinary pressure sensor through the existing HSV
+            # curve machinery. Other noncanonical dynamic cases stay rejected.
+            relevant={option+'UseCurve',option+'Value',option+'Sensor',option+'UseSameCurve',option+'commonCurve',option+'curveMode','Curve'+option,'Custom'+option}
+            nodes=[p for p in root.findall('param') if p.get('name') in relevant]
+            raw=params.get(option+'Value','1')
+            safe_types=all(p.get('type') in (None,'string','internal') for p in nodes)
+            numeric_text=isinstance(raw,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw.strip()) is not None
+            if safe_types and numeric_text and (qt_curve or params.get(option+'UseCurve') in ('true','1')):
+                strength=float(raw)
+                node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
+                if node.get('id') in tilt_sensors and math.isfinite(strength) and 0<=strength<=1 and numeric(params.get(option+'curveMode'),0)==0:
+                    local=[]
+                    controls=sensor_controls({**params,option+'UseCurve':'true'},option,local)
+                    if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
+                        if strength!=1:controls[0]['strength']=strength
+                        behavior.setdefault('colorAdjustment',{})[target]=controls[0]
+                        color_decoded.append('Pressure'+option)
+                        notes.extend(local)
+                        continue
+                if math.isfinite(strength) and 0<=strength<=1 and node.get('id')=='pressure' and numeric(params.get(option+'curveMode'),0)==0:
+                    curve_params={**params,option+'UseCurve':'true'} if qt_curve else params
+                    local=[];controls=sensor_controls(curve_params,option,local)
+                    if len(controls)==1 and controls[0].get('control')=='pressure' and not any(n['status']=='unsupported' for n in local):
+                        curve=controls[0].get('curve')
+                        if isinstance(curve,dict):
+                            curve['samples']=[.5+strength*(x-.5) if option=='h' else (1-strength)/2+strength*strength*x for x in curve['samples']]
+                        elif isinstance(curve,list):
+                            controls[0]['curve']=[[x,.5+strength*(y-.5) if option=='h' else (1-strength)/2+strength*strength*y] for x,y in curve]
+                        else:raise ValueError('Unsupported pressure HSV curve: '+option)
+                        behavior.setdefault('colorAdjustment',{})[target]=controls[0]
+                        color_decoded.append('Pressure'+option);notes.extend(local)
+                        notes.append(compatibility('hsvQtPressure.'+option,'Qt-true checked/curve flags retain single pressure HSV response; native U8/ICC color remains approximate.'))
+                        continue
+            raise ValueError('Unsupported noncanonical active HSV outside static scope: '+option)
+        if not enabled(params.get('Pressure'+option)):continue
         node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
         sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
-        supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') else ())+(('time',) if timed_input else ())
+        pixel_tilt=engine=='paintbrush' and (_SOURCE_SCOPE.get() or ('',))[0]=='paintbrush'
+        has_tilt=pixel_tilt and any(node.get('id') in tilt_sensors for node in sensors)
+        single_tilt=has_tilt and len(sensors)==1
+        supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') or option=='h' and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false') else ())+(('time',) if timed_input else ())
         strength=numeric(params.get(option+'Value'),1)
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
-                and (strength==1 or option in ('s','v') or (option=='h' and len(sensors)==1 and sensors[0].get('id') in ('fuzzy','fuzzystroke')))
-                and numeric(params.get(option+'curveMode'),0)==0 and sensors
-                and all(sensor.get('id') in supported_color_sensors or len(sensors)==1 and sensor.get('id') in ('xtilt','ytilt') and engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' for sensor in sensors)):
+                and (strength==1 or has_tilt or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id') in ('pressure','speed','distance') and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
+                and (has_tilt or numeric(params.get(option+'curveMode'),0)==0) and sensors
+                and all(sensor.get('id') in supported_color_sensors or pixel_tilt and sensor.get('id') in tilt_sensors for sensor in sensors)):
             local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
             if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
-                if option=='h' and len(sensors)>1:
+                tilt_group=controls[0].get('combine') if has_tilt else None
+                if tilt_group is not None:
+                    tilt_group['policy']='native-hue-v1' if option=='h' else 'native-hsv-strength-v1'
+                    tilt_group['constant']=strength
+                    from krita_tilt215 import OLD, DEGREES
+                    for member in tilt_group['scaling']:
+                        if member['control'] in OLD:
+                            member['control']=DEGREES[OLD.index(member['control'])]
+                elif option=='h' and len(sensors)>1:
                     combination=controls[0].get('combine')
                     if not combination or combination.get('mode')!='product' or len(combination['scaling'])>1 or not combination['additive'] or any(c['control']not in ('pressure','time','distance') for c in combination['scaling']) or any(c['control']not in ('random','strokeRandom') for c in combination['additive']):continue
                     combination['policy']='native-hue-v1'
-                if strength!=1 and option=='h':
+                if strength!=1 and single_tilt:
+                    controls[0]['strength']=strength
+                elif strength!=1 and tilt_group is None and option=='h':
                     curve=controls[0].get('curve')
                     if isinstance(curve,dict):curve['samples']=[.5+strength*(x-.5) for x in curve['samples']]
                     elif isinstance(curve,list):controls[0]['curve']=[[x,.5+strength*(y-.5)] for x,y in curve]
                     else:continue
-                elif strength!=1:
+                elif strength!=1 and tilt_group is None:
                     # KisHSVOption applies the stored strength twice around
                     # neutral for saturation/value after sizeLikeValue().
                     if 'combine' in controls[0]:
@@ -1508,7 +1959,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                     else:controls[0]['curve']=[[x,(1-strength)/2+strength*strength*y]for x,y in curve]
                 notes.extend(local)
                 behavior.setdefault('colorAdjustment',{})[target]=controls[0]
-                if len(sensors)==1 and sensors[0].get('id') in ('xtilt','ytilt'):axis_color_targets.append(target)
                 color_decoded.append('Pressure'+option)
                 notes.append(compatibility('hsvAdjustment.'+option,'Per-dab signed HSV adjustment retains supported sensor combinations; U8 colorspace quantization and vendor random sequence remain approximate.'))
     ratio_decoded=False
@@ -1677,8 +2127,19 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
-            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5)
+            payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
+            suffix=PurePosixPath(resolved_name).suffix.lower()
+            expected={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}.get(suffix)
+            if expected:
+                try:
+                    with Image.open(io.BytesIO(payload)) as probe:
+                        if probe.format!=expected:raise ValueError('Krita pattern format does not match filename')
+                except (OSError,Image.DecompressionBombError) as error:
+                    raise ValueError('Invalid Krita pattern raster') from error
             mask=raster(payload,resolved_name)
+            if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle or KPP pattern; Krita global resources and registration may select differently.','approximate'))
+            if resolved_name.lower().endswith(('.jpg','.jpeg')):
+                notes.append(compatibility('patternJpegCodec','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
@@ -1770,7 +2231,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('textureRandomOffset','Per-stroke pattern phase uses deterministic Grafetto RNG rather than Krita RNG.'))
             if enabled(params.get(prefix+'AutoInvertOnErase'))and erase_pattern is None:
                 notes.append(compatibility('textureEraseInvert','Automatic texture inversion on erasing is not implemented.','unsupported'))
-            controls=sensor_controls(params,'Texture/Strength/',notes,allow_time=timed_input) if texture_strength_enabled else []
+            texture_pressurein=(engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and not eraser and texture_mode in (0,1) and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))
+            controls=sensor_controls(params,'Texture/Strength/',notes,allow_time=timed_input,allow_pressure_in=texture_pressurein) if texture_strength_enabled else []
             if controls: behavior.setdefault('modulations',{})['grainDepth']=controls
             if texture_mode in(2,3) and any('combine'in c for c in controls):d['texture']['strength']=1
             if texture_mode in(2,3) and any(n['status']=='unsupported'and n['feature'].startswith('Texture/Strength/') for n in notes):raise ValueError('Unsupported Texture Lightness108 strength sensors')
@@ -1955,7 +2417,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     source_is_plain=source_type=='plain' or not source_known
     if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and enabled(params.get('PressureMix'))
             and source_is_plain and params.get('PaintOpAction')=='2'
-            and params.get('CompositeOp','normal')=='normal' and not enabled(params.get('Krita/erase'))
+            and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
             and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))
@@ -2004,6 +2466,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if depth==0 and engine=='paintbrush'and _allow_texture_material and root_policy==identity_policy and child_policy==identity_policy and behavior.get('rotation')=={'follow':1,'random':'none'}and child.get('behavior',{}).get('rotation')=={'follow':1,'random':'none'}:
             child_drawing_angle=child_png.getvalue()
         ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+        from native_timing195 import _native_bool
+        master_enabled=enabled(params.get('MaskingBrush/UseMasterSize','true'))
+        if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value') != master_enabled:
+            raise ValueError('Unsupported native master size boolean')
+        if master_enabled and not .01<=ratio<=8:
+            # The old curve path cannot represent the native final-size cap.
+            # Do not silently clamp a serialized coefficient into this range.
+            raise ValueError('Native master size coefficient outside existing.01..8 bound')
         if not enabled(params.get('MaskingBrush/UseMasterSize','true')):
             child_definition=xml(params.get(prefix+'brush_definition',''))
             parent_generator=definition.find('MaskGenerator');child_generator=child_definition.find('MaskGenerator')
@@ -2013,6 +2483,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('maskingSize','Absolute size of linked masking tip requires calibration; saved master ratio used.'))
         ratio=clamp(ratio,.01,8)
         child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        if master_enabled and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+            child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+            notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
         child=finalize_identity(child,child_png.getvalue())
         if child['version']==31: d['version']=31
         mode=params.get('MaskingBrush/MaskingCompositeOp','multiply')
@@ -2111,12 +2584,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             policy=stroke_input_policy(params,xml,native_transfer)
             if policy is None or policy.get('fanCorners') or behavior.get('rotation')!={'follow':1,'random':'none'}:raise ValueError('Angular GIH active rotation requires identity unlocked DrawingAngle without fan')
         behavior.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
-        notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. Explicit first-request-v1 paints the first request; native first-point initialization and float-vector threshold rounding may differ.','supported'))
+        notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))
     # Krita's IMAGESTAMP takes its own pixels, not the selected color source.
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
     color_source=params.get('ColorSource/Type','plain')
     if engine=='paintbrush' and application!=1 and color_source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
-        if application==3 and color_source in ('gradient','uniform_random'):
+        # setupMaskingBrushPainter creates a separate white-on-black GrayA
+        # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
+        if (depth or _masking_painter) and color_source in ('pattern','lockedpattern'):
+            notes.append(compatibility('colorSource', 'Krita masking painter has no pattern; '+color_source+' resolves to its plain white foreground / black background source.', 'supported'))
+        elif (depth or _masking_painter) and color_source=='gradient':
+            notes.append(compatibility('colorSource', 'Krita masking painter supplies no gradient to the gradient color source. Its constructor asserts in debug builds and selectColor skips the lookup without a gradient; this source is not retained.', 'unsupported'))
+        elif application==3 and color_source in ('gradient','uniform_random'):
             notes.append(compatibility('colorSource', 'With a valid canvas gradient Krita GRADIENTMAP ignores the uniform '+color_source+' source; without one Krita uses a red fallback. The canvas gradient is selected at stroke time, so this condition cannot be resolved at import.'))
         elif application==3:
             pattern_fallback=' If no canvas pattern is available, Krita falls back to plain color.' if color_source in ('pattern','lockedpattern') else ''
@@ -2300,15 +2779,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         notes.append(compatibility('gihUnequalSensorGradient'if geometry else'gihEqualSensorGradient',('Unequal original GRADIENTMAP frames retain118 physical geometry; selected adjusted gray and alpha are filtered before the captured256 palette. Existing bound finite bank readiness reused; native ICC/filtering/byte projection differ.'if geometry else'Equal native GRADIENTMAP frames filter selected independent adjusted gray and alpha before the captured 256-sample palette. Required finite bound bank readiness is reused. Native ICC, subpixel filtering and byte projection differ.')))
     if behavior.get('dual',{}).get('brush',{}).get('tip',{}).get('animation',{}).get('mode')=='velocity':d['version']=max(d['version'],92)
     if d['tip'].get('animation',{}).get('mode')=='angular':
-        if not COMPONENT190.get()and (engine!='paintbrush' or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Angular GIH requires root static normal directOver Pixel without timers/erase/dual')
+        if not COMPONENT190.get()and _hatching_source_capture is None and (engine!='paintbrush' or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Angular GIH requires root static normal directOver Pixel without timers/erase/dual')
         d['version']=max(d['version'],110)
     if d['tip'].get('animation',{}).get('mode')in('xtilt','ytilt'):
-        if not COMPONENT190.get()and(engine!='paintbrush' or not _allow_texture_material or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('GIH tilt requires root static normal directOver Pixel')
+        if not COMPONENT190.get()and _hatching_source_capture is None and(engine!='paintbrush' or not _allow_texture_material or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('GIH tilt requires root static normal directOver Pixel')
         d['version']=max(d['version'],112)
-        notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.','supported'))
+        strided_tilt=any(n.get('feature')=='gihSelectorRank' for n in notes)
+        notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.' + (' Strided selection is equivalent only when native signed index times stride does not overflow; Grafetto does not reject larger inputs.' if strided_tilt else ''),'approximate' if strided_tilt else 'supported'))
     if d['tip'].get('animation',{}).get('mode')=='dimensions':
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
-        if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush')
+        dims=d['tip']['animation'].get('dimensions',[])
+        if COMPONENT190.get() and any(v['rank']==1 for v in dims) and any(k in d['tip'] for k in ('color','material')) and (math.prod(v['rank'] for v in dims)>256 or len(d['tip']['animation']['frames'])>math.prod(v['rank'] for v in dims)):raise ValueError('Rank-one GIH native material component exceeds bounds')
+        if not COMPONENT190.get():validate_dimensions(d,depth,_allow_texture_material and engine=='paintbrush',structural_only=_hatching_source_capture is not None)
     if child_drawing_angle is not None:
         dual=behavior['dual'];child=dual['brush'];identity_policy={'version':1,'initialDirection':'cursorHistory'}
         animated_pair130=bool(d['tip'].get('material',{}).get('kind')=='lightness'and d['tip'].get('animation',{}).get('mode')=='random'and 2<=len(d['tip'].get('animation',{}).get('frames',[]))<=256 and child['tip'].get('animation',{}).get('mode')=='random'and 2<=len(child['tip'].get('animation',{}).get('frames',[]))<=256 and child_sampling_candidate)
@@ -2439,16 +2921,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del d['tip']['alphaThreshold']['alignment']
-    tilt215=False
     if engine=='paintbrush' and depth==0 and d['version'] in (27,28,29,30,31,57,58,59,60,64,68,75,77,78,79,80,105) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
-            tilt215=True
             notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity, flow, ratio, scatter, softness, sharpness, spacing, mirror and rotation scaling; native device input and rendered strokes require comparison.'))
-    if axis_color_targets and not tilt215:
-        for target in axis_color_targets:behavior['colorAdjustment'].pop(target,None)
-        if not behavior['colorAdjustment']:del behavior['colorAdjustment']
-        notes.append(compatibility('hsvTilt','Axis tilt color response outside revision 215 scope is unsupported.','unsupported'))
     pressurein_controls=[(key,c) for key,items in behavior.get('modulations',{}).items() for c in items if c.get('control')=='pressureIn']
     if pressurein_controls and not COMPONENT190.get():
         old_version=d['version'];d['version']=231
@@ -2478,23 +2954,213 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if not behavior['dynamics']:del behavior['dynamics']
             note=compatibility('darken230','Pressure Darken outside the closed root230 scope is not implemented.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if thin_ratio:
+        from pixel_thin233 import pixel_thin233_scope
+        root_pixel=(engine=='paintbrush' and not depth and not COMPONENT190.get() and not TIMING195.get()
+                    and _SOURCE_SCOPE.get() and _SOURCE_SCOPE.get()[0]=='paintbrush' and d['version']==27)
+        candidate={**d,'version':277,'tip':{**d['tip'],'generatorRatio':authored_ratio}}
+        if root_pixel and pixel_thin233_scope(candidate):
+            d.update(candidate)
+        note=compatibility('pixelThin233','Authored minor/major ratio retained for the auto generator. Each engine supplies its own size and spacing.')
+        notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if wide_random234:
+        warnings=list(dict.fromkeys(warnings))
+        from gih_random234 import gih_random234_scope
+        d['version']=234
+        if not gih_random234_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Wide random GIH requires closed Pixel234 scope')
+        note=compatibility('gihWideRandom234','Random alpha bank retains every frame within the bounded Pixel scope; Krita RNG sequence and GPU/replay remain approximate.')
+        notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if equivalence_requested:
+        for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+            node=next((n for n in root.findall('param') if n.get('name')==key),None)
+            text=_qt_guard_text(node)
+            if text is not None and text.lower() not in ('','0','false'):raise ValueError('Equivalence requires untimed unmasked non-eraser root Pixel')
+        from pixel_allanon236 import pixel_allanon236_scope
+        # Krita's CFEquivalence returns abs(dst-src), despite its comment.
+        # Restrict alias to the already bounded ordinary Pixel SDR profile.
+        proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
+        if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
+        notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering', {}).get('blendMode') in MODULO_MODES:
+        if depth or d['version'] != 27:
+            raise ValueError('Modulo requires an ordinary root Pixel Build-up brush')
+        d['version'] = 268
+        if not pixel_modulo_scope(d):
+            raise ValueError('Invalid Pixel Modulo scope')
+        notes.append(compatibility('pixelModulo', 'Krita U8 channel lookup with Grafetto premultiplied alpha compositing.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity'):
+        from pixel_hsy254 import pixel_hsy254_scope
+        if d['version']!=27:raise ValueError('HSY requires closed Pixel254 scope')
+        d['version']=254
+        if depth or not pixel_hsy254_scope(d):raise ValueError('HSY outside closed Pixel254 scope')
+        notes.append(compatibility('hsy254','HSY source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness'):
+        from pixel_hsl253 import pixel_hsl253_scope
+        if d['version']!=27:raise ValueError('HSL requires closed Pixel253 scope')
+        d['version']=253
+        if depth or not pixel_hsl253_scope(d):raise ValueError('HSL outside closed Pixel253 scope')
+        notes.append(compatibility('hsl253','HSL source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'):
+        from pixel_hsi252 import pixel_hsi252_scope
+        if d['version']!=27:raise ValueError('HSI requires closed Pixel252 scope')
+        d['version']=252
+        if depth or not pixel_hsi252_scope(d):raise ValueError('HSI outside closed Pixel252 scope')
+        notes.append(compatibility('hsi252','HSI source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'):
+        from pixel_hsv251 import pixel_hsv251_scope
+        if d['version']!=27:raise ValueError('HSV requires closed Pixel251 scope')
+        d['version']=251
+        if depth or not pixel_hsv251_scope(d):raise ValueError('HSV outside closed Pixel251 scope')
+        notes.append(compatibility('hsv251','HSV source operations use normalized RGB; alpha, ICC, GPU and native output require verification.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('easyDodge','easyBurn'):
+        from pixel_easy250 import pixel_easy250_scope
+        if d['version']!=27:raise ValueError('Easy Dodge/Burn require closed Pixel250 scope')
+        d['version']=250
+        if depth or not pixel_easy250_scope(d):raise ValueError('Easy Dodge/Burn outside closed Pixel250 scope')
+        notes.append(compatibility('easy250','Normalized SDR Easy Dodge/Burn use the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('pNormA','pNormB'):
+        from pixel_pnorm247 import pixel_pnorm247_scope
+        if d['version']!=27:raise ValueError('P-Norm requires closed Pixel247 scope')
+        d['version']=247
+        if depth or not pixel_pnorm247_scope(d):raise ValueError('P-Norm outside closed Pixel247 scope')
+        notes.append(compatibility('pnorm247','Normalized SDR P-Norm uses the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop'):
+        from pixel_soft_variants249 import pixel_soft_variants249_scope
+        if d['version']!=27:raise ValueError('Soft Light variants require closed Pixel249 scope')
+        d['version']=249
+        if depth or not pixel_soft_variants249_scope(d):raise ValueError('Soft Light variants outside closed Pixel249 scope')
+        notes.append(compatibility('softVariants249','Normalized SDR Soft Light variants use the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD'):
+        from pixel_penumbra248 import pixel_penumbra248_scope
+        if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
+        d['version']=248
+        if depth or not pixel_penumbra248_scope(d):raise ValueError('Penumbra outside closed Pixel248 scope')
+        notes.append(compatibility('penumbra248','Normalized SDR Penumbra uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
+        from pixel_interpolation246 import pixel_interpolation246_scope
+        if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
+        d['version']=246
+        if depth or not pixel_interpolation246_scope(d):raise ValueError('Interpolation outside closed Pixel246 scope')
+        notes.append(compatibility('interpolation246','Normalized SDR cosine interpolation uses the existing premultiplied shell; U8 intermediate rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'):
+        from pixel_quadratic245 import pixel_quadratic245_scope
+        if d['version']!=27:raise ValueError('Quadratic requires closed Pixel245 scope')
+        d['version']=245
+        if depth or not pixel_quadratic245_scope(d):raise ValueError('Quadratic outside closed Pixel245 scope')
+        notes.append(compatibility('quadratic245','Normalized SDR quadratic modes use the existing premultiplied shell; fuzzy endpoints, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('gammaDark','gammaLight','gammaIllumination'):
+        from pixel_gamma243 import pixel_gamma243_scope
+        if d['version']!=27:raise ValueError('Gamma requires closed Pixel243 scope')
+        d['version']=243
+        if depth or not pixel_gamma243_scope(d):raise ValueError('Gamma outside closed Pixel243 scope')
+        notes.append(compatibility('gamma243','Normalized SDR gamma uses the existing premultiplied shell; fuzzy endpoints, U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='parallel':
+        from pixel_parallel242 import pixel_parallel242_scope
+        if d['version']!=27:raise ValueError('Parallel requires ordinary root Pixel242')
+        d['version']=242
+        if depth or not pixel_parallel242_scope(d):raise ValueError('Parallel outside closed Pixel242 scope')
+        notes.append(compatibility('parallel242','Normalized SDR harmonic channel mean uses the existing premultiplied shell; native U8 integer division, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='geometricMean':
+        from pixel_geometric_mean241 import pixel_geometric_mean241_scope
+        if d['version']!=27:raise ValueError('Geometric Mean requires ordinary root Pixel241')
+        d['version']=241
+        if depth or not pixel_geometric_mean241_scope(d):raise ValueError('Geometric Mean outside closed Pixel241 scope')
+        notes.append(compatibility('geometricMean241','Normalized SDR geometric mean uses the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='arcTangent':
+        from pixel_arc_tangent240 import pixel_arc_tangent240_scope
+        if d['version']!=27:raise ValueError('Arc Tangent requires ordinary root Pixel240')
+        d['version']=240
+        if depth or not pixel_arc_tangent240_scope(d):raise ValueError('Arc Tangent outside closed Pixel240 scope')
+        notes.append(compatibility('arcTangent240','Normalized SDR atan2(src,dst) uses the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='additiveSubtractive':
+        from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+        if d['version']!=27:raise ValueError('Additive Subtractive requires ordinary root Pixel239')
+        d['version']=239
+        if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Additive Subtractive outside closed Pixel239 scope')
+        notes.append(compatibility('additiveSubtractive239','Absolute difference of square roots uses the existing premultiplied SDR shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='negation':
+        from pixel_negation238 import pixel_negation238_scope
+        if d['version']!=27:raise ValueError('Negation requires ordinary root Pixel238')
+        d['version']=238
+        if depth or not pixel_negation238_scope(d):raise ValueError('Negation outside closed Pixel238 scope')
+        notes.append(compatibility('negation238','Negation uses normalized SDR channel math and the existing premultiplied shell; native U8 rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode') in ('grainMerge','grainExtract'):
+        from pixel_grain237 import pixel_grain237_scope
+        if d['version']!=27:raise ValueError('Grain composite requires ordinary root Pixel237')
+        d['version']=237
+        if depth or not pixel_grain237_scope(d):raise ValueError('Grain composite outside closed Pixel237 scope')
+        notes.append(compatibility('grainComposite237','Grain merge/extract use normalized SDR channel math and the existing premultiplied shell; native U8 half/rounding, alpha and ICC require comparison.'))
+    if behavior.get('rendering',{}).get('blendMode')=='allanon':
+        from pixel_allanon236 import pixel_allanon236_scope
+        if d['version']!=27:raise ValueError('Allanon requires ordinary root Pixel236')
+        d['version']=236
+        if depth or not pixel_allanon236_scope(d):raise ValueError('Allanon outside closed Pixel236 scope')
+        notes.append(compatibility('allanon236','Allanon channel mean through existing premultiplied SDR compositor; native U8 rounding, alpha and ICC require comparison.'))
+    if locals().get('image_erase262',False):
+        from image_stamp_erase262 import image_stamp_erase_scope
+        d['version']=262
+        if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
+        notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
+    if _sketch_source_capture is not None:
+        if kind=='auto_brush':
+            # KisAutoBrush initializes integral brush dimensions before setAngle.
+            # A generator with more than two spikes has a square source box.
+            ratio=numeric(generator.get('ratio'),1) if numeric(generator.get('spikes'),2)==2 else 1
+            _sketch_source_capture['autoRatio']=ratio
+        elif source_metric is not None:
+            _sketch_source_capture['dimensions']=list(source_metric)
+    if kind=='auto_brush' and source_size==0:
+        # WIP: preserve generator zero separately from minimum allocation.
+        # Public/portable validators reject this option until runtime is ready.
+        d['tip']['generatorSize']={'version':1,'authoredDiameter':0}
+        # WIP: retain native axis-selected sequential placement in this new
+        # identity. Public validators still reject generatorSize until the
+        # root/child RNG ordering and replay contract are complete.
+        if d.get('scatter') and behavior.get('scatter'):
+            behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
+        notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
-        result['sourceDefaults']={'sizePx':clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
+        result['sourceDefaults']={'sizePx':0 if kind=='auto_brush' and source_size==0 else clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
     return with_resource_notes(result)
 
 
 
-def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None):
-    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture)
+def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
+    options=dict(sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_allow_texture_material=_allow_texture_material,_default_input_policy=_default_input_policy,_native_sampling_candidate=_native_sampling_candidate,_primary_clock_read=_primary_clock_read,_bristle_source_capture=_bristle_source_capture,_hatching_source_capture=_hatching_source_capture,_sketch_source_capture=_sketch_source_capture)
     if depth or COMPONENT190.get():return _preset_impl(data,name,catalog,external,depth,**options)
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
     keys={'MaskingBrush/Enabled','MaskingBrush/Preset/RotationSensor','MaskingBrush/UseMasterSize'}
     params={n.get('name'):n.text or''for n in root.findall('param') if n.get('name') in keys}
+    if root.get('paintopid')=='paintbrush':
+        from native_timing195 import _native_bool
+        mask_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
+        mask_value=_qt_guard_text(mask_node) if mask_node is not None else 'false'
+        if _native_bool({'value':mask_value},'value') != enabled(params.get('MaskingBrush/Enabled')):
+            raise ValueError('Unsupported native masking enabled boolean')
     needs_mask=root.get('paintopid')=='paintbrush' and enabled(params.get('MaskingBrush/Enabled'))
+    master260_candidate=False
+    if needs_mask:
+        from native_timing195 import _native_bool
+        master_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/UseMasterSize'),None)
+        master_value=_qt_guard_text(master_node) if master_node is not None else 'true'
+        if _native_bool({'value':master_value},'value') != enabled(master_value):
+            raise ValueError('Unsupported native master size boolean')
+        if _native_bool({'value':master_value},'value'):
+            coeff_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/MasterSizeCoeff'),None)
+            if coeff_node is not None:
+                coeff_text=_qt_guard_text(coeff_node)
+                if (coeff_node.get('type')=='bytearray' or not re.fullmatch(r'[\t\n\r ]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[\t\n\r ]*',coeff_text)
+                        or not math.isfinite(float(coeff_text)) or not .000001<=float(coeff_text)<=100000):
+                    raise ValueError('Native master size coefficient outside supported bound')
+                master260_candidate=not .01<=float(coeff_text)<=8
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
+    if master260_candidate:
+        if TIMING195.get():raise ValueError('Timed master size260 is not supported')
+        from native_mask190 import lower_pair
+        return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
     if TIMING195.get():
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
@@ -2533,7 +3199,7 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
         except ValueError:
             if not candidate:raise
     from native_texture191 import lower_texture191
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None,_sketch_source_capture=None)
     defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_texture191(data,name,catalog,external,_preset_impl,defaults))
 
@@ -2546,13 +3212,15 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         return _preset_without_smudge193(data,name,catalog,external,depth,**options)
     keys={'PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','CompositeOp','SmudgeRateMode','SmudgeRadiusValue','SmudgeRadiusVersion'}
     params={n.get('name'):n.text or''for n in node.findall('param') if n.get('name') in keys}
+    erase_node=next((n for n in node.findall('param') if n.get('name')=='EraserMode'),None)
+    erase_flag=enabled(_qt_guard_text(erase_node))
     del image,node
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))and(options.get('_allow_texture_material',True)is False or options.get('_default_input_policy')!=DEFAULT_NATIVE_INPUT_POLICY):
         # Explicit private/direct legacy callers keep their old timer-disable
         # contract; this is not public admission to a new193 timer family.
         return _preset_without_smudge193(data,name,catalog,external,depth,**options)
     from color_smudge193 import NATIVE_MODES
-    if params.get('CompositeOp','normal')not in NATIVE_MODES:raise ValueError('Unknown native Color Smudge composite')
+    if not erase_flag and params.get('CompositeOp','normal')not in NATIVE_MODES:raise ValueError('Unknown native Color Smudge composite')
     try:strategy=float(params.get('SmudgeRateMode','0'))
     except(ValueError,TypeError):raise ValueError('Unknown native Color Smudge strategy')from None
     if strategy not in(0,1):raise ValueError('Unknown native Color Smudge strategy')
@@ -2561,6 +3229,7 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         except(ValueError,TypeError):raise ValueError('Invalid raw native Color Smudge radius')from None
         if radius_version not in(1,2)or not math.isfinite(radius)or not 0<=radius<=(300 if radius_version==1 else 3):raise ValueError('Raw native Color Smudge radius outside bounded native range')
     def legacy():
+        if erase_flag:raise ValueError('Whole native Color Smudge193 required for EraserMode')
         result=_preset_without_smudge193(data,name,catalog,external,depth,**options);d=result['descriptor'];m=d.get('mixer',{})
         tip=d.get('tip',{})
         # Future static imports need original dimensions even when the old
@@ -2573,7 +3242,7 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
     except ValueError:
         if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise
     from native_smudge193 import lower_smudge193
-    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None);defaults.update(options)
+    defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None,_sketch_source_capture=None);defaults.update(options)
     return _native_preset_transaction(catalog,lambda:lower_smudge193(data,name,catalog,external,_preset_impl,defaults))
 
 
@@ -2830,12 +3499,54 @@ def preset(data,name,catalog,external,depth=0,**options):
         if source.format != 'PNG' or source.width * source.height > MAX_PIXELS:
             raise ValueError('KPP must be a bounded PNG')
         source.load()
+        # KisPaintOpPreset::loadFromDevice accepts precisely these PNG text
+        # versions. Keep this on the public input boundary: internal adapters
+        # generate synthetic PNGs which are not independent KPP resources.
+        source_version=source.info.get('version')
+        if source_version not in ('2.2','5.0'):
+            raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
         root=xml(source.info.get('preset',''))
     _reject_active_usecurve_yes(root)
     _reject_active_pressure_bool(root)
     params={p.get('name'):p.text or '' for p in root.findall('param')}
+    if len(params)!=len(root.findall('param')):
+        raise ValueError('Duplicate Krita parameter')
     engine=root.get('paintopid') or ''
+    # These Pixel-only blend contracts do not implement a mask, eraser, or
+    # timer. Inspect original Qt values before native adapters can lower them.
     if engine=='paintbrush':
+        composite_node=next((p for p in root.findall('param') if p.get('name')=='CompositeOp'),None)
+        composite_text=_qt_guard_text(composite_node)
+        from pixel_modulo import MODULO_MODES
+        if composite_text in (*MODULO_MODES,'allanon','grain_merge','grain_extract','negation','additive_subtractive','arc_tangent','geometric_mean','parallel','gamma_dark','gamma_light','gamma_illumination','glow','reflect','heat','freeze','glow_heat','heat_glow','reflect_freeze','freeze_reflect','heat_glow_freeze_reflect_hybrid','interpolation','interpolation 2x','penumbra a','penumbra b','penumbra c','penumbra d','soft_light_ifs_illusions','soft_light_pegtop_delphi','pnorm_a','pnorm_b','easy dodge','easy burn','color_hsi','hue_hsi','saturation_hsi','inc_saturation_hsi','dec_saturation_hsi','intensity','inc_intensity','dec_intensity','tint','luminize','inc_saturation','dec_saturation','inc_luminosity','dec_luminosity','color_hsl','hue_hsl','saturation_hsl','inc_saturation_hsl','dec_saturation_hsl','lightness','inc_lightness','dec_lightness','color_hsv','hue_hsv','saturation_hsv','inc_saturation_hsv','dec_saturation_hsv','value','inc_value','dec_value'):
+            for key in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                node=next((p for p in root.findall('param') if p.get('name')==key),None)
+                value=_qt_guard_text(node)
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Pixel extended blend requires untimed unmasked non-eraser source')
+    if engine=='colorsmudge':
+        nodes={p.get('name'):p for p in root.findall('param')}
+        erase_text=_qt_guard_text(nodes.get('EraserMode'))
+        if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+            raise ValueError('Unsupported Color Smudge EraserMode encoding')
+        if enabled(erase_text):
+            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                value=_qt_guard_text(nodes.get(flag))
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
+    if engine=='paintbrush':
+        erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+        erase_text=_qt_guard_text(erase_node)
+        # fromXML treats bytearray specially; every other type attribute,
+        # including the native writer's "internal", becomes a QString.
+        if erase_node is not None and erase_text.lower() not in ('','0','1','false','true'):
+            raise ValueError('Unsupported Pixel EraserMode encoding')
+        if enabled(erase_text):
+            nodes={p.get('name'):p for p in root.findall('param')}
+            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                value=_qt_guard_text(nodes.get(flag))
+                if value is not None and value.lower() not in ('','0','false'):
+                    raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
         node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
         if node is not None:
             action_text=_qt_guard_text(node)
@@ -2851,9 +3562,97 @@ def preset(data,name,catalog,external,depth=0,**options):
                 raise ValueError('Unsupported noncanonical Pixel PaintOpAction; native Wash is not silently approximated')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
+    resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
     try:
-        return _preset_scoped(data,name,catalog,external,depth,**options)
+        # Native text is rendered to an immutable local coverage resource before
+        # using the existing bitmap/pipe path. Original KPP remains identity.
+        text_node=next((p for p in root.findall('param') if p.get('name')=='brush_definition'),None)
+        text_definition=None
+        if engine in ('paintbrush','hatchingbrush','duplicate','tangentnormal','sketchbrush','hairybrush') and text_node is not None:
+            raw_definition=_qt_guard_text(text_node)
+            if raw_definition:text_definition=xml(raw_definition)
+        from native_timing195 import _native_bool
+        text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine in ('paintbrush','hairybrush','hatchingbrush','duplicate','tangentnormal') or text_definition.get('pipe','false')!='true'):
+            from collections import ChainMap
+            from native_mask190 import text_resource,png_preset
+            import copy
+            text_root=copy.deepcopy(root)
+            clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':text_definition.get('BrushVersion','1')})
+            if engine=='hairybrush' and clean.get('pipe')=='true':
+                utf16=clean.get('text','').encode('utf-16-be','surrogatepass');units=[utf16[i:i+2] for i in range(0,len(utf16),2)]
+                if units and units[0]!=min(units):raise ValueError('Bristle text pipe clone ordering requires separate verification')
+            resources=ChainMap({},external)
+            lowered,warning=text_resource(clean,resources)
+            target=next(p for p in text_root.findall('param') if p.get('name')=='brush_definition')
+            target.text=ET.tostring(lowered,encoding='unicode')
+            if target.get('type')=='bytearray':target.text=base64.b64encode(target.text.encode()).decode()
+            result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
+            if engine in ('hatchingbrush','duplicate','tangentnormal') and clean.get('pipe')=='true':
+                animation=result['descriptor'].get('tip',{}).get('animation')
+                if animation is not None and (animation.get('mode')!='incremental' or 'geometry' in animation):raise ValueError('Text pipe requires equal glyph geometry')
+                if animation is not None:
+                    frames=animation['frames'];sides=[catalog.assets[frame]['size'] for frame in frames]
+                    if len(set(sides))!=1 or len(frames)*sides[0]**2>1024*1024:raise ValueError('Text pipe exceeds bounded alpha bank')
+            result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
+            result['preview']=preset_preview(source)
+            note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='tangentnormal' and clean.get('pipe')=='true':
+                note=compatibility('tangentTextPipe','Captured equal-sized glyph masks follow text order; native font, normal direction, GPU and replay remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='duplicate' and clean.get('pipe')=='true':
+                note=compatibility('cloneTextPipe','Captured equal-sized glyph masks follow text order; native font, clone source sampling and replay remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='hatchingbrush' and clean.get('pipe')=='true':
+                note=compatibility('hatchingTextPipe','Captured equal-sized glyph masks follow text order; native font layout, RNG and replay remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+            if engine=='hairybrush' and clean.get('pipe')=='true':
+                note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native font raster, initial Qt selection and RNG remain approximate.')
+                result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+        elif engine == 'deformbrush' and depth == 0 and 'MaskingBrush/Enabled' in params:
+            # Deform always paints incrementally. Krita only constructs an
+            # independent mask painter for an indirect stroke.
+            from native_mask190 import png_preset
+            for node in root.findall('param'):
+                if (node.get('name') or '').startswith('MaskingBrush/'):
+                    root.remove(node)
+            result = _preset_scoped(png_preset(root), name, catalog, external, depth, **options)
+            result['descriptor'] = finalize_identity(result['descriptor'], data)
+            result['preview'] = preset_preview(source)
+        else:
+            result=_preset_scoped(data,name,catalog,external,depth,**options)
+        # Apply after all adapters: several re-finalize the descriptor.
+        # Only families confirmed to retain the predefined tip's defaults.
+        # Other engines may ignore the definition or replace its size.
+        definition=None
+        if engine in ('paintbrush','hatchingbrush','hairybrush','duplicate','filter','tangentnormal','sketchbrush','colorsmudge') and params.get('brush_definition'):
+            definition_node=next(p for p in root.findall('param') if p.get('name')=='brush_definition')
+            raw_definition=params['brush_definition']
+            if definition_node.get('type')=='bytearray':
+                raw_definition=base64.b64decode(''.join(raw_definition.split()),validate=True).decode('utf-8')
+            definition=xml(raw_definition)
+        if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and definition.get('BrushVersion','1')=='1' and result.get('sourceDefaults') is not None:
+            finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
+        if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
+            finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
+        if definition is not None and definition.get('type')=='auto_brush' and result.get('sourceDefaults') is not None:
+            generator=definition.find('MaskGenerator')
+            if generator is not None:
+                radius=generator.get('radius')
+                raw=radius if radius is not None else generator.get('diameter')
+                old=numeric(raw,0 if radius is not None else 1)
+                new=auto_generator_diameter(generator,1)
+                if (isinstance(raw,str) and
+                    new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
+                    result['sourceDefaults'].get('sizePx') == (0 if new==0 else clamp(new,.01,10000))):
+                    from legacy_radius872 import definitely_invalid_ascii
+                    revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
+                    finalize_identity(result['descriptor'],data,identity_revision=revision)
+        from krita_tilt215 import finalize_native_tilt
+        finalize_native_tilt(result['descriptor'])
+        return result
     finally:
+        _LEGACY_RESOURCE_POLICY.reset(resource_token)
         _SOURCE_SCOPE.reset(token)
 
 
@@ -2861,7 +3660,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
     # Wrappers inspect preset metadata before reaching the main decoder.
     PngImagePlugin.MAX_TEXT_CHUNK = MAX_XML
     PngImagePlugin.MAX_TEXT_MEMORY = MAX_XML * 2
-    from native_timing195 import TIMING195,lower_timing195,native_params
+    from native_timing195 import TIMING195,lower_timing195,native_params,_native_bool
     # Inspect the original root before wrappers can reinterpret its engine or
     # short-circuit a checked Rotation with an unrecognised boolean.
     if not depth:
@@ -2870,6 +3669,14 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                 raise ValueError('KPP must be a bounded PNG')
             source.load()  # PNG text chunks may follow IDAT.
             root=xml(source.info.get('preset',''))
+        if root.get('paintopid')=='hatchingbrush' and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
+            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
+            mask_value=_qt_guard_text(mask_node) if mask_node is not None else ''
+            if _native_bool({'value':mask_value},'value'):
+                if not enabled(mask_value):raise ValueError('Unsupported Qt Hatching masking enabled boolean')
+                from native_mask190 import lower_pair
+                from hatching_wash223 import hatching_mask_wash265_candidate
+                return _native_preset_transaction(catalog,lambda:lower_pair(data,name,catalog,external,_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True))
         # Freehand Wash uses the masking painter for both native families. The
         # 194 bridge lowers a canonical enabled mask as an independent dual; a
         # noncanonical boolean, a typed value or an independent timer cannot.
@@ -2919,7 +3726,16 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
     if not depth and not TIMING195.get() and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY and options.get('_allow_texture_material',True):
         image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
         params=native_params(node)
-        if enabled(params.get('PaintOpSettings/isAirbrushing')):
+        # Krita reads absent history as zero, then empties its points list
+        # before accessing first(). Do not silently invent a 12-point trace.
+        if node.get('paintopid')=='curvebrush' and 'Curve/strokeHistorySize' not in params:
+            raise ValueError('Unsupported Curve missing strokeHistorySize (native zero history)')
+        host_only=(node.get('paintopid')=='deformbrush' and 'PaintOpSettings/isAirbrushing' not in params and _native_bool(params,'Deform/useMovementPaint'))
+        if host_only:
+            del image
+            return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
+        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid')=='deformbrush' else enabled(params.get('PaintOpSettings/isAirbrushing')))
+        if modern_timer:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))
         del image,node,params
@@ -2971,9 +3787,23 @@ def _native_preset_transaction(catalog, produce):
 class _BundleResources(dict):
     # Only pattern consumers see additional formats; other resource lookup and
     # MD5 fallback must retain their historical candidate set.
-    def __init__(self, values, patterns=None):
+    def __init__(self, values, patterns=None, abr=None):
         super().__init__(values)
         self.pattern_resources = dict(patterns or {})
+        self.abr_resources = dict(abr or {})
+        self.archive_keys = set()
+
+
+def _archive_resource_keys(resources):
+    # Keep ZIP origin through ChainMap and the lazy mask-component wrappers.
+    from collections import ChainMap
+    if isinstance(resources,ChainMap):
+        archive=set();seen=set()
+        for mapping in resources.maps:
+            archive.update(_archive_resource_keys(mapping)-seen)
+            seen.update(mapping)
+        return archive
+    return set(getattr(resources,'archive_keys',())) | {key for key,value in resources.items() if isinstance(value,_ArchiveResource)}
 
 
 def _pattern_bundle_resources(resources):
@@ -2987,13 +3817,44 @@ def _pattern_bundle_resources(resources):
     return getattr(resources, 'pattern_resources', {})
 
 
+def _abr_bundle_resources(resources):
+    from collections import ChainMap
+    if isinstance(resources, ChainMap):
+        result = {}
+        for mapping in reversed(resources.maps): result.update(_abr_bundle_resources(mapping))
+        return result
+    return getattr(resources, 'abr_resources', {})
+
+
 class _ArchiveResource:
     # One callable per immutable ZIP member for the lifetime of a conversion.
     # Keep only the digest across presets; release unselected decoded bytes.
     def __init__(self,archive,name):
-        self.archive=archive;self.name=name;self.digest=None
+        self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
     def __call__(self):
         return self.archive.read(self.name)
+
+
+def _archive_pat_header_name(value):
+    size=value.archive.getinfo(value.name).file_size
+    with value.archive.open(value.name) as source:
+        prefix=source.read(24)
+        if len(prefix)!=24:return None
+        header=int.from_bytes(prefix[:4],'big')
+        if header<25 or header>4121 or header>size:return None
+        prefix+=source.read(header-24)
+    return _valid_pat_header_name(prefix,size,PurePosixPath(value.name).name)
+
+
+def _valid_pat_header_name(prefix,total_size,fallback_name=''):
+    if len(prefix)<25 or prefix[20:24]!=b'GPAT':return None
+    header,version,w,h,channels,magic=struct.unpack('>6I',prefix[:24])
+    if (header<25 or header>4121 or header>len(prefix) or prefix[header-1]!=0 or version!=1 or magic!=0x47504154 or
+        w*h>MAX_PIXELS or min(w,h)<1 or channels not in (1,2,3,4) or total_size!=header+w*h*channels):return None
+    try:name=prefix[24:header-1].decode('utf-8')
+    except UnicodeDecodeError:return None
+    name=name or fallback_name
+    return name if name and len(name.encode('utf-8'))<=4096 and '\ufffd' not in name else None
 
 
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
@@ -3005,7 +3866,14 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
     if type(timed_input) is not bool: raise ValueError('Timed input opt-in must be an explicit boolean')
     if path.suffix.lower() in ('.kpp','.myb'):
         try:
-            catalog.brushes.append(_native_preset_transaction(catalog,lambda:preset(path.read_bytes(), path.name, catalog, external or {}, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy)))
+            raw=path.read_bytes()
+            if path.suffix.lower()=='.myb' and not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+                from mypaint_import import mypaint_preset
+                preview=path.with_name(path.stem+'_prev.png')
+                result=_native_preset_transaction(catalog,lambda:mypaint_preset(raw,path.name,catalog,preview.read_bytes() if preview.exists() else None,surface_policy='krita-legacy-v1'))
+            else:
+                result=_native_preset_transaction(catalog,lambda:preset(raw,path.name,catalog,external or {}, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy))
+            catalog.brushes.append(result)
         except (ValueError, ET.ParseError, OSError) as error:
             catalog.skipped.append({'name':path.stem,'reasons':[str(error)]})
         return
@@ -3017,12 +3885,14 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         if len(set(names))!=len(names) or any(n.startswith('/') or '\\' in n or '..' in PurePosixPath(n).parts for n in names):
             raise ValueError('Unsafe or duplicate Krita bundle member')
         resources=_BundleResources(external or {})
-        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.bmp','.tif','.tiff'))})
+        resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
+        resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
         resources.update({n:_ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         for name in sorted(n for n in names if n.lower().endswith(('.kpp','.myb'))):
             try:
                 if name.lower().endswith('.myb'):

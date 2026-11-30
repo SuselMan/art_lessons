@@ -1,8 +1,12 @@
-import{dynaStamps,type DynaState}from'./brushDyna'
+import {hasHatchingWashGihScope} from '@grafetto/shared'
+import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
+import {masterMask260Diameter} from './masterMask260'
+import {recordedAutoGeneratorDiameter} from './autoGeneratorSize'
+import{dynaActionStamps,dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
 import { independentChildFan190Requests, type IndependentChildFan190State } from '../input/independentChildFan190'
-import { mask190Role,mask190RootExecution,mask190ChildExecution } from './independentMask190'
+import { mask190Role,mask190RootExecution,mask190ChildExecution,assertMaster260BoundChild,assertHatching265BoundChild } from './independentMask190'
 import{assertRecordedPen188Values,recordedPen188Carrier}from './recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,interpolatePenInput}from'@grafetto/shared'
 import{hasSketchGih174Scope,hasSketchPressureGih181Scope,hasSketchAngularGih182Scope}from'@grafetto/shared'
@@ -29,12 +33,18 @@ import type { BrushDescriptor, BrushDynamic, BrushDynamicTarget, Dab } from '@gr
 import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushStamp } from './digitalBrushPresets'
 /** Logical gesture state: never derives randomness or dynamics from a frame/batch. */
 export interface BrushBehaviorState {
+  /** Cloneable gesture identity survives RibbonScratch spill and replay. */
+  imageErase262Signature?:string
+  autoGeneratorSignature?:string
+  hatchingWash263Signature?:string
+  dynaCanvas?:{width:number;height:number}
   dyna?:DynaState
   tangentPoint209?:boolean
   maxPressure?:number
   sprayPainterOpacity?:number
   deform?:DeformState
   experiment?:ExperimentState
+  particleWideIdentity?:string
   particle?:ParticleState
   curveTrace?:CurveTraceState
   bristle?:BristleState
@@ -46,12 +56,14 @@ export interface BrushBehaviorState {
   strokeRandomCache?: {seed:number;values:[string,number][]}
   pending?: BehaviorPlaced[]
   /** Angular movement history includes rejected logical requests, independently of painted geometry. */
+  strokeOrigin?: {x:number;y:number}
   angularCursor?: {x:number;y:number}
   angularPreviousSize?: number
   dabOrdinal?: number
   dabSequence?: number
   /** Native generic point counter; history/RNG/animation ordinals stay separate. */
   genericDabSequence195?:number
+  tangentWashPainter?: { flow:number; average:number; averageAliasesOpacity:boolean }
   washOpacity?: {average:number;maximum:number}
   washColor?: [number,number,number]
   washVaryingPigment?: boolean
@@ -77,12 +89,25 @@ export function brushSpacingStep(axes:BrushSpacingAxes,pathAngle:number):number 
 /** Common source spacing for the primary sampler and independent masks.
  * This observes pre-advance controls, then advances exactly one geometry dab. */
 export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:BrushBehaviorState,profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>,sizeMultiplier:number,pathAngle:number,baseDiameter?:number,commitGeometry=false):BrushSpacingAxes {
-  if(brush.version===188||brush.version===190||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
-  if(brush.deform){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=brush.version===214&&diameter/brush.deform.baseScale<=2?1:Math.max(.5,diameter*profile.coefficient);return{x:step,y:step,angle:0}}
+  if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
+  if (brush.deform) {
+    const diameter = baseDiameter ?? input.size / Math.max(.000001, curveAt(brush.sizeByPressure, input.pressure))
+    const wideSpacing = brush.version === 214 || brush.version === 270 ||
+      (brush.version === 195 && profile.coefficient > 100)
+    const step = wideSpacing && diameter / brush.deform.baseScale <= 2
+      ? 1 : Math.max(.5, diameter * profile.coefficient)
+    return {x: step, y: step, angle: 0}
+  }
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
+  if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
+    const diameter=input.markerSourceSize!*input.markerSourceScale!
+    const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
+    const step=Math.max(.5,distance*coefficient*factor)
+    return {x:step,y:step,angle:0}
+  }
   // New request probes are pure: spacing never consumes placement draws or
   // advances the gesture's previous-point/animation state.
   const native = !!brush.behavior?.sequentialRandom
@@ -95,13 +120,36 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
     const actual=Math.max(0,value)
     return Math.max(.5,coefficient*factor*(mode==='diameter' ? actual : actual<1 ? actual : Math.sqrt(actual)))
   }
+  if(capturesThinPixelGeometry(brush)){
+    const geometry=thinPixelGeometry(brush,input)
+    const c=Math.abs(Math.cos(brush.tip.angle)),s=Math.abs(Math.sin(brush.tip.angle))
+    // The returned footprint includes Size and local-Y roundness. Width
+    // recovers the Size response and height retains the roundness response.
+    const shortScale=stamp.size/(geometry.diameter*(1+stamp.edgeSoftness*.15))
+    const longScale=shortScale*stamp.aspect/brush.tip.aspect
+    const width=geometry.width*longScale,height=geometry.height*(brush.tip.autoShape?longScale:shortScale)
+    const x=axis(c*width+s*height),y=axis(s*width+c*height)
+    return isotropic?{x:Math.max(x,y),y:Math.max(x,y),angle:0}:{x,y,angle:stamp.angle-brush.tip.angle}
+  }
   const x=axis(diameter*stamp.aspect*(axisScale?.x ?? 1)),y=axis(diameter*(brush.tip.autoShape?stamp.aspect:1)*(axisScale?.y ?? 1))
   return isotropic ? {x:Math.max(x,y),y:Math.max(x,y),angle:0} : {x,y,angle:angleOffset === undefined ? stamp.angle : stamp.angle+angleOffset}
+}
+// The autobrush constructor passes generator dimensions through qint32
+// setters before installing the static angle. paintAt checks both axes.
+function thinPixelGeometry(brush:BrushDescriptor,dab:Dab){
+  const diameter=dab.markerSourceSize,scale=dab.markerSourceScale
+  if(typeof diameter!=='number'||!Number.isFinite(diameter)||diameter<=0||diameter>100000||
+     typeof scale!=='number'||!Number.isFinite(scale)||scale<0||scale>1)throw Error('Missing thin Pixel source geometry')
+  const width=Math.max(1,Math.trunc(diameter))*scale
+  const height=Math.max(1,Math.trunc(diameter*(brush.tip.autoShape?1:brush.tip.generatorRatio??1/brush.tip.aspect)))*scale
+  return {width,height,diameter:diameter*scale,admitted:width>=.01&&height>=.01}
 }
 export interface SecondarySamplingState { childFan?:IndependentChildFan190State; childFanPrevious?:{dab:Dab;baseDiameter:number}; sourceCursor?:{x:number;y:number;angle:number}; previous?: Dab; remaining: number; geometry?:BrushBehaviorState; axes?:BrushSpacingAxes; direction?:number }
 /** Resample the recorded centreline using the child's own source geometry.
  * The bounded segment loop and independent phase survive network chunks. */
 export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescriptor, dabs: readonly Dab[], state: SecondarySamplingState, sizePressure=true, endpoint?: Dab & {baseSize:number}, execution?: BrushExecutionContext): Dab[] {
+  if(primary.version===260)assertMaster260BoundChild(primary,child,execution)
+  if(primary.version===265)assertHatching265BoundChild(primary,child,execution)
   if(primary.version===212){
     const role=execution?.maskRole190
     if(JSON.stringify(primary.behavior?.dual?.brush)!==JSON.stringify(child)||!role||role.role!=='child'||role.version!==190||role.childId!==child.id||role.rootId!==primary.id)throw Error('Particle212 requires bound child role')
@@ -110,10 +158,10 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     if(role.particle212Snapshot!==expected.particle212Snapshot||role.needTime!==expected.needTime||role.needSpeed!==expected.needSpeed||role.needRandom!==expected.needRandom||role.needGradient!==expected.needGradient)throw Error('Particle212 child role policy changed')
     assertBrushExecutionContext(child,execution)
   }
-  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212)&&execution?.maskRole190?.rootId===primary.id
-  const sourceAware=child.behavior?.strokeInput!==undefined
+  const nativeMask=(primary.version===190||primary.version===191||primary.version===194||primary.version===195||primary.version===212||primary.version===260||primary.version===265)&&execution?.maskRole190?.rootId===primary.id
+  const sourceAware=child.behavior?.strokeInput!==undefined||nativeMask&&brushAnimationUsesMode(child.tip.animation,'angular')
   if(sourceAware&&!(nativeMask&&execution?.maskRole190?.rootId===primary.id)&&!isIndependentDrawingAnglePair(primary))throw Error('Independent DrawingAngle requires matching120 root/child policies')
-  if(sourceAware||primary.version===212)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:{}),role:'primary'}}:execution)
+  if(sourceAware||primary.version===212||primary.version===260||primary.version===265)assertBrushSourceInputs(primary,dabs,endpoint,nativeMask&&execution?.maskRole190?{...execution,maskRole190:{...execution.maskRole190,...(primary.version===195?{version:195 as const}:primary.version===212?{version:212 as const}:primary.version===265?{version:265 as const}:{}),role:'primary'}}:execution)
   const capture=sourceAware?((dab:Dab):void=>{
     const previous=state.sourceCursor
     const angle=previous?sourceDrawingDirection(previous,dab,previous.angle):dab.sourceAngle
@@ -123,10 +171,17 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   }):undefined
   const result: Dab[] = []
   const resourceSize=nativeMask&&primary.behavior?.dual?.sizePolicy?.kind==='resource'?primary.behavior.dual.sizePolicy.diameter:undefined
-  const baseSize=(d:Dab):number=>resourceSize??(nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
-  const size = (d:Dab):Dab=>({...d,...(nativeMask?{sourceSize:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
+  const masterPolicy=primary.behavior?.dual?.sizePolicy?.kind==='master260'?primary.behavior.dual.sizePolicy:undefined
+  const legacyMaster=!!child.tip.generatorSize?.masterCoefficient&&!primary.behavior?.dual?.sizePolicy
+  const baseSize=(d:Dab):number=>legacyMaster?recordedAutoGeneratorDiameter(primary,d,'child')/child.tip.generatorSize!.masterCoefficient!:child.tip.generatorSize?recordedAutoGeneratorDiameter(primary,d,'child'):resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
+  const size = (d:Dab):Dab=>{
+    // A non-native ordinary child does not own the parent generator channel.
+    const {generatorDiameter: _diameter,generatorSourceScale: _scale,...ordinary}=d
+    return ({...(child.tip.generatorSize||nativeMask?d:ordinary),...(child.tip.generatorSize?{generatorDiameter:recordedAutoGeneratorDiameter(primary,d,'child'),generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?d.pressure:1)}:{}),...(nativeMask?{sourceSize:child.tip.generatorSize&&baseSize(d)===0?1:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
+    ...(capturesThinPixelGeometry(child)?{markerSourceSize:baseSize(d),markerSourceScale:curveAt(child.sizeByPressure,sizePressure?d.pressure:1)}:{}),
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})
+  }
   const spacing=(dab:Dab,pathAngle:number):number=>{
     const profile=child.behavior?.spacing ?? {mode:'diameter' as const,coefficient:child.spacing}
     const geometry=state.geometry ??= beginBrushBehavior(dab,execution)
@@ -141,7 +196,9 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     for(const request of requests){
       const info=request.information,fraction=request.fraction
       const projectedBase=previous?previous.baseDiameter+fraction*(baseDiameter-previous.baseDiameter):baseDiameter
-      const placed:Dab={...point,...info,angle:child.tip.rotation==='fixed'?child.tip.angle:previous?previous.dab.angle+fraction*(point.angle-previous.dab.angle):point.angle,sourceAngle:info.angle,sourceSize:Math.fround(projectedBase),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?info.pressure:1)),size:projectedBase*curveAt(child.sizeByPressure,sizePressure?info.pressure:1),...(previous?.dab.sourceTime===undefined||point.sourceTime===undefined?{}:{sourceTime:previous.dab.sourceTime+fraction*(point.sourceTime-previous.dab.sourceTime)})}
+      const projectedGenerator=child.tip.generatorSize?(previous?.dab.generatorDiameter===undefined?point.generatorDiameter!:previous.dab.generatorDiameter+fraction*(point.generatorDiameter!-previous.dab.generatorDiameter)):undefined
+      const placed:Dab={...point,...info,...(projectedGenerator===undefined?{}:{generatorDiameter:projectedGenerator,generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?info.pressure:1)}),angle:child.tip.rotation==='fixed'?child.tip.angle:previous?previous.dab.angle+fraction*(point.angle-previous.dab.angle):point.angle,sourceAngle:info.angle,sourceSize:child.tip.generatorSize&&projectedBase===0?1:Math.fround(projectedBase),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?info.pressure:1)),size:projectedBase*curveAt(child.sizeByPressure,sizePressure?info.pressure:1),...(previous?.dab.sourceTime===undefined||point.sourceTime===undefined?{}:{sourceTime:previous.dab.sourceTime+fraction*(point.sourceTime-previous.dab.sourceTime)})}
+      if(capturesThinPixelGeometry(child)){placed.markerSourceSize=projectedBase;placed.markerSourceScale=curveAt(child.sizeByPressure,sizePressure?info.pressure:1)}
       result.push(placed);finalSpacing=spacing(placed,info.angle)
     }
     state.sourceCursor={x:point.x,y:point.y,angle:state.childFan!.previous!.angle}
@@ -161,6 +218,13 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
       const t=travel/length,lerp=(a:number,b:number):number=>Math.fround(a+(b-a)*t)
       const pressure=lerp(previous.pressure,raw.pressure)
       const point:Dab={...(nativeMask?{sourceSize:Math.fround(lerp(baseSize(previous),baseSize(raw))),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?pressure:1))}:{}),...(hasRecordedPenInput(previous)||hasRecordedPenInput(raw)?interpolatePenInput(previous,raw,t):EMPTY_RECORDED_PEN_INPUT),x:lerp(previous.x,raw.x),y:lerp(previous.y,raw.y),size:lerp(baseSize(previous),baseSize(raw))*curveAt(child.sizeByPressure,sizePressure?pressure:1),pressure,angle:child.tip.rotation==='fixed'?child.tip.angle:lerp(previous.angle,raw.angle),aspectRatio:child.tip.aspect,tiltX:lerp(previous.tiltX,dab.tiltX),tiltY:lerp(previous.tiltY,dab.tiltY),opacity:child.opacity ?? 1,t:lerp(previous.t,dab.t),...(previous.sourceTime===undefined||raw.sourceTime===undefined?{}:{sourceTime:(1-t)*previous.sourceTime+t*raw.sourceTime}),...(previous.normalizedSpeed!==undefined && raw.normalizedSpeed!==undefined ? {normalizedSpeed:Math.fround(lerp(previous.normalizedSpeed,raw.normalizedSpeed))} : {})}
+      if(capturesThinPixelGeometry(child)){point.markerSourceSize=lerp(baseSize(previous),baseSize(raw));point.markerSourceScale=curveAt(child.sizeByPressure,sizePressure?pressure:1)}
+      if(child.tip.generatorSize){point.generatorDiameter=recordedAutoGeneratorDiameter(primary,previous,'child')+t*(recordedAutoGeneratorDiameter(primary,raw,'child')-recordedAutoGeneratorDiameter(primary,previous,'child'));point.generatorSourceScale=curveAt(child.sizeByPressure,sizePressure?pressure:1)}
+      else if(nativeMask&&execution?.maskRole190?.needGenerator){
+        if(previous.generatorDiameter===undefined||raw.generatorDiameter===undefined||previous.generatorSourceScale===undefined||raw.generatorSourceScale===undefined)throw Error('Missing generator input for child sampling')
+        point.generatorDiameter=previous.generatorDiameter+t*(raw.generatorDiameter-previous.generatorDiameter)
+        point.generatorSourceScale=previous.generatorSourceScale+t*(raw.generatorSourceScale-previous.generatorSourceScale)
+      }
       travel+=Math.max(stepFloor,nativeMask?emit(point,lerp(baseSize(previous),baseSize(raw))):(()=>{capture?.(point);result.push(point);return spacing(point,direction)})())
     }
     state.remaining=travel-length;state.direction=direction;state.previous={...raw}
@@ -174,9 +238,12 @@ export interface BehaviorStamp extends BrushStamp {
   requestGroup?:number
   pathOpacity?:number
   group?:number
+  sketchLine?: readonly [number, number, number, number]
   segmentLength?:number
   /** Native source metric for sampling; not the continuous rendered diameter. */
   sourceDiameter?: number
+  /** Captured input for the unfinished native Hatching rectangle path. */
+  hatchingSource?: {size:number;scale:number}
   mask?: BrushDescriptor['tip']['mask']
   dualMask?: BrushDescriptor['tip']['mask']
   frameIndex?:number
@@ -238,7 +305,7 @@ export function splitBrushTail(stamps: BehaviorPlaced[], distance: number, end: 
 }
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
 export function beginBrushBehavior(dab: Dab, execution?: BrushExecutionContext): BrushBehaviorState {
-  return { ...(execution ? {execution:brushExecutionContext(execution.brushRandom,execution.brushSource,execution.maskRole190)} : {}), charge: 1, seed: brushDabSeed(dab.x, dab.y, dab.pressure), distance: 0, firstAngle: dab.angle, opacity: dab.opacity }
+  return { ...(execution ? {execution:brushExecutionContext(execution.brushRandom,execution.brushSource,execution.maskRole190)} : {}), strokeOrigin:{x:Math.fround(dab.x),y:Math.fround(dab.y)}, charge: 1, seed: brushDabSeed(dab.x, dab.y, dab.pressure), distance: 0, firstAngle: dab.angle, opacity: dab.opacity }
 }
 /** PointerEvent tilt axes describe slopes, not independent polar angles. */
 function penTilt(dab:Dab): {angle:number;azimuth:number} {
@@ -270,14 +337,14 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
   const p=state.worldDistancePoint
   return (state.worldDistance??0)+(p?Math.hypot(dab.x-p.x,dab.y-p.y):0)
 }
-export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1'): number {
+export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1', tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
   if (!d)
     return 1
   if(d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')random=sourceTimeRandomValue(d.randomSource,state.execution?.brushRandom?.strokeSeed,dab.sourceTime)
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){
     const c=d.combine,seed=Math.floor(clamp(random)*4294967295)>>>0
-    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy))
+    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy,'scaling'))
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
     const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),absolutePolicy)-1,0)):1
     if(c.policy==='native-darken-v1')return 1-clamp((c.constant??1)*scaling*additive)
@@ -286,7 +353,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
       return (1-strength)/2+strength*clamp(strength*scaling*additive)
     }
     if(c.policy==='native-hue-v1'){
-      const native=(values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0)
+      const native=(c.constant??1)*((values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0))
       const wrapped=((native+1)%2+2)%2-1
       return (wrapped+1)*.5
     }
@@ -298,6 +365,21 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
     const rawAbsolute=.5+direction
     const absolute=identity187?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
     return constant===0?0:(c.policy==='native-scatter-v1'?Math.max(0,Math.min(5,constant*absolute*scaling*additive)):clamp(constant*absolute*scaling*additive))/constant
+  }
+  if(d.control==='kritaXTiltDegrees'||d.control==='kritaYTiltDegrees'||d.control==='kritaDeclination'){
+    const raw=d.control==='kritaDeclination'?kritaTiltElevation(dab)
+      : 1-Math.abs(d.control==='kritaXTiltDegrees'?dab.tiltX:dab.tiltY)/60
+    // Krita bypasses the transfer table for identity. A custom spline clamps
+    // its lookup coordinate and restores its sign before option composition.
+    const curve=d.curve
+    const identity=!curve||Array.isArray(curve)&&curve.length===2&&curve[0][0]===0&&curve[0][1]===0&&curve[1][0]===1&&curve[1][1]===1
+    const response=curve&&!identity?curveAt(curve,raw):raw
+    const strength=d.strength??1
+    if(tiltUse==='hue')return .5+strength*(response-.5)
+    if(tiltUse==='saturation'||tiltUse==='value')return (1-strength)/2+strength*clamp(strength*response)
+    const influenced=d.strength===undefined?response:strength>=0?1-strength+strength*response:1+strength*response
+    const value=(d.minimum+(1-d.minimum)*influenced)*(1-d.jitter*random)
+    return tiltUse==='scaling'?value:clamp(value)
   }
   const prev = state.previous
   const travel = prev ? Math.hypot(dab.x - prev.x, dab.y - prev.y) : 0
@@ -332,7 +414,7 @@ export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescrip
   if(!profile)return 0
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const additive=profile.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0000+i))-1,0)
-  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i)))??[]
+  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),undefined,'scaling'))??[]
   const factor=!values.length?1:values.length===1?values[0]:profile.scalingMode==='sum'?values.reduce((a,b)=>a+b,0):profile.scalingMode==='max'?Math.max(...values):profile.scalingMode==='min'?Math.min(...values):profile.scalingMode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
   const scaling=values.length?2*factor-1:0
   const absolute=profile.absolute
@@ -404,10 +486,10 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   if(!animation) return undefined
   if(animation.mode==='dimensions'){
     const dims=animation.dimensions
-    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
+    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
-    if(dims.some(d=>d.rank===1)&&(product>256||animation.frames.length>product))throw Error('Rank-one GIH tensor exceeds shared material bounds')
-    if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1':animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
+    if(dims.some(d=>d.rank===1)&&((animation.frames.length>product||product>256)&&(tip.color!==undefined||tip.material!==undefined)))throw Error('Rank-one GIH tensor exceeds material bounds')
+    if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
     let stride=product,index=0
@@ -470,6 +552,12 @@ export function advanceBrushAnimation(brush: BrushDescriptor, state: BrushBehavi
 /** One accepted request advances the native generic counter independently of
  * the existing callback/history/RNG cursor. Geometry probes own cloned states. */
 export function behaviorStampsForDab(brush:BrushDescriptor,dab:Dab,state:BrushBehaviorState,color:[number,number,number],options:Parameters<typeof behaviorStampsForDabCore>[4]={}):BehaviorStamp[]{
+  if((brush.version===233||brush.version===277)&&!hasPixelThin233Scope(brush))throw Error('Invalid Pixel233 scope')
+  if(capturesThinPixelGeometry(brush)){
+    const geometry=thinPixelGeometry(brush,dab)
+    if(brush.version===277&&!geometry.admitted)return []
+    dab={...dab,size:geometry.diameter,aspectRatio:brush.tip.aspect}
+  }
   if(brush.version!==195||mask190Role(brush,state.execution)!=='primary')return behaviorStampsForDabCore(brush,dab,state,color,options)
   const role=state.execution!.maskRole190!.stationary195
   if(!role)throw Error('Missing stationary195 render counter role')
@@ -493,7 +581,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   number,
   number
 ], options: {sketchMask?:SketchMaskView;geometryOnly?:boolean;sprayRequest?:{spray?:{geometry:{x:number;y:number;radius:number};opacityScale:number;foreground:readonly[number,number,number]}}} = {}): BehaviorStamp[] {
-  if(brush.version===188||brush.version===190||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(dab)
+  if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(dab)
   assertSketchDistanceOpacityPolicy(brush)
   const sketchAngular182=hasSketchAngularGih182Scope(brush)
   const sketchMask=brush.sketch?.mode==='mask'?(options.sketchMask??prepareSketchMask(brush,state.execution)):undefined
@@ -507,21 +595,22 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const dimensions=brush.tip.animation?.mode==='dimensions',angular=!usesNativeSketchSpray(brush)&&!sketchAngular182&&brushAnimationUsesMode(brush.tip.animation,'angular')
   const originalSensorRgba119=brush.tip.color!==undefined&&(hasOriginalRgbaGih119Scope(brush)||hasEqualOriginalRgbaGih121Scope(brush)||hasEqualGradientGih125Scope(brush)||hasUnequalGradientGih126Scope(brush))
   const equalSensorLightness123=brush.tip.material!==undefined&&(hasEqualLightnessGih123Scope(brush)||hasUnequalLightnessGih124Scope(brush))
+  const hatchingGih=hasHatchingWashGihScope(brush)
   const sensorGeometry=!!brush.tip.animation?.geometry&&(dimensions||brush.tip.animation.mode==='angular'||brush.tip.animation.mode==='xtilt'||brush.tip.animation.mode==='ytilt')
-  if(!mask190&&sensorGeometry&&(brush.version<118||brush.tip.animation!.frames.length<2||(brush.scatter?.radius??0)>0||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('Sensor GIH geometry requires118 alpha without positional scatter')
+  if(!mask190&&!hatchingGih&&sensorGeometry&&(brush.version<118||brush.tip.animation!.frames.length<2||(brush.scatter?.radius??0)>0||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('Sensor GIH geometry requires118 alpha without positional scatter')
   const native=!!behavior?.sequentialRandom
   if(native || behavior?.strokeInput || dimensions) {
     assertBrushExecutionContext(brush,state.execution)
     assertBrushSourceInputs(brush,[dab],undefined,state.execution)
   }
   if(!mask190&&behavior?.dual?.brush.tip.animation?.mode==='dimensions')throw Error('Multidimensional GIH child is unsupported')
-  if(!mask190&&dimensions&&(brush.version<(brushAnimationUsesMode(brush.tip.animation,'random')||brushAnimationUsesMode(brush.tip.animation,'incremental')?115:113)||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.profile||brush.tip.imageSampling||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0||angular&&(!behavior.strokeInput||behavior.strokeInput.version!==1||behavior.strokeInput.initialDirection!=='cursorHistory')))throw Error('Multidimensional GIH requires root static Pixel source policy')
+  if(!mask190&&!hatchingGih&&dimensions&&(brush.version<(brushAnimationUsesMode(brush.tip.animation,'random')||brushAnimationUsesMode(brush.tip.animation,'incremental')?115:113)||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.profile||brush.tip.imageSampling||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0||angular&&(!behavior.strokeInput||behavior.strokeInput.version!==1||behavior.strokeInput.initialDirection!=='cursorHistory')))throw Error('Multidimensional GIH requires root static Pixel source policy')
   // Tilt112 is root-only; reject forged child/mixed descriptors before any selector/counter mutation.
   const tiltSelector=brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt',childTilt=behavior?.dual?.brush.tip.animation?.mode==='xtilt'||behavior?.dual?.brush.tip.animation?.mode==='ytilt'
   if(!mask190&&childTilt)throw Error('GIH tilt child is unsupported')
-  if(!mask190&&tiltSelector&&(brush.version<112||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||brush.tip.animation?.geometry&&brush.version<118||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('GIH tilt requires root static normal directOver Pixel')
+  if(!mask190&&!hatchingGih&&tiltSelector&&(brush.version<112||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||brush.tip.animation?.geometry&&brush.version<118||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('GIH tilt requires root static normal directOver Pixel')
   // Validate both selectors before advancing any real gesture state.
-  const velocity=brush.tip.animation?.mode==='velocity'||behavior?.dual?.brush.tip.animation?.mode==='velocity'||dimensions&&brushAnimationUsesMode(brush.tip.animation,'velocity')
+  const velocity=brushAnimationUsesMode(brush.tip.animation,'velocity')||brushAnimationUsesMode(behavior?.dual?.brush.tip.animation,'velocity')
   if(velocity){
     const speed=behavior?.speedInput
     if(brush.version<92||speed?.version!==1||speed.space!=='view'||speed.maximum!==30||speed.estimator!=='grafettoEMA30ms')throw Error('GIH velocity requires root captured speedInput30')
@@ -537,7 +626,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(!(usesNativeSketchSpray(brush)&&brush.sketch)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))advanceBrushAnimation(brush, state)
   if(mask190||brush.version===231)state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
   if(angular){
-    const previous=state.angularCursor
+    const useOrigin=brush.tip.animation?.cursorPolicy==='stroke-origin-v1'
+    const previous=state.angularCursor??(useOrigin?state.strokeOrigin:undefined)
     const x=Math.fround(dab.x),y=Math.fround(dab.y)
     const travelled=previous?Math.hypot(x-previous.x,y-previous.y):0
     // Native registers total stroke length even when canPaintFor emits no dab.
@@ -550,8 +640,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     if(previous)state.distance+=travelled/Math.max(.5,(dab.size+(state.angularPreviousSize??dab.size))*.5)
     state.angularPreviousSize=dab.size
     state.angularCursor={x,y}
-    // first-request-v1 is explicit functional policy, not native initialization identity.
-    if(previous&&travelled<.5){
+    // Freehand initializes Krita's distance history at the stroke start.
+    if((previous||useOrigin)&&travelled<.5){
       state.dabSequence=(state.dabSequence??0)+1
       return []
     }
@@ -612,10 +702,16 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const wetGrade=(behavior?.wetMix?.dynamics?.grade??[]).reduce((value,control,i)=>value*brushDynamicValue(control,directionalDab,state,rand(100+i)),behavior?.wetMix?.grade??0)
   const edgeSoftness=1-(1-bleed)*(1-(behavior?.rendering?.wetEdges ?? 0)*.5)
   const sizeScale = dynamic('size', 14) * (t ? 1 - t.size * (1 - taper) : 1)
+  if(brush.version!==277 && capturesThinPixelGeometry(brush)){
+    const geometry=thinPixelGeometry(brush,dab)
+    if(Math.min(geometry.width,geometry.height)*sizeScale<.01)return []
+  }
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
-    const geometry=brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
+    const geometry=brush.tip.generatorSize
+      ? brushRequestGeometry(1,dab.generatorSourceScale!*sizeScale,angle)
+      : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
     if(!geometry.admitted) {
       state.previous={...dab}
@@ -644,8 +740,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     sourceColor=color.map((v,i)=>(v*weight+(background[i]/255)*(255-weight))/255) as [number,number,number]
   }
   const adjustment=behavior?.colorAdjustment
-  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i))-1 : 0) as [number,number,number]) : sourceColor
-  const tangentPoint=brush.version===209?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
+  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
+  const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
   if(brush.tangentNormal&&state.previous&&tangentPoint){
     const previous=state.previous,dx=dab.x-previous.x,dy=dab.y-previous.y,length=Math.hypot(dx,dy),group=state.dabSequence??0
     state.previous={...dab};state.dabSequence=group+1
@@ -653,9 +749,14 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   if(brush.dyna){
     const dyna=state.dyna??={x:0,y:0,vx:0,vy:0,initialized:false}
-    const stamps=dynaStamps(brush.dyna,dab,dyna,adjustedColor)
-    state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
-    return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
+    // paintLine(pi1, pi2) consumes pi1. Keep the final knot pending
+    // across batches; lifting the pen does not create another segment.
+    const requestGroup=state.dabSequence??0
+    const stamps=brush.dyna.version===3
+      ? state.previous?dynaActionStamps(brush.dyna,state.previous,dyna,adjustedColor,state.dynaCanvas):[]
+      : dynaStamps(brush.dyna,dab,dyna,adjustedColor)
+    state.previous={...dab};state.dabSequence=requestGroup+1
+    return stamps.map(stamp=>({...stamp,...(brush.dyna!.version===3?{requestGroup}:{}),wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }
   if(brush.experiment){
     const experiment=state.experiment??={points:[],firstLine:true,speedCoeff:0,smoothDistance:0}
@@ -685,7 +786,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(brush.sketch){
     const sketch:SketchState=state.sketch??={points:[],cells:new Map(),ordinal:0,color:[...adjustedColor],alpha:1}
     const factor=(key:'width'|'offset'|'probability',salt:number)=>(brush.sketch!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(salt+i)),1)
-    const stamps=sketchStamps(brush,sketchMask?{...dab,angle,size:dab.size*sizeScale}:{...dab,size:dab.size*sizeScale},sketch,adjustedColor,state.seed,{width:factor('width',0xf1000),offset:factor('offset',0xf2000),probability:factor('probability',0xf3000)},1,sketchMask,usesNativeSketchSpray(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,dab.pressure,dab.normalizedSpeed,dab.sourceAngle,dab.tiltX,dab.tiltY,state.execution?.brushRandom?.strokeSeed):sketchAngular182?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,undefined,undefined,dab.sourceAngle):hasSketchPressureGih181Scope(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,dab.pressure):hasSketchGih174Scope(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0):undefined,(usesNativeSketchSpray(brush)||hasSketchGih174Scope(brush)||hasSketchPressureGih181Scope(brush)||sketchAngular182)?clamp(curveAt(brush.sizeByPressure,dab.pressure)*sizeScale):undefined)
+    const stamps=sketchStamps(brush,sketchMask?{...dab,angle,size:dab.size*sizeScale}:{...dab,size:dab.size*sizeScale},sketch,adjustedColor,brush.sketch.precision?(state.execution?.brushRandom?.sequentialSeed??state.seed):state.seed,{width:factor('width',0xf1000),offset:factor('offset',0xf2000),probability:factor('probability',0xf3000)},1,sketchMask,usesNativeSketchSpray(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,dab.pressure,dab.normalizedSpeed,dab.sourceAngle,dab.tiltX,dab.tiltY,state.execution?.brushRandom?.strokeSeed):sketchAngular182?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,undefined,undefined,dab.sourceAngle):hasSketchPressureGih181Scope(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0,0,dab.pressure):hasSketchGih174Scope(brush)?brushAnimationIndex(brush.tip,state.seed,sketch.maskDabOrdinal??0):undefined,(usesNativeSketchSpray(brush)||hasSketchGih174Scope(brush)||hasSketchPressureGih181Scope(brush)||sketchAngular182)?clamp(((brush.sketch.precision?dab.sourceScale:undefined)??curveAt(brush.sizeByPressure,dab.pressure))*sizeScale):undefined)
     state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
     return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }
@@ -720,7 +821,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const sprayColor=spray ? hsvAdjustColor(adjustedColor,spray.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray.value*brushDabRandom(spraySeed,16+colorIndex*16+6)) : adjustedColor
     const hasColor = behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness
     return {
-      ...stamp, ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, 20),
+      ...stamp, ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
       flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * dynamic('flow', 22 + i * 8) * Math.exp(-state.distance*(behavior?.falloff??0)*4),
       ...(brush.hatching?{hatching:hatchingPlacement(brush.hatching,Object.fromEntries((['angle','cross','separation','thickness']as const).map((key,j)=>[key,(brush.hatching!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(0xf6000+j*16+i)),1)]))as {angle:number;cross:number;separation:number;thickness:number})}:{}),
       ...(lightness===undefined?{}:{lightnessStrength:lightness}),

@@ -1,13 +1,13 @@
 """Curve paintop history paths; uses common opacity and sensor import."""
 from native_timing195 import clock_enabled, TIMING195
-import base64,io,math
+import base64,io,math,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
-    from krita_import import preset,enabled,numeric,size_like_controls
+def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_input=False):
+    from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     if 'PaintOpAction' in params and params['PaintOpAction'] != '1':
         raise ValueError('Unsupported Curve PaintOpAction (Wash is not supported)')
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
@@ -19,32 +19,61 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         raw_interval=500/rate
         if not math.isfinite(raw_interval)or raw_interval>320000000000:raise ValueError('Curve167 interval outside existing81 clock bound')
         interval=max(1,math.floor(raw_interval))
-    erase=params.get('CompositeOp','normal')=='erase'
-    if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
-    if erase and (timer or any(clock_enabled(params,k)for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Curve EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
+    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
+    if erase and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
-        v=numeric(params.get('Curve/'+key),default)
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        if node is not None and node.get('type')=='bytearray':
+            text=_qt_guard_text(node).strip(' \t\r\n\v\f')
+            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported typed Curve numeric encoding: '+key)
+            v=float(text) if text else 0
+        else:v=numeric(params.get('Curve/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi:raise ValueError('Curve setting outside bounded range: '+key)
         return v
-    history=number('strokeHistorySize',12,2,128)
-    if int(history)!=history:raise ValueError('Curve history must be an integer')
-    width=number('lineWidth',1,.1,1000)
+    def qt_curve_int(key,default,low,high):
+        from brush_numeric import qt_text_int
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        if node is None:return default
+        value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+        if not low<=value<=high:raise ValueError('Curve '+key+' outside bounded native integer range')
+        return value
+    if 'Curve/strokeHistorySize' not in params:
+        raise ValueError('Unsupported Curve missing strokeHistorySize (native zero history)')
+    history=qt_curve_int('strokeHistorySize',0,1,300)
+    width=qt_curve_int('lineWidth',0,0,1000)
+    if not root_brush and (width==0 or history==1):raise ValueError('Native Curve pen requires a root preset')
+    def qt_curve_bool(key):
+        node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
+        value=_qt_guard_text(node)
+        return value is not None and value.lower() not in ('','0','false')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     if erase:
         for node in transformed.findall('param'):
             if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
-    # In Qt5, QVariant(QString/QByteArray) converts literal yes/no to true. Limit this
+            if node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
+    # In Qt5, QVariant(QString/QByteArray) converts all strings except empty,
+    # 0 and case-insensitive false to true. Limit this
     # normalization to Curve's own checkable width/opacity controls in the
-    # ordinary untimed no-mask path; keep the original KPP for identity.
+    # ordinary untimed or native195 no-mask path; keep original KPP for identity.
     inactive=('','false','0')
-    if not timer and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
+    if not timer and all(str(params.get(k,'')).lower() in inactive for k in (('MaskingBrush/Enabled',) if TIMING195.get() else ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
         params=dict(params)
         keys={prefix+option+suffix for option in ('Line width','Curves opacity') for prefix,suffix in (('Pressure',''),('','UseCurve'))}
         for node in transformed.findall('param'):
             key=node.get('name')
-            if key in keys and params.get(key) in ('yes','no'):
-                params[key]='true'
-                node.text=base64.b64encode(b'true').decode('ascii') if node.get('type')=='bytearray' else 'true'
+            if key in keys:
+                value=params.get(key,'')
+                if not isinstance(value,str):raise ValueError('Unsupported Curve boolean type: '+key)
+                normalized='false' if value.lower() in ('','0','false') else 'true'
+                params[key]=normalized
+                node.text=base64.b64encode(normalized.encode('ascii')).decode('ascii') if node.get('type')=='bytearray' else normalized
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror,strip_unused_native_rotation
     if timer:
         for node in transformed.findall('param'):
@@ -65,7 +94,8 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
     for key in ('rotation','scatter','spacing'):d['behavior'].pop(key,None)
     d['sizeByPressure']=[[0,1],[1,1]]
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    trace={'version':2,'history':int(history),'smoothing':enabled(params.get('Curve/smoothing')),'connect':enabled(params.get('Curve/makeConnection')),'opacity':number('curvesOpacity',1,0,1)}
+    # KisCurveOpOptionData::read uses getDouble without an explicit default.
+    trace={'version':3 if width==0 or history==1 else 2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         if not enabled(params.get('Pressure'+option)):continue
@@ -78,6 +108,7 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if controls:dynamics[key]=controls
         notes+=local
     if dynamics:trace['dynamics']=dynamics
+    if trace['version']==3:d['version']=259
     d['curveTrace']=trace
     if erase:
         from curve_erase225 import curve_erase225_scope

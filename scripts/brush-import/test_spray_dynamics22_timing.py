@@ -1,5 +1,9 @@
 """Pinned Krita reads SprayShape fields for version 2.2 in both clock paths."""
+import io
 import tempfile
+import xml.etree.ElementTree as ET
+from PIL import Image
+from native_mask190 import png_preset
 import unittest
 from pathlib import Path
 
@@ -12,13 +16,21 @@ class SprayDynamics22Timing(unittest.TestCase):
     def test_version_selects_namespace_in_timed_and_untimed_imports(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for version, expected in (('2.2', True), ('2.3', False)):
+            for version, expected in ((None, True), ('2.2', True), ('2.3', False)):
                 for timer in (None, 'PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing'):
                     with self.subTest(version=version, timer=timer):
-                        options = {'ShapeDynamicsVersion': version, 'ShapeDynamics/enabled': 'true',
-                                   'SprayShape/randomSize': 'true', 'ShapeDynamics/randomSize': 'false'}
+                        options = {'ShapeDynamics/enabled': 'false',
+                                   'SprayShape/randomSize': 'yes', 'ShapeDynamics/randomSize': 'false'}
+                        if version is not None:
+                            options['ShapeDynamicsVersion'] = version
                         if timer:
                             options[timer] = 'true'
-                        result = preset(native194('spraybrush', params=options), 'test.kpp',
-                                        Catalog(root / (version + str(timer))), {})
+                        raw = native194('spraybrush', params=options)
+                        if version is None:
+                            node = ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+                            for key in ('ShapeDynamicsVersion', 'SprayShape/enabled', 'ShapeDynamics/enabled'):
+                                node.remove(node.find(f"param[@name='{key}']"))
+                            raw = png_preset(node)
+                        result = preset(raw, 'test.kpp',
+                                        Catalog(root / (str(version) + str(timer))), {})
                         self.assertEqual(result['descriptor']['spray']['dynamics']['randomSize'], expected)

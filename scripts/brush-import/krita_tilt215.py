@@ -1,6 +1,8 @@
 """Root Pixel size/opacity/flow axis tilt, retaining old descriptor semantics."""
 import math
-NEW = ('kritaTiltX', 'kritaTiltY', 'kritaTiltElevation')
+REV215 = ('kritaTiltX', 'kritaTiltY', 'kritaTiltElevation')
+DEGREES = ('kritaXTiltDegrees', 'kritaYTiltDegrees', 'kritaDeclination')
+NEW = REV215 + DEGREES
 OLD = ('tiltX', 'tiltY', 'tiltElevation')
 FORBIDDEN = ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')
 
@@ -17,11 +19,11 @@ def scope(d):
     from deform_wide214 import deform_wide214_scope
     is_deform=deform_wide214_scope({**d,'version':214,'behavior':{**b,'spacing':{'mode':'diameter','coefficient':250,'isotropic':True}}})
     curve=d.get('curveTrace');render=b.get('rendering')
-    is_curve=(d.get('model')=='stamp' and isinstance(curve,dict) and set(curve)<={'version','history','smoothing','connect','opacity','dynamics'} and curve.get('version')==2 and type(curve.get('history')) is int and 2<=curve['history']<=128 and type(curve.get('smoothing')) is bool and type(curve.get('connect')) is bool and type(curve.get('opacity')) in (int,float) and 0<=curve['opacity']<=1 and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='curveTrace') and 'scatter' not in d)
+    is_curve=(d.get('model')=='stamp' and isinstance(curve,dict) and set(curve)<={'version','history','smoothing','connect','opacity','dynamics'} and curve.get('version') in (2,3) and type(curve.get('history')) is int and (1 if curve['version']==3 else 2)<=curve['history']<=300 and type(curve.get('smoothing')) is bool and type(curve.get('connect')) is bool and type(curve.get('opacity')) in (int,float) and 0<=curve['opacity']<=1 and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='curveTrace') and 'scatter' not in d)
     h=d.get('hatching');num=lambda v,a,z:type(v) in (int,float) and math.isfinite(v) and a<=v<=z
-    is_hatch=(d.get('model')=='stamp' and isinstance(h,dict) and set(h)<={'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground'} and h.get('version')==1 and num(h.get('angle'),-360,360) and num(h.get('separation'),.1,10000) and num(h.get('thickness'),.1,1000) and isinstance(h.get('origin'),list) and len(h['origin'])==2 and all(num(v,-1e9,1e9) for v in h['origin']) and h.get('style') in ('none','perpendicular','minusPlus','plusMinus','moire') and type(h.get('intervals')) is int and 2<=h['intervals']<=7 and type(h.get('antialias')) is bool and type(h.get('subpixel')) is bool and ('opaqueBackground' not in h or h['opaqueBackground'] is True) and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and not any(k in d for k in FORBIDDEN if k not in ('hatching','texture')) and 'scatter' not in d)
+    is_hatch=(d.get('model')=='stamp' and isinstance(h,dict) and set(h)<={'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground'} and h.get('version')==1 and num(h.get('angle'),-360,360) and (num(h.get('separation'),0,0) or num(h.get('separation'),.1,10000)) and num(h.get('thickness'),0,1000) and isinstance(h.get('origin'),list) and len(h['origin'])==2 and all(num(v,-1e9,1e9) for v in h['origin']) and h.get('style') in ('none','perpendicular','minusPlus','plusMinus','moire') and type(h.get('intervals')) is int and 1<=h['intervals']<=7 and type(h.get('antialias')) is bool and type(h.get('subpixel')) is bool and ('opaqueBackground' not in h or h['opaqueBackground'] is True) and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and not any(k in d for k in FORBIDDEN if k not in ('hatching','texture')) and 'scatter' not in d)
     hair=d.get('bristle')
-    is_bristle=(d.get('model')=='stamp' and isinstance(hair,dict) and set(hair)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} and hair.get('version')==1 and isinstance(hair.get('hairs'),list) and 0<len(hair['hairs'])<=8192 and all(isinstance(v,list) and len(v)==3 and num(v[0],-.5,.5) and num(v[1],-.5,.5) and num(v[2],0,1) for v in hair['hairs']) and num(hair.get('scale'),-10,10) and num(hair.get('shear'),-10,10) and num(hair.get('random'),0,100) and all(type(hair.get(k)) is bool for k in ('mousePressure','threshold','connected','antialias','compositing')) and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='bristle') and 'scatter' not in d)
+    is_bristle=(d.get('model')=='stamp' and isinstance(hair,dict) and set(hair)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} and hair.get('version')==1 and isinstance(hair.get('hairs'),list) and len(hair['hairs'])<=8192 and all(isinstance(v,list) and len(v)==3 and num(v[0],-.5,.5) and num(v[1],-.5,.5) and num(v[2],0,1) for v in hair['hairs']) and num(hair.get('scale'),-10,10) and num(hair.get('shear'),-10,10) and num(hair.get('random'),-100,100) and all(type(hair.get(k)) is bool for k in ('mousePressure','threshold','connected','antialias','compositing')) and tip.get('kind')=='round' and 'profile' not in tip and d.get('paperInteraction')==0 and isinstance(render,dict) and render.get('accumulation')=='directOver' and render.get('blendMode')=='normal' and not any(k in d for k in FORBIDDEN if k!='bristle') and 'scatter' not in d)
     if not is_bristle and isinstance(hair,dict) and 'initialization' in hair:
         from bristle_soak139 import bristle_resize141_scope,bristle_source143_scope
         is_bristle=bristle_resize141_scope(d) or bristle_source143_scope(d)
@@ -172,7 +174,8 @@ def clone_versioned_scope(d):
         try:validate_clone_projection149(d)
         except ValueError:return False
     elif d['version']==213:
-        if set(c)!={'version','moveSourcePoint','resetSourcePoint'} or c.get('version')!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True:return False
+        from clone_texture218 import reset_source_fields
+        if not reset_source_fields(c) or c.get('version')!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True:return False
     elif set(c)!={'version','moveSourcePoint'} or c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
     allowed=[]
     def add(v):
@@ -241,7 +244,31 @@ def upgrade_stationary_rate(d):
     for c in old:c['control']={'kritaTiltX':'tiltX','kritaTiltY':'tiltY','kritaTiltElevation':'tiltElevation'}[c['control']]
     return False
 
+def finalize_native_tilt(d):
+    """Update each executable KPP component after its engine-specific lowering."""
+    from brush_contract import finalize_identity
+    mapping = dict(zip(OLD, DEGREES)) | dict(zip(REV215, DEGREES))
+    child = d.get('behavior', {}).get('dual', {}).get('brush')
+    changed = isinstance(child, dict) and finalize_native_tilt(child)
+    stack = [d]
+    while stack:
+        entry = stack.pop()
+        if isinstance(entry, dict):
+            control = entry.get('control')
+            if isinstance(control, str) and control in mapping:
+                entry['control'] = mapping[control]
+                changed = True
+            stack.extend(value for key, value in entry.items()
+                         if key not in ('dual', 'curve', 'hairs') and isinstance(value, (dict, list)))
+        elif isinstance(entry, list):
+            stack.extend(value for value in entry if isinstance(value, (dict, list)))
+    if changed:
+        # The previous identity includes the component source and any adapter revision.
+        finalize_identity(d, d['id'].encode(), identity_revision='native-degree-tilt-v1')
+    return changed
+
+
 def validate_tilt215(d,depth):
-    found=controls(d,NEW)
+    found=controls(d,REV215)
     if (found or isinstance(d,dict) and d.get('version')==215) and (depth or not (scope(d) or sketch194_scope(d) or smudge193_scope(d) or filter192_scope(d) or clone_versioned_scope(d) or tangent_versioned_scope(d) or stationary_rate_scope(d))):
         raise ValueError('Invalid Krita tilt215 scope')

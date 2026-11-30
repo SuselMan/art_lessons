@@ -12,16 +12,41 @@ def pipe(dimensions,actual=None):
  return ('Own\n'+header+'\n').encode()+b''.join(frame(i%100)for i in range(actual))
 class Dimensions113(unittest.TestCase):
  def test_rank_one_constant_pressure_and_incremental_axes(self):
-  for mode in ('constant','pressure','incremental'):
+  for mode in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'):
    for dims in ([('pressure',2),(mode,1)],[(mode,1),('pressure',2)]):
     with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
      c=self.imported(tmp,dims,2);a=c.brushes[0]['descriptor']['tip']['animation']
      self.assertEqual(a['dimensions'],[{'mode':m,'rank':r} for m,r in dims])
+     if mode=='velocity':self.assertTrue(any(n['feature']=='gihRankOneVelocity' and n['status']=='approximate' for n in c.brushes[0]['compatibility']))
      data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode() for aid,asset in c.assets.items()}}
      path=Path(tmp)/'rank-one.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out)
      self.assertEqual(out.brushes,c.brushes)
-  for mode in ('angular','xtilt','ytilt','velocity','random'):
-   with self.subTest(mode=mode),self.assertRaises(ValueError):gih(pipe([('pressure',2),(mode,1)]))
+ def test_rank_one_alpha_tensor_up_to_1024(self):
+  for dims in ([('pressure',1),('incremental',32),('xtilt',16)],[('xtilt',1),('pressure',32),('incremental',32)]):
+   with self.subTest(dims=dims),tempfile.TemporaryDirectory() as tmp:
+    c=self.imported(tmp,dims,2);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}}
+    path=Path(tmp)/'wide.grafetto-brushes.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+ def test_rank_one_wide_native_component_imports(self):
+  from independent_mask190 import COMPONENT190
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');token=COMPONENT190.set(True)
+   try:convert_krita(p,c,{'own.gih':pipe([('pressure',1),('incremental',32),('xtilt',16)],2)})
+   finally:COMPONENT190.reset(token)
+   self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes[0]['descriptor']['tip']['animation']['frames']),2)
+ def test_rank_one_surplus_frames_same_native_strides(self):
+  dims=[('pressure',2),('constant',1),('xtilt',2)];raw=pipe(dims,5).replace(b'Own\n4 ncells:4',b'Own\n5 ncells:5')
+  self.assertEqual(len(gih(raw)['frames']),5)
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw});self.assertEqual(c.skipped,[])
+   data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'wide.json';path.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+ def test_rank_one_surplus_alpha_native_component(self):
+  from independent_mask190 import COMPONENT190
+  dims=[('pressure',2),('constant',1),('xtilt',2)];raw=pipe(dims,5).replace(b'Own\n4 ncells:4',b'Own\n5 ncells:5')
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');token=COMPONENT190.set(True)
+   try:convert_krita(p,c,{'own.gih':raw})
+   finally:COMPONENT190.reset(token)
+   self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes[0]['descriptor']['tip']['animation']['frames']),5)
  def imported(self,tmp,dims,actual):
   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(dims,actual)});self.assertEqual(c.skipped,[]);return c
  def test_genuine_two_three_four_dimensions_and_single_EOF_default_API(self):
@@ -30,6 +55,22 @@ class Dimensions113(unittest.TestCase):
     c=self.imported(tmp,dims,actual);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],113);self.assertEqual(a['mode'],'dimensions');self.assertEqual(a['dimensions'],[{'mode':m,'rank':r}for m,r in dims]);self.assertEqual(len(a['frames']),actual);self.assertNotIn('rank',a);self.assertNotIn('geometry',a)
     if any(m=='angular'for m,r in dims):self.assertEqual(a['cursorPolicy'],'first-request-v1');self.assertEqual(d['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'})
     if any(m in('xtilt','ytilt')for m,r in dims):self.assertEqual(a['roundingPolicy'],'qt5-half-up-v1')
+ def test_surplus_ncells_equivalent_modulo_actual_frames(self):
+  dims=[('pressure',2),('incremental',2)]
+  raw=pipe(dims,2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+  parsed=gih(raw);self.assertTrue(parsed['equivalentDimensionStride'])
+  for x in range(2):
+   for y in range(2):self.assertEqual((6*x+3*y)%2,(2*x+y)%2)
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+   c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+   self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual(a['dimensions'],[{'mode':'pressure','rank':2},{'mode':'incremental','rank':2}])
+  incompatible=pipe(dims,4).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+  with self.assertRaisesRegex(ValueError,'deferred ncells strides'):gih(incompatible)
+  for mode in ('angular','xtilt','random'):
+   raw=pipe([('pressure',2),(mode,2)],2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
+   with self.assertRaises(ValueError):gih(raw)
  def test_full_portable_positive_and_closed_negative_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,[('pressure',2),('xtilt',2),('velocity',2),('angular',2)],3);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};p=Path(tmp)/'Own.grafetto-brushes.json';p.write_text(json.dumps(data));o=convert.Catalog(Path(tmp)/'round');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)

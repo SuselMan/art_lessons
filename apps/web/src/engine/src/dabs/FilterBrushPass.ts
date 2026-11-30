@@ -1,4 +1,4 @@
-import{FILTER_GAUSSIAN_BLUR_GLSL}from'./filterGaussianKernel'
+import{FILTER_GAUSSIAN_BLUR_GLSL,WIDE_BLUR}from'./filterGaussianKernel'
 import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 import{isPosterizeBrushFilter,type BrushFilter}from'@grafetto/shared'
 import{AccumulationBuffer}from'../buffers/AccumulationBuffer'
@@ -19,6 +19,7 @@ if(u_filter.w>.5){vec3 a=straight(original),b=straight(blur),delta=a-b;float dif
  * GPU readback or whole-layer filter; only dirty bounds plus kernel reach. */
 export class FilterBrushPass{
  private blur?:WebGLProgram
+ private wideBlur?:WebGLProgram
  private composite?:WebGLProgram
  private source?:AccumulationBuffer
  private horizontal?:AccumulationBuffer
@@ -29,8 +30,8 @@ export class FilterBrushPass{
  private readonly quad=()=>this.geometry!
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,this.quad)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.blur??=createProgram(this.gl,VERT,BLUR);this.composite??=createProgram(this.gl,VERT,COMPOSITE);this.sampler.prepare()}
- forget():void{this.geometry=undefined;this.blur=undefined;this.composite=undefined;this.source=undefined;this.horizontal=undefined;this.vertical=undefined;this.sampler.forget()}
- destroy():void{if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.blur)this.gl.deleteProgram(this.blur);if(this.composite)this.gl.deleteProgram(this.composite);this.source?.destroy();this.horizontal?.destroy();this.vertical?.destroy();this.sampler.destroy();this.forget()}
+ forget():void{this.geometry=undefined;this.blur=undefined;this.wideBlur=undefined;this.composite=undefined;this.source=undefined;this.horizontal=undefined;this.vertical=undefined;this.sampler.forget()}
+ destroy():void{if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.blur)this.gl.deleteProgram(this.blur);if(this.wideBlur)this.gl.deleteProgram(this.wideBlur);if(this.composite)this.gl.deleteProgram(this.composite);this.source?.destroy();this.horizontal?.destroy();this.vertical?.destroy();this.sampler.destroy();this.forget()}
  private buffers(size:number):void{
   if(this.source?.width===size)return
   this.source?.destroy();this.horizontal?.destroy();this.vertical?.destroy()
@@ -40,8 +41,9 @@ export class FilterBrushPass{
   const gl=this.gl;gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(program,'u_rect'),rect.minX,rect.minY,rect.maxX-rect.minX,rect.maxY-rect.minY);gl.bindBuffer(gl.ARRAY_BUFFER,this.quad());const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(position)}
  }
  paint(filter:BrushFilter,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>):void{
+  if((filter.kind==='gaussian'||filter.kind==='unsharp')&&(![filter.radiusX,filter.radiusY].every(r=>Number.isFinite(r)&&r>=0&&r<=(filter.kind==='gaussian'?100:99.99))||(filter.kind==='unsharp'&&(filter.radiusX>16||filter.radiusY>16)&&filter.radiusX!==filter.radiusY)))throw Error('Invalid ordinary Filter radius')
   if(filter.kind==='posterize'&&!isPosterizeBrushFilter(filter))throw Error('Invalid Posterize117 filter')
-  if(filter.kind==='colorBalance'||filter.kind==='hsvSaturation'||filter.kind==='noise'||(filter.kind==='softBlur'||filter.kind==='hardBlur'))throw Error('Filter requires native Filter192')
+  if(filter.kind==='normalize'||filter.kind==='threshold'||filter.kind==='resetTransparent'||filter.kind==='maximize'||filter.kind==='minimize'||filter.kind==='colorBalance'||filter.kind==='hsvSaturation'||filter.kind==='noise'||(filter.kind==='softBlur'||filter.kind==='hardBlur'))throw Error('Filter requires native Filter192')
   if(filter.kind==='invert'||filter.kind==='desaturate'||filter.kind==='posterize'){
    this.prepare();const gl=this.gl,left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
    if(right<=left||bottom<=top)return
@@ -55,6 +57,7 @@ export class FilterBrushPass{
    }finally{tile.buffer.endDraw()}
    return
   }
+  if(filter.kind!=='gaussian'&&filter.kind!=='unsharp')throw Error('Filter requires native Filter192')
   this.prepare();const gl=this.gl,halo=Math.max(filterReach(filter.radiusX),filterReach(filter.radiusY)),left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
   if(right<=left||bottom<=top)return
   const required=Math.max(right-left,bottom-top)+halo*2,size=2**Math.ceil(Math.log2(Math.max(8,required)))
@@ -63,7 +66,20 @@ export class FilterBrushPass{
   const source=this.source!,horizontal=this.horizontal!,vertical=this.vertical!,x=tile.originX+left-halo,y=tile.originY+top-halo,rect={minX:x,minY:y,maxX:x+size,maxY:y+size},original=scratch.getOrCreate(tile.buffer).original
   this.sampler.gather(source,rect,[{opacity:1,buffer:{resolveVisible:r=>(target.resolveVisible?.(r)??target.resolveForPaint(r)).map(t=>({...t,buffer:scratch.getOrCreate(t.buffer).original}))}}])
   for(const [input,output,axis,radius]of [[source,horizontal,0,filter.radiusX],[horizontal,vertical,1,filter.radiusY]]as const){
-   output.beginReplaceDraw();try{gl.useProgram(this.blur!);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,input.texture);gl.uniform1i(gl.getUniformLocation(this.blur!,'u_source'),0);gl.uniform2f(gl.getUniformLocation(this.blur!,'u_step'),axis===0?1/size:0,axis===1?1/size:0);gl.uniform1fv(gl.getUniformLocation(this.blur!,'u_weights[0]'),filterKernel(radius));this.draw(this.blur!,output,{minX:0,minY:0,maxX:size,maxY:size})}finally{output.endDraw()}
+   const program=radius>19?(this.wideBlur??=createProgram(gl,VERT,WIDE_BLUR)):this.blur!
+   const reachY=filterReach(filter.radiusY)
+   const roi={minX:halo,maxX:halo+right-left,minY:halo-(axis===0?reachY:0),maxY:halo+bottom-top+(axis===0?reachY:0)}
+   output.beginReplaceDraw()
+   try{
+    gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,input.texture)
+    gl.uniform1i(gl.getUniformLocation(program,'u_source'),0)
+    gl.uniform2f(gl.getUniformLocation(program,'u_step'),axis===0?1/size:0,axis===1?1/size:0)
+    if(radius>19){
+     const sigma=.3*radius+.3
+     gl.uniform2f(gl.getUniformLocation(program,'u_kernel'),filterReach(radius),Math.exp(-.5/(sigma*sigma)))
+    }else gl.uniform1fv(gl.getUniformLocation(program,'u_weights[0]'),filterKernel(radius))
+    this.draw(program,output,roi)
+   }finally{output.endDraw()}
   }
   tile.buffer.beginReplaceDraw();try{
    const program=this.composite!;gl.useProgram(program)

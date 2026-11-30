@@ -9,7 +9,7 @@ from recorded_pen188 import recorded_pen188_scope
 def authored(option,sensor,extra=None):
  p={'PaintOpAction':'1','CompositeOp':'normal','PressureSize':'false','PressureRotation':'false','PressureOpacity':'false','brush_definition':'<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="4"/></Brush>','Pressure'+option:'true',option+'UseCurve':'true',option+'UseSameCurve':'true',option+'commonCurve':'0,0;1,1;',option+'Value':'.5',option+'Sensor':sensor,**(extra or{})};root=ET.Element('Preset',name='Own188',paintopid='paintbrush',version='5.0')
  for k,v in p.items():ET.SubElement(root,'param',name=k,type='bool'if v in('true','false')else'string').text=v
- meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),(255,255,255,255)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
+ meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),(255,255,255,255)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 class RecordedPen188Tests(unittest.TestCase):
  def convert(self,tmp,option='Size',sensor='<params id="rotation"/>',extra=None):
   f=Path(tmp)/'Own188.kpp';f.write_bytes(authored(option,sensor,extra));c=convert.Catalog(Path(tmp)/'native');convert_krita(f,c);return c

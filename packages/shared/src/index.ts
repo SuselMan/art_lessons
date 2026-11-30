@@ -1,3 +1,19 @@
+export {hasPixelEasy250Scope} from './brushPixelEasy250.js'
+export {hasPixelPNorm247Scope} from './brushPixelPNorm247.js'
+export {hasPixelSoftVariants249Scope} from './brushPixelSoftVariants249.js'
+export {hasPixelPenumbra248Scope} from './brushPixelPenumbra248.js'
+export {hasPixelInterpolation246Scope} from './brushPixelInterpolation246.js'
+export {hasPixelQuadratic245Scope} from './brushPixelQuadratic245.js'
+export {hasPixelGamma243Scope} from './brushPixelGamma243.js'
+export {hasPixelParallel242Scope} from './brushPixelParallel242.js'
+export {hasPixelGeometricMean241Scope} from './brushPixelGeometricMean241.js'
+export {hasPixelArcTangent240Scope} from './brushPixelArcTangent240.js'
+export {hasPixelAdditiveSubtractive239Scope} from './brushPixelAdditiveSubtractive239.js'
+export {hasPixelNegation238Scope} from './brushPixelNegation238.js'
+export {hasPixelGrain237Scope} from './brushPixelGrain237.js'
+export {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
+export {hasGihRandom234Scope} from './brushGihRandom234.js'
+export {capturesThinPixelGeometry,hasPixelThin233Scope} from './brushPixelThin233.js'
 export {brushSourcePatternAssetIds,operationBrushSourceAssetIds} from './brushSource.js'
 // @grafetto/shared — the contract between the web client and the server.
 // One module per domain (#613); this file is only the table of contents.
@@ -19,7 +35,7 @@ export * from './rest.js'
 export * from './roomOpen.js'
 
 // (#366) Stroke dab encoding — see dabCodec.ts.
-export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs } from './dabCodec.js'
+export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs, strokeMayHaveGeneratorDiameter } from './dabCodec.js'
 
 export type {
   AdminActionList, AdminActionRow, AdminDevice, AdminIpBan, AdminIpBanList, AdminIpDetail, AdminLessonList,
@@ -34,6 +50,7 @@ export * from './brushDefinition.js'
 export * from './brushBehavior.js'
 
 export * from './brushCurves.js'
+export { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 
 export * from './strokeEndSample.js'
 
@@ -55,12 +72,13 @@ export {nativeMaskComponentStructure} from './independentMask190.js'
 export {colorSmudge193Structure} from './brushColorSmudge193.js'
 export {filterMask192Structure} from './brushFilterMask192.js'
 export {sketch194Structure,spray194Structure} from './brushSketchSpray194.js'
-export {isParticleDescriptor} from './brushParticle.js'
+export {isParticleDescriptor,hasParticleWideScope,hasParticleErase232Scope} from './brushParticle.js'
 export {isDeformDescriptor} from './brushDeform.js'
 export {isCurveTraceDescriptor} from './brushCurveTrace.js'
 export {isBristleDescriptor} from './brushBristle.js'
 export {isGridDescriptor} from './brushGrid.js'
 export {isHatchingDescriptor} from './brushHatching.js'
+export {hasHatchingNoisyWash266Candidate,hasHatchingMaskWash265Candidate,hasHatchingTextureWash267Candidate} from './brushHatching.js'
 export {isExperimentDescriptor} from './brushExperiment.js'
 export {isCloneDescriptor} from './brushClone.js'
 export {isTangentNormalDescriptor} from './brushTangentNormal.js'
@@ -70,3 +88,10 @@ export * from './brushGallery.js'
 
 // Native Particle Wash with an independent mask.
 export {hasParticleMask212Candidate} from './particleMask212.js'
+
+export * from './brushPixelHsi252.js'
+export * from './brushPixelHsv251.js'
+
+export * from './brushPixelModulo.js'
+export * from './brushPixelHsy254.js'
+export * from './brushPixelHsl253.js'

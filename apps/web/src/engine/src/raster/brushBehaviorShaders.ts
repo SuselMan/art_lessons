@@ -1,3 +1,7 @@
+import {KRITA_HSY254_GLSL} from './kritaHsy254'
+import {KRITA_HSL253_GLSL} from './kritaHsl253'
+import {KRITA_HSI252_GLSL} from './kritaHsi252'
+import {KRITA_HSV251_GLSL} from './kritaHsv251'
 import {KRITA_HARD_MIX_GLSL} from './kritaHardMix'
 import {PIXEL_FILTERED_GRADIENT_GLSL} from '../presets/pixelFilteredGradient'
 import {GIH_FRAME_SAMPLING_GLSL} from './gihFrameGeometry'
@@ -135,6 +139,28 @@ function packedEdgeSampler(template: string): string {
 }
 const BRUSH_PACKED_EDGE_BLEED_GLSL = packedEdgeSampler(BRUSH_EDGE_BLEED_GLSL)
 
+export const TANGENT_WASH_GLSL = `
+vec4 tangentWash(vec4 previous, vec3 pigment, float M, float O, float F, float averageOpacity, bool hard) {
+  float dst=previous.a;
+  float multiplier=hard ? F : 1.0;
+  float opacity=O*multiplier;
+  float average=averageOpacity*multiplier;
+  float sourceMask=floor(M*255.0+0.5)/255.0;
+  float source=sourceMask*opacity;
+  float full=dst;
+  if (average>opacity && average>dst)
+    full=mix(source,average,dst/average);
+  else if (opacity>=average && opacity>dst)
+    full=mix(dst,opacity,sourceMask);
+  float zero=hard ? source+dst-source*dst : dst;
+  float alpha=mix(zero,full,F);
+  vec3 dabColor=floor(clamp(pigment,0.0,1.0)*255.0+0.5)/255.0;
+  vec3 color=dst>0.0 ? mix(previous.rgb,dabColor,source) : dabColor;
+  // The intermediate RGBA8 surface rounds each straight channel per dab.
+  return vec4(color,alpha);
+}
+`
+
 export const BRUSH_STAMP_FRAG = `
   precision highp float;
 
@@ -213,6 +239,7 @@ export const BRUSH_STAMP_FRAG = `
   ${BRUSH_LIGHTNESS_GLSL}
   ${BRUSH_TEXTURE_APPLICATION_GLSL}
   ${BRUSH_GAUSSIAN_GLSL}
+  ${TANGENT_WASH_GLSL}
   void main() {
     float shape;
     vec3 pigment=u_color;
@@ -317,6 +344,14 @@ export const BRUSH_STAMP_FRAG = `
 
     if (u_washMode > 0.5) {
       float M=clamp(amount,0.0,1.0), O=clamp(u_ceiling,0.0,1.0), F=u_washFlow;
+      if (u_washMode > 4.5) {
+        // Tangent pigment changes per dab. Both Krita alpha-darken variants
+        // blend straight RGB before interpolating the full- and zero-flow alpha.
+        vec4 previous=texture2D(u_previousCeiling,gl_FragCoord.xy/u_resolution);
+        bool hard=u_washMode>5.5;
+        gl_FragColor=tangentWash(previous,pigment,M,O,F,u_washAverage,hard);
+        return;
+      }
       if (u_washMode < 1.5 || u_washMode > 3.5) {
         // Native normal OVER consumes opacity; its composite ignores Flow.
         float a=M*O*(u_washMode>3.5 ? 1.0 : F); gl_FragColor=vec4(pigment*a,a); return;
@@ -379,7 +414,7 @@ void main() {
  vec4 ink=texture2D(u_strokeCoverage,uv);
 
  vec4 base=texture2D(u_original,uv);
- vec3 pigment=ink.rgb/max(ink.a,0.00392157);
+ vec3 pigment=u_physicalAccumulation>1.5 ? ink.rgb : ink.rgb/max(ink.a,0.00392157);
  float coverage=ink.a;
  if(u_secondaryEnabled>0.5 && coverage>0.0) {
   vec4 maskSurface=texture2D(u_secondaryCoverage,uv);
@@ -475,8 +510,18 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
-  const extended=createBrushBlendGLSL()
-  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,extended)
+  const modulo = `uniform highp sampler2D u_moduloTable;
+float moduloChannel(float dst, float src) {
+  vec2 index = floor(clamp(vec2(dst, src), 0.0, 1.0) * 255.0 + 0.5);
+  return texture2D(u_moduloTable, (index + 0.5) / 256.0).r;
+}
+vec3 moduloBlend(vec3 dst, vec3 src) {
+  return vec3(moduloChannel(dst.r, src.r), moduloChannel(dst.g, src.g), moduloChannel(dst.b, src.b));
+}
+`
+  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
+    .replace('vec3 blend=brushBlend(b,pigment,u_blend);',
+      'vec3 blend=u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);')
 }
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {
@@ -652,5 +697,5 @@ ${filteredGradient?'':'  uniform sampler2D u_gradientPalette;'}
 
 /** The same full 28-mode bank for fixed-selection filters and pigment compositing. */
 export function createBrushBlendGLSL():string {
- return BRUSH_BLEND_GLSL.replace('vec3 brushBlend(',KRITA_HARD_MIX_GLSL+'vec3 brushBlend(').replace('  return brushSetLum(b,brushLum(s));','  if(mode>26.5) return vec3(brushKritaHardMix(b.r,s.r),brushKritaHardMix(b.g,s.g),brushKritaHardMix(b.b,s.b));\n  if(mode>25.5) return vec3(b.r+s.r>1.0?1.0:0.0,b.g+s.g>1.0?1.0:0.0,b.b+s.b>1.0?1.0:0.0);\n  return brushSetLum(b,brushLum(s));')
+ return BRUSH_BLEND_GLSL.replace('vec3 brushBlend(',KRITA_HARD_MIX_GLSL+KRITA_HSV251_GLSL+KRITA_HSI252_GLSL+KRITA_HSL253_GLSL+KRITA_HSY254_GLSL+'float brushEasyDodge(float d,float s){if(s>=1.0)return 1.0;if(d<=0.0)return 0.0;return pow(d,(1.0-s)*1.039999999);}\nfloat brushEasyBurn(float d,float s){if(d<=0.0)return 0.0;float base=s>=1.0?1e-12:1.0-s;return 1.0-pow(base,d*1.039999999);}\nfloat brushPNorm(float d,float s,float p,float invP){float v=pow(max(d,0.0),p)+pow(max(s,0.0),p);return v<=0.0?0.0:min(1.0,pow(v,invP));}\nfloat brushSoftIFS(float d,float s){return d<=0.0?0.0:pow(d,pow(2.0,1.0-2.0*s));}\nfloat brushSoftPegtop(float d,float s){return clamp(d*(d+s-d*s)+s*d*(1.0-d),0.0,1.0);}\nfloat brushPenumbraB(float s,float d){if(d>=1.0)return 1.0;if(d+s<1.0)return 0.5*s/(1.0-d);if(s<=0.0)return 0.0;return 1.0-clamp(0.5*(1.0-d)/s,0.0,1.0);}\nfloat brushPenumbraD(float s,float d){if(d>=1.0)return 1.0;return atan(s,1.0-d)*0.6366197723675814;}\nfloat brushPenumbra(float d,float s,float mode){if(mode>54.5)return brushPenumbraD(s,d);if(mode>53.5)return brushPenumbraD(d,s);if(mode>52.5)return brushPenumbraB(s,d);return brushPenumbraB(d,s);}\nfloat brushInterpolation(float d,float s){return 0.5-0.25*cos(3.141592653589793*s)-0.25*cos(3.141592653589793*d);}\nfloat brushInterpolation2x(float d,float s){float a=brushInterpolation(d,s);return brushInterpolation(a,a);}\nfloat brushQGlow(float s,float d){return d>=1.0?1.0:clamp(s*s/(1.0-d),0.0,1.0);}\nfloat brushQHeat(float s,float d){if(s>=1.0)return 1.0;if(d<=0.0)return 0.0;return 1.0-clamp((1.0-s)*(1.0-s)/d,0.0,1.0);}\nfloat brushQHelow(float s,float d){if(s+d>1.0)return brushQHeat(s,d);if(s<=0.0)return 0.0;return brushQGlow(s,d);}\nfloat brushQFrect(float s,float d){if(s+d>1.0)return brushQHeat(d,s);if(d<=0.0)return 0.0;return brushQGlow(d,s);}\nfloat brushQGleat(float s,float d){if(d>=1.0)return 1.0;return s+d>1.0?brushQGlow(s,d):brushQHeat(s,d);}\nfloat brushQuadratic(float d,float s,float mode){if(mode>48.5)return 0.5*(brushQFrect(s,d)+brushQHelow(s,d));if(mode>47.5)return brushQFrect(s,d);if(mode>46.5)return brushQGleat(d,s);if(mode>45.5)return brushQHelow(s,d);if(mode>44.5)return brushQGleat(s,d);if(mode>43.5)return brushQHeat(d,s);if(mode>42.5)return brushQHeat(s,d);if(mode>41.5)return brushQGlow(d,s);return brushQGlow(s,d);}\nfloat brushGammaDark(float d,float s){if(d<=0.0)return 0.0;if(d>=1.0)return 1.0;if(s<1e-30)return 0.0;return pow(d,1.0/s);}\nfloat brushGammaLight(float d,float s){if(d<=0.0)return 0.0;if(d>=1.0)return 1.0;return pow(d,s);}\nfloat brushGammaIllumination(float d,float s){return 1.0-brushGammaDark(1.0-d,1.0-s);}\nfloat brushParallel(float d,float s){return (d<0.000001||s<0.000001)?0.0:2.0*d*s/(d+s);}\nfloat brushArcTangent(float d,float s){return d<=0.0?(s<=0.0?0.0:1.0):atan(s,d)*0.6366197723675814;}\nvec3 brushBlend(').replace('  return brushSetLum(b,brushLum(s));','  if(mode>85.5) return hsy254Blend(b,s,mode-86.0);\n  if(mode>77.5) return hsl253Blend(b,s,mode-78.0);\n  if(mode>69.5) return hsi252Blend(b,s,mode-70.0);\n  if(mode>61.5) return hsv251Blend(b,s,mode-62.0);\n  if(mode>60.5) return vec3(brushEasyBurn(b.r,s.r),brushEasyBurn(b.g,s.g),brushEasyBurn(b.b,s.b));\n  if(mode>59.5) return vec3(brushEasyDodge(b.r,s.r),brushEasyDodge(b.g,s.g),brushEasyDodge(b.b,s.b));\n  if(mode>58.5) return vec3(brushPNorm(b.r,s.r,4.0,0.25),brushPNorm(b.g,s.g,4.0,0.25),brushPNorm(b.b,s.b,4.0,0.25));\n  if(mode>57.5) return vec3(brushPNorm(b.r,s.r,2.3333333333333333,0.428571428571434),brushPNorm(b.g,s.g,2.3333333333333333,0.428571428571434),brushPNorm(b.b,s.b,2.3333333333333333,0.428571428571434));\n  if(mode>56.5) return vec3(brushSoftPegtop(b.r,s.r),brushSoftPegtop(b.g,s.g),brushSoftPegtop(b.b,s.b));\n  if(mode>55.5) return vec3(brushSoftIFS(b.r,s.r),brushSoftIFS(b.g,s.g),brushSoftIFS(b.b,s.b));\n  if(mode>51.5) return vec3(brushPenumbra(b.r,s.r,mode),brushPenumbra(b.g,s.g,mode),brushPenumbra(b.b,s.b,mode));\n  if(mode>50.5) return vec3(brushInterpolation2x(b.r,s.r),brushInterpolation2x(b.g,s.g),brushInterpolation2x(b.b,s.b));\n  if(mode>49.5) return vec3(brushInterpolation(b.r,s.r),brushInterpolation(b.g,s.g),brushInterpolation(b.b,s.b));\n  if(mode>40.5) return vec3(brushQuadratic(b.r,s.r,mode),brushQuadratic(b.g,s.g,mode),brushQuadratic(b.b,s.b,mode));\n  if(mode>39.5) return vec3(brushGammaIllumination(b.r,s.r),brushGammaIllumination(b.g,s.g),brushGammaIllumination(b.b,s.b));\n  if(mode>38.5) return vec3(brushGammaLight(b.r,s.r),brushGammaLight(b.g,s.g),brushGammaLight(b.b,s.b));\n  if(mode>37.5) return vec3(brushGammaDark(b.r,s.r),brushGammaDark(b.g,s.g),brushGammaDark(b.b,s.b));\n  if(mode>36.5) return vec3(brushParallel(b.r,s.r),brushParallel(b.g,s.g),brushParallel(b.b,s.b));\n  if(mode>35.5) return sqrt(max(b,vec3(0.0))*max(s,vec3(0.0)));\n  if(mode>34.5) return vec3(brushArcTangent(b.r,s.r),brushArcTangent(b.g,s.g),brushArcTangent(b.b,s.b));\n  if(mode>33.5) return abs(sqrt(max(b,vec3(0.0)))-sqrt(max(s,vec3(0.0))));\n  if(mode>30.5) return (b+s)*0.5;\n  if(mode>29.5) return vec3(1.0)-abs(vec3(1.0)-b-s);\n  if(mode>28.5) return clamp(b-s+vec3(0.5),0.0,1.0);\n  if(mode>27.5) return clamp(b+s-vec3(0.5),0.0,1.0);\n  if(mode>26.5) return vec3(brushKritaHardMix(b.r,s.r),brushKritaHardMix(b.g,s.g),brushKritaHardMix(b.b,s.b));\n  if(mode>25.5) return vec3(b.r+s.r>1.0?1.0:0.0,b.g+s.g>1.0?1.0:0.0,b.b+s.b>1.0?1.0:0.0);\n  return brushSetLum(b,brushLum(s));')
 }

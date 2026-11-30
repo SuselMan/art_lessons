@@ -39,6 +39,25 @@ class Rank0Zero872(unittest.TestCase):
     self.assertNotIn('selectorRank',result)
     self.assertEqual(result['rankZeroDemotion']['declaredMode'],extra.split('sel0:')[1])
     self.assertEqual(result['rankZeroDemotion']['declaredRank'],0)
+ def test_rank_zero_velocity_uses_first_frame_without_movement_gate(self):
+  for extra in ('sel0:velocity','rank0:0 sel0:velocity'):
+   with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+    parsed=gih(pipe(2,2,header(2,extra)));self.assertEqual(parsed['mode'],'constant');self.assertEqual(parsed['rankZeroDemotion']['declaredMode'],'velocity')
+    c=imported(tmp,(2,header(2,extra)));self.assertEqual(c.skipped,[]);r=c.brushes[0];self.assertEqual(r['descriptor']['tip']['animation']['mode'],'constant');self.assertNotIn('strokeInput',r['descriptor']['behavior']);self.assertTrue(any(n['feature']=='gihRankZeroVelocity' for n in r['compatibility']))
+    data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'velocity.grafetto-brushes.json';path.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,restored);self.assertEqual(restored.brushes,c.brushes)
+ def test_rank_zero_tilts_use_first_frame_without_movement_gate(self):
+  for mode in ('xtilt','ytilt'):
+   for extra in ('sel0:'+mode,'rank0:0 sel0:'+mode):
+    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+     parsed=gih(pipe(2,2,header(2,extra)));self.assertEqual(parsed['mode'],'constant');self.assertEqual(parsed['rankZeroDemotion']['declaredMode'],mode)
+     c=imported(tmp,(2,header(2,extra)));self.assertEqual(c.skipped,[]);r=c.brushes[0];self.assertEqual(r['descriptor']['tip']['animation']['mode'],'constant');self.assertNotIn('strokeInput',r['descriptor']['behavior']);self.assertTrue(any(n['feature']=='gihRankZeroTilt' for n in r['compatibility']))
+     data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'tilt.grafetto-brushes.json';path.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,restored);self.assertEqual(restored.brushes,c.brushes)
+ def test_rank_zero_pressure_uses_first_frame_without_movement_gate(self):
+  for extra in ('sel0:pressure','rank0:0 sel0:pressure'):
+   with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+    parsed=gih(pipe(2,2,header(2,extra)));self.assertEqual(parsed['mode'],'constant');self.assertEqual(parsed['rankZeroDemotion']['declaredMode'],'pressure')
+    c=imported(tmp,(2,header(2,extra)));self.assertEqual(c.skipped,[]);r=c.brushes[0];self.assertEqual(r['descriptor']['tip']['animation']['mode'],'constant');self.assertNotIn('strokeInput',r['descriptor']['behavior']);self.assertTrue(any(n['feature']=='gihRankZeroPressure' for n in r['compatibility']))
+    data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'pressure.grafetto-brushes.json';path.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,restored);self.assertEqual(restored.brushes,c.brushes)
  def test_explicit_non_zero_rank_is_honoured(self):
   explicit=gih(pipe(2,2,header(2,'rank0:2 sel0:incremental')))
   self.assertEqual(explicit['mode'],'incremental')
@@ -53,20 +72,29 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual([f.getpixel((0,0))for f in strided['frames']],[255,255])
   self.assertNotIn('rankZeroDemotion',strided)
  def test_unsupported_rank_combinations_fail_explicitly(self):
-  for count,extra in [(4,'rank0:2 sel0:angular'),(2,'rank0:0 sel0:pressure'),(2,'rank0:0 sel0:velocity'),(2,'rank0:0 sel0:xtilt'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
+  for count,extra in [(6,'rank0:4 sel0:angular'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
    with self.subTest(extra=extra),self.assertRaises(ValueError):gih(pipe(count,2,header(count,extra)))
  def test_demoted_angular_is_reported_and_never_claimed_supported(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=imported(tmp,(2,'dim:1 ncells:2 rank0:0 sel0:angular'))
    self.assertEqual(c.skipped,[])
    record=c.brushes[0];d=record['descriptor']
-   self.assertEqual(d['tip']['animation']['mode'],'constant')
+   self.assertEqual(d['tip']['animation']['mode'],'dimensions')
+   self.assertEqual(d['tip']['animation']['dimensions'],[{'mode':'angular','rank':1},{'mode':'constant','rank':1}])
+   self.assertEqual(d['tip']['animation']['cursorPolicy'],'stroke-origin-v1')
+   self.assertEqual(len(d['tip']['animation']['frames']),1)
    notes={n['feature']:n for n in record['compatibility']}
-   self.assertIn('gihRankZeroAngular',notes)
-   self.assertNotEqual(notes['gihRankZeroAngular']['status'],'supported')
-   self.assertNotIn('gihAngular',notes)
-   self.assertFalse(any(n.get('feature')=='gihAngular'and n.get('status')=='supported'for n in record['compatibility']))
+   self.assertEqual(notes['gihRankZeroAngular']['status'],'approximate')
    self.assertTrue(any('gihRankZeroAngular' in w for w in record['warnings']))
+ def test_rank_zero_angular_qt_true_special_flags_fail_closed(self):
+  raw=pipe(2,2,header(2,'rank0:0 sel0:angular'))
+  for key in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase'):
+   for value in ('yes','no','1'):
+    for typed in (False,True):
+     with self.subTest(key=key,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
+      text=base64.b64encode(value.encode()).decode() if typed else value;flag='<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
+      p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=flag));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+      self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_demoted_incremental_is_reported(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=imported(tmp,(2,'dim:1 ncells:2 sel0:incremental'))
@@ -232,7 +260,7 @@ class Rank0Zero872(unittest.TestCase):
  def test_overwritten_angular_keeps_native_movement_gate(self):
   # Parsing an active Angular sets needsMovement=true permanently, even if a
   # later key changes selection. A non-angular descriptor cannot represent it.
-  for final in ('constant','pressure','incremental','random','unknown'):
+  for final in ('pressure','incremental','random','unknown'):
    with self.subTest(final=final):
     head='dim:1 ncells:2 rank0:2 sel:angular sel0:'+final
     with self.assertRaisesRegex(ValueError,'overwritten angular movement gate'):
@@ -240,6 +268,14 @@ class Rank0Zero872(unittest.TestCase):
     with tempfile.TemporaryDirectory() as tmp:
      c=imported(tmp,(2,head));self.assertEqual(c.brushes,[])
      self.assertIn('overwritten angular movement gate',c.skipped[0]['reasons'][0])
+  head='dim:1 ncells:2 rank0:2 sel:angular sel0:constant'
+  parsed=gih(pipe(2,2,head));self.assertEqual(parsed['mode'],'constant');self.assertTrue(parsed['overwrittenAngular'])
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(2,head));self.assertEqual(c.skipped,[]);r=c.brushes[0];a=r['descriptor']['tip']['animation'];self.assertEqual(a['mode'],'dimensions');self.assertEqual(len(a['frames']),1);self.assertTrue(any(n['feature']=='gihOverwrittenAngular' and n['status']=='approximate' for n in r['compatibility']))
+   data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};p=Path(tmp)/'overwritten.json';p.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,restored);self.assertEqual(restored.brushes,c.brushes)
+  for key in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing'):
+   with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
+    p=Path(tmp)/'own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources='<param name="'+key+'">yes</param>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(2,2,head)});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
   # Angular seen before dim or on another axis was never active in Krita.
   self.assertEqual(gih(pipe(2,2,'sel:angular dim:1 ncells:2 rank0:2 sel0:pressure'))['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel1:angular sel0:pressure'))['mode'],'pressure')
@@ -256,9 +292,9 @@ class Rank0Zero872(unittest.TestCase):
   # Krita's sanitize() demotes only incremental/angular, so a random selection
   # with rank0=0 survives and selectPost() then asks the random source for the
   # empty range 0..-1. There is no defined frame, so it is not guessed.
-  with self.assertRaises(ValueError) as ctx:
-   gih(pipe(2,2,header(2,'rank0:0 sel0:random')))
-  self.assertIn('random',str(ctx.exception))
+  for selector in ('rank0:0 sel0:random','sel0:random'):
+   with self.subTest(selector=selector),self.assertRaisesRegex(ValueError,'Boost uniform_smallint precondition'):
+    gih(pipe(2,2,header(2,selector)))
  def test_unknown_sel0_reports_the_krita_constant_fallback(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=imported(tmp,(2,'dim:1 ncells:2 sel0:weird'))

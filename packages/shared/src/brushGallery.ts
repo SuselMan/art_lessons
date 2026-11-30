@@ -16,9 +16,13 @@ export interface BrushGalleryPage { items: BrushGalleryItem[]; total: number; of
 /** Partial and dynamic MyPaint erasers can also paint; keep those reachable as drawing brushes.
  * This is a browsing role only: it never alters the immutable renderer settings. */
 export function descriptorBrushRole(brush: BrushDescriptor): BrushGalleryRole {
-  if (brush.behavior?.erase || brush.mypaint?.erase) return 'eraser'
+  if (brush.behavior?.erase) return 'eraser'
   const eraserId = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'eraser')!.id
   const eraser = brush.mypaint?.settings.find(setting => setting.id === eraserId)
+  if (brush.mypaint?.erase && (brush.version === 255 || brush.version === 256)) return 'eraser'
+  // Historical descriptors override only the base for the erase flag; sensor
+  // mappings still change that value and can make the brush paint as well.
+  if (brush.mypaint?.erase && !eraser?.inputs.length) return 'eraser'
   if (eraser && eraser.base >= 1 && eraser.inputs.length === 0) return 'eraser'
   return brush.model === 'mixer' ? 'smudge' : 'drawing'
 }

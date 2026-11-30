@@ -1,4 +1,47 @@
-import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope}from'@grafetto/shared'
+import {noiseRequestSeeds} from './kritaFilterNoise'
+import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
+import {particleWideRegionBytes} from '../buffers/particleWideBudget'
+import {createParticleWideFirstStage} from '../buffers/particleWideFirstStage'
+import {RibbonStrokeScratch} from '../buffers/RibbonStrokeScratch'
+import {planParticleChunks} from '../presets/brushParticle'
+import {particleWidePlacementChunks} from '../presets/particleWidePlacement'
+import type { KritaRandomSnapshot } from '../presets/nativeRandom'
+import {autoGeneratorBinding} from './autoGeneratorBinding'
+import {autoGeneratorDabAdmitted} from './autoGeneratorAdmission'
+import {imageStampErase262Binding} from '../presets/imageStampErase262'
+import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate} from '@grafetto/shared'
+import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
+import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
+import {hatchingWash263Binding} from '../presets/hatchingWash263'
+import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
+import { roundMarker258Admitted } from '../presets/roundMarker258'
+import { hasRoundMarker258Scope } from '@grafetto/shared'
+const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
+  value&&typeof value==='object'&&!Array.isArray(value)
+    ?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)
+import {createModuloTexture} from '../raster/kritaModulo'
+import {hasPixelModuloScope, isPixelModuloMode, type PixelModuloMode} from '@grafetto/shared'
+import {hasPixelHsy254Scope} from '@grafetto/shared'
+import {hasPixelHsl253Scope} from '@grafetto/shared'
+import {hasPixelHsi252Scope} from '@grafetto/shared'
+import {hasPixelHsv251Scope} from '@grafetto/shared'
+import {assertWideRandomMask190} from './wideRandomMask190'
+import {hasPixelEasy250Scope} from '@grafetto/shared'
+import {hasPixelPNorm247Scope} from '@grafetto/shared'
+import {hasPixelSoftVariants249Scope} from '@grafetto/shared'
+import {hasPixelPenumbra248Scope} from '@grafetto/shared'
+import {hasPixelInterpolation246Scope} from '@grafetto/shared'
+import {hasPixelQuadratic245Scope} from '@grafetto/shared'
+import {hasPixelGamma243Scope} from '@grafetto/shared'
+import {hasPixelParallel242Scope} from '@grafetto/shared'
+import {hasPixelGeometricMean241Scope} from '@grafetto/shared'
+import {hasPixelArcTangent240Scope} from '@grafetto/shared'
+import {hasPixelAdditiveSubtractive239Scope} from '@grafetto/shared'
+import {hasPixelNegation238Scope} from '@grafetto/shared'
+import {hasPixelGrain237Scope} from '@grafetto/shared'
+import {hasPixelAllanon236Scope} from '@grafetto/shared'
+import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
+import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope,hasParticleErase232Scope}from'@grafetto/shared'
 import{alignPixelMask}from'../presets/pixelAlignment'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
 import{hasBristleNativePointCoverage,hasBristleSoak139Scope,hasBristleWash135Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasExperimentCurrentPattern158Scope,hasFilterBitmapMaskScope,hasFilterGaussian153Scope,hasFilterMask192Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
@@ -6,7 +49,7 @@ import{usesNativeFilterMask,usesNativeSketchSpray}from'../presets/nativeBrushFea
 import{NativeTipPlan194}from'../presets/nativeTipPlan194'
 import{isRegisteredBrushDescriptor}from'../presets/importedBrushes'
 
-import { mask190RootExecution, mask190ChildExecution, mask190Role } from '../presets/independentMask190'
+import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild, assertHatching265BoundChild } from '../presets/independentMask190'
 import{assertRecordedPen188Inputs}from '../presets/recordedPen188'
 import{assertAnimatedAlphaChild184Ready}from'../presets/animatedAlphaChild184'
 import{assertTextureGradientWash180Scope}from'@grafetto/shared'
@@ -76,6 +119,7 @@ import{curveInputRequests,finishCurveInput}from'../presets/curveInput'
 import{FilterBrushPass}from'./FilterBrushPass'
 import{PolygonFillBatch}from'./PolygonFillBatch'
 import{hatchingStampFragment}from'../raster/brushHatchingShader'
+import{hatchingNativeBackgroundRect,hatchingPredefinedScale}from'../raster/hatchingNativeGeometry'
 import{hatchingPlane}from'../presets/brushHatching'
 import {SketchLineBatch} from './SketchLineBatch'
 import { SprayShapeBatch } from './SprayShapeBatch'
@@ -104,7 +148,7 @@ import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
 const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
+const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
   'u_wickCap', 'u_tipPacking', 'u_dualTipPacking', 'u_lightnessMaterial',
@@ -132,6 +176,8 @@ export interface BehaviorScratch extends BrushScratch {
   brushSecondary(): {scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer}
   brushNative?:{destroy():void}
   brushBehavior?: BrushBehaviorState
+  generatorRandom264?: KritaRandomSnapshot
+  autoGeneratorSignature?: string
   brushCeiling(tile: AccumulationBuffer): AccumulationBuffer
   brushCeilingCopy(tile: AccumulationBuffer): AccumulationBuffer
   brushPreview(tile: AccumulationBuffer): {
@@ -141,7 +187,7 @@ export interface BehaviorScratch extends BrushScratch {
 }
 const modes = ['lightGlaze', 'uniformGlaze', 'intenseGlaze', 'heavyGlaze', 'uniformBlend', 'intenseBlend', 'buildUp']
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
-const blend = (name: string | undefined): number => Math.max(0, BRUSH_BLEND_MODES.indexOf(name as typeof BRUSH_BLEND_MODES[number]))
+const blend = (name: string | undefined): number => isPixelModuloMode(name)?92:name==='hsyTint'?86:name==='hsyLuminize'?87:name==='hsyIncreaseSaturation'?88:name==='hsyDecreaseSaturation'?89:name==='hsyIncreaseLuminosity'?90:name==='hsyDecreaseLuminosity'?91:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hslColor'?78:name==='hslHue'?79:name==='hslSaturation'?80:name==='hslIncreaseSaturation'?81:name==='hslDecreaseSaturation'?82:name==='hslLightness'?83:name==='hslIncreaseLightness'?84:name==='hslDecreaseLightness'?85:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hsiColor'?70:name==='hsiHue'?71:name==='hsiSaturation'?72:name==='hsiIncreaseSaturation'?73:name==='hsiDecreaseSaturation'?74:name==='hsiIntensity'?75:name==='hsiIncreaseIntensity'?76:name==='hsiDecreaseIntensity'?77:name==='allanon'?31:name==='grainMerge'?28:name==='grainExtract'?29:name==='negation'?30:name==='additiveSubtractive'?34:name==='arcTangent'?35:name==='geometricMean'?36:name==='parallel'?37:name==='gammaDark'?38:name==='gammaLight'?39:name==='gammaIllumination'?40:name==='glow'?41:name==='reflect'?42:name==='heat'?43:name==='freeze'?44:name==='glowHeat'?45:name==='heatGlow'?46:name==='reflectFreeze'?47:name==='freezeReflect'?48:name==='heatGlowFreezeReflectHybrid'?49:name==='interpolation'?50:name==='interpolation2x'?51:name==='penumbraA'?52:name==='penumbraB'?53:name==='penumbraC'?54:name==='penumbraD'?55:name==='softLightIFS'?56:name==='softLightPegtop'?57:name==='pNormA'?58:name==='pNormB'?59:name==='easyDodge'?60:name==='easyBurn'?61:Math.max(0, BRUSH_BLEND_MODES.indexOf(name as typeof BRUSH_BLEND_MODES[number]))
 type Uniforms = Record<string, WebGLUniformLocation | null>
 type BrushBounds = { minX: number; minY: number; maxX: number; maxY: number }
 const unionBounds = (a: BrushBounds | undefined, b: BrushBounds): BrushBounds => a ? ({
@@ -204,6 +250,8 @@ export class BrushBehaviorPainter {
   }
   particle212EndBinding(live:BehaviorScratch):void {this.bindings.delete(live)}
   private bindings = new WeakMap<BehaviorScratch, {
+    markerSignature?: string
+    imageEraseSignature?: string
     execution?: BrushExecutionContext
     effectiveErase:boolean
     runtime?:CanonicalBeginRuntime
@@ -231,6 +279,16 @@ export class BrushBehaviorPainter {
   private imageStamp?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private proceduralStamp?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private nativeComposite194?: {program:WebGLProgram;uniforms:Uniforms;position:number}
+  private readonly moduloTextures = new Map<PixelModuloMode, WebGLTexture>()
+
+  preparePixelModulo(mode: unknown): void {
+    if (!isPixelModuloMode(mode)) return
+    this.prepareCompositeEffects()
+    if (!this.moduloTextures.has(mode)) {
+      this.moduloTextures.set(mode, createModuloTexture(this.ctx.gl, mode))
+    }
+  }
+
   private extendedComposite?: {program:WebGLProgram;uniforms:Uniforms;position:number}
   private greaterComposite198?: {program:WebGLProgram;uniforms:Uniforms;position:number}
   private composite!: WebGLProgram
@@ -290,6 +348,7 @@ export class BrushBehaviorPainter {
       MAX_EXT: number
     } | null
     this.stamp = createProgram(gl, DAB_VERT, BRUSH_STAMP_FRAG)
+    this.moduloTextures.clear()
     this.extendedComposite=undefined
     this.greaterComposite198=undefined
     this.nativeComposite194=undefined
@@ -300,7 +359,7 @@ export class BrushBehaviorPainter {
     this.cp = gl.getAttribLocation(this.composite, 'a_position')
   }
   /** Compile the bounded profile capability during explicit brush readiness. */
-  prepareCompositeEffects(native194=false):void{if(!native194){if(!this.extendedComposite){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true));this.extendedComposite={program,uniforms:getUniforms(gl,program,['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}};return;}if(!this.nativeComposite194){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true,true));this.nativeComposite194={program,uniforms:getUniforms(gl,program,['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}}}
+  prepareCompositeEffects(native194=false):void{if(!native194){if(!this.extendedComposite){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true));this.extendedComposite={program,uniforms:getUniforms(gl,program,['u_moduloTable','u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}};return;}if(!this.nativeComposite194){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true,true));this.nativeComposite194={program,uniforms:getUniforms(gl,program,['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}}}
   prepareGreaterComposite198():void {
     if(this.greaterComposite198)return
     const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(false,false,true))
@@ -328,6 +387,7 @@ export class BrushBehaviorPainter {
   releaseBristleSaturation():void{this.bristleRequests?.releaseSaturationResource()}
   prepareBristleNativeAA142():void{(this.bristleRequests??=new BristleRequestBatch(this.ctx.gl,this.sharedLineStaging())).prepareNativeAA142()}
   prepareBristleRequests():void{(this.bristleRequests??=new BristleRequestBatch(this.ctx.gl,this.sharedLineStaging())).preparePrograms()}
+  prepareTangentWashLines():void{(this.sketchBatch??=new SketchLineBatch(this.ctx.gl,this.sharedLineStaging())).prepareTangentWashLines()}
   prepareSketchLines():void{(this.sketchBatch??=new SketchLineBatch(this.ctx.gl,this.sharedLineStaging())).prepare()}
   prepareSpraySources(wash=false,native194=false):void{
     this.sprayRequestPainter??=new SprayRequestPainter(this.ctx,(w,h)=>{if(!this.ctx.acquireSprayScratch)throw Error('Spray scratch owner is unavailable');return this.ctx.acquireSprayScratch(w,h)},(stamp,brush,plan)=>{const id=stamp.mask??brush.tip.mask,planes=stamp.colorPlanes;if(!id||!planes)throw Error('Spray original image is unavailable');return this.preparedImage(id,planes,plan?.frames?.[stamp.frameIndex??0]?.maskBounds??brush.tip.maskBounds)},(stamp,brush,plan)=>{if(brush.spray?.particle.shape!=='tip')return undefined;if(plan?.lookup){const id=plan.lookup,side=plan.lookupSide!,texture=this.tip(id,undefined,undefined,undefined,true);return{texture,width:side,height:side,crop:{x:0,y:0,width:side,height:side},assertCurrent:()=>{if(this.tip(id,undefined,undefined,undefined,true)!==texture)throw Error('Spray194 lookup generation changed')}}}const id=stamp.mask??brush.tip.mask,bounds=plan?.frames?.[stamp.frameIndex??0]?.maskBounds??brush.tip.maskBounds;if(plan?.application==='gradient'){const planes=stamp.colorPlanes;if(!id||!planes)throw Error('Spray194 gradient source missing');return this.preparedImage(id,planes,bounds,plan.gradient,'filteredGray-v1')}if(plan?.application==='lightness'){const gray=stamp.gray??brush.tip.material?.gray;if(!id||!gray)throw Error('Spray194 Lightness source missing');return this.preparedImage(id,[gray,gray,gray],bounds)}return id?this.preparedSprayMask(id,bounds):undefined})
@@ -467,7 +527,9 @@ export class BrushBehaviorPainter {
         const planned=state.prepareRequest(temporaryTiles,spatial);if(planned.kind==='notReady')throw new FilterSmudge147Blocked(planned,accepted);request=planned.request
         let staged=base
         const proxy=new Proxy(scratch,{get:(target,key)=>key==='brushBehavior'?staged:typeof Reflect.get(target,key)==='function'?Reflect.get(target,key).bind(target):Reflect.get(target,key),set:(target,key,value)=>{if(key==='brushBehavior'){staged=value;return true}return Reflect.set(target,key,value)}})
-        this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames})
+        const noiseSeeds=f?.kind==='noise'&&f.version===280?noiseRequestSeeds(f.seeds,execution?.brushRandom,state.acceptedRequests):undefined
+        this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames,noiseSeeds})
+        state.acceptedRequests++
         scratch.brushBehavior=staged;scratch.filterSmudge147State=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase:false,runtime});published=true;accepted++
       }catch(error){failed=true;failure=error}
       finally{for(const release of[()=>request?.release(),()=>{if(!existing&&!published)state.release()}])try{release()}catch(error){if(!failed){failed=true;failure=error}}}
@@ -479,7 +541,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{if(scratch.canonicalSource?.c
 prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:string,paint:{brush:BrushDescriptor;pressure:BrushPressureSettings},execution:BrushExecutionContext|undefined,runtime:CanonicalBeginRuntime,scratch:BehaviorScratch):CanonicalBeginPrepareResult{
  const brush=paint.brush,binding=runtime.binding,healing=hasCloneHealing152Scope(brush),capability=healing?'cloneHealing152':'cloneProjection149'
  execution=mask190RootExecution(brush,execution)
- if(!(healing||hasCloneProjection149Scope(brush))||runtime.capability!==capability||userId!==binding.userId||strokeId!==binding.strokeId||!Number.isFinite(first.size)||first.size<=0)throw Error('Invalid canonical Clone BEGIN identity')
+ if(!(healing||hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush))||runtime.capability!==capability||userId!==binding.userId||strokeId!==binding.strokeId||!Number.isFinite(first.size)||first.size<=0)throw Error('Invalid canonical Clone BEGIN identity')
  assertBrushSourceInputs(brush,[first]);assertBrushExecutionContext(brush,execution);if(scratch.brushBehavior)assertSameBrushExecutionContext(scratch.brushBehavior.execution,execution)
  const existing=scratch.canonicalSource;if(existing){existing.assertCurrent();return existing.target===target&&existing.capability===capability&&canonicalBeginBindingKey(existing.binding)===canonicalBeginBindingKey(binding)?{kind:'ready'}:{kind:'notReady',reason:'prefix',retryKey:binding.prefixKey+':clone'}}
  if(scratch.brushBehavior?.dabSequence)throw Error('Clone capture after accepted request forbidden')
@@ -537,6 +599,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     gl.deleteProgram(this.stamp)
     if(this.nativeComposite194)gl.deleteProgram(this.nativeComposite194.program)
     this.nativeComposite194=undefined
+    for (const texture of this.moduloTextures.values()) gl.deleteTexture(texture)
+    this.moduloTextures.clear()
     if(this.extendedComposite)gl.deleteProgram(this.extendedComposite.program)
     this.extendedComposite=undefined
     if(this.greaterComposite198)gl.deleteProgram(this.greaterComposite198.program)
@@ -574,8 +638,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // or when centreline resampling emits no new secondary dab.
       markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
     }
-    const child={...independent,behavior:independent.behavior??{version:2 as const}}
+    const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
+    if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
+    const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
+    if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
   }
   /** A changing mask can reveal or hide earlier coverage without a new
@@ -589,12 +656,24 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
-  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0):void{
+  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
     if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Sketch/Spray194 composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
+      if (extendedComposite && extendedComposite === this.extendedComposite) {
+        const mode = render?.blendMode
+        if (isPixelModuloMode(mode)) {
+          const table = this.moduloTextures.get(mode)
+          if (!table) throw Error('Pixel Modulo table is not prepared')
+          gl.activeTexture(gl.TEXTURE7)
+          gl.bindTexture(gl.TEXTURE_2D, table)
+          gl.uniform1i(c.u_moduloTable, 7)
+        } else {
+          gl.uniform1i(c.u_moduloTable, 0)
+        }
+      }
       gl.uniform2f(c.u_resolution, tile.buffer.width, tile.buffer.height)
       for (const [unit, tex, name] of [[0, original.texture, 'u_original'], [1, coverage.texture, 'u_strokeCoverage'], [2, ceiling.texture, 'u_ceiling']] as const) {
         gl.activeTexture(gl.TEXTURE0 + unit)
@@ -602,7 +681,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.uniform1i(c[name], unit)
       }
       gl.uniform1f(c.u_opacity,nativeRequestOpacity??(accumulation==='directOver' ? 1 : opacity))
-      gl.uniform1f(c.u_physicalAccumulation,accumulation?1:0)
+      gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined
       gl.uniform1f(c.u_blend,render?.pixelComposite==='dissolve'?33:render?.pixelComposite==='greater'?32:nativeMode==='copy'?31:nativeMode==='grainMerge'?28:nativeMode==='grainExtract'?29:nativeMode==='negation'?30:blend(nativeMode??render?.blendMode))
@@ -617,7 +696,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1i(c.u_secondaryCoverage,6)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
-      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
+      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||brush.version===265||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
       const wet=brush.wet
       const wrapSurface=(v:number,p:number):number=>((v%p)+p)%p
       gl.uniform4f(c.u_surface,wet?.granulation??0,wet?.mottle??0,wet?.bloom??0,wet?.feather??0)
@@ -626,7 +705,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,this.grain(id));gl.uniform1i(c[name],unit)
       }
       gl.uniform1f(c.u_screentone,brush.screentonePx??0)
-      gl.uniform1f(c.u_erase,behavior.erase?1:0)
+      gl.uniform1f(c.u_erase,effectiveErase?1:0)
       const screenPeriod=(brush.screentonePx??0)*2
       gl.uniform2f(c.u_screenOrigin,screenPeriod?wrapSurface(tile.originX,screenPeriod):0,screenPeriod?wrapSurface(tile.originY,screenPeriod):0)
 
@@ -645,6 +724,126 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_aspectRatio, width/height)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
       tile.buffer.endDraw()
+  }
+  private readonly activeWideParticle = new WeakSet<RibbonStrokeScratch>()
+
+  private paintWideParticle(target:TiledLayerBuffer,dabs:readonly Dab[],preset:PencilPreset,brush:BrushDescriptor,pressure:BrushPressureSettings,color:[number,number,number],scratch:RibbonStrokeScratch,execution?:BrushExecutionContext):void {
+    if(!dabs.length)return
+    dabs=dabs.map(dab=>({...dab}))
+    brush=structuredClone(brush)
+    preset={...preset};pressure={...pressure};color=[...color]
+    const particle=brush.particle!,gl=this.ctx.gl,owner=this.ctx.particle212Staging?.()
+    if(!owner||this.activeWideParticle.has(scratch))throw Error('Wide Particle stage unavailable')
+    this.activeWideParticle.add(scratch)
+    try{
+      const sheet=brush.version===272?this.ctx.particleSheet?.():undefined
+      if(brush.version===272&&sheet===undefined)throw Error('Signed Particle requires document bounds')
+      const identity=JSON.stringify([brush,preset.sizeMultiplier,pressure,color,execution,sheet])
+      const prior=scratch.brushBehavior
+      if(prior&&prior.particleWideIdentity!==identity)throw Error('Wide Particle stroke changed')
+      const current=scratch.particleWideFinalMappingStamp()
+      const start=prior?structuredClone(prior):beginBrushBehavior(dabs[0],execution)
+      const initial=start.particle??{values:new Float64Array(),ordinal:0}
+      const advance=(state:BrushBehaviorState,dab:Dab,plan:ReturnType<typeof planParticleChunks>)=>{
+        const previous=state.previous
+        if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)/Math.max(.5,(dab.size+previous.size)*.5)
+        state.particle=plan.finalState;state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
+      }
+      const preview=structuredClone(start)
+      let bounds:BrushBounds|undefined
+      for(const dab of dabs){
+        const plan=planParticleChunks(particle,dab,preview.particle??initial,color,sheet)
+        advance(preview,dab,plan)
+        if(plan.bounds)bounds=unionBounds(bounds,plan.bounds)
+      }
+      if(!bounds){
+        current()
+        preview.particleWideIdentity=identity
+        scratch.brushBehavior=preview
+        return
+      }
+      const {w,h}=target.coarseWorldSize(1)
+      const tilesWide=Math.ceil(bounds.maxX/w)-Math.floor(bounds.minX/w)
+      const tilesHigh=Math.ceil(bounds.maxY/h)-Math.floor(bounds.minY/h)
+      const estimatedBytes=particleWideRegionBytes(tilesWide*tilesHigh,w,h,owner.maxBytes)
+      const release=owner.reserve(estimatedBytes)
+      if(!release)throw RangeError('Wide Particle tile budget exceeded')
+      let handedOff=false,transaction:ReturnType<typeof createParticleWideFirstStage>|undefined
+      try{
+        const tiles=target.resolveForPaint(bounds)
+        current()
+        transaction=createParticleWideFirstStage({...owner,target,tiles,scratch,stableTiles:true,reserve:bytes=>{
+          if(bytes!==estimatedBytes)throw Error('Wide Particle tile inventory changed')
+          handedOff=true;return release
+        }})
+        const stage=transaction.stage
+        for(const tile of tiles){
+          const old=scratch.peek(tile.buffer)
+          if(!old)continue
+          const staged=stage.target.resolveForPaint({minX:tile.originX,minY:tile.originY,maxX:tile.originX+w,maxY:tile.originY+h})[0]
+          const entry=stage.scratch.getOrCreate(staged.buffer)
+          old.original.copyTo(entry.original);old.coverage.copyTo(entry.coverage)
+          if(old.inkLoad)old.inkLoad.copyTo(stage.scratch.brushCeiling(staged.buffer))
+        }
+        const wash=brush.behavior?.rendering?.accumulation==='alphaDarken'
+        const shapes=this.sprayBatch??=new SprayShapeBatch(gl)
+        const state=start
+        state.particleWideIdentity=identity
+        for(const dab of dabs){
+          const plan=planParticleChunks(particle,dab,state.particle??initial,color,sheet)
+          const previous=state.previous
+          advance(state,dab,plan)
+          const area=plan.bounds
+          if(!area)continue
+          const ceiling=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*state.opacity)
+          let flow=brush.flow
+          if(brush.flowPer==='pass'&&flow<1){
+            const diameter=Math.max(dab.size*preset.sizeMultiplier,.5)
+            const travel=previous?this.ctx.segmentLength(dab,previous,diameter*.5):diameter*Math.max(brush.spacing,.001)
+            flow=1-Math.pow(1-flow,Math.min(travel/(diameter*(brush.flowSpan??1)),1))
+          }
+          const step=wash&&particle.weight>0?advanceWashOpacity(state.washOpacity??={average:0,maximum:0},1):undefined
+          for(const tile of stage.target.resolveForPaint(area)){
+            const entry=stage.scratch.getOrCreate(tile.buffer),temporary=stage.scratch.brushCeiling(tile.buffer)
+            if(wash){
+              if(!step)continue
+              const kernel=this.requestWash
+              const request=this.ctx.acquireSprayScratch?.(Math.min(512,w),Math.min(512,h))
+              if(!request||!kernel){request?.release();throw Error('Wide Particle Wash workspace unavailable')}
+              try{
+                for(const region of sprayWashRegions(area,tile,request.buffer.width,request.buffer.height)){
+                  request.assertCurrent();request.buffer.clear();request.buffer.beginDraw()
+                  try{
+                    gl.blendFunc(gl.ONE,gl.ONE)
+                    for(const chunk of particleWidePlacementChunks(plan,1,1,dab.pressure,state.distance,preset.sizeMultiplier))
+                      shapes.paint(chunk,'bilinear',region.originX,region.originY,request.buffer.width,request.buffer.height)
+                  }finally{request.buffer.endDraw()}
+                  const bottom=h-region.y-region.height
+                  entry.coverage.copyRegionInto(temporary,region.x,bottom,region.x,bottom,region.width,region.height)
+                  kernel.transfer(request.buffer,temporary,entry.coverage,region,1,step.average,color)
+                }
+              }finally{request.release()}
+            }else{
+              const lines=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
+              lines.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,dab.pressure,state.distance,preset.sizeMultiplier),entry.coverage,temporary,tile.originX,tile.originY,shapes)
+            }
+            this.presentStrokeTile(tile,area,entry.original,entry.coverage,temporary,brush,state.opacity)
+          }
+          stage.target.markContentPainted(area)
+        }
+        stage.scratch.brushBehavior=state
+        current();stage.assertCurrent()
+        if(gl.getError()!==gl.NO_ERROR)throw Error('Wide Particle GL submission failed')
+        const rollbackErrors:unknown[]=[]
+        try{transaction.commit(rollbackErrors)}catch(error){
+          if(rollbackErrors.length)transaction.recover()
+          throw error
+        }
+      }finally{
+        if(transaction)transaction.dispose()
+        else if(!handedOff)release()
+      }
+    }finally{this.activeWideParticle.delete(scratch)}
   }
   /** One existing Particle solver request, staged before physical tile recovery.
    * The SAME owner/snapshot planes and charged request scratch as Spray133. */
@@ -773,13 +972,77 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number,
     number
-  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
+  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{noiseSeeds?:number[];state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
+    if(brush.version===272||brush.particle && (brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0) || scratch.brushBehavior?.particleWideIdentity!==undefined){
+      if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190)throw Error('Invalid wide Particle scope')
+      assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
+      this.paintWideParticle(target,dabs,preset,brush,pressure,color,scratch,execution)
+      return
+    }
+    if(generatorSecondaryInput264 && !brush.tip.generatorSize && !brush.behavior?.dual?.brush.tip.generatorSize)throw Error('Generator secondary input requires generator scope')
+    const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
+    if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
+    const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
+    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
+    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
+    const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
+    let hatchingSignature:string|undefined
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
+      const timed=hasHatchingTimedWash195Scope(brush)
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:brush.version!==267&&effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
+      hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
+    }
+    const imageEraseBinding=this.bindings.get(scratch)
+    const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
+    let imageEraseSignature:string|undefined
+    if(brush.version===262||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
+      if(scratch.brushBehavior&&!savedImageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
+      if(scratch.brushBehavior&&imageEraseBinding?.imageEraseSignature!==undefined&&imageEraseBinding.imageEraseSignature!==savedImageEraseSignature)throw Error('IMAGESTAMP erase262 binding mismatch')
+      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)
+    }
+    if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
+    if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
+    const markerBinding=this.bindings.get(scratch)
+    if(capturesThinPixelGeometry(brush))assertBrushSourceInputs(brush,dabs,endpoint,execution)
+    if((brush.version===258||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
+    if ((brush.version === 268 || isPixelModuloMode(brush.behavior?.rendering?.blendMode)) &&
+        (!hasPixelModuloScope(brush) || effectiveErase)) throw Error('Invalid Pixel Modulo scope')
+    if((brush.version===254||['hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsy254Scope(brush)||effectiveErase))throw Error('Invalid PixelHsy254 scope')
+    if((brush.version===253||['hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsl253Scope(brush)||effectiveErase))throw Error('Invalid PixelHsl253 scope')
+    if((brush.version===252||['hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsi252Scope(brush)||effectiveErase))throw Error('Invalid PixelHsi252 scope')
+    if((brush.version===251||['hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsv251Scope(brush)||effectiveErase))throw Error('Invalid PixelHsv251 scope')
+    if((brush.version===250||['easyDodge','easyBurn'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelEasy250Scope(brush)||effectiveErase))throw Error('Invalid PixelEasy250 scope')
+    if((brush.version===247||['pNormA','pNormB'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPNorm247Scope(brush)||effectiveErase))throw Error('Invalid PixelPNorm247 scope')
+    if((brush.version===249||['softLightIFS','softLightPegtop'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelSoftVariants249Scope(brush)||effectiveErase))throw Error('Invalid PixelSoftVariants249 scope')
+    if((brush.version===248||['penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||effectiveErase))throw Error('Invalid PixelPenumbra248 scope')
+    if((brush.version===246||['interpolation','interpolation2x'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelInterpolation246Scope(brush)||effectiveErase))throw Error('Invalid PixelInterpolation246 scope')
+    if((brush.version===245||['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelQuadratic245Scope(brush)||effectiveErase))throw Error('Invalid PixelQuadratic245 scope')
+    if((brush.version===243||['gammaDark','gammaLight','gammaIllumination'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGamma243Scope(brush)||effectiveErase))throw Error('Invalid PixelGamma243 scope')
+    if((brush.version===242||brush.behavior?.rendering?.blendMode==='parallel')&&(!hasPixelParallel242Scope(brush)||effectiveErase))throw Error('Invalid PixelParallel242 scope')
+    if((brush.version===241||brush.behavior?.rendering?.blendMode==='geometricMean')&&(!hasPixelGeometricMean241Scope(brush)||effectiveErase))throw Error('Invalid PixelGeometricMean241 scope')
+    if((brush.version===240||brush.behavior?.rendering?.blendMode==='arcTangent')&&(!hasPixelArcTangent240Scope(brush)||effectiveErase))throw Error('Invalid PixelArcTangent240 scope')
+    if((brush.version===239||brush.behavior?.rendering?.blendMode==='additiveSubtractive')&&(!hasPixelAdditiveSubtractive239Scope(brush)||effectiveErase))throw Error('Invalid PixelAdditiveSubtractive239 scope')
+    if((brush.version===238||brush.behavior?.rendering?.blendMode==='negation')&&(!hasPixelNegation238Scope(brush)||effectiveErase))throw Error('Invalid PixelNegation238 scope')
+    if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||effectiveErase))throw Error('Invalid PixelGrain237 scope')
+    if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||effectiveErase))throw Error('Invalid PixelAllanon236 scope')
+    if((brush.version===233||brush.version===277)&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
+    if(execution?.maskRole190?.hatching265Snapshot&&execution.maskRole190.role==='child'){
+      if(!maskResourceRoot190)throw Error('Missing Hatching mask265 owner')
+      assertHatching265BoundChild(maskResourceRoot190,brush,execution)
+    }
+    if(brush.version===260&&execution?.maskRole190?.role==='child'){
+      if(!maskResourceRoot190)throw Error('Missing master mask260 owner')
+      assertMaster260BoundChild(maskResourceRoot190,brush,execution)
+    }
     execution=mask190RootExecution(brush,execution)
     const mask190=mask190Role(brush,execution)!==undefined
     if(mask190){if(execution!.maskRole190!.role==='primary')maskResourceRoot190=brush;else if(!maskResourceRoot190||maskResourceRoot190.id!==execution!.maskRole190!.rootId||maskResourceRoot190.behavior?.dual?.brush.id!==brush.id)throw Error('Missing validated whole Mask190 resource owner')}
+    if(mask190&&brush.version===190&&maskResourceRoot190)assertWideRandomMask190(maskResourceRoot190)
     assertRecordedPen188Inputs(brush,dabs,endpoint,mask190)
+    if(brush.version===232&&(!hasParticleErase232Scope(brush)||!effectiveErase))throw Error('Invalid Particle Erase232 scope')
     if(!mask190)assertAnimatedAlphaChild184Ready(brush,effectiveErase)
     const textureWash180=!usesNativePixelMaterials(brush)&&assertTextureGradientWash180Scope(brush)
     if(textureWash180&&effectiveErase)throw Error('Texture Gradient Wash180 erase is outside scope')
@@ -800,10 +1063,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(healing){const source=scratch.canonicalSource;if(!hasCloneHealing152Scope(brush)||effectiveErase||runtime?.capability!=='cloneHealing152'||!source||source.capability!=='cloneHealing152'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Healing152 requires prepared canonical BEGIN');source.assertCurrent();if(!this.healingPass)throw Error('Healing152 not prepared');this.healingPass.assertPrepared();if(!healingRequest){this.paintHealing152Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}}
     const sprayRectangleNoise155=hasSprayRectangleNoise155Scope(brush)
     if(brush.spray&&brush.version===155&&(!sprayRectangleNoise155||effectiveErase))throw Error('Invalid Spray rectangle noise155 scope')
-    const clone149=!healing&&!!brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined)
+    const clone149=!healing&&!!brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined||brush.clone.localSourcePolicy!==undefined)
     if(clone149){
       const source=scratch.canonicalSource
-      if(!hasCloneProjection149Scope(brush)||effectiveErase||runtime?.capability!=='cloneProjection149'||!source||source.capability!=='cloneProjection149'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Merged Clone149 requires its prepared canonical BEGIN source')
+      if(!(hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush))||effectiveErase||runtime?.capability!=='cloneProjection149'||!source||source.capability!=='cloneProjection149'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Merged Clone149 requires its prepared canonical BEGIN source')
       source.assertCurrent();if(!this.clonePass)throw Error('Merged Clone149 program is not prepared');this.clonePass.assertPrepared()
     }
 
@@ -820,7 +1083,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(gradientWash&&!brush.texture?.material&&!this.gradientStamp)throw Error('Pixel Gradient Wash138 program was not prepared')
     const tangentWash=!!brush.tangentNormal&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(tangentWash&&(!hasTangentNormalWash136Scope(brush)||effectiveErase))throw Error('Invalid Tangent Wash136 scope')
-    if(tangentWash&&!(brush.version===207?this.imageStamp:this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
+    if(tangentWash&&!(brush.tip.kind==='bitmap'?this.imageStamp:this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
@@ -831,16 +1094,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const sprayWash=!!brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(sprayWash&&(!usesNativeSketchSpray(brush)&&!hasSprayWash133Scope(brush)||!isBrushSpray(brush.spray)||!usesNativeSketchSpray(brush)&&effectiveErase))throw Error('Invalid Spray Wash133 scope')
     if(sprayWash){if(!this.sprayRequestPainter)throw Error('Spray Wash pipeline was not prepared');this.sprayRequestPainter.assertWashPrepared()}
+    if((brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp')&&(brush.filter.radiusX>16||brush.filter.radiusY>16)&&(effectiveErase||!(mask190&&execution?.maskRole190?.stationary195?.family==='filter')&&!isFilterDescriptor(brush as unknown as Record<string,unknown>)))throw Error('Invalid wide spatial Filter brush scope')
     if(brush.filter?.kind==='posterize'&&!isFilterDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid Posterize117 brush scope')
     assertEqualLightnessGih123(brush,mask190)
     assertUnequalLightnessGih124(brush,mask190)
-    const extendedComposite=(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')?this.greaterComposite198:(brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix')?this.extendedComposite:undefined
+    const extendedComposite=(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')?this.greaterComposite198:(brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')?this.extendedComposite:undefined
     if((brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')&&!extendedComposite)throw Error('Greater198 composite is not prepared')
-    if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix')&&!extendedComposite)throw Error('Extended composite is not prepared')
+    if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')&&!extendedComposite)throw Error('Extended composite is not prepared')
     if(!mask190&&brush.behavior?.dual&&usesVariableGih(brush.behavior.dual.brush.tip))throw Error('Variable GIH child is unsupported')
     // Bound expanded populations independently of network/author batch size.
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
-    const tangentLine195=(brush.version===195||brush.version===209)&&!!brush.tangentNormal?.sharpnessChecked
+    const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
     const requestBatch=tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
@@ -856,6 +1120,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     assertBrushSourceInputs(brush,dabs,endpoint,execution)
     assertBrushExecutionContext(brush,execution)
+    // A rejected native marker request must not initialize stroke opacity,
+    // random seed or direction from that request. Keep finish processing for
+    // an already initialized stroke even when the entire batch is rejected.
+    const timedMarker = brush.version===195 && brush.tip.profile?.kind==='circleBand'
+    if(brush.version===258 || timedMarker)dabs=dabs
+      .filter(dab=>timedMarker && dab.markerSourceSize===undefined || roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
+      .map(dab=>dab.markerSourceSize===undefined?dab:{...dab,size:dab.markerSourceSize*dab.markerSourceScale!})
+    // Reject before creating behavior state: the first accepted request owns
+    // the seed, opacity and direction, including when batches are split.
+    const secondaryInputDabs=generatorSecondaryInput264??dabs
+    if(brush.tip.generatorSize)dabs=dabs.filter(autoGeneratorDabAdmitted)
     const filteredGradient=!(usesNativeSketchSpray(brush)&&brush.sketch)&&usesFilteredPixelGradient(brush)
     const materialVariant=textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
     if(textureLightness&&!(filteredGradient?this.materialTipGradientStamps.has('lightness'):this.lightnessStamp))throw Error('Texture Lightness108 program was not prepared')
@@ -880,7 +1155,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const noiseSettings=noise&&!(usesNativeSketchSpray(brush)&&brush.sketch)&&(noise.density!==1||noise.randomness!==0)?prepareAutoMaskNoise(noise.density,noise.randomness):undefined
     const noiseConfig=noiseSettings?autoMaskNoiseUniforms(noiseSettings):undefined
 
-    if (!dabs.length && !scratch.brushBehavior && !scratch.brushNative)
+    if (!dabs.length && !scratch.brushBehavior && !scratch.brushNative && !(brush.behavior?.dual?.sampling==='independent' && secondaryInputDabs.length))
       return
     const gradientLut=textureGradient||originalRgba&&brush.tip.color&&'gradient' in brush.tip.color?execution?.brushSource?.gradient:undefined
     if(originalRgba&&brush.tip.color&&'gradient' in brush.tip.color&&!gradientLut)throw Error('Pixel gradient map requires a captured palette')
@@ -910,28 +1185,38 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!view)throw Error('Pixel original RGBA frame was not prepared')
       view.assertCurrent();return view
     }
-    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190 })
+    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
+    if(!dabs.length&&!scratch.brushBehavior&&brush.tip.generatorSize){
+      if(autoGeneratorSignature!==undefined)scratch.autoGeneratorSignature=autoGeneratorSignature
+      this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+      return
+    }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(brush.version===278&&brush.dyna)state.dynaCanvas=execution!.brushSource!.dynaCanvas!
+    if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
+    if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
+    if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
+    if(hatchingSignature!==undefined)state.hatchingWash263Signature=hatchingSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The
       // child paints its own tile and the primary composite reads it back.
-      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.paintBristleWash(target,dabs,brush,state,color,scratch,sketch194?1:preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},sketchMask,secondary.secondaryState)
       if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(particleWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Particle Wash requires its tiled stroke target')
-      const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},secondary.secondaryState)
       if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(sprayWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Spray Wash requires its tiled stroke target')
-      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.sprayRequestPainter!.paint(target,dabs,brush,state,color,pressure,preset.sizeMultiplier,{
         accepted:()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},
         tile:tile=>{const entry=scratch.getOrCreate(tile.buffer);return{coverage:entry.coverage,previous:scratch.brushCeiling(tile.buffer)}},
@@ -947,7 +1232,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
 
-    if(brush.curveTrace?.version===2){
+    if(brush.curveTrace && brush.curveTrace.version>=2){
       const trace=state.curveTrace??={points:[],ordinal:0},input=trace.input??={}
       dabs=dabs.flatMap(dab=>curveInputRequests(dab,input))
       if(finish)dabs.push(...finishCurveInput(input))
@@ -955,7 +1240,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // One independent secondary mask owner, shared with the Sketch/Spray194
     // Wash branches above. The child paints its own tile; the primary
     // composite reads it back as the secondary coverage.
-    const {secondaryState,secondaryDirty}=this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    const sharedGenerator=!!(scratch.generatorRandom264||brush.tip.generatorSize||behavior.dual?.brush.tip.generatorSize)
+    const earlySecondary=sharedGenerator?undefined:this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
     const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
 
     const accumulation=behavior.rendering?.accumulation
@@ -965,6 +1251,14 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const gihPlan=(stamp:BehaviorPlaced)=>{if(!gihFrames)return undefined;let p=gihPlans.get(stamp);if(!p){p=variableGihStamp(brush,gihFrames,stamp);gihPlans.set(stamp,p)}return p}
     const allocationFor=(stamp:BehaviorPlaced)=>brush.tip.autoShape?autoSpikeAllocation(stamp.radius,stamp.aspect,brush.tip.autoShape.spikes):stamp
     const footprintFor=(stamp:BehaviorPlaced,pad:number)=>{
+      if (stamp.sketchLine) {
+        const [x1,y1,x2,y2] = stamp.sketchLine
+        const margin = pad + Math.ceil(stamp.size*.5) + 1
+        return {
+          minX: Math.floor(Math.min(x1,x2))-margin, minY: Math.floor(Math.min(y1,y2))-margin,
+          maxX: Math.floor(Math.max(x1,x2))+1+margin, maxY: Math.floor(Math.max(y1,y2))+1+margin,
+        }
+      }
       if(hasBristleNativePointCoverage(brush)){const line=(stamp as BehaviorPlaced&{bristleTrajectory142?:{start:readonly[number,number];end:readonly[number,number]}}).bristleTrajectory142;if(!line)throw Error('Missing native AA142 footprint');return bristleNativeAA142Bounds(line,pad)}
       const selected=gihPlan(stamp);if(selected)return {minX:selected.x-pad,minY:selected.y-pad,maxX:selected.x+selected.width+pad,maxY:selected.y+selected.height+pad}
       const allocation=allocationFor(stamp)
@@ -982,10 +1276,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
+      // WIP: state is still advanced by behaviorStampsForDab below; only the
+      // generated coverage is suppressed for an empty auto-generator.
+      const emptyAutoGenerator=!!brush.tip.generatorSize&&dab.generatorDiameter===0
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
@@ -1003,12 +1300,22 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // Geometry/RNG still advance above, but a discarded tiny footprint must
       // not leave a high average behind for the next visible low-opacity dab.
       const emitted=behaviorStampsForDab(brush, dab, state, brush.tangentNormal?tangentNormalColor(brush.tangentNormal,dab,execution!.brushSource!.normalRotation!):color,sketchMask?{sketchMask}:undefined)
+      // Krita checks the dynamic scale against the generator's minimum 1px
+      // allocation, then queues even a transparent zero-diameter mask. Its
+      // queued opacity still contributes to subsequent Wash dabs.
+      if(emptyAutoGenerator) {
+        if(accumulation==='alphaDarken')for(const st of emitted)
+          advanceWashOpacity(state.washOpacity??={average:0,maximum:0},clamp(opacity*st.opacityScale))
+        // The queued transparent native dab affects Wash history once but has
+        // no coverage. Do not let an allocation-sized stamp reach rendering.
+        return []
+      }
       if(brush.bristle?.version===1){
         // The bristle producer returns fresh wrappers, never pending/state-owned stamps.
         // Compact only this invocation's array and place its wrappers without cloning each hair.
         let count=0
         for(const st of emitted){
-          if(!(gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
+          if(!(brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
           const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
           const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
           const placed=st as BehaviorPlaced
@@ -1030,17 +1337,40 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const ink=state.bristle!.ink??=createBristleInkState(brush.bristle.hairs.length)
         const span=saturationTable?advancePreparedBristleSaturationInk(saturationTable,bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias):advanceBristleInkBulk(bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias)
         return {...st,flowScale:1,bristleInkSpan:geometry.sampleAlpha===undefined?span:{...span,sampleAlpha:geometry.sampleAlpha}}
-      }).filter(st=>gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
+      }).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
-        const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
-        const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
+        let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
+        let placedFlow=flow*st.flowScale
+        let wash
+        if(brush.tangentNormal?.alphaDarken){
+          const painter=state.tangentWashPainter??={flow:1,average:1,averageAliasesOpacity:true}
+          // paintAt restores opacityF after the blit. ParameterInfo.lastOpacity
+          // can point to that same scalar, or to an independent running average.
+          if(st.segmentLength!==undefined){
+            ceiling=1
+            placedFlow=painter.flow
+            wash={average:painter.averageAliasesOpacity?1:painter.average,canBlend:false}
+          }else{
+            const incoming=Math.fround(ceiling)
+            const previousAverage=painter.averageAliasesOpacity?incoming:painter.average
+            painter.averageAliasesOpacity=previousAverage<incoming
+            painter.average=painter.averageAliasesOpacity?incoming:Math.fround(.1*incoming+.9*previousAverage)
+            painter.flow=Math.fround(placedFlow)
+            wash={average:painter.average,canBlend:false}
+          }
+        }else if(accumulation==='alphaDarken'){
+          wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
+        }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
         const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment):undefined
-        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:flow*st.flowScale,ceiling,pressure:dab.pressure,
+        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })
+    if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
+    const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    if(sharedGenerator)state.sequentialRandom=scratch.generatorRandom264
     // Prepare once per admitted placed dab, before tile traversal. The same
     // stroke state survives operation chunks; a new scratch starts a new disc.
     const circleClips = new Map<BehaviorPlaced, CircleDifference>()
@@ -1092,6 +1422,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Only current changes are dirty. Historical primary coverage remains in
     // scratch and the output tile; it does not require recompositing.
     const bounds = {minX:Math.floor(dirty.minX),minY:Math.floor(dirty.minY),maxX:Math.ceil(dirty.maxX),maxY:Math.ceil(dirty.maxY)}
+    if(brush.version===278&&state.dynaCanvas){
+      bounds.minX=Math.max(0,bounds.minX)
+      bounds.minY=Math.max(0,bounds.minY)
+      bounds.maxX=Math.min(state.dynaCanvas.width,bounds.maxX)
+      bounds.maxY=Math.min(state.dynaCanvas.height,bounds.maxY)
+      if(bounds.maxX<=bounds.minX||bounds.maxY<=bounds.minY)return
+    }
     const secondary = independent ? undefined : behavior.dual?.brush
     const protect=(tip?:TipMaskId,grain?:BrushTextureId,dual?:TipMaskId,dualGrain?:BrushTextureId,grid?:boolean,dualGrid?:boolean,gray?:string,dualGray?:string,mainImage?:NativeImageResource,dualImage?:NativeImageResource,planes?:readonly[string,string,string]):void=>{
       const colorPlanes=planes??originalFrames?.[0].planes
@@ -1111,7 +1448,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const primaryTextureId=textureEraseId(brush.texture,effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
-    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
@@ -1132,7 +1469,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.useProgram(selected.program)
       const u = selected.uniforms
       if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
-      if((effects||brush.version===204)&&!noiseSettings){
+      if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
         gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
         gl.uniform4f(u.u_autoNoiseKey,0,0,0,0)
         gl.uniform4f(u.u_autoNoiseGridX,0,0,0,0)
@@ -1266,6 +1603,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
           if(brush.hatching&&s.hatching){
             gl.uniform4f(u.u_hatchBackground,...hatchingBackgroundUniform(brush.hatching,execution?.brushSource))
+            const geometry=brush.hatching.nativeGeometry
+            if(geometry){
+              if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
+              // The pipe's nominal scale is based on its first frame, while
+              // the selected frame supplies the dimensions of this dab.
+              const selectedFrame=gihFrames&&s.frameIndex!==undefined?gihFrames[s.frameIndex]:undefined
+              if(gihFrames&&!selectedFrame)throw Error('Hatching GIH frame geometry is unavailable')
+              const width=selectedFrame?.sourceWidth??geometry.width,height=selectedFrame?.sourceHeight??geometry.height
+              const rect=hatchingNativeBackgroundRect(width,height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
+              gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
+              gl.uniform1f(u.u_hatchBackgroundClipped,1)
+            }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
             const h=s.hatching
             gl.uniform2f(u.u_hatchStyle,h.thickness,brush.hatching.antialias?1:0)
             for(let i=0;i<3;i++)gl.uniform4f(u['u_hatch'+i],...(i<h.angles.length?hatchingPlane(h.angles[i],h.separation,brush.hatching.origin,tile.originX,tile.originY,brush.hatching.subpixel):[0,0,0,0])as [number,number,number,number])
@@ -1354,7 +1703,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const flowValue=clamp(s.flow)
           if(lastFlow!==flowValue){gl.uniform1f(accumulation?u.u_washFlow:u.u_opacity,flowValue);lastFlow=flowValue}
           if(accumulation==='alphaDarken'){
-            const average=s.washAverage??0, mode=s.washFeedback?2:3
+            const average=s.washAverage??0, mode=brush.tangentNormal?.alphaDarken==='hard'?6:brush.tangentNormal?.alphaDarken==='creamy'?5:s.washFeedback?2:3
             if(lastAverage!==average){gl.uniform1f(u.u_washAverage,average);lastAverage=average}
             if(lastMode!==mode){gl.uniform1f(u.u_washMode,mode);lastMode=mode}
           }
@@ -1408,9 +1757,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.bindTexture(gl.TEXTURE_2D, paper.texture)
       }
       const drawPhysical=(list:BehaviorPlaced[]):void=>{
-        if((brush.version===195||brush.version===209)&&brush.tangentNormal&&list[0]?.segmentLength!==undefined){
+        if((brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&list[0]?.segmentLength!==undefined){
           if(!this.sketchBatch)throw Error('Tangent195 line programs were not prepared')
-          this.sketchBatch.paint(list,coverage,ceiling,tile.originX,tile.originY,false)
+          if(brush.tangentNormal.alphaDarken)this.sketchBatch.paintTangentWashLines(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,brush.tangentNormal.alphaDarken==='hard')
+          else this.sketchBatch.paint(list,coverage,ceiling,tile.originX,tile.originY,false)
           return
         }
         if(brush.dyna){
@@ -1420,7 +1770,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           // request must reach the canvas, in order, as its own composite.
           const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
           const polygons=this.polygonBatch??=new PolygonFillBatch(gl)
-          if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
+          if(brush.version===278){
+            batch.paintDynaRequests(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,polygons,accumulation==='alphaDarken')
+          }else if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           else batch.paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           return
         }
@@ -1529,18 +1881,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(brush.clone){
         const source=execution?.brushSource?.clone
         if(!source)throw Error('Clone requires a recorded source')
-        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined)
+        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined)
         continue
       }
       if(filter147){
-        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190)
+        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
         continue
       }
       if(brush.filter){
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed)
+      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190)
     if(!healingRequest)target.markContentPainted(bounds)

@@ -29,8 +29,18 @@ export class CanvasEffectBatch{
   if(!this.quad){this.quad=gl.createBuffer()!;gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW)}
   if(!this.noise){const old=gl.getParameter(gl.TEXTURE_BINDING_2D)as WebGLTexture|null;this.noise=gl.createTexture()!;const data=new Uint8Array(256*256*4);let state=0x6d2b79f5;for(let i=0;i<data.length;i+=4){for(let k=0;k<3;k++){state^=state<<13;state^=state>>>17;state^=state<<5;data[i+k]=state>>>24}data[i+3]=255}gl.bindTexture(gl.TEXTURE_2D,this.noise);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.bindTexture(gl.TEXTURE_2D,old)}
  }
- paint(request:DeformRequest,target:AccumulationBuffer,originX:number,originY:number,source:AccumulationBuffer,opacity:number,copy:boolean):void{
-  this.prepare();const gl=this.gl,p=this.program!,r=request;target.beginDraw();if(copy){gl.blendColor(0,0,0,opacity);gl.blendFunc(gl.ONE,gl.ONE_MINUS_CONSTANT_ALPHA)}gl.useProgram(p)
+ paint(request:DeformRequest,target:AccumulationBuffer,originX:number,originY:number,source:AccumulationBuffer,opacity:number,composite:'over'|'copy'|'erase'):void{
+  this.prepare();const gl=this.gl,p=this.program!,r=request
+  // The shader already applies the dab mask and opacity to sampled alpha.
+  if(composite==='erase')target.beginErase()
+  else{
+   target.beginDraw()
+   if(composite==='copy'){
+    gl.blendColor(0,0,0,opacity)
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_CONSTANT_ALPHA)
+   }
+  }
+  gl.useProgram(p)
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,source.texture);gl.uniform1i(gl.getUniformLocation(p,'u_source'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.noise!);gl.uniform1i(gl.getUniformLocation(p,'u_noise'),1)
   gl.uniform2f(gl.getUniformLocation(p,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(p,'u_rect'),r.bounds.minX-originX,r.bounds.minY-originY,r.bounds.maxX-r.bounds.minX,r.bounds.maxY-r.bounds.minY);gl.uniform2f(gl.getUniformLocation(p,'u_center'),r.x-originX,r.y-originY);gl.uniform2f(gl.getUniformLocation(p,'u_sourceCenter'),r.sourceX-originX,r.sourceY-originY);gl.uniform2f(gl.getUniformLocation(p,'u_radius'),r.radiusX,r.radiusY);gl.uniform2f(gl.getUniformLocation(p,'u_rotation'),Math.cos(r.angle),Math.sin(r.angle));gl.uniform3f(gl.getUniformLocation(p,'u_sourceRect'),r.source.minX-originX,r.source.minY-originY,r.span);gl.uniform4f(gl.getUniformLocation(p,'u_params'),r.mode,r.factor,r.amount,r.referenceRadius);gl.uniform2f(gl.getUniformLocation(p,'u_delta'),r.deltaX,r.deltaY);gl.uniform3f(gl.getUniformLocation(p,'u_flags'),r.bilinear?1:0,r.density,opacity);gl.uniform2f(gl.getUniformLocation(p,'u_noiseOffset'),originX%256+(r.seed&255),originY%256+((r.seed>>>8)&255))
   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(p,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0)

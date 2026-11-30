@@ -27,9 +27,13 @@ def scope192(d,*,clock195=False):
     if kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
     elif kind=='noise':
-        if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(type(x)is not int or not 0<=x<=2147483647 for x in f['seeds']):return False
+        if type(f.get('version'))is not int or f['version'] not in (3,280) or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(not (f['version']==280 and x is None) and (type(x)is not int or not (-2147483648 if f['version']==280 else 0)<=x<=2147483647) for x in f['seeds']):return False
     elif kind=='hsvSaturation':
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'amount'} or not _number(f.get('amount'),-1,1):return False
+    elif kind=='threshold':
+        if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common|{'threshold'} or type(f.get('threshold')) is not int or not -1<=f['threshold']<=255:return False
+    elif kind in ('maximize','minimize','resetTransparent','normalize'):
+        if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common:return False
     elif kind=='colorBalance':
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'shadows','midtones','highlights','preserveLuminosity'} or type(f.get('preserveLuminosity'))is not bool:return False
         if any(not isinstance(f.get(k),list)or len(f[k])!=3 or any(not _number(v,-1,1)for v in f[k])for k in ('shadows','midtones','highlights')):return False
@@ -38,9 +42,9 @@ def scope192(d,*,clock195=False):
         if kind=='desaturate'and(type(f.get('type'))is not int or not 0<=f['type']<=5):return False
         if kind=='posterize'and(type(f.get('steps'))is not int or not 2<=f['steps']<=128):return False
     elif kind in('gaussian','unsharp'):
-        if type(f.get('version'))not in(int,float)or f.get('version')!=1 or set(f)!=common|{'radiusX','radiusY','amount','threshold','lightnessOnly','spatialPolicy'}or any(not _number(f.get(k),0,16)for k in('radiusX','radiusY')):return False
+        if type(f.get('version'))not in(int,float)or f.get('version')!=1 or set(f)!=common|{'radiusX','radiusY','amount','threshold','lightnessOnly','spatialPolicy'}or any(not _number(f.get(k),0,100 if f['kind']=='gaussian' else 99.99)for k in('radiusX','radiusY')):return False
         if kind=='gaussian'and(f.get('spatialPolicy')!='gaussian-halo-v1'or f.get('amount')!=.5 or type(f.get('threshold'))not in(int,float)or f.get('threshold')!=0 or f.get('lightnessOnly')is not True):return False
-        if kind=='unsharp'and(f.get('spatialPolicy')!='unsharp-lab-halo-v1'or f['radiusY']!=f['radiusX']or not _number(f.get('amount'),0,5)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):return False
+        if kind=='unsharp'and(f.get('spatialPolicy')!='unsharp-lab-halo-v1'or f['radiusY']!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):return False
     else:return False
     if t.get('kind')not in('round','procedural','bitmap')or set(t)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','profile','animation','imageSampling','autoNoise','autoShape','alphaThreshold'}:return False
     if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror'}:return False

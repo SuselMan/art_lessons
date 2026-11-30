@@ -19,24 +19,77 @@ def roundmarker_preset(data, root, params, name):
         'SpacingcurveMode', 'autoSpacingCoeff', 'diameter', 'paintop', 'spacing',
         'useAutoSpacing', 'SizecommonCurve', 'SpacingcommonCurve', 'lodUserAllowed',
         'runtimeCanvasMirroredX', 'runtimeCanvasMirroredY', 'runtimeCanvasRotation',
+        # Copied Flow option is not constructed by KisRoundMarkerOp.
+        'FlowSensor', 'FlowUseCurve', 'FlowUseSameCurve', 'FlowcommonCurve',
+        'FlowcurveMode', 'CustomFlow', 'CurveFlow',
+        # Copied Opacity option is not constructed by KisRoundMarkerOp.
+        'OpacitySensor', 'OpacityUseCurve', 'OpacityUseSameCurve', 'OpacitycommonCurve',
+        'OpacitycurveMode', 'CustomOpacity', 'CurveOpacity',
+        # Round Marker fixes native rotation to zero and constructs no rotation option.
+        'PressureRotation', 'RotationSensor', 'RotationUseCurve', 'RotationUseSameCurve',
+        'RotationValue', 'RotationcommonCurve', 'RotationcurveMode', 'CustomRotation', 'CurveRotation',
+        # Brush Mirror option is absent; painter symmetry remains a separate path.
+        'PressureMirror', 'MirrorSensor', 'MirrorUseCurve', 'MirrorUseSameCurve',
+        'MirrorValue', 'MirrorcommonCurve', 'MirrorcurveMode', 'CustomMirror', 'CurveMirror',
+        'HorizontalMirrorEnabled', 'VerticalMirrorEnabled',
+        # Round Marker never constructs or applies the Scatter option.
+        'PressureScatter', 'ScatterSensor', 'ScatterUseCurve', 'ScatterUseSameCurve',
+        'ScatterValue', 'ScattercommonCurve', 'ScattercurveMode', 'CustomScatter', 'CurveScatter',
+        'Scattering/Amount', 'Scattering/AxisX', 'Scattering/AxisY',
         # Transient brush/eraser UI state in Krita, not paint-op input.
         'SavedBrushOpacity', 'SavedBrushSize', 'SavedEraserOpacity', 'SavedEraserSize',
     }
-    from native_timing195 import TIMING195
+    # Round Marker has no brush mask generator and does not construct these
+    # Pixel tip options; preserve only the known copied option vocabulary.
+    ignored_tip_options=('Ratio','Softness','Sharpness')
+    for option in ignored_tip_options:
+        allowed.update(('Pressure'+option,option+'Sensor',option+'UseCurve',option+'UseSameCurve',option+'Value',option+'commonCurve',option+'curveMode','Custom'+option,'Curve'+option))
+    allowed.update(('Sharpness/alignoutline','Sharpness/strength','Sharpness/softness'))
+    # No texture/mask option is constructed for this direct circle painter.
+    # This only admits copied settings; actual embedded resources are still
+    # handled by the normal KPP resource validation boundary.
+    ignored_texture_keys={
+        'Texture/Pattern/'+field for field in (
+            'Enabled','Scale','Brightness','Contrast','NeutralPoint','OffsetX','OffsetY',
+            'isRandomOffsetX','isRandomOffsetY','TexturingMode','UseSoftTexturing',
+            'CutoffPolicy','CutoffLeft','CutoffRight','Invert','AutoInvertOnErase',
+            'Pattern','PatternFileName','PatternMD5','PatternMD5Sum')
+    } | {'PressureTexture/Strength/','Texture/Strength/Sensor','Texture/Strength/UseCurve',
+         'Texture/Strength/Value','Texture/Strength/curveMode'}
+    allowed.update(ignored_texture_keys)
+    # h/s/v options belong to other paintops, not the direct marker painter.
+    ignored_color_keys={prefix+key for prefix in ('h','s','v') for key in ('Sensor','UseCurve','UseSameCurve','Value','commonCurve','curveMode')} | {'Pressureh','Pressures','Pressurev','Customh','Customs','Customv','Curveh','Curves','Curvev'}
+    allowed.update(ignored_color_keys)
+    # Darken is a separate paintop option; Round Marker reads painter color.
+    ignored_darken_keys={'PressureDarken','DarkenSensor','DarkenUseCurve','DarkenUseSameCurve','DarkenValue','DarkencommonCurve','DarkencurveMode','CustomDarken','CurveDarken'}
+    allowed.update(ignored_darken_keys)
+    from native_timing195 import TIMING195, _native_bool
     if TIMING195.get():allowed.update(('PaintOpSettings/isAirbrushing','PaintOpSettings/rate','PaintOpSettings/ignoreSpacing','AirbrushOption/isAirbrushing','AirbrushOption/rate','PressureRate','RateSensor','RateValue','RateUseCurve'))
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise ValueError('Unsupported round-marker parameters: ' + ', '.join(unknown))
+    if not TIMING195.get() and _native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs'):
+        raise ValueError('Round-marker spacing refresh between dabs is unsupported')
     is_enabled = lambda value: str(value).lower() in ('true', '1')
-    if any(is_enabled(params.get(key)) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
+    # Native Size is checkable and its flags are QVariant booleans. Work on a
+    # local decoded copy; the original KPP bytes still determine identity.
+    params=dict(params)
+    for key in ('PressureSize','SizeUseCurve','SizeUseSameCurve','PressureSpacing','SpacingUseCurve','SpacingUseSameCurve'):
+        if key in params:params[key]='true' if _native_bool(params,key) else 'false'
+    if any(_native_bool(params,key) for key in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY')) or params.get('runtimeCanvasRotation','0') not in ('0','0.0',''):
         raise ValueError('Round-marker non-neutral canvas transform is unsupported')
-    active = sorted(key for key, value in params.items() if key.startswith('Pressure') and is_enabled(value) and key!='PressureSize' and not(TIMING195.get()and key=='PressureRate'))
+    active = sorted(key for key in params if key.startswith('Pressure') and _native_bool(params,key) and key not in ('PressureSize','PressureSpacing','PressureScatter','PressureRotation','PressureMirror','PressureRatio','PressureSoftness','PressureSharpness','PressureTexture/Strength/','Pressureh','Pressures','Pressurev','PressureDarken') and not(TIMING195.get()and key=='PressureRate') and not(not TIMING195.get() and key in ('PressureFlow','PressureOpacity')))
     if active:
         raise ValueError('Unsupported active round-marker sensors: ' + ', '.join(active))
     if params.get('paintop', 'roundmarker') != 'roundmarker':
         raise ValueError('Conflicting round-marker engine parameter')
-    if params.get('CompositeOp', 'normal') != 'normal' or any(is_enabled(params.get(key)) for key in ('EraserMode', 'Krita/erase')):
-        raise ValueError('Round-marker supports only normal non-eraser compositing')
+    eraser_mode=_native_bool(params,'EraserMode')
+    composite=params.get('CompositeOp','normal')
+    eraser=eraser_mode or composite=='erase'
+    # Native effectivePaintOpCompositeOp selects ERASE when EraserMode is on,
+    # before consulting the stored CompositeOp. Other active composites stay closed.
+    if (not eraser and composite != 'normal') or _native_bool(params,'Krita/erase'):
+        raise ValueError('Round-marker supports only normal or erase compositing')
 
     def value(key, default, low, high):
         try:
@@ -52,14 +105,28 @@ def roundmarker_preset(data, root, params, name):
     opacity = value('OpacityValue', 1, 0, 1)
     if value('FlowValue', 1, 0, 1) != 1:
         raise ValueError('Round-marker requires unit constant flow')
-    auto = is_enabled(params.get('useAutoSpacing'))
+    auto = _native_bool(params,'useAutoSpacing')
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
+    spacing_controls=[]
+    if is_enabled(params.get('PressureSpacing')):
+        from krita_import import _SOURCE_SCOPE
+        if _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]!='roundmarker':
+            raise ValueError('Round-marker spacing dynamics requires native root')
+        from krita_import import size_like_controls
+        notes=[]
+        spacing_controls=size_like_controls(params,'Spacing',notes) if is_enabled(params.get('SpacingUseCurve','true')) else []
+        if is_enabled(params.get('SpacingUseCurve','true')) and (len(spacing_controls)!=1 or spacing_controls[0].get('control')!='pressure' or 'combine' in spacing_controls[0] or any(n['status']=='unsupported' for n in notes)):
+            raise ValueError('Unsupported round-marker Spacing sensors')
+        coefficient*=value('SpacingValue',1,0,1)
     if auto and 0 < coefficient < .001:
-        raise ValueError('Round-marker auto-spacing coefficient below supported .001')
+        # sqrt(maximum recorded diameter of 100000) * .001 is below
+        # the distance sampler's .5px floor, even at full pressure.
+        coefficient = 0
     # Native effectiveSpacing forces isotropic axes; a zero auto law is
     # equivalent to zero diameter law before its common .5px minimum step.
     profile = {'mode': 'kritaAuto' if auto and coefficient else 'diameter',
                'coefficient': coefficient, 'isotropic': True}
+    if spacing_controls:profile['dynamics']=spacing_controls
     d = descriptor(data, '')
     d.update(version=28, opacity=opacity, spacing=max(.000001, min(2, spacing)))
     if is_enabled(params.get('PressureSize')):
@@ -77,7 +144,37 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
-    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; constant diameter/spacing and global opacity retained. Device/source pixel equivalence still requires comparison.')]
+    if eraser:d['behavior']['erase']=True
+    # The scoped marker profile records native size/scale in double precision.
+    # Keep every unhandled/timed marker on its previous rendering version.
+    if not TIMING195.get():
+        from round_marker258 import has_round_marker258_scope
+        candidate={**d,'version':258}
+        if has_round_marker258_scope(candidate):d=candidate
+    notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
+    if d['version']==258:notes.append(compatibility('roundMarkerSmallSize','Captured double source size and response control small-diameter admission before marker state changes. The next request uses the native minimum spacing after rejection; pressure-curve sampling, full spacing cadence, host LOD and native/GPU pixels remain unverified.','approximate'))
+    if eraser:notes.append(compatibility('roundMarkerEraser','EraserMode or CompositeOp=erase uses max-alpha marker coverage with the existing erase composite; EraserMode overrides the stored CompositeOp. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
+    if eraser and TIMING195.get():notes.append(compatibility('roundMarkerEraserTimer','The existing native195 host timer is refresh-only for Round Marker and adds no stationary erase dab; cursor, host opacity and actual native/GPU replay remain unverified.','approximate'))
+    if not TIMING195.get() and any(k in params for k in ('PressureFlow','FlowSensor','FlowUseCurve','FlowUseSameCurve','FlowcommonCurve','FlowcurveMode','CustomFlow','CurveFlow')):
+        notes.append(compatibility('nativeIgnored.roundMarkerFlow','Round Marker does not construct a Flow sensor option; copied Flow dynamics do not affect this paintop. Constant FlowValue remains restricted to 1 pending host-path verification.','supported'))
+    if not TIMING195.get() and any(k in params for k in ('PressureOpacity','OpacitySensor','OpacityUseCurve','OpacityUseSameCurve','OpacitycommonCurve','OpacitycurveMode','CustomOpacity','CurveOpacity')):
+        notes.append(compatibility('nativeIgnored.roundMarkerOpacity','Round Marker does not construct an Opacity sensor option; copied opacity dynamics are ignored in the ordinary indirect path. Global OpacityValue host behavior and direct fallback remain unverified.','approximate'))
+    if any(k in params for k in ('PressureRotation','RotationSensor','RotationUseCurve','RotationUseSameCurve','RotationValue','RotationcommonCurve','RotationcurveMode','CustomRotation','CurveRotation')):
+        notes.append(compatibility('nativeIgnored.roundMarkerRotation','Round Marker constructs no Rotation sensor option and uses zero dab rotation in the ordinary indirect path. Canvas transforms, cursor outline, direct fallback and native result are not verified.','approximate'))
+    if any(k in params for k in ('PressureMirror','MirrorSensor','MirrorUseCurve','MirrorUseSameCurve','MirrorValue','MirrorcommonCurve','MirrorcurveMode','CustomMirror','CurveMirror','HorizontalMirrorEnabled','VerticalMirrorEnabled')):
+        notes.append(compatibility('nativeIgnored.roundMarkerBrushMirror','Round Marker constructs no Brush Mirror option in the ordinary indirect path; copied sensor and axis flags are ignored. Painter symmetry configured by canvas resources remains unsupported; preset canvas flags do not prove it is disabled. Canvas transforms, cursor outline, direct fallback and native result remain unverified.','approximate'))
+    if any(k in params for k in ('PressureScatter','ScatterSensor','ScatterUseCurve','ScatterUseSameCurve','ScatterValue','ScattercommonCurve','ScattercurveMode','CustomScatter','CurveScatter','Scattering/Amount','Scattering/AxisX','Scattering/AxisY')):
+        notes.append(compatibility('nativeIgnored.roundMarkerScatter','Round Marker constructs no Scatter option; its scatter call is commented out in the indirect paint path; native195 host refresh remains nonpainting. Painter symmetry, canvas transforms, direct fallback and native result remain unverified.','approximate'))
+    if (any(any(k in params for k in ('Pressure'+option,option+'Sensor',option+'UseCurve',option+'UseSameCurve',option+'Value',option+'commonCurve',option+'curveMode','Custom'+option,'Curve'+option)) for option in ignored_tip_options) or any(k in params for k in ('Sharpness/alignoutline','Sharpness/strength','Sharpness/softness'))):
+        notes.append(compatibility('nativeIgnored.roundMarkerTipOptions','Round Marker draws circles directly and constructs no Ratio, Softness or Sharpness brush option in the ordinary indirect path. Canvas symmetry, outline, direct fallback and native result remain unverified.','approximate'))
+    if any(k in params for k in ignored_texture_keys):
+        notes.append(compatibility('nativeIgnored.roundMarkerTexture','Round Marker draws directly using KisMarkerPainter and constructs no Texture option in the ordinary indirect path; copied settings do not texture the dab. Painter symmetry from canvas resources remains unsupported; outline, host/direct fallback and native result remain unverified.','approximate'))
+    if any(k in params for k in ignored_color_keys):
+        notes.append(compatibility('nativeIgnored.roundMarkerHSV','Round Marker applies no h/s/v sensor option to its circle painter in the ordinary indirect path. Host paint-color selection, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
+    if any(k in params for k in ignored_darken_keys):
+        notes.append(compatibility('nativeIgnored.roundMarkerDarken','Round Marker constructs no Darken sensor option for its circle painter in the ordinary indirect path. Host paint-color selection, canvas symmetry, direct fallback and native result remain unverified.','approximate'))
+    if is_enabled(params.get('PressureSpacing')):
+        notes.append(compatibility('roundMarkerSpacing','Pressure or constant spacing factor is applied to the native diameter/auto law; spacing update cadence and native pixels require comparison.','approximate'))
     return {'descriptor': finalize_identity(d, data),
             'name': root.get('name') or PurePosixPath(name).stem,
             'source': PurePosixPath(name).name,

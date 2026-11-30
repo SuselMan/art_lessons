@@ -19,7 +19,7 @@ const requiresContext = new WeakMap<BrushDescriptor, boolean>()
 export function requiresBrushExecutionContext(brush: BrushDescriptor): boolean {
   const known = requiresContext.get(brush)
   if(known !== undefined) return known
-  const result = brushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)
+  const result = (brush.version===278&&!!brush.dyna)||brushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)
   requiresContext.set(brush, result)
   return result
 }
@@ -31,6 +31,10 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
     if(context?.brushRandom!==undefined&&!isBrushRandomSeeds(context.brushRandom))throw Error('Invalid Mask190 execution seeds')
     if(role.needRandom&&!context?.brushRandom)throw Error('Mask190 requires an explicit gesture random context')
     if(role.needGradient&&!context?.brushSource?.gradient)throw Error('Mask190 requires captured gradient source')
+    if(brush.version===265){
+      if(context?.brushSource!==undefined&&!isBrushSourceContext(context.brushSource))throw Error('Invalid Hatching mask265 source')
+      if(brush.hatching?.opaqueBackground&&!context?.brushSource?.background)throw Error('Hatching requires a captured background')
+    }
     if((brush.version===191||brush.version===193)&&brush.mixer){if(context?.brushSource!==undefined&&!isBrushSourceContext(context.brushSource))throw Error('Invalid captured Texture191 source');if(brush.mixer.source==='projectionCanvas'&&!context?.brushSource?.projection)throw Error('Merged Texture191 brush requires recorded projection sources')}
     return
   }
@@ -41,6 +45,7 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
   if(brushRequiresRandomContext(brush) && !context?.brushRandom) throw Error('Keyed brush source requires an explicit gesture context')
   if(context?.brushSource!==undefined && !isBrushSourceContext(context.brushSource))throw Error('Invalid brush source context')
   if(brush.mixer?.source==='projectionCanvas' && !context?.brushSource?.projection)throw Error('Merged brush requires recorded projection sources')
+  if((brush.version===278&&!!brush.dyna)!==(context?.brushSource?.dynaCanvas!==undefined))throw Error('Dyna canvas does not match brush')
   if(brush.tangentNormal&&context?.brushSource?.normalRotation===undefined)throw Error('Normal brush requires recorded viewport rotation')
   if(brush.clone&&!context?.brushSource?.clone)throw Error('Clone requires a recorded source')
   if(brush.clone?.source==='projectionCanvas'&&!context?.brushSource?.projection)throw Error('Merged Clone149 requires recorded projection sources')
@@ -54,7 +59,7 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
 }
 export function assertSameBrushExecutionContext(previous: BrushExecutionContext | undefined, incoming: BrushExecutionContext | undefined): void {
   const previousRole=previous?.maskRole190,nextRole=incoming?.maskRole190
-  if(previousRole?.particle212Snapshot!==nextRole?.particle212Snapshot||(previousRole?.version??190)!==(nextRole?.version??190)||previousRole?.rootId!==nextRole?.rootId||previousRole?.childId!==nextRole?.childId||previousRole?.role!==nextRole?.role||previousRole?.needTime!==nextRole?.needTime||previousRole?.needSpeed!==nextRole?.needSpeed||previousRole?.needRandom!==nextRole?.needRandom||previousRole?.needGradient!==nextRole?.needGradient||previousRole?.stationary195?.family!==nextRole?.stationary195?.family||previousRole?.stationary195?.callback!==nextRole?.stationary195?.callback||previousRole?.stationary195?.variant!==nextRole?.stationary195?.variant)throw Error('Mask190 execution role changed during a gesture')
+  if(previousRole?.particle212Snapshot!==nextRole?.particle212Snapshot||previousRole?.master260Snapshot!==nextRole?.master260Snapshot||(previousRole?.version??190)!==(nextRole?.version??190)||previousRole?.rootId!==nextRole?.rootId||previousRole?.childId!==nextRole?.childId||previousRole?.role!==nextRole?.role||previousRole?.needTime!==nextRole?.needTime||previousRole?.needSpeed!==nextRole?.needSpeed||previousRole?.needRandom!==nextRole?.needRandom||previousRole?.needGradient!==nextRole?.needGradient||previousRole?.needGenerator!==nextRole?.needGenerator||previousRole?.stationary195?.family!==nextRole?.stationary195?.family||previousRole?.stationary195?.callback!==nextRole?.stationary195?.callback||previousRole?.stationary195?.variant!==nextRole?.stationary195?.variant)throw Error('Mask190 execution role changed during a gesture')
   const a = previous?.brushRandom, b = incoming?.brushRandom
   if(a && (!b || a.version !== b.version || a.strokeSeed !== b.strokeSeed || a.sequentialSeed !== b.sequentialSeed)) throw Error('Brush execution context changed during a gesture')
   const x=previous?.brushSource,y=incoming?.brushSource
@@ -63,6 +68,11 @@ export function assertSameBrushExecutionContext(previous: BrushExecutionContext 
 
 /** Validate the entire logical batch before state, queue, log or GL effects. */
 export function assertBrushSourceInputs(brush: BrushDescriptor, dabs: readonly Dab[], endpoint?: Dab, execution?:BrushExecutionContext): void {
+  {
+    const enabled=execution?.maskRole190?.needGenerator??(!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize)
+    const valid=(d:Dab)=>enabled?typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000&&typeof d.generatorSourceScale==='number'&&Number.isFinite(d.generatorSourceScale)&&d.generatorSourceScale>=0&&d.generatorSourceScale<=1:d.generatorDiameter===undefined&&d.generatorSourceScale===undefined
+    if(!dabs.every(valid)||endpoint&&!valid(endpoint))throw Error('Invalid generator diameter for brush')
+  }
   execution=mask190RootExecution(brush,execution)
   const role=mask190Role(brush,execution)
   assertRecordedPen188Inputs(brush,dabs,endpoint,role!==undefined)

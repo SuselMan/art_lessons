@@ -6,6 +6,7 @@ and brush-device byte rounding are not claimed to be identical.
 import bisect
 import io
 import math
+import re
 import xml.etree.ElementTree as ET
 from PIL import Image, PngImagePlugin
 from brush_contract import finalize_identity, compatibility
@@ -52,8 +53,9 @@ def validate_spray_source146(d,depth=0):
 
 
 def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
-    from krita_import import preset, enabled, numeric, xml, native_transfer
+    from krita_import import preset, enabled, numeric, xml, native_transfer, _BundleResources, _pattern_bundle_resources
     from sketch_spray194 import COMPONENT194
+    from native_timing195 import _native_bool
     whole194=COMPONENT194.get()
     # KisSprayOpOptionData reads these flags via QVariant::toBool. Limit
     # normalization to ordinary root Build-up Spray without clock or mask;
@@ -61,6 +63,71 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     ordinary=(params.get('PaintOpAction')=='1' and
               all(str(params.get(k,'')).lower() in ('','0','false') for k in
                   ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    if (not whole194 or not ordinary) and params.get('ShapeDynamicsVersion','2.2')!='2.2':
+        from native_timing195 import _native_bool, TIMING195
+        native_enabled=_native_bool(params,'ShapeDynamics/enabled')
+        native_rotation=_native_bool(params,'ShapeDynamics/randomRotation')
+        native_cursor=_native_bool(params,'ShapeDynamics/followCursor')
+        native_drawing=_native_bool(params,'ShapeDynamics/followDrawingAngle')
+        native_fixed=_native_bool(params,'ShapeDynamics/fixedRotation')
+        raw_fixed=params.get('ShapeDynamics/fixedAngle')
+        fixed_needs_check=bool(native_enabled and native_fixed and raw_fixed is not None and (not isinstance(raw_fixed,str) or re.fullmatch(r'[0-9]{1,3}',raw_fixed) is None or int(raw_fixed)>360))
+        if enabled(params.get('ShapeDynamics/enabled')) != native_enabled or native_enabled and (enabled(params.get('ShapeDynamics/randomRotation')) != native_rotation or enabled(params.get('ShapeDynamics/followCursor')) != native_cursor or enabled(params.get('ShapeDynamics/followDrawingAngle')) != native_drawing or enabled(params.get('ShapeDynamics/fixedRotation')) != native_fixed or fixed_needs_check):
+            from krita_import import _SOURCE_SCOPE
+            # Admit only timed root procedural size, random rotation and
+            # fixed/cursor/drawing-follow controls with bounded parameters.
+            # Other options retain their independent Qt parsing boundaries.
+            inactive=('MaskingBrush/Enabled','EraserMode','Krita/erase','Texture/Pattern/Enabled','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV','ColorOption/useRandomOpacity','ColorOption/colorPerParticle','Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','SprayShape/proportional')
+            size_flag=params.get('ShapeDynamics/randomSize','false')
+            integer_keys=('Spray/diameter','Spray/particleCount','SprayShape/width','SprayShape/height')
+            real_keys=('Spray/scale','Spray/aspect','Spray/spacing')
+            integer_ok=all(k in params and isinstance(params[k],str) and re.fullmatch(r'[0-9]+',params[k]) and 1<=int(params[k])<=10000 for k in integer_keys)
+            real_ok=all(k in params and isinstance(params[k],str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',params[k]) and math.isfinite(float(params[k])) for k in real_keys)
+            biased=params.get('Spray/radialDistributionCenterBiased','true')
+            rate=params.get('PaintOpSettings/rate','1')
+            rate_ok=isinstance(rate,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',rate) and math.isfinite(float(rate)) and 0<=float(rate)<=1000
+            weight=params.get('ShapeDynamics/randomRotationWeight')
+            weight_ok=not native_rotation or isinstance(weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight) and math.isfinite(float(weight)) and 0<=float(weight)<=1
+            cursor_weight=params.get('ShapeDynamics/followCursorWeigth')
+            cursor_ok=not native_cursor or isinstance(cursor_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',cursor_weight) and math.isfinite(float(cursor_weight)) and 0<=float(cursor_weight)<=1
+            drawing_weight=params.get('ShapeDynamics/followDrawingAngleWeigth')
+            drawing_ok=not native_drawing or isinstance(drawing_weight,str) and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',drawing_weight) and math.isfinite(float(drawing_weight)) and 0<=float(drawing_weight)<=1
+            fixed_angle=params.get('ShapeDynamics/fixedAngle')
+            # QVariant::toInt returns zero for missing or invalid ASCII text.
+            fixed_zero=native_fixed and (fixed_angle is None or isinstance(fixed_angle,str) and fixed_angle.isascii() and len(fixed_angle)<=128 and all(32<=ord(c)<=126 or c in '\t\n\v\f\r' for c in fixed_angle) and re.fullmatch(r'[\t\n\v\f\r ]*[+-]?[0-9]+[\t\n\v\f\r ]*',fixed_angle) is None)
+            fixed_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
+            # UTF-8 non-ASCII spaces are not whitespace for QByteArray::toInt.
+            # Bound the rest to ASCII digits/sign; embedded NUL cannot match.
+            if (native_fixed and fixed_node is not None and fixed_node.get('type')=='bytearray'
+                    and isinstance(fixed_angle,str) and not fixed_angle.isascii() and len(fixed_angle)<=128
+                    and re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_angle.strip())):
+                fixed_zero=True
+            # QString trims Qt Unicode spaces; QByteArray's integer parser
+            # trims only ASCII whitespace, even after our outer UTF-8 decode.
+            fixed_text=(fixed_angle.strip(' \t\n\v\f\r') if fixed_node is not None and fixed_node.get('type')=='bytearray' and fixed_angle.isascii() else fixed_angle.strip() if fixed_node is None or fixed_node.get('type')!='bytearray' else '') if isinstance(fixed_angle,str) else ''
+            fixed_ok=not native_fixed or fixed_zero or bool(re.fullmatch(r'[+-]?[0-9]{1,10}',fixed_text)) and -(2**31)<=int(fixed_text)<2**31
+            fixed_native=(int(fixed_text)&0xffff) if native_fixed and fixed_ok and not fixed_zero else 0
+            fixed_folded=fixed_native>360
+            switches_ok=all(not (k.startswith('Pressure') or k.endswith('UseCurve') or k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')) or isinstance(v,str) and v.lower() in ('','0','1','false','true') for k,v in params.items())
+            if (not TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='spraybrush'
+                    or params.get('PaintOpAction')!='1' or params.get('CompositeOp','normal')!='normal'
+                    or any(_native_bool(params,k) for k in inactive)
+                    or str(params.get('SprayShape/enabled','true')).lower() not in ('true','1')
+                    or params.get('SprayShape/shape','0') not in ('0','1')
+                    or not integer_ok or not real_ok or not rate_ok or not weight_ok or not cursor_ok or not drawing_ok or not fixed_ok or not switches_ok or biased not in ('true','1')
+                    or (native_drawing or native_fixed) and (not whole194 or float(params['Spray/aspect'])!=1)
+                    or fixed_folded and (native_rotation or native_cursor or native_drawing)
+                    or params.get('Spray/radialDistributionType','') not in ('','uniform') or params.get('Spray/angularDistributionType','uniform')!='uniform'
+                    or 'Spray/rotation' in params and params['Spray/rotation'] not in ('0','0.0')
+                    or not isinstance(size_flag,str) or size_flag.lower() not in ('','false','0','true','1')):
+                raise ValueError('Unsupported Spray Qt dynamics enabled outside ordinary BuildUp')
+            params=dict(params);params['ShapeDynamics/enabled']='true';params['ShapeDynamics/randomRotation']='true' if native_rotation else 'false';params['ShapeDynamics/followCursor']='true' if native_cursor else 'false';params['ShapeDynamics/followDrawingAngle']='true' if native_drawing else 'false';params['ShapeDynamics/fixedRotation']='true' if native_fixed else 'false'
+            if native_fixed:params['ShapeDynamics/fixedAngle']=str(fixed_native%360 if fixed_folded else fixed_native)
+    if not ordinary:
+        from native_timing195 import _native_bool
+        for key in ('ColorOption/useRandomOpacity','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+            if key in params and enabled(params[key]) != _native_bool(params,key):
+                raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
     if ordinary:
         params=dict(params)
         for field in ('Spray/jitterMovement','Spray/useDensity','Spray/gaussianDistribution','Spray/radialDistributionCenterBiased','SprayShape/enabled','SprayShape/proportional'):
@@ -89,7 +156,23 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         if shape_id in (2,3):width=height=1
         if image_shape:
             from krita_spray_image import capture_spray_image
-            base_params['brush_definition'],image_size=capture_spray_image(transformed,params.get('SprayShape/imageUrl',''),resolve_resource)
+            base_params['brush_definition'],image_size,(captured_name,captured_png)=capture_spray_image(params.get('SprayShape/imageUrl',''),resolve_resource)
+            # Trusted bytes are created locally after the original reference
+            # has been resolved. Pass them as an external overlay, never as an
+            # embedded XML resource subject to the root KPP version policy.
+            from pathlib import PurePosixPath
+            if any(PurePosixPath(key).name==captured_name for key in external):
+                raise ValueError('Conflicting captured Spray image resource')
+            for item in root.findall('./resources/resource'):
+                original=item.get('filename') or item.get('name','')
+                basename=PurePosixPath(original).name
+                # The common resolver additionally aliases extensionless brush
+                # resources to .png when their decoded payload is PNG.
+                alias=basename+'.png' if item.get('type')=='brushes' and not PurePosixPath(original).suffix else basename
+                if captured_name in (basename,alias):
+                    raise ValueError('Conflicting captured Spray image resource')
+            external=_BundleResources(external,_pattern_bundle_resources(external))
+            external[captured_name]=captured_png
         else:
             definition=ET.Element('Brush',{'type':'auto_brush','spacing':'0.1','useAutoSpacing':'0','angle':'0'})
             ET.SubElement(definition,'MaskGenerator',{'diameter':str(max(width,height)),'type':'rect' if shape_id in (1,3) else 'circle','ratio':str(min(width,height)/max(width,height)),'id':'default','hfade':'1','vfade':'1','spikes':'2','antialiasEdges':'1'})
@@ -118,6 +201,10 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     result=preset(output.getvalue(),name,catalog,external,timed_input=True,_allow_texture_material=False,_adapter_private=True)
     common_profile_revision=result['descriptor']['version']
     d=result['descriptor'];particle_size=result['sourceDefaults']['sizePx']
+    # Spray's QImage and IMAGESTAMP branches paint the resource pixels.
+    # sampleOldColor only sets m_inkColor, which these two branches never use.
+    if image_shape or whole194 and not shape and 'planes' in d['tip'].get('color',{}):
+        source_flags.pop('sampleInput',None)
     if not shape:width=particle_size;height=particle_size/d['tip']['aspect']
     if image_shape:
         if 'color' not in d['tip'] or 'planes' not in d['tip']['color']:
@@ -137,7 +224,13 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     d['spacing']=max(.000001,min(2,spacing));behavior['spacing']={'mode':'diameter','coefficient':spacing,'isotropic':True}
     behavior['rendering']['accumulation']='directOver'
     biased=enabled(params.get('Spray/radialDistributionCenterBiased','true'))
-    radial=params.get('Spray/radialDistributionType') or ('gaussian' if enabled(params.get('Spray/gaussianDistribution')) else 'uniform')
+    radial=params.get('Spray/radialDistributionType','')
+    radial_fallback=radial not in ('uniform','gaussian','clusterBased','curveBased')
+    if radial_fallback:
+        legacy=params.get('Spray/gaussianDistribution','false')
+        if not ordinary and str(legacy).lower() not in ('','false','0','true','1'):
+            raise ValueError('Unsupported Spray legacy gaussian boolean')
+        radial='gaussian' if enabled(legacy) else 'uniform'
     def curve_pdf(prefix,polar):
         repeat=int(number(prefix+'CurveRepeat',1,1,32));transfer=native_transfer(params.get(prefix+'Curve','0,0;1,1;'),4097)
         vals=[i/4096 for i in range(4097)] if isinstance(transfer,list) else transfer['samples']
@@ -154,22 +247,38 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         amount=number('Spray/radialDistributionClusteringAmount',0,-100,100)
         pdf=lambda x:2*x if amount==0 else 2*x*math.exp(-((x if amount>0 else 1-x)*abs(amount))**2/2)
     elif radial=='curveBased':pdf=curve_pdf('Spray/radialDistribution',True)
-    else:raise ValueError('Unsupported Spray radial distribution')
     angular=params.get('Spray/angularDistributionType','uniform')
-    if angular not in ('uniform','curveBased'):raise ValueError('Unsupported Spray angular distribution')
-    active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false')))
+    angular_fallback=angular not in ('uniform','curveBased')
+    if angular_fallback:angular='uniform'
     # Pinned Krita chooses the property namespace by the version value for
     # both timed and untimed imports, defaulting a missing version to 2.2.
-    prefix='SprayShape/' if params.get('ShapeDynamicsVersion','2.2')=='2.2' else 'ShapeDynamics/'
-    flag=lambda key:active and enabled(params.get(prefix+key))
-    def angle_value(flag_key,key,default=0):return math.radians(number(prefix+key,default,-360,360)) if flag(flag_key) else 0
+    legacy=params.get('ShapeDynamicsVersion','2.2')=='2.2'
+    prefix='SprayShape/' if legacy else 'ShapeDynamics/'
+    # The legacy reader leaves enabled uninitialized. All five pinned Spray
+    # KPPs (default + benchmarks) specify individual switches and omit both
+    # enable keys. Honor their switches independently of the particle shape.
+    def flag(key):
+        if legacy:return _native_bool(params,prefix+key)
+        return enabled(params.get('ShapeDynamics/enabled')) and enabled(params.get(prefix+key))
+    fixed_angle=0
+    if flag('fixedRotation'):
+        if legacy:
+            from brush_numeric import qt_text_int
+            key=prefix+'fixedAngle'
+            node=root.find(f"param[@name='{key}']")
+            fixed_angle=qt_text_int(params.get(key,''),bytearray=node is not None and node.get('type')=='bytearray') & 0xffff
+            if fixed_angle>360:
+                if any(flag(k) for k in ('randomRotation','followCursor','followDrawingAngle')):
+                    raise ValueError('Spray quint16 fixed angle with interpolation is unsupported')
+                fixed_angle%=360
+        else:fixed_angle=number(prefix+'fixedAngle',0,-360,360)
     color=enabled(params.get('ColorOption/useRandomHSV'))
-    spray={'version':2,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',1,.01,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
+    spray={'version':2,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',1,0,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
            'count':int(number('Spray/particleCount',12,0,1024)),'jitter':number('Spray/jitterMoveAmount',1,0,5) if enabled(params.get('Spray/jitterMovement')) else 0,
            'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in inverse_cdf(pdf,upper))},'angular':''.join(format(round(v*65535),'04x') for v in inverse_cdf(curve_pdf('Spray/angularDistribution',False) if angular=='curveBased' else lambda x:1)),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},
-           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':angle_value('fixedRotation','fixedAngle'),'randomAngle':number(prefix+'randomRotationWeight',.5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',1,0,1) if flag('followDrawingAngle') else 0},
-           'color':{'perParticle':enabled(params.get('ColorOption/colorPerParticle','false')),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
+           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':number(prefix+'randomRotationWeight',0 if legacy else .5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',0 if legacy else 1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',0 if legacy else 1,0,1) if flag('followDrawingAngle') else 0},
+           'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
     if not shape and params.get('SprayShape/shape','0')!='0':
         result['compatibility'].append(compatibility('nativeIgnored.sprayShapeId','Krita paints the brush tip when Spray Shape is disabled; the saved shape ID is retained only in source identity.','supported'))
@@ -201,6 +310,10 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     result['descriptor']=finalize_identity(d,data);result['sourceDefaults']['sizePx']=diameter
     note=compatibility('spray','Independent area/particle geometry, count/density (bounded4096 particles per dab), inverse-CDF distributions, particle dynamics and colour retained. Grafetto RNG, raster AA, image-pipe selection and colour rounding differ from native Krita.')
     result['compatibility']=[n for n in result['compatibility'] if n['feature']!='kritaEngine']+[note]
+    if legacy and any(flag(key) for key in ('randomSize','fixedRotation','randomRotation','followCursor','followDrawingAngle')):
+        result['compatibility'].append(compatibility('sprayLegacyDynamics','Krita 2.2 dynamics leave the master switch unspecified. Grafetto honors each saved SprayShape dynamics switch.','approximate'))
+    if (radial_fallback and params.get('Spray/radialDistributionType')) or angular_fallback:
+        result['compatibility'].append(compatibility('sprayDistributionFallback','Unknown radial distribution uses the legacy Gaussian flag; unknown angular distribution uses uniform, as in Krita.','supported'))
     if enabled(params.get('PressureSpacing')) or enabled(params.get('Spacing/Isotropic')):
         result['compatibility'].append(compatibility('nativeIgnored.spraySpacingOption','Spray uses its own fixed Spray/spacing; the copied generic Spacing option is not consumed.','supported'))
     if behavior['rendering']['accumulation']=='alphaDarken':result['compatibility'].append(compatibility('sprayWash','Particles OVER into one logical request image, then creamy alpha-darken into stroke-owned coverage; captured stroke opacity composites once. Bounded tile-region scratch preserves large clouds and image-pipe colours. Native ICC/RNG/U8 identity is not claimed.','approximate'))

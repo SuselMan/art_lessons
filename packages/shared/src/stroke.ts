@@ -1,3 +1,4 @@
+import type { GeneratorInputOperations264 } from './generatorInputOperations.wip.js'
 import type { BrushSourceContext } from './brushSource.js'
 import type { BrushRandomSeeds } from './brushRandom.js'
 import type { OperationBase } from './operationBase.js'
@@ -25,6 +26,12 @@ export type ToolType =
   | 'digitalBrush'
 
 export type Dab = {
+  /** WIP: user-effective auto-generator diameter; zero denotes empty. */
+  generatorDiameter?: number
+  generatorSourceScale?: number
+  /** Round Marker and thin Pixel pre-narrowing qreal size and response, encoded together in packed v7. */
+  markerSourceSize?: number
+  markerSourceScale?: number
   /** Optional barrel degrees [0,360) and native painting tangential pressure [0,1], independent of direction/tilt. */
   sourceTwist?:number
   sourceTangentialPressure?:number
@@ -63,6 +70,8 @@ export type Dab = {
 
 export type StrokeOperation = OperationBase & {
   type: 'stroke'
+  /** Experimental: server must reject until generator replay is integrated. */
+  generatorInput264?: GeneratorInputOperations264
   /** Explicit two-source context, shared by all chunks/layers of one gesture. */
   brushRandom?: BrushRandomSeeds
   brushSource?: BrushSourceContext

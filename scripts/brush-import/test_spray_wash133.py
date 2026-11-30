@@ -16,7 +16,7 @@ def authored133(tip=False,action='2',extra=None):
     if tip:params['brush_definition']='<Brush type="gbr_brush" filename="own133.gih" scale="1" ColorAsMask="1" spacing="0.25"/>'
     params.update(extra or{});root=ET.Element('Preset',{'paintopid':'spraybrush','name':'Own Wash133 derivative'})
     for k,v in params.items():ET.SubElement(root,'param',{'name':k}).text=v
-    info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info)
+    info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info)
     planes=[bytes(255 if x==y or x==0 or y==0 else (31*i+17*x+13*y)%256 for y in range(4)for x in range(4))for i in range(7)]
     frames=b''.join(struct.pack('>7I',29,2,4,4,1,0x47494d50,25)+b'\0'+p for p in planes)
     resource=b'Own133\n7 dim:1 ncells:7 rank0:7 sel0:random\n'+frames

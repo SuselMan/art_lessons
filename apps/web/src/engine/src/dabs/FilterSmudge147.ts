@@ -1,3 +1,4 @@
+import {noiseRectangle} from './kritaFilterNoise'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
 import{hasFilterGaussian153Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope}from'../presets/stationary195Scopes'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
@@ -16,8 +17,8 @@ import type{CanonicalBeginNotReady}from'./CanonicalBeginRuntime'
 import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 const key=(t:PaintTarget)=>JSON.stringify([t.originX,t.originY,t.buffer.width,t.buffer.height])
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
-const NEXT=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_previous;uniform vec2 u_sourceResolution;uniform vec2 u_previousResolution;uniform vec4 u_filter;uniform float u_sourceOver;${FILTER_POINTWISE_GLSL}
-void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);vec4 source=texture2D(u_source,gl_FragCoord.xy/u_sourceResolution);vec4 previous=texture2D(u_previous,vec2(pixel.x/u_previousResolution.x,1.-pixel.y/u_previousResolution.y));gl_FragColor=filterPointwise(source+previous*(1.-source.a)*u_sourceOver,u_filter);}`
+const NEXT=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_previous;uniform vec2 u_sourceResolution;uniform vec2 u_previousResolution;uniform vec4 u_filter;uniform float u_sourceOver;uniform sampler2D u_nativeNoise;uniform vec4 u_noiseRect;${FILTER_POINTWISE_GLSL}
+void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);vec4 source=texture2D(u_source,gl_FragCoord.xy/u_sourceResolution);vec4 previous=texture2D(u_previous,vec2(pixel.x/u_previousResolution.x,1.-pixel.y/u_previousResolution.y));if(u_filter.w==13.){vec4 noise=texture2D(u_nativeNoise,(pixel-u_noiseRect.xy)/u_noiseRect.zw);gl_FragColor=mix(source+previous*(1.-source.a)*u_sourceOver,vec4(noise.rgb,1.),noise.a*u_noiseSettings.y);}else if(u_filter.w==8.||u_filter.w==9.)gl_FragColor=filterChannelExtrema(source,previous,u_sourceOver,u_filter.w);else gl_FragColor=filterPointwise(source+previous*(1.-source.a)*u_sourceOver,u_filter);}`
 const COPY=`precision highp float;uniform sampler2D u_current;uniform sampler2D u_next;uniform sampler2D u_mask;uniform vec2 u_resolution;uniform vec2 u_patchResolution;uniform float u_opacity;${FILTER_COMPOSITE192_GLSL}
 void main(){vec2 pixel=gl_FragCoord.xy;vec2 local=vec2(pixel.x,u_resolution.y-pixel.y);vec2 patch=vec2(local.x/u_patchResolution.x,1.-local.y/u_patchResolution.y);vec4 current=texture2D(u_current,patch),next=texture2D(u_next,patch);float mask=texture2D(u_mask,pixel/u_resolution).a;gl_FragColor=filterSelection(current,next,clamp(mask*u_opacity,0.,1.));}`
 export{CanonicalBeginBlocked as FilterSmudge147Blocked}from'./CanonicalBeginRuntime'
@@ -27,6 +28,7 @@ export interface FilterSmudge147Request{readonly working:CanonicalSourceLease;re
 /** Mutable T belongs only to this gesture scratch. Never retain/share it on a clone.
  * Restoring from a checkpoint must replay this capability from full BEGIN. */
 export class FilterSmudge147State{
+ acceptedRequests=0
  private live=true
  private readonly temporary=new Map<string,StoredTemporary>()
  private readonly claims:(()=>void)[]=[]
@@ -64,16 +66,17 @@ export class FilterSmudge147State{
  * Geometry/recovery/mask acceptance belongs to the existing BBP owner. */
 export class FilterSmudge147Pass{
  private gaussian?:FilterGaussian153Pass
+ private nativeNoise?:WebGLTexture
  private next?:WebGLProgram;private copy?:WebGLProgram;private geometry?:WebGLBuffer
  private readonly sampler:CanvasProjectionSampler
  private readonly gl:WebGLRenderingContext
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
- prepare(brush?:BrushDescriptor,validated192=false):void{this.geometry??=createFullscreenQuad(this.gl);this.next??=createProgram(this.gl,VERT,NEXT);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare();(this.gaussian??=new FilterGaussian153Pass(this.gl)).prepare();if(brush?.filter?.kind==='hardBlur')this.gaussian!.prepareHardBlur();if(unsharpFilter(brush,validated192))this.gaussian!.prepareUnsharp159()}
+ prepare(brush?:BrushDescriptor,validated192=false):void{this.geometry??=createFullscreenQuad(this.gl);this.next??=createProgram(this.gl,VERT,NEXT);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare();(this.gaussian??=new FilterGaussian153Pass(this.gl)).prepare();if((brush?.filter?.kind==='gaussian'||brush?.filter?.kind==='unsharp')&&Math.max(brush.filter.radiusX,brush.filter.radiusY)>19)this.gaussian!.prepareWideBlur();if(brush?.filter?.kind==='hardBlur')this.gaussian!.prepareHardBlur();if(unsharpFilter(brush,validated192))this.gaussian!.prepareUnsharp159()}
  assertPrepared(brush?:BrushDescriptor,validated192=false):void{if(!this.geometry||!this.next||!this.copy)throw Error('Filter147 programs are not prepared');if(unsharpFilter(brush,validated192)){if(!this.gaussian)throw Error('Spatial programs missing');this.gaussian.assertUnsharp159Prepared()}}
- forget():void{this.geometry=undefined;this.next=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
- destroy():void{if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
+ forget():void{this.nativeNoise=undefined;this.geometry=undefined;this.next=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
+ destroy():void{if(this.nativeNoise)this.gl.deleteTexture(this.nativeNoise);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,rect:WorldRect):void{const gl=this.gl;gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(program,'u_rect'),rect.minX,rect.minY,rect.maxX-rect.minX,rect.maxY-rect.minY);gl.bindBuffer(gl.ARRAY_BUFFER,this.geometry!);const at=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(at)}}
- paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,opacity:number,validated192=false):void{
+ paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,opacity:number,validated192=false,noiseSeeds?:readonly number[]):void{
   if(!(validated192&&usesNativeFilterMask(brush))&&!hasFilterSmudge147Scope(brush))throw Error('Invalid Filter147 scope');this.assertPrepared(brush,validated192);request.assertCurrent();if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error('Invalid Filter147 opacity')
   if(spatialFilter(brush,validated192)){if(!request.spatial)throw Error('Gaussian153 request plan missing');request.spatial.destinations.push({tile,mask});return}
   const filter=brush.filter as Exclude<BrushFilter,{version:1}>,gl=this.gl,working=request.working.buffer,next=request.next.buffer,previous=request.temporary(tile)
@@ -81,8 +84,22 @@ export class FilterSmudge147Pass{
   const left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY));if(right<=left||bottom<=top)return
   const world={minX:tile.originX,minY:tile.originY,maxX:tile.originX+working.width,maxY:tile.originY+working.height}
   this.sampler.gather(working,world,[{opacity:1,buffer:{resolveVisible:r=>[...state.source.resolveForRead(r)]}}])
-  next.beginReplaceDraw();try{gl.useProgram(this.next!);for(const[unit,texture,name]of[[0,working.texture,'u_source'],[1,previous.texture,'u_previous']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.next!,name),unit)}gl.uniform1f(gl.getUniformLocation(this.next!,'u_sourceOver'),filterSourceOver192(brush));gl.uniform2f(gl.getUniformLocation(this.next!,'u_sourceResolution'),working.width,working.height);gl.uniform2f(gl.getUniformLocation(this.next!,'u_previousResolution'),previous.width,previous.height);if(filter.kind==='noise'){
-   gl.uniform4f(gl.getUniformLocation(this.next!,'u_noiseSeeds'),...filter.seeds.map(v=>v%4093) as [number,number,number,number])
+  next.beginReplaceDraw();try{gl.useProgram(this.next!);for(const[unit,texture,name]of[[0,working.texture,'u_source'],[1,previous.texture,'u_previous']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.next!,name),unit)}gl.uniform1f(gl.getUniformLocation(this.next!,'u_sourceOver'),filterSourceOver192(brush));gl.uniform2f(gl.getUniformLocation(this.next!,'u_sourceResolution'),working.width,working.height);gl.uniform2f(gl.getUniformLocation(this.next!,'u_previousResolution'),previous.width,previous.height);gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),0);if(filter.kind==='noise'){
+   if(filter.version===280){
+    if(!noiseSeeds)throw Error('Missing Noise request seeds')
+    const w=right-left,h=bottom-top
+    const pixels=noiseRectangle(noiseSeeds,filter.level,filter.grayscale,tile.originX+left,tile.originY+top,w,h)
+    this.nativeNoise??=gl.createTexture()??undefined
+    if(!this.nativeNoise)throw Error('Noise texture allocation failed')
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.nativeNoise)
+    for(const pname of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,pname,gl.NEAREST)
+    for(const pname of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,pname,gl.CLAMP_TO_EDGE)
+    const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT) as number,flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0)
+    try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)}
+    finally{gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,Number(flip))}
+    gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),2);gl.uniform4f(gl.getUniformLocation(this.next!,'u_noiseRect'),left,top,w,h)
+   }else gl.uniform4f(gl.getUniformLocation(this.next!,'u_noiseSeeds'),...filter.seeds.map(v=>v%4093) as [number,number,number,number])
    gl.uniform4f(gl.getUniformLocation(this.next!,'u_noiseSettings'),filter.level/100,Math.floor(255*filter.opacity/100)/255,filter.grayscale?1:0,0)
    gl.uniform2f(gl.getUniformLocation(this.next!,'u_noiseWorldOrigin'),tile.originX,tile.originY)
    gl.uniform2f(gl.getUniformLocation(this.next!,'u_noiseResolution'),working.width,working.height)
@@ -92,7 +109,7 @@ export class FilterSmudge147Pass{
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_balanceMidtones'),...filter.midtones)
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_balanceHighlights'),...filter.highlights)
   }
-  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='noise'?7:filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
+  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),filter.kind==='threshold'?filter.threshold:filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
   request.assertCurrent();tile.buffer.copyRegionInto(working,0,0,0,working.height-tile.buffer.height,tile.buffer.width,tile.buffer.height)
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
   tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}

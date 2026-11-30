@@ -292,5 +292,5 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     engine?.setOpacity((activeCfg.opacity as number | undefined) ?? 1)
   }, [sizePx, activeCfg, engineEpoch, engineRef])
 
-  return { renderTool: drawingTool, brushResourcesReady, cursorPresetName, nibAnchor, nibCanvasAngleRadians, tiltResponse, sizePx }
+  return { renderTool: drawingTool, brushResourcesReady, cursorPresetName, nibAnchor, nibCanvasAngleRadians, tiltResponse, sizePx:activeCfg.curveCosmeticWidth===true && sizePx===0 ? 1 : sizePx }
 }

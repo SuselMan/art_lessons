@@ -97,6 +97,13 @@ it('captures keyed color sensors nested in a random combination for replay', asy
   expect(brushDynamicValue(saturation,dab(1,2),state,.3)).toBe(brushDynamicValue(saturation,dab(1,2),copy,.3))
 })
 
+it('evaluates an HSV static response independently of pen pressure',()=>{
+ const constant:BrushDynamic={control:'off',minimum:0,jitter:0,curve:[[0,.4375],[1,.4375]]}
+ const state=beginBrushBehavior(dab(1,2))
+ expect(brushDynamicValue(constant,{...dab(1,2),pressure:0},state,0)).toBeCloseTo(.4375)
+ expect(brushDynamicValue(constant,{...dab(1,2),pressure:1},state,1)).toBeCloseTo(.4375)
+})
+
 it('evaluates native hue combinations as wrapped additive angles, not products', async () => {
   const { isBrushBehavior } = await import('@grafetto/shared')
   const hue:BrushDynamic={control:'off',minimum:0,jitter:0,combine:{mode:'product',policy:'native-hue-v1',

@@ -22,12 +22,32 @@ def clock_enabled(params, key, default=None):
     return False if TIMING195.get() and key in CLOCK_FLAGS else enabled(params.get(key,default))
 
 
+SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeConnection','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antiAliasing'))
+
+
+def decode_native_property(engine,key,raw):
+    # Preserve the C-string bytes consumed by each family's QVariant::toInt.
+    if engine in ('hatchingbrush','hairybrush','dynabrush') and key=='PaintOpAction':return raw.decode('latin-1')
+    if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    if engine=='sketchbrush':
+        if key in SKETCH_BOOL_FIELDS:return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+        if key=='Sketch/lineWidth':
+            from brush_numeric import qt_text_int
+            return str(qt_text_int(raw.decode('latin-1'),bytearray=True))
+    if engine=='spraybrush' and key in ('ColorOption/sampleInputColor','SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'
+    return raw.decode(encoding)
+
+
 def native_params(node):
     values={p.get('name'):p.text or''for p in node.findall('param')}
     if len(values)!=len(node.findall('param')):raise ValueError('Duplicate Krita parameter')
     for p in node.findall('param'):
         if p.get('type')=='bytearray':
-            values[p.get('name')]=base64.b64decode(''.join((p.text or'').split()),validate=True).decode('utf-8')
+            raw=base64.b64decode(''.join((p.text or'').split()),validate=True)
+            values[p.get('name')]=decode_native_property(node.get('paintopid'),p.get('name'),raw)
     return values
 
 
@@ -59,17 +79,25 @@ def _native_bool(params,key):
     return value.lower() not in ('','0','false')
 
 
-def native_timing(params,engine):
+def native_timing(params,engine,*,host_only=False):
     from krita_import import enabled,size_like_controls
     from independent_mask190 import COMPONENT190
-    timing={'version':2,'rate':_number(params,'PaintOpSettings/rate',20),
+    timing={'version':2,'rate':0 if host_only else _number(params,'PaintOpSettings/rate',20),
             'hostRate':_number(params,'PaintOpSettings/rate',1),
             'ignoreDistanceSpacing':_native_bool(params,'PaintOpSettings/ignoreSpacing'),
             'updateSpacingBetweenDabs':_native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs')}
     validate_native_intervals(timing)
     notes=[]
+    # Krita's checkable Rate sensor uses QVariant::toBool. In the public
+    # 195 path bytearray values have already been decoded by native_params.
+    # Normalize only these two controls; other noncanonical controls retain
+    # their existing guards. An absent UseCurve must retain its true default.
+    if engine in RATE_ENGINES:
+        params=dict(params)
+        for key in ('PressureRate','RateUseCurve'):
+            if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
-    if engine in RATE_ENGINES and enabled(params.get('PressureRate')):
+    if not host_only and engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
         try:controls=size_like_controls(params,'Rate',notes,allow_time=True)
         finally:COMPONENT190.reset(token)
@@ -84,15 +112,20 @@ def native_timing(params,engine):
     return timing,notes
 
 
-def lower_timing195(data,node,params,name,catalog,external,impl,options):
+def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_only=False,_hatching_mask_candidate=False):
     from brush_contract import compatibility,finalize_identity
     engine=node.get('paintopid')
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
-    timing,notes=native_timing(params,engine)
+    timing,notes=native_timing(params,engine,host_only=host_only)
+    if host_only:
+        if engine!='deformbrush':raise ValueError('Host-only timer requires Deform')
+        timing['hostOnly']=True
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
     finally:TIMING195.reset(token)
-    d=result['descriptor'];d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
+    d=result['descriptor']
+    if engine=='tangentnormal' and d['version']==273:d['tangentNormal']['version']=274
+    d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
     if engine=='tangentnormal':
         from krita_import import enabled
         d['tangentNormal']['sharpnessChecked']=enabled(params.get('PressureSharpness'))
@@ -121,5 +154,14 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options):
     if bad:raise ValueError('Unlowered active native195 settings: '+', '.join(bad))
     from stationary195 import validate_portable195
     from convert import validate_portable_profile,validate_portable_dynamics
-    validate_portable195(d,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
+    # The private masked Hatching bridge validates the complete root after its
+    # independent child is attached. Validate the unchanged scheduler here with
+    # a material-free projection; never grant this exception to public 195.
+    validation=d
+    if _hatching_mask_candidate:
+        if engine!='hatchingbrush':raise ValueError('Invalid Hatching mask timer authority')
+        validation={k:v for k,v in d.items() if k!='texture'}
+        validation['tip']={k:v for k,v in d['tip'].items() if k!='autoNoise'}
+        validation['behavior']={k:v for k,v in d['behavior'].items() if k!='erase'}
+    validate_portable195(validation,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
     return result

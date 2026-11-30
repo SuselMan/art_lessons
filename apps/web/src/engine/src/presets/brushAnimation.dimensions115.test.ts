@@ -37,3 +37,15 @@ describe('115 captured dimension streams',()=>{
   flat.tip.animation={mode:'random',frames:frames.slice(0,3)};expect(brushAnimationIndex(flat.tip,1,5)).toBe(brushAnimationIndex(flat.tip,1,5,0,undefined,undefined,undefined,undefined,undefined,999))
  })
 })
+
+it('rank-one random axis remains zero without changing the other axis',()=>{for(const dims of [[{mode:'random',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'random',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const seed of [0,1,4294967295])for(let n=0;n<10;n++)expect(select(b,n,seed)).toBe(n%2)}})
+
+it('rank-one angular axis stays zero while requiring captured angle',()=>{for(const dims of [[{mode:'angular',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'angular',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const angle of [-10,0,Math.PI,10])for(let n=0;n<4;n++)expect(brushAnimationIndex(b.tip,3,n,0,1,0,angle,0,0,4)).toBe(n%2);expect(()=>brushAnimationIndex(b.tip,3,0)).toThrow()}})
+
+it('rank-one tilt axis preserves signed native selection and combined modulo',()=>{for(const mode of ['xtilt','ytilt'] as const){const b=brush([{mode:'incremental',rank:2},{mode,rank:1}],2);b.tip.animation!.roundingPolicy='qt5-half-up-v1';for(const tilt of [-2,0,2])for(let n=0;n<4;n++){const value=brushAnimationIndex(b.tip,3,n,0,1,0,0,mode==='xtilt'?tilt:0,mode==='ytilt'?tilt:0,4);expect(value).toBe((((n%2)+(tilt/2))>>>0)%2)}}})
+
+it('rank-one velocity uses the existing normalized source speed policy',()=>{for(const dims of [[{mode:'velocity',rank:1},{mode:'incremental',rank:2}],[{mode:'incremental',rank:2},{mode:'velocity',rank:1}]] as Dim[][]){const b=brush(dims,2);for(const speed of [0,.5,1])for(let n=0;n<4;n++)expect(brushAnimationIndex(b.tip,3,n,0,1,speed,0,0,0,4)).toBe(n%2);expect(()=>brushAnimationIndex(b.tip,3,0)).toThrow()}})
+
+it('uses native tilt stride above 256 for a rank-one alpha tensor',()=>{const b=brush([{mode:'xtilt',rank:1},{mode:'incremental',rank:32},{mode:'incremental',rank:32}],2);b.tip.animation!.roundingPolicy='qt5-half-up-v1';expect(brushAnimationIndex(b.tip,3,0,0,1,0,0,2,0,4)).toBe(0);expect(()=>brushAnimationIndex(b.tip,3,0,0,1,0,0,Infinity,0,4)).toThrow()})
+
+it('selects surplus frame for positive and negative out-of-rank tilt',()=>{const b=brush([{mode:'pressure',rank:2},{mode:'constant',rank:1},{mode:'xtilt',rank:2}],5);b.tip.animation!.roundingPolicy='qt5-half-up-v1';for(const tilt of [3,-3])expect(brushAnimationIndex(b.tip,3,0,0,0,0,0,tilt,0,4)).toBe(4)})

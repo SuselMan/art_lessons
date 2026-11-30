@@ -16,6 +16,19 @@ class TangentNormalTests(unittest.TestCase):
     def test_invalid_and_missing_sensor(self):
         for key,value in [('directionType','1.5'),('swizzleRed','6'),('mixValue','nan'),('elevationSensitivity','-1')]:
             with self.assertRaises(ValueError):self.convert('<param name="Tangent/'+key+'">'+value+'</param>')
+    def test_eraser_mode_uses_existing_composite_and_retains_identity(self):
+        action='<param name="PaintOpAction">1</param>'
+        for composite,kind,value in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
+            with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
+                flag=f'<param name="EraserMode" type="{kind}">{value}</param>'
+                actual=preset(kpp(engine='tangentnormal',mode=composite,resources=action+flag),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
+                reference=preset(kpp(engine='tangentnormal',mode='erase',resources=action),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
+                self.assertTrue(actual['behavior']['erase']);self.assertNotEqual(actual['id'],reference['id'])
+                actual.pop('id');reference.pop('id');self.assertEqual(actual,reference)
+    def test_eraser_mode_rejects_unimplemented_scopes(self):
+        flag='<param name="EraserMode">true</param>'
+        for extra in ('','<param name="PaintOpAction">2</param>','<param name="PaintOpAction">1</param><param name="MaskingBrush/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
+            with self.subTest(extra=extra),self.assertRaises(ValueError):self.convert(flag+extra)
 
 class TangentCompoundScatterTests(unittest.TestCase):
     def test_root_buildup_scatter_compound(self):

@@ -14,6 +14,7 @@ def corpus195():
     families=('paintbrush','roundmarker','colorsmudge','spraybrush','sketchbrush','hairybrush','curvebrush','hatchingbrush','gridbrush','particlebrush','experimentbrush','deformbrush','filter','duplicate','mypaintbrush','tangentnormal')
     def document(engine,extra):
         values={'CompositeOp':'copy'if engine in('filter','deformbrush')else'normal','PaintOpAction':'1','PressureSize':'false','SizeUseCurve':'false','Sketch/simpleMode':'true','PaintOpSettings/isAirbrushing':'true','brush_definition':TIP}
+        if engine=='curvebrush':values['Curve/strokeHistorySize']='12'
         values.update(extra)
         root=ET.Element('Preset',name='Original native195 '+engine,paintopid=engine)
         resources={}

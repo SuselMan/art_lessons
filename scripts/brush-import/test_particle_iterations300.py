@@ -1,4 +1,4 @@
-"""Krita Particle iterations 201..300: uniform ceiling 300, load budget unchanged."""
+"""Krita Particle iterations 201..300: uniform ceiling 300, legacy and chunked routes."""
 import tempfile,unittest
 from pathlib import Path
 from test_krita import kpp
@@ -6,9 +6,6 @@ from brush_contract import Catalog
 from krita_import import preset,convert_krita
 from convert import validate_portable_profile
 from particle_wash134 import particle_wash134_scope
-# The Krita uniform property Particle/iterations allows 1..300. The 16384 point
-# budget (count*iterations) is the load bound and is NOT relaxed here, so a
-# large iteration count only stays legal with a proportionally small count.
 BUDGET=16384
 def safe_count(iterations):return min(500,BUDGET//iterations)
 class ParticleIterations300(unittest.TestCase):
@@ -23,11 +20,13 @@ class ParticleIterations300(unittest.TestCase):
     p=a['descriptor']['particle'];self.assertEqual(p['iterations'],iterations);self.assertEqual(p['count'],count)
  def test_above_the_uniform_ceiling_is_rejected(self):
   with self.assertRaisesRegex(ValueError,'iterations'):self.convert('<param name="Particle/count">1</param><param name="Particle/iterations">301</param>')
- def test_load_budget_still_bounds_count_times_iterations(self):
+ def test_wide_populations_preserve_count_and_iterations(self):
   for count,iterations in((500,200),(55,300),(500,300)):
    with self.subTest(count=count,iterations=iterations):
     self.assertGreater(count*iterations,BUDGET)
-    with self.assertRaisesRegex(ValueError,'budget'):self.convert('<param name="Particle/count">%d</param><param name="Particle/iterations">%d</param>'%(count,iterations))
+    d=self.convert('<param name="Particle/count">%d</param><param name="Particle/iterations">%d</param>'%(count,iterations))
+    self.assertEqual(d['descriptor']['version'],271)
+    self.assertEqual((d['descriptor']['particle']['count'],d['descriptor']['particle']['iterations']),(count,iterations))
  def test_closed_scope_mirrors_the_same_ceiling_and_budget(self):
   for iterations in(200,201,300):
    count=safe_count(iterations);p={'version':1,'count':count,'iterations':iterations,'gravity':.906,'weight':.06,'scaleX':1,'scaleY':1}

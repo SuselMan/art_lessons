@@ -10,13 +10,39 @@ Explicit `timed_input=False`/`True` retain the historical Python entry policies.
 Previously stored descriptors are not rewritten.
 
 `behavior.timing` is `{version:2, rate, hostRate, ignoreDistanceSpacing,
-updateSpacingBetweenDabs, rateDynamics?}`. Canonical `PaintOpSettings/rate`, when
+updateSpacingBetweenDabs, rateDynamics?, hostOnly?}`. Canonical `PaintOpSettings/rate`, when
 present, sets both rates. When absent, the native settings host resolves1Hz and
 `KisAirbrushOptionData::read` resolves20Hz. `updateSpacingBetweenDabs` defaults to
 false. Rates are finite0..1000; positive `floor(1000/rate)` and
 `floor(500/hostRate)` must fit signed32 milliseconds. Host rate0 represents the
 native LONG_TIME case and schedules no stationary callback. The same bounds and
 strict booleans apply to portable records.
+
+Legacy Deform `useMovementPaint` without an explicit `isAirbrushing` enables
+only the host timer. `hostOnly:true` records that policy with paintop rate0 and
+no Rate dynamics; the refresh-only scheduler avoids inventing stationary paint
+requests. An explicit modern flag takes precedence, including Qt-false values. Both
+QString and QByteArray follow QVariant::toBool. A standalone
+`AirbrushOption/isAirbrushing` has no native Deform consumer.
+
+At the pinned revision, `KisToolFreehandHelper::initPaintImpl` starts the host
+timer and immediately calls paintAt. `doAirbrushing` then submits the previous
+position and pen axes with elapsed time and zero speed. Deform inherits the
+base paintLine sampler. Its effectiveTiming reads only the modern engine flag,
+and effectiveSpacing disables distance spacing only when that flag is checked.
+Consequently, legacy-only holds emit zero additional requests and write zero
+additional pixels, even with ignoreSpacing enabled. Movement still spends
+accumulated distance using the Deform constructor spacing. A touch-down is a
+real request; Move mode may initialize it without depositing pixels. Replay
+consumes only recorded requests, without scheduling these host callbacks.
+
+Source paths in Krita bd6e8d061d2f0388c5b10278786cf0fe62e3135f include
+`plugins/paintops/deform/kis_deform_paintop{,_settings}.cpp`,
+`plugins/paintops/libpaintop/KisAirbrushOptionData.cpp`,
+`plugins/paintops/libpaintop/kis_paintop_plugin_utils.h`,
+`libs/ui/tool/kis_tool_freehand_helper.cpp` and
+`libs/image/kis_distance_information.cpp`. These conclusions follow the
+source and request contract. Native/GPU image comparison remains pending.
 
 The callback role derives from the actual family payload, never from a public
 policy selector:

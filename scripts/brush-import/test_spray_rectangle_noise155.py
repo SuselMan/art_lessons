@@ -16,7 +16,7 @@ class SprayRectangleNoise155(unittest.TestCase):
   generator='<MaskGenerator id="gauss" diameter="32" ratio="0.5" type="rect" spikes="2" hfade="0.3" vfade="0.7" antialiasEdges="1"/>'if kind=='gaussian'else'<MaskGenerator id="soft" diameter="32" ratio="0.75" type="rect" spikes="2" softness_curve="0,0;0.5,0.8;1,1;" antialiasEdges="0"/>'
   ET.SubElement(r,'param',{'name':'brush_definition'}).text='<Brush type="auto_brush" density="0.5" randomness="0.4">'+generator+'</Brush>'
   for p in ET.fromstring('<r>'+extra+'</r>'):r.append(p)
-  info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(r,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info);return out.getvalue()
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(r,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=info);return out.getvalue()
  def test_native155_whole_roundtrip_gaussian_curve_andbaseversion_not96(self):
   for kind,profile in [('gaussian','gaussian2D'),('curve','curveRectangle')]:
    with self.subTest(kind=kind),tempfile.TemporaryDirectory()as t:

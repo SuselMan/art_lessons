@@ -15,6 +15,25 @@ PARAMS={**P,'PaintOpAction':'1','MaskingBrush/UseMasterSize':'false','MaskingBru
 def native(tmp,patch=None,external=None):
     params={**PARAMS,**(patch or{})};raw=authored(params);path=Path(tmp)/'Own190.kpp';path.write_bytes(raw);c=convert.Catalog(Path(tmp)/'native');convert_krita(path,c,external);return raw,c
 class IndependentMask190Tests(unittest.TestCase):
+ def test_masking_painter_color_sources_use_their_own_resources(self):
+  for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
+   with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
+    _,catalog=native(tmp,{'MaskingBrush/Preset/ColorSource/Type':source})
+    if source in ('pattern','lockedpattern'):
+     self.assertEqual(catalog.skipped,[])
+     note=next(n for n in catalog.brushes[0]['compatibility'] if n['feature']=='masking.colorSource')
+     self.assertEqual(note['status'],'supported')
+     self.assertIn('plain white foreground',note['detail'])
+    else:
+     self.assertEqual(catalog.brushes,[])
+     reason=catalog.skipped[0]['reasons'][0]
+     self.assertIn('masking.colorSource:',reason)
+     self.assertIn(source,reason)
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{'ColorSource/Type':'pattern','MaskingBrush/Preset/ColorSource/Type':'plain'})
+   reason=catalog.skipped[0]['reasons'][0]
+   self.assertIn('colorSource: Krita color source pattern',reason)
+   self.assertNotIn('masking.colorSource',reason)
  def test_unused_master_coefficient_does_not_reject_absolute_child_size(self):
   for master in ('false','true'):
    for ratio in ('1','9','0.001'):
@@ -100,6 +119,26 @@ class IndependentMask190Tests(unittest.TestCase):
   text='<Brush type="kis_text_brush" spacing=".2" text="ABA" font="Arial,12,-1,5,50,0,0,0,0,0" pipe="true"/>'
   with tempfile.TemporaryDirectory()as tmp:
    _,c=native(tmp,{'MaskingBrush/Preset/brush_definition':text});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];a=child['tip']['animation'];self.assertEqual(a['mode'],'incremental');self.assertEqual(len(a['frames']),3);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(a['frames'][0],a['frames'][1]);self.assertTrue(any('substituted' in w for w in c.brushes[0]['warnings']))
+ def test_child_text_ignores_foreign_scale(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   sizes=[]
+   for i,scale in enumerate(('1','9')):
+    folder=Path(tmp)/str(i);folder.mkdir()
+    tip=f'<Brush type="kis_text_brush" text="AB" font="{font}" scale="{scale}"/>'
+    _,c=native(str(folder),{'MaskingBrush/Preset/brush_definition':tip,'MaskingBrush/UseMasterSize':'false'})
+    self.assertFalse(c.skipped);sizes.append(c.brushes[0]['descriptor']['behavior']['dual']['sizePolicy']['diameter'])
+   self.assertEqual(sizes[0],sizes[1])
+ def test_child_text_native_default_and_literal_pipe(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   results=[]
+   for i,tip in enumerate((f'<Brush type="kis_text_brush" font="{font}"/>',f'<Brush type="kis_text_brush" font="{font}" text="The quick brown fox ate your text"/>')):
+    (Path(tmp)/str(i)).mkdir();_,c=native(str(Path(tmp)/str(i)),{'MaskingBrush/Preset/brush_definition':tip});self.assertFalse(c.skipped);results.append(c.brushes[0]['descriptor']['behavior']['dual']['brush']['tip'])
+   self.assertEqual(results[0],results[1])
+   for mode in ('1','TRUE','true'):
+    (Path(tmp)/("pipe-"+mode)).mkdir();_,c=native(str(Path(tmp)/("pipe-"+mode)),{'MaskingBrush/Preset/brush_definition':f'<Brush type="kis_text_brush" font="{font}" text="AB" pipe="{mode}"/>'});self.assertFalse(c.skipped)
+    child=c.brushes[0]['descriptor']['behavior']['dual']['brush'];self.assertEqual(child['tip'].get('animation',{}).get('mode')=='incremental',mode=='true')
  def test_active_non_UI_flags_declined_instead_of_stripped(self):
   for patch in[{'MaskingBrush/Preset/PressureHue':'true'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'},{'MaskingBrush/Preset/MaskingBrush/Enabled':'true'},{'MaskingBrush/MaskingCompositeOp':'invented'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:

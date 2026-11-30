@@ -33,8 +33,8 @@ class BoundedFirstStageTarget extends TiledLayerBuffer {
 /** First-request sandbox; the separate commit coordinator transfers ownership. */
 export function createParticle212FirstStage(
  live:TiledLayerBuffer,tiles:ReturnType<TiledLayerBuffer['resolveForPaint']>,scratch:RibbonStrokeScratch,pool:RibbonScratchPool,
- authority:{gl:WebGLRenderingContext;assertCurrent:()=>void},maxBytes:number,allowExisting=false,
-):{target:TiledLayerBuffer;scratch:RibbonStrokeScratch;assertCurrent:()=>void;acquireHandoff:()=>()=>void;prepareTargetTransfer:()=>{validate:()=>void;apply:()=>readonly AccumulationBuffer[];revert:()=>void};quarantine:(retry:()=>void,release:()=>void)=>void;recover:()=>void;discard:()=>void} {
+ authority:{gl:WebGLRenderingContext;assertCurrent:()=>void},maxBytes:number,allowExisting=false,stableTiles=false,
+):{stableMapping?:ReadonlyMap<AccumulationBuffer,AccumulationBuffer>;target:TiledLayerBuffer;scratch:RibbonStrokeScratch;assertCurrent:()=>void;acquireHandoff:()=>()=>void;prepareTargetTransfer:()=>{validate:()=>void;apply:()=>readonly AccumulationBuffer[];revert:()=>void};quarantine:(retry:()=>void,release:()=>void)=>void;recover:()=>void;discard:()=>void} {
  if(!tiles.length||!allowExisting&&(scratch.particle212PeekSecondary()||[...scratch.tileEntries()].length||scratch.brushBehavior))throw Error('Particle212 first stage requires empty scratch')
  const width=tiles[0].buffer.width,height=tiles[0].buffer.height,bytes=tiles.length*width*height*4
  if(!Number.isSafeInteger(maxBytes)||!Number.isSafeInteger(bytes)||bytes>maxBytes||width<=0||height<=0||tiles.some(t=>t.buffer.width!==width||t.buffer.height!==height))throw Error('Particle212 first stage budget or dimensions')
@@ -55,14 +55,14 @@ export function createParticle212FirstStage(
   guard.assertCurrent()
   const stageTarget=target,stageScratch=privateScratch
   const current=()=>{if(disposed)throw Error('Particle212 first stage disposed');if(bytes+Math.max(0,pool.bytes.live-baselineLiveBytes)>maxBytes)throw Error('Particle212 stage budget exceeded');guard.assertCurrent()}
-  return {target:stageTarget,scratch:stageScratch,assertCurrent:current,acquireHandoff:()=>{
+  return {stableMapping:stableTiles?new Map(copies.map((copy,i)=>[copy,tiles[i].buffer] as const)):undefined,target:stageTarget,scratch:stageScratch,assertCurrent:current,acquireHandoff:()=>{
    if(disposed||quarantined)throw Error('Particle212 first stage unavailable')
    const releaseTarget=live.particle212AcquireHandoff()
    try{const releaseScratch=scratch.particle212AcquireHandoff();return ()=>{releaseScratch();releaseTarget()}}catch(error){releaseTarget();throw error}
   },prepareTargetTransfer:()=>{
    current()
    const staged=stageTarget.allResident(),bounds=copies.map(buffer=>{const tile=staged.find(t=>t.buffer===buffer);if(!tile)throw Error('Particle212 staged target missing');return tile.contentRect})
-   return guard.prepareTargetTransfer(copies,bounds)
+   return guard.prepareTargetTransfer(copies,bounds,stableTiles)
   },quarantine:(retry,release)=>{quarantined=true;retryRollback=retry;releaseQuarantine=release},recover:()=>{if(!quarantined||disposed)throw Error('Particle212 stage is not quarantined');retryRollback?.();guard.assertCurrent();retryRollback=undefined;quarantined=false;releaseQuarantine?.();releaseQuarantine=undefined},discard:()=>{
    if(quarantined)throw Error('Particle212 stage quarantined after rollback failure')
    if(disposed)return;disposed=true

@@ -2,11 +2,13 @@ import {particleMask212PlainStateGuard} from './particleMask212PlainStateGuard'
 import type{FilterSmudge147State}from'../dabs/FilterSmudge147'
 import type {CanonicalBeginSource} from '../dabs/CanonicalBeginSource'
 import type { BrushBehaviorState, SecondarySamplingState } from '../presets/brushBehavior'
+import type { KritaRandomSnapshot } from '../presets/nativeRandom'
 import type { Dab } from '@grafetto/shared'
 
 import { AccumulationBuffer } from './AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from './ILayerBuffer'
 import type { RibbonScratchPool } from './RibbonScratchPool'
+import { RibbonScratchLeaseSet } from './RibbonScratchPool'
 import type { PencilPreset } from '../presets/pencilPresets'
 import type { RibbonProfile } from '../dabs/ribbonProfile'
 import type { WcTrailDab } from '../presets/watercolorPresets'
@@ -148,7 +150,10 @@ export class RibbonStrokeScratch {
   brushNative?:{destroy():void}
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
+  /** WIP generator operation cursor; independent of root dab state. */
+  generatorRandom264?: KritaRandomSnapshot
   private _brushSecondary?: {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tiles:Map<AccumulationBuffer,AccumulationBuffer>}
   brushSecondary(): {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tile:(source:AccumulationBuffer)=>AccumulationBuffer} {
     assertParticle212Unlocked(this)
@@ -176,6 +181,44 @@ export class RibbonStrokeScratch {
     if(this.canonicalSource||other.canonicalSource)throw Error('Particle212 unsupported scratch scalar scope')
     const left=this._scalars(),right=other._scalars();delete left.brushBehavior;delete right.brushBehavior
     if(this.pigmentInputsKnownZero!==other.pigmentInputsKnownZero||!particle212EqualPlain(left,right))throw Error('Particle212 staged scratch scalars changed')
+  }
+  /** Exchange only the selected tile entries. The stage owns the retired
+   * scratch planes after publication and releases them during discard. */
+  particleWidePrepareFirstAdoption(staged:RibbonStrokeScratch,replaced:readonly AccumulationBuffer[]=[],stableTiles?:ReadonlyMap<AccumulationBuffer,AccumulationBuffer>):{validate:()=>void;adopt:()=>void;revert:()=>void} {
+    if(staged===this||staged.pool!==this.pool||this._brushSecondary||staged._brushSecondary||this.pendingComposite.size||staged.pendingComposite.size||!staged.brushBehavior)throw Error('Wide Particle adoption scope rejected')
+    const current=this.particleWideFinalMappingStamp(),stagedCurrent=staged.particleWideFinalMappingStamp()
+    const previous=this._tiles,previousState=this.brushBehavior,privateTiles=staged._tiles,nextState=staged.brushBehavior
+    const next=new Map(previous),retired=new Map<AccumulationBuffer,RibbonTileScratch>()
+    for(const key of replaced){
+      const entry=next.get(key)
+      if(entry){retired.set(key,entry);next.delete(key)}
+    }
+    for(const [key,entry] of privateTiles)next.set(stableTiles?.get(key)??key,entry)
+    let used=false
+    const writable=()=>{for(const owner of [this,staged])for(const key of ['_tiles','brushBehavior']){const field=Object.getOwnPropertyDescriptor(owner,key);if(!field||!('value'in field)||!field.writable)throw Error('Wide Particle adoption field not writable')}}
+    const validate=()=>{if(used)throw Error('Wide Particle adoption used');current();stagedCurrent();writable()}
+    return {validate,adopt:()=>{
+      validate();used=true;this._tiles=next;this.brushBehavior=nextState;staged._tiles=retired;staged.brushBehavior=undefined
+    },revert:()=>{
+      if(!used||this._tiles!==next||this.brushBehavior!==nextState||staged._tiles!==retired||staged.brushBehavior)throw Error('Wide Particle adoption cannot revert')
+      writable();this._tiles=previous;this.brushBehavior=previousState;staged._tiles=privateTiles;staged.brushBehavior=nextState
+    }}
+  }
+  /** Private unmasked staging guard; no async replacement or pixel mutation. */
+  particleWideFinalMappingStamp():()=>void {
+    if(this._brushSecondary||this.pendingComposite.size||this.canonicalSource||this.brushNative||this.filterSmudge147State||this.trackRunningSource||this.runningSourceCommands.length||this.paints.size||this.standing.size||this.foreignImportedGestures.size)throw Error('Wide Particle final scratch scope rejected')
+    if(Object.getPrototypeOf(this._tiles)!==Map.prototype||Object.getPrototypeOf(this.paints)!==Set.prototype||Object.getPrototypeOf(this.foreignImportedGestures)!==Set.prototype||Object.getPrototypeOf(this.standing)!==Map.prototype||Object.getPrototypeOf(this.pendingComposite)!==Map.prototype)throw Error('Wide Particle scratch container rejected')
+    const plainFields=['_storageBounds','_composite','_finish','dryCtx','_dir','lastKept','landing','turnOffset','turnDirection','brushTravel','foreignSources','wetContacts','trail'].map(key=>{const field=Object.getOwnPropertyDescriptor(this,key);if(!field||!('value'in field))throw Error('Wide Particle scratch field rejected');return particleMask212PlainStateGuard(field.value)})
+    const owner=this.particle212OwnFieldGuard(),behavior=particleMask212PlainStateGuard(this.brushBehavior)
+    const map=this._tiles,entries=[...map],stamps=entries.map(([tile,entry])=>({tile,revision:tile.contentRevision,entry,fields:Object.entries(entry).map(([key,value])=>({key,value,revision:value instanceof AccumulationBuffer?value.contentRevision:undefined}))}))
+    return ()=>{
+      owner();behavior();for(const check of plainFields)check()
+      if(this._tiles!==map||map.size!==entries.length||this._brushSecondary||this.pendingComposite.size)throw Error('Wide Particle scratch mapping changed')
+      for(const stamp of stamps){
+        const current=map.get(stamp.tile),fields=current?Object.entries(current):[]
+        if(current!==stamp.entry||stamp.tile.contentRevision!==stamp.revision||fields.length!==stamp.fields.length||fields.some(([key,value],i)=>key!==stamp.fields[i].key||!Object.is(value,stamp.fields[i].value)||value instanceof AccumulationBuffer&&value.contentRevision!==stamp.fields[i].revision))throw Error('Wide Particle scratch content changed')
+      }
+    }
   }
   /** WIP first-request adoption, isolated from target publication. */
   particle212PrepareFirstAdoption(staged:RibbonStrokeScratch):{validate:()=>void;adopt:()=>void;revert:()=>void} {
@@ -926,7 +969,9 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
+    this.generatorRandom264 = undefined
     this._materialGesture = null
     this._storageBounds = null
     this._waterUsed = 0
@@ -965,7 +1010,9 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
+    this.generatorRandom264 = undefined
     this._materialGesture = null
     this.trackRunningSource = false
     this.runningSourceCommands = []
@@ -1016,7 +1063,9 @@ export class RibbonStrokeScratch {
   private _scalars(): ScratchScalars {
     return {
       canonicalSource:this.canonicalSource?.retain(),
+      autoGeneratorSignature: this.autoGeneratorSignature,
       brushBehavior: this.brushBehavior ? structuredClone(this.brushBehavior) : undefined,
+      generatorRandom264: this.generatorRandom264 ? structuredClone(this.generatorRandom264) : undefined,
       needsInk: this.needsInk, needsColor: this.needsColor,
       storageBounds: this._storageBounds ? { ...this._storageBounds } : this._storageBounds,
       paints: [...this.paints], waterUsed: this._waterUsed, pigmentUsed: this._pigmentUsed,
@@ -1033,7 +1082,9 @@ export class RibbonStrokeScratch {
 
   private _applyScalars(snap: ScratchScalars, target: ILayerBuffer): void {
     this.canonicalSource?.release();this.canonicalSource=snap.canonicalSource?.retain()
+    this.autoGeneratorSignature = snap.autoGeneratorSignature
     this.brushBehavior = snap.brushBehavior ? structuredClone(snap.brushBehavior) : undefined
+    this.generatorRandom264 = snap.generatorRandom264 ? structuredClone(snap.generatorRandom264) : undefined
     this._materialGesture = null
     this.pigmentInputsKnownZero = false
 
@@ -1093,11 +1144,18 @@ export class RibbonStrokeScratch {
     if (this.diffusePending || this.pendingComposite.size) return null
     const tiles: SpilledScratch['tiles'] = []
     const owned = new Set<AccumulationBuffer>(), moved = new Set<AccumulationBuffer>()
+    // Atlases can be referenced by several parked fields, but have one lease.
+    const atlasLeases = new RibbonScratchLeaseSet()
+    const atlases = new Set<AccumulationBuffer>()
     let bytes = 0, committed = false
     let canonicalSource:CanonicalBeginSource|undefined
     const takeBuffer = (b: AccumulationBuffer): void => { owned.delete(b) }
-    const releaseBuffer = (b: AccumulationBuffer): void => { if (owned.delete(b)) this.pool.release(b) }
-    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) this.pool.release(b); owned.clear()} }
+    const releaseBuffer = (b: AccumulationBuffer): void => {
+      if (!owned.has(b)) return
+      if (atlases.has(b)) { atlasLeases.release(b); atlases.delete(b) } else this.pool.release(b)
+      owned.delete(b)
+    }
+    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) releaseBuffer(b)} }
     try {
       for (const [tile, entry] of this._tiles) {
         if (entry.coverageFilm || entry.strokeInk || entry.inkBase || entry.strokeColor || entry.colorBase || entry.strokeSolvent || entry.solventBase) return null
@@ -1128,7 +1186,9 @@ export class RibbonStrokeScratch {
           let atlas: AccumulationBuffer | undefined
           for (const [i, k] of parts.entries()) {
             if (i % capacity === 0) {
-              atlas = this.pool.acquire(tile.width, tile.height)
+              const lease = this.pool.acquireLease(tile.width, tile.height)
+              atlas = lease.buffer
+              atlasLeases.add(lease); atlases.add(atlas)
               owned.add(atlas); bytes += tile.width * tile.height * 4
             }
             const srcX = (i % capacity % columns) * w, srcY = Math.floor(i % capacity / columns) * h
@@ -1254,7 +1314,9 @@ export function freeScratchSnapshot(snap: ScratchSnapshot): void {
 /** (#536, §17.56) Every number of a RibbonStrokeScratch the next operation
  *  of its wash reads. */
 interface ScratchScalars {
+  generatorRandom264?: KritaRandomSnapshot
   canonicalSource?:CanonicalBeginSource
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
   storageBounds?: ScratchBounds | null
   needsInk: boolean; needsColor: boolean

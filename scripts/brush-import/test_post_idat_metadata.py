@@ -46,7 +46,7 @@ class PostIdatMetadataTests(unittest.TestCase):
     def test_bundle_continues_after_malformed_preset(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'brushes.bundle'
-            info=PngImagePlugin.PngInfo();info.add_text('preset','<Preset')
+            info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset')
             stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
             with zipfile.ZipFile(path,'w') as archive:
                 archive.writestr('a.kpp',move_preset_after_idat(authored({'PressureRotation':'false'})))

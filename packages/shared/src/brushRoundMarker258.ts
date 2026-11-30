@@ -1,0 +1,23 @@
+import { isBrushCurve } from './brushCurves.js'
+
+const object=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v)
+const keys=(v:Record<string,unknown>,allowed:string[])=>Object.keys(v).every(k=>allowed.includes(k))
+const within=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max
+const unitCurve=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&within(p[0],0,1)&&p[1]===1)&&isBrushCurve(v,1)
+
+/** Deliberately narrow, untimed root-only profile. */
+export function hasRoundMarker258Scope(value:unknown):boolean {
+ if(!object(value)||value.version!==258||!keys(value,['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior']))return false
+ if(typeof value.id!=='string'||!/^imported-[a-f0-9]{16,64}$/.test(value.id)||value.model!=='stamp'||value.category!=='paint'||value.paperInteraction!==0||value.flow!==1||value.flowPer!=='stamp'||!within(value.opacity,0,1)||value.pressureSmoothingPx!==0||!within(value.spacing,.000001,2)||!isBrushCurve(value.sizeByPressure,1)||!unitCurve(value.flowByPressure)||!unitCurve(value.opacityByPressure))return false
+ const tip=value.tip, behavior=value.behavior
+ if(!object(tip)||!keys(tip,['kind','profile','hardness','aspect','angle','rotation'])||tip.kind!=='procedural'||tip.hardness!==1||tip.aspect!==1||tip.angle!==0||tip.rotation!=='fixed'||!object(tip.profile)||!keys(tip.profile,['kind','antialias'])||tip.profile.kind!=='circleBand'||tip.profile.antialias!==true)return false
+ if(!object(behavior)||!keys(behavior,['version','spacing','rendering','erase'])||behavior.version!==2||behavior.erase!==undefined&&behavior.erase!==true||!object(behavior.spacing)||!keys(behavior.spacing,['mode','coefficient','isotropic','dynamics'])||!['kritaAuto','diameter'].includes(String(behavior.spacing.mode))||!within(behavior.spacing.coefficient,0,100)||behavior.spacing.isotropic!==true)return false
+ const controls=behavior.spacing.dynamics
+ if(controls!==undefined){
+   if(!Array.isArray(controls)||controls.length!==1)return false
+   const pressure=controls[0]
+   if(!object(pressure)||!keys(pressure,['control','minimum','jitter','curve'])||pressure.control!=='pressure'||pressure.minimum!==0||pressure.jitter!==0||!isBrushCurve(pressure.curve,1))return false
+ }
+ const r=behavior.rendering
+ return object(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'])&&r.mode==='buildUp'&&r.accumulation==='maxAlpha'&&r.blendMode==='normal'&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
+}

@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { mkdirSync, lstatSync, writeFileSync, renameSync, rmSync, constants, openSync, closeSync, fstatSync, readSync, readdirSync, fsyncSync, linkSync } from 'node:fs'
 import { resolve, join, parse } from 'node:path'
-import { hasBristleSoak139Scope,hasBristleSoakBeginIdentity139,hasGridWash137Scope,hasGridBeginIdentity137,brushAssetIds, brushUsesGradient,brushRequiresRandomContext, brushRequiresSourceInputs, hasValidBrushRandomContext,hasValidBrushSourceContext, hasBrushSourceInputs, strokeDabs, strokeEndSample, isBrushLibrary, type BrushLibrary, type Operation } from '@grafetto/shared'
+import { hasBristleSoak139Scope,hasBristleSoakBeginIdentity139,hasGridWash137Scope,hasGridBeginIdentity137,brushAssetIds, brushUsesGradient,brushRequiresRandomContext, brushRequiresSourceInputs, hasValidBrushRandomContext,hasValidBrushSourceContext, hasBrushSourceInputs, strokeDabs, strokeEndSample, strokeMayHaveGeneratorDiameter, isBrushLibrary, type BrushLibrary, type Operation } from '@grafetto/shared'
 
 export const empty = (): BrushLibrary => ({ schemaVersion: 1, brushes: [], assets: [], skipped: [] })
 // Descriptors are JSON wire data: serialization normalizes signed zero, while
@@ -238,15 +238,18 @@ export class BrushStorage {
     })
   }
   acceptsExecutionInputs(room: string, owner: string, op: Operation, operator=empty()): boolean {
-    if(op.type==='stroke'&&op.brushSource?.pattern!==undefined&&(!op.preset||!/^(brush:)?imported-/.test(op.preset)))return false
+    if(op.type==='stroke'&&(op.brushSource?.pattern!==undefined||op.brushSource?.dynaCanvas!==undefined)&&(!op.preset||!/^(brush:)?imported-/.test(op.preset)))return false
     if (op.type !== 'stroke' || !op.preset || !/^(brush:)?imported-/.test(op.preset)) return true
     const token = /^brush:(imported-[a-f0-9]+)@(\d+)(?::[a-z0-9-]+)*$/.exec(op.preset)
     const find = (library: BrushLibrary) => library.brushes.find(b => token ? b.descriptor.id === token[1] && b.descriptor.version === Number(token[2]) : b.descriptor.id === op.preset)
     // A durable room pin is authoritative and avoids merging the whole catalog per live packet.
     const brush = find(this.library('rooms', room)) ?? find(this.library('sets', this.selectionScope(room))) ?? find(this.library('owners', owner)) ?? find(operator)
     if (!brush) throw Error('Brush unavailable')
+    const generator = !!brush.descriptor.tip.generatorSize || !!brush.descriptor.behavior?.dual?.brush.tip.generatorSize
+    if (generator !== (op.generatorInput264 !== undefined)) return false
     if (brushRequiresRandomContext(brush.descriptor) && (op.brushRandom === undefined || !hasValidBrushRandomContext(op))) return false
     if(!hasValidBrushSourceContext(op) || brush.descriptor.mixer?.source==='projectionCanvas' && op.brushSource?.projection===undefined)return false
+    if((brush.descriptor.version===278&&!!brush.descriptor.dyna)!==(op.brushSource?.dynaCanvas!==undefined))return false
     if(brush.descriptor.tangentNormal&&op.brushSource?.normalRotation===undefined)return false
     if(brush.descriptor.clone&&op.brushSource?.clone===undefined)return false
     if(brushUsesGradient(brush.descriptor)&&op.brushSource?.gradient===undefined)return false
@@ -258,7 +261,8 @@ export class BrushStorage {
     }
     if(hasGridWash137Scope(brush.descriptor)&&!hasGridBeginIdentity137(op))return false
     if(hasBristleSoak139Scope(brush.descriptor)&&!hasBristleSoakBeginIdentity139(op))return false
-    if (!brushRequiresSourceInputs(brush.descriptor)) return true
+    if (generator) return true // envelope and ordering are checked by the operation gate and generator admission
+    if (!brushRequiresSourceInputs(brush.descriptor)&&!strokeMayHaveGeneratorDiameter(op)) return true
     try { return hasBrushSourceInputs(brush.descriptor, strokeDabs(op), strokeEndSample(op)) }
     catch { return false }
   }
@@ -327,7 +331,8 @@ let active: BrushStorage | undefined
 let operatorLibrary=empty()
 export function setBrushStorage(storage: BrushStorage, operator: BrushLibrary): void { active=storage; operatorLibrary=operator }
 export function hasRequiredOperationBrushContext(room: string, user: string, op: Operation): boolean {
-  if(op.type==='stroke'&&op.brushSource?.pattern!==undefined&&(!op.preset||!/^(brush:)?imported-/.test(op.preset)))return false
+  if(op.type==='stroke' && op.generatorInput264!==undefined && (!op.preset || !/^(brush:)?imported-/.test(op.preset))) return false
+  if(op.type==='stroke'&&(op.brushSource?.pattern!==undefined||op.brushSource?.dynaCanvas!==undefined)&&(!op.preset||!/^(brush:)?imported-/.test(op.preset)))return false
   if (op.type !== 'stroke' || !op.preset || !/^(brush:)?imported-/.test(op.preset)) return true
   if (!active) throw Error('Brush storage unavailable')
   return active.acceptsExecutionInputs(room, user, op, operatorLibrary)

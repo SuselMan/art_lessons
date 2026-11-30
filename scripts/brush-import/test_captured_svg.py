@@ -49,6 +49,17 @@ def stock_records(case, root):
  # native legacy predefined scale to the same source defaults.
  expected=copy.deepcopy(expected);case.assertEqual(expected['record']['sourceDefaults']['sizePx'],2)
  expected['record']['sourceDefaults']['sizePx']=4
+ # The preserved old input predates mandatory KPP version metadata. Keep its
+ # bytes and hash above for replay; re-encode a valid public input separately.
+ from krita_import import preset
+ with case.assertRaisesRegex(ValueError,'Unsupported or missing Krita KPP version'):
+  preset(raw,'historical.kpp',Catalog(root/'unversioned'),{'own.svg':resource})
+ from PIL import Image, PngImagePlugin
+ from brush_contract import finalize_identity
+ source=Image.open(io.BytesIO(raw));info=PngImagePlugin.PngInfo()
+ info.add_text('version','5.0');info.add_text('preset',source.info['preset'])
+ stream=io.BytesIO();source.save(stream,format='PNG',pnginfo=info);raw=stream.getvalue()
+ expected['record']['descriptor']=finalize_identity(expected['record']['descriptor'],raw)
  return historical, expected, raw, resource
 
 class CapturedSvgTests(unittest.TestCase):
@@ -115,7 +126,7 @@ class CapturedSvgTests(unittest.TestCase):
   from brush_contract import Catalog
   from krita_import import convert_krita
   xml='<Preset paintopid="paintbrush" name="Own bundled SVG"><param name="brush_definition">&lt;Brush type="svg_brush" filename="own.svg" scale="1" ratio="1"/&gt;</param></Preset>'
-  info=PngImagePlugin.PngInfo();info.add_text('preset',xml);stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',xml);stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    path=Path(tmp)/'own.bundle'
    with zipfile.ZipFile(path,'w')as archive:archive.writestr('paintoppresets/own.kpp',stream.getvalue());archive.writestr('brushes/own.svg',SVG)
@@ -136,7 +147,7 @@ class CapturedSvgTests(unittest.TestCase):
   from krita_import import preset
   import xml.etree.ElementTree as ET
   root=ET.Element('Preset',{'paintopid':'paintbrush','name':'Own embedded SVG'});ET.SubElement(root,'param',{'name':'brush_definition'}).text='<Brush type="svg_brush" filename="own.svg" scale="1" ratio="1"/>';ET.SubElement(ET.SubElement(root,'resources'),'resource',{'filename':'own.svg','md5sum':hashlib.md5(SVG).hexdigest()}).text=base64.b64encode(SVG).decode()
-  info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));stream=io.BytesIO();Image.new('RGBA',(2,2)).save(stream,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    record=preset(stream.getvalue(),'own.kpp',Catalog(Path(tmp)),{});self.assertIn('mask',record['descriptor']['tip']);self.assertNotIn('color',record['descriptor']['tip'])
  def test_decoder_timeout_is_explicit_recoverable_import_error(self):
@@ -148,14 +159,14 @@ class CapturedSvgTests(unittest.TestCase):
  def test_spray_captured_svg_reuses_existing_rgba_cas(self):
   import xml.etree.ElementTree as ET
   from krita_spray_image import capture_spray_image
-  root=ET.Element('Preset');definition,size=capture_spray_image(root,'particle.svg',lambda name:SVG);self.assertEqual(size,(4,2));self.assertEqual(ET.fromstring(definition).get('brushApplication'),'1');self.assertEqual(len(root.find('resources')),1)
+  definition,size,(filename,payload)=capture_spray_image('particle.svg',lambda name:SVG);self.assertEqual(size,(4,2));self.assertEqual(ET.fromstring(definition).get('brushApplication'),'1');self.assertTrue(filename.endswith('.png'));self.assertTrue(payload.startswith(b'\x89PNG'))
  def test_svg_brush_integration_is_mask_not_color(self):
   import base64
   from PIL import Image,PngImagePlugin
   from brush_contract import Catalog
   from krita_import import preset
   xml='<Preset paintopid="paintbrush" name="Own SVG"><param name="brush_definition">&lt;Brush type="svg_brush" filename="own.svg" scale="1" ratio="1" brushApplication="1"/&gt;</param></Preset>'
-  info=PngImagePlugin.PngInfo();info.add_text('preset',xml);data=io.BytesIO();Image.new('RGBA',(2,2)).save(data,format='PNG',pnginfo=info)
+  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',xml);data=io.BytesIO();Image.new('RGBA',(2,2)).save(data,format='PNG',pnginfo=info)
   with tempfile.TemporaryDirectory()as tmp:
    d=preset(data.getvalue(),'own.kpp',Catalog(Path(tmp)),{'own.svg':SVG})['descriptor'];self.assertNotIn('color',d['tip']);self.assertIn('mask',d['tip'])
 if __name__=='__main__':unittest.main()

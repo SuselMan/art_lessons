@@ -25,7 +25,7 @@ def descriptor(seed, mask):
             'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1}
 
 
-def finalize_identity(d, seed):
+def finalize_identity(d, seed, *, identity_revision=None):
     """Freeze identity only after every rendering field and asset hash is known."""
     rendering = {k: v for k, v in d.items() if k != 'id'}
     identity = {
@@ -34,6 +34,8 @@ def finalize_identity(d, seed):
         'sourceSettingsSha256': hashlib.sha256(seed).hexdigest(),
         'rendering': rendering,
     }
+    if identity_revision is not None:
+        identity['identityRevision'] = identity_revision
     canonical = json.dumps(identity, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
     d['id'] = 'imported-' + hashlib.sha256(canonical).hexdigest()[:24]
     return d

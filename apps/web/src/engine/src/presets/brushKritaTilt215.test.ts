@@ -218,3 +218,19 @@ it('keeps Clone projection source requirements with new axis sensor names',async
  expect(()=>assertBrushExecutionContext(brush,brushExecutionContext(undefined,{version:1,clone}))).toThrow('projection')
  expect(()=>assertBrushExecutionContext(brush,brushExecutionContext(undefined,{version:1,clone,projection:[]}))).not.toThrow()
 })
+
+it('retains signed degree-axis input through combination and applies the limit at the size option',()=>{
+ const tilted={...dab,tiltX:-90,tiltY:0,pressure:.75},state=beginBrushBehavior(tilted)
+ const axis={control:'kritaXTiltDegrees' as const,minimum:0,jitter:0}
+ const pressure={control:'pressure' as const,minimum:0,jitter:0}
+ expect(brushDynamicValue({...axis,combine:{mode:'sum',scaling:[axis,pressure],additive:[]}},tilted,state,0)).toBe(.25)
+ expect(brushDynamicValue(axis,tilted,state,0)).toBe(0)
+ // strength=.5, sensor=.5 => (1-.5)/2 + .5*clamp(.5*.5) = .375.
+ for(const target of ['saturation','value'] as const){
+  expect(brushDynamicValue({...axis,strength:.5},{...tilted,tiltX:30},state,0,undefined,target)).toBe(.375)
+  expect(brushDynamicValue({...axis,strength:.5},tilted,state,0,undefined,target)).toBe(.25)
+ }
+ expect(brushDynamicValue({...axis,strength:.25},tilted,state,0,undefined,'hue')).toBe(.25)
+ expect(brushDynamicValue({...axis,curve:{kind:'uniform',samples:[.25,1],preserveInputSign:true}},tilted,state,0,undefined,'scaling')).toBe(-.25)
+ expect(brushDynamicValue({...axis,control:'kritaDeclination'},tilted,state,0)).toBe(0)
+})

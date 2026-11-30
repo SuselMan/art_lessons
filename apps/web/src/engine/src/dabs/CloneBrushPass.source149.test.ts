@@ -16,6 +16,8 @@ it('149 uses only its frozen merged source and requires prewarm; historical54 st
   expect(()=>pass.paint(tile,tile.contentRect!,mask,scratch,target,pick,dab,true,.5,source)).toThrow('not prepared');expect(frozen).not.toHaveBeenCalled()
   pass.prepare();pass.paint(tile,tile.contentRect!,mask,scratch,target,pick,dab,true,.5,source)
   expect(frozen).toHaveBeenCalledTimes(1);expect(target.resolveVisible).not.toHaveBeenCalled();expect(scratch.getOrCreate).not.toHaveBeenCalled()
+  pass.paint(tile,tile.contentRect!,mask,scratch,target,{...pick,offsetX:-.5,offsetY:.5},dab,true,.5,source,true)
+  expect(frozen).toHaveBeenLastCalledWith({minX:-8,minY:1,maxX:0,maxY:9})
   pass.paint(tile,tile.contentRect!,mask,scratch,target,pick,dab,false,.5)
   expect(target.resolveVisible).toHaveBeenCalledTimes(1);expect(scratch.getOrCreate).toHaveBeenCalledWith(buffer)
  }finally{gather.mockRestore();pass.destroy();buffer.destroy();original.destroy();mask.destroy()}

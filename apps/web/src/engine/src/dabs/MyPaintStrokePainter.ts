@@ -1,7 +1,7 @@
 import{mask190RootExecution}from'../presets/independentMask190'
 import{hasMyPaintTimer177Scope,isMyPaintDescriptor}from'../presets/stationary195Scopes'
 import type{BrushDescriptor,Dab}from'@grafetto/shared'
-import{MYPAINT_SCHEMA}from'@grafetto/shared'
+import{MYPAINT_SCHEMA,hasMyPaintTilt244Scope}from'@grafetto/shared'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{BehaviorScratch}from'./BrushBehaviorPainter'
@@ -13,14 +13,17 @@ type Mirror={pixels:Uint8Array;sources:{buffer:AccumulationBuffer;revision:numbe
 type State={mirror:Map<string,Mirror>;handle:number;execution?:BrushExecutionContext;previous?:Dab;finished?:boolean;opacity:number;destroy():void}
 type Tile={pointer:number;dirty:boolean;written:boolean;tx:number;ty:number}
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const myPaintTiltInput=(tilt:number,version:number,kritaFreehand=false)=>clamp(kritaFreehand||version===244||version===255||version===256||version===257?tilt:tilt/60,-1,1)
 /** Uses upstream brush dynamics AND tiled rasterizer. Q15 tile pages are
  * temporary within a paint call; canonical storage remains Grafetto's layers.
  * Quantize after every recorded input, independent of network batch sizes. */
 export class MyPaintStrokePainter{
  private readonly states=new WeakMap<BehaviorScratch,State>()
+ private samplePage=0
  private readonly pool:number[]=[]
- destroy():void{if(!this.pool.length)return;const k=mypaintKernel();for(const p of this.pool)k.grafetto_free(p);this.pool.length=0}
+ destroy():void{if(!this.pool.length&&!this.samplePage)return;const k=mypaintKernel();if(this.samplePage){k.grafetto_free(this.samplePage);this.samplePage=0}for(const p of this.pool)k.grafetto_free(p);this.pool.length=0}
  private create(scratch:BehaviorScratch,brush:BrushDescriptor,dab:Dab,color:[number,number,number],pressure:BrushPressureSettings,execution?:BrushExecutionContext):State{
+  if(!brush.mypaint||!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint kernel settings')
   scratch.brushNative?.destroy()
   const k=mypaintKernel(),handle=k.grafetto_create(execution!.brushRandom!.strokeSeed)
   if(!handle)throw Error('MyPaint brush allocation failed')
@@ -38,26 +41,61 @@ export class MyPaintStrokePainter{
    }
    if(!pressure.opacity)k.grafetto_mapping(handle,1,0,0)
    const max=Math.max(...color),min=Math.min(...color),delta=max-min,h=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
-   for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.mypaint!.erase?1:undefined]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   if(brush.version===255||brush.version===256)k.grafetto_external_erase(handle)
+   if(brush.mypaint!.kritaSampling)k.grafetto_krita_sampling(handle)
    this.states.set(scratch,state);scratch.brushNative=state;return state
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
+  const kritaFreehand=brush.mypaint?.inputPolicy==='krita-freehand-v1'
   if(brush.version===195)execution=mask190RootExecution(brush,execution)
-  if(brush.version===177||brush.version===195){
+  if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
+  if((brush.version===255||brush.version===256||brush.mypaint?.kritaEraseResetBase!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint external erase255 policy')
+  if(brush.version===257||brush.mypaint?.kritaSampling!==undefined){
+   if(!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint sampling257 policy')
+   assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
+   if(color.some(v=>!Number.isFinite(v)||v<0||v>1))throw Error('Invalid MyPaint sampling257 color')
+   // Sampling may cover more than the 512 writable tile leases in a stroke.
+   // The native loop consumes each read page before requesting the next.
+   if(!this.samplePage){this.samplePage=mypaintKernel().grafetto_alloc(64*64*12);if(!this.samplePage)throw Error('MyPaint sampling page allocation failed')}
+  }
+  if(brush.version===177||brush.version===195||brush.version===256){
    if(!hasMyPaintTimer177Scope(brush))throw Error('Invalid MyPaint timer177 policy')
    assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
    let previous=this.states.get(scratch)?.previous?.sourceTime??-Infinity
    for(const dab of endpoint?[...dabs,endpoint]:dabs){if(typeof dab.sourceTime!=='number'||!Number.isFinite(dab.sourceTime)||dab.sourceTime<0||dab.sourceTime<previous)throw Error('Invalid MyPaint177 recorded time');previous=dab.sourceTime}
+  }
+  if(kritaFreehand){
+   assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
+   if(dabs.some(dab=>!Number.isFinite(dab.sourceTime)||dab.sourceTime!<0||!Number.isFinite(dab.tiltX)||!Number.isFinite(dab.tiltY)))throw Error('Invalid MyPaint freehand input')
   }
   if((brush.version===156||brush.mypaint?.surfacePolicy!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid Krita legacy MyPaint156 policy')
   let state=this.states.get(scratch);if(!state&&!dabs.length)return
   state??=this.create(scratch,brush,dabs[0],color,pressure,execution)
   assertSameBrushExecutionContext(state.execution,execution)
   if(state.finished){if(dabs.length)throw Error('MyPaint input already finished');return}
-  const k=mypaintKernel(),tiles=new Map<string,Tile>();let used=0
+  const k=mypaintKernel(),tiles=new Map<string,Tile>();let used=0,lastSampleKey:string|undefined
   const request=(tx:number,ty:number,readonly:number):number=>{
    const key=tx+','+ty;let tile=tiles.get(key)
+   if(readonly===2){
+    if(tile)return tile.pointer
+    if(key===lastSampleKey)return this.samplePage
+    const x=tx*64,y=ty*64,rect={minX:x,minY:y,maxX:x+64,maxY:y+64}
+    const rgba=new Uint8Array(k.memory.buffer,this.samplePage+64*64*8,64*64*4)
+    rgba.fill(0)
+    const sources=target.resolveExistingForPaint?.(rect)??target.resolveVisible?.(rect)??target.resolveForPaint(rect)
+    for(const t of sources){
+     const left=Math.max(x,t.originX),top=Math.max(y,t.originY),right=Math.min(x+64,t.originX+t.buffer.width),bottom=Math.min(y+64,t.originY+t.buffer.height)
+     const w=right-left,h=bottom-top
+     if(w<=0||h<=0)continue
+     const bytes=t.buffer.readPixelsRegion(left-t.originX,t.buffer.height-(bottom-t.originY),w,h)
+     for(let row=0;row<h;row++)rgba.set(bytes.subarray((h-1-row)*w*4,(h-row)*w*4),((top-y+row)*64+left-x)*4)
+    }
+    lastSampleKey=key
+    k.grafetto_unpack(this.samplePage)
+    return this.samplePage
+   }
    if(!tile){
     if(used>=512)throw Error('MyPaint transaction exceeds tile budget')
     const pointer=this.pool[used]??(this.pool[used]=k.grafetto_alloc(64*64*12));used++
@@ -95,18 +133,22 @@ export class MyPaintStrokePainter{
   }
   const quantize=()=>{for(const t of tiles.values())if(t.dirty){k.grafetto_quantize(t.pointer);t.dirty=false}}
   const apply=(dab:Dab,final=false)=>{
-   const previous=state!.previous,dt=previous?Math.max(0,dab.sourceTime!-previous.sourceTime!)/1000:.015
+   const previous=state!.previous
+   const restart=kritaFreehand?!k.grafetto_stroke_started(state!.handle):!previous
+   const elapsed=previous?dab.sourceTime!-previous.sourceTime!:0
+   const dt=restart ? .015 : (kritaFreehand?Math.abs(elapsed):Math.max(0,elapsed))/1000
+   const tiltX=myPaintTiltInput(dab.tiltX,brush.version,kritaFreehand),tiltY=myPaintTiltInput(dab.tiltY,brush.version,kritaFreehand)
    k.grafetto_base(state!.handle,3,Math.log(Math.max(.2,dab.size/2)))
    k.grafetto_begin(state!.handle)
    try{
-    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),1)
-    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),dt)
+    if(restart)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)
+    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,tiltX,tiltY,dt)
    }finally{k.grafetto_end(state!.handle)}
    state!.previous={...dab};quantize()
   }
   withMyPaintTiles(request,()=>{
    for(const dab of dabs)apply(dab)
-   if(finish){const last=endpoint??state!.previous;if(last)apply({...last,sourceTime:endpoint?.sourceTime??last.sourceTime!+15},true);state!.finished=true}
+   if(finish){const last=endpoint??state!.previous;if(!kritaFreehand&&last)apply({...last,sourceTime:endpoint?.sourceTime??last.sourceTime!+15},true);state!.finished=true}
   })
   const changed=new Map<AccumulationBuffer,number>()
   for(const t of tiles.values())if(t.written){

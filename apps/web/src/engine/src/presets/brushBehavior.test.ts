@@ -10,6 +10,35 @@ const color: [
   number
 ] = [0.8, 0.3, 0.1]
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
+it('preserves 233 thin Pixel aspect through stamp generation',()=>{
+ const input={...dabs[0],aspectRatio:100,pressure:1}
+ const thin:BrushDescriptor={...DIGITAL_BRUSHES[0],paperInteraction:0,version:233,tip:{kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const stamp=behaviorStampsForDab(thin,input,beginBrushBehavior(input),color)[0]
+ expect(stamp.aspect).toBe(100)
+ const old=behaviorStampsForDab({...thin,version:27},input,beginBrushBehavior(input),color)[0]
+ expect(old.aspect).toBe(20)
+})
+it('uses constructor axes for the thin Pixel cutoff and spacing, keeping the floating mask diameter',()=>{
+ const brush:BrushDescriptor={...DIGITAL_BRUSHES[0],version:277,paperInteraction:0,
+   tip:{kind:'procedural',hardness:1,aspect:100,generatorRatio:.01,angle:Math.PI/2,rotation:'fixed',
+     profile:{kind:'standard',shape:'rectangle',horizontalFade:1,verticalFade:1,antialias:false}},
+   behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const point={...dabs[0],markerSourceSize:20.9,markerSourceScale:.01}
+ const draw=(d:Dab)=>behaviorStampsForDab(brush,d,beginBrushBehavior(d),color)
+ expect(draw({...point,markerSourceScale:.009999999999999998})).toHaveLength(0)
+ expect(draw(point)[0]).toMatchObject({size:20.9*.01,aspect:100})
+ expect(()=>draw(dabs[0])).toThrow('source geometry')
+ const full={...point,markerSourceScale:1}
+ const axes=brushSourceSpacingAxes(brush,full,beginBrushBehavior(full),{mode:'diameter',coefficient:1},.01,0)
+ expect(axes.x).toBeCloseTo(1);expect(axes.y).toBeCloseTo(20);expect(axes.angle).toBe(0)
+})
+it('applies half-strength pressure hue around neutral',()=>{
+ const state=beginBrushBehavior(dabs[0])
+ for(const pressure of [0,.25,.5,.75,1]){
+  const control=brushDynamicValue({control:'pressure',minimum:0,jitter:0,curve:[[0,.25],[1,.75]]},{...dabs[0],pressure},state,0)
+  expect(2*control-1).toBeCloseTo(.5*(2*pressure-1),12)
+ }
+})
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
 describe('v2 logical brush state', () => {
   it('retains native single-sensor scatter strength five and replays its placement',()=>{
@@ -353,4 +382,11 @@ it('captures Auto-mask noise identity on logical stamps independently of render 
  expect(replay.autoNoiseKey).toBe(second.autoNoiseKey)
  const absent=behaviorStampsForDab({...b,tip:{...b.tip,autoNoise:undefined}},input,beginBrushBehavior(input),color)[0]
  expect(absent).not.toHaveProperty('autoNoiseKey')
+})
+
+it('rejects malformed Pixel233 before changing behavior state',()=>{
+ const input=dabs[0],state=beginBrushBehavior(input),before=structuredClone(state)
+ const invalid={...DIGITAL_BRUSHES[0],version:233} as BrushDescriptor
+ expect(()=>behaviorStampsForDab(invalid,input,state,color)).toThrow('Invalid Pixel233 scope')
+ expect(state).toEqual(before)
 })

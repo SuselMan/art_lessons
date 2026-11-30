@@ -10,7 +10,8 @@ import {isTangentNormalDescriptor} from './brushTangentNormal.js'
 import {resolveStationary195Role} from './brushStationary195.js'
 /** New axis law applies only to explicitly versioned, root brushes. */
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
-const names=['kritaTiltX','kritaTiltY','kritaTiltElevation']
+const revision215=['kritaTiltX','kritaTiltY','kritaTiltElevation']
+const names=[...revision215,'kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination']
 function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  // Geometry arrays are not sensor graphs. Child descriptors are validated by
  // the library walker; never traverse them from the parent's sensor scan.
@@ -30,7 +31,7 @@ function controls(value:unknown,wanted:string[]):Record<string,unknown>[] {
  }
  return result
 }
-export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,names).length>0}
+export function hasKritaTilt215Controls(value:unknown):boolean{return controls(value,revision215).length>0}
 /** Existing 194 renderer with explicitly named new sensors; old controls keep their law. */
 export function hasSketchTilt194Scope(d:unknown):boolean {
  if(!obj(d)||!hasSketchSpray194Scope(d)||!obj(d.behavior))return false
@@ -93,7 +94,7 @@ export function hasStationaryRateTiltScope(d:unknown):boolean {
 export function hasKritaTilt215Scope(d:unknown):boolean {
  if(!obj(d)||d.version!==215||!obj(d.behavior)||!obj(d.tip))return false
  const deform=d.model==='mixer'&&obj(d.deform)&&d.deform.sourcePolicy===undefined&&d.tip.kind==='round'&&['clone','filter','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isDeformDescriptor(d)
- const curve=d.model==='stamp'&&obj(d.curveTrace)&&d.curveTrace.version===2&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
+ const curve=d.model==='stamp'&&obj(d.curveTrace)&&(d.curveTrace.version===2||d.curveTrace.version===3)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isCurveTraceDescriptor(d)
  const hatch=d.model==='stamp'&&obj(d.hatching)&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid'].every(k=>d[k]===undefined)&&isHatchingDescriptor(d)
  const bristle=d.model==='stamp'&&obj(d.bristle)&&d.bristle.version===1&&(d.bristle.initialization===undefined||hasBristleResize141Scope(d)||hasBristleSource143Scope(d))&&['clone','filter','mypaint','tangentNormal','deform','experiment','particle','grid','hatching'].every(k=>d[k]===undefined)&&isBristleDescriptor(d)
  const clone=d.model==='stamp'&&obj(d.clone)&&d.clone.sourcePolicy===undefined&&d.clone.source===undefined&&d.clone.healing===undefined&&d.clone.resetSourcePoint===undefined&&isCloneDescriptor(d)
