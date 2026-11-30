@@ -2377,7 +2377,7 @@ export class PencilEngine implements PencilEngineAPI {
   // path and failure recovery is covered.
   private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number; inputState:'initial'|'active'|'ended'; watermark:GeneratorLiveReconcile264 }>>()
   private _generatorReplayFailed264 = new WeakSet<object>()
-  private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean):void {
+  private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean, liveStart?:number):void {
     if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
     if (!isGeneratorInputStrokeChunk264(op) || !op.generatorInput264 || !op.strokeId) throw Error('generator replay: invalid chunk')
     let gestures=this._generatorReplay264.get(target)
@@ -2387,32 +2387,32 @@ export class PencilEngine implements PencilEngineAPI {
     let entry=gestures.get(key)
     if (!entry) {
       const settings=op.generatorInput264.sampler
-      if (!settings || op.generatorInput264.sequence!==0 || gestures.size>=128) throw Error('generator replay: missing settings, sequence, or too many gestures')
+      if (!settings || (liveStart===undefined ? op.generatorInput264.sequence!==0 : liveStart!==0) || gestures.size>=128) throw Error('generator replay: missing settings, sequence, or too many gestures')
       const root=new DabSystem(), child=new DabSystem()
       const snapshot:AuthorStartSnapshot={opts:{...this._opts,tool:op.tool,pencilType:op.preset,size:settings.initialSize,opacity:settings.opacity},layerId:op.layerId,initialDirection:settings.initialDirection,cameraAngle:settings.cameraAngle,nibAngle:settings.nibAngle,nibAnchor:settings.nibAnchor,tiltResponse:settings.tiltResponse,extraLayerIds:[],dispatchNow:0,brushSource:op.brushSource}
       const execution=brushExecutionContext(op.brushRandom,op.brushSource)
       this._configureAuthorSampler(root,snapshot,execution)
       this._configureAuthorSampler(child,snapshot,execution)
       entry={root,child,settings:{...settings},identity,nextSequence:0,inputState:'initial',watermark:new GeneratorLiveReconcile264()}
-    } else if (entry.identity!==identity || op.generatorInput264.sampler) throw Error('generator replay: changed gesture identity')
+    } else if (entry.identity!==identity || op.generatorInput264.sampler && JSON.stringify(entry.settings)!==JSON.stringify(op.generatorInput264.sampler)) throw Error('generator replay: changed gesture identity')
     if(!entry)throw Error('generator replay: missing state')
-    if(op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
+    if(liveStart===undefined && op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
     const replay=entry
     try {
-      const skip=replay.watermark.claimConfirmed(op.generatorInput264.operations)
+      const skip=liveStart===undefined ? replay.watermark.claimConfirmed(op.generatorInput264.operations) : replay.watermark.claimLive(liveStart,op.generatorInput264.operations)
       if(skip===undefined)throw Error('generator replay: conflicting live input requires rebuild')
       const remaining=op.generatorInput264.operations.slice(skip)
       if(!remaining.length) {
-        replay.nextSequence++
-        if(op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
+        if(liveStart===undefined)replay.nextSequence++
+        if(liveStart===undefined && op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
         return
       }
       const batch={version:1 as const,operations:remaining,...(replay.inputState==='initial' ? {sampler:op.generatorInput264.sampler} : {})}
       const result=replayGeneratorInput264(replay.root,replay.inputState,batch,(input,dabs,childInput)=>
         this._paintGeneratorInput264(target,op,replay.root,replay.settings,input,dabs,childInput,spreadSettle),replay.child)
       replay.inputState=result.state
-      replay.nextSequence++
-      if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
+      if(liveStart===undefined)replay.nextSequence++
+      if(liveStart===undefined && op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
     } catch(error) {
       // Painting can have partially changed the target. Never continue on it
       // as though the failed chunk had been atomic; a fresh rebuild owns a
@@ -3761,6 +3761,7 @@ export class PencilEngine implements PencilEngineAPI {
           // still closed until live reconciliation and recovery are wired.
           if (op.generatorInput264) {
             this._replayGeneratorChunk264(buf,op,false)
+            if (source === 'remote') this._claimLivePaintedDabs(op,op.generatorInput264.operations.length)
             this._snapshots.markDirty(op.layerId)
             if (op.layerId !== this._activeId) this._invalidateSplitCache()
             this._displayIfNotSuspended()
@@ -4837,9 +4838,6 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** See PencilEngineAPI's doc comment. */
   appendPeerLiveDabs(peerId: string, packet: PeerLivePacket, canonicalExecution = false): void {
-    // Until generator input shares the confirmed sampler, treating this as
-    // an empty dab packet would silently acknowledge ink that was not drawn.
-    if (packet.generatorLive264) throw new Error('generator live replay is not connected')
     assertBrushRandomContext(packet)
     if(packet.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(packet.preset)
@@ -4893,6 +4891,34 @@ export class PencilEngine implements PencilEngineAPI {
     // deleted): drop the packet and stop trusting the stream for this gesture
     // rather than silently losing dabs the watermark would still count.
     if (!buf) { live.desynced = true; return }
+
+    if (packet.generatorLive264) {
+      const incoming = packet.generatorLive264
+      const alreadyEnded = this._log.entries.some(entry => {
+        const op = entry.op
+        return !entry.pending && entry.goneReason !== 'reject' && op.type === 'stroke'
+          && op.userId === peerId && op.strokeId === packet.strokeId && op.layerId === packet.layerId
+          && !!op.generatorInput264 && !!op.strokeEnd
+      })
+      if (alreadyEnded) { live.ended = true; this._peerLiveStrokes.delete(key); return }
+      if (incoming.start !== live.liveOffset) { live.desynced = true; return }
+      const last = incoming.batch.operations[incoming.batch.operations.length - 1]
+      const operation: StrokeOperation = {
+        id: packet.strokeId, type: 'stroke', userId: peerId, timestamp: 0,
+        layerId: packet.layerId, tool: packet.tool, preset: packet.preset, color: packet.color,
+        strokeId: packet.strokeId, generatorInput264: incoming.batch,
+        ...(last?.kind === 'end' ? { strokeEnd: true } : {}),
+        ...(packet.washId ? { washId: packet.washId } : {}),
+        ...brushRandomMetadata(packet.brushRandom,packet.brushSource),
+      }
+      this._replayGeneratorChunk264(buf,operation,false,incoming.start)
+      live.liveOffset += incoming.batch.operations.length
+      live.paintedTotal = Math.max(live.paintedTotal,live.liveOffset)
+      this._snapshots.markDirty(packet.layerId)
+      if (packet.layerId !== this._activeId) this._invalidateSplitCache()
+      this._displayIfNotSuspended()
+      return
+    }
 
     // (#536, ADR 011 §17.51) Not painted: a peer's watercolour lands when its
     // operation does, through the replay path - one settle per operation,
