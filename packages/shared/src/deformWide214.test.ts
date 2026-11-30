@@ -26,9 +26,13 @@ it('keeps the private OLD timer and the public host clock in their own wide-spac
    ? {version:2,rate:20,hostRate:1,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
    : {version:1,rate:20,ignoreDistanceSpacing:false}
   expect(isBrushLibrary(library)).toBe(true)
+  brush.behavior!.erase=true
+  brush.mixer!.smearAlpha=false
+  expect(isBrushLibrary(library)).toBe(true)
+  brush.mixer!.smearAlpha=true
+  expect(isBrushLibrary(library)).toBe(false)
+  brush.mixer!.smearAlpha=false
   delete brush.deform!.sourcePolicy
   expect(isBrushLibrary(library)).toBe(version===195)
-  brush.behavior!.erase=true
-  expect(isBrushLibrary(library)).toBe(false)
  }
 })

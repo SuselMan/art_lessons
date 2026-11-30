@@ -98,7 +98,8 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
             for x in v:controls(x)
     controls(b)
     wide_deform = (native195 and parent is None and d.get('version') == 195 and 'deform' in d
-                   and 'erase' not in b and 'dual' not in b and isinstance(b.get('spacing'), dict)
+                   and ('erase' not in b or b['erase'] is True and isinstance(d.get('mixer'),dict) and d['mixer'].get('smearAlpha') is False)
+                   and 'dual' not in b and isinstance(b.get('spacing'), dict)
                    and set(b['spacing']) == {'mode','coefficient','isotropic'}
                    and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
     validate_behavior190(b,dynamics_validator,native195=native195,wide_deform=wide_deform)
