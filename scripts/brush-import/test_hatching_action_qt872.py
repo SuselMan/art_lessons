@@ -2,13 +2,36 @@
 import tempfile
 import unittest
 import base64
+import zipfile
 from pathlib import Path
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import convert_krita, preset
 from test_krita import kpp
 
 
 class HatchingActionQt(unittest.TestCase):
+    def test_public_kpp_and_bundle_keep_qbytearray_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            modes={'build':(b'1\x00\xff','directOver'),'wash':(b'2\x00\xff','alphaDarken')}
+            archive=root/'hatching.bundle'
+            with zipfile.ZipFile(archive,'w') as bundle:
+                for name,(raw,expected) in modes.items():
+                    value=base64.b64encode(raw).decode('ascii')
+                    prop=f'<param name="PaintOpAction" type="bytearray">{value}</param>'
+                    path=root/(name+'.kpp')
+                    path.write_bytes(kpp(engine='hatchingbrush',resources=prop))
+                    bundle.write(path,'paintoppresets/'+path.name)
+                    catalog=Catalog(root/(name+'-out'))
+                    convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['rendering']['accumulation'],expected)
+            catalog=Catalog(root/'bundle-out')
+            convert_krita(archive,catalog)
+            self.assertEqual(catalog.skipped,[])
+            self.assertEqual([b['descriptor']['behavior']['rendering']['accumulation'] for b in catalog.brushes],
+                             ['directOver','alphaDarken'])
+
     def test_full_action_conversion_path(self):
         # Qt QVariant probes: Unicode QString whitespace, arbitrary invalid
         # text, arbitrary leading zeroes and QByteArray's first NUL boundary.
