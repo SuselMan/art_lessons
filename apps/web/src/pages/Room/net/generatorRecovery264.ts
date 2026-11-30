@@ -37,12 +37,16 @@ import type { PencilEngineAPI } from '../../../engine'
 import type { Outbox } from './outbox'
 import type { RoomSocket } from './roomSocket'
 
+const failedRecoveryEngines = new WeakSet<PencilEngineAPI>()
+
 /** Reconcile against the snapshot actually installed in this engine. Never
  * release the persisted source events if replay has not been installed. */
 export async function recoverGenerator264(
   engine: PencilEngineAPI, outbox: Outbox, socket: RoomSocket | null,
   signal: AbortSignal, historyComplete: boolean, isCurrent: () => boolean,
+  markInstalled: (ids: readonly string[]) => void,
 ): Promise<void> {
+  if (failedRecoveryEngines.has(engine)) throw Error('generator recovery: engine must be rebuilt after failed replay')
   await outbox.hydrate(true)
   if (signal.aborted || !isCurrent()) throw Error('generator recovery: room changed')
   const staged = outbox.stagedGeneratorOperations()
@@ -61,10 +65,28 @@ export async function recoverGenerator264(
   }
   const plan = planGeneratorRecovery264(staged, found, engine.getOperations(),
     (layerId, seq) => engine.isOperationCoveredByLoadedSnapshot(layerId, seq))
-  // Installing an unconfirmed suffix needs an engine operation which can
-  // report failed tile reads without retaining a partial log or paint. Until
-  // then, leave every source event durable and keep the room in restore.
-  if (plan.replay.length) throw Error('generator recovery: staged suffix requires safe replay')
+  // IndexedDB order is by operation ID, not gesture order. Replay each
+  // layer's source stream in sequence, while retaining durable entries until
+  // every layer is installed. A failure may have touched pixels or the log;
+  // that engine must be rebuilt before retrying.
+  const replay = [...plan.replay].sort((a, b) => {
+    if (a.type !== 'stroke' || b.type !== 'stroke') throw Error('generator recovery: invalid replay')
+    const ka = JSON.stringify([a.userId, a.layerId, a.strokeId])
+    const kb = JSON.stringify([b.userId, b.layerId, b.strokeId])
+    return ka.localeCompare(kb) || (a.generatorInput264!.sequence! - b.generatorInput264!.sequence!)
+  })
+  try {
+    for (const op of replay) {
+      if (signal.aborted || !isCurrent()) throw Error('generator recovery: room changed')
+      if (op.type !== 'stroke') throw Error('generator recovery: invalid replay')
+      engine.appendRecoveredGenerator264(op)
+    }
+  } catch (error) {
+    failedRecoveryEngines.add(engine)
+    throw error
+  }
   if (signal.aborted || !isCurrent()) throw Error('generator recovery: room changed')
-  await outbox.releaseGeneratorBatch(staged.map(op => op.id))
+  const ids = staged.map(op => op.id)
+  markInstalled(ids)
+  await outbox.releaseGeneratorBatch(ids)
 }

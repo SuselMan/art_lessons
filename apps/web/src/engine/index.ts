@@ -580,7 +580,7 @@ type EngineHandler = (data: PointerData) => void
 // 'local' (default) — a genuinely local action; triggers onLocalOperation for
 // broadcast. 'remote' — applying an operation that arrived from another
 // participant (room_state replay, peer_operation); must not be re-broadcast.
-export type OperationSource = 'local' | 'remote'
+export type OperationSource = 'local' | 'remote' | 'generatorRecovery264'
 
 // (#263) See PencilEngineAPI.peekUndo/peekRedo's own doc comments.
 export interface StructuralUndoRedoPeek {
@@ -668,6 +668,7 @@ export interface PencilEngineAPI {
   // read that has it applied.
   setDisplayFilter(ids: ReadonlySet<string> | null): void
   appendOperation(op: Operation, source?: OperationSource): void
+  appendRecoveredGenerator264(op: StrokeOperation): void
   /** (#537) The server has ordered this client's own operation `opId` at
    *  `seq`. Moves it from the pending tail of the log to its place in the
    *  room's true order and, if it had been painted before operations that now
@@ -3477,12 +3478,18 @@ export class PencilEngine implements PencilEngineAPI {
    *  after applying — see `PencilEngineOptions.onLocalOperation`. Callers
    *  applying a `room_state` snapshot or a `peer_operation` must pass
    *  'remote' so the op is not echoed back to the server. */
+  appendRecoveredGenerator264(op: StrokeOperation): void {
+    if (!isGeneratorInputStrokeChunk264(op)) throw Error('generator recovery: invalid input')
+    if (this._destroyed || this._contextLost || this.gl.isContextLost() || !this._layers.has(op.layerId)) throw Error('generator recovery: target unavailable')
+    this.appendOperation(op, 'generatorRecovery264')
+  }
+
   appendOperation(op: Operation, source: OperationSource = 'local'): void {
     assertBrushRandomContext(op)
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     if(!hasValidStrokeEndSample(op)) throw new Error('Invalid stroke endpoint sample')
     // (#536, §17.58) A peer's watercolour operation arriving while a settle is
@@ -3550,7 +3557,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _appendOperationNow(op:Operation,source:OperationSource,canonicalExecution=false,alreadyLogged=false):void{
     try{this._appendOperationNowBody(op,source,canonicalExecution,alreadyLogged)}catch(error){
-      if(!(error instanceof LayerTilesNotReady))throw error
+      if(!(error instanceof LayerTilesNotReady) || source === 'generatorRecovery264')throw error
       const layers=pixelWriteLayerIds(op)
       const sourceLayer=error.layerId
       if(sourceLayer)this._blockGridLayer(sourceLayer,error.outcome)
@@ -3588,7 +3595,7 @@ export class PencilEngine implements PencilEngineAPI {
     // (#537) Local: the pending tail, applied ahead of the server's order.
     // Remote: already ordered, so into the confirmed region at its seq — which
     // is below any pending operation of this client's own.
-    const overtaken = alreadyLogged ? [] : this._log.append(op, source === 'local' ? { pending: true } : { serverSeq: op.seq })
+    const overtaken = alreadyLogged ? [] : this._log.append(op, source !== 'remote' ? { pending: true } : { serverSeq: op.seq })
     // Marked before the switch below applies it, not after: a merge or a
     // duplicate checkpoints its result on the spot, and a layer already known
     // to be out of order must refuse that checkpoint (_takeCheckpoint).

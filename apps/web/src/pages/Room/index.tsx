@@ -961,7 +961,8 @@ function RoomEditor() {
   const recoverStagedGenerator = useCallback(async (engine: PencilEngineAPI, signal: AbortSignal, historyComplete: boolean) => {
     const socket = socketRef.current
     await recoverGenerator264(engine, outbox, socket, signal, historyComplete,
-      () => outboxRef.current === outbox && socketRef.current === socket)
+      () => outboxRef.current === outbox && socketRef.current === socket,
+      ids => { for (const id of ids) appliedOpIdsRef.current.add(id) })
   }, [outbox, outboxRef])
 
   const restoreRoom = useRoomRestore({
