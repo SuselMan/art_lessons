@@ -31,3 +31,12 @@ The existing GPU standard mask evaluates the ellipse/rectangle using its scalar
 sampling profile. Krita dab-cache placement and SIMD/U8 pixel identity have not
 been compared. Other engines, resource tips, more than two spikes, mask children,
 and other rendering policies are outside this root Pixel contract.
+
+The shared auto-brush importer also preserves the ratio when an engine owns
+its own descriptor version. Procedural Sketch uses it for mask selection,
+Bristle uses it while constructing the initial hair mask, and Hatching,
+Tangent geometry 206, independent masks and Pixel composite profiles retain
+the ratio in the portable tip. The replay stamp retains aspects up to 100 for
+these newly admitted thin profiles. Their engine-specific spacing, masking,
+shape selection and compositing restrictions still apply. The two-double
+constructor geometry described above is specific to 277.

@@ -732,7 +732,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       || !Number.isInteger(d.version) || !['stamp','mixer'].includes(String(d.model)) || !['line','paint','wet','soft','texture','scatter'].includes(String(d.category))
       || !record(d.tip) || !['round','bitmap','procedural'].includes(String(d.tip.kind))
       || ((d.tip.kind === 'bitmap' || d.tip.mask !== undefined) && !ref(d.tip.mask))
-      || !numberIn(d.tip.hardness, 0, 1) || !numberIn(d.tip.aspect, 1, (d.version===233||d.version===277)?100:16) || !numberIn(d.tip.angle, -Math.PI * 2, Math.PI * 2)
+      || !numberIn(d.tip.hardness, 0, 1) || !numberIn(d.tip.aspect, 1, d.tip.profile!==undefined?100:16) || !numberIn(d.tip.angle, -Math.PI * 2, Math.PI * 2)
       || !['fixed','path','travel'].includes(String(d.tip.rotation))
       || !numberIn(d.paperInteraction, 0, 1) || !numberIn(d.spacing, 0.000001, 2) || !numberIn(d.flow, 0, 1)
       || !['pass','stamp'].includes(String(d.flowPer)) || !numberIn(d.opacity, 0, 1)

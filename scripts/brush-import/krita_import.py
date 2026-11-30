@@ -1220,8 +1220,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
             raise ValueError('Thin auto-mask ratio below Krita UI minimum')
         if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:
-            if engine!='paintbrush' or depth or COMPONENT190.get() or TIMING195.get() or _SOURCE_SCOPE.get() is None or _SOURCE_SCOPE.get()[0]!='paintbrush':
-                raise ValueError('Thin auto-mask ratio outside root Pixel233 scope')
             ratio=authored_ratio;thin_ratio=True
         else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
@@ -2957,11 +2955,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if thin_ratio:
         from pixel_thin233 import pixel_thin233_scope
-        if d['version']!=27:raise ValueError('Thin auto-mask requires ordinary root Pixel233')
-        d['version']=277
-        d['tip']['generatorRatio']=authored_ratio
-        if not pixel_thin233_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Thin auto-mask outside closed root Pixel233 scope')
-        note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; captured diameter and Size response govern request admission and characteristic spacing; native pixels require comparison.')
+        root_pixel=(engine=='paintbrush' and not depth and not COMPONENT190.get() and not TIMING195.get()
+                    and _SOURCE_SCOPE.get() and _SOURCE_SCOPE.get()[0]=='paintbrush' and d['version']==27)
+        candidate={**d,'version':277,'tip':{**d['tip'],'generatorRatio':authored_ratio}}
+        if root_pixel and pixel_thin233_scope(candidate):
+            d.update(candidate)
+        note=compatibility('pixelThin233','Authored minor/major ratio retained for the auto generator. Each engine supplies its own size and spacing.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if wide_random234:
         warnings=list(dict.fromkeys(warnings))

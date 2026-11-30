@@ -16,8 +16,8 @@ class PixelThin233(unittest.TestCase):
     d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],277);self.assertAlmostEqual(d['tip']['aspect'],1/ratio);self.assertEqual(d['tip']['generatorRatio'],ratio)
     env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode() for k,v in c.assets.items()}}
     saved=root/'roundtrip.json';saved.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(saved,out);self.assertEqual(out.brushes,c.brushes)
- def test_other_families_and_extreme_ratios_fail_closed(self):
-  for engine,ratio in (('colorsmudge','.03'),('paintbrush','.001')):
+ def test_extreme_ratios_fail_closed(self):
+  for engine,ratio in (('paintbrush','.001'),):
    with self.subTest(engine=engine,ratio=ratio),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);definition=f'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="20" ratio="{ratio}" hfade="1" vfade="1"/></Brush>'
     path=root/'shape.kpp';path.write_bytes(kpp(definition,engine=engine));c=Catalog(root/'out');convert_krita(path,c)
