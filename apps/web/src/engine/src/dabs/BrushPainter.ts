@@ -423,6 +423,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   prepareProcedural(): void { this.behavior.prepareProcedural() }
   private imageDimensionLimit(): number { return this.maximumImageSide ??= this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number }
   prepareStampEffects(filteredGradient=false,textureLightness:TextureMaterialVariant=false):void{this.imageDimensionLimit();this.behavior.prepareStampEffects(filteredGradient,textureLightness)}
+  preparePixelModulo(mode:unknown):void{this.behavior.preparePixelModulo(mode)}
   prepareCompositeEffects(native194=false):void{this.behavior.prepareCompositeEffects(native194)}
   prepareGreaterComposite198():void{this.behavior.prepareGreaterComposite198()}
   prepareAutoNoise():void{this.prepareStampEffects()}
