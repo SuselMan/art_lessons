@@ -62,6 +62,27 @@ class PixelColorMix197(unittest.TestCase):
                     except ValueError:continue
                     self.assertNotIn('colorMix',row['descriptor']['behavior'])
                     self.assertFalse(any(n['feature']=='nativeColorSourceFallback' for n in row['compatibility']))
+    def test_bytearray_id_uses_qt5_string_prefix_in_public_wash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for i,(raw,plain,fallback) in enumerate(((b'plain\0tail',True,False),
+                    (b'gradient\0tail',False,False),(b'future\xff',True,True))):
+                with self.subTest(raw=raw):
+                    source=base64.b64encode(raw).decode('ascii')
+                    options=('<param name="PaintOpAction">2</param><param name="PressureMix">true</param>'
+                             '<param name="MixSensor"><![CDATA[<params id="pressure"/>]]></param>'
+                             '<param name="ColorSource/Type" type="bytearray">'+source+'</param>')
+                    path=root/(str(i)+'.kpp');path.write_bytes(kpp(resources=options))
+                    catalog=Catalog(root/str(i));convert_krita(path,catalog)
+                    if not plain:
+                        path.write_bytes(kpp(resources=options.replace(' type="bytearray">'+source,'>gradient')))
+                        reference=Catalog(root/'gradient-reference');convert_krita(path,reference)
+                        self.assertEqual(catalog.skipped,reference.skipped)
+                        if reference.skipped:continue
+                    self.assertEqual(catalog.skipped,[])
+                    row=catalog.brushes[0]
+                    self.assertEqual('colorMix' in row['descriptor']['behavior'],plain)
+                    self.assertEqual(any(n['feature']=='nativeColorSourceFallback' for n in row['compatibility']),fallback)
     def test_unknown_source_public_kpp_and_bundle_roundtrip(self):
         options='<param name="PaintOpAction">2</param><param name="PressureMix">true</param><param name="ColorSource/Type">future_source</param><param name="MixSensor"><![CDATA[<params id="pressure"/>]]></param>'
         data=kpp(resources=options)

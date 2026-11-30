@@ -2586,8 +2586,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))
     # Krita's IMAGESTAMP takes its own pixels, not the selected color source.
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
-    color_source=params.get('ColorSource/Type','plain')
-    if engine=='paintbrush' and application!=1 and color_source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
+    color_source=source_type
+    if engine=='paintbrush' and application!=1 and not source_is_plain:
         # setupMaskingBrushPainter creates a separate white-on-black GrayA
         # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
         if (depth or _masking_painter) and color_source in ('pattern','lockedpattern'):
