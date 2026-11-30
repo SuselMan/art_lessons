@@ -64,7 +64,6 @@ export interface GateLesson {
 export function operationRejectReason(
   record: GateBoard, lesson: GateLesson, userId: string, op: Operation,
 ): RejectReason | null {
-  if (op.type === 'stroke' && op.generatorInput264 !== undefined) return 'invalid_operation'
   if (!hasValidRecordedPenOperation(op) || !hasValidBrushRandomContext(op) || !hasValidBrushSourceContext(op) || !hasValidStrokeEndSample(op)) return 'invalid_operation'
   // (#176) Who is asking, whether the lesson is closed or frozen — the
   // lesson's; what the operation targets and whether that is locked or gone
