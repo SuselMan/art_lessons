@@ -1,5 +1,5 @@
 """MyPaint JSON is retained as native base values and sensor mappings."""
-import json,math,io
+import json,math,io,struct
 from pathlib import Path
 from PIL import Image
 from brush_contract import finalize_identity,compatibility
@@ -41,7 +41,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
                 raise ValueError('Unknown MyPaint constant mapping semantics: '+key)
             ignored_constant_mappings=True
             mappings=[]
-        if key=='dabs_per_second':rate_inputs=mappings
+        if key=='dabs_per_second':rate_inputs=any(m['points'] for m in mappings)
         if key=='paint_mode'and(base!=0 or mappings):
             if surface_policy!='krita-legacy-v1':raise ValueError('Unsupported MyPaint mode: '+key)
             ignored_paint=True
@@ -56,7 +56,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if not successful_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting processed completely')
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
-    d={'id':'pending','version':55,'model':'stamp','category':'paint','tip':{'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},'paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1,'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}},'mypaint':{'version':1,'kernel':'libmypaint-1.6.1','inputPolicy':'krita-freehand-v1','settings':values,'baseRadius':radius,'erase':erase}}
+    d={'id':'pending','version':55,'model':'stamp','category':'paint','tip':{'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},'paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1,'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}},'mypaint':{'version':1,'kernel':'libmypaint-1.6.1','inputPolicy':'krita-freehand-v2','settings':values,'baseRadius':radius,'erase':erase}}
     if ignored_paint:
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
@@ -66,8 +66,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if preview is not None:
         im=Image.open(io.BytesIO(preview));im.load();thumbnail=preset_preview(im)
     else:thumbnail=preset_preview(Image.new('RGBA',(64,64),(0,0,0,0)))
-    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Dwell sampled at60Hz; pigment paint_mode rejected; layer blending uses the tiled renderer.')
-    if ignored_paint:note=compatibility('mypaintKritaLegacy156','Embedded Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
+    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Internal dwell is sampled at 60 Hz. The legacy stroke call uses normal colour mixing; layer blending uses the tiled renderer.')
+    if ignored_paint:note=compatibility('mypaintKritaLegacy156','Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
     if ignored_constant_mappings:
         notes.append(compatibility('mypaintConstantMappings','Pinned libmypaint reads these constant settings via their base values; validated sensor mappings are inert in the Grafetto bridge.','supported'))
@@ -79,5 +79,13 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         notes.append(compatibility('mypaintLockAlpha','Krita MyPaint surface ignores lock_alpha and its mappings; this does not imply identical surface blending.','supported'))
     if surface_policy=='krita-legacy-v1' and not embedded:
         from mypaint_sampling257 import apply_krita_sampling
+        # loadFromDevice derives EraserMode from the libmypaint float base.
+        # The KPP path reads its outer EraserMode independently.
+        eraser_base=doc['settings'].get('eraser',{}).get('base_value',SETTINGS['eraser']['default'])
+        if struct.unpack('f',struct.pack('f',eraser_base))[0]>=0.5:
+            d['version']=255
+            d['mypaint'].pop('surfacePolicy',None)
+            d['mypaint'].update(erase=True,kritaEraseResetBase=True)
+            notes.append(compatibility('mypaintExternalErase255','Krita loads the raw eraser as external erase and resets its kernel base. The pressure mappings are retained.','supported'))
         apply_krita_sampling(d,notes)
     return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':1,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}

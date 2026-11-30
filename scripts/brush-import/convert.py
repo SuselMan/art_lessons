@@ -520,7 +520,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     from mypaint_sampling257 import sampling_profile
     surface=descriptor.get('mypaint')
     if isinstance(surface,dict) and 'inputPolicy' in surface:
-        if parent is not None or descriptor.get('version') not in (55,156,177,195,244,255,256,257) or surface['inputPolicy']!='krita-freehand-v1':
+        if parent is not None or descriptor.get('version') not in (55,156,177,195,244,255,256,257) or surface['inputPolicy'] not in ('krita-freehand-v1','krita-freehand-v2'):
             raise ValueError('Invalid MyPaint freehand input policy')
     descriptor=sampling_profile(descriptor,parent)
     hair=descriptor.get('bristle')
@@ -1538,18 +1538,9 @@ def main():
     args=ap.parse_args(); catalog=Catalog(args.output)
     for path in args.sources:
         if path.name.endswith('.grafetto-brushes.json'): portable_bundle(path,catalog)
-        elif path.suffix.lower()=='.myb':
-            data=path.read_bytes()
-            if data.startswith(b'\x89PNG\r\n\x1a\n'):
-                from krita_import import convert_krita
-                convert_krita(path,catalog)
-            else:
-                from mypaint_import import mypaint_preset
-                preview=path.with_name(path.stem+'_prev.png')
-                catalog.brushes.append(mypaint_preset(data,path.name,catalog,preview.read_bytes()if preview.exists()else None))
         elif path.suffix.lower()=='.abr': photoshop(path,catalog)
         elif path.suffix.lower() in ('.brush','.brushset'): procreate(path,catalog)
-        elif path.suffix.lower() in ('.kpp','.bundle'):
+        elif path.suffix.lower() in ('.kpp','.myb','.bundle'):
             from krita_import import convert_krita
             convert_krita(path,catalog)
         else: ap.error('Unsupported extension: '+path.suffix)

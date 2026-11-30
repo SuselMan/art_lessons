@@ -1,10 +1,10 @@
 # Krita MyPaint colour sampling
 
-New root KPP imports and JSON MyPaint brushes in Krita bundles with active
+New root KPP imports and raw MyPaint brushes (standalone or bundled) with active
 smudge select the rectangular surface sampler. Untimed direct-tilt KPP uses
 revision 257. Timed, erasing, and bundle profiles keep their respective input
 and erase rules and carry the explicit sampling field. Saved profiles lacking
-the field and standalone MyPaint imports use their recorded tiled sampler.
+the field use their recorded tiled sampler.
 
 Krita bd6e8d0 MyPaintSurface::getColorImpl uses an integer rectangle centred at
 the brush location, the outer-circle test, signed Qt-rounded weights and an
@@ -21,7 +21,7 @@ also applies during replay and stroke completion.
 
 ## Freehand input for new imports
 
-The root MyPaint descriptor records `inputPolicy: "krita-freehand-v1"` for
+The root MyPaint descriptor records `inputPolicy: "krita-freehand-v2"` for
 new KPP, bundled and standalone MyPaint imports. The policy follows the brush
 as it moves through timer, host refresh, external erase and sampling profiles.
 Saved descriptors without the field keep their original tilt scale, first call
@@ -69,3 +69,30 @@ surface callback ignores the lock-alpha argument and handles colorize inside
 the dab. Opacity mapping in the kernel and changes made by the host opacity
 control are separate stages. A source comparison of these inputs does not
 establish identical random sequences, device timing or pixel output.
+
+
+## Base values applied by the host
+
+Krita sets the three colour bases from its foreground colour. In the RGB path,
+saturation below 1e-6 gives a hue of −1 degree. The new freehand policy
+passes that sentinel divided by 360 to libmypaint. It also passes the
+logarithm of half the recorded positive diameter, including a preset base of
+−2 (diameter about 0.271 px). The kernel then evaluates mappings and clamps
+the actual dab radius. Earlier policies retain the 0.2 px host base-radius
+floor and their achromatic hue of zero.
+
+A raw MYB sets EraserMode from its float eraser base rounded by Qt. From 0.5
+upwards, new imports select the existing external erase callback and reset
+the kernel eraser base to zero while retaining its dynamic inputs. KPP sets
+this mode independently in its outer settings. A KPP composite of erase alone
+selects external erase while keeping the kernel base. Both profiles replay
+their recorded choice. The native lock-alpha argument is ignored. Grafetto
+still uses the Q15 tiled rasterizer for normal and colorize coverage.
+
+Preset opacity at unit host opacity reaches the kernel as authored. Grafetto's
+opacity control scales both opaque base and mapping ordinates, and its pressure
+switches can suppress selected pressure mappings. Krita's interactive opacity
+setter replaces the base. Raw MYB loading also round-trips the radius, hardness
+and opacity options through Krita's option writer, which can round curve points.
+These interactive controls and option serialization are separate from the
+setting-ID and mapping-input transfer documented here.

@@ -30,11 +30,17 @@ class MyPaintTimer177(unittest.TestCase):
     elif kind=='spacing':d['behavior']['spacing']['coefficient']=.5
     elif kind=='policy':d['mypaint']['surfacePolicy']='surface2'
     with self.subTest(kind=kind),self.assertRaises(ValueError):validate_portable_profile(d,parent={}if kind=='child'else None)
- def test_old55_156wholeobjects_andinternal60_unchanged(self):
+ def test_saved55_156_and_new_freehand_use_internal60(self):
   expected=json.loads((Path(__file__).parent/'fixtures/mypaint_pre177.json').read_text())
   for paint in(False,True):
    with tempfile.TemporaryDirectory()as t:
-    c=Catalog(Path(t));x=preset(self.raw(flag='false',paint=paint),'Old.kpp',c,{});self.assertEqual(x,expected[str(paint)]);self.assertEqual(x['descriptor']['version'],156 if paint else 55);self.assertEqual(x['descriptor']['behavior']['timing']['rate'],60)
+    saved=expected[str(paint)]['descriptor'];validate_portable_profile(saved)
+    d=preset(self.raw(flag='false',paint=paint),'Old.kpp',Catalog(Path(t)),{})['descriptor']
+    self.assertEqual(d['mypaint']['inputPolicy'],'krita-freehand-v2')
+    self.assertNotEqual(d['id'],saved['id'])
+    self.assertEqual({key:value for key,value in d['mypaint'].items() if key!='inputPolicy'},saved['mypaint'])
+    self.assertEqual(d['version'],saved['version']);self.assertEqual(d['behavior'],saved['behavior'])
+    self.assertEqual(d['behavior']['timing']['rate'],60)
  def test_standalone_MYB_notpromoted_andcanonicalonly_origin(self):
   with tempfile.TemporaryDirectory()as t:
    c=Catalog(Path(t));raw=json.dumps(self.document()).encode()
