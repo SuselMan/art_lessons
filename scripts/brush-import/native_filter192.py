@@ -1,7 +1,6 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
 import copy
-import hashlib
 import re
 import xml.etree.ElementTree as ET
 from collections import ChainMap
@@ -78,8 +77,8 @@ def lower_filter192(data,root,params,name,catalog,external):
         f={'version':3,'kind':params['Filter/id']}
     elif params.get('Filter/id')=='noise':
         # Native FilterOp replaces the copied property with factory config
-        # loaded from the root. Missing seeds use a stable source-derived
-        # replacement, captured in the descriptor for deterministic replay.
+        # loaded from the root. Null slots request a new seed at each
+        # process invocation, derived from the recorded gesture stream.
         config=_root_filter_config(root)
         if set(config)-{'level','opacity','grayscale','seedThreshold','seedRed','seedGreen','seedBlue'}:raise ValueError('Unknown Noise setting')
         def integer(key,default,limit):
@@ -89,10 +88,10 @@ def lower_filter192(data,root,params,name,catalog,external):
             return value
         keys=('seedThreshold','seedRed','seedGreen','seedBlue')
         missing_noise_seeds=[key for key in keys if key not in config]
-        seeds=[integer(key,None,2147483647) if key in config else int.from_bytes(hashlib.sha256(b'grafetto-noise-seed-v1\0'+key.encode()+b'\0'+data).digest()[:4],'big') & 0x7fffffff for key in keys]
+        seeds=[_qt_int_strict(config[key]) if key in config else None for key in keys]
         gray=config.get('grayscale','false').lower()
         if gray not in ('true','false','1','0'):raise ValueError('Invalid Noise grayscale')
-        f={'version':3,'kind':'noise','level':integer('level',50,100),'opacity':integer('opacity',100,100),'grayscale':gray in ('true','1'),'seeds':seeds}
+        f={'version':280,'kind':'noise','level':integer('level',50,100),'opacity':integer('opacity',100,100),'grayscale':gray in ('true','1'),'seeds':seeds}
     elif params.get('Filter/id')=='hsvadjustment':
         config=_root_filter_config(root)
         if set(config)-{'h','s','v','type','colorize','compatibilityMode'}:raise ValueError('Unknown HSV adjustment setting')
@@ -177,8 +176,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='hardBlur':result['compatibility'].append(compatibility('hardBlurFilter','Native circular radius10 convolution with antialiased edge; color-space conversion and byte rounding remain approximate.'))
     if f['kind']=='softBlur':result['compatibility'].append(compatibility('softBlurFilter','Circular native Blur approximated by a separable Gaussian with matched variance; exact kernel shape and Qt rounding differ.'))
     if f['kind']=='noise':
-        result['compatibility'].append(compatibility('noiseFilter','Native threshold, per-channel seeds and opacity retained with deterministic coordinate noise; Krita uses a different random generator, so its exact speckle pattern differs.'))
-        if missing_noise_seeds:result['compatibility'].append(compatibility('noiseMissingSeeds','Missing seeds '+', '.join(missing_noise_seeds)+' use deterministic source-derived values captured for replay; Krita selects fresh random defaults during processing.'))
+        result['compatibility'].append(compatibility('noiseFilter','Native salted 64-bit coordinate noise, strict threshold, RGB byte truncation and integer opacity weights retained. Color-space conversion and premultiplied mixing can differ.'))
+        if missing_noise_seeds:result['compatibility'].append(compatibility('noiseMissingSeeds','Missing seeds '+', '.join(missing_noise_seeds)+' are selected for each filter request from the recorded gesture random stream.'))
     if warning:result['compatibility'].append(compatibility('filterText192',warning))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     finalize_identity(d,data)

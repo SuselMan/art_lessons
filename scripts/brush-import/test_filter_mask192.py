@@ -230,7 +230,7 @@ class Filter192Tests(unittest.TestCase):
             self.assertEqual(records[0]['descriptor'],records[1]['descriptor'])
             f=records[0]['descriptor']['filter'];self.assertEqual(f['seeds'][1],42);self.assertTrue(scope192(records[0]['descriptor']))
             self.assertTrue(any(n['feature']=='noiseMissingSeeds' and n['status']=='approximate' for n in records[0]['compatibility']))
-            self.assertEqual(len(set(f['seeds'])),4)
+            self.assertEqual(f['seeds'],[None,42,None,None]);self.assertEqual(f['version'],280)
     def test_hsv_saturation_native_mode_and_rejections(self):
         config='<filterconfig><param name="type">0</param><param name="h">0</param><param name="s">50</param><param name="v">0</param><param name="colorize">false</param><param name="compatibilityMode">false</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
