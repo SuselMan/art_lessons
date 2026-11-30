@@ -28,5 +28,3 @@ u_resolution to the coverage framebuffer dimensions. This makes the width
 one texel on the layer in author, preview and replay. Camera zoom is applied
 when the layer is displayed. The existing capsule coverage and subdivision
 approximate Qt antialiasing and joins. Pixel parity has not been established.
-
-The standalone historical prototype patch predates authored-width capture.
