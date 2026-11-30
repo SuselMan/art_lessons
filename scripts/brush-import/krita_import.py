@@ -64,13 +64,12 @@ def preset_preview(image):
 def xml(data):
     if len(data) > MAX_XML or re.search(r'<!ENTITY',data,re.IGNORECASE):
         raise ValueError('Krita XML exceeds limit or declares entities')
-    # Some Krita presets serialize the binary pattern MD5 as a string containing
-    # XML-forbidden control characters, or as a bytearray that is not UTF-8.
-    # This legacy cache key is never used for resolving resources; the actual
-    # pattern data and PatternMD5Sum remain intact. Do not relax XML parsing
-    # for any other field.
-    data = re.sub(r'(<param\b(?=[^>]*\bname="Texture/Pattern/PatternMD5")(?=[^>]*\btype="(?:string|bytearray)")[^>]*>)(?:<!\[CDATA\[.*?\]\]>|[^<]*)(</param>)',
-                  r'\1\2', data, flags=re.DOTALL)
+    # KisPaintOpPreset::loadFromDevice repairs these legacy serializations
+    # before passing the preset to QDomDocument.
+    data = data.replace('<curve><![CDATA[', '<curve>').replace(']]></curve>', '</curve>')
+    pattern_md5 = re.search(r'<param (?:type="string" )?name="Texture/Pattern/PatternMD5"(?: type="string")?><!\[CDATA\[(.+?)\]\]></param>', data)
+    if pattern_md5 and re.search(r'[^a-zA-Z0-9+/=]', pattern_md5[1]):
+        data = data.replace(pattern_md5[0], '')
     root = ET.fromstring(data)
     count = 0
     def visit(node, depth=0):
@@ -94,6 +93,13 @@ def xml(data):
 # Retain original engine through adapters that construct private Pixel presets.
 _SOURCE_SCOPE = ContextVar('krita_canonical_source_scope', default=None)
 _LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=False)
+
+def _embedded_kpp_resources(root, version=None):
+    if _LEGACY_RESOURCE_POLICY.get() or version == '2.2':
+        return ()
+    group = root.find('resources')
+    return () if group is None else group.findall('resource')
+
 
 
 def _canonical_not_checkable(params, option):
@@ -887,8 +893,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     checksum_mismatches = []
     external_hashes = {}
     matched_payloads = {}
-    def external_match(filename, md5, *, pattern=False):
-        pool = dict(external)
+    def in_namespace(key, resource_type):
+        parts = PurePosixPath(key).parts
+        if key in archive_external or (len(parts) > 1 and parts[0] in ('patterns', 'brushes')):
+            return parts[:1] == (resource_type,)
+        return True
+
+    def external_match(filename, md5, resource_type):
+        pattern = resource_type == 'patterns'
+        pool = {key: value for key, value in external.items() if not resource_type
+                or in_namespace(key, resource_type)}
         if pattern:
             # Pattern lookup must not consider a brush, gradient, or other
             # typed bundle member just because it shares the checksum. A
@@ -936,7 +950,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # Native 2.2 presets resolve linked resources externally; only 5.0
     # interprets the embedded resource element. Carry the root policy through
     # synthetic adapters and mask PNGs even if their metadata is absent/5.0.
-    for resource in ([] if _LEGACY_RESOURCE_POLICY.get() or image.info.get('version')=='2.2' else root.findall('./resources/resource')):
+    embedded_resources = _embedded_kpp_resources(root, image.info.get('version'))
+    for resource in embedded_resources:
         filename = resource.get('filename') or resource.get('name', '')
         if not filename or len(resource.text or '') > MAX_XML:
             raise ValueError('Invalid embedded Krita resource')
@@ -946,7 +961,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Invalid Krita resource reference checksum')
         # Native exactMatch runs BEFORE embedded decoding, even for a nonempty
         # payload. Supplied MD5 is authoritative; no filename fallback on miss.
-        selected = external_match(filename, md5.lower(), pattern=resource.get('type') == 'patterns')
+        selected = external_match(filename, md5.lower(), resource.get('type'))
         selected_name = filename
         if selected is not None:
             payload, selected_name = selected
@@ -956,20 +971,28 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             payload = base64.b64decode(encoded, validate=True)
             if len(md5) == 32 and hashlib.md5(payload).hexdigest() != md5.lower():
                 checksum_mismatches.append(filename)
-        if filename in reference_resources and reference_resources[filename] != payload:
+        # Resource filenames are local to the type, including side-loaded
+        # files forwarded to child presets through the external map.
+        resource_type = resource.get('type')
+        key = filename
+        if resource_type in ('patterns', 'brushes') and not filename.startswith(resource_type + '/'):
+            key = resource_type + '/' + filename
+        if key in reference_resources and reference_resources[key] != payload:
             raise ValueError('Conflicting Krita resource reference: '+filename)
-        reference_resources[filename] = payload
-        reference_resource_names[filename] = selected_name
-        reference_resource_types.setdefault(filename,set()).add(resource.get('type'))
-        reference_resource_origins[filename]=selected_name if selected is not None else None
-        resources[filename] = payload
-        # Krita 5/6 may store a brush resource name without the PNG suffix.
-        if resource.get('type') == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
-            alias=filename+'.png'
-            if alias in reference_resources and reference_resources[alias] != payload:raise ValueError('Conflicting Krita resource reference: '+alias)
-            reference_resources[alias]=payload;reference_resource_types.setdefault(alias,set()).add('brushes');resources[alias]=payload
+        reference_resources[key] = payload
+        reference_resource_names[key] = selected_name
+        reference_resource_types.setdefault(key,set()).add(resource_type)
+        reference_resource_origins[key] = selected_name if selected is not None else None
+        resources[key] = payload
+        if resource_type == 'brushes' and not PurePosixPath(filename).suffix and payload.startswith(b'\x89PNG\r\n\x1a\n'):
+            alias = key+'.png'
+            if alias in reference_resources and reference_resources[alias] != payload:
+                raise ValueError('Conflicting Krita resource reference: '+alias)
+            reference_resources[alias] = payload
+            reference_resource_types.setdefault(alias,set()).add('brushes')
+            resources[alias] = payload
     name_matched=False
-    def resource(filename, *, pattern=False, md5='', name=''):
+    def resource(filename, *, brush=False, pattern=False, md5='', name=''):
         nonlocal name_matched
         # Texture bestMatch prefers checksum over filename, regardless of the
         # filename's extension. Only explicitly scoped pattern resources may
@@ -1049,12 +1072,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Unsupported unresolved Krita pattern name: '+name)
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
-        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set()))]
+        bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set())) and (not brush or reference_resource_types[key] & {None, 'brushes'})]
         if bound:
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
         pool = dict(resources)
+        if brush:
+            for key in list(pool):
+                types = reference_resource_types.get(key)
+                if (types is not None and not types & {None, 'brushes'}) or (
+                        types is None and not in_namespace(key, 'brushes')):
+                    pool.pop(key)
         if pattern:
             for key,types in reference_resource_types.items():
                 if 'patterns' not in types:pool.pop(key,None)
@@ -1397,7 +1426,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         image_erase262=False
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
-            pipe=gih(resource(filename),preserve_color=True)
+            pipe=gih(resource(filename, brush=True),preserve_color=True)
             wide_random234=(pipe['mode']=='random' and len(pipe['frames'])>256 and
                 engine=='paintbrush' and not depth and _allow_texture_material and not COMPONENT190.get()
                 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush')
@@ -1528,12 +1557,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('gihColour','RGBA pipe colour is approximated as alpha coverage; coloured stamp pixels are not retained.','unsupported'))
         else:
             abr_image=None
-            try:payload=resource(filename)
+            try:payload=resource(filename, brush=True)
             except ValueError as error:
                 if kind!='abr_brush' or not str(error).startswith('Missing Krita resource: '):raise
                 # Qt computes the sample MD5 from its own PNG encoding. Do not
                 # guess equality from PIL output or ignore linked checksums.
-                if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or root.findall('./resources/resource'):
+                if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or embedded_resources:
                     raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
                 match=re.fullmatch(r'(.+)_([1-9][0-9]*)',PurePosixPath(filename).name,re.IGNORECASE)
                 if not match:raise ValueError('Unsupported Krita ABR sample name') from None

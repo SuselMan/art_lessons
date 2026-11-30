@@ -39,7 +39,7 @@ def read_original(catalog,descriptor):
 
 
 class SprayImageImportTest(unittest.TestCase):
-    def test_captured_image_rejects_embedded_name_and_brush_alias_collisions(self):
+    def test_captured_image_survives_embedded_name_and_brush_alias_collisions(self):
         from krita_spray_image import capture_spray_image
         payload=encoded(Image.new('RGBA',(3,2),(20,80,160,100)))
         _,_,(captured,_)=capture_spray_image('particle.png',lambda _:payload)
@@ -50,8 +50,9 @@ class SprayImageImportTest(unittest.TestCase):
                 ET.SubElement(resources,'resource',{'filename':filename,'type':kind,'md5sum':hashlib.md5(other).hexdigest()}).text=base64.b64encode(other).decode()
                 meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'))
                 out=io.BytesIO();Image.new('RGB',(2,2)).save(out,format='PNG',pnginfo=meta)
-                with self.assertRaisesRegex(ValueError,'Conflicting captured Spray image'):
-                    preset(out.getvalue(),'collision.kpp',Catalog(Path(tmp)),{'particle.png':payload})
+                catalog = Catalog(Path(tmp))
+                result = preset(out.getvalue(),'collision.kpp',catalog,{'particle.png':payload})
+                self.assertEqual(read_original(catalog,result['descriptor']), ((3,2), [(20,80,160,100)]*6))
 
     def test_legacy_external_image_does_not_enable_embedded_resources(self):
         payload=encoded(Image.new('RGBA',(3,2),(20,80,160,100)))

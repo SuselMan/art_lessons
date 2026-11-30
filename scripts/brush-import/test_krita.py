@@ -51,6 +51,20 @@ class KritaTests(unittest.TestCase):
                 if version not in ('2.2','5.0'):
                     self.assertIn('KPP version',catalog.skipped[0]['reasons'][0])
 
+    def test_only_first_direct_resource_group_is_loaded(self):
+        invalid = '<resources><resource filename="bad.gbr" md5sum="invalid"/></resources>'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'groups.kpp'
+            path.write_bytes(kpp(resources='<wrapper>'+invalid+'</wrapper><resources/>'+invalid))
+            catalog = convert.Catalog(Path(tmp)/'out')
+            convert_krita(path,catalog)
+            self.assertEqual(len(catalog.brushes),1,catalog.skipped)
+
+    def test_legacy_nested_curve_cdata_and_untyped_binary_md5(self):
+        root = xml('<Preset><param><![CDATA[<curve><![CDATA[0,0;1,1;]]></curve>]]></param>'
+                   '<param name="Texture/Pattern/PatternMD5"><![CDATA[x\x0ey]]></param></Preset>')
+        self.assertEqual([p.text for p in root], ['<curve>0,0;1,1;</curve>'])
+
     def test_legacy_resource_policy_survives_adapters_and_is_reset(self):
         mask='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
         cases=[('paintbrush',''),('paintbrush','<param name="PaintOpSettings/isAirbrushing">true</param>'),('paintbrush',mask),('duplicate',''),('spraybrush','<param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>')]

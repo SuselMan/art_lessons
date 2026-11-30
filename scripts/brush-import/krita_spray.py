@@ -53,7 +53,7 @@ def validate_spray_source146(d,depth=0):
 
 
 def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
-    from krita_import import preset, enabled, numeric, xml, native_transfer, _BundleResources, _pattern_bundle_resources
+    from krita_import import preset, enabled, numeric, xml, native_transfer, _embedded_kpp_resources
     from sketch_spray194 import COMPONENT194
     from native_timing195 import _native_bool
     whole194=COMPONENT194.get()
@@ -161,18 +161,23 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             # has been resolved. Pass them as an external overlay, never as an
             # embedded XML resource subject to the root KPP version policy.
             from pathlib import PurePosixPath
-            if any(PurePosixPath(key).name==captured_name for key in external):
-                raise ValueError('Conflicting captured Spray image resource')
-            for item in root.findall('./resources/resource'):
-                original=item.get('filename') or item.get('name','')
-                basename=PurePosixPath(original).name
-                # The common resolver additionally aliases extensionless brush
-                # resources to .png when their decoded payload is PNG.
-                alias=basename+'.png' if item.get('type')=='brushes' and not PurePosixPath(original).suffix else basename
-                if captured_name in (basename,alias):
-                    raise ValueError('Conflicting captured Spray image resource')
-            external=_BundleResources(external,_pattern_bundle_resources(external))
-            external[captured_name]=captured_png
+            from collections import ChainMap
+            occupied = {PurePosixPath(key).name for key in external}
+            for item in _embedded_kpp_resources(root):
+                original = PurePosixPath(item.get('filename') or item.get('name', ''))
+                occupied.add(original.name)
+                if item.get('type') == 'brushes' and not original.suffix:
+                    occupied.add(original.name + '.png')
+            private_name = captured_name
+            suffix = 0
+            while private_name in occupied:
+                suffix += 1
+                private_name = f'{captured_name[:-4]}-{suffix}.png'
+            if private_name != captured_name:
+                definition = ET.fromstring(base_params['brush_definition'])
+                definition.set('filename', private_name)
+                base_params['brush_definition'] = ET.tostring(definition, encoding='unicode')
+            external = ChainMap({private_name: captured_png}, external)
         else:
             definition=ET.Element('Brush',{'type':'auto_brush','spacing':'0.1','useAutoSpacing':'0','angle':'0'})
             ET.SubElement(definition,'MaskGenerator',{'diameter':str(max(width,height)),'type':'rect' if shape_id in (1,3) else 'circle','ratio':str(min(width,height)/max(width,height)),'id':'default','hfade':'1','vfade':'1','spikes':'2','antialiasEdges':'1'})
