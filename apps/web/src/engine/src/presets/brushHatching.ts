@@ -13,5 +13,8 @@ export function hatchingPlacement(h:BrushHatching,controls:{angle:number;cross:n
 }
 /** Reduce world phase on CPU, preserving tile seams even far from origin. */
 export function hatchingPlane(angle:number,separation:number,origin:readonly[number,number],tileX:number,tileY:number,subpixel:boolean):[number,number,number,number]{
+ // Native fmod(offset, 0) yields no intersections in either line iterator.
+ // A disabled plane keeps the background pass and avoids a NaN on the GPU.
+ if(separation===0)return[0,0,0,0]
  const nx=-Math.sin(angle),ny=Math.cos(angle),period=subpixel||Math.abs(ny)<1e-8?separation:Math.max(.1,Math.floor(separation/Math.abs(ny))*Math.abs(ny)),v=nx*(tileX-origin[0])+ny*(tileY-origin[1]);return[nx,ny,((v%period)+period)%period,period]
 }

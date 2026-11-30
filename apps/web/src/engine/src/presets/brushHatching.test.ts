@@ -9,6 +9,13 @@ it('the versioned hatching shader applies noise before hatching coverage',()=>{c
 import{createBrushStampFragment}from'../raster/brushBehaviorShaders'
 const h:BrushHatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true}
 const c={angle:1,cross:1,separation:1,thickness:1}
+it('suppresses every zero-period line and keeps the unit separation multiplier',()=>{
+ expect(isBrushHatching({...h,separation:0})).toBe(true)
+ for(const angle of [0,Math.PI/2,-.37])for(const subpixel of [true,false])
+  expect(hatchingPlane(angle,0,[0,0],512,-512,subpixel)).toEqual([0,0,0,0])
+ for(const value of [0,.5,1])
+  expect(hatchingPlacement({...h,intervals:1,dynamics:{separation:[]}},{...c,separation:value}).separation).toBe(h.separation)
+})
 it('clamps zero nominal thickness to one pixel for every sensor value',()=>{
  expect(isBrushHatching({...h,thickness:0})).toBe(true)
  expect(isBrushHatching({...h,thickness:-.1})).toBe(false)
@@ -19,7 +26,7 @@ it('moire replaces the base hatch and uses the cross sensor angle',()=>{expect(h
 it('uses native closed-upper dyadic separation intervals',()=>{const b={...h,dynamics:{separation:[]}};expect([0,.25,.5,.75,1].map(separation=>hatchingPlacement(b,{...c,separation}).separation)).toEqual([16,16,8,4,2])})
 it('rounds thickness and retains a minimum one-pixel contact',()=>{expect(hatchingPlacement(h,{...c,thickness:0}).thickness).toBe(1);expect(hatchingPlacement({...h,thickness:2.6},c).thickness).toBe(3)})
 it('world phase matches across tile boundaries and negative coordinates',()=>{const angle=.37,sep=18,a=hatchingPlane(angle,sep,[20,-30],-512,0,true),b=hatchingPlane(angle,sep,[20,-30],0,0,true);const mod=(v:number)=>(v%sep+sep)%sep;expect(mod(a[0]*512+a[2])).toBeCloseTo(b[2],10);expect(a[2]).toBeGreaterThanOrEqual(0);expect(a[2]).toBeLessThan(sep)})
-it('validates geometry and generates an opt-in shader without changing legacy',()=>{expect(isBrushHatching(h)).toBe(true);expect(isBrushHatching({...h,separation:0})).toBe(false);expect(isBrushHatching({...h,extra:true})).toBe(false);const legacy=createBrushStampFragment(true,true,true),s=hatchingStampFragment(legacy);expect(s).toContain('hatchLine');expect(legacy).not.toContain('hatchLine');expect(()=>hatchingStampFragment('bad')).toThrow()})
+it('validates geometry and generates an opt-in shader without changing legacy',()=>{expect(isBrushHatching(h)).toBe(true);expect(isBrushHatching({...h,separation:-1})).toBe(false);expect(isBrushHatching({...h,extra:true})).toBe(false);const legacy=createBrushStampFragment(true,true,true),s=hatchingStampFragment(legacy);expect(s).toContain('hatchLine');expect(legacy).not.toContain('hatchLine');expect(()=>hatchingStampFragment('bad')).toThrow()})
 it('assembles a coloured request before common opacity and keeps historical line-only branch explicit',()=>{
  const source=hatchingStampFragment(createBrushStampFragment(true,true,true))
  expect(source).toContain('uniform vec4 u_hatchBackground')

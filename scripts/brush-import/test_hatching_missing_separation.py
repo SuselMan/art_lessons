@@ -9,7 +9,7 @@ from test_krita import kpp
 
 
 class HatchingMissingSeparationTests(unittest.TestCase):
-    def test_public_import_rejects_native_zero_and_keeps_explicit_positive(self):
+    def test_public_import_keeps_native_zero_and_explicit_positive(self):
         cases = [('missing', '', True), ('zero', '<param name="Hatching/separation">0</param>', False),
                  ('positive', '<param name="Hatching/separation">6</param>', False)]
         with tempfile.TemporaryDirectory() as tmp:
@@ -20,10 +20,9 @@ class HatchingMissingSeparationTests(unittest.TestCase):
                     path.write_bytes(kpp(engine='hatchingbrush', resources=params, implicit_hatching_separation=missing))
                     catalog = Catalog(root / ('out-' + name))
                     convert_krita(path, catalog)
-                    self.assertEqual(len(catalog.brushes), int(name == 'positive'))
-                    self.assertEqual(len(catalog.skipped), int(name != 'positive'))
-                    if missing:
-                        self.assertIn('missing separation', catalog.skipped[0]['reasons'][0])
+                    self.assertEqual(catalog.skipped, [])
+                    hatch = catalog.brushes[0]['descriptor']['hatching']
+                    self.assertEqual(hatch['separation'], 6 if name == 'positive' else 0)
 
     def test_bundle_keeps_valid_neighbor(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -34,8 +33,9 @@ class HatchingMissingSeparationTests(unittest.TestCase):
                 bundle.writestr('paintoppresets/valid.kpp', kpp(engine='hatchingbrush'))
             catalog = Catalog(root / 'out')
             convert_krita(path, catalog)
-            self.assertEqual([row['source'] for row in catalog.brushes], ['valid.kpp'])
-            self.assertIn('missing separation', catalog.skipped[0]['reasons'][0])
+            self.assertEqual({row['source']: row['descriptor']['hatching']['separation'] for row in catalog.brushes},
+                             {'missing.kpp': 0, 'valid.kpp': 6})
+            self.assertEqual(catalog.skipped, [])
 
 
 if __name__ == '__main__':
