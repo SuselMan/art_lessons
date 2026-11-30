@@ -15,7 +15,13 @@ def dyna_preset(data,root,params,name,catalog,external):
     # Krita 3 reads only the historically misspelled key; the correctly
     # spelled property does not activate the second circle.
     two_circles=_native_bool(params,'Dyna/useTwoCirles')
-    if params.get('PaintOpAction') != '1':raise ValueError('DynaDraw Wash or unrecognized painting mode is unsupported')
+    # paintIncremental compares getInt("PaintOpAction", WASH) to BUILDUP.
+    action_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
+    bytearray=action_node is not None and action_node.get('type')=='bytearray'
+    raw=params.get('PaintOpAction','2')
+    if bytearray:raw=raw.split('\x00',1)[0]
+    # Python strips these four ASCII separators; QChar::isSpace does not.
+    wash=any(c in raw for c in '\x1c\x1d\x1e\x1f') or qt_text_int(raw,bytearray=bytearray)!=1
     # Krita 3 reads a double into quint8: finite values in [0, 1) truncate
     # to the circle action. Actions 1..3 use the same truncation.
     action=number('Dyna/action',0)
@@ -36,7 +42,7 @@ def dyna_preset(data,root,params,name,catalog,external):
     line=_native_bool(params,'Dyna/enableLine')
     dyna={'version':2 if two_circles else 1,'mass':mass,'drag':drag,'diameter':diameter}
     if two_circles:dyna['twoCircles']=True
-    if action or line or diameter>32:
+    if wash or action or line or diameter>32:
         count=uint16('Dyna/lineCount') if action==3 else 0
         if count>99:raise ValueError('DynaDraw line count exceeds native UI')
         dyna.update(version=3,action=action,enableLine=line,twoCircles=two_circles and action==0,
@@ -45,7 +51,7 @@ def dyna_preset(data,root,params,name,catalog,external):
                     fixedAngle=_native_bool(params,'Dyna/useFixedAngle') and action!=0,
                     angle=bounded('Dyna/angle',0,360) if action!=0 and _native_bool(params,'Dyna/useFixedAngle') else 0,
                     lineCount=count,lineSpacing=bounded('Dyna/lineSpacing',0,99.99) if action==3 else 0)
-    d=descriptor(data,'');d.update(version=278 if dyna['version']==3 else 210,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
+    d=descriptor(data,'');d.update(version=278 if dyna['version']==3 else 210,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken' if wash else 'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
     note=compatibility('dynaDraw','Legacy filtered movement and selected drawing action retained. Host callback subdivision and raster rounding may differ from Krita 3.')
     im=Image.open(io.BytesIO(data));im.load()
     return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':max(.01,int(diameter)),'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}
