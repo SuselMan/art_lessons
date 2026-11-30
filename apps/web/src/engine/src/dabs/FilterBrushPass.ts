@@ -1,4 +1,4 @@
-import{FILTER_GAUSSIAN_BLUR_GLSL}from'./filterGaussianKernel'
+import{FILTER_GAUSSIAN_BLUR_GLSL,WIDE_BLUR}from'./filterGaussianKernel'
 import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 import{isPosterizeBrushFilter,type BrushFilter}from'@grafetto/shared'
 import{AccumulationBuffer}from'../buffers/AccumulationBuffer'
@@ -10,30 +10,6 @@ import{createProgram,createFullscreenQuad}from'../raster/utils'
 import{filterKernel,filterReach}from'../presets/brushFilter'
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const BLUR=FILTER_GAUSSIAN_BLUR_GLSL
-// Two adjacent coefficients share one linear texture sample on either side.
-const WIDE_BLUR=`precision highp float;
-uniform sampler2D u_source;
-uniform vec2 u_resolution,u_step,u_kernel;
-void main(){
- vec2 uv=gl_FragCoord.xy/u_resolution;
- vec4 color=texture2D(u_source,uv);
- float total=1.,weight=1.,ratio=u_kernel.y;
- float ratioStep=ratio*ratio;
- for(int i=1;i<=93;i+=2){
-  float x=float(i);
-  if(x>u_kernel.x)break;
-  float a=weight*ratio;
-  ratio*=ratioStep;
-  weight=a*ratio;
-  ratio*=ratioStep;
-  float b=x+1.<=u_kernel.x?weight:0.;
-  float pair=a+b;
-  vec2 offset=(x+b/pair)*u_step;
-  color+=pair*(texture2D(u_source,uv+offset)+texture2D(u_source,uv-offset));
-  total+=2.*pair;
- }
- gl_FragColor=color/total;
-}`
 const COMPOSITE=`precision highp float;uniform sampler2D u_original;uniform sampler2D u_mask;uniform sampler2D u_filtered;uniform vec2 u_resolution;uniform vec3 u_patch;uniform vec4 u_filter;
 ${FILTER_POINTWISE_GLSL}
 vec3 straight(vec4 c){return c.a>0.?c.rgb/c.a:vec3(0.);}

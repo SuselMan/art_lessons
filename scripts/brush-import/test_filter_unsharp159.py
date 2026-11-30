@@ -13,7 +13,7 @@ class Unsharp159(unittest.TestCase):
    root=Path(tmp)
    for mode in ('copy','multiply'):
     for smudge in (False,True):
-     for label,config,expected in [('nested',nested,(1,.5,0,True)),('root',nested+explicit,(4,1.5,2,False))]:
+     for label,config,expected in [('nested',nested,(1,.5,0,True)),('root',nested+explicit,(4,1.5,2,False)),('maximum',explicit.replace('>4<','>99.99<'),(99.99,1.5,2,False))]:
       for bundle in (False,True):
        with self.subTest(mode=mode,smudge=smudge,label=label,bundle=bundle):
         raw=kpp(engine='filter',mode=mode,resources='<param name="Filter/id">unsharp</param><param name="Filter/smudgeMode">'+str(smudge).lower()+'</param>'+config)
@@ -26,9 +26,9 @@ class Unsharp159(unittest.TestCase):
  def record(self,root,light=True,smudge=True,amount=.5,threshold=0,radius=1):
   config='<filterconfig><param name="halfSize">'+str(radius)+'</param><param name="amount">'+str(amount)+'</param><param name="threshold">'+str(threshold)+'</param><param name="lightnessOnly">'+str(light).lower()+'</param></filterconfig>'
   file=root/'Own159.kpp';file.write_bytes(kpp(engine='filter',mode='copy',resources='<param name="Filter/id">unsharp</param><param name="Filter/smudgeMode">'+str(smudge).lower()+'</param>'+config));cat=Catalog(root/'native');convert_krita(file,cat);return cat
- def test_nativebothbranches_fullportable_zero_and16radius(self):
+ def test_native_both_branches_portable_including_maximum_radius(self):
   for light in[False,True]:
-   for radius in[0,16]:
+   for radius in[0,16,99.99]:
     with tempfile.TemporaryDirectory()as t:
      root=Path(t);cat=self.record(root,light,radius=radius,amount=.001);self.assertEqual(cat.skipped,[]);d=cat.brushes[0]['descriptor'];self.assertEqual(d['version'],159);self.assertEqual(d['filter']['spatialPolicy'],'unsharp-lab-halo-v1');self.assertEqual(d['filter']['lightnessOnly'],light);env={'library':cat.write(),'assets':{k:base64.b64encode((cat.output/v['file']).read_bytes()).decode()for k,v in cat.assets.items()}};f=root/'own.grafetto-brushes.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,cat.brushes)
  def test_krita_ui_amount_range_and_portable_scope(self):

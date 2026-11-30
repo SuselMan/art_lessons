@@ -536,7 +536,8 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         from image_stamp_erase262 import image_stamp_erase_scope
         if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
     wide_filter=descriptor.get('filter')
-    if isinstance(wide_filter,dict) and wide_filter.get('kind') in ('gaussian','unsharp') and any(type(wide_filter.get(k)) in (int,float) and wide_filter[k]>16 for k in ('radiusX','radiusY')):
+    carried_spatial=(isinstance(wide_filter,dict) and wide_filter.get('spatialPolicy') in ('gaussian-halo-v1','unsharp-lab-halo-v1') and descriptor.get('version') in (153,159,179,186))
+    if isinstance(wide_filter,dict) and not (parent is None and (native195 or carried_spatial)) and wide_filter.get('kind') in ('gaussian','unsharp') and any(type(wide_filter.get(k)) in (int,float) and wide_filter[k]>16 for k in ('radiusX','radiusY')):
         b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None;m=descriptor.get('mixer')
         if (parent is not None or descriptor.get('version')!=52 or descriptor.get('model')!='mixer' or descriptor.get('paperInteraction')!=0
                 or type(wide_filter.get('version')) is not int or wide_filter['version']!=1 or set(wide_filter)!={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly'}

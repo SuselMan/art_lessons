@@ -17,7 +17,7 @@ class FilterTests(unittest.TestCase):
             bad=copy.deepcopy(d);change(bad)
             with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
         with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','100.01'))
-        with self.assertRaises(ValueError):self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)
+        self.assertTrue(self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)['descriptor']['filter']['smudgeMode'])
         for flag in ('Filter/smudgeMode','EraserMode','PressureFlow'):
             with self.subTest(flag=flag),self.assertRaises(ValueError):self.convert(extra=f'<param name="{flag}">yes</param>'+cfg)
         with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">100</param></filterconfig>')
@@ -31,7 +31,7 @@ class FilterTests(unittest.TestCase):
         for change in (lambda x:x['behavior'].update(erase=True),lambda x:x['filter'].update(radiusY=18),lambda x:x['filter'].update(radiusX=19.1)):
             bad=copy.deepcopy(d);change(bad)
             with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
-        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<param name="Filter/smudgeMode">true</param>'+cfg)
+        self.assertTrue(self.convert(kind='unsharp',extra='<param name="Filter/smudgeMode">true</param>'+cfg)['descriptor']['filter']['smudgeMode'])
     def test_wide_gaussian_portable_rejects_forged_erase(self):
         import base64,json
         from convert import portable_bundle

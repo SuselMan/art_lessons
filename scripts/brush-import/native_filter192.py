@@ -117,7 +117,8 @@ def lower_filter192(data,root,params,name,catalog,external):
         if raw_preserve not in ('true','false','1','0'):raise ValueError('Invalid Color Balance luminosity flag')
         f={'version':3,'kind':'colorBalance',**{tone:[channel(axis+'_'+tone)for axis in ('cyan_red','magenta_green','yellow_blue')]for tone in ('shadows','midtones','highlights')},'preserveLuminosity':raw_preserve in ('true','1')}
     else:
-        f=_legacy_filter_preset(png_preset(kernel),kernel,values,name,catalog,external)['descriptor']['filter']
+        f=_legacy_filter_preset(png_preset(kernel),kernel,{p.get('name'):p.text or '' for p in kernel.findall('param')},name,catalog,external,ordinary_wide_spatial=True)['descriptor']['filter']
+    if max(f.get('radiusX',0),f.get('radiusY',0))>16 and f['kind'] in ('gaussian','unsharp') and any(str(params.get(k,'')).lower() not in ('','0','1','false','true') for k in ('Filter/smudgeMode','EraserMode','PressureFlow')):raise ValueError('Invalid wide Filter option')
     if f['kind']=='unsharp':
         if f['threshold']!=int(f['threshold']):raise ValueError('Filter192 Unsharp threshold must be integral')
         f['threshold']=int(f['threshold']);f['spatialPolicy']='unsharp-lab-halo-v1'
