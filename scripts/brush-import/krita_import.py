@@ -755,7 +755,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
             from native_timing195 import decode_native_property
             key=p.get('name')
-            params[key]=raw.decode('latin-1') if (engine,key)==('hatchingbrush','PaintOpAction') else decode_native_property(engine,key,raw)
+            params[key]=decode_native_property(engine,key,raw)
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
