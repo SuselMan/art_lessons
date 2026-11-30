@@ -96,9 +96,9 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
-    # operations Multiply/Subtract are implemented for this family. Krita
+    # operations are available on this mask. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
-    # Wash retains paired texture resources for the captured erase state.
+    # The current effective composite op selects the paired erase texture.
     # Texture options use the same Qt conversions for Wash and Build-up.
     # Keep family sensor normalization independently scoped above.
     texture_qt_scope=family_qt_scope or (wash and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
@@ -134,8 +134,6 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
-    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not wash:
-        raise ValueError('Hatching texture erase inversion is not implemented for Build-up')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
     ignored_flow=strip_unused_native_flow(transformed)
@@ -248,25 +246,28 @@ def hatching_preset(data,root,params,name,catalog,external):
                 h['nativeGeometry']={'version':2,'width':native_image_geometry['width'],'height':native_image_geometry['height']}
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
-    if erase and not wash:
+    if erase:
+        d['behavior']['erase']=True
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not d.get('texture',{}).get('eraseId'):
+        raise ValueError('Hatching texture erase inversion requires a resolved pattern pair')
+    if erase and not wash and not d.get('texture'):
         from hatching_erase224 import hatching_erase224_scope
         d['version']=224
-        d['behavior']['erase']=True
         if not hatching_erase224_scope(d):raise ValueError('Hatching Erase224 requires ordinary untextured root')
     if wash:
         from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope,hatching_noisy_wash266_candidate,hatching_texture_wash267_candidate
         opaque=h.get('opaqueBackground') is True
         from independent_mask190 import COMPONENT190
-        if erase:d['behavior']['erase']=True
         d['version']=267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263 if opaque or erase or d['tip'].get('animation') or COMPONENT190.get() else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
         scope_d={**d,'behavior':{k:v for k,v in d['behavior'].items() if k!='erase'}} if erase and not d.get('texture') and COMPONENT190.get() else d
         if not opaque and COMPONENT190.get():scope_d={**scope_d,'hatching':{**scope_d['hatching'],'opaqueBackground':True}}
         if not (hatching_texture_wash267_candidate(scope_d) if d['version']==267 else hatching_noisy_wash266_candidate(scope_d) if d['version']==266 else hatching_opaque_wash263_scope(scope_d) if d['version']==263 else hatching_wash223_scope(scope_d)):raise ValueError('Hatching Wash requires a supported root profile')
         if d['version']==267 and any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching texture Wash267 requires supported root alpha texture')
-    if not wash and texture_mode in (4,5,6,7,8,9,10,11):
+    erase_texture=bool(d.get('texture') and (erase or 'eraseId' in d['texture']))
+    if not wash and (erase_texture or texture_mode in (4,5,6,7,8,9,10,11)):
         from hatching_texture222 import hatching_texture222_scope
-        d['version']=222
+        d['version']=275 if erase_texture else 222
         if not hatching_texture222_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching Texture222 requires supported root alpha texture')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
     result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Procedural infinite lines clipped by the common tip replace native clipped DDA strokes. Pixel rounding/joins and non-subpixel endpoint rounding differ; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))

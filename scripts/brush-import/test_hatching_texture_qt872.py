@@ -93,7 +93,21 @@ class HatchingTextureQt872(unittest.TestCase):
    with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
     xml=('<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/AutoInvertOnErase">'+value+'</param>')
     p=Path(tmp)/'a.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c)
-    self.assertEqual(c.brushes,[]);self.assertIn('erase inversion',str(c.skipped))
+    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+
+ def test_build_up_erase_pairs_across_scalar_modes(self):
+  image=Image.new('L',(2,2));image.putdata([0,40,160,255]);png=io.BytesIO();image.save(png,format='PNG')
+  for mode in (0,1,2,3,4,11):
+   for erase in ('false','true'):
+    with self.subTest(mode=mode,erase=erase),tempfile.TemporaryDirectory() as tmp:
+     xml=(f'<param name="PaintOpAction">1</param><param name="EraserMode">{erase}</param>'
+          f'<param name="Texture/Pattern/TexturingMode">{mode}</param><param name="Texture/Pattern/Enabled">true</param>'
+          '<param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Pattern/AutoInvertOnErase">true</param>')
+     p=Path(tmp)/'paired.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'a.png':png.getvalue()})
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],275)
+     self.assertEqual(bool(d['behavior'].get('erase')),erase=='true')
+     self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+     if mode in (2,3):self.assertEqual(d['texture']['application']['mode'],'subtract')
 
  def test_qt_integer_offsets_and_cutoffs(self):
   image=Image.new('L',(2,2));image.putdata([10,70,160,240]);png=io.BytesIO();image.save(png,format='PNG')

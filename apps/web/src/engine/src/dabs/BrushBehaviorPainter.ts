@@ -986,7 +986,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     let hatchingSignature:string|undefined
     if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
       const timed=hasHatchingTimedWash195Scope(brush)
-      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:brush.version!==267&&effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
       if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
       hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
     }
@@ -1436,7 +1436,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const primaryTextureId=textureEraseId(brush.texture,effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
-    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===265||brush.version===266||brush.version===267):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
@@ -1878,7 +1878,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267?effectiveErase:undefined)
+      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190)
     if(!healingRequest)target.markContentPainted(bounds)

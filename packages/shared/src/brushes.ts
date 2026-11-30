@@ -593,7 +593,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===267&&(maskRoot!==undefined||!hasHatchingTextureWash267Candidate(d)))return false
     const hatching265=maskRoot===undefined&&hasHatchingMaskWash265Candidate(d)
     if(d.version===265&&!hatching265)return false
-    if(d.version===222&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
+    if((d.version===222||d.version===275)&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
     if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)&&!hasFilterTilt192Scope(d)&&!hasCloneTiltScope(d)&&!hasTangentTiltScope(d)&&!hasStationaryRateTiltScope(d)))return false

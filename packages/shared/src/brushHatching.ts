@@ -35,10 +35,10 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
  // Krita wires the generic texture into the dab cache and the Hatching paintop
  // fetches its mask dab from that same cache, so the texture is a clip on the
  // hatch coverage. Only the alpha operations the engine implements as a clip
- // are admitted here; the material modes and the erase pair stay closed.
+ // are admitted here. Paired textures select their plane at gesture start.
  if(d.texture!==undefined){
   if(!record(d.texture))return false
-  if(d.texture.material!==undefined||d.texture.eraseId!==undefined&&!hasHatchingTextureWash267Candidate(d))return false
+  if(d.texture.material!==undefined||d.texture.eraseId!==undefined&&!hasHatchingTexture222Scope(d)&&!hasHatchingTextureWash267Candidate(d))return false
   const application=d.texture.application
   if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d)||hasHatchingTextureWash267Candidate(d))||typeof application.soft!=='boolean')return false
  }
@@ -48,11 +48,13 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
 /** Extended scalar texture clip for ordinary, non-noisy Hatching. */
 export function hasHatchingTexture222Scope(v:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
- if(!obj(v)||v.version!==222||v.model!=='stamp'||v.paperInteraction!==0||!isBrushHatching(v.hatching)||!obj(v.texture)||!obj(v.tip)||!obj(v.behavior))return false
+ if(!obj(v)||v.version!==222&&v.version!==275||v.model!=='stamp'||v.paperInteraction!==0||!isBrushHatching(v.hatching)||!obj(v.texture)||!obj(v.tip)||!obj(v.behavior))return false
  const t=v.texture,b=v.behavior,r=b.rendering,app=t.application,tip=v.tip
- if(!obj(app)||!['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
+ const paired=v.version===275
+ if(paired&&t.eraseId===undefined&&b.erase!==true)return false
+ if(!obj(app)||!(paired&&['multiply','subtract'].includes(String(app.mode)))&&!['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||!paired&&t.eraseId!==undefined)return false
  if(['mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>tip[k]!==undefined))return false
- return !['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)&&b.erase!==true&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
+ return !['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)&&(paired||b.erase!==true)&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
 
 /** Ordinary constant-pigment Hatching Wash; all other mechanisms stay closed. */
