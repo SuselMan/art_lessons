@@ -2767,6 +2767,9 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.mypaintTiming177=hasMyPaintTimer177Scope(spacingBrush)?spacingBrush!:undefined
     sampler.deformTiming160=hasDeformTimer160Scope(spacingBrush)?spacingBrush!:undefined
     sampler.sketchTiming161=hasSketchTimer161Scope(spacingBrush)?spacingBrush!:undefined
+    // The integral base pen width belongs to this stroke even if the UI
+    // changes size before the delayed BASIC path is flushed.
+    sampler.curvePenWidth = spacingBrush?.curveTrace?.version===3 ? Math.trunc(snapshot.opts.size) : undefined
     sampler.curveHostTiming167=hasCurveHostTimer167Scope(spacingBrush)?spacingBrush!:undefined
     sampler.particleTiming157=hasParticleTimer157Scope(spacingBrush)?spacingBrush!:undefined
     sampler.inputKnots=!!(spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
