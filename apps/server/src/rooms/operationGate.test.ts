@@ -146,3 +146,8 @@ describe('recorded brush random metadata', () => {
     }
   })
 })
+
+it('rejects experimental generator input even for owner until replay is available',()=>{
+ const op={...stroke(OWNER),generatorInput264:{version:1,operations:[]}} as Operation
+ expect(reason(board(),lesson(),op)).toBe('invalid_operation')
+})

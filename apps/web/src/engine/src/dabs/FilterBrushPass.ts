@@ -56,6 +56,7 @@ export class FilterBrushPass{
    }finally{tile.buffer.endDraw()}
    return
   }
+  if(filter.kind!=='gaussian'&&filter.kind!=='unsharp')throw Error('Filter requires native Filter192')
   this.prepare();const gl=this.gl,halo=Math.max(filterReach(filter.radiusX),filterReach(filter.radiusY)),left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
   if(right<=left||bottom<=top)return
   const required=Math.max(right-left,bottom-top)+halo*2,size=2**Math.ceil(Math.log2(Math.max(8,required)))

@@ -1,11 +1,21 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
-export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
- if(d.mypaint===undefined)return d.version!==255&&d.version!==256
+ if(d.mypaint===undefined)return d.version!==255&&d.version!==256&&d.version!==257
  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),m=d.mypaint,b=d.behavior
- if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase','kritaSampling'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ const sampled=m.kritaSampling!==undefined
+ if(sampled&&(m.kritaSampling!=='rectangle-v1'||![55,156,177,195,255,256,257].includes(Number(d.version))))return false
+ if(d.version===257&&(!sampled||m.erase!==false||m.surfacePolicy!==undefined))return false
+ let activeSmudge=false
+ if(d.version===257){
+  if(!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
+  const r=b.rendering,t=d.tip
+  if(!object(r)||Object.keys(r).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||r.mode!=='buildUp'||r.blendMode!=='normal'||r.accumulation!=='directOver'||r.wetEdges!==0||r.burntEdges!==0||r.burntEdgesMode!=='multiply')return false
+  if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
+ }
  if(d.version===255){
   if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
   const r=b.rendering,t=d.tip
@@ -32,8 +42,12 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
    inputs.add(input.id);let previous=-Infinity
    for(const p of input.points){if(!Array.isArray(p)||p.length!==2||p.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1e6)||p[0]<previous)return false;previous=p[0];points++}
   }
+  if(sampled&&(setting.base!==0||setting.inputs.some(input=>input.points.length>0))){
+   if(meta.name==='lock_alpha')return false
+   if(meta.name==='smudge')activeSmudge=true
+  }
  }
- return points<=4096&&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined&&['clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&object(b)&&b.version===2&&b.dual===undefined&&(stationary||timer177||b.timing===undefined||object(b.timing)&&Object.keys(b.timing).length===3&&b.timing.version===1&&b.timing.rate===60&&b.timing.ignoreDistanceSpacing===false)&&b.wetMix===undefined&&b.taper===undefined
+ return (!sampled||activeSmudge)&&points<=4096&&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined&&['clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&object(b)&&b.version===2&&b.dual===undefined&&(stationary||timer177||b.timing===undefined||object(b.timing)&&Object.keys(b.timing).length===3&&b.timing.version===1&&b.timing.rate===60&&b.timing.ignoreDistanceSpacing===false)&&b.wetMix===undefined&&b.taper===undefined
 }
 
 /**177 is ONLY the nativeKPP host clock; libmypaint's internal rate is separate. */

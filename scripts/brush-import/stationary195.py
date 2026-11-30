@@ -58,23 +58,26 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in('particle','curveTrace','bristle','hatching','experiment','mypaint','clone','tangentNormal')and d.get('model')!='stamp':raise ValueError('Native195 family requires stamp')
         if family in('deform','grid')and d.get('model')!='mixer':raise ValueError('Native195 family requires mixer')
         if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','texture','scatter'))and family!='tangentNormal':raise ValueError('Invalid native195 family tip/material')
-        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        if family=='hatching' and r.get('accumulation')=='alphaDarken':
+            from hatching_wash223 import hatching_timed_wash195_scope
+            if not hatching_timed_wash195_scope(d):raise ValueError('Invalid native195 Hatching Wash scope')
         v=d[family]
         if family=='particle':
             obj(v,{'version':exact(1),'count':integer(1,500),'iterations':integer(1,300),'gravity':number(0,1),'weight':number(),'scaleX':number(0,10),'scaleY':number(0,10)})
             if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
         elif family=='deform':obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True)})
         elif family=='curveTrace':
-            obj(v,{'version':enum(1,2),'history':integer(2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
+            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)
         elif family=='hatching':
-            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True)})
+            obj(v,{'version':exact(1),'angle':number(-360,360),'separation':number(.1,10000),'thickness':number(0,1000),'origin':sequence(2,number(-1e9,1e9)),'style':enum('none','perpendicular','minusPlus','plusMinus','moire'),'intervals':integer(2,7),'antialias':boolean,'subpixel':boolean},{'dynamics':lambda x:isinstance(x,dict),'opaqueBackground':exact(True),'nativeGeometry':lambda x:obj(x,{'version':exact(2),'width':integer(1,10000),'height':integer(1,10000)}) if isinstance(x,dict) and x.get('version')==2 else obj(x,{'version':exact(1),'width':integer(1,10000),'height':integer(1,10000),'brushScale':enum(1,2)})})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'angle','cross','separation','thickness'}:raise ValueError('Invalid native195 Hatching dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)
-        elif family=='grid':obj(v,{'version':exact(1),'width':number(1,1024),'height':number(1,1024),'scale':number(.01,10),'offset':sequence(2,number(-1e9,1e9)),'division':integer(0,16),'pressureDivision':boolean,'border':sequence(2,number(0,1000)),'randomBorder':boolean,'shape':integer(0,4),'sampleInput':boolean,'colorPerCell':boolean,'randomOpacity':boolean},{'sourcePolicy':exact('canonical-begin-v1'),'fillBackground':exact(True),'mixBackground':exact(True),'hsv':lambda x:obj(x,{k:number(-1,1)for k in('hue','saturation','value')})})
+        elif family=='grid':obj(v,{'version':exact(1),'width':number(1,1024),'height':number(1,1024),'scale':number(.01,10),'offset':sequence(2,number(-1e9,1e9)),'division':integer(0,25),'pressureDivision':boolean,'border':sequence(2,number(0,1000)),'randomBorder':boolean,'shape':integer(0,4),'sampleInput':boolean,'colorPerCell':boolean,'randomOpacity':boolean},{'sourcePolicy':exact('canonical-begin-v1'),'fillBackground':exact(True),'mixBackground':exact(True),'hsv':lambda x:obj(x,{k:number(-1,1)for k in('hue','saturation','value')})})
         elif family=='experiment':
             if ('fill'in v)!=('patternPolicy'in v):raise ValueError('Incomplete native195 Experiment pattern policy')
             obj(v,{'version':exact(1),'displaceEnabled':boolean,'displace':number(0,100),'speedEnabled':boolean,'speed':number(0,100),'smoothingEnabled':boolean,'smoothing':number(0,1000),'winding':boolean,'hardEdge':boolean},{'fill':exact('canvasPattern'),'patternPolicy':exact('captured-world-repeat-v1')})
@@ -95,7 +98,7 @@ def validate_mypaint195(v):
     import json
     from pathlib import Path
     schema=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text());settings=schema['settings']
-    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'surfacePolicy':exact('krita-legacy-v1')})
+    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1')})
     ids=set();count=0
     for setting in v['settings']:
         obj(setting,{'id':integer(0,len(settings)-1),'base':number(-1e6,1e6),'inputs':lambda x:isinstance(x,list)and len(x)<=16})

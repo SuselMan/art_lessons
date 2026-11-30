@@ -51,6 +51,11 @@ export function createOutboxVerdicts({
     onSettled: (op, result) => {
       if (!result.ok) {
         console.error('operation rejected by server', op.type, op.id, result.reason)
+        if (result.reason === 'generator_closed') {
+          // The outbox retains the input durably for recovery. Tell the user
+          // that this part could not be included in the shared stroke.
+          setLostWork({ layerNames: [], restoredLayerIds: [] })
+        }
         // (#395) It will never be applied, so nothing is coming to replace
         // the held gizmo preview — drop it and put the bounds back on what
         // the layer really contains.

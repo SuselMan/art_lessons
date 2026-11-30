@@ -20,11 +20,15 @@ export function curveTraceStamps(brush:BrushDescriptor,dab:Dab,state:CurveTraceS
  // Native paintLine appends pi2, not the initial pi1.
  if(!previous)return[]
  const ordinal=state.ordinal++;state.points.push(point);if(state.points.length>c.history)state.points.shift()
- const width=Math.max(.01,dab.size*controls.width),out:CurveTraceStamp[]=[]
- if(width<.5)return out
+ // Curve v3 records integral authored pen widths. A half pixel in the
+ // existing positive F32 size field represents the native cosmetic zero.
+ const nativeWidth=(dab.size===.5?0:dab.size)*controls.width
+ const width=c.version===3?(nativeWidth===0?1:nativeWidth):Math.max(.01,dab.size*controls.width)
+ const out:CurveTraceStamp[]=[]
+ if(c.version!==3&&width<.5)return out
  const segment=(a:Point,b:Point,path:number,opacity:number)=>{const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);out.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:width,aspect:(length+width)/width,angle:Math.atan2(dy,dx),flowScale:1,color:[...color],segmentLength:length,group:ordinal*2+path,groupOpacity:1,requestGroup:ordinal,pathOpacity:opacity})}
  if(c.connect)segment(previous,point,0,1)
- if(state.points.length===c.history&&c.opacity*controls.opacity>0){const p=state.points,n=p.length,step=Math.floor(n/3),control=c.smoothing?[p[0],p[Math.floor(n/2)],p[n-1]]:[p[0],p[step],p[step*2],p[n-1]],flat=flattenTrace(control)
+ if(c.history>1&&state.points.length===c.history&&c.opacity*controls.opacity>0){const p=state.points,n=p.length,step=Math.floor(n/3),control=c.smoothing?[p[0],p[Math.floor(n/2)],p[n-1]]:[p[0],p[step],p[step*2],p[n-1]],flat=flattenTrace(control)
   for(let i=1;i<flat.length;i++)segment(flat[i-1],flat[i],1,c.opacity*controls.opacity)
  }
  return out

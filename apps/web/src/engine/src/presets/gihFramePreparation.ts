@@ -1,5 +1,5 @@
 import{assertUnequalLightnessGih124}from'./gihUnequalLightness124'
-import{isOriginalRgbaGih119,isUnequalGradientGih126}from'@grafetto/shared'
+import{isOriginalRgbaGih119,isUnequalGradientGih126,hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate}from'@grafetto/shared'
 import type {BrushDescriptor,BrushTip} from '@grafetto/shared'
 import {importedAssetPixels} from './importedBrushes'
 import {gihFrameMaskBounds,captureGihFrameMetadata,gihFrameSampleTransform,type GihFrameMetadata} from '../raster/gihFrameGeometry'
@@ -14,8 +14,9 @@ export function prepareVariableGih(brush:BrushDescriptor,mask190=false):readonly
  }
  const unequalLightness=assertUnequalLightnessGih124(brush,mask190),unequalGradient=isUnequalGradientGih126(brush)||(mask190&&!!brush.tip.animation?.geometry&&!!brush.tip.color&&'gradient'in brush.tip.color)
  const tip=brush.tip,a=tip.animation,g=a?.geometry,b=brush.behavior
+ const hatch=brush.hatching&&[hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate].some(f=>f({...brush,hatching:{...brush.hatching,opaqueBackground:true}}))
  if(!mask190&&tip.color&&a&&['angular','xtilt','ytilt','dimensions'].includes(a.mode)&&!isOriginalRgbaGih119(brush)&&!unequalGradient)throw Error('Original RGBA sensor geometry requires unequal119 scope')
- if(!mask190&&(!g||brush.version<86||brush.model!=='stamp'||tip.kind!=='bitmap'||brush.mixer||(['spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal']as const).some(k=>brush[k]!==undefined)||b?.dual||tip.profile||tip.autoNoise||tip.autoShape||tip.imageSampling||tip.material&&!unequalLightness||b?.colorAdjustment||b?.edgeBleed||b?.rendering?.wetEdges||b?.dynamics?.sharpness||b?.modulations?.sharpness?.length))throw Error('Unsupported variable GIH geometry combination')
+ if(!mask190&&(!g||brush.version<86||brush.model!=='stamp'||tip.kind!=='bitmap'||brush.mixer||(['spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal']as const).some(k=>brush[k]!==undefined&&!(k==='hatching'&&hatch))||b?.dual&&!hatch||tip.profile||tip.autoNoise||tip.autoShape||tip.imageSampling||tip.material&&!unequalLightness||b?.colorAdjustment||b?.edgeBleed||b?.rendering?.wetEdges||b?.dynamics?.sharpness||b?.modulations?.sharpness?.length))throw Error('Unsupported variable GIH geometry combination')
  if(!mask190&&tip.color&& !('planes' in tip.color)&&!unequalGradient)throw Error('Variable GIH gradient is unsupported')
  if(!g||g.version!==1||!a||g.frames.length!==a.frames.length)throw Error('Invalid variable GIH geometry')
  const sides=a.frames.map(id=>Math.sqrt(importedAssetPixels(id).length))

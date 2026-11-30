@@ -55,7 +55,7 @@ def grid_preset(data,root,params,name,catalog,external):
     try:scale=float(params['Grid/scale'])
     except (TypeError,ValueError):raise ValueError('Invalid Grid scale; zero/native conversion is unsupported') from None
     if not math.isfinite(scale) or not .01<=scale<=10:raise ValueError('Grid scale outside bounded range')
-    width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,16)
+    width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,25)
     if int(division)!=division:raise ValueError('Grid division must be integer')
     diameter=numeric(params.get('Grid/diameter'),width)or width
     if not math.isfinite(diameter)or not 1<=diameter<=1000:raise ValueError('Grid diameter outside1..1000')
@@ -83,7 +83,7 @@ def grid_preset(data,root,params,name,catalog,external):
             hsv[key]=raw/divisor
         d['grid']['hsv']=hsv
     if any(key in d['grid']for key in ('fillBackground','mixBackground','hsv')):d['version']=70
-    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and4096 cell admission. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer/eraser remain rejected.')
+    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and explicit rejection above4096 cells per request. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer/eraser remain rejected.')
     if native_wash:
         from grid_wash137 import grid_wash137_scope
         d['version']=208 if not sample and int(shape)==0 else 137;d['grid']['sourcePolicy']='canonical-begin-v1'

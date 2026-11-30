@@ -77,6 +77,7 @@ export function createPeerEventHandlers({
           strokeId: data.strokeId, layerId: data.layerId, tool: data.tool,
           preset: data.preset, color: data.color, packetSeq: data.packetSeq,
           dabs: unpackDabs(data.dabsPacked),
+          ...(data.generatorLive264 ? { generatorLive264: data.generatorLive264 } : {}),
           washId: data.washId,
           wet: data.wet,
           ...(data.brushRandom ? { brushRandom: { ...data.brushRandom } } : {}),...(data.brushSource ? {brushSource:copyBrushSourceContext(data.brushSource)} : {}),

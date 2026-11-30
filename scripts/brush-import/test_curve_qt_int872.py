@@ -14,6 +14,7 @@ class CurveQtInt(unittest.TestCase):
                         value=base64.b64encode(raw.encode()).decode() if kind=='bytearray' else raw
                         extra=f'<param name="Curve/{field}" type="{kind}">{value}</param>'
                         data=kpp(engine='curvebrush',resources=extra)
+                        if expected is None and field=='lineWidth':expected=0
                         if expected is None:
                             with self.assertRaises(ValueError):preset(data,'bad.kpp',Catalog(Path(tmp)),{})
                         else:
