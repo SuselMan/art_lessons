@@ -8,7 +8,7 @@ from brush_contract import descriptor,finalize_identity,compatibility
 
 def grid_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,numeric,preset_preview
-    native_wash=params.get('PaintOpAction','1')=='2'
+    native_wash=params.get('PaintOpAction','2')=='2'
     if native_wash and any(clock_enabled(params, k)for k in('Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Grid Wash137 eraser/timed input unsupported')
     # QVariant QString/QByteArray boolean conversion treats e.g. yes/no as
     # true; reject every enabled native eraser until Grid erase is lowered.
