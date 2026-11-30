@@ -19,7 +19,8 @@ export function descriptorBrushRole(brush: BrushDescriptor): BrushGalleryRole {
   if (brush.behavior?.erase) return 'eraser'
   const eraserId = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'eraser')!.id
   const eraser = brush.mypaint?.settings.find(setting => setting.id === eraserId)
-  // The painter overrides only the base for the external erase flag; sensor
+  if (brush.mypaint?.erase && (brush.version === 255 || brush.version === 256)) return 'eraser'
+  // Historical descriptors override only the base for the erase flag; sensor
   // mappings still change that value and can make the brush paint as well.
   if (brush.mypaint?.erase && !eraser?.inputs.length) return 'eraser'
   if (eraser && eraser.base >= 1 && eraser.inputs.length === 0) return 'eraser'

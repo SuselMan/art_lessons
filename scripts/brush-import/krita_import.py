@@ -1060,7 +1060,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external))
     if engine == 'mypaintbrush':
         from mypaint_import import mypaint_preset
-        if params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Unsupported MyPaint composite/timing mode')
         from native_timing195 import _native_bool
         if any(_native_bool(params,k) and not clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Unsupported MyPaint timer boolean')
         timer177=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
@@ -1072,6 +1071,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
         erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
         reset_eraser=_native_bool({'value':_qt_guard_text(erase_node) if erase_node is not None else 'false'},'value')
+        if not reset_eraser and params.get('CompositeOp','normal') not in ('normal','erase'):
+            raise ValueError('Unsupported MyPaint composite/timing mode')
         external_erase=reset_eraser or params.get('CompositeOp')=='erase'
         result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
         if missing_json:
@@ -1088,14 +1089,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             result['descriptor']['behavior']['timing']['ignoreDistanceSpacing']=_native_bool(params,'PaintOpSettings/ignoreSpacing')
             result['compatibility'].append(compatibility('mypaintExternalErase256','Krita external erase applies at each timed MyPaint dab; surface raster, timing jitter and colour-space rounding remain approximate.'))
             result['warnings'].append('mypaintExternalErase256: Native surface raster, timing jitter and colour-space rounding remain approximate.')
-        if external_erase and not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
+        if external_erase and not depth and not timer177 and result['descriptor']['version'] in (55,156):
+            # The same legacy callback ignores paint_mode and applies external erase
+            # for both movement and libmypaint's internal dabs_per_second.
+            result['descriptor']['mypaint'].pop('surfacePolicy',None)
             result['descriptor']['version']=255
             result['descriptor']['mypaint']['kritaEraseResetBase']=reset_eraser
             result['compatibility'].append(compatibility('mypaintExternalErase255','Krita external erase is applied at each MyPaint dab; surface raster and native colour-space rounding remain approximate.'))
             result['warnings'].append('mypaintExternalErase255: Native surface raster and colour-space rounding remain approximate.')
-        elif external_erase and result['descriptor']['version']!=256:
-            result['compatibility'].append(compatibility('mypaintExternalErase','Timed and legacy MyPaint eraser uses the historical kernel alpha approximation; Krita applies erase at the surface.'))
-            result['warnings'].append('mypaintExternalErase: Timed and legacy MyPaint eraser uses the historical kernel alpha approximation.')
+        elif external_erase and depth:
+            raise ValueError('Nested MyPaint external erase requires a supported surface compositor')
         elif not depth and not timer177 and result['descriptor']['version']==55 and 'timing' not in result['descriptor']['behavior']:
             result['descriptor']['version']=244
         if not depth:
