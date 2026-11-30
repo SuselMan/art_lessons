@@ -1,5 +1,5 @@
 import{expect,it}from'vitest'
-import{dynaStamps,type DynaState}from'./brushDyna'
+import{dynaActionStamps,dynaStamps,type DynaState}from'./brushDyna'
 import type{BrushDyna,Dab}from'@grafetto/shared'
 import{brushPreparationPlan}from'../dabs/BrushPreparation'
 import{grid137}from'../../../../../../packages/shared/src/gridWash137.testFixture.js'
@@ -44,4 +44,15 @@ it('matches native small-circle polygon count as speed increases',()=>{
  const a=state();expect(inputs.flatMap(d=>dynaStamps(one,d,a,[1,0,0]))).toEqual([])
  const b=state(),stamps=inputs.flatMap(d=>dynaStamps(two,d,b,[1,0,0]))
  expect(stamps.length).toBeGreaterThan(0);expect(stamps.every(s=>s.polygon.points.length>=3)).toBe(true)
+})
+
+it('uses normalized force and absolute screen offsets for the legacy parallel lines',()=>{
+ const d={version:3,action:3,diameter:0,enableLine:true,twoCircles:false,width:0,widthRange:0,
+  fixedAngle:true,angle:0,lineCount:2,lineSpacing:20,mass:0,drag:0} as const
+ const s=state(),canvas={width:100,height:200},black:[number,number,number]=[0,0,0]
+ expect(dynaActionStamps(d,dab(0),s,black,canvas)).toEqual([])
+ const stamps=dynaActionStamps(d,dab(50),s,black,canvas)
+ expect(stamps.map(v=>'sketchLine' in v?v.sketchLine:null)).toEqual([[0,20,10,20],[0,20,0,20],[0,20,10,20]])
+ const copy=structuredClone(s)
+ expect(dynaActionStamps(d,dab(75),copy,black,canvas)).toEqual(dynaActionStamps(d,dab(75),s,black,canvas))
 })

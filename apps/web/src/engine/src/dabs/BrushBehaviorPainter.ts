@@ -1193,6 +1193,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(brush.version===278&&brush.dyna)state.dynaCanvas=execution!.brushSource!.dynaCanvas!
     if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
@@ -1421,6 +1422,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Only current changes are dirty. Historical primary coverage remains in
     // scratch and the output tile; it does not require recompositing.
     const bounds = {minX:Math.floor(dirty.minX),minY:Math.floor(dirty.minY),maxX:Math.ceil(dirty.maxX),maxY:Math.ceil(dirty.maxY)}
+    if(brush.version===278&&state.dynaCanvas){
+      bounds.minX=Math.max(0,bounds.minX)
+      bounds.minY=Math.max(0,bounds.minY)
+      bounds.maxX=Math.min(state.dynaCanvas.width,bounds.maxX)
+      bounds.maxY=Math.min(state.dynaCanvas.height,bounds.maxY)
+      if(bounds.maxX<=bounds.minX||bounds.maxY<=bounds.minY)return
+    }
     const secondary = independent ? undefined : behavior.dual?.brush
     const protect=(tip?:TipMaskId,grain?:BrushTextureId,dual?:TipMaskId,dualGrain?:BrushTextureId,grid?:boolean,dualGrid?:boolean,gray?:string,dualGray?:string,mainImage?:NativeImageResource,dualImage?:NativeImageResource,planes?:readonly[string,string,string]):void=>{
       const colorPlanes=planes??originalFrames?.[0].planes
@@ -1762,7 +1770,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           // request must reach the canvas, in order, as its own composite.
           const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
           const polygons=this.polygonBatch??=new PolygonFillBatch(gl)
-          if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
+          if(brush.version===278){
+            batch.paintDynaRequests(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,polygons)
+          }else if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           else batch.paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           return
         }

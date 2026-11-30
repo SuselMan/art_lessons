@@ -605,7 +605,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
     if((d.version===211||record(d.tip)&&record(d.tip.alphaThreshold)&&d.tip.alphaThreshold.alignment!==undefined)&&(maskRoot!==undefined||!hasPixelAlignment211Scope(d)))return false
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
-    if((d.version===210||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
+    if((d.version===210||d.version===278||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
     if (d.version === 268 || record(d.behavior) && record(d.behavior.rendering) && isPixelModuloMode(d.behavior.rendering.blendMode)) {
       if (maskRoot !== undefined || !hasPixelModuloScope(d)) return false

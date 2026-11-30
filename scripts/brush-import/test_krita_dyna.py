@@ -9,7 +9,7 @@ class DynaImport(unittest.TestCase):
  def test_fractional_circle_action_is_truncated(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)
-   for action,accepted in (('0',True),('.5',True),('.999',True),('1',False),('NaN',False),('-1',False)):
+   for action,accepted in (('0',True),('.5',True),('.999',True),('1',True),('2',True),('3.9',True),('4',False),('NaN',False),('-1',False)):
     with self.subTest(action=action):
      info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter">3</param><param name="Dyna/action">'+action+'</param></Preset>')
      path=root/(action+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
@@ -39,7 +39,9 @@ class DynaImport(unittest.TestCase):
       info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter">3</param><param name="'+key+'">'+value+'</param></Preset>')
       path=root/(key.replace('/','-')+'-'+value+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
       catalog=Catalog(root/('out-'+key.replace('/','-')+'-'+value));convert_krita(path,catalog)
-      if value in ('false','0'):self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
+      if value in ('false','0') or key=='Dyna/enableLine':
+       self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
+       if key=='Dyna/enableLine' and value not in ('false','0'):self.assertTrue(catalog.brushes[0]['descriptor']['dyna']['enableLine'])
       else:self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
 
  def test_missing_diameter_does_not_become_visible_circle(self):
@@ -78,7 +80,7 @@ class DynaImport(unittest.TestCase):
    env={'library':c.write(),'assets':{}};f=root/'portable.json';f.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
    bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['dyna']['diameter']=33;f.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/'bad'))
-   write('1');rejected=Catalog(root/'rejected');convert_krita(path,rejected);self.assertTrue(rejected.skipped);self.assertFalse(rejected.brushes)
+   write('4');rejected=Catalog(root/'rejected');convert_krita(path,rejected);self.assertTrue(rejected.skipped);self.assertFalse(rejected.brushes)
 
  def test_painting_mode_requires_explicit_buildup(self):
   with tempfile.TemporaryDirectory() as tmp:
