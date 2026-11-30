@@ -205,6 +205,7 @@ export interface BehaviorStamp extends BrushStamp {
   requestGroup?:number
   pathOpacity?:number
   group?:number
+  sketchLine?: readonly [number, number, number, number]
   segmentLength?:number
   /** Native source metric for sampling; not the continuous rendered diameter. */
   sourceDiameter?: number

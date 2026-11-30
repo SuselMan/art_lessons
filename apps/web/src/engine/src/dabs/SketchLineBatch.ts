@@ -19,6 +19,41 @@ const COPY_VERT=`attribute vec2 a_position;varying vec2 v_uv;void main(){v_uv=(a
 const COPY_FRAG=`precision highp float;uniform sampler2D u_source;uniform float u_opacity;uniform vec4 u_flatColor;varying vec2 v_uv;void main(){vec4 ink=texture2D(u_source,v_uv);gl_FragColor=(u_flatColor.a>.5?vec4(u_flatColor.rgb*ink.a,ink.a):ink)*u_opacity;}`
 const PATTERN_FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_pattern;uniform vec2 u_origin;uniform vec2 u_size;uniform vec4 u_rect;uniform float u_side;uniform float u_opacity;varying vec2 v_uv;
 void main(){vec2 world=u_origin+vec2(floor(v_uv.x*u_size.x),u_size.y-1.-floor(v_uv.y*u_size.y));vec2 phase=world-u_rect.zw*floor((world+.5)/u_rect.zw);vec2 uv=(u_rect.xy+phase+.5)/u_side;gl_FragColor=texture2D(u_pattern,uv)*(texture2D(u_source,v_uv).a*u_opacity);}`
+/** Clip the dominant axis to the tile before walking a one-pixel Sketch line.
+ * Pixel ownership is evaluated in document coordinates so adjacent tiles agree. */
+function sketchLinePixels(
+ line: readonly [number, number, number, number], aa: boolean,
+ originX: number, originY: number, width: number, height: number,
+ emit: (x: number, y: number, alpha: number) => void,
+): void {
+ const [x1,y1,x2,y2] = line.map(Math.floor)
+ const dx = x2-x1, dy = y2-y1
+ const vertical = Math.abs(dy) > Math.abs(dx) || (aa && Math.abs(dy) === Math.abs(dx))
+ const start = vertical ? y1 : x1, end = vertical ? y2 : x2
+ const minor = vertical ? x1 : y1, minorEnd = vertical ? x2 : y2
+ const offset = vertical ? originY : originX
+ const low = Math.max(Math.min(start,end), offset)
+ const high = Math.min(Math.max(start,end), offset + (vertical ? height : width) - 1)
+ const axial = dx === 0 || dy === 0
+ const slope = start === end ? 0 : Math.fround((minorEnd-minor)/(end-start))
+ const deposit = (major: number, secondary: number, alpha: number) => {
+  const x = (vertical ? secondary : major) - originX
+  const y = (vertical ? major : secondary) - originY
+  if (alpha > 0 && x >= 0 && x < width && y >= 0 && y < height) emit(x,y,alpha)
+ }
+ for (let pos = low; pos <= high; pos++) {
+  if (aa && axial && pos === start) continue
+  const value = pos === end ? minorEnd : minor + (pos-start)*slope
+  if (!aa || axial) {
+   deposit(pos,Math.floor(value+.5),1)
+  } else {
+   const base = Math.floor(value), fraction = value-base
+   const gain = pos === start || pos === end ? .5 : 1
+   deposit(pos,base,Math.floor((1-fraction)*gain*255)/255)
+   deposit(pos,base+1,Math.floor(fraction*gain*255)/255)
+  }
+ }
+}
 /** One temporary request image preserves group opacity at intersecting lines.
  * Both images are the existing coverage/ceiling scratch; no new tile surfaces. */
 export class SketchLineBatch{
@@ -162,6 +197,19 @@ export class SketchLineBatch{
    try{
     for(let i=first;i<end;i++){
      const s=stamps[i],length=(s.segmentLength??0)*.5,width=s.radius,cx=s.x-originX,cy=s.y-originY,rx=length+width+1,ry=width+1
+     if (s.sketchLine) {
+      sketchLinePixels(s.sketchLine,aa,originX,originY,temporary.width,temporary.height,(x,y,alpha)=>{
+       if (vertices===2048*6) flush()
+       for (const [a,b] of CORNERS) {
+        const at=vertices++*10, d=this.data
+        d[at]=x+(a+1)*.5; d[at+1]=y+(b+1)*.5
+        d[at+2]=0; d[at+3]=0
+        d[at+4]=s.color[0]; d[at+5]=s.color[1]; d[at+6]=s.color[2]
+        d[at+7]=s.flow*alpha; d[at+8]=0; d[at+9]=1
+       }
+      })
+      continue
+     }
      if(cx+rx+ry<0||cy+rx+ry<0||cx-rx-ry>coverage.width||cy-rx-ry>coverage.height)continue
      if(vertices===2048*6)flush()
      const c=Math.cos(s.angle),sn=Math.sin(s.angle),d=this.data
