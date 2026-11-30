@@ -47,6 +47,8 @@ export interface BrushBehaviorState {
   particleWideIdentity?:string
   particle?:ParticleState
   curveTrace?:CurveTraceState
+  /** Pending Curve227 physical requests; cloned with gesture savepoints. */
+  curveWashPending?:{key:string;requests:Dab[];offset:number;poisoned?:boolean}
   bristle?:BristleState
   sketch?:SketchState
   execution?: BrushExecutionContext
@@ -232,6 +234,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   return result
 }
 export interface BehaviorStamp extends BrushStamp {
+  cosmeticPen?:boolean
   sprayImageHsv?:readonly[number,number,number]
   polygon?:PolygonGeometry
   hatching?:HatchingPlacement

@@ -42,6 +42,7 @@ import {hasPixelGrain237Scope} from '@grafetto/shared'
 import {hasPixelAllanon236Scope} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
 import{hasDyna210Scope,hasParticleMask212Candidate,hasPixelAlignment211Scope,hasParticleErase232Scope}from'@grafetto/shared'
+import {hasCurveWash227Scope} from '@grafetto/shared'
 import{alignPixelMask}from'../presets/pixelAlignment'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
 import{hasBristleNativePointCoverage,hasBristleSoak139Scope,hasBristleWash135Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasExperimentCurrentPattern158Scope,hasFilterBitmapMaskScope,hasFilterGaussian153Scope,hasFilterMask192Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
@@ -204,6 +205,7 @@ const boundsCopyRect = (bounds: BrushBounds, tile: { originX: number; originY: n
 }
 /** Uses the same frozen-original / coverage resources as the other digital brushes.
  * Only v2 descriptors opt into colour coverage and these equations. */
+class CurveWashBudgetBusy extends Error {constructor(){super('Curve Wash working-set budget busy')}}
 export class BrushBehaviorPainter {
   private polygonBatch?:PolygonFillBatch
   private hatchingStamp?: {program:WebGLProgram;uniforms:Uniforms;position:number}
@@ -894,30 +896,53 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
     for(const dab of dabs){
-      const entries=Object.entries(state),keys=Object.keys(state),{execution,...plain}=state
-      const working:BrushBehaviorState={...structuredClone(plain),...(execution===undefined?{}:{execution})}
+      const entries=Object.entries(state),keys=Object.keys(state),{execution,curveWashPending,...plain}=state
+      const working:BrushBehaviorState={...structuredClone(plain),...(curveWashPending?{curveWashPending}:{}),...(execution===undefined?{}:{execution})}
       const stamps=behaviorStampsForDab(brush,dab,working,color,sketchMask?{sketchMask}:undefined)
       if(stamps.length>(brush.sketch?4097:4096))throw RangeError('Line Wash request exceeds bounded points')
       const commit=()=>{if(Object.keys(state).length!==keys.length||entries.some(([key,value])=>Reflect.get(state,key)!==value))throw Error('Bristle request state changed before commit');for(const key of keys)if(!Object.prototype.hasOwnProperty.call(working,key))Reflect.deleteProperty(state,key);Object.assign(state,working);accepted()}
       current()
       if(!stamps.some(s=>s.flowScale>0)){commit();continue}
       const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
-      for(const stamp of stamps){const half=(stamp.segmentLength??0)*.5,radius=stamp.size*sizeMultiplier*.5+1,rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius;bounds.minX=Math.min(bounds.minX,stamp.x-rx);bounds.minY=Math.min(bounds.minY,stamp.y-ry);bounds.maxX=Math.max(bounds.maxX,stamp.x+rx);bounds.maxY=Math.max(bounds.maxY,stamp.y+ry)}
+      for(const stamp of stamps){const half=(stamp.segmentLength??0)*.5,radius=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)+1,rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius;bounds.minX=Math.min(bounds.minX,stamp.x-rx);bounds.minY=Math.min(bounds.minY,stamp.y-ry);bounds.maxX=Math.max(bounds.maxX,stamp.x+rx);bounds.maxY=Math.max(bounds.maxY,stamp.y+ry)}
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
-      let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,failed=false,failure:unknown
+      let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,curveRequest:typeof request,curvePath:typeof request,failed=false,drawing=false,failure:unknown
+      const backups:{target:AccumulationBuffer;coverage:AccumulationBuffer;targetCopy:NonNullable<typeof request>;coverageCopy:NonNullable<typeof request>}[]=[]
+      const backupLeases:NonNullable<typeof request>[]=[]
+      let releaseBudget:(()=>void)|undefined
       try{
         if(!this.ctx.acquireSprayScratch)throw Error('Bristle request scratch owner is unavailable')
+        if(brush.curveTrace){
+          const bytes=tiles.reduce((total,tile)=>total+tile.buffer.width*tile.buffer.height*8,0)
+          if(!Number.isSafeInteger(bytes)||bytes>12*1024*1024)throw RangeError('Curve Wash rollback exceeds12MiB')
+          const transient=3*Math.min(512,dimensions.w)*Math.min(512,dimensions.h)*4+bytes
+          if(!this.ctx.reserveBrushWorkingSet)throw Error('Curve Wash working-set budget unavailable')
+          releaseBudget=this.ctx.reserveBrushWorkingSet(transient)
+          if(!releaseBudget)throw new CurveWashBudgetBusy()
+        }
         request=this.ctx.acquireSprayScratch(Math.min(512,dimensions.w),Math.min(512,dimensions.h));request.assertCurrent();current()
         if(request.buffer.width>512||request.buffer.height>512)throw Error('Bristle Wash lease exceeds512')
+        if(brush.curveTrace){curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curvePath=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curveRequest.assertCurrent();curvePath.assertCurrent()}
+        if(brush.curveTrace){
+          for(const tile of tiles){
+            const entry=scratch.getOrCreate(tile.buffer),w=tile.buffer.width,h=tile.buffer.height
+            const targetCopy=this.ctx.acquireSprayScratch(w,h);backupLeases.push(targetCopy)
+            const coverageCopy=this.ctx.acquireSprayScratch(w,h);backupLeases.push(coverageCopy)
+            targetCopy.assertCurrent();coverageCopy.assertCurrent()
+            tile.buffer.copyRegionInto(targetCopy.buffer,0,0,0,0,w,h)
+            entry.coverage.copyRegionInto(coverageCopy.buffer,0,0,0,0,w,h)
+            backups.push({target:tile.buffer,coverage:entry.coverage,targetCopy,coverageCopy})
+          }
+        }
         const opacity=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*(stamps[0].opacityScale??1))
         const step=direct194?undefined:advanceWashOpacity(working.washOpacity??={average:0,maximum:0},opacity)
-        const placed=stamps.map(stamp=>({...stamp,radius:stamp.size*sizeMultiplier*.5,flow:stamp.flowScale,ceiling:1,pressure:dab.pressure}))
-        commit()
+        const placed=stamps.map(stamp=>({...stamp,radius:stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5,flow:stamp.flowScale,ceiling:1,pressure:dab.pressure}))
+        if(!brush.curveTrace)commit()
         for(const tile of tiles){
           const entry=scratch.getOrCreate(tile.buffer),previous=scratch.brushCeiling(tile.buffer)
           for(const region of sprayWashRegions(bounds,tile,request.buffer.width,request.buffer.height)){
-            current();request.assertCurrent();batch.assertPrepared();batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??true,brush.bristle?!brush.bristle.compositing:false)
+            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??true,brush.bristle?!brush.bristle.compositing:false)
             const bottom=tile.buffer.height-region.y-region.height
             if(direct194){
               tile.buffer.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
@@ -932,8 +957,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
         }
         target.markContentPainted(bounds)
-      }catch(error){failed=true;failure=error}
-      finally{try{request?.release()}catch(error){if(!failed){failed=true;failure=error}}}
+        if(brush.curveTrace)commit()
+      }catch(error){
+        if(brush.curveTrace&&drawing){
+          try{for(const backup of backups){backup.targetCopy.assertCurrent();backup.coverageCopy.assertCurrent();const w=backup.target.width,h=backup.target.height;backup.targetCopy.buffer.copyRegionInto(backup.target,0,0,0,0,w,h);backup.coverageCopy.buffer.copyRegionInto(backup.coverage,0,0,0,0,w,h)}target.markContentPainted(bounds)}
+          catch{if(state.curveWashPending)state.curveWashPending.poisoned=true}
+        }
+        failed=true;failure=error
+      }
+      finally{for(const lease of [...backupLeases.reverse(),curvePath,curveRequest,request])try{lease?.release()}catch(error){if(!failed){failed=true;failure=error}};try{if(releaseBudget){releaseBudget();this.ctx.canonicalResourcesReleased?.()}}catch(error){if(!failed){failed=true;failure=error}}}
       if(failed)throw failure
     }
   }
@@ -1050,7 +1082,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
     if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     if(textureWash171)assertTextureLightnessWash171Planes(brush)
-    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!hasCurveHostTimer167Scope(brush)||effectiveErase)throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
+    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(!mask190&&assertPixelAlphaDual170Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual170 erase is outside scope')
     if(!mask190&&assertPixelAlphaDual168Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual168 erase is outside scope')
     const canvasPattern=brush.experiment?.fill!==undefined
@@ -1087,7 +1119,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
-    if(bristleWash||sketchWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
+    const curveWash=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='alphaDarken'
+    if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Curve Wash227 scope')
+    if(bristleWash||sketchWash||curveWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
     const particleWash=!!brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(particleWash&&(!(hasParticleWash134Scope(brush)||privateParticle212Stage&&hasParticleMask212Candidate(brush))||effectiveErase))throw Error('Invalid Particle Wash134 scope')
     if(particleWash){if(!this.requestWash||!this.sprayBatch)throw Error('Particle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sprayBatch.assertPrepared()}
@@ -1105,7 +1139,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Bound expanded populations independently of network/author batch size.
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
     const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
-    const requestBatch=tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
+    const requestBatch=curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
       return
@@ -1232,6 +1266,24 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
 
+    if(curveWash){
+      if(!(target instanceof TiledLayerBuffer))throw Error('Curve Wash requires its tiled stroke target')
+      const key=JSON.stringify({dabs,finish}),trace=state.curveTrace??={points:[],ordinal:0}
+      if(state.curveWashPending){if(state.curveWashPending.poisoned){if(this.ctx.recoverCurveWash?.(target,'rollback'))return;throw Error('Curve Wash partial draw requires replay from stroke start')}if(state.curveWashPending.key!==key)throw Error('Curve Wash pending input must be retried before accepting another batch')}
+      else{
+        const input=structuredClone(trace.input??{}),requests=dabs.flatMap(dab=>curveInputRequests(dab,input))
+        if(finish)requests.push(...finishCurveInput(input))
+        trace.input=input;state.curveWashPending={key,requests,offset:0};scratch.brushBehavior=state
+      }
+      this.protectTextures(['g:cloud','g:grit'])
+      while(state.curveWashPending!.offset<state.curveWashPending!.requests.length){
+        const dab=state.curveWashPending!.requests[state.curveWashPending!.offset]
+        try{this.paintBristleWash(target,[dab],brush,state,color,scratch,preset.sizeMultiplier,pressure,()=>{state.curveWashPending!.offset++;scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})})}
+        catch(error){if(error instanceof CurveWashBudgetBusy&&this.ctx.recoverCurveWash){if(this.ctx.recoverCurveWash(target,'resource')){state.curveWashPending!.poisoned=true;return}}if(state.curveWashPending!.poisoned&&this.ctx.recoverCurveWash?.(target,'rollback'))return;throw error}
+      }
+      delete state.curveWashPending
+      return
+    }
     if(brush.curveTrace && brush.curveTrace.version>=2){
       const trace=state.curveTrace??={points:[],ordinal:0},input=trace.input??={}
       dabs=dabs.flatMap(dab=>curveInputRequests(dab,input))
@@ -1364,7 +1416,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
         const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment):undefined
-        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
+        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:st.cosmeticPen ? .5 : (brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })

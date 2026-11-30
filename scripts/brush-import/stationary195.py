@@ -58,7 +58,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in('particle','curveTrace','bristle','hatching','experiment','mypaint','clone','tangentNormal')and d.get('model')!='stamp':raise ValueError('Native195 family requires stamp')
         if family in('deform','grid')and d.get('model')!='mixer':raise ValueError('Native195 family requires mixer')
         if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','texture','scatter'))and family!='tangentNormal':raise ValueError('Invalid native195 family tip/material')
-        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching','curveTrace')else('directOver',)):raise ValueError('Invalid native195 family composite')
         if family=='hatching' and r.get('accumulation')=='alphaDarken':
             from hatching_wash223 import hatching_timed_wash195_scope
             if not hatching_timed_wash195_scope(d):raise ValueError('Invalid native195 Hatching Wash scope')
@@ -68,6 +68,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
         elif family=='deform':obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True)})
         elif family=='curveTrace':
+            if r.get('accumulation')=='alphaDarken':
+                from curve_wash227 import curve_wash227_scope
+                if not curve_wash227_scope(d):raise ValueError('Invalid native195 Curve Wash scope')
             obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')

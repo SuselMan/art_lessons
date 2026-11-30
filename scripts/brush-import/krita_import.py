@@ -695,7 +695,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # These Krita paintops read an absent PaintOpAction as Wash. Their
     # Grafetto adapters otherwise assume BuildUp, so do not silently change
     # composition while the full implicit-Wash path is not implemented.
-    if engine in ('curvebrush', 'gridbrush') and 'PaintOpAction' not in params:
+    if engine=='gridbrush' and 'PaintOpAction' not in params:
         raise ValueError('Implicit Krita Wash for '+engine+' is not supported')
     if engine in ('sketchbrush', 'spraybrush') and 'PaintOpAction' not in params:
         if depth or any(clock_enabled(params, k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
