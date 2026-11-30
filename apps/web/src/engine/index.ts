@@ -2408,11 +2408,8 @@ export class PencilEngine implements PencilEngineAPI {
         return
       }
       const batch={version:1 as const,operations:remaining,...(replay.inputState==='initial' ? {sampler:op.generatorInput264.sampler} : {})}
-      const result=replayGeneratorInput264(replay.root,replay.inputState,batch,(input,dabs,childInput)=>{
-        const baked=[...dabs]
-        bakeDabOpacity(baked,input.speed,op.tool,op.preset,replay.settings.opacity,input.baseSize,replay.root.spacingFactor)
-        this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
-      },replay.child)
+      const result=replayGeneratorInput264(replay.root,replay.inputState,batch,(input,dabs,childInput)=>
+        this._paintGeneratorInput264(target,op,replay.root,replay.settings,input,dabs,childInput,spreadSettle),replay.child)
       replay.inputState=result.state
       replay.nextSequence++
       if(result.state==='ended')gestures.delete(key);else gestures.set(key,replay)
@@ -2424,6 +2421,12 @@ export class PencilEngine implements PencilEngineAPI {
       this._generatorReplayFailed264.add(target)
       throw error
     }
+  }
+  private _paintGeneratorInput264(target:ILayerBuffer,op:StrokeOperation,root:DabSystem,settings:GeneratorSamplerSettings264,input:GeneratorInput264,dabs:readonly Dab[],childInput:readonly Dab[],spreadSettle:boolean):void {
+    if (!op.strokeId) throw Error('generator replay: missing stroke id')
+    const baked=[...dabs]
+    bakeDabOpacity(baked,input.speed,op.tool,op.preset,settings.opacity,input.baseSize,root.spacingFactor)
+    this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
   }
   private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
     this._generatorInput264?.append(input)
