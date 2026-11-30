@@ -33,6 +33,21 @@ vec4 filterColorBalance(vec4 original,float preserveLuminosity){
  }
  return vec4(clamp(adjusted,0.0,1.0)*alpha,alpha);
 }
+// The Filter paintop presents a stored U8 pixel to the native extrema kernel.
+// Keep source-over numerators integral through the straight-channel comparison.
+vec4 filterChannelExtrema(vec4 source,vec4 previous,float sourceOver,float kind){
+ vec4 src=floor(clamp(source,0.,1.)*255.+.5);
+ vec4 dst=floor(clamp(previous,0.,1.)*255.+.5);
+ vec4 numerator=src*255.+dst*(255.-src.a)*sourceOver;
+ if(numerator.a==0.)return vec4(0.);
+ vec3 rgb=min(vec3(255.),vec3(p117nearest(numerator.r*255.,numerator.a),
+                               p117nearest(numerator.g*255.,numerator.a),
+                               p117nearest(numerator.b*255.,numerator.a)));
+ float extreme=kind<8.5?max(max(rgb.r,rgb.g),rgb.b):min(min(rgb.r,rgb.g),rgb.b);
+ vec3 kept=vec3(rgb.r==extreme?rgb.r:0.,rgb.g==extreme?rgb.g:0.,rgb.b==extreme?rgb.b:0.);
+ float alpha=p117nearest(numerator.a,255.)/255.;
+ return vec4((kept/255.)*alpha,alpha);
+}
 vec4 filterPointwise(vec4 original,vec4 settings){
  if(settings.w>11.5){
   vec4 bytes=floor(clamp(original,0.0,1.0)*255.0+0.5);float a=bytes.a;
@@ -50,15 +65,6 @@ vec4 filterPointwise(vec4 original,vec4 settings){
  }
 
  if(settings.w>9.5)return floor(clamp(original.a,0.0,1.0)*255.0+0.5)<0.5?vec4(0.0):original;
- if(settings.w>7.5){
-  vec3 rgb=original.a>0.0?clamp(original.rgb/original.a,0.0,1.0):vec3(0.0);
-  // Krita compares the stored unassociated U8 channels; quantize first so
-  // channels which round to the same native byte remain tied.
-  vec3 bytes=floor(rgb*255.0+0.5);
-  float extreme=settings.w<8.5?max(max(bytes.r,bytes.g),bytes.b):min(min(bytes.r,bytes.g),bytes.b);
-  return vec4(original.rgb*vec3(bytes.r==extreme?1.0:0.0,bytes.g==extreme?1.0:0.0,bytes.b==extreme?1.0:0.0),original.a);
- }
-
  if(settings.w>6.5){
   vec2 p=u_noiseWorldOrigin+vec2(floor(gl_FragCoord.x),floor(u_noiseResolution.y-gl_FragCoord.y));
   if(filterNoiseHash(p,u_noiseSeeds.x)<=1.0-u_noiseSettings.x)return original;
