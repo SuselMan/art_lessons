@@ -58,7 +58,7 @@ class Dimensions113(unittest.TestCase):
  def test_surplus_ncells_equivalent_modulo_actual_frames(self):
   dims=[('pressure',2),('incremental',2)]
   raw=pipe(dims,2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
-  parsed=gih(raw);self.assertTrue(parsed['equivalentDimensionStride'])
+  parsed=gih(raw);self.assertEqual(parsed['nativePipeCells'],12)
   for x in range(2):
    for y in range(2):self.assertEqual((6*x+3*y)%2,(2*x+y)%2)
   with tempfile.TemporaryDirectory() as tmp:
@@ -67,10 +67,10 @@ class Dimensions113(unittest.TestCase):
    self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation']
    self.assertEqual(a['dimensions'],[{'mode':'pressure','rank':2},{'mode':'incremental','rank':2}])
   incompatible=pipe(dims,4).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
-  with self.assertRaisesRegex(ValueError,'deferred ncells strides'):gih(incompatible)
+  self.assertEqual(gih(incompatible)['nativePipeCells'],12)
   for mode in ('angular','xtilt','random'):
    raw=pipe([('pressure',2),(mode,2)],2).replace(b'Own\n4 ncells:4',b'Own\n12 ncells:12')
-   with self.assertRaises(ValueError):gih(raw)
+   self.assertEqual(gih(raw)['nativePipeCells'],12)
  def test_full_portable_positive_and_closed_negative_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,[('pressure',2),('xtilt',2),('velocity',2),('angular',2)],3);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};p=Path(tmp)/'Own.grafetto-brushes.json';p.write_text(json.dumps(data));o=convert.Catalog(Path(tmp)/'round');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)
@@ -83,7 +83,7 @@ class Dimensions113(unittest.TestCase):
   for mode in['future','unknown']:
    with self.assertRaises(ValueError):gih(pipe([(mode,2),('pressure',2)]))
   data=pipe([('pressure',2),('xtilt',3)],3)
-  for bad in[data.replace(b'ncells:6',b'ncells:5'),data.replace(b'rank1:3',b'rank1:2'),data.replace(b'sel1:xtilt',b'sel2:xtilt'),data.replace(b'dim:2',b'dim:5'),data+b'X']:
+  for bad in[data.replace(b'sel1:xtilt',b'sel2:xtilt'),data.replace(b'dim:2',b'dim:5'),data+b'X']:
    with self.assertRaises(ValueError):gih(bad)
  def test_private_foreign_origins_do_not_claim_tensor_support(self):
   for engine,extra in[('hatchingbrush',''),('hairybrush',''),('sketchbrush','<param name="Sketch/simpleMode">true</param>'),('curvebrush','<param name="Curve/lineWidth">4</param>')]:

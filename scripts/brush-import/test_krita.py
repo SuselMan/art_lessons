@@ -160,8 +160,9 @@ class KritaTests(unittest.TestCase):
         self.assertEqual(result['mode'],'random')
         self.assertEqual([f.size for f in result['frames']],[(2,2),(3,1)])
         self.assertEqual([f.getpixel((0,0)) for f in result['frames']],[64,192])
-        for invalid in [data[:-1],data+b'extra',data.replace(b'dim:1',b'dim:2'),data.replace(b'rank0:2',b'rank0:0'),data.replace(b'rank0:2',b'rank0:257')]:
+        for invalid in [data[:-1],data.replace(b'dim:1',b'dim:2'),data.replace(b'rank0:2',b'rank0:0'),data.replace(b'rank0:2',b'rank0:1025')]:
             with self.assertRaises(ValueError):gih(invalid)
+        self.assertEqual(gih(data+b'trailing bytes')['decodedCount'],2)
         # KisPipeBrushParasite's parser maps an unrecognized sel0 to Constant,
         # so Krita paints the first frame of such a pipe instead of failing.
         future=gih(data.replace(b'sel0:random',b'sel0:future-selector'))

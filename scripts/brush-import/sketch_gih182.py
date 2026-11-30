@@ -1,4 +1,5 @@
 """Closed single angular ALPHA pipe for non-simple Sketch; no new transport."""
+from gih_dimensions import valid_pipe_cells
 import math,struct,hashlib
 from sketch_gih174 import sketch_gih174_scope
 
@@ -7,7 +8,7 @@ def sketch_angular_gih182_scope(d):
     t,b=d.get('tip'),d.get('behavior')
     if not isinstance(t,dict)or not isinstance(b,dict):return False
     a=t.get('animation');input=b.get('strokeInput')
-    if not isinstance(a,dict)or set(a)!={'mode','rank','cursorPolicy','frames'}or a.get('mode')!='angular'or a.get('cursorPolicy')!='first-request-v1'or type(a.get('rank'))not in(int,float)or not math.isfinite(a['rank'])or a['rank']!=int(a['rank'])or not isinstance(a.get('frames'),list)or a['rank']!=len(a['frames'])or not 2<=a['rank']<=256:return False
+    if not isinstance(a,dict)or not valid_pipe_cells(a) or set(a)-{'nativePipeCells'}!={'mode','rank','cursorPolicy','frames'}or a.get('mode')!='angular'or a.get('cursorPolicy')!='first-request-v1'or type(a.get('rank'))not in(int,float)or not math.isfinite(a['rank'])or a['rank']!=int(a['rank'])or not isinstance(a.get('frames'),list)or 'nativePipeCells' not in a and a['rank']!=len(a['frames'])or not 2<=a['rank']<=256:return False
     if input!={'version':1,'initialDirection':'cursorHistory'}or type(input.get('version'))not in(int,float):return False
     return sketch_gih174_scope({**d,'tip':{**t,'animation':{'mode':'incremental','frames':a['frames']}}})
 
@@ -23,5 +24,5 @@ def private_incremental_alpha182(frames):
     for image in frames:
         label=b'Captured Sketch182 alpha\0'
         encoded.append(struct.pack('>7I',28+len(label),2,image.width,image.height,1,0x47494d50,25)+label+image.tobytes())
-    raw=('Captured Sketch182\n'+str(len(frames))+' dim:1 rank0:'+str(len(frames))+' sel0:incremental\n').encode()+b''.join(encoded)
+    raw=('Captured Sketch182\n'+str(len(frames))+' ncells:'+str(len(frames))+' dim:1 rank0:'+str(len(frames))+' sel0:incremental\n').encode()+b''.join(encoded)
     return '__grafetto_sketch_angular182_'+hashlib.sha256(raw).hexdigest()+'.gih',raw

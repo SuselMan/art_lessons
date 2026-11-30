@@ -2,17 +2,23 @@ from variable_gih import is_sensor_original_rgba119,is_sensor_original_rgba121,i
 """113 deterministic sensor tensor. Existing flat GIH policies are unchanged."""
 import math
 MODES=('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')
+def valid_pipe_cells(animation):
+    if 'nativePipeCells' not in animation:
+        return True
+    cells=animation['nativePipeCells']
+    return type(cells) is int and 0<=cells<=2147483647 and animation.get('mode') in ('dimensions','pressure','velocity','angular','xtilt','ytilt')
+
 def uses_mode(animation,mode):
     return isinstance(animation,dict)and(animation.get('mode')==mode or animation.get('mode')=='dimensions'and isinstance(animation.get('dimensions'),list)and any(isinstance(d,dict)and d.get('mode')==mode for d in animation['dimensions']))
 def validate_dimensions(d,depth=0,native_pixel=True,*,structural_only=False):
     tip=d.get('tip',{});a=tip.get('animation',{})if isinstance(tip,dict)else{}
     if not isinstance(a,dict)or a.get('mode')!='dimensions':return
     dims=a.get('dimensions')
-    if(set(a)-{'mode','frames','dimensions','cursorPolicy','roundingPolicy','randomPolicy','geometry'}or not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(v,dict)or set(v)!={'mode','rank'}or v.get('mode')not in MODES or type(v.get('rank'))is not int or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for v in dims)or all(v['mode']=='constant'for v in dims)):raise ValueError('Invalid GIH dimensions')
+    if(not valid_pipe_cells(a) or set(a)-{'nativePipeCells','mode','frames','dimensions','cursorPolicy','roundingPolicy','randomPolicy','geometry'}or not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(v,dict)or set(v)!={'mode','rank'}or v.get('mode')not in MODES or type(v.get('rank'))is not int or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for v in dims)or all(v['mode']=='constant'for v in dims)):raise ValueError('Invalid GIH dimensions')
     if 'geometry'in a and d.get('version',0)<118:raise ValueError('Sensor GIH original geometry requires118')
     product=math.prod(v['rank']for v in dims);frames=a.get('frames');angular=uses_mode(a,'angular');tilt=uses_mode(a,'xtilt')or uses_mode(a,'ytilt')
     origin_gate=(a.get('cursorPolicy')=='stroke-origin-v1' and dims==[{'mode':'angular','rank':1},{'mode':'constant','rank':1}] and isinstance(frames,list) and len(frames)==1)
-    if(product>1024 or not isinstance(frames,list)or not 1<=len(frames)<=min(1024,product+dims[0]['rank']-1) or(angular and a.get('cursorPolicy')!='first-request-v1' and not origin_gate)or(not angular and 'cursorPolicy'in a)or(tilt and a.get('roundingPolicy')!='qt5-half-up-v1')or(not tilt and 'roundingPolicy'in a)):raise ValueError('Invalid GIH dimension product/policies')
+    if(product>1024 or not isinstance(frames,list)or not 1<=len(frames)<=(1024 if 'nativePipeCells' in a else min(1024,product+dims[0]['rank']-1)) or(angular and a.get('cursorPolicy')!='first-request-v1' and not origin_gate)or(not angular and 'cursorPolicy'in a)or(tilt and a.get('roundingPolicy')!='qt5-half-up-v1')or(not tilt and 'roundingPolicy'in a)):raise ValueError('Invalid GIH dimension product/policies')
     if any(v['rank']==1 for v in dims) and len(frames)>256 and ('color'in tip or 'material'in tip):raise ValueError('Rank-one GIH tensor exceeds material bounds')
     random=uses_mode(a,'random');sequence=random or uses_mode(a,'incremental')
     if(sequence and d.get('version',0)<115 or random and a.get('randomPolicy')!='grafetto-dim-stream-v1' or not random and 'randomPolicy'in a):raise ValueError('Invalid GIH dimension random policy/revision')

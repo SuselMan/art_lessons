@@ -219,12 +219,10 @@ def gbr(data, preserve_color=False):
 
 
 def gih(data, preserve_color=False):
-    """Read the documented image-pipe container without discarding any frame.
+    """Decode bounded GBR frames and retain the GIH parasite's selection law.
 
-    One dimension, bounded declared count/ncells/rank and actual frames.
-    Random/incremental/constant/pressure plus bounded-rank captured velocity/angular.
-    Other selection/rank combinations fail explicitly pending runtime support.
-    Reference: https://developer.gimp.org/core/standards/gih/
+    The first number limits reads. The independent ncells sets selector
+    strides, and only the number of frames actually read sets the modulo.
     """
     if len(data)>MAX_XML*2:
         raise ValueError('GIH file exceeds limit')
@@ -239,7 +237,13 @@ def gih(data, preserve_color=False):
         params=dict(pairs)
         if len(params)!=len(pairs):
             raise ValueError('Duplicate GIH header parameter')
-        dimensions=None;deferred_dimension_stride=False
+        dimensions=None
+        if not 1<=count<=2147483647:
+            raise ValueError('Unsupported GIH declared count')
+        cell_text=params.get('ncells')
+        raw_cells=int(cell_text) if cell_text and re.fullmatch(r'[+-]?[0-9]+',cell_text) else 0
+        cells=0 if cell_text is None else max(1, raw_cells if -2147483648<=raw_cells<=2147483647 else 0)
+        native_cells=None
         dim_text=params.get('dim','1')
         # QStringView::toInt() returns 0 on invalid/overflow input; Krita
         # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
@@ -249,7 +253,6 @@ def gih(data, preserve_color=False):
         if dim_value!=dim and any(re.fullmatch(r'(?:rank|sel)[1-9][0-9]*',key) for key in params):
             raise ValueError('Unsupported clamped GIH dimension header with extra axes')
         if dim!=1:
-            if not 2<=dim<=4 or not 1<=count<=1024 or int(params.get('ncells','0'))!=count:raise ValueError('Unsupported multidimensional GIH count')
             names={f'{key}{i}'for i in range(dim)for key in('rank','sel')}
             if any(key.startswith(('rank','sel'))and key not in names for key in params)or not names<=set(params):raise ValueError('Incomplete GIH dimension header')
             keys=list(params)
@@ -257,14 +260,9 @@ def gih(data, preserve_color=False):
             dimensions=[{'mode':params[f'sel{i}'],'rank':int(params[f'rank{i}'])}for i in range(dim)]
             if any(v['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for v in dimensions)or all(v['mode']=='constant'for v in dimensions):raise ValueError('Unsupported GIH dimension selector')
             product=math.prod(v['rank']for v in dimensions)
-            # Krita divides ncells by each rank using integer division. Permit
-            # surplus cells only when every resulting stride remains unchanged.
-            if count<product:raise ValueError('Unsupported GIH ncells strides')
-            if count//dimensions[0]['rank']!=product//dimensions[0]['rank']:
-                # Defer only bounded, non-random modes until actual EOF is known.
-                if count>256 or product>256 or any(v['mode'] not in ('constant','pressure','incremental') for v in dimensions):
-                    raise ValueError('Unsupported GIH ncells strides')
-                deferred_dimension_stride=True
+            if product>1024:raise ValueError('GIH dimension product exceeds 1024')
+            if cells//dimensions[0]['rank']!=product//dimensions[0]['rank']:
+                native_cells=cells
         # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
         # A positive rank gives zero stride for a missing ncells; for explicit
         # zero (clamped to one) the rank must exceed one. Pressure/incremental
@@ -277,8 +275,6 @@ def gih(data, preserve_color=False):
             and [key for key,_ in pairs if key.startswith('sel')]==['sel0']
             and [key for key,_ in pairs if key.startswith('rank')]==['rank0']
             and list(params).index('dim')<list(params).index('sel0'))
-        if dimensions is None and (not 1<=count<=2147483647 or int(params.get('ncells',str(count)))!=count and not zero_stride):
-            raise ValueError('Unsupported GIH frame count or dimensions/ranks')
         # Krita inits a missing rank0 to 0 (KisPipeBrushParasite::init), not to
         # ncells; sanitize() then demotes incremental/angular with a zero rank
         # to constant instead of dividing by zero.
@@ -319,8 +315,6 @@ def gih(data, preserve_color=False):
             # Constant, so Krita paints the first frame of such a pipe.
             unknown_selection=sel0
             sel0='constant'
-        if dim==1 and 'dim' in params and 'ncells' not in params and (active_angular or sel0!='constant' and not zero_stride and not(sel0=='incremental' and rank==0)):
-            raise ValueError('Unsupported GIH selection without ncells: native zero stride may retain RNG or movement effects')
         overwritten_angular=(dim==1 and active_angular and sel0=='constant' and declared_sel0=='constant')
         if dim==1 and active_angular and sel0!='angular' and not overwritten_angular:
             # Other overwritten selectors need their own selection semantics.
@@ -357,9 +351,12 @@ def gih(data, preserve_color=False):
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
             raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
-        sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt','angular') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
-        if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=(1024 if sel0=='random' else 256)))):
-            raise ValueError('Unsupported GIH rank/count selection combination')
+        sensor=dim==1 and sel0 in ('pressure','velocity','xtilt','ytilt','angular')
+        if dim==1 and sel0!='constant' and not 0<=rank<=2147483647:raise ValueError('GIH selector rank exceeds native int range')
+        if sensor and (rank>(2147483647 if sel0=='pressure' else 256) or rank< (2 if sel0 in ('angular','xtilt','ytilt') else 1)):
+            raise ValueError('Unsupported GIH '+sel0+' declared rank')
+        sensor_stride=sensor and not zero_stride and cells//rank!=1
+        if sensor_stride:native_cells=cells
         if zero_stride:
             sel0='constant'
     except (IndexError,ValueError) as error:
@@ -367,13 +364,8 @@ def gih(data, preserve_color=False):
     mode='dimensions'if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
-    if mode in ('random','incremental') and count>256 and not (mode=='random' and 1<=rank<=2147483647 and int(params.get('ncells','0'))==count):
-        raise ValueError('Unsupported legacy GIH declared frame count')
-    if mode=='angular' and not 2<=count<=256:raise ValueError('GIH angular rank must be2..256')
-    if mode in('xtilt','ytilt')and not 2<=count<=256:raise ValueError('GIH tilt rank must be2..256')
-    if mode=='velocity' and count>256:
-        raise ValueError('Unsupported GIH velocity declared rank above256')
-    frames=[];frame_channels=[];offset=second+1;pixels=0;coloured=False
+    if mode=='incremental' and rank>256:raise ValueError('Unsupported incremental selector rank above 256')
+    frames=[];offset=second+1;pixels=0;coloured=False
     for _ in range(count):
         # Krita loads valid frames until exact EOF, then indexes modulo the
         # actual count. Its official fairy-dust pipe declares4 but contains1.
@@ -381,7 +373,7 @@ def gih(data, preserve_color=False):
             break
         if mode=='random' and rank>1024 and frames:
             raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
-        if len(frames)>=(1024 if dimensions is not None or mode=='random' and count>256 else 256):
+        if len(frames)>=(1024 if dimensions is not None or mode=='random' else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
             raise ValueError('Truncated GIH frame')
@@ -392,48 +384,36 @@ def gih(data, preserve_color=False):
         if w*h>MAX_PIXELS-pixels:
             raise ValueError('GIH cumulative pixel limit')
         frame=gbr(data[offset:offset+length],preserve_color)
-        frames.append(frame);frame_channels.append(channels);pixels+=w*h;coloured|=channels==4;offset+=length
-    if offset!=len(data):
-        raise ValueError('GIH trailing bytes or frame count mismatch')
+        frames.append(frame);pixels+=w*h;coloured|=channels==4;offset+=length
+    # initFromData stops reading once the declared frame count is reached.
     decoded_count=len(frames)
-    if mode=='random' and 256<count<=1024 and 1<decoded_count<count and rank==count:
-        # Keep the distribution of draw(0,rank-1) % actual EOF for every
-        # consumer. Expanded references share images until material conversion.
-        if sum(frames[i%decoded_count].width*frames[i%decoded_count].height for i in range(count))>MAX_PIXELS:
-            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
-        frames=[frames[i%decoded_count] for i in range(count)]
-    if deferred_dimension_stride:
-        # Native and row-major strides may differ by whole EOF frame cycles.
-        # A power-of-two EOF count also preserves the uint32 sum wrap.
-        if decoded_count & (decoded_count-1) or decoded_count>product or len(set(frame_channels))!=1:
-            raise ValueError('Unsupported GIH deferred ncells strides')
-        native_stride=count;portable_stride=product
-        for dimension in dimensions:
-            native_stride//=dimension['rank'];portable_stride//=dimension['rank']
-            if (native_stride-portable_stride)%decoded_count:
-                raise ValueError('Unsupported GIH deferred ncells strides')
-    if sensor_stride and dimensions is None:
-        # The uint32 wrap and the selector cycle both disappear modulo the
-        # actual frame count when it divides 2**32 and stride*rank=ncells.
-        # Signed overflow in Krita's multiplication is undefined and is not
-        # claimed as equivalent; only its defined input domain is supported.
-        if decoded_count & (decoded_count-1) or count%decoded_count:
-            raise ValueError('Strided GIH sensor selection requires a power-of-two actual frame count dividing ncells')
-        if len(set(frame_channels))!=1:raise ValueError('Strided GIH sensor selection requires uniform frame channels')
-        stride=count//rank
+    if dimensions and decoded_count>product+dimensions[0]['rank']-1:
+        native_cells=cells
+    # Draw once over the original random/incremental selector range. Repeating
+    # image references retains nonuniform EOF modulo without expanding pixels
+    # while decoding. Sensor modes instead carry the signed native stride.
+    if mode in ('random','incremental') and decoded_count>1 and (
+            rank!=decoded_count or cells//rank!=1):
+        stride=cells//rank
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    if dimensions is None and mode in('random','incremental') and rank not in(0,count) and not(mode=='random' and decoded_count==1 and max(count,rank)>256):
-        # Krita multiplies the selector by floor(ncells/rank), then takes the
-        # actual EOF frame count modulo. Repeated references encode the same
-        # selector distribution using the existing animation contract. A zero
-        # rank keeps every frame like Krita's brushesCount=ncells fallback.
-        stride=count//rank
-        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
-            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
-        frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
-    return {'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,'decodedCount':decoded_count,**({'selectorRank':rank}if dimensions is None and (mode in('random','incremental') and rank not in(0,count) or sensor_stride) else{}),**({'zeroStrideSelection':declared_sel0,'zeroStrideMissingCells':'ncells' not in params}if zero_stride else{}),**({'rankZeroDemotion':demotion}if demotion else{}),**({'overwrittenAngular':True}if overwritten_angular else{}),**({'defaultSelection':True}if dim==1 and declared_sel0 is None else{}),**({'unknownSelection':unknown_selection}if unknown_selection else{}),**({'dimensions':dimensions}if dimensions is not None else{}),**({'equivalentDimensionStride':True}if deferred_dimension_stride else{})}
+    if mode=='constant':native_cells=None
+    result={'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,
+            'decodedCount':decoded_count,'cells':cells}
+    if dimensions is not None:
+        result['dimensions']=dimensions
+    elif mode!='constant' and (rank!=count or sensor_stride):
+        result['selectorRank']=rank
+    if native_cells is not None:
+        result['nativePipeCells']=native_cells
+    if zero_stride:
+        result.update(zeroStrideSelection=declared_sel0,zeroStrideMissingCells='ncells' not in params)
+    if demotion:result['rankZeroDemotion']=demotion
+    if overwritten_angular:result['overwrittenAngular']=True
+    if dim==1 and declared_sel0 is None:result['defaultSelection']=True
+    if unknown_selection:result['unknownSelection']=unknown_selection
+    return result
 
 
 def tip_asset(mask,catalog,warnings):
@@ -1501,6 +1481,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
                 if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
+                if 'nativePipeCells' in pipe:d['tip']['animation']['nativePipeCells']=pipe['nativePipeCells']
                 if pipe['mode']=='angular':d['tip']['animation']['cursorPolicy']='first-request-v1'
                 if pipe['mode']=='dimensions':
                     d['tip']['animation']['dimensions']=pipe['dimensions']
@@ -1520,8 +1501,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if pipe.get('zeroStrideSelection'):
                 reason='The missing ncells defaults to 0' if pipe['zeroStrideMissingCells'] else 'Krita clamps ncells:0 to 1'
                 notes.append(compatibility('gihZeroStride',reason+'; integer division by the declared rank gives a zero frame stride, so this pipe selects its first frame.','supported'))
-            if pipe.get('equivalentDimensionStride'):
-                notes.append(compatibility('gihEquivalentDimensionStride','Native ncells strides differ from row-major strides by whole actual EOF frame cycles; bounded constant/pressure/incremental selectors choose identical frame indices for captured inputs.','supported'))
+            if 'nativePipeCells' in pipe:
+                notes.append(compatibility('gihEquivalentDimensionStride','Captured ncells supplies the native integer stride before unsigned accumulation and modulo the actual decoded frames.','supported'))
             if pipe.get('defaultSelection'):
                 # No active selection means either Constant or zero axes.
                 notes.append(compatibility('gihDefaultSelection','The header has no active first-axis selection (absent, before dim, or no dim); Krita and Grafetto both paint the first frame of the pipe.','supported'))
@@ -1531,7 +1512,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 # both Krita and Grafetto paint the first frame of the pipe.
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
-                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; Grafetto does not reject those inputs and no equivalence is claimed there.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
+                notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} with ncells {pipe['cells']}; selected frames retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; those inputs are outside the supported index domain.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
             if overwritten_angular:
                 notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with a stroke-origin movement threshold.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
             if 'rankZeroDemotion' in pipe:
@@ -2824,7 +2805,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if not COMPONENT190.get()and _hatching_source_capture is None and(engine!='paintbrush' or not _allow_texture_material or depth or eraser or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('GIH tilt requires root static normal directOver Pixel')
         d['version']=max(d['version'],112)
         strided_tilt=any(n.get('feature')=='gihSelectorRank' for n in notes)
-        notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.' + (' Strided selection is equivalent only when native signed index times stride does not overflow; Grafetto does not reject larger inputs.' if strided_tilt else ''),'approximate' if strided_tilt else 'supported'))
+        notes.append(compatibility('gihTilt','Captured degree-axis F32, Qt5-half-up-v1 rounding and unsigned actual-EOF modulo retained; other Qt rounding/device calibration and native subpixel precision are not claimed. Tilt does not require Angular movement gating.' + (' Strided selection is equivalent only when native signed index times stride does not overflow; larger products are outside the supported index domain.' if strided_tilt else ''),'approximate' if strided_tilt else 'supported'))
     if d['tip'].get('animation',{}).get('mode')=='dimensions':
         d['version']=max(d['version'],115 if gih_uses_mode(d['tip']['animation'],'random')or gih_uses_mode(d['tip']['animation'],'incremental')else 113)
         dims=d['tip']['animation'].get('dimensions',[])

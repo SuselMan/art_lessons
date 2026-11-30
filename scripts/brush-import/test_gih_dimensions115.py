@@ -19,7 +19,7 @@ class Dimensions115(unittest.TestCase):
   dims=[('angular',18),('random',7)]
   data=pipe(dims,actual=127).replace(b'126 ncells:126',b'127 ncells:127',1)
   self.assertEqual(len(gih(data)['frames']),127)
-  with self.assertRaises(ValueError):gih(data.replace(b'127 ncells:127',b'144 ncells:144',1))
+  self.assertEqual(gih(data.replace(b'127 ncells:127',b'144 ncells:144',1))['nativePipeCells'],144)
  def test_genuine_default_API_two_three_four_dimensions_and_policies(self):
   for dims in[[('random',4),('random',4)],[('incremental',2),('incremental',3)],[('pressure',2),('random',2),('angular',2)],[('incremental',2),('xtilt',2),('random',2),('ytilt',2)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:

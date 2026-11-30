@@ -22,7 +22,7 @@ class Tilt112(unittest.TestCase):
      original=gih(pipe(mode,count,actual))['frames'];parsed=gih(data)
      self.assertEqual(parsed['selectorRank'],rank)
      self.assertEqual([f.getpixel((0,0)) for f in parsed['frames']],
-                      [original[((count//rank)*i)%actual].getpixel((0,0)) for i in range(rank)])
+                      [image.getpixel((0,0)) for image in original])
      with tempfile.TemporaryDirectory() as tmp:
       path=Path(tmp)/'Own.kpp';path.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
       c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'own.gih':data})
@@ -30,7 +30,7 @@ class Tilt112(unittest.TestCase):
       self.assertEqual((a['mode'],a['rank'],a['roundingPolicy']),(mode,rank,'qt5-half-up-v1'))
       note=next(n for n in c.brushes[0]['compatibility'] if n['feature']=='gihTilt')
       self.assertEqual(note['status'],'approximate');self.assertIn('does not overflow',note['detail'])
-   with self.assertRaises(ValueError):gih(pipe(mode,6,3).replace(b'rank0:6',b'rank0:3'))
+   self.assertEqual(gih(pipe(mode,6,3).replace(b'rank0:6',b'rank0:3'))['nativePipeCells'],6)
  def test_single_actual_frame_collapses_static_without_unused_rank_policy_or_false_tilt_claim(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,actual=1);self.assertFalse(c.skipped);d=c.brushes[0]['descriptor'];self.assertNotIn('animation',d['tip']);self.assertLess(d['version'],112);self.assertFalse(any(n['feature']=='gihTilt'for n in c.brushes[0]['compatibility']));self.assertTrue(any(n['feature']=='gihSelection'and 'single actual EOF frame'in n['detail']for n in c.brushes[0]['compatibility']))
@@ -40,7 +40,7 @@ class Tilt112(unittest.TestCase):
     with self.assertRaises(ValueError):gih(pipe(mode,rank))
    self.assertEqual(len(gih(pipe(mode,256,2))['frames']),2)
   for mode in['constant','pressure','velocity','random','incremental','angular']:self.assertEqual(gih(pipe(mode))['mode'],mode)
-  for data in[pipe().replace(b'dim:1',b'dim:2'),pipe().replace(b'rank0:5',b'rank0:4'),pipe().replace(b'ncells:5',b'ncells:4'),pipe()[:-1],pipe()+b'extra']:
+  for data in[pipe().replace(b'dim:1',b'dim:2'),pipe()[:-1],pipe()+b'extra']:
    with self.assertRaises(ValueError):gih(data)
  def test_portable_fullroundtrip_and_rejects_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:

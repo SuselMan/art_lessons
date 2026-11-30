@@ -108,14 +108,15 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None,native195=native195)
     animation=tip.get('animation');frames=[tip.get('mask')]
     if animation is not None:
-        if not isinstance(animation,dict)or set(animation)-{'mode','frames','rank','cursorPolicy','roundingPolicy','randomPolicy','dimensions','geometry'}or animation.get('mode')not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental','dimensions'):raise ValueError('Invalid190 animation')
+        from gih_dimensions import valid_pipe_cells
+        if not isinstance(animation,dict) or not valid_pipe_cells(animation)or set(animation)-{'nativePipeCells','mode','frames','rank','cursorPolicy','roundingPolicy','randomPolicy','dimensions','geometry'}or animation.get('mode')not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental','dimensions'):raise ValueError('Invalid190 animation')
         frames=animation.get('frames');mode=animation['mode']
         if not isinstance(frames,list)or not 1<=len(frames)<=(1024 if mode in ('dimensions','random') else 256) or not all(ref(a)for a in frames)or frames[0]!=tip.get('mask'):raise ValueError('Invalid190 frame inventory')
         from gih_random234 import validate_random_bank
         validate_random_bank(tip,lambda ref:asset_sizes.get(ref,65536))
         dims=animation.get('dimensions');modes=[mode]
         if mode=='dimensions':
-            if not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(x,dict)or set(x)!={'mode','rank'}or x['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or type(x['rank'])is not int or not 1<=x['rank']<=256 or (x['rank']==1 and x['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for x in dims)or math.prod(x['rank']for x in dims)>1024 or len(frames)>min(1024,math.prod(x['rank']for x in dims)+dims[0]['rank']-1):raise ValueError('Invalid190 tensor')
+            if not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(x,dict)or set(x)!={'mode','rank'}or x['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or type(x['rank'])is not int or not 1<=x['rank']<=256 or (x['rank']==1 and x['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for x in dims)or math.prod(x['rank']for x in dims)>1024 or 'nativePipeCells' not in animation and len(frames)>min(1024,math.prod(x['rank']for x in dims)+dims[0]['rank']-1):raise ValueError('Invalid190 tensor')
             if any(x['rank']==1 for x in dims) and any(k in tip for k in ('color','material')) and len(frames)>256:raise ValueError('Invalid190 rank-one material bounds')
             if all(x['mode']=='constant' for x in dims):raise ValueError('Invalid190 constant-only tensor')
             modes=[x['mode']for x in dims]

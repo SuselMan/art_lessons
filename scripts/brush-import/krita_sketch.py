@@ -55,7 +55,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
             filename=definition.get('filename','');raw=resource(filename)
             if filename.lower().endswith('.gih'):
                 pipe=gih(raw,preserve_color=True);frames=pipe['frames']
-                if not whole194 and (pipe['mode']not in('incremental','pressure','angular')or not 2<=len(frames)<=256 or pipe['declaredCount']!=len(frames)or len({f.size for f in frames})!=1 or any(f.mode!='L'for f in frames)or brush_application(definition,frames)!=0):raise ValueError('Sketch174 requires equal incremental ordinary alpha frames')
+                if not whole194 and (pipe['mode']not in('incremental','pressure','angular')or not 2<=len(frames)<=256 or len({f.size for f in frames})!=1 or any(f.mode!='L'for f in frames)or brush_application(definition,frames)!=0):raise ValueError('Sketch174 requires equal incremental ordinary alpha frames')
                 if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase','MaskingBrush/Enabled'))or params.get('PaintOpAction','1')!='1':raise ValueError('Sketch174 outside closed root ordinary scope')
                 if not whole194 and enabled(params.get('PressureSize'))and enabled(params.get('SizeUseCurve','true')):
                     sensor=xml(params.get('SizeSensor','<params id="pressure"/>'));nodes=list(sensor.findall('ChildSensor'))if sensor.get('id')=='sensorslist'else[sensor]
@@ -205,6 +205,8 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if pipe181:
         from sketch_gih181 import sketch_pressure_gih181_scope
         d['version']=181;d['sketch']['maskSignal']='gih-alpha-v1'
+        if d['tip']['animation']['rank']!=len(frames):
+            d['tip']['animation']['nativePipeCells']=pipe['cells']
         if not sketch_pressure_gih181_scope(d):raise ValueError('Sketch181 outside closed pressure GIH scope')
         result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch')]
         result['compatibility'].append(compatibility('sketchPressureGih181','Equal ordinary alpha GIH frames select non-simple Sketch historical points from captured current pressure using the existing native half-up index, independent of generated-mask ordinal and Size response. Same U8 mask gate/geometry/line/RNG qualification as174; no native pixel identity.','approximate'))
@@ -212,7 +214,10 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if pipe182:
         from sketch_gih182 import sketch_angular_gih182_scope
         d['version']=182;d['sketch']['maskSignal']='gih-alpha-v1'
-        d['tip']['animation']={'mode':'angular','rank':len(frames),'cursorPolicy':'first-request-v1','frames':d['tip']['animation']['frames']}
+        d['tip']['animation']={'mode':'angular','rank':pipe.get('selectorRank',pipe['declaredCount']),'cursorPolicy':'first-request-v1','frames':d['tip']['animation']['frames']}
+        rank=d['tip']['animation']['rank']
+        if 'nativePipeCells' in pipe or rank!=len(frames):
+            d['tip']['animation']['nativePipeCells']=pipe['cells']
         behavior['strokeInput']={'version':1,'initialDirection':'cursorHistory'}
         if not sketch_angular_gih182_scope(d):raise ValueError('Sketch182 outside closed angular GIH scope')
         result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch')]

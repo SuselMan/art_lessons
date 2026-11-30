@@ -23,7 +23,7 @@ class Selection92(unittest.TestCase):
     original=gih(pipe(count,actual))['frames'];parsed=gih(data)
     self.assertEqual(parsed['selectorRank'],rank)
     self.assertEqual([f.getpixel((0,0)) for f in parsed['frames']],
-                     [original[((count//rank)*i)%actual].getpixel((0,0)) for i in range(rank)])
+                     [image.getpixel((0,0)) for image in original])
     with tempfile.TemporaryDirectory() as tmp:
      p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
      c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data})
@@ -31,7 +31,7 @@ class Selection92(unittest.TestCase):
      self.assertEqual(d['tip']['animation']['rank'],rank)
      self.assertEqual(d['tip']['animation']['mode'],'velocity')
      self.assertEqual(d['behavior']['speedInput']['estimator'],'grafettoEMA30ms')
-  with self.assertRaises(ValueError):gih(pipe(6,3).replace(b'rank0:6',b'rank0:3'))
+  self.assertEqual(gih(pipe(6,3).replace(b'rank0:6',b'rank0:3'))['nativePipeCells'],6)
  def test_velocity_rejects_rank257_without_narrowing_pressure_or_constant(self):
   with self.assertRaisesRegex(ValueError,'velocity declared rank'):gih(pipe(257))
   for mode in['pressure','constant']:self.assertEqual(gih(pipe(257,mode=mode))['declaredCount'],257)

@@ -216,10 +216,8 @@ class Rank0Zero872(unittest.TestCase):
      self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'constant')
      self.assertTrue(any(n['feature']=='gihZeroStride' for n in c.brushes[0]['compatibility']))
   for mode in ('random','angular','xtilt'):
-   with self.subTest(mode=mode),self.assertRaises(ValueError):
-    gih(pipe(2,2,'dim:1 ncells:0 rank0:2 sel0:'+mode))
-  with self.assertRaises(ValueError):
-   gih(pipe(2,2,'dim:1 ncells:0 rank0:1 sel0:pressure'))
+   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:0 rank0:2 sel0:'+mode))['cells'],1)
+  self.assertEqual(gih(pipe(2,2,'dim:1 ncells:0 rank0:1 sel0:pressure'))['selectorRank'],1)
  def test_missing_ncells_zero_stride_and_saved_record_identity(self):
   for mode in ('pressure','incremental'):
    with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
@@ -247,16 +245,10 @@ class Rank0Zero872(unittest.TestCase):
      self.assertEqual(result['mode'],'constant')
      self.assertTrue(result['zeroStrideMissingCells'])
   for mode in ('random','angular','velocity','xtilt','ytilt'):
-   with self.subTest(mode=mode),self.assertRaisesRegex(ValueError,'without ncells'):
-    gih(pipe(2,2,'dim:1 rank0:2 sel0:'+mode))
-  # An angular key permanently enables needsMovement even when a later key
-  # overwrites the selector: turning it into Constant would lose that gate.
-  with self.assertRaisesRegex(ValueError,'without ncells'):
-   gih(pipe(2,2,'dim:1 rank0:2 sel:angular sel0:constant'))
-  with tempfile.TemporaryDirectory() as tmp:
-   c=imported(tmp,(2,'dim:1 rank0:2 sel0:random'))
-   self.assertEqual(c.brushes,[])
-   self.assertIn('without ncells',c.skipped[0]['reasons'][0])
+   parsed=gih(pipe(2,2,'dim:1 rank0:2 sel0:'+mode))
+   self.assertEqual(parsed['cells'],0)
+   self.assertEqual(parsed['mode'],mode)
+  self.assertTrue(gih(pipe(2,2,'dim:1 rank0:2 sel:angular sel0:constant'))['overwrittenAngular'])
  def test_overwritten_angular_keeps_native_movement_gate(self):
   # Parsing an active Angular sets needsMovement=true permanently, even if a
   # later key changes selection. A non-angular descriptor cannot represent it.

@@ -34,6 +34,14 @@ class WideRandom234(unittest.TestCase):
   self.assertEqual(len(short['frames']),257)
   self.assertIs(short['frames'][256],short['frames'][1])
 
+ def test_independent_count_cells_and_wide_rank(self):
+  from krita_import import gih
+  source=pipe(9,3,'random').replace(b'ncells:9',b'ncells:1027').replace(b'rank0:9',b'rank0:257')
+  parsed=gih(source)
+  self.assertEqual(parsed['decodedCount'],3)
+  self.assertEqual(len(parsed['frames']),257)
+  self.assertEqual([frame.getpixel((0,0)) for frame in parsed['frames']],[(4*i)%3 for i in range(257)])
+
  def test_physical_plane_budget_deduplicates_gray_and_rgb(self):
   from gih_random234 import validate_random_bank
   refs=['asset:'+str(i)*64 for i in range(5)]

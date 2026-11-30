@@ -57,14 +57,16 @@ class SprayWash133(unittest.TestCase):
                         self.assertEqual((d['spray']['particle']['width'],d['spray']['particle']['height']),(25,22))
                         self.assertNotIn('timing',d['behavior'])
 
-    def test_gih_without_ncells_is_rejected(self):
+    def test_gih_without_ncells_retains_draws_with_zero_stride(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw,resources,_=authored133(True)
             resources['own133.gih']=resources['own133.gih'].replace(b'ncells:7 ',b'')
             p=Path(tmp)/'Own.kpp';p.write_bytes(raw);c=convert.Catalog(Path(tmp)/'native')
             convert_krita(p,c,resources)
-            self.assertEqual(c.brushes,[])
-            self.assertTrue(any('without ncells' in reason for item in c.skipped for reason in item['reasons']))
+            self.assertEqual(c.skipped,[])
+            animation=c.brushes[0]['descriptor']['tip']['animation']
+            self.assertEqual(animation['mode'],'random')
+            self.assertEqual(len(set(animation['frames'])),1)
 
     def test_portable_whole_profile_scope_rejects_before_any_output(self):
         with tempfile.TemporaryDirectory()as tmp:

@@ -66,7 +66,8 @@ def hatching_opaque_wash263_scope(d):
  if not isinstance(tip,dict) or set(tip)-{'kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'} or tip.get('kind') not in ('round','bitmap','procedural'):return False
  if 'animation' in tip:
   a=tip['animation']
-  if tip['kind']!='bitmap' or not isinstance(a,dict) or set(a)-{'mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions') or not isinstance(a.get('frames'),list) or not (1 if a.get('mode') in ('angular','dimensions') else 2)<=len(a['frames'])<=(1024 if a.get('mode') in ('dimensions','random') else 256) or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
+  from gih_dimensions import valid_pipe_cells
+  if tip['kind']!='bitmap' or not isinstance(a,dict) or not valid_pipe_cells(a) or set(a)-{'nativePipeCells','mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy'} or a.get('mode') not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions') or not isinstance(a.get('frames'),list) or not (1 if a.get('mode') in ('angular','dimensions') else 2)<=len(a['frames'])<=(1024 if a.get('mode') in ('dimensions','random') else 256) or a['frames'][0]!=tip.get('mask') or any(not isinstance(x,str) or re.fullmatch(r'asset:[a-f0-9]{64}',x) is None for x in a['frames']):return False
   mode=a['mode']
   if mode=='dimensions':
    from gih_dimensions import validate_dimensions,uses_mode
