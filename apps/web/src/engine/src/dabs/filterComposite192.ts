@@ -1,9 +1,10 @@
 import { BRUSH_BLEND_MODES, type BrushDescriptor } from '@grafetto/shared'
+import { usesNativeFilterMask } from '../presets/nativeBrushFeatures'
 import { createBrushBlendGLSL } from '../raster/brushBehaviorShaders'
 /** Values belong to validated descriptor192; old fixed-selection COPY is -1. */
 export function filterComposite192Code(brush:BrushDescriptor):number {
  const filter=brush.filter
- if(brush.version!==192||!filter||!('composite'in filter))return -1
+ if(!usesNativeFilterMask(brush)||!filter||!('composite'in filter))return -1
  if(filter.composite==='copy')return -1
  if(filter.composite==='erase')return -2
  const code=BRUSH_BLEND_MODES.indexOf(filter.composite)
@@ -11,7 +12,7 @@ export function filterComposite192Code(brush:BrushDescriptor):number {
  return code
 }
 export function filterSourceOver192(brush:BrushDescriptor):number {
- return brush.version===192&&brush.filter&&'smudgeMode'in brush.filter&&!brush.filter.smudgeMode?0:1
+ return usesNativeFilterMask(brush)&&brush.filter&&'smudgeMode'in brush.filter&&!brush.filter.smudgeMode?0:1
 }
 export const FILTER_COMPOSITE192_GLSL=`uniform float u_filterComposite;
 ${createBrushBlendGLSL()}

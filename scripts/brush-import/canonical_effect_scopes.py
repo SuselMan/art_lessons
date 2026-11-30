@@ -62,14 +62,14 @@ def validate_canonical_effect_scopes(d,depth=0):
         return
     if _record(f)and f.get('spatialPolicy')=='unsharp-lab-halo-v1':
         keys={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly','smudgeMode','sourcePolicy','spatialPolicy'}
-        if(depth or type(d.get('version'))is not int or d['version']!=159 or set(f)!=keys or type(f.get('version'))is not int or f['version']!=1 or f.get('kind')!='unsharp'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or not _number(f.get('radiusX'),0,16)or f.get('radiusY')!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):raise ValueError('Unsharp159 requires closed Lab/alpha spatial policy')
+        if(depth or type(d.get('version'))is not int or d['version']!=159 or set(f)!=keys or type(f.get('version'))is not int or f['version']!=1 or f.get('kind')!='unsharp'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or not _number(f.get('radiusX'),0,99.99)or f.get('radiusY')!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):raise ValueError('Unsharp159 requires closed Lab/alpha spatial policy')
         b=d.get('behavior',{})
         if 'softness'in b or any(isinstance(b.get(k),dict)and 'softness'in b[k]for k in('dynamics','modulations')):raise ValueError('Unsharp159 dynamicsoftness unsupported')
         validate_canonical_effect_scopes({**d,'filter':{'version':2,'kind':'invert','smudgeMode':True,'sourcePolicy':'canonical-begin-v1'}},depth)
         return
     if _record(f)and 'spatialPolicy'in f:
         keys={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly','smudgeMode','sourcePolicy','spatialPolicy'}
-        if(depth or not _number(d.get('version'),153,1e9)or d['version']!=int(d['version'])or set(f)!=keys or not _number(f.get('version'),1,1)or f.get('kind')!='gaussian'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or f.get('spatialPolicy')!='gaussian-halo-v1'or any(not _number(f.get(k),0,16)for k in('radiusX','radiusY'))or not _number(f.get('amount'),.5,.5)or not _number(f.get('threshold'),0,0)or f.get('lightnessOnly')is not True):
+        if(depth or not _number(d.get('version'),153,1e9)or d['version']!=int(d['version'])or set(f)!=keys or not _number(f.get('version'),1,1)or f.get('kind')!='gaussian'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or f.get('spatialPolicy')!='gaussian-halo-v1'or any(not _number(f.get(k),0,100)for k in('radiusX','radiusY'))or not _number(f.get('amount'),.5,.5)or not _number(f.get('threshold'),0,0)or f.get('lightnessOnly')is not True):
             raise ValueError('Gaussian153 requires closed bounded spatial policy')
         proxy={**d,'version':int(d['version']),'filter':{'version':2,'kind':'invert','smudgeMode':True,'sourcePolicy':'canonical-begin-v1'}}
         validate_canonical_effect_scopes(proxy,depth)

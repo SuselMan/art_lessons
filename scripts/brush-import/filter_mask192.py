@@ -42,7 +42,7 @@ def scope192(d,*,clock195=False):
         if kind=='desaturate'and(type(f.get('type'))is not int or not 0<=f['type']<=5):return False
         if kind=='posterize'and(type(f.get('steps'))is not int or not 2<=f['steps']<=128):return False
     elif kind in('gaussian','unsharp'):
-        if type(f.get('version'))not in(int,float)or f.get('version')!=1 or set(f)!=common|{'radiusX','radiusY','amount','threshold','lightnessOnly','spatialPolicy'}or any(not _number(f.get(k),0,16)for k in('radiusX','radiusY')):return False
+        if type(f.get('version'))not in(int,float)or f.get('version')!=1 or set(f)!=common|{'radiusX','radiusY','amount','threshold','lightnessOnly','spatialPolicy'}or any(not _number(f.get(k),0,100 if f['kind']=='gaussian' else 99.99)for k in('radiusX','radiusY')):return False
         if kind=='gaussian'and(f.get('spatialPolicy')!='gaussian-halo-v1'or f.get('amount')!=.5 or type(f.get('threshold'))not in(int,float)or f.get('threshold')!=0 or f.get('lightnessOnly')is not True):return False
         if kind=='unsharp'and(f.get('spatialPolicy')!='unsharp-lab-halo-v1'or f['radiusY']!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):return False
     else:return False
