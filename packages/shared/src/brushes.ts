@@ -110,7 +110,7 @@ import{hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scop
 export type{BrushClone}from'./brushClone.js'
 export{hasCloneResetBeginScope,hasCloneTexture218Scope,hasCloneHealing152Scope,hasCloneProjection149Scope}from'./brushClone.js'
 import{hasFilterSmudge147Scope,hasFilterHostInitial186Scope,isFilterDescriptor,type BrushFilter}from'./brushFilter.js'
-export type{BrushFilter,NativeFilterMask192}from'./brushFilter.js'
+export type{BrushFilter,NativeFilterMask192,KritaSpatialFilter}from'./brushFilter.js'
 export{hasFilterHostInitial186Scope,hasFilterBitmap169Scope,hasFilterBitmap179Scope,hasFilterBitmapMaskScope,hasFilterSmudge147Scope,isFilterDescriptor,isPosterizeBrushFilter}from'./brushFilter.js'
 import{hasWideStationaryDeformSpacing,hasDeformTimer160Scope,hasDeformOldData145Scope,hasDeformWide214Scope,isDeformDescriptor,type BrushDeform}from'./brushDeform.js'
 export type{BrushDeform}from'./brushDeform.js'
@@ -1312,7 +1312,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
     if (seen.has(b)) return false
     seen.add(b)
     const v = b.behavior
-    if(b.filter?.kind==='noise'&&b.filter.version===280&&b.filter.seeds.some(seed=>seed===null))return true
+    if((b.filter?.kind==='randomPick'||b.filter?.kind==='noise'&&b.filter.version===280)&&b.filter.seeds.some(seed=>seed===null))return true
     if(b.mypaint||v?.sequentialRandom||b.tip?.autoNoise||b.tip?.animation?.mode==='dimensions'&&brushAnimationUsesMode(b.tip.animation,'random'))return true
     const controls = brushDynamicInputs(b)
     return controls.some(native) || !!(v?.dual && visit(v.dual.brush))

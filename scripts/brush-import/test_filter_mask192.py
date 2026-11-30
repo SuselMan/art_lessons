@@ -55,6 +55,23 @@ class Filter192Tests(unittest.TestCase):
                     self.assertFalse(c.skipped);self.assertTrue(check(c.brushes[0]['descriptor']['filter']))
                     for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('nestedtext','<param name="'+key+'">1<b>2</b></param>'),('underscore','<param name="'+key+'">1_0</param>')]:
                         p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'));c=Catalog(root/(kind+mode));convert_krita(p,c);self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
+    def test_spatial_filter_settings_from_public_kpp(self):
+        cases=[
+            ('oilpaint', '<param name="brushSize">5</param>', {'kind':'oilPaint','brushSize':5,'smooth':30}),
+            ('pixelize', '<param name="pixelWidth">0</param><param name="pixelHeight">512</param>', {'kind':'pixelize','pixelWidth':1,'pixelHeight':512}),
+            ('smalltiles', '', {'kind':'smallTiles','numberOfTiles':2}),
+            ('randompick', '<param name="seedH" type="bytearray">LTE=</param>', {'kind':'randomPick','seeds':[None,-1,None],'windowsize':2.5,'opacity':100,'level':50}),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for filter_id,settings,expected in cases:
+                with self.subTest(filter_id=filter_id):
+                    raw=kpp(engine='filter',resources=f'<param name="Filter/id">{filter_id}</param><filterconfig>{settings}</filterconfig>')
+                    path=Path(tmp)/(filter_id+'.kpp');path.write_bytes(raw)
+                    catalog=Catalog(Path(tmp)/filter_id);convert_krita(path,catalog)
+                    self.assertFalse(catalog.skipped)
+                    brush=catalog.brushes[0]['descriptor']
+                    self.assertEqual({key:brush['filter'][key] for key in expected},expected)
+                    validate_filter192_portable(brush,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
     def test_normalize_public_import_and_portable_scope(self):
         import convert
         with tempfile.TemporaryDirectory() as tmp:
