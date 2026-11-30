@@ -16,7 +16,7 @@ def component190(d,root=False,revision=190):
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=revision or d.get('model')!='stamp'or any(k in d for k in OTHER_ENGINES):return False
     tip=d.get('tip');b=d.get('behavior')
     if not isinstance(tip,dict)or tip.get('kind')not in('round','procedural','bitmap')or isinstance(tip.get('profile'),dict)and tip['profile'].get('kind')=='circleBand'or not isinstance(b,dict)or b.get('version')!=2:return False
-    if revision==190 and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
+    if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if not root:
         if any(k in d for k in('texture','wet'))or d.get('paperInteraction')!=0:return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase'}or b.get('erase')is True:return False
@@ -35,19 +35,31 @@ def component190(d,root=False,revision=190):
         if len(controls)!=1 or not isinstance(allowed,list) or len(allowed)!=1 or controls[0] is not allowed[0] or not isinstance(scatter,dict) or type(scatter.get('radius')) not in(int,float) or not 0<=scatter['radius']<=5 or controls[0]['combine'].get('constant')!=scatter['radius']:return False
     return strict(b)
 def independent_mask190_scope(d):
-    if not component190(d,True):return False
+    revision=260 if isinstance(d,dict)and d.get('version')==260 else 190
+    if not component190(d,True,revision):return False
     dual=d['behavior'].get('dual')
-    if not isinstance(dual,dict)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush')):return False
+    if not isinstance(dual,dict)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush'),False,revision):return False
     size=dual.get('sizePolicy')
+    if revision==260:
+        child=dual['brush']
+        if any(k in d for k in ('texture','wet','scatter')) or 'scatter'in child or 'animation'in d['tip'] or 'animation'in child['tip']:return False
+        if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual'} or set(child['behavior'])-{'version','rendering','spacing','speedInput'}:return False
+        from round_marker258 import _curve
+        if not _curve(d.get('sizeByPressure')) or not _curve(child.get('sizeByPressure')):return False
+        for tip in (d['tip'],child['tip']):
+            if set(tip)-{'kind','hardness','aspect','angle','rotation','profile'} or tip.get('kind')!='procedural' or tip.get('aspect')!=1 or tip.get('angle')!=0 or tip.get('rotation')!='fixed' or not isinstance(tip.get('profile'),dict) or tip['profile'].get('kind')!='standard' or tip['profile'].get('shape')!='ellipse':return False
+        root_render=d['behavior'].get('rendering');child_render=child['behavior'].get('rendering')
+        if not isinstance(root_render,dict)or not isinstance(child_render,dict)or root_render.get('blendMode')!='normal'or root_render.get('accumulation')!='alphaDarken'or child_render.get('blendMode')!='normal'or child_render.get('accumulation')!='directOver':return False
+        return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
     return size is None or isinstance(size,dict)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
 def validate_independent_mask190(d,parent=None):
     whole=parent if parent is not None else d
-    active=isinstance(whole,dict)and whole.get('version')==190
+    active=isinstance(whole,dict)and whole.get('version')in(190,260)
     behavior=d.get('behavior');dual=behavior.get('dual')if isinstance(behavior,dict)else None
     if parent is None and d.get('version')==231:
         from pixel_pressurein231 import pixel_pressurein231_scope
         if pixel_pressurein231_scope(d):return False
-    if d.get('version')==190 or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
+    if d.get('version')in(190,260) or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
         if not active or not independent_mask190_scope(whole)or parent is not None and whole['behavior']['dual']['brush']is not d:raise ValueError('Invalid native independent mask190 role')
     return active and independent_mask190_scope(whole)
 
@@ -85,7 +97,12 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         elif isinstance(v,list):
             for x in v:controls(x)
     controls(b)
-    validate_behavior190(b,dynamics_validator,native195=native195)
+    wide_deform = (native195 and parent is None and d.get('version') == 195 and 'deform' in d
+                   and ('erase' not in b or b['erase'] is True and isinstance(d.get('mixer'),dict) and d['mixer'].get('smearAlpha') is False)
+                   and 'dual' not in b and isinstance(b.get('spacing'), dict)
+                   and set(b['spacing']) == {'mode','coefficient','isotropic'}
+                   and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
+    validate_behavior190(b,dynamics_validator,native195=native195,wide_deform=wide_deform)
     if role_validator:profile_validator(d,parent=parent,texture191=True)
     else:profile_validator(d,parent=parent)
     validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None,native195=native195)
@@ -143,7 +160,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         validate_mask190_portable(b['dual']['brush'],asset_sizes,profile_validator,dynamics_validator,d,role_validator=role_validator)
 
 
-def validate_behavior190(b,dynamics_validator,*,native195=False):
+def validate_behavior190(b,dynamics_validator,*,native195=False,wide_deform=False):
     """Primitive schema, independent of versioned execution combinations.
     Curves and compound controls reuse the existing portable validator.
     """
@@ -179,7 +196,7 @@ def validate_behavior190(b,dynamics_validator,*,native195=False):
             leaves=response['combine']['scaling']+response['combine']['additive']if'combine'in response else[response]
             if 'combine'in response and'absolute'in response['combine']or any(c['jitter']!=0 or c['control']not in('pressure','off','random')or c['control']=='random'and c.get('randomSource',{}).get('kind')!='grafettoSourceTime-v1'for c in leaves):fail()
     if 'spacing'in b:
-        sp=b['spacing'];obj(sp,{'mode':enum('diameter','kritaAuto'),'coefficient':lambda x:finite(x,0 if sp.get('mode')=='diameter'else .001,100)},{'isotropic':boolean,'dynamics':controls,'axisScale':lambda v:obj(v,{'x':lambda x:finite(x,0,2)and x>0,'y':lambda x:finite(x,0,2)and x>0}),'angleOffset':lambda x:finite(x,-pi,pi)})
+        sp=b['spacing'];obj(sp,{'mode':enum('diameter','kritaAuto'),'coefficient':lambda x:finite(x,0 if sp.get('mode')=='diameter'else .001,500 if wide_deform else 100)},{'isotropic':boolean,'dynamics':controls,'axisScale':lambda v:obj(v,{'x':lambda x:finite(x,0,2)and x>0,'y':lambda x:finite(x,0,2)and x>0}),'angleOffset':lambda x:finite(x,-pi,pi)})
     if 'colorAdjustment'in b:obj(b['colorAdjustment'],{},dict.fromkeys(('hue','saturation','value'),lambda v:controls([v])))
     if 'edgeBleed'in b:obj(b['edgeBleed'],{'pressure':lambda x:finite(x,-1,1),'tilt':lambda x:finite(x,-1,1)},{'pressureCurve':curve})
     if 'mirror'in b:

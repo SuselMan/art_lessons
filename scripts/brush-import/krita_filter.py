@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def _legacy_filter_preset(data,root,params,name,catalog,external):
+def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide_spatial=False):
     from krita_import import preset,enabled,numeric,xml
     kind={'gaussian blur':'gaussian','unsharp':'unsharp','invert':'invert','desaturate':'desaturate','posterize':'posterize'}.get(params.get('Filter/id'))
     if kind is None:raise ValueError('Unsupported brush filter: '+str(params.get('Filter/id')))
@@ -46,8 +46,14 @@ def _legacy_filter_preset(data,root,params,name,catalog,external):
         value=numeric(config.get(key),default)
         if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Filter setting outside bounded range: '+key)
         return value
-    radiusX=0 if kind in('invert','desaturate','posterize')else(number('horizRadius',5,0,16)if kind=='gaussian'else number('halfSize',1,0,16))
-    radiusY=0 if kind in('invert','desaturate','posterize')else(number('vertRadius',5,0,16)if kind=='gaussian'else radiusX)
+    # At radius 19 the existing 37-tap kernel still has exactly 18 pixels of
+    # support.  Other Filter roles retain their separately bounded halos.
+    inactive=('','0','false')
+    clean_flags=all(str(params.get(k,'')).lower() in inactive for k in ('Filter/smudgeMode','MaskingBrush/Enabled','Texture/Pattern/Enabled','EraserMode','Krita/erase'))
+    canonical_sensors=all(not (k.startswith('Pressure') or k.endswith('UseCurve')) or str(v).lower() in ('','0','1','false','true') for k,v in params.items())
+    limit=19 if ordinary_wide_spatial and kind in ('gaussian','unsharp') and not smudge and not host_initial and clean_flags and canonical_sensors else 16
+    radiusX=0 if kind in('invert','desaturate','posterize')else(number('horizRadius',5,0,limit)if kind=='gaussian'else number('halfSize',1,0,limit))
+    radiusY=0 if kind in('invert','desaturate','posterize')else(number('vertRadius',5,0,limit)if kind=='gaussian'else radiusX)
     desaturate_type=0
     if kind=='desaturate':
         try:desaturate_type=float(config.get('type','0'))
@@ -73,7 +79,7 @@ def _legacy_filter_preset(data,root,params,name,catalog,external):
     d['mixer']={'load':0,'initialLoad':0,'pickup':1,'strength':1,'source':'previousCanvas'}
     d['filter']={'version':2,'kind':'posterize','steps':int(steps)}if kind=='posterize'else{'version':2,'kind':'desaturate','type':int(desaturate_type)}if kind=='desaturate'else{'version':2,'kind':'invert'}if kind=='invert'else{'version':1,'kind':kind,'radiusX':radiusX,'radiusY':radiusY,'amount':number('amount',.5,0,99.99),'threshold':number('threshold',0,0,255),'lightnessOnly':enabled(config.get('lightnessOnly','true'))}
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    note=compatibility('filter','Frozen pre-stroke source reuses ordinary original tiles, common brush mask/sensors and COPY coverage. Separable Gaussian radius-to-sigma/support retained; radius0 is identity. Unsharp threshold/amount retained; lightness uses weighted RGB luminance rather than native colour-space conversion. RGBA8 intermediate quantization differs. Radius<=16; other filters, smudgeMode, non-COPY and timers rejected.')
+    note=compatibility('filter','Frozen pre-stroke source reuses ordinary original tiles, common brush mask/sensors and COPY coverage. Separable Gaussian radius-to-sigma/support retained; radius0 is identity. Unsharp threshold/amount retained; lightness uses weighted RGB luminance rather than native colour-space conversion. RGBA8 intermediate quantization differs. Ordinary Gaussian and Unsharp radii<=19; other spatial radii<=16. Other filters, smudgeMode, non-COPY and timers are limited.')
     if kind=='invert':note=compatibility('filter','Pointwise native Invert changes colour channels and preserves alpha. Canonical premultipliedRGBA8 complement uses existing stroke-original tile and COPY mask once, without blur/gather/readback. Native ICC/HDR/Alpha-only models are outside this functional RGBA profile; unused native filter configuration does not change output.')
     if kind=='desaturate':note=compatibility('filter','Native Desaturate six explicit types preserve alpha: lightness, BT709(.2126,.7152,.0722), BT601(.299,.587,.114), average, min and max. Canonical homogeneous premultipliedRGBA pointwise graph reuses stroke-original tiles and COPY mask once; native straight-channel intermediate quantization/ICC/HDR may differ. Missing type is lightness0; unused native configuration has no effect.')
     if kind=='posterize':note=compatibility('filter','Native painting-enabled Posterize: steps2..128, default16. Functional sRGB16 integer step=floor65535/steps with strict remainder>halfStep rounds up; ALL four straight RGBA channels quantize, then premultiply and COPY-mask mix once using existing stroke-original tile. Not a steps-minus-one levels formula. Native ICC/profile conversion and final byte projection may differ; no extra gather, texture or framebuffer. Unused blur configuration does not change output.')
@@ -113,7 +119,7 @@ def filter_preset(data,root,params,name,catalog,external):
         return _legacy_filter_preset(data,root,params,name,catalog,external)
     # Historical complete imports retain exact descriptors and identities.
     def legacy():
-        result=_legacy_filter_preset(data,root,params,name,catalog,external)
+        result=_legacy_filter_preset(data,root,params,name,catalog,external,ordinary_wide_spatial=True)
         if any(k in result['descriptor'].get('tip',{}) for k in ('autoNoise','autoShape')) or any(enabled(params.get('Pressure'+k))for k in('Opacity','Flow','Scatter','Softness','Sharpness','Ratio'))or enabled(params.get('Texture/Pattern/Enabled'))or enabled(params.get('MaskingBrush/Enabled'))or any(n['status']=='unsupported'for n in result['compatibility']):raise ValueError('Expanded native Filter settings require192')
         return result
     try:return _native_preset_transaction(catalog,legacy)

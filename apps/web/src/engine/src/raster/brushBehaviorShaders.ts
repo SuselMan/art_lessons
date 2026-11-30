@@ -479,8 +479,18 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
-  const extended=createBrushBlendGLSL()
-  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,extended)
+  const modulo = `uniform highp sampler2D u_moduloTable;
+float moduloChannel(float dst, float src) {
+  vec2 index = floor(clamp(vec2(dst, src), 0.0, 1.0) * 255.0 + 0.5);
+  return texture2D(u_moduloTable, (index + 0.5) / 256.0).r;
+}
+vec3 moduloBlend(vec3 dst, vec3 src) {
+  return vec3(moduloChannel(dst.r, src.r), moduloChannel(dst.g, src.g), moduloChannel(dst.b, src.b));
+}
+`
+  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
+    .replace('vec3 blend=brushBlend(b,pigment,u_blend);',
+      'vec3 blend=u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);')
 }
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {

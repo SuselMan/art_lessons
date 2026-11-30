@@ -45,6 +45,11 @@ def curve_preset(data,root,params,name,catalog,external,*,timed_input=False):
         if not low<=value<=high:raise ValueError('Curve '+key+' outside bounded native integer range')
         return value
     history=qt_curve_int('strokeHistorySize',12,2,300)
+    # Krita's getInt has no fallback here: absence means a zero-width Qt
+    # cosmetic pen. It cannot be represented by the existing size slider and
+    # stroke history, so do not silently reinterpret it as a one-pixel pen.
+    if 'Curve/lineWidth' not in params:
+        raise ValueError('Unsupported Curve missing lineWidth (native cosmetic pen)')
     width=qt_curve_int('lineWidth',1,1,1000)
     def qt_curve_bool(key):
         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)

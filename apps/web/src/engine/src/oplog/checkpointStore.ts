@@ -188,7 +188,7 @@ export class CheckpointStore {
       if (best && cp.opIds.length <= best.cp.opIds.length) continue
       if (cp.opIds.length > ops.length) continue
       const start = checkpointPrefixEnd(cp.opIds, ops, inSnapshot)
-      if (start < 0 || crossesGridGesture(ops,start,this.gridGesture)) continue
+      if (start < 0 || crossesGridGesture(ops,start,op => op.generatorInput264 !== undefined || this.gridGesture(op))) continue
       if (!cp.fromSnapshot && crossesWash(spans ??= washSpans(ops), start, cp.washIds)) continue
       best = { cp, start }
     }
@@ -206,7 +206,7 @@ export class CheckpointStore {
       for (const id of c.covered) inSnapshot.add(id)
     }
     const start = checkpointPrefixEnd(cp.opIds, ops, inSnapshot)
-    return start >= 0 && (crossesGridGesture(ops,start,this.gridGesture)||!cp.fromSnapshot && crossesWash(washSpans(ops), start, cp.washIds)) ? -1 : start
+    return start >= 0 && (crossesGridGesture(ops,start,op => op.generatorInput264 !== undefined || this.gridGesture(op))||!cp.fromSnapshot && crossesWash(washSpans(ops), start, cp.washIds)) ? -1 : start
   }
 
   /** (#479) Backfill has put these operations in the log: record, on every
@@ -242,7 +242,7 @@ export class CheckpointStore {
 
 /** An operation as the wash rule sees it: stroke operations of a watercolour
  *  wash carry its id. */
-export interface WashOp {id:string;washId?:string;type?:string;userId?:string;strokeId?:string;strokeEnd?:boolean;preset?:string;tool?:string}
+export interface WashOp {id:string;washId?:string;type?:string;userId?:string;strokeId?:string;strokeEnd?:boolean;preset?:string;tool?:string;generatorInput264?:unknown}
 /** Later-arriving chunks and canonical reorders can invalidate a previously safe CP. */
 export function crossesGridGesture(ops:readonly WashOp[],start:number,isGrid:(op:WashOp)=>boolean):boolean{
   const spans=new Map<string,{first:number;last:number;grid:boolean}>()

@@ -2,11 +2,13 @@ import {particleMask212PlainStateGuard} from './particleMask212PlainStateGuard'
 import type{FilterSmudge147State}from'../dabs/FilterSmudge147'
 import type {CanonicalBeginSource} from '../dabs/CanonicalBeginSource'
 import type { BrushBehaviorState, SecondarySamplingState } from '../presets/brushBehavior'
+import type { KritaRandomSnapshot } from '../presets/nativeRandom'
 import type { Dab } from '@grafetto/shared'
 
 import { AccumulationBuffer } from './AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from './ILayerBuffer'
 import type { RibbonScratchPool } from './RibbonScratchPool'
+import { RibbonScratchLeaseSet } from './RibbonScratchPool'
 import type { PencilPreset } from '../presets/pencilPresets'
 import type { RibbonProfile } from '../dabs/ribbonProfile'
 import type { WcTrailDab } from '../presets/watercolorPresets'
@@ -148,7 +150,10 @@ export class RibbonStrokeScratch {
   brushNative?:{destroy():void}
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
+  /** WIP generator operation cursor; independent of root dab state. */
+  generatorRandom264?: KritaRandomSnapshot
   private _brushSecondary?: {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tiles:Map<AccumulationBuffer,AccumulationBuffer>}
   brushSecondary(): {scratch:RibbonStrokeScratch; sampling:SecondarySamplingState; tile:(source:AccumulationBuffer)=>AccumulationBuffer} {
     assertParticle212Unlocked(this)
@@ -926,7 +931,9 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
+    this.generatorRandom264 = undefined
     this._materialGesture = null
     this._storageBounds = null
     this._waterUsed = 0
@@ -965,7 +972,9 @@ export class RibbonStrokeScratch {
     let sourceFailed=false,sourceFailure:unknown
     try{filterState?.release()}catch(error){sourceFailed=true;sourceFailure=error}
     try{canonicalSource?.release()}catch(error){if(!sourceFailed){sourceFailed=true;sourceFailure=error}}
+    this.autoGeneratorSignature = undefined
     this.brushBehavior = undefined
+    this.generatorRandom264 = undefined
     this._materialGesture = null
     this.trackRunningSource = false
     this.runningSourceCommands = []
@@ -1016,7 +1025,9 @@ export class RibbonStrokeScratch {
   private _scalars(): ScratchScalars {
     return {
       canonicalSource:this.canonicalSource?.retain(),
+      autoGeneratorSignature: this.autoGeneratorSignature,
       brushBehavior: this.brushBehavior ? structuredClone(this.brushBehavior) : undefined,
+      generatorRandom264: this.generatorRandom264 ? structuredClone(this.generatorRandom264) : undefined,
       needsInk: this.needsInk, needsColor: this.needsColor,
       storageBounds: this._storageBounds ? { ...this._storageBounds } : this._storageBounds,
       paints: [...this.paints], waterUsed: this._waterUsed, pigmentUsed: this._pigmentUsed,
@@ -1033,7 +1044,9 @@ export class RibbonStrokeScratch {
 
   private _applyScalars(snap: ScratchScalars, target: ILayerBuffer): void {
     this.canonicalSource?.release();this.canonicalSource=snap.canonicalSource?.retain()
+    this.autoGeneratorSignature = snap.autoGeneratorSignature
     this.brushBehavior = snap.brushBehavior ? structuredClone(snap.brushBehavior) : undefined
+    this.generatorRandom264 = snap.generatorRandom264 ? structuredClone(snap.generatorRandom264) : undefined
     this._materialGesture = null
     this.pigmentInputsKnownZero = false
 
@@ -1093,11 +1106,18 @@ export class RibbonStrokeScratch {
     if (this.diffusePending || this.pendingComposite.size) return null
     const tiles: SpilledScratch['tiles'] = []
     const owned = new Set<AccumulationBuffer>(), moved = new Set<AccumulationBuffer>()
+    // Atlases can be referenced by several parked fields, but have one lease.
+    const atlasLeases = new RibbonScratchLeaseSet()
+    const atlases = new Set<AccumulationBuffer>()
     let bytes = 0, committed = false
     let canonicalSource:CanonicalBeginSource|undefined
     const takeBuffer = (b: AccumulationBuffer): void => { owned.delete(b) }
-    const releaseBuffer = (b: AccumulationBuffer): void => { if (owned.delete(b)) this.pool.release(b) }
-    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) this.pool.release(b); owned.clear()} }
+    const releaseBuffer = (b: AccumulationBuffer): void => {
+      if (!owned.has(b)) return
+      if (atlases.has(b)) { atlasLeases.release(b); atlases.delete(b) } else this.pool.release(b)
+      owned.delete(b)
+    }
+    const dispose = (): void => { const source=canonicalSource;canonicalSource=undefined;try{source?.release()}finally{for (const b of owned) releaseBuffer(b)} }
     try {
       for (const [tile, entry] of this._tiles) {
         if (entry.coverageFilm || entry.strokeInk || entry.inkBase || entry.strokeColor || entry.colorBase || entry.strokeSolvent || entry.solventBase) return null
@@ -1128,7 +1148,9 @@ export class RibbonStrokeScratch {
           let atlas: AccumulationBuffer | undefined
           for (const [i, k] of parts.entries()) {
             if (i % capacity === 0) {
-              atlas = this.pool.acquire(tile.width, tile.height)
+              const lease = this.pool.acquireLease(tile.width, tile.height)
+              atlas = lease.buffer
+              atlasLeases.add(lease); atlases.add(atlas)
               owned.add(atlas); bytes += tile.width * tile.height * 4
             }
             const srcX = (i % capacity % columns) * w, srcY = Math.floor(i % capacity / columns) * h
@@ -1254,7 +1276,9 @@ export function freeScratchSnapshot(snap: ScratchSnapshot): void {
 /** (#536, §17.56) Every number of a RibbonStrokeScratch the next operation
  *  of its wash reads. */
 interface ScratchScalars {
+  generatorRandom264?: KritaRandomSnapshot
   canonicalSource?:CanonicalBeginSource
+  autoGeneratorSignature?: string
   brushBehavior?: BrushBehaviorState
   storageBounds?: ScratchBounds | null
   needsInk: boolean; needsColor: boolean
