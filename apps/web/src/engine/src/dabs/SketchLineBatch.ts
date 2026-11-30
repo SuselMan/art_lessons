@@ -269,11 +269,30 @@ export class SketchLineBatch{
    let end=first+1;while(end<stamps.length&&stamps[end].requestGroup===stamps[first].requestGroup)end++
    request.clear()
    this.paint(stamps.slice(first,end).map(s=>({...s,ceiling:s.pathOpacity??1,flow:1})),request,path,originX,originY,true)
+   this.compositeRequest(request,coverage,stamps[first].ceiling)
+   first=end
+  }
+ }
+ private compositeRequest(request:AccumulationBuffer,coverage:AccumulationBuffer,opacity:number):void{
    const gl=this.gl,program=this.composite!
    coverage.beginDraw();gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,request.texture)
-   gl.uniform1i(gl.getUniformLocation(program,'u_source'),0);gl.uniform1f(gl.getUniformLocation(program,'u_opacity'),stamps[first].ceiling)
+   gl.uniform1i(gl.getUniformLocation(program,'u_source'),0);gl.uniform1f(gl.getUniformLocation(program,'u_opacity'),opacity)
    gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),0,0,0,0)
    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
+ }
+ paintDynaRequests(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,request:AccumulationBuffer,temporary:AccumulationBuffer,
+  originX:number,originY:number,polygons:PolygonFillBatch):void{
+  this.prepare()
+  for(let first=0;first<stamps.length;){
+   let end=first+1
+   while(end<stamps.length&&stamps[end].requestGroup===stamps[first].requestGroup)end++
+   request.clear()
+   for(let i=first;i<end;i++){
+    const stamp=stamps[i]
+    if(stamp.sketchLine)this.paintDynaLines([stamp],request,temporary,originX,originY)
+    else if(stamp.polygon)this.paintPolygon([{...stamp,ceiling:1}],request,temporary,originX,originY,polygons,undefined,false)
+   }
+   this.compositeRequest(request,coverage,stamps[first].ceiling)
    first=end
   }
  }
