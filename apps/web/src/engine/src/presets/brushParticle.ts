@@ -5,6 +5,7 @@ export interface ParticleStamp extends BrushStamp{group:number;color:[number,num
 /** Fixed native integration step, independent of wall clock/frame/tile count.
  * The unusual absolute initial next-position is retained from native. */
 export function particleStamps(p:BrushParticle,dab:Dab,state:ParticleState,color:[number,number,number]):ParticleStamp[]{
+ if(p.count*p.iterations>16384)throw RangeError('Wide Particle requires the chunked painter')
  const x=Math.fround(dab.x),y=Math.fround(dab.y),group=state.ordinal++,out:ParticleStamp[]=[]
  if(!state.values.length){state.values=new Float64Array(p.count*4);for(let j=0;j<p.count;j++)state.values.set([x,y,x,y],j*4)}
  for(let i=0;i<p.iterations;i++)for(let j=0;j<p.count;j++){

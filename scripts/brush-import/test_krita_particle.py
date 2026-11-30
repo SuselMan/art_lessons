@@ -10,7 +10,7 @@ class ParticleTests(unittest.TestCase):
     def test_solver_defaults(self):
         a=self.convert();self.assertEqual(a['descriptor']['version'],49);self.assertEqual(a['descriptor']['particle']['count'],50);self.assertEqual(a['descriptor']['particle']['gravity'],.989)
     def test_population_budget_and_unstable_modes_rejected(self):
-        with self.assertRaisesRegex(ValueError,'budget'):self.convert('<param name="Particle/count">500</param><param name="Particle/iterations">200</param>')
+        self.assertEqual(271,self.convert('<param name="Particle/count">500</param><param name="Particle/iterations">200</param>')['descriptor']['version'])
         with self.assertRaisesRegex(ValueError,'scaleX'):self.convert('<param name="Particle/scaleX">-1</param>')
     def test_positive_axis_scales_use_native_ui_range(self):
         for action in ('1','2'):

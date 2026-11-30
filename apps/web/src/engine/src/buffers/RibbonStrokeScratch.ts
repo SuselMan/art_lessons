@@ -182,17 +182,26 @@ export class RibbonStrokeScratch {
     const left=this._scalars(),right=other._scalars();delete left.brushBehavior;delete right.brushBehavior
     if(this.pigmentInputsKnownZero!==other.pigmentInputsKnownZero||!particle212EqualPlain(left,right))throw Error('Particle212 staged scratch scalars changed')
   }
-  /** Private wide-Particle first-request handoff; no secondary mask support. */
-  particleWidePrepareFirstAdoption(staged:RibbonStrokeScratch):{validate:()=>void;adopt:()=>void;revert:()=>void} {
-    if(staged===this||staged.pool!==this.pool||this._tiles.size||this._brushSecondary||this.brushBehavior||staged._brushSecondary||this.pendingComposite.size||staged.pendingComposite.size||!staged.brushBehavior)throw Error('Wide Particle first adoption scope rejected')
-    const current=this.particle212OwnFieldGuard(),stagedCurrent=staged.particleWideFinalMappingStamp()
-    const tiles=staged._tiles,behavior=staged.brushBehavior,oldTiles=this._tiles,emptyStageTiles=new Map<AccumulationBuffer,RibbonTileScratch>()
+  /** Exchange only the selected tile entries. The stage owns the retired
+   * scratch planes after publication and releases them during discard. */
+  particleWidePrepareFirstAdoption(staged:RibbonStrokeScratch,replaced:readonly AccumulationBuffer[]=[],stableTiles?:ReadonlyMap<AccumulationBuffer,AccumulationBuffer>):{validate:()=>void;adopt:()=>void;revert:()=>void} {
+    if(staged===this||staged.pool!==this.pool||this._brushSecondary||staged._brushSecondary||this.pendingComposite.size||staged.pendingComposite.size||!staged.brushBehavior)throw Error('Wide Particle adoption scope rejected')
+    const current=this.particleWideFinalMappingStamp(),stagedCurrent=staged.particleWideFinalMappingStamp()
+    const previous=this._tiles,previousState=this.brushBehavior,privateTiles=staged._tiles,nextState=staged.brushBehavior
+    const next=new Map(previous),retired=new Map<AccumulationBuffer,RibbonTileScratch>()
+    for(const key of replaced){
+      const entry=next.get(key)
+      if(entry){retired.set(key,entry);next.delete(key)}
+    }
+    for(const [key,entry] of privateTiles)next.set(stableTiles?.get(key)??key,entry)
     let used=false
     const writable=()=>{for(const owner of [this,staged])for(const key of ['_tiles','brushBehavior']){const field=Object.getOwnPropertyDescriptor(owner,key);if(!field||!('value'in field)||!field.writable)throw Error('Wide Particle adoption field not writable')}}
-    const validate=()=>{if(used)throw Error('Wide Particle first adoption used');current();stagedCurrent();writable()}
-    return {validate,adopt:()=>{validate();used=true;this._tiles=tiles;this.brushBehavior=behavior;staged._tiles=emptyStageTiles;staged.brushBehavior=undefined},revert:()=>{
-      if(!used||this._tiles!==tiles||this.brushBehavior!==behavior||staged._tiles!==emptyStageTiles||staged.brushBehavior)throw Error('Wide Particle first adoption cannot revert')
-      writable();this._tiles=oldTiles;this.brushBehavior=undefined;staged._tiles=tiles;staged.brushBehavior=behavior
+    const validate=()=>{if(used)throw Error('Wide Particle adoption used');current();stagedCurrent();writable()}
+    return {validate,adopt:()=>{
+      validate();used=true;this._tiles=next;this.brushBehavior=nextState;staged._tiles=retired;staged.brushBehavior=undefined
+    },revert:()=>{
+      if(!used||this._tiles!==next||this.brushBehavior!==nextState||staged._tiles!==retired||staged.brushBehavior)throw Error('Wide Particle adoption cannot revert')
+      writable();this._tiles=previous;this.brushBehavior=previousState;staged._tiles=privateTiles;staged.brushBehavior=nextState
     }}
   }
   /** Private unmasked staging guard; no async replacement or pixel mutation. */

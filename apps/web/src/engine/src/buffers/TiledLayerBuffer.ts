@@ -326,7 +326,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
     return {validate,detach:()=>{validate();used=true;empty=new Map();this.tiles=empty;return buffers},revert:()=>{if(!used||this.tiles!==empty||!empty||empty.size||this.gridPins.size)throw Error('Particle212 private detach cannot revert');this.tiles=tiles}}
   }
   /** Pins destination keys on this exact target generation; stale releases cannot touch a replacement. */
-  pinGridDestinations(targets:readonly PaintTarget[]):{assertCurrent():void;release():void;particle212PrepareTransfer(replacements:readonly AccumulationBuffer[],bounds?:readonly (WorldRect|null)[]):{validate():void;applyUnchecked():readonly AccumulationBuffer[];apply():readonly AccumulationBuffer[];revert():void}}{
+  pinGridDestinations(targets:readonly PaintTarget[]):{assertCurrent():void;release():void;particle212PrepareTransfer(replacements:readonly AccumulationBuffer[],bounds?:readonly (WorldRect|null)[],stableTiles?:boolean):{validate():void;applyUnchecked():readonly AccumulationBuffer[];apply():readonly AccumulationBuffer[];revert():void}}{
     assertParticle212Unlocked(this)
     const epoch=this.gridPinEpoch
     let held=new Map<string,AccumulationBuffer>()
@@ -340,7 +340,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
     const assertCurrent=()=>{if(released||this.gridPinEpoch!==epoch)throw Error('Grid destination lease retired');for(const[key,buffer]of held)if(this.tiles.get(key)!==buffer)throw Error('Grid destination lease rebound')}
     return{assertCurrent,release:()=>{if(released)return;released=true;if(this.gridPinEpoch!==epoch)return;for(const[key,buffer]of held){const entry=this.gridPins.get(key);if(entry?.buffer!==buffer)continue;if(--entry.count===0)this.gridPins.delete(key)}this.evictIfOverBudget()},
       // WIP ONLY. Target-side transfer, not a complete shared scratch commit.
-      particle212PrepareTransfer:(inputReplacements,bounds)=>{
+      particle212PrepareTransfer:(inputReplacements,bounds,stableTiles=false)=>{
         const replacements=[...inputReplacements],transferTargets=targets.map(t=>({...t}))
         assertCurrent();this.particle212AssertExclusivePins(transferTargets)
         if(replacements.length!==held.size||transferTargets.length!==held.size||bounds&&bounds.length!==replacements.length)throw Error('Particle212 transfer count mismatch')
@@ -349,7 +349,9 @@ export class TiledLayerBuffer implements ILayerBuffer {
         for(let i=0;i<transferTargets.length;i++){
           const t=transferTargets[i],replacement=replacements[i],key=tileKey(Math.floor(t.originX/this.tileW),Math.floor(t.originY/this.tileH))
           if(!replacement||replacement.gl!==this.gl||replacement.width!==t.buffer.width||replacement.height!==t.buffer.height||this.particle212ContainsBuffer(replacement)||seen.has(replacement))throw Error('Invalid Particle212 transfer buffer')
-          seen.add(replacement);retired.push(t.buffer);nextHeld.set(key,replacement);nextTiles.set(key,replacement);nextPins.set(key,{buffer:replacement,count:1})
+          seen.add(replacement)
+          if(stableTiles){retired.push(replacement);nextHeld.set(key,t.buffer)}
+          else{retired.push(t.buffer);nextHeld.set(key,replacement);nextTiles.set(key,replacement);nextPins.set(key,{buffer:replacement,count:1})}
           const rect=bounds?.[i]
           if(rect){
             if(![rect.minX,rect.minY,rect.maxX,rect.maxY].every(Number.isFinite)||rect.minX<t.originX||rect.minY<t.originY||rect.maxX>t.originX+this.tileW||rect.maxY>t.originY+this.tileH||rect.maxX<=rect.minX||rect.maxY<=rect.minY)throw Error('Particle212 invalid staged content bounds')
@@ -359,6 +361,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
           if(this.downsampleTile)for(const factor of COARSE_FACTORS){let pending=nextPending.get(factor);if(!pending){pending=new Set();nextPending.set(factor,pending)}pending.add(key)}
         }
         const tileSnapshot=[...this.tiles],pinSnapshot=[...this.gridPins].map(([key,value])=>({key,object:value,buffer:value.buffer,count:value.count}))
+        const exchanges=stableTiles?transferTargets.map((tile,i)=>tile.buffer.preparePixelExchange(replacements[i])):undefined
         const revisions=replacements.map(b=>b.contentRevision),oldCallbacks=replacements.map(b=>b.onMaterialStorageChange)
         const assertWritable=()=>{for(const key of ['tiles','gridPins','contentRects','pendingDownsample'] as const){const d=Object.getOwnPropertyDescriptor(this,key);if(!d||!('value'in d)||!d.writable)throw Error('Particle212 target owner not writable')}}
         assertWritable()
@@ -373,8 +376,8 @@ export class TiledLayerBuffer implements ILayerBuffer {
         }
         // Internal experimental capability: caller must validate immediately
         // before applying, with no callbacks in between.
-        const applyUnchecked=()=>{used=true;for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=transferTargets[i].buffer.onMaterialStorageChange;this.tiles=nextTiles;this.gridPins=nextPins;this.contentRects=nextRects;this.pendingDownsample=nextPending;held=nextHeld;return retired}
-        const revert=()=>{if(!used||released||this.tiles!==nextTiles||this.gridPins!==nextPins||this.contentRects!==nextRects||this.pendingDownsample!==nextPending||held!==nextHeld)throw Error('Particle212 target transfer cannot revert');this.tiles=oldTiles;this.gridPins=oldPins;this.contentRects=oldRects;this.pendingDownsample=oldPending;held=oldHeld;for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=oldCallbacks[i]}
+        const applyUnchecked=()=>{used=true;if(exchanges){for(const exchange of exchanges)exchange.apply()}else for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=transferTargets[i].buffer.onMaterialStorageChange;this.tiles=nextTiles;this.gridPins=nextPins;this.contentRects=nextRects;this.pendingDownsample=nextPending;held=nextHeld;return retired}
+        const revert=()=>{if(!used||released||this.tiles!==nextTiles||this.gridPins!==nextPins||this.contentRects!==nextRects||this.pendingDownsample!==nextPending||held!==nextHeld)throw Error('Particle212 target transfer cannot revert');this.tiles=oldTiles;this.gridPins=oldPins;this.contentRects=oldRects;this.pendingDownsample=oldPending;held=oldHeld;if(exchanges){for(const exchange of exchanges)exchange.revert()}else for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=oldCallbacks[i]}
         return {validate,applyUnchecked,apply:()=>{validate();return applyUnchecked()},revert}
       }}
   }

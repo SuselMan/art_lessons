@@ -1,13 +1,25 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{isNativePressureRateTiming}from'./brushBehavior.js'
 export interface BrushParticle{version:1;count:number;iterations:number;gravity:number;weight:number;scaleX:number;scaleY:number}
-export function isBrushParticle(v:unknown):v is BrushParticle{
+export function isBrushParticle(v:unknown,maximum=16384):v is BrushParticle{
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const p=v as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=16384&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,10)&&n(p.scaleY,0,10)
+ return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=maximum&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,10)&&n(p.scaleY,0,10)
+}
+/** Root wide populations use a separately versioned ordered request renderer. */
+export function hasParticleWideScope(value:unknown):boolean {
+ if(!value||typeof value!=='object')return false
+ const d=value as Record<string,unknown>
+ if(d.version!==271||!isBrushParticle(d.particle,150000)||d.particle.count*d.particle.iterations<=16384)return false
+ const b=d.behavior as Record<string,unknown>|undefined,r=b?.rendering as Record<string,unknown>|undefined
+ if(!b||!r||b.timing!==undefined||!['directOver','alphaDarken'].includes(String(r.accumulation))||
+    b.erase!==undefined&&(b.erase!==true||r.accumulation!=='directOver'))return false
+ const {erase:_,...behavior}=b
+ return hasParticleWash134Scope({...d,version:134,behavior:{...behavior,rendering:{...r,accumulation:'alphaDarken'}}},undefined,150000)
 }
 export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
+ if(d.version===271)return hasParticleWideScope(d)
  if(d.particle===undefined)return true
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(record(b)&&record(b.rendering)&&b.rendering.accumulation==='alphaDarken')return hasParticleWash134Scope(d,policy)
@@ -25,10 +37,10 @@ export function hasParticleErase232Scope(value:unknown):boolean{
 }
 
 /** New native Particle request Wash. Whole library still validates every field. */
-export function hasParticleWash134Scope(value:unknown,policy?:BrushStructurePolicy):boolean{
+export function hasParticleWash134Scope(value:unknown,policy?:BrushStructurePolicy,maximum=16384):boolean{
  const stationary=isStationary195Structure(value,policy)
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!isBrushParticle(value.particle))return false
+ if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!isBrushParticle(value.particle,maximum))return false
  const t=value.tip,b=value.behavior,r=b.rendering
  if(!stationary&&b.timing!==undefined)return Number(value.version)>=166&&r!==null&&typeof r==='object'&&Reflect.get(r,'accumulation')==='alphaDarken'&&hasParticleTimer157Scope(value,policy)
  const one=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=1&&p[1]===1)

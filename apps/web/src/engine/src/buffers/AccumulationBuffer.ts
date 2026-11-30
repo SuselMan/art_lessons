@@ -480,6 +480,20 @@ export class AccumulationBuffer {
     }
   }
 
+  /** Prepare a synchronous exchange of visible RGBA storage. Other strokes
+   * keep the same tile object and the owner's optional material planes. */
+  preparePixelExchange(other:AccumulationBuffer):{apply:()=>void;revert:()=>void} {
+    if(other===this||other.gl!==this.gl||other.width!==this.width||other.height!==this.height||other._baseFilter!==this._baseFilter)
+      throw Error('Incompatible Particle tile storage')
+    const revision=this._contentRevision
+    const swap=()=>{
+      const texture=this._texture,fbo=this._fbo,mips=this._mipsValid,sampling=this._mipSampling,point=this._pointSampling
+      this._texture=other._texture;this._fbo=other._fbo;this._mipsValid=other._mipsValid;this._mipSampling=other._mipSampling;this._pointSampling=other._pointSampling
+      other._texture=texture;other._fbo=fbo;other._mipsValid=mips;other._mipSampling=sampling;other._pointSampling=point
+    }
+    return {apply:()=>{swap();this._contentRevision=revision+1},revert:()=>{swap();this._contentRevision=revision}}
+  }
+
   copyTo(dest: AccumulationBuffer): void {
     dest._invalidateMips() // copyTexImage2D redefines dest's level 0
     const { gl } = this

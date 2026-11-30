@@ -1,3 +1,4 @@
+import {hasParticleWideScope} from '@grafetto/shared'
 import {assertWideRandomMask190} from './wideRandomMask190'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
 import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
@@ -139,7 +140,7 @@ export class BrushPainter {
     if(brush.tangentNormal&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&!tangentWash)throw Error('Invalid Tangent Wash136 scope')
     const bristleWash=hasBristleWash135Scope(brush)
     if(brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&!bristleWash)throw Error('Invalid Bristle Wash135 scope')
-    const particleWash=hasParticleWash134Scope(brush)||brush.version===212&&mask190
+    const particleWash=hasParticleWideScope(brush)&&brush.behavior?.rendering?.accumulation==='alphaDarken'||hasParticleWash134Scope(brush)||brush.version===212&&mask190
     if(brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'&&!particleWash)throw Error('Invalid Particle Wash134 scope')
     const wash=hasSprayWash133Scope(brush)||usesNativeSketchSpray(brush)&&!!brush.spray&&brush.behavior?.rendering?.accumulation==='alphaDarken'||particleWash||bristleWash||tangentWash
     if(wash&&!particleWash&&!bristleWash&&!tangentWash&&!isBrushSpray(brush.spray))throw Error('Invalid Spray Wash133 population metadata')

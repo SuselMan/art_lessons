@@ -33,23 +33,21 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
         v=numeric(params.get('Particle/'+key),default)
         if not math.isfinite(v)or not lo<=v<=hi or integer and int(v)!=v:raise ValueError('Particle setting outside bounded range: '+key)
         return int(v)if integer else v
-    # Krita uniform property Particle/iterations allows 1..300. The 16384 point
-    # budget (count*iterations) stays the load bound; only the uniform ceiling
-    # moves, so a large iteration count needs a proportionally small count.
     p={'version':1,'count':number('count',50,1,500,True),'iterations':number('iterations',10,1,300,True),'gravity':number('gravity',.989,0,1),'weight':number('weight',.2,0,1),'scaleX':number('scaleX',.3,0,10),'scaleY':number('scaleY',.3,0,10)}
-    if p['count']*p['iterations']>16384:raise ValueError('Particle request exceeds16384 point budget')
+    wide=p['count']*p['iterations']>16384
+    if wide and timer:raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
     if erase:
         from particle_erase232 import particle_erase232_scope
         d['version']=232;d['behavior']['erase']=True
-        if not particle_erase232_scope(d):raise ValueError('Invalid Particle Erase232 scope')
+        if not wide and not particle_erase232_scope(d):raise ValueError('Invalid Particle Erase232 scope')
     if action=='2':
         if enabled(params.get('Krita/erase')):raise ValueError('Particle Wash134 eraser is not implemented')
         from particle_wash134 import particle_wash134_scope
         d['version']=134;d['behavior']['rendering']['accumulation']='alphaDarken'
-        if not particle_wash134_scope(d):raise ValueError('Particle Wash134 combination is outside the closed root scope')
+        if not wide and not particle_wash134_scope(d):raise ValueError('Particle Wash134 combination is outside the closed root scope')
     if timer:
         from particle_timer157 import particle_timer157_scope
         d['version']=166 if action=='2'else(163 if rate_controls else 157);d['behavior']['timing']=timing
@@ -60,6 +58,11 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if d['version']==163:note=compatibility('particleRate163','Checked native Rate pressure/constant factors and strength use existing author clock81 interval=(1000/baseRate)/factor; zero factor disables painting until native periodic timing refresh. Moving Particle inputs remain one request and do not refresh/spend/reset stationary timing; recorded F64 requests replay without retiming. No fuzzy/combined sensors or native sequence identity claim.','supported')
     if d['version']==166:note=compatibility('particleWashTimer166','Native Airbrush/checked Rate schedule existing author81 requests independently of indirect Wash. Each complete additive Particle request uses existing134 unit-opacity Wash kernel, captured external opacity once; moving bypass and stationary partial accumulator retained. Recorded sourceTime/RNG requests replay without retiming; no native RNG/U8 identity claim.','supported')
     if d['version']==232:note=compatibility('particleErase232','Each request first accumulates bilinear particle coverage, then erases through the captured brush role. Native particle position, U8 rounding and exact pixels are not claimed.','approximate')
+    if wide:
+        from particle_wash134 import particle_wide_scope
+        d['version']=271
+        if not particle_wide_scope(d):raise ValueError('Invalid wide Particle root scope')
+        note=compatibility('particleWide271','Up to 500 × 300 ordered bilinear deposits per input, bounded by available tile memory. GPU rounding can differ from Krita.','approximate')
     im=Image.open(io.BytesIO(data));im.load()
     notes=[note]
     if ignored_mask:notes.append(compatibility('nativeIgnored.particleBuildUpMask','Krita freehand applies its masking brush only in indirect painting; BuildUp paints without the copied mask.','supported'))

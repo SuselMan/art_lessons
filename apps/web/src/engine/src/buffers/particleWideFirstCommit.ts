@@ -4,7 +4,7 @@ import type {createParticle212FirstStage} from './particleMask212FirstStage'
 
 /** Private wide-Particle first-request handoff with quarantine on rollback failure. */
 export function commitParticleWideFirstStage(
- liveScratch:RibbonStrokeScratch,stage:ReturnType<typeof createParticle212FirstStage>,rollbackErrors:unknown[],
+ liveScratch:RibbonStrokeScratch,stage:ReturnType<typeof createParticle212FirstStage>,rollbackErrors:unknown[],replaced:readonly AccumulationBuffer[]=[],stableTiles?:ReadonlyMap<AccumulationBuffer,AccumulationBuffer>,
 ):readonly AccumulationBuffer[] {
  const releaseHandoff=stage.acquireHandoff()
  let retainHandoff=false
@@ -13,15 +13,16 @@ export function commitParticleWideFirstStage(
  const buffers=stage.target.allResident().map(tile=>tile.buffer)
  const detach=stage.target.particle212PreparePrivateDetach(buffers)
  const target=stage.prepareTargetTransfer()
- const scratch=liveScratch.particleWidePrepareFirstAdoption(stage.scratch)
+ const scratch=liveScratch.particleWidePrepareFirstAdoption(stage.scratch,replaced,stableTiles)
  scratch.validate();target.validate();detach.validate()
  let scratchApplied=false,targetApplied=false,detached=false
  const initialRollbackErrors=rollbackErrors.length
  try{
   scratch.adopt();scratchApplied=true
-  const appliedScratch=liveScratch.particleWideFinalMappingStamp()
+  let appliedScratch=liveScratch.particleWideFinalMappingStamp()
   // Treat a throwing publication as potentially applied; rollback or quarantine.
   targetApplied=true;const retired=target.apply()
+  if(stableTiles)appliedScratch=liveScratch.particleWideFinalMappingStamp()
   appliedScratch()
   detach.detach();detached=true
   appliedScratch()
