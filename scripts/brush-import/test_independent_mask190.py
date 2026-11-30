@@ -136,6 +136,7 @@ class IndependentMask190Tests(unittest.TestCase):
    for i,tip in enumerate((f'<Brush type="kis_text_brush" font="{font}"/>',f'<Brush type="kis_text_brush" font="{font}" text="The quick brown fox ate your text"/>')):
     (Path(tmp)/str(i)).mkdir();_,c=native(str(Path(tmp)/str(i)),{'MaskingBrush/Preset/brush_definition':tip});self.assertFalse(c.skipped);results.append(c.brushes[0]['descriptor']['behavior']['dual']['brush']['tip'])
    self.assertEqual(results[0],results[1])
+   self.assertTrue(any(note['feature']=='masking.pixelTextTip' for note in c.brushes[0]['compatibility']))
    for mode in ('1','TRUE','true'):
     (Path(tmp)/("pipe-"+mode)).mkdir();_,c=native(str(Path(tmp)/("pipe-"+mode)),{'MaskingBrush/Preset/brush_definition':f'<Brush type="kis_text_brush" font="{font}" text="AB" pipe="{mode}"/>'});self.assertFalse(c.skipped)
     child=c.brushes[0]['descriptor']['behavior']['dual']['brush'];self.assertEqual(child['tip'].get('animation',{}).get('mode')=='incremental',mode=='true')

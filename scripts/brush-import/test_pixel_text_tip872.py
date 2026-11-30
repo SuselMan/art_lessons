@@ -38,6 +38,19 @@ class PixelTextTip872(unittest.TestCase):
     revision='text-legacy-scale-v1' if version in (None,'1') else None
     self.assertEqual(row['descriptor']['id'],finalize_identity(dict(row['descriptor']),raw,identity_revision=revision)['id'])
    self.assertEqual(sizes[0],2*sizes[2]);self.assertEqual(sizes[1],sizes[0]);self.assertEqual(sizes[3],sizes[2])
+ def test_last_unicode_bytearray_keeps_pipe_frames(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   definition=f'<Brush type="kis_text_brush" text="ЯБЯ" pipe="true" font="{FONT}"/>'
+   encoded=base64.b64encode(definition.encode()).decode()
+   tips=[]
+   for name,raw in [('plain',kpp(definition)),('typed',kpp('<Brush type="overwritten"/>',
+                       resources=f'<param name="brush_definition" type="bytearray">{encoded}</param>'))]:
+    path=Path(tmp)/(name+'.kpp');path.write_bytes(raw)
+    catalog=Catalog(Path(tmp)/name);convert_krita(path,catalog)
+    self.assertFalse(catalog.skipped);tips.append(catalog.brushes[0]['descriptor']['tip'])
+   self.assertEqual(tips[0],tips[1])
+   first,second,third=tips[1]['animation']['frames']
+   self.assertEqual(first,third);self.assertNotEqual(first,second)
  def test_empty_pipe_fails_closed_public_pixel(self):
   with tempfile.TemporaryDirectory() as t:
    raw=kpp('<Brush type="kis_text_brush" text="" pipe="true" font="'+FONT+'"/>')

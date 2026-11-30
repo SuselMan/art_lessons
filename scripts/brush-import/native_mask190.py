@@ -3,6 +3,7 @@ original KPP bytes (not synthetic bridges) remain the final identity authority.
 """
 import base64,io,math,struct,hashlib,copy,subprocess
 from collections import ChainMap
+from contextvars import ContextVar
 from pathlib import Path
 from PIL import Image,ImageFont,ImageDraw,PngImagePlugin
 from independent_mask190 import COMPONENT190,MASK_RADIAL190,MODES,independent_mask190_scope
@@ -13,15 +14,22 @@ def png_preset(root):
     out=io.BytesIO();Image.new('L',(1,1)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 
 _TEXT_RASTER_BUDGET=64*1024*1024
+TEXT_RESOURCE_NAMES=ContextVar('krita_text_resource_names',default=frozenset())
 
 def text_resource(definition,external):
     """Bounded offline text coverage; deliberately not a Qt/font pixel oracle.
     UTF16 sequence positions are retained, including repeated characters.
     """
     text=definition.get('text','The quick brown fox ate your text');font=definition.get('font','');pipe=definition.get('pipe','false')=='true'
-    encoded=text.encode('utf-16-le','surrogatepass');units=[encoded[i:i+2].decode('utf-16-le','surrogatepass')for i in range(0,len(encoded),2)]
-    if pipe and not units:raise ValueError('Empty text pipe requires separate verification')
-    if len(units)>256:raise ValueError('Text pipe exceeds256 UTF16 positions')
+    if pipe:
+        if not text:raise ValueError('Empty text pipe has no valid glyph brush')
+        if len(text)>256:raise ValueError('Text pipe exceeds256 UTF16 positions')
+        encoded=text.encode('utf-16-le','surrogatepass')
+        if len(encoded)>512:raise ValueError('Text pipe exceeds256 UTF16 positions')
+        parts=[encoded[i:i+2].decode('utf-16-le','surrogatepass') for i in range(0,len(encoded),2)]
+    else:
+        if len(text)>2048:raise ValueError('Static text exceeds2048 characters')
+        parts=[text]
     fields=font.split(',');size=fields[2]if len(fields)>2 and fields[2].lstrip('-').isdigit()and int(fields[2])>0 else str(float(fields[1])*96/72)if len(fields)>1 else'16'
     try:px=float(size)
     except ValueError:raise ValueError('Invalid serialized text font size')
@@ -49,21 +57,44 @@ def text_resource(definition,external):
     final_style=face.getname()[1].casefold()
     missing_style=style in(1,2)and not any(name in final_style for name in('italic','oblique'))or weight>=63 and'bold'not in final_style
     substituted=missing_style or family.casefold()not in [name.strip().casefold()for name in actual_family.split(',')]
-    frames=[];total_bytes=0
-    for part in (units if pipe and units else [text]):
+    frames=[];glyphs={};total_bytes=0
+    for part in parts:
         safe=''.join('\ufffd'if 0xD800<=ord(c)<=0xDFFF else c for c in part)
-        rect=face.getbbox(safe);w=max(1,rect[2]-rect[0]);h=max(1,rect[3]-rect[1])
+        if safe in glyphs:
+            frame=glyphs[safe];total_bytes+=len(frame)
+            if total_bytes>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
+            frames.append(frame)
+            continue
+        rect=face.getbbox(safe,anchor='ls')
+        # QFontMetrics::boundingRect(QString) preserves the font line height.
+        # Use the same baseline for ascenders, descenders and blank advances.
+        ascent,descent=face.getmetrics()
+        left,top,right,bottom=rect
+        if safe:
+            top=min(top,-ascent);bottom=max(bottom,descent)
+        w=max(1,right-left);h=max(1,bottom-top)
         if max(w,h)>2048:raise ValueError('Text raster exceeds2048 resource bound')
         name=b'Own text190\0';total_bytes+=28+len(name)+w*h
         if total_bytes>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
-        image=Image.new('L',(w,h));draw=ImageDraw.Draw(image);draw.text((-rect[0],-rect[1]),safe,font=face,fill=255)
-        if underline:draw.line((0,h-1,w-1,h-1),fill=255,width=max(1,round(px/16)))
-        if strike:draw.line((0,h//2,w-1,h//2),fill=255,width=max(1,round(px/16)))
-        frames.append(struct.pack('>7I',28+len(name),2,w,h,1,0x47494d50,25)+name+image.tobytes())
+        image=Image.new('L',(w,h));draw=ImageDraw.Draw(image);draw.text((-left,-top),safe,font=face,fill=255,anchor='ls')
+        if underline and safe:
+            y=min(h-1,-top+max(1,round(px/16)));draw.line((0,y,w-1,y),fill=255,width=max(1,round(px/16)))
+        if strike and safe:
+            y=max(0,-top-round(ascent/3));draw.line((0,y,w-1,y),fill=255,width=max(1,round(px/16)))
+        frame=struct.pack('>7I',28+len(name),2,w,h,1,0x47494d50,25)+name+image.tobytes()
+        frames.append(frame);glyphs[safe]=frame
     if sum(len(f)for f in frames)>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
     # One-position pipe is a static resource, preserving its identical sequence.
     raw=(b'Own Text190\n'+(str(len(frames))+' ncells:'+str(len(frames))+' dim:1 rank0:'+str(len(frames))+' sel0:incremental\n').encode()+b''.join(frames))if len(frames)>1 else frames[0]
-    filename='own-text190-'+hashlib.sha256(raw).hexdigest()+('.gih'if len(frames)>1 else'.gbr');external[filename]=raw
+    stem='own-text190-'+hashlib.sha256(raw).hexdigest()
+    suffix='.gih' if len(frames)>1 else '.gbr'
+    reserved=TEXT_RESOURCE_NAMES.get() | {Path(key).name for key in external}
+    filename=stem+suffix
+    index=0
+    while filename in reserved:
+        index+=1
+        filename=f'{stem}-{index}{suffix}'
+    external[filename]=raw
     import xml.etree.ElementTree as ET
     # TextBrushFactory only consumes text, font, pipe and spacing. Predefined
     # tip transform fields accidentally serialized on Text have no effect.
@@ -148,7 +179,9 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
             if record.tag!='param':node.append(copy.deepcopy(record))
         definition=xml(values.get('brush_definition',''))
         if definition.get('type')=='kis_text_brush':
-            definition,warning=text_resource(definition,resources);warnings.append(warning)
+            definition,warning=text_resource(definition,resources)
+            feature='masking.pixelTextTip' if child else 'pixelTextTip'
+            notes.append(compatibility(feature,warning));warnings.append(feature+': '+warning)
             next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
         token=COMPONENT190.set(True);radial_token=MASK_RADIAL190.set(True)
         try:

@@ -91,6 +91,21 @@ def xml(data):
             slots.update(('PaintOpAction','PaintOpSettings/isAirbrushing'))
         definitions={p.get('name'):p for p in root.findall('param') if p.get('name') in slots}
         root[:]=[p for p in root if p.tag!='param' or p.get('name') not in slots or definitions[p.get('name')] is p]
+        # Text is a QString even when saved as QByteArray. Decode the effective
+        # slot once so that private texture, timing and mask adapters see the
+        # same Unicode string as the public reader.
+        for key in ('brush_definition','MaskingBrush/Preset/brush_definition'):
+            node=definitions.get(key)
+            if node is None or node.get('type')!='bytearray':continue
+            try:
+                payload=base64.b64decode(''.join((node.text or '').split()),validate=True)
+            except ValueError:
+                continue
+            if b'kis_text_brush' in payload:
+                value=payload.partition(b'\0')[0].decode('utf-8',errors='replace')
+                if xml(value).get('type')=='kis_text_brush':
+                    node.text=value
+                    node.attrib.pop('type')
         if root.get('paintopid') in ('sketchbrush','spraybrush'):
             # Work on the effective QVariant only. Source bytes still own identity.
             nodes={p.get('name'):p for p in root.findall('param')}
@@ -3604,6 +3619,9 @@ def preset(data,name,catalog,external,depth=0,**options):
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
     resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
+    from native_mask190 import TEXT_RESOURCE_NAMES
+    text_names=TEXT_RESOURCE_NAMES.set(frozenset(PurePosixPath(n.get('filename') or n.get('name','')).name
+                                               for n in _embedded_kpp_resources(root,source_version)))
     try:
         # Native text is rendered to an immutable local coverage resource before
         # using the existing bitmap/pipe path. Original KPP remains identity.
@@ -3614,7 +3632,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             if raw_definition:text_definition=xml(raw_definition)
         from native_timing195 import _native_bool
         text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and not text_advanced and (engine in ('paintbrush','hairybrush','hatchingbrush','duplicate','tangentnormal') or text_definition.get('pipe','false')!='true'):
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and (engine=='paintbrush' or not text_advanced) and (engine in ('paintbrush','hairybrush','hatchingbrush','duplicate','tangentnormal') or text_definition.get('pipe','false')!='true'):
             from collections import ChainMap
             from native_mask190 import text_resource,png_preset
             import copy
@@ -3627,7 +3645,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             lowered,warning=text_resource(clean,resources)
             target=next(p for p in text_root.findall('param') if p.get('name')=='brush_definition')
             target.text=ET.tostring(lowered,encoding='unicode')
-            if target.get('type')=='bytearray':target.text=base64.b64encode(target.text.encode()).decode()
+            target.attrib.pop('type',None)
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
             if engine in ('hatchingbrush','duplicate','tangentnormal') and clean.get('pipe')=='true':
                 animation=result['descriptor'].get('tip',{}).get('animation')
@@ -3701,6 +3719,7 @@ def preset(data,name,catalog,external,depth=0,**options):
         validate_banks(result['descriptor'])
         return result
     finally:
+        TEXT_RESOURCE_NAMES.reset(text_names)
         _LEGACY_RESOURCE_POLICY.reset(resource_token)
         _SOURCE_SCOPE.reset(token)
 
