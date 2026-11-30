@@ -32,6 +32,20 @@ class HatchingActionQt(unittest.TestCase):
             self.assertEqual([b['descriptor']['behavior']['rendering']['accumulation'] for b in catalog.brushes],
                              ['directOver','alphaDarken'])
 
+    def test_wash_keeps_qt_checked_thickness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            prop=('<param name="PaintOpAction">2</param><param name="PressureThickness">no</param>'
+                  '<param name="ThicknessUseCurve">false</param><param name="Hatching/thickness">4</param>')
+            path=root/'wash.kpp'
+            path.write_bytes(kpp(engine='hatchingbrush',resources=prop))
+            catalog=Catalog(root/'out')
+            convert_krita(path,catalog)
+            self.assertEqual(catalog.skipped,[])
+            descriptor=catalog.brushes[0]['descriptor']
+            self.assertEqual(descriptor['hatching']['dynamics']['thickness'],[])
+            self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'alphaDarken')
+
     def test_full_action_conversion_path(self):
         # Qt QVariant probes: Unicode QString whitespace, arbitrary invalid
         # text, arbitrary leading zeroes and QByteArray's first NUL boundary.
