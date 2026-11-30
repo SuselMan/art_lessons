@@ -1,6 +1,26 @@
 import { advanceGeneratorInput264, isGeneratorInputStrokeChunk264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 
+/** Derive unfinished gestures from the reloaded operation log.  An invalid
+ * log is an error, never an excuse to manufacture an END and lose input. */
+export function unfinishedGenerators264(log: readonly Operation[], userId: string): StrokeOperation[] {
+  const groups = new Map<string, StrokeOperation[]>()
+  for (const op of log) {
+    if (op.type !== 'stroke' || op.userId !== userId || !op.generatorInput264) continue
+    const key = JSON.stringify([op.layerId, op.strokeId])
+    const group = groups.get(key) ?? []
+    group.push(op)
+    groups.set(key, group)
+  }
+  const result: StrokeOperation[] = []
+  for (const group of groups.values()) {
+    const last = group[group.length - 1]
+    if (generatorOrder264(group.slice(0, -1), last) !== 'ok') throw Error('generator recovery: invalid durable gesture')
+    if (!last.strokeEnd) result.push(last)
+  }
+  return result
+}
+
 /** Reconstruct from the room log, including after a cold load. The caller must
  * serialize admission with recording; this helper does not itself admit input. */
 export function generatorOrder264(log: readonly Operation[], candidate: StrokeOperation): 'ok' | 'waiting' | 'invalid' {

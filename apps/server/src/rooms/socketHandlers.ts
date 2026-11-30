@@ -1,9 +1,8 @@
 import { registerBoardObserver } from './boardObserver.js'
-import { randomUUID } from 'node:crypto'
 import { hasRequiredOperationBrushContext, pinOperationBrush } from '../brushLibrary/storage.js'
 import type { Server, DefaultEventsMap } from 'socket.io'
 import type { FastifyBaseLogger } from 'fastify'
-import type { ClientToServerEvents, JoinResult, Operation, ServerToClientEvents, StrokeOperation } from '@grafetto/shared'
+import type { ClientToServerEvents, JoinResult, Operation, ServerToClientEvents } from '@grafetto/shared'
 import { canonicalStrokeStorage, hasValidBrushRandomContext,hasValidBrushSourceContext,copyBrushSourceContext, isClassVisibility, isRoomAccessMode, isTransientReject, sanitizeEnabledTools, SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 
 import {
@@ -335,8 +334,6 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // Each transport owns only its own unrecorded live tails. A sibling tab
     // keeps the logical participant present when this transport leaves.
     const activeLiveStrokes = new Map<string, string>()
-    // Only prefixes accepted on this transport are ours to finish on disconnect.
-    const generatorPrefixes264 = new Map<string, { roomId: string; operation: StrokeOperation }>()
     const generatorLive = new Map<string, Map<string, { offset:number; state:'active'|'ended'; identity:string }>>()
     const cancelLiveStrokes = (userId: string) => {
       for (const [strokeId, boardId] of activeLiveStrokes) {
@@ -723,11 +720,6 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         updateAliveIds(roomId, op)
 
         const stamped = recordOperation(roomId, op)
-        if (stamped.type === 'stroke' && stamped.generatorInput264 && stamped.strokeId) {
-          const key = JSON.stringify([roomId, stamped.layerId, stamped.strokeId])
-          if (stamped.strokeEnd) generatorPrefixes264.delete(key)
-          else generatorPrefixes264.set(key, { roomId, operation: stamped })
-        }
         ack?.({ ok: true, seq: stamped.seq! })
         io.to(roomId).emit('operation_confirmed', { seq: stamped.seq!, operation: stamped })
         // (#480) После рассылки, а не до: проверка — наблюдение за комнатой, и
@@ -1042,24 +1034,6 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // its own doc comment) — must not broadcast peer_left in that case,
         // the user is still very much present via that newer socket.
         cancelLiveStrokes(userId)
-        // Close only this socket's accepted prefixes, before leaveRoom can
-        // evict the board. Admission also prevents closing a prefix another
-        // transport has already advanced or completed.
-        for (const prefix of generatorPrefixes264.values()) {
-          const previous = prefix.operation
-          const batch = previous.generatorInput264!
-          const last = batch.operations[batch.operations.length - 1]
-          if (previous.userId !== userId || batch.sequence === undefined) continue
-          const { seq: _seq, ...base } = previous
-          const end: StrokeOperation = {
-            ...base, id: randomUUID(), strokeEnd: true,
-            generatorInput264: { version: 1, sequence: batch.sequence + 1, operations: [{ ...last, kind: 'end' }] },
-          }
-          if (generatorAdmission264(prefix.roomId, end) !== 'ok') continue
-          const stamped = recordOperation(prefix.roomId, end)
-          io.to(prefix.roomId).emit('operation_confirmed', { seq: stamped.seq!, operation: stamped })
-        }
-        generatorPrefixes264.clear()
         const previousBoardId = getParticipant(roomId, userId)?.boardId
         const actuallyLeft = leaveRoom(roomId, userId, socket.id)
         const participant = getParticipant(lessonId ?? roomId, userId)
