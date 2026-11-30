@@ -54,6 +54,21 @@ describe('Spray population',()=>{
   expect(perDab).toHaveLength(8);expect(new Set(perDab.map(p=>p.flowScale)).size).toBe(1)
   expect(perParticle).toHaveLength(8);expect(new Set(perParticle.map(p=>p.flowScale)).size).toBeGreaterThan(1)
  })
+ it('replays one HSV color per request or per particle from recorded dabs',()=>{
+  const input=[dab,{...dab,x:8,t:12}]
+  for(const perParticle of [false,true]){
+   const b={...brush,spray:{...spray,count:8,color:{...spray.color,perParticle,hue:.7}}}
+   const expand=(requests:readonly Dab[])=>{
+    const state=beginBrushBehavior(requests[0])
+    return requests.map(d=>behaviorStampsForDab(b,d,state,[.9,.2,.1]).map(s=>s.color))
+   }
+   const colors=expand(input)
+   expect(expand(unpackDabs(packDabs(input)))).toEqual(colors)
+   expect(colors[0]).toHaveLength(8)
+   expect(new Set(colors[0].map(color=>color.join(','))).size).toBe(perParticle?8:1)
+   expect(colors[1][0]).not.toEqual(colors[0][0])
+  }
+ })
  it('supports the native jitter endpoint without clamping placement',()=>{
   const zero={...brush,spray:{...spray,jitter:0}},four={...brush,spray:{...spray,jitter:4}},five={...brush,spray:{...spray,jitter:5}}
   expect(isBrushSpray(five.spray)).toBe(true);expect(isBrushSpray({...spray,jitter:5.01})).toBe(false)

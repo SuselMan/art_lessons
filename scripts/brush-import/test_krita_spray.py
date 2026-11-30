@@ -20,7 +20,7 @@ def preset(data, name, catalog, external):
 
 class SprayTest(unittest.TestCase):
     def test_public_wash_noncanonical_color_boolean_fails_closed(self):
-        for key in ('useRandomOpacity','colorPerParticle','useRandomHSV',
+        for key in ('useRandomOpacity','useRandomHSV',
                     'sampleInputColor','fillBackground','mixBgColor'):
             with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
                 data=self.make(f'<param name="PaintOpAction">2</param><param name="ColorOption/{key}">yes</param>')

@@ -55,6 +55,7 @@ def validate_spray_source146(d,depth=0):
 def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     from krita_import import preset, enabled, numeric, xml, native_transfer, _BundleResources, _pattern_bundle_resources
     from sketch_spray194 import COMPONENT194
+    from native_timing195 import _native_bool
     whole194=COMPONENT194.get()
     # KisSprayOpOptionData reads these flags via QVariant::toBool. Limit
     # normalization to ordinary root Build-up Spray without clock or mask;
@@ -124,7 +125,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             if native_fixed:params['ShapeDynamics/fixedAngle']=str(fixed_native%360 if fixed_folded else fixed_native)
     if not ordinary:
         from native_timing195 import _native_bool
-        for key in ('ColorOption/useRandomOpacity','ColorOption/colorPerParticle','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
+        for key in ('ColorOption/useRandomOpacity','ColorOption/sampleInputColor','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
             if key in params and enabled(params[key]) != _native_bool(params,key):
                 raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
     if ordinary:
@@ -259,7 +260,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
            'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in inverse_cdf(pdf,upper))},'angular':''.join(format(round(v*65535),'04x') for v in inverse_cdf(curve_pdf('Spray/angularDistribution',False) if angular=='curveBased' else lambda x:1)),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},
            'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':angle_value('fixedRotation','fixedAngle'),'randomAngle':number(prefix+'randomRotationWeight',.5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',1,0,1) if flag('followDrawingAngle') else 0},
-           'color':{'perParticle':enabled(params.get('ColorOption/colorPerParticle','false')),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
+           'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
     if not shape and params.get('SprayShape/shape','0')!='0':
         result['compatibility'].append(compatibility('nativeIgnored.sprayShapeId','Krita paints the brush tip when Spray Shape is disabled; the saved shape ID is retained only in source identity.','supported'))

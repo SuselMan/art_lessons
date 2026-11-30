@@ -27,7 +27,8 @@ def native_params(node):
     if len(values)!=len(node.findall('param')):raise ValueError('Duplicate Krita parameter')
     for p in node.findall('param'):
         if p.get('type')=='bytearray':
-            values[p.get('name')]=base64.b64decode(''.join((p.text or'').split()),validate=True).decode('utf-8')
+            encoding='latin-1' if node.get('paintopid')=='spraybrush' and p.get('name')=='ColorOption/colorPerParticle' else 'utf-8'
+            values[p.get('name')]=base64.b64decode(''.join((p.text or'').split()),validate=True).decode(encoding)
     return values
 
 
