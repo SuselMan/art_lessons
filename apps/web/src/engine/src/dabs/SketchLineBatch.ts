@@ -302,7 +302,7 @@ export class SketchLineBatch{
    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
  }
  paintDynaRequests(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,request:AccumulationBuffer,temporary:AccumulationBuffer,
-  originX:number,originY:number,polygons:PolygonFillBatch):void{
+  originX:number,originY:number,polygons:PolygonFillBatch,wash:boolean):void{
   this.prepare()
   for(let first=0;first<stamps.length;){
    let end=first+1
@@ -313,7 +313,9 @@ export class SketchLineBatch{
     if(stamp.sketchLine)this.paintDynaLines([stamp],request,temporary,originX,originY)
     else if(stamp.polygon)this.paintPolygon([{...stamp,ceiling:1}],request,temporary,originX,originY,polygons,undefined,false)
    }
-   this.compositeRequest(request,coverage,stamps[first].ceiling)
+   // Dyna uses one foreground, full flow and opaque indirect painter.
+   // AlphaDarken then reduces to dst + (1 - dst) * requestAlpha.
+   this.compositeRequest(request,coverage,wash?1:stamps[first].ceiling)
    first=end
   }
  }

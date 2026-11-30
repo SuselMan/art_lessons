@@ -20,5 +20,5 @@ export function hasDyna210Scope(value:unknown):boolean{
  &&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&value.opacity===1&&one(value.sizeByPressure)&&one(value.flowByPressure)&&one(value.opacityByPressure)
  &&['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
- &&b.version===2&&Object.keys(b).every(k=>['version','rendering'].includes(k))&&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='directOver'&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
+ &&b.version===2&&Object.keys(b).every(k=>['version','rendering'].includes(k))&&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&(r.accumulation==='directOver'||value.version===278&&r.accumulation==='alphaDarken')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
 }

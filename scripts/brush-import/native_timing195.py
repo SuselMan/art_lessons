@@ -28,7 +28,7 @@ SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeCon
 def decode_native_property(engine,key,raw):
     # Hatching reads this QByteArray through QVariant::toInt. Preserve all
     # bytes until the family adapter consumes the numeric prefix before NUL.
-    if engine=='hatchingbrush' and key=='PaintOpAction':return raw.decode('latin-1')
+    if engine in ('hatchingbrush','dynabrush') and key=='PaintOpAction':return raw.decode('latin-1')
     if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
         return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
     if engine=='sketchbrush':

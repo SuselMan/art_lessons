@@ -1771,7 +1771,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
           const polygons=this.polygonBatch??=new PolygonFillBatch(gl)
           if(brush.version===278){
-            batch.paintDynaRequests(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,polygons)
+            batch.paintDynaRequests(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,polygons,accumulation==='alphaDarken')
           }else if(brush.dyna.version===2)batch.paintPolygonSeries(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           else batch.paintPolygon(list,coverage,ceiling,tile.originX,tile.originY,polygons,undefined,false)
           return
