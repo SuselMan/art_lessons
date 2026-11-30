@@ -1,3 +1,4 @@
+import {SmallTilesChunks} from './kritaSmallTiles'
 import {isKritaSpatialFilter} from './kritaSpatialFilter'
 import {noiseRectangle} from './kritaFilterNoise'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
@@ -23,12 +24,13 @@ void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
 const COPY=`precision highp float;uniform sampler2D u_current;uniform sampler2D u_next;uniform sampler2D u_mask;uniform vec2 u_resolution;uniform vec2 u_patchResolution;uniform float u_opacity;${FILTER_COMPOSITE192_GLSL}
 void main(){vec2 pixel=gl_FragCoord.xy;vec2 local=vec2(pixel.x,u_resolution.y-pixel.y);vec2 patch=vec2(local.x/u_patchResolution.x,1.-local.y/u_patchResolution.y);vec4 current=texture2D(u_current,patch),next=texture2D(u_next,patch);float mask=texture2D(u_mask,pixel/u_resolution).a;gl_FragColor=filterSelection(current,next,clamp(mask*u_opacity,0.,1.));}`
 export{CanonicalBeginBlocked as FilterSmudge147Blocked}from'./CanonicalBeginRuntime'
-export interface FilterGaussian153Plan{readonly bounds:WorldRect;readonly needed:WorldRect;readonly update?:WorldRect;readonly side:number;readonly cpuPlanes?:2;readonly destinations:Array<{tile:PaintTarget;mask:AccumulationBuffer}>}
+export interface FilterGaussian153Plan{readonly bounds:WorldRect;readonly needed:WorldRect;readonly update?:WorldRect;readonly side:number;readonly cpuPlanes?:2|3;readonly destinations:Array<{tile:PaintTarget;mask:AccumulationBuffer}>}
 interface StoredTemporary{tile:PaintTarget;lease:CanonicalSourceLease}
 export interface FilterSmudge147Request{readonly working:CanonicalSourceLease;readonly next:CanonicalSourceLease;readonly stages:readonly CanonicalSourceLease[];readonly spatial?:FilterGaussian153Plan;temporaryTiles():readonly PaintTarget[];temporary(tile:PaintTarget):AccumulationBuffer;assertCurrent():void;release():void}
 /** Mutable T belongs only to this gesture scratch. Never retain/share it on a clone.
  * Restoring from a checkpoint must replay this capability from full BEGIN. */
 export class FilterSmudge147State{
+ smallTilesChunks=new SmallTilesChunks()
  acceptedRequests=0
  private live=true
  private readonly temporary=new Map<string,StoredTemporary>()

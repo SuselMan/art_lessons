@@ -24,3 +24,19 @@ describe('native spatial Filter paintop', () => {
     expect(filterKritaPatch(filter, source, plan, [1, 2, 3])).toEqual(source)
   })
 })
+
+describe('Small Tiles temporary device', () => {
+  it('retains the partial far chunk and origin writes across requests', async () => {
+    const {SmallTilesChunks, smallTilesPixels}=await import('./kritaSmallTiles')
+    const chunks=new SmallTilesChunks(), far={minX:640000,minY:0,maxX:640004,maxY:4}
+    const initial=chunks.afterUpdate(far,[],false)
+    expect(initial).toEqual({minX:640000,minY:0,maxX:640064,maxY:64})
+    const input=new Uint8Array(64)
+    input.set([51,0,0,255],48)
+    const result=smallTilesPixels(far,4,2,initial,[],input)
+    expect(result.dab.every(v=>v===0)).toBe(true)
+    expect(result.repeated.slice(48,52)).toEqual(new Uint8Array([51,0,0,255]))
+    chunks.afterFilter(far,result.repeats,2)
+    expect(chunks.afterUpdate(far,[],false)).toEqual({minX:0,minY:0,maxX:640064,maxY:64})
+  })
+})

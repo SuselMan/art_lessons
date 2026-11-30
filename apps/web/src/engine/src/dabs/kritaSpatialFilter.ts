@@ -14,11 +14,11 @@ export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect) {
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
   const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
-  return {bounds, needed, side, cpuPlanes: 2 as const}
+  return {bounds, needed, side, cpuPlanes: f.kind === 'smallTiles' ? 3 as const : 2 as const}
 }
 
 /** A complete dab in premultiplied RGBA8, with the bottom row first as in WebGL readPixels. */
-export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan: {bounds: WorldRect; needed: WorldRect; side: number}, seeds?: readonly number[]) {
+export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles"}>, source: Uint8Array, plan: {bounds: WorldRect; needed: WorldRect; side: number}, seeds?: readonly number[]) {
   const {bounds, needed, side} = plan
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
@@ -70,13 +70,7 @@ export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan
         let best = 0
         for (let i = 1; i <= f.smooth; i++) if (bins[i] > bins[best]) best = i
         for (let c = 0; c < 3; c++) out[dst+c] = Math.round(sums[best*3+c] * alpha / (255*bins[best]))
-      } else {
-        const w = Math.floor(width / f.numberOfTiles), h = Math.floor(height / f.numberOfTiles)
-        if (!w || !h || x < 0 || y < 0 || x >= w*f.numberOfTiles || y >= h*f.numberOfTiles) out.fill(0,dst,dst+4)
-        else {
-          const src = offset(bounds.minX+Math.floor((x%w)*width/w), bounds.minY+Math.floor((y%h)*height/h))
-          out.set(source.subarray(src,src+4),dst)
-        }
+
       }
     }
   }

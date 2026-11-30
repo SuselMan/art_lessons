@@ -1,3 +1,4 @@
+import {smallTilesPixels} from './kritaSmallTiles'
 import {isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
 import type{BrushDescriptor}from'@grafetto/shared'
@@ -53,11 +54,20 @@ export class FilterGaussian153Pass{
   this.sampler.gather(old,world,[{opacity:1,buffer:{resolveVisible:()=>temporary.map(t=>({...t,contentRect:extent(t)}))}}])
   u.beginReplaceDraw();try{g.useProgram(this.over);this.bind(this.over,[[0,filtered,'u_source'],[1,old,'u_old']]);g.uniform1f(g.getUniformLocation(this.over,'u_sourceOver'),filterSourceOver192(brush));g.uniform4f(g.getUniformLocation(this.over,'u_needed'),(plan.update??plan.needed).minX-origin.x,(plan.update??plan.needed).minY-origin.y,(plan.update??plan.needed).maxX-origin.x,(plan.update??plan.needed).maxY-origin.y);this.draw(this.over,u,full)}finally{u.endDraw()}
   // S stage is dead after OVER, so vertical output reuses it; no fifth plane/bank.
-  if(isKritaSpatialFilter(f)){
+  const chunks=f.kind==='smallTiles'?state.smallTilesChunks.clone():undefined
+  let repeats:WorldRect|undefined
+  if(f.kind==='smallTiles' && chunks){
+   const imageExtent=chunks.afterUpdate(plan.bounds,state.source.tiles,!!filterSourceOver192(brush))
+   const patches=smallTilesPixels(plan.bounds,side,f.numberOfTiles,imageExtent,temporary,u.readPixels())
+   filtered.writePixels(patches.dab)
+   repeats=patches.repeats
+   if(repeats.maxX && repeats.maxY) horizontal.writePixelsRegion(0,side-repeats.maxY,repeats.maxX,repeats.maxY,patches.repeated)
+   chunks.afterFilter(plan.bounds,repeats,f.numberOfTiles)
+  }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
    const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
    filtered.writePixels(pixels)
   }else if(f.kind==='hardBlur'){if(!this.hardBlur)throw Error('Hard Blur program not prepared');filtered.beginReplaceDraw();try{g.useProgram(this.hardBlur);this.bind(this.hardBlur,[[0,u,'u_source']]);this.draw(this.hardBlur,filtered,full)}finally{filtered.endDraw()}}
-  else for(const[input,output,axis,radius]of[[u,horizontal,0,f.radiusX],[horizontal,filtered,1,f.radiusY]]as const){
+  else if('radiusX' in f) for(const[input,output,axis,radius]of[[u,horizontal,0,f.radiusX],[horizontal,filtered,1,f.radiusY]]as const){
    const wide=f.kind!=='softBlur'&&radius>19,program=wide?this.wideBlur:this.blur
    if(!program)throw Error('Gaussian blur program not prepared')
    const sigma=.3*radius+.3,stride=f.kind==='softBlur'?radius/(Math.sqrt(6)*5.1):1
@@ -78,6 +88,10 @@ export class FilterGaussian153Pass{
   // Publish the native temporary device: U over neededRect, then F(U) over dabRect only.
   for(const tile of temporary)this.store(u,origin,tile,plan.update??plan.needed)
   for(const tile of temporary)this.store(result,origin,tile,plan.bounds)
+  if(repeats && chunks){
+   for(const tile of temporary)this.store(horizontal,{x:0,y:0},tile,repeats)
+   state.smallTilesChunks=chunks
+  }
   for(const{tile,mask}of plan.destinations){const r=intersection(extent(tile),plan.bounds);if(!r)continue;const left=r.minX-tile.originX,top=r.minY-tile.originY,w=r.maxX-r.minX,h=r.maxY-r.minY
    tile.buffer.copyRegionInto(old,left,tile.buffer.height-(top+h),0,old.height-h,w,h)
    tile.buffer.beginReplaceDraw();try{g.useProgram(this.copy);this.bind(this.copy,[[0,old,'u_current'],[1,result,'u_filtered'],[2,mask,'u_mask']]);g.uniform1f(g.getUniformLocation(this.copy,'u_filterComposite'),filterComposite192Code(brush));g.uniform2f(g.getUniformLocation(this.copy,'u_stageResolution'),side,side);g.uniform2f(g.getUniformLocation(this.copy,'u_currentOrigin'),left,top);g.uniform4f(g.getUniformLocation(this.copy,'u_patch'),origin.x-tile.originX,origin.y-tile.originY,side,side);this.draw(this.copy,tile.buffer,{minX:left,minY:top,maxX:left+w,maxY:top+h})}finally{tile.buffer.endDraw()}

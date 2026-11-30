@@ -1,3 +1,4 @@
+import {smallTilesRepeatRect} from './kritaSmallTiles'
 import {noiseRequestSeeds} from './kritaFilterNoise'
 import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
 import {particleWideRegionBytes} from '../buffers/particleWideBudget'
@@ -530,7 +531,15 @@ export class BrushBehaviorPainter {
         else if(native192&&(f.kind==='softBlur'||f.kind==='hardBlur'))plan=planSoftBlur(bounds,f.radiusX)
       }
       const spatial=plan&&{...plan,destinations:[]as Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>}
-      const temporaryTiles=spatial?target.resolveForPaint(spatial.needed):tiles
+      let temporaryTiles=spatial?target.resolveForPaint(spatial.needed):tiles
+      if(spatial && f?.kind==='smallTiles'){
+        const repeats=smallTilesRepeatRect(spatial.bounds,f.numberOfTiles)
+        if(repeats.maxX && repeats.maxY){
+          const unique=new Map(temporaryTiles.map(tile=>[tile.buffer,tile]))
+          for(const tile of target.resolveForPaint(repeats)) unique.set(tile.buffer,tile)
+          temporaryTiles=[...unique.values()]
+        }
+      }
       if(scratch.brushBehavior!==prior)throw Error('Filter147 gesture changed during recovery')
       const existing=scratch.filterSmudge147State,state=existing??new FilterSmudge147State(scratch.canonicalSource!.retain(),(w,h)=>this.ctx.acquireSprayScratch!(w,h),bytes=>this.ctx.reserveCanonicalBeginSource!(runtime.binding,bytes))
       let request:FilterSmudge147Request|undefined,published=false,failed=false,failure:unknown
