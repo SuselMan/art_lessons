@@ -64,7 +64,7 @@ def independent_drawing_angle_pair(value):
         if tip.get('kind')not in('round','bitmap','procedural')or any(k in tip and(k!='material'or not material or not root)and(k!='animation'or not animated130)for k in('animation','color','material','autoNoise','autoShape'))or 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'):return False
         if 'imageSampling'in tip:
             sampling=tip['imageSampling']
-            if d['version']<122 or tip['kind']!='bitmap'or 'profile'in tip or not isinstance(sampling,dict)or set(sampling)!={'kind','signal','sourceRect'}or sampling['kind']!='integer-pyramid'or sampling['signal']!='inverse-gray'or not isinstance(sampling['sourceRect'],dict):return False
+            if d['version']<122 or tip['kind']!='bitmap'or 'profile'in tip or not isinstance(sampling,dict)or set(sampling)!={'kind','signal','sourceRect'}or sampling['kind']!='integer-pyramid'or sampling['signal'] not in ('inverse-gray','inverse-gray-qt')or not isinstance(sampling['sourceRect'],dict):return False
             rect=sampling['sourceRect']
             if set(rect)!={'x','y','width','height'}or any(type(rect[k])is not int for k in rect)or rect['x']<0 or rect['y']<0 or rect['width']<1 or rect['height']<1 or rect['x']+rect['width']>2048 or rect['y']+rect['height']>2048:return False
         if material and(tip['kind']!='bitmap'or'profile'in tip or'alphaThreshold'in tip):return False

@@ -35,7 +35,7 @@ class ChildDrawingAngle122(unittest.TestCase):
 
  def test_old120_procedural_pair_and_literal_bitmap_source_are_distinct(self):
   with tempfile.TemporaryDirectory()as tmp:
-   c=self.imported(tmp);d=c.brushes[0]['descriptor'];tip=d['behavior']['dual']['brush']['tip'];self.assertEqual(tip['imageSampling'],{'kind':'integer-pyramid','signal':'inverse-gray','sourceRect':{'x':0,'y':1,'width':4,'height':2}})
+   c=self.imported(tmp);d=c.brushes[0]['descriptor'];tip=d['behavior']['dual']['brush']['tip'];self.assertEqual(tip['imageSampling'],{'kind':'integer-pyramid','signal':'inverse-gray-qt','sourceRect':{'x':0,'y':1,'width':4,'height':2}})
    raw=(c.output/c.assets[tip['mask']]['file']).read_bytes();self.assertEqual(raw,bytes([0]*4+[255,0,0,0,128,0,0,0]+[0]*4))
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,{'MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio=".5" diameter="4"/></Brush>'});self.assertEqual(c.brushes[0]['descriptor']['version'],120)

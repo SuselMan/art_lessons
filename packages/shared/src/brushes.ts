@@ -190,7 +190,7 @@ export interface BrushTip {
    * addresses actual source texels, independently of the square drawing crop. */
   imageSampling?: {
     kind: 'integer-pyramid'
-    signal: 'inverse-gray'
+    signal: 'inverse-gray' | 'inverse-gray-qt'
     sourceRect: { x: number; y: number; width: number; height: number }
   }
   /** Standard axial masks work with stamp and mixer; Gaussian remains stamp-only.
@@ -896,7 +896,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const sampling = d.tip.imageSampling
       if (d.tip.kind !== 'bitmap' || d.tip.material !== undefined || !record(sampling)
         || Object.keys(sampling).some(key => !['kind','signal','sourceRect'].includes(key))
-        || sampling.kind !== 'integer-pyramid' || sampling.signal !== 'inverse-gray'
+        || sampling.kind !== 'integer-pyramid' || (sampling.signal!=='inverse-gray' && sampling.signal!=='inverse-gray-qt')
         || !record(sampling.sourceRect)) return false
       const rect = sampling.sourceRect
       if (Object.keys(rect).some(key => !['x','y','width','height'].includes(key))
@@ -1289,7 +1289,7 @@ export function isIndependentDrawingAnglePair(value:unknown):boolean {
     if(b.version!==2||b.spacing!==undefined&&!record(b.spacing))return false
     if(tip.imageSampling!==undefined){
       const sampling=tip.imageSampling
-      if(d.version<122||tip.kind!=='bitmap'||tip.profile!==undefined||!record(sampling)||Object.keys(sampling).length!==3||sampling.kind!=='integer-pyramid'||sampling.signal!=='inverse-gray'||!record(sampling.sourceRect))return false
+      if(d.version<122||tip.kind!=='bitmap'||tip.profile!==undefined||!record(sampling)||Object.keys(sampling).length!==3||sampling.kind!=='integer-pyramid'||(sampling.signal!=='inverse-gray' && sampling.signal!=='inverse-gray-qt')||!record(sampling.sourceRect))return false
       const rect=sampling.sourceRect
       if(Object.keys(rect).length!==4||!['x','y','width','height'].every(k=>typeof rect[k]==='number'&&Number.isInteger(rect[k]))||Number(rect.x)<0||Number(rect.y)<0||Number(rect.width)<1||Number(rect.height)<1||Number(rect.x)+Number(rect.width)>2048||Number(rect.y)+Number(rect.height)>2048)return false
     }
