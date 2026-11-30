@@ -31,7 +31,7 @@ def hatching_opaque_wash263_scope(d):
   return ('endpointEpsilon' not in v or n(v['endpointEpsilon'],0,.001)) and ('preserveInputSign' not in v or type(v['preserveInputSign']) is bool)
  if not curve(d.get('sizeByPressure'),8) or not curve(d.get('flowByPressure'),2) or not curve(d.get('opacityByPressure'),2):return False
  origin=h.get('origin')
- if not n(h.get('angle'),-360,360) or not n(h.get('separation'),.1,10000) or not n(h.get('thickness'),0,1000) or not isinstance(origin,list) or len(origin)!=2 or any(not n(v,-1e9,1e9) for v in origin) or h.get('style') not in ('none','perpendicular','minusPlus','plusMinus','moire') or type(h.get('intervals')) is not int or not 2<=h['intervals']<=7 or type(h.get('antialias')) is not bool or type(h.get('subpixel')) is not bool:return False
+ if not n(h.get('angle'),-360,360) or not (n(h.get('separation'),0,0) or n(h.get('separation'),.1,10000)) or not n(h.get('thickness'),0,1000) or not isinstance(origin,list) or len(origin)!=2 or any(not n(v,-1e9,1e9) for v in origin) or h.get('style') not in ('none','perpendicular','minusPlus','plusMinus','moire') or type(h.get('intervals')) is not int or not 1<=h['intervals']<=7 or type(h.get('antialias')) is not bool or type(h.get('subpixel')) is not bool:return False
  dynamics=h.get('dynamics',{})
  if not isinstance(dynamics,dict) or set(dynamics)-{'angle','cross','separation','thickness'} or any(not isinstance(v,list) or len(v)>4 for v in dynamics.values()):return False
  behavior=d.get('behavior')

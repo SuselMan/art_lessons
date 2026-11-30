@@ -61,10 +61,6 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Krita, independently of texture mode and painting action.  Normalize
     # the local copy only; the original bytes still determine brush identity.
     params=dict(params)
-    # initializeTwin reads this property with getDouble's zero default, even
-    # though the UI-facing options reader uses six. Zero is not represented.
-    if 'Hatching/separation' not in params:
-        raise ValueError('Hatching missing separation (native zero is unsupported)')
     for flag in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
         key='Hatching/bool_'+flag
         value=params.get(key)
@@ -74,24 +70,13 @@ def hatching_preset(data,root,params,name,catalog,external):
     if checked is not None and (not isinstance(checked,str) or checked.lower() not in ('true','false','1','0')):
         raise ValueError('Hatching noncanonical separation flag is unsupported')
     interval_node=next((p for p in root.findall('param') if p.get('name')=='Hatching/separationintervals'),None)
-    if interval_node is not None and interval_node.get('type')=='bytearray':
-        interval_text=_qt_guard_text(interval_node).strip(' \t\r\n\v\f')
-        if enabled(checked) and not re.fullmatch(r'[+-]?[0-9]+',interval_text):
-            raise ValueError('Hatching checked separation without valid integer intervals is unsupported')
-        params['Hatching/separationintervals']=interval_text
-    separation_fallback=False
-    if enabled(checked):
-        raw_intervals=params.get('Hatching/separationintervals')
-        if raw_intervals is None:
-            separation_fallback=True
-        elif not isinstance(raw_intervals,str) or not re.fullmatch(r'[+-]?[0-9]+',raw_intervals.strip()):
-            raise ValueError('Hatching checked separation without valid integer intervals is unsupported')
-        else:
-            interval_value=int(raw_intervals.strip())
-            if not -(2**31)<=interval_value<2**31:raise ValueError('Hatching separation intervals outside Qt int')
-            separation_fallback=interval_value<2 or interval_value>7
-        if separation_fallback and not params.get('Hatching/separation'):
-            raise ValueError('Hatching invalid intervals require explicit separation')
+    from brush_numeric import qt_text_int
+    interval_value = 0
+    if interval_node is not None:
+        raw = _qt_guard_text(interval_node)
+        bytearray = interval_node.get('type') == 'bytearray'
+        interval_value = qt_text_int(raw.split('\x00', 1)[0] if bytearray else raw, bytearray=bytearray)
+    separation_fallback = enabled(checked) and not 2 <= interval_value <= 7
     wash=params.get('PaintOpAction','1')=='2'
     if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','AirbrushOption/isAirbrushing')):
         raise ValueError('Hatching Wash223 requires an unmasked, non-erase, untimed root')
@@ -132,7 +117,6 @@ def hatching_preset(data,root,params,name,catalog,external):
             value=params.get(key)
             if isinstance(value,str) and value.lower() not in ('','false','0'):
                 params[key]='true';texture_qt_normalized.add(key)
-        from brush_numeric import qt_text_int
         original_nodes={node.get('name'):node for node in root.findall('param')}
         for option in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight'):
             key='Texture/Pattern/'+option
@@ -185,50 +169,32 @@ def hatching_preset(data,root,params,name,catalog,external):
     for key in ('scatter','wet'):d.pop(key,None)
     for key in ('scatter','rotation'):d['behavior'].pop(key,None)
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    def number(key,default,lo,hi):
-        node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
-        # Qt converts these plain, invalid ASCII words to zero. Keep special
-        # nonfinite spellings and more complex invalid input fail-closed.
-        native_zero=False
-        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None:
-            raw=_qt_guard_text(node)
-            text=raw.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else raw.strip()
-            canonical=re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text)
-            native_zero=bool(text and not canonical and re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan'))
-            # Qt's C-locale double parser accepts ASCII digits only. Python
-            # accepts other decimal scripts, so recognize the bounded all-
-            # decimal case explicitly for QString and UTF-8 QByteArray.
+    property_nodes = {node.get('name'): node for node in root.findall('param')}
+    def number(key, default, lo, hi):
+        node = property_nodes.get(key)
+        if node is None:
+            return default
+        bytearray = node.get('type') == 'bytearray'
+        raw = _qt_guard_text(node)
+        text = raw.strip(' \t\r\n\v\f') if bytearray else raw.strip()
+        if re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', text):
+            value = float(text)
+            if not math.isfinite(value):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
+        else:
+            # Qt's decimal reader returns zero for an empty or invalid word.
+            # Preserve the existing bounded treatment of other malformed input.
             try:
-                decimal_text=text.encode('latin-1').decode('utf-8') if node.get('type')=='bytearray' else text
+                decimal = text.encode('latin-1').decode('utf-8') if bytearray else text
             except UnicodeError:
-                decimal_text=''
-            if decimal_text.isdecimal() and not decimal_text.isascii():native_zero=True
-        if native_zero:
-            value=0
-        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
-            # QString::toDouble uses Qt's C-locale number syntax. Python's
-            # float accepts some noncanonical spellings that Qt reads as zero;
-            # keep cases outside the proven subset fail-closed.
-            text=_qt_guard_text(node).strip()
-            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
-                raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
-            if text and not math.isfinite(float(text)):
-                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
-        if native_zero:
-            pass
-        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
-            text=_qt_guard_text(node).strip(' \t\r\n\v\f')
-            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
-                raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
-            if text and not math.isfinite(float(text)):
-                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
-            value=float(text) if text else 0
-        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and not _qt_guard_text(node).strip():
-            # Present empty QString converts to zero; only missing properties
-            # use the read function's explicit default.
-            value=0
-        else:value=numeric(params.get('Hatching/'+key),default)
-        if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Hatching setting outside bounded range: '+key)
+                decimal = ''
+            invalid_word = re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan')
+            if text and not invalid_word and not decimal.isdecimal():
+                reason = 'typed Hatching numeric encoding' if bytearray else 'Hatching Qt numeric encoding'
+                raise ValueError('Unsupported '+reason+': '+key)
+            value = 0
+        if not lo <= value <= hi:
+            raise ValueError('Hatching setting outside bounded range: '+key)
         return value
     style='none'
     if not enabled(params.get('Hatching/bool_nocrosshatching','true')):
@@ -237,35 +203,27 @@ def hatching_preset(data,root,params,name,catalog,external):
     # initializeTwin reads intervals even while the option is unchecked, but
     # HatchingBrush uses them only in the checked separation branch. Preserve
     # valid values and canonicalize inert invalid ones for the descriptor.
-    if not enabled(checked):
-        try: inactive_intervals=float(params.get('Hatching/separationintervals') or 2)
-        except (ValueError,TypeError): inactive_intervals=2
-        intervals=inactive_intervals if math.isfinite(inactive_intervals) and 2<=inactive_intervals<=7 and inactive_intervals.is_integer() else 2
-    else:
-        intervals=2 if separation_fallback else number('separationintervals',2,2,7)
-    if int(intervals)!=intervals:raise ValueError('Hatching separation intervals must be integer')
+    # One bin has factor one at every input, while the sensor still runs.
+    intervals = interval_value if 2 <= interval_value <= 7 else (1 if separation_fallback else 2)
     # initializeTwin reads each origin with getDouble's zero default.
     # initializeTwin reads a missing thickness as zero. The native renderer
     # rounds the scaled result and clamps its painted width to at least one.
     # Paintop angle comes from KisHatchingOptionsData, whose default is -60;
     # initializeTwin reads a separate angle with a different default.
-    h={'version':1,'angle':number('angle',-60,-360,360),'separation':number('separation',6,.1,10000),'thickness':number('thickness',0,0,1000),'origin':[number('origin_x',0,-1e9,1e9),number('origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
+    h={'version':1,'angle':number('Hatching/angle',-60,-360,360),'separation':number('Hatching/separation',0,0,10000),'thickness':number('Hatching/thickness',0,0,1000),'origin':[number('Hatching/origin_x',0,-1e9,1e9),number('Hatching/origin_y',0,-1e9,1e9)],'style':style,'intervals':int(intervals),'antialias':enabled(params.get('Hatching/bool_antialias')),'subpixel':enabled(params.get('Hatching/bool_subpixelprecision'))}
+    if 0 < h['separation'] < .1:raise ValueError('Hatching setting outside bounded range: separation')
     notes=[];dynamics={}
+    if h['separation'] == 0:
+        notes.append(compatibility('hatchingZeroSeparation','Zero separation produces no hatch lines; the configured background still passes through the dab mask.','supported'))
     for option,key in [('Angle','angle'),('Crosshatching','cross'),('Separation','separation'),('Thickness','thickness')]:
         if not enabled(params.get('Pressure'+option)):continue
-        local=[];controls=size_like_controls(params,option,local,allow_time=True)
+        value_key = option+'Value'
+        v = number(value_key, 1, 0, 1)
+        local=[];controls=size_like_controls({**params,value_key:str(v)},option,local,allow_time=True)
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Hatching '+option+' sensors')
         if option=='Separation' and separation_fallback:
-            # Native still evaluates the sensor before returning the unchanged
-            # spacing. Restrict this lowering to pressure/constant sensors so
-            # skipping it cannot change random sensor state for other options.
-            if any(c.get('control') not in ('pressure','off') or c.get('combine') or c.get('randomSource') or c.get('jitter',0)!=0 for c in controls):
-                raise ValueError('Hatching invalid separation intervals require pressure or constant sensor')
-            notes.append(compatibility('hatchingSeparationFallback','Native intervals outside 2..7 leave the separation unchanged; deterministic sensor output is unused.','supported'))
-            continue
-        v=numeric(params.get(option+'Value'),1)
-        if not math.isfinite(v)or not 0<=v<=1:raise ValueError('Hatching option value outside0..1')
-        if v!=1:controls.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,v],[1,v]]})
+            notes.append(compatibility('hatchingSeparationFallback','Native intervals outside 2..7 retain the base separation while the checked sensor is evaluated.','supported'))
+        if v!=1 and not any('combine' in control for control in controls):controls.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,v],[1,v]]})
         if len(controls)>4:raise ValueError('Hatching sensor count limit')
         # Presence carries native checked state even when its result is1.
         dynamics[key]=controls;notes+=local

@@ -32,10 +32,10 @@ class HatchingDoubleByteArray(unittest.TestCase):
                 a=preset(kpp(engine='hatchingbrush',resources=typed),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
                 b=preset(kpp(engine='hatchingbrush',resources=plain),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
                 self.assertNotEqual(a['id'],b['id']);a.pop('id');b.pop('id');self.assertEqual(a,b)
-    def test_zero_typed_separation_remains_closed(self):
+    def test_zero_typed_separation_is_retained(self):
         with tempfile.TemporaryDirectory() as tmp:
             data=kpp(engine='hatchingbrush',resources='<param name="Hatching/separation" type="bytearray">MA==</param>')
-            with self.assertRaisesRegex(ValueError,'separation'):preset(data,'bad.kpp',Catalog(Path(tmp)),{})
+            self.assertEqual(preset(data,'zero.kpp',Catalog(Path(tmp)),{})['descriptor']['hatching']['separation'],0)
     def test_empty_typed_numeric_converts_to_zero(self):
         for key in ('angle','origin_x','origin_y','thickness'):
             with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
@@ -50,8 +50,7 @@ class HatchingDoubleByteArray(unittest.TestCase):
             self.assertEqual(read('','missing')['angle'],-60)
             for i,value in enumerate(('','   ')):
                 self.assertEqual(read(f'<param name="Hatching/angle">{value}</param>',f'angle{i}')['angle'],0)
-                with self.assertRaisesRegex(ValueError,'separation'):
-                    read(f'<param name="Hatching/separation">{value}</param>',f'sep{i}')
+                self.assertEqual(read(f'<param name="Hatching/separation">{value}</param>',f'sep{i}')['separation'],0)
     def test_typed_intervals_follow_plain_integer_and_fallback(self):
         for value in ('2','5','0','8',' +3 '):
             with self.subTest(value=value),tempfile.TemporaryDirectory() as tmp:
@@ -62,8 +61,8 @@ class HatchingDoubleByteArray(unittest.TestCase):
                 a=preset(kpp(engine='hatchingbrush',resources=typed),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
                 b=preset(kpp(engine='hatchingbrush',resources=plain),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
                 self.assertNotEqual(a['id'],b['id']);a.pop('id');b.pop('id');self.assertEqual(a,b)
-    def test_typed_noninteger_active_intervals_remain_closed(self):
+    def test_typed_noninteger_active_intervals_have_unit_multiplier(self):
         with tempfile.TemporaryDirectory() as tmp:
             encoded=base64.b64encode(b'2.0').decode()
             extra=f'<param name="PressureSeparation">true</param><param name="Hatching/separationintervals" type="bytearray">{encoded}</param>'
-            with self.assertRaises(ValueError):preset(kpp(engine='hatchingbrush',resources=extra),'bad.kpp',Catalog(Path(tmp)),{})
+            self.assertEqual(preset(kpp(engine='hatchingbrush',resources=extra),'fallback.kpp',Catalog(Path(tmp)),{})['descriptor']['hatching']['intervals'],1)

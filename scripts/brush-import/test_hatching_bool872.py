@@ -46,7 +46,7 @@ class HatchingBoolean872(unittest.TestCase):
      self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['hatching']['dynamics']['separation'])
    with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'bad.kpp';path.write_bytes(source('Separation','yes','yes',kind,implicit_hatching_separation=True));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
-    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['hatching']['separation'],0)
  def test_false_remains_unchecked(self):
   for option in ('Angle','Crosshatching','Thickness'):
    with self.subTest(option=option),tempfile.TemporaryDirectory() as tmp:

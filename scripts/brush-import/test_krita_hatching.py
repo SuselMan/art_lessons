@@ -14,12 +14,9 @@ class HatchingTests(unittest.TestCase):
                     value=base64.b64encode(text.encode()).decode() if typed else text
                     with self.subTest(key=key,text=text,typed=typed):
                         extra=f'<param name="Hatching/{key}"{attrs}>{value}</param>'
-                        if key=='separation':
-                            with self.assertRaisesRegex(ValueError,'Hatching setting outside bounded range'):self.convert(extra)
-                        else:
-                            d=self.convert(extra)['descriptor']['hatching']
-                            actual=d['origin'][0 if key=='origin_x' else 1] if key.startswith('origin_') else d[key]
-                            self.assertEqual(actual,0)
+                        d=self.convert(extra)['descriptor']['hatching']
+                        actual=d['origin'][0 if key=='origin_x' else 1] if key.startswith('origin_') else d[key]
+                        self.assertEqual(actual,0)
             for typed in (False,True):
                 attrs=' type="bytearray"' if typed else ''
                 value=base64.b64encode(b'1e309').decode() if typed else '1e309'
@@ -74,17 +71,20 @@ class HatchingTests(unittest.TestCase):
             with self.subTest(value=value):
                 interval='' if value is None else '<param name="Hatching/separationintervals">'+value+'</param>'
                 row=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param>'+interval)
-                self.assertNotIn('separation',row['descriptor']['hatching'].get('dynamics',{}))
+                self.assertIn('separation',row['descriptor']['hatching']['dynamics'])
+                self.assertEqual(row['descriptor']['hatching']['intervals'],1)
                 self.assertTrue(any(n['feature']=='hatchingSeparationFallback' for n in row['compatibility']))
-        with self.assertRaisesRegex(ValueError,'missing separation'):
-            self.convert('<param name="PressureSeparation">true</param>',implicit_hatching_separation=True)
-        with self.assertRaises(ValueError):
-            self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param><param name="SeparationSensor"><![CDATA[<params id="fuzzy"/>]]></param>')
+        missing=self.convert('<param name="PressureSeparation">true</param>',implicit_hatching_separation=True)
+        self.assertEqual(missing['descriptor']['hatching']['separation'],0)
+        fuzzy=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">true</param><param name="SeparationSensor"><![CDATA[<params id="fuzzy"/>]]></param>')['descriptor']['hatching']
+        self.assertEqual(fuzzy['intervals'],1)
+        self.assertEqual(fuzzy['dynamics']['separation'][0]['control'],'random')
         explicit=self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">2</param>')['descriptor']['hatching']
         self.assertEqual(explicit['intervals'],2);self.assertIn('separation',explicit['dynamics'])
         for value in ('','garbage','2.0','2e0'):
-            with self.subTest(value=value),self.assertRaisesRegex(ValueError,'checked separation without valid integer intervals'):
-                self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">'+value+'</param>')
+            with self.subTest(value=value):
+                row=self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">'+value+'</param>')
+                self.assertEqual(row['descriptor']['hatching']['intervals'],1)
         for value in (' 2 ','+2','02'):
             with self.subTest(value=value):
                 d=self.convert('<param name="PressureSeparation">true</param><param name="Hatching/separationintervals">'+value+'</param>')['descriptor']['hatching']
@@ -101,7 +101,7 @@ class HatchingTests(unittest.TestCase):
         for flag in ('true','1'):
             with self.subTest(flag=flag):
                 d=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']
-                self.assertNotIn('separation',d.get('dynamics',{}))
+                self.assertIn('separation',d['dynamics'])
         for flag in ('false','0'):
             with self.subTest(flag=flag):
                 d=self.convert('<param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']
@@ -119,4 +119,4 @@ class HatchingTests(unittest.TestCase):
     def test_opaque_background_and_invalid_geometry_rejected(self):
         d=self.convert('<param name="Hatching/bool_opaquebackground">true</param>')['descriptor']
         self.assertTrue(d['hatching']['opaqueBackground']);self.assertEqual(d['version'],67)
-        with self.assertRaisesRegex(ValueError,'separation'):self.convert('<param name="Hatching/separation">0</param>')
+        with self.assertRaisesRegex(ValueError,'separation'):self.convert('<param name="Hatching/separation">-1</param>')
