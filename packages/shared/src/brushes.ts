@@ -18,7 +18,7 @@ import {hasPixelNegation238Scope} from './brushPixelNegation238.js'
 import {hasPixelGrain237Scope} from './brushPixelGrain237.js'
 import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 import {hasGihRandom234Scope} from './brushGihRandom234.js'
-import {hasPixelThin233Scope} from './brushPixelThin233.js'
+import {capturesThinPixelGeometry,hasPixelThin233Scope} from './brushPixelThin233.js'
 import {hasBristleErase226Scope} from './brushBristle.js'
 import {hasParticleWideScope,hasParticleErase232Scope} from './brushParticle.js'
 import {hasPixelPressureIn231Scope} from './brushPressureIn231.js'
@@ -732,7 +732,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       || !Number.isInteger(d.version) || !['stamp','mixer'].includes(String(d.model)) || !['line','paint','wet','soft','texture','scatter'].includes(String(d.category))
       || !record(d.tip) || !['round','bitmap','procedural'].includes(String(d.tip.kind))
       || ((d.tip.kind === 'bitmap' || d.tip.mask !== undefined) && !ref(d.tip.mask))
-      || !numberIn(d.tip.hardness, 0, 1) || !numberIn(d.tip.aspect, 1, d.tip.profile!==undefined?100:16) || !numberIn(d.tip.angle, -Math.PI * 2, Math.PI * 2)
+      || !numberIn(d.tip.hardness, 0, 1) || !numberIn(d.tip.aspect, 1, 100) || !numberIn(d.tip.angle, -Math.PI * 2, Math.PI * 2)
       || !['fixed','path','travel'].includes(String(d.tip.rotation))
       || !numberIn(d.paperInteraction, 0, 1) || !numberIn(d.spacing, 0.000001, 2) || !numberIn(d.flow, 0, 1)
       || !['pass','stamp'].includes(String(d.flowPer)) || !numberIn(d.opacity, 0, 1)
@@ -1314,7 +1314,7 @@ export function brushAnimationUsesMode(animation:unknown,mode:string):boolean {
 }
 /** Shared fast-path predicate for client and server packet admission. */
 export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
- return !!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize||brush.version===258||brush.version===277||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
+ return !!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize||brush.version===258||capturesThinPixelGeometry(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
   ||brush.tip.animation?.mode==='velocity'||brush.behavior?.dual?.brush.tip.animation?.mode==='velocity'
 }
 
@@ -1351,7 +1351,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   const valid=(d: import('./stroke.js').Dab):boolean=>!!d
     &&(!generator||typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000&&typeof d.generatorSourceScale==='number'&&Number.isFinite(d.generatorSourceScale)&&d.generatorSourceScale>=0&&d.generatorSourceScale<=1&&typeof d.sourceScale==='number'&&Number.isFinite(d.sourceScale)&&d.sourceScale>=0&&d.sourceScale<=1&&Math.fround(d.sourceScale)===d.sourceScale)
     &&(brush.curveTrace?.version!==3||d.size===.5||Number.isInteger(d.size)&&d.size>=1&&d.size<=10000)
-    &&(brush.version!==258&&brush.version!==277||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
+    &&(brush.version!==258&&!capturesThinPixelGeometry(brush)||typeof d.markerSourceSize==='number'&&Number.isFinite(d.markerSourceSize)&&d.markerSourceSize>0&&d.markerSourceSize<=100000&&typeof d.markerSourceScale==='number'&&Number.isFinite(d.markerSourceScale)&&d.markerSourceScale>=0&&d.markerSourceScale<=1)
     &&(!resize140||d.sourceSize===initializedSize&&d.sourceSize!<=64)
     &&validTilt(d)
     &&(!pressure||(Number.isFinite(d.pressure)&&Math.fround(d.pressure)>=0&&Math.fround(d.pressure)<=1))

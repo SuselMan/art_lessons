@@ -38,5 +38,9 @@ Bristle uses it while constructing the initial hair mask, and Hatching,
 Tangent geometry 206, independent masks and Pixel composite profiles retain
 the ratio in the portable tip. The replay stamp retains aspects up to 100 for
 these newly admitted thin profiles. Their engine-specific spacing, masking,
-shape selection and compositing restrictions still apply. The two-double
-constructor geometry described above is specific to 277.
+shape selection and compositing restrictions still apply. Ordinary Pixel stamp contracts, including closed composites and generated
+bitmap fallbacks, capture the same diameter/response pair as 277. Independent
+child samples compute their pair from the child's own diameter and response.
+The spiked constructor uses a square bounding box. Specialized paintops retain
+their own sampling and spacing paths. Historical 233 retains its original
+replay.

@@ -993,6 +993,11 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        tip=d.get('tip') if isinstance(d,dict) else None
+        if isinstance(tip,dict) and 'aspect' in tip and not (
+            type(tip['aspect']) in (int,float) and 1<=tip['aspect']<=100
+        ):
+            raise ValueError('Portable brush aspect outside 1..100')
         if isinstance(d,dict) and 'behavior' in d:
             behavior=d['behavior']
             if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):

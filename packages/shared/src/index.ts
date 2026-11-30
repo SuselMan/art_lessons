@@ -13,7 +13,7 @@ export {hasPixelNegation238Scope} from './brushPixelNegation238.js'
 export {hasPixelGrain237Scope} from './brushPixelGrain237.js'
 export {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 export {hasGihRandom234Scope} from './brushGihRandom234.js'
-export {hasPixelThin233Scope} from './brushPixelThin233.js'
+export {capturesThinPixelGeometry,hasPixelThin233Scope} from './brushPixelThin233.js'
 export {brushSourcePatternAssetIds,operationBrushSourceAssetIds} from './brushSource.js'
 // @grafetto/shared — the contract between the web client and the server.
 // One module per domain (#613); this file is only the table of contents.
