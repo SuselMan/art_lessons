@@ -986,10 +986,10 @@ export class DabSystem {
     return brushSpacingStep(this._spacingAxes!,pathAngle)
   }
 
-  private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number): number {
+  private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number, refresh = false): number {
     // Krita's rejected Round Marker paintAt returns the default zero spacing;
     // KisDistanceInformation applies its 0.5px floor to the next request.
-    if(this.captureMarker258&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
+    if(this.captureMarker258&&!refresh&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
       this._spacingAxes={x:.5,y:.5,angle:0}
       return .5
     }
@@ -1212,7 +1212,7 @@ export class DabSystem {
     }
     if(this._timingState.spacingElapsed>=50 || this._timingState.timingElapsed>=50){
       const refresh: Dab={...this._forkPreview()._makeDab(next.x,next.y,next.pressure,next.tiltX,next.tiltY,baseSize,sourceDrawingDirection(previous,next,this._sourcePrevious?.angle??previous.angle),0,next.normalizedSpeed,next),t:next.t,sourceTime:next.t}
-      if((!this.stationary195||this.stationary195.updateSpacingBetweenDabs)&&this._timingState.spacingElapsed>=50){this._pendingSpacing=this._spacingAfter(refresh,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor));this._timingState.updateSpacing()}
+      if((!this.stationary195||this.stationary195.updateSpacingBetweenDabs)&&this._timingState.spacingElapsed>=50){this._pendingSpacing=this._spacingAfter(refresh,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor),true);this._timingState.updateSpacing()}
       if(this._timingState.timingElapsed>=50){this._timingInterval=this._timingAfter(refresh);this._timingState.updateTiming()}
     }
     this._timingPoint={...next}

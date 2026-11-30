@@ -99,6 +99,12 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
+  if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
+    const diameter=input.markerSourceSize!*input.markerSourceScale!
+    const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
+    const step=Math.max(.5,distance*coefficient*factor)
+    return {x:step,y:step,angle:0}
+  }
   // New request probes are pure: spacing never consumes placement draws or
   // advances the gesture's previous-point/animation state.
   const native = !!brush.behavior?.sequentialRandom

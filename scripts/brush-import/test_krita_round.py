@@ -125,6 +125,8 @@ class RoundMarkerTests(unittest.TestCase):
         self.assertEqual(self.read({'useAutoSpacing':'true','autoSpacingCoeff':'.8'})['descriptor']['behavior']['spacing']['mode'],'kritaAuto')
         zero=self.read({'useAutoSpacing':'true','autoSpacingCoeff':'0'})['descriptor']['behavior']['spacing']
         self.assertEqual((zero['mode'],zero['coefficient']),('diameter',0))
+        tiny=self.read({'useAutoSpacing':'true','autoSpacingCoeff':'.0001'})['descriptor']['behavior']['spacing']
+        self.assertEqual(tiny, zero)
         stale=self.read({'SizeValue':'.2','SizeSensor':'not XML','SpacingValue':'.3'})['descriptor']
         self.assertEqual(stale['sizeByPressure'],[[0,1],[1,1]])
         self.assertEqual(stale['behavior']['spacing']['coefficient'],.1)
@@ -378,8 +380,7 @@ class RoundMarkerTests(unittest.TestCase):
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
                            ({'CompositeOp':'multiply'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
-                           ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter'),
-                           ({'useAutoSpacing':'true','autoSpacingCoeff':'.0001'},'auto-spacing')]:
+                           ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter')]:
             with self.subTest(params=params):self.assertIn(key,self.read(params,True))
 
     def test_portable_profile_gate_and_atomic_rejection(self):
