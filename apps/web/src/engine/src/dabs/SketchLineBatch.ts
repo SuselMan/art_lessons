@@ -71,11 +71,50 @@ function sketchLinePixels(
   }
  }
 }
+// Krita 3.1 drawThickLine(start,end,1,1) uses integer endpoints and a
+// single float edge accumulator. The two endpoint fringes use input order.
+function dynaLinePixels(line: readonly [number,number,number,number],originX:number,originY:number,
+ width:number,height:number,emit:(x:number,y:number,weight:number)=>void):void{
+ const [x0,y0,x1,y1]=line.map(Math.round)
+ const vertical=Math.abs(y1-y0)>=Math.abs(x1-x0)
+ const put=(major:number,minor:number,weight:number)=>{
+  const x=(vertical?minor:major)-originX,y=(vertical?major:minor)-originY
+  if(x>=0&&x<width&&y>=0&&y<height)emit(x,y,weight)
+ }
+ let start=vertical?y0:x0,end=vertical?y1:x1
+ let a=vertical?x0:y0,b=vertical?x1:y1
+ put(start,a,1)
+ put(end,b,1)
+ if(start===end)return
+ if(a!==b){put(start,a-1,.25);put(end,b+1,.25)}
+ if(end<start){[start,end]=[end,start];[a,b]=[b,a]}
+ const origin=vertical?originY:originX
+ const first=Math.max(start+1,origin),last=Math.min(end-1,origin+(vertical?height:width)-1)
+ if(first>last)return
+ const slope=Math.fround((b-a)/(end-start))
+ let minor=Math.fround(a)
+ for(let pos=start+1;pos<=last;pos++){
+  minor=Math.fround(minor+slope)
+  if(pos<first)continue
+  const base=Math.floor(minor),fraction=minor-base
+  put(pos,base,1-fraction)
+  if(slope!==0&&slope!==1)put(pos,base+1,fraction)
+ }
+}
+const DYNA_VERT=`attribute vec2 a_position;attribute vec4 a_color;uniform vec2 u_resolution;varying vec4 v_color;
+void main(){v_color=a_color;vec2 p=a_position/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
+const DYNA_FRAG=`precision highp float;uniform sampler2D u_previous;uniform vec2 u_resolution;varying vec4 v_color;
+void main(){
+ float previous=texture2D(u_previous,gl_FragCoord.xy/u_resolution).a;
+ float a=floor(mix(previous,1.,v_color.a)*255.+.5)/255.;
+ gl_FragColor=vec4(v_color.rgb*a,a);
+}`
 /** One temporary request image preserves group opacity at intersecting lines.
  * Both images are the existing coverage/ceiling scratch; no new tile surfaces. */
 export class SketchLineBatch{
  private readonly gl:WebGLRenderingContext
  private program?:WebGLProgram
+ private dynaProgram?:WebGLProgram
  private composite?:WebGLProgram
  private tangentWashProgram?:WebGLProgram
  private patternComposite?:WebGLProgram
@@ -90,8 +129,8 @@ export class SketchLineBatch{
   if(stamps.length>4097||stamps.some(s=>s.group!==stamps[0].group))throw Error('Bristle requires one bounded line request')
   this.paint(stamps,request,request,originX,originY,aa,additive,true)
  }
- reset():void{this.program=undefined;this.composite=undefined;this.patternComposite=undefined;this.tangentWashProgram=undefined;this.buffer=undefined;this.quad=undefined}
- destroy():void{const gl=this.gl;if(this.program)gl.deleteProgram(this.program);if(this.composite)gl.deleteProgram(this.composite);if(this.patternComposite)gl.deleteProgram(this.patternComposite);if(this.tangentWashProgram)gl.deleteProgram(this.tangentWashProgram);if(this.buffer)gl.deleteBuffer(this.buffer);if(this.quad)gl.deleteBuffer(this.quad);this.reset()}
+ reset():void{this.dynaProgram=undefined;this.program=undefined;this.composite=undefined;this.patternComposite=undefined;this.tangentWashProgram=undefined;this.buffer=undefined;this.quad=undefined}
+ destroy():void{const gl=this.gl;if(this.dynaProgram)gl.deleteProgram(this.dynaProgram);if(this.program)gl.deleteProgram(this.program);if(this.composite)gl.deleteProgram(this.composite);if(this.patternComposite)gl.deleteProgram(this.patternComposite);if(this.tangentWashProgram)gl.deleteProgram(this.tangentWashProgram);if(this.buffer)gl.deleteBuffer(this.buffer);if(this.quad)gl.deleteBuffer(this.quad);this.reset()}
  assertPatternPrepared():void{this.assertPrepared();if(!this.patternComposite)throw Error('Pattern program is not prepared')}
  prepareTangentWashLines():void{
   this.prepare()
@@ -236,6 +275,42 @@ export class SketchLineBatch{
    gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),0,0,0,0)
    gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
    first=end
+  }
+ }
+ /** Draw into the current Dyna request before its parent painter applies opacity. */
+ paintDynaLines(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number):void{
+  this.prepare()
+  const gl=this.gl,program=this.dynaProgram??=createProgram(gl,DYNA_VERT,DYNA_FRAG)
+  for(const stamp of stamps){
+   if(!stamp.sketchLine)continue
+   coverage.copyTo(temporary)
+   coverage.beginDraw()
+   gl.useProgram(program)
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,temporary.texture)
+   gl.uniform1i(gl.getUniformLocation(program,'u_previous'),0)
+   gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),coverage.width,coverage.height)
+   gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer!)
+   const position=gl.getAttribLocation(program,'a_position'),color=gl.getAttribLocation(program,'a_color')
+   gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,24,0)
+   gl.enableVertexAttribArray(color);gl.vertexAttribPointer(color,4,gl.FLOAT,false,24,8)
+   let vertices=0
+   const flush=()=>{
+    if(!vertices)return
+    gl.bufferData(gl.ARRAY_BUFFER,this.data.subarray(0,vertices*6),gl.STREAM_DRAW)
+    gl.drawArrays(gl.TRIANGLES,0,vertices);vertices=0
+   }
+   try{
+    dynaLinePixels(stamp.sketchLine,originX,originY,coverage.width,coverage.height,(x,y,weight)=>{
+     if(vertices===2048*6)flush()
+     for(const [a,b] of CORNERS){
+      const offset=vertices++*6
+      this.data[offset]=x+(a+1)*.5;this.data[offset+1]=y+(b+1)*.5
+      this.data[offset+2]=stamp.color[0];this.data[offset+3]=stamp.color[1];this.data[offset+4]=stamp.color[2]
+      this.data[offset+5]=weight
+     }
+    })
+    flush()
+   }finally{gl.disableVertexAttribArray(position);gl.disableVertexAttribArray(color);coverage.endDraw()}
   }
  }
  paint(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,aa:boolean,additive=false,requestOnly=false):void{
