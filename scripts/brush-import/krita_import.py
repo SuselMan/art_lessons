@@ -1105,7 +1105,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         return with_resource_notes(filter_preset(data,root,params,name,catalog,external))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
-        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,root_brush=depth==0,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'dynabrush':
         if depth:raise ValueError('DynaDraw requires root preset')
         from krita_dyna import dyna_preset

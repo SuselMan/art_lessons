@@ -97,7 +97,11 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         elif isinstance(v,list):
             for x in v:controls(x)
     controls(b)
-    validate_behavior190(b,dynamics_validator,native195=native195)
+    wide_deform = (native195 and parent is None and d.get('version') == 195 and 'deform' in d
+                   and 'erase' not in b and 'dual' not in b and isinstance(b.get('spacing'), dict)
+                   and set(b['spacing']) == {'mode','coefficient','isotropic'}
+                   and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
+    validate_behavior190(b,dynamics_validator,native195=native195,wide_deform=wide_deform)
     if role_validator:profile_validator(d,parent=parent,texture191=True)
     else:profile_validator(d,parent=parent)
     validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None,native195=native195)
@@ -155,7 +159,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         validate_mask190_portable(b['dual']['brush'],asset_sizes,profile_validator,dynamics_validator,d,role_validator=role_validator)
 
 
-def validate_behavior190(b,dynamics_validator,*,native195=False):
+def validate_behavior190(b,dynamics_validator,*,native195=False,wide_deform=False):
     """Primitive schema, independent of versioned execution combinations.
     Curves and compound controls reuse the existing portable validator.
     """
@@ -191,7 +195,7 @@ def validate_behavior190(b,dynamics_validator,*,native195=False):
             leaves=response['combine']['scaling']+response['combine']['additive']if'combine'in response else[response]
             if 'combine'in response and'absolute'in response['combine']or any(c['jitter']!=0 or c['control']not in('pressure','off','random')or c['control']=='random'and c.get('randomSource',{}).get('kind')!='grafettoSourceTime-v1'for c in leaves):fail()
     if 'spacing'in b:
-        sp=b['spacing'];obj(sp,{'mode':enum('diameter','kritaAuto'),'coefficient':lambda x:finite(x,0 if sp.get('mode')=='diameter'else .001,100)},{'isotropic':boolean,'dynamics':controls,'axisScale':lambda v:obj(v,{'x':lambda x:finite(x,0,2)and x>0,'y':lambda x:finite(x,0,2)and x>0}),'angleOffset':lambda x:finite(x,-pi,pi)})
+        sp=b['spacing'];obj(sp,{'mode':enum('diameter','kritaAuto'),'coefficient':lambda x:finite(x,0 if sp.get('mode')=='diameter'else .001,500 if wide_deform else 100)},{'isotropic':boolean,'dynamics':controls,'axisScale':lambda v:obj(v,{'x':lambda x:finite(x,0,2)and x>0,'y':lambda x:finite(x,0,2)and x>0}),'angleOffset':lambda x:finite(x,-pi,pi)})
     if 'colorAdjustment'in b:obj(b['colorAdjustment'],{},dict.fromkeys(('hue','saturation','value'),lambda v:controls([v])))
     if 'edgeBleed'in b:obj(b['edgeBleed'],{'pressure':lambda x:finite(x,-1,1),'tilt':lambda x:finite(x,-1,1)},{'pressureCurve':curve})
     if 'mirror'in b:

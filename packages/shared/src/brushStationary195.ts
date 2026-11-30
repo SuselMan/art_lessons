@@ -7,7 +7,7 @@ import { colorSmudge193Structure } from './brushColorSmudge193.js'
 import { isFilterDescriptor } from './brushFilter.js'
 import { sketch194Structure, spray194Structure } from './brushSketchSpray194.js'
 import { isParticleDescriptor } from './brushParticle.js'
-import { isDeformDescriptor } from './brushDeform.js'
+import { hasWideStationaryDeformSpacing, isDeformDescriptor } from './brushDeform.js'
 import { isCurveTraceDescriptor } from './brushCurveTrace.js'
 import { isBristleDescriptor, hasBristleInitializationScope, hasBristleSoak139Scope } from './brushBristle.js'
 import { isGridDescriptor } from './brushGrid.js'
@@ -58,7 +58,7 @@ const callbacks: Record<Stationary195Family, Stationary195Role['callback']> = {
  * native1x1 shortcut at allocation time; a descriptor cannot know that size. */
 export function resolveStationary195Role(value: unknown): Stationary195Role | null {
   if (!obj(value) || value.version !== 195 || !obj(value.tip) || !obj(value.behavior)
-    || !isBrushBehavior(value.behavior)) return null
+    || !isBrushBehavior(value.behavior,hasWideStationaryDeformSpacing(value))) return null
   const b = value.behavior, tip = value.tip
   if (b.clockRead !== undefined || !obj(b.timing) || b.timing.version !== 2) return null
   const present = payloads.filter(key => value[key] !== undefined)

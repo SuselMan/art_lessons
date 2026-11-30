@@ -1,31 +1,34 @@
 """Current-data deformation through the shared canvas sampling contract."""
-from native_timing195 import clock_enabled,TIMING195
+from native_timing195 import clock_enabled,TIMING195,_native_bool
 import io,math
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
+def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True):
     from krita_import import preset,enabled,numeric
     if enabled(params.get('EraserMode')):raise ValueError('Deform eraser is unsupported')
     composite=params.get('CompositeOp','copy')
     if composite not in ('copy','normal'):raise ValueError('Unsupported Deform composition')
-    old_data=enabled(params.get('Deform/useOldData'))
+    def number(key,default,lo,hi):
+        value=numeric(params.get(key),default)
+        if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Deform setting outside bounded range: '+key)
+        return value
+    diameter=number('Brush/diameter',20,1,1000);scale=number('Brush/scale',1,.01,10);aspect=number('Brush/aspect',1,.01,2)
+    # Krita bd6e8d0, kis_deform_paintop.cpp: constructor spacing uses
+    # unscaled diameter. Grafetto stores diameter * scale as the brush size.
+    spacing=number('Brush/spacing',.3,.001,10)/(2*scale)
+    wide_spacing=spacing>100
+    if wide_spacing and (spacing>500 or not root_brush or any(_native_bool(params,key) for key in ('Krita/erase','EraserMode','MaskingBrush/Enabled'))):
+        raise ValueError('Deform wide spacing requires a root brush without erase or mask')
+    old_data=_native_bool(params,'Deform/useOldData') if wide_spacing else enabled(params.get('Deform/useOldData'))
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
         if not timed_input:raise ValueError('Deform timed input requires closed160 opt-in')
         if not timer or not old_data or enabled(params.get('PaintOpSettings/ignoreSpacing'))or enabled(params.get('Krita/erase')):raise ValueError('Deform160 requires static canonical checked timer and OLD source')
         from native_pressure_rate import native_pressure_rate
         timing=native_pressure_rate(params)
-    def number(key,default,lo,hi):
-        value=numeric(params.get(key),default)
-        if not math.isfinite(value)or not lo<=value<=hi:raise ValueError('Deform setting outside bounded range: '+key)
-        return value
-    diameter=number('Brush/diameter',20,1,1000);scale=number('Brush/scale',1,.01,10);aspect=number('Brush/aspect',1,.01,2)
-    spacing=number('Brush/spacing',.3,.001,10)/(2*scale)
-    wide_spacing=spacing>100
-    if wide_spacing and (spacing>500 or TIMING195.get() or any(str(params.get(key,'')).lower() not in ('','false','0') for key in ('Krita/erase','EraserMode','MaskingBrush/Enabled'))):raise ValueError('Deform wide spacing requires untimed root scope')
     mode=number('Deform/deformAction',1,1,8)
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
@@ -81,7 +84,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
         d['deform']['sourcePolicy']='canonical-begin-v1'
     if timer:
         from deform_timer160 import deform_timer160_scope
-        d['version']=235 if wide_spacing else 165 if 'rateDynamics'in timing else 160;b['timing']=timing
+        d['version']=270 if wide_spacing else 165 if 'rateDynamics'in timing else 160;b['timing']=timing
         if not deform_timer160_scope(d):raise ValueError('Deform160 outside closed root scope')
     if not old_data and not timer and not wide_spacing and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
@@ -92,11 +95,13 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if old_data:
         note=compatibility('deform','Frozen canonical stroke-BEGIN source. Current destination COPY/OVER remains per request. Sampling capped at512px and2048 world pixels; singular/oversized requests skipped. Native rounding, density RNG and rotation details remain functionally qualified; timers rejected.')
     if timer:note=compatibility('deformTimer160','Existing canonical-BEGIN OLD source; static native Airbrush uses common81 F64 author distance/time requests and constructor spacing independent of pressure Size. Moving and stationary requests share accumulators; replay never retimes. Native RNG/U8 identity remains qualified.','supported')
-    if timer and d['version']==165:note=compatibility('deformRate165','Checked native Rate pressure/off factors and strength modulate existing81 time interval only; native constructor spacing/fixed baseScale and canonical OLD145 source remain. Movement and time share accumulators; factor0 suspends time without disabling distance requests. Recorded F64 events replay without retiming, no fuzzy/combined sensors/native pixel identity.','supported')
+    if timer and 'rateDynamics' in timing:note=compatibility('deformRate165','Checked native Rate pressure/off factors and strength modulate existing81 time interval only; native constructor spacing/fixed baseScale and canonical OLD145 source remain. Movement and time share accumulators; factor0 suspends time without disabling distance requests. Recorded F64 events replay without retiming, no fuzzy/combined sensors/native pixel identity.','supported')
     if wide_spacing and not timer:
         from deform_wide214 import deform_wide214_scope
         if not deform_wide214_scope(d):raise ValueError('Deform214 outside closed wide-spacing scope')
         note=compatibility('deformWideSpacing214','Native constructor spacing is retained for bounded large spacing/scale ratios, including the diameter<=2 fallback. Current or canonical-BEGIN source, untimed root only; native pixel/LOD identity remains qualified.')
+    if wide_spacing and (timer or TIMING195.get()):
+        note=compatibility('deformWideTimedSpacing','Native constructor spacing is independent of scale and pressure Size. The existing timer schedules requests with the retained current or canonical-BEGIN source. Native pixel, RNG and LOD identity remain qualified.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ('kritaEngine','standardMaskProfile','autoSpacing')]+[note]
     if enabled(raw_rotation):result['compatibility'].append(compatibility('deformRotation','Single pressure or constant Rotation uses the native degree path; canvas rotation and mirrored-canvas input have not been matched to Krita.'))
     if not timer and enabled(params.get('PressureRate')):result['compatibility'].append(compatibility('ignoredInactiveRate','Krita uses Rate only when native airbrushing is enabled.','supported'))

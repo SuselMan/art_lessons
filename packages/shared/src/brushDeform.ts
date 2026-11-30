@@ -29,6 +29,16 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
  return isBrushDeform(d.deform)&&(d.deform.nativeAspect===undefined||record(d.tip)&&d.tip.kind==='round'&&d.tip.aspect===1)&&(d.deform.sourcePolicy===undefined||stationary||(d.version===145||d.version===214)||hasDeformTimer160Scope(d,policy))&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined)&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
 }
 
+/** The host timer keeps its literal v195 payload, including the source policy. */
+export function hasWideStationaryDeformSpacing(d:Record<string,unknown>):boolean {
+ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(d.version!==195||!isBrushDeform(d.deform)||!record(d.behavior))return false
+ const {spacing,erase,dual,timing}=d.behavior
+ return erase===undefined&&dual===undefined&&record(timing)&&timing.version===2&&record(spacing)
+   &&Object.keys(spacing).length===3&&spacing.mode==='diameter'&&spacing.isotropic===true
+   &&typeof spacing.coefficient==='number'&&spacing.coefficient>100&&spacing.coefficient<=500
+}
+
 /** Root current-source Deform with native spacing beyond the old100 bound. */
 export function hasDeformWide214Scope(value:unknown):boolean {
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -54,9 +64,9 @@ export function hasDeformTimer160Scope(value:unknown,_policy?:BrushStructurePoli
  if(!obj(value)||!Number.isInteger(value.version)||Number(value.version)<160||!obj(value.tip)||!obj(value.behavior)||!obj(value.mixer))return false
  const b=value.behavior,c=b.timing,t=value.tip,m=value.mixer,r=b.rendering,spacing=b.spacing
  if(!isNativePressureRateTiming(c,Number(value.version)>=165))return false
- if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>(value.version===235?500:100)||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
+ if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>(value.version===270?500:100)||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
  if(m.load!==0||m.initialLoad!==0||m.pickup!==1||m.strength!==1||typeof m.smearAlpha!=='boolean'||Object.keys(m).some(k=>!['load','initialLoad','pickup','strength','source','smearAlpha'].includes(k)))return false
  const behavior={...b};delete behavior.timing
- if(value.version===235)return hasDeformWide214Scope({...value,version:214,behavior})&&obj(value.deform)&&value.deform.sourcePolicy==='canonical-begin-v1'
+ if(value.version===270)return hasDeformWide214Scope({...value,version:214,behavior})&&obj(value.deform)&&value.deform.sourcePolicy==='canonical-begin-v1'
  return hasDeformOldData145Scope({...value,version:145,behavior})
 }

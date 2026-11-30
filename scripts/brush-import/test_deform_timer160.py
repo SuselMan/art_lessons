@@ -11,7 +11,20 @@ class DeformTimer160Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as tmp:return preset(raw,'deform.kpp',Catalog(Path(tmp)),{},timed_input=timed,_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY if default else None)
     def test_wide_timed_old_source(self):
         extra='<param name="Deform/useOldData">true</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="Brush/scale">.01</param><param name="Brush/spacing">5</param>'
-        d=self.make(extra,timed=True)['descriptor'];self.assertEqual(d['version'],235);self.assertEqual(d['behavior']['spacing']['coefficient'],250);self.assertTrue(deform_timer160_scope(d))
+        d=self.make(extra,timed=True)['descriptor'];self.assertEqual(d['version'],270);self.assertEqual(d['behavior']['spacing']['coefficient'],250);self.assertTrue(deform_timer160_scope(d))
+    def test_wide_public_source_and_clock_selection(self):
+        wide='<param name="Brush/scale">.01</param><param name="Brush/spacing">5</param>'
+        for old in ('false','true','yes'):
+            for flag in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
+                with self.subTest(old=old,flag=flag):
+                    d=self.make(wide+f'<param name="Deform/useOldData">{old}</param><param name="{flag}">true</param>',default=True)['descriptor']
+                    self.assertEqual(d['version'],195)
+                    self.assertEqual(d['behavior']['spacing']['coefficient'],250)
+                    self.assertEqual(d['deform'].get('sourcePolicy'),'canonical-begin-v1' if old!='false' else None)
+                    self.assertEqual(d['behavior']['timing'].get('hostOnly',False),flag=='Deform/useMovementPaint')
+        for flag in ('EraserMode','Krita/erase','MaskingBrush/Enabled'):
+            with self.subTest(flag=flag), self.assertRaises(ValueError):
+                self.make(wide+f'<param name="{flag}">no</param>',default=True)
     def test_legacy_movement_paint_is_host_only_with_explicit_override(self):
         legacy='<param name="Deform/useMovementPaint">true</param>'
         d=self.make(legacy,default=True)['descriptor'];self.assertEqual(d['version'],195)

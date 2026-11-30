@@ -16,3 +16,19 @@ it('admits wide spacing only in the closed new Deform scope',()=>{
 })
 
 it('preserves canonical BEGIN source for wide Deform and forbids mixed families',()=>{const l=wide(),d=l.brushes[0].descriptor;d.deform!.sourcePolicy='canonical-begin-v1';expect(hasDeformWide214Scope(d)).toBe(true);expect(isBrushLibrary(l)).toBe(true);Reflect.set(d,'clone',{});expect(isBrushLibrary(l)).toBe(false)})
+
+it('keeps the private OLD timer and the public host clock in their own wide-spacing scopes',()=>{
+ for(const version of [195,270]){
+  const library=wide(),brush=library.brushes[0].descriptor
+  brush.version=version
+  brush.deform!.sourcePolicy='canonical-begin-v1'
+  brush.behavior!.timing=version===195
+   ? {version:2,rate:20,hostRate:1,ignoreDistanceSpacing:false,updateSpacingBetweenDabs:false}
+   : {version:1,rate:20,ignoreDistanceSpacing:false}
+  expect(isBrushLibrary(library)).toBe(true)
+  delete brush.deform!.sourcePolicy
+  expect(isBrushLibrary(library)).toBe(version===195)
+  brush.behavior!.erase=true
+  expect(isBrushLibrary(library)).toBe(false)
+ }
+})
