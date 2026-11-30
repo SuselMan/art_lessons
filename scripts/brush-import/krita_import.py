@@ -663,7 +663,7 @@ def size_like_controls(params, option, notes, *, allow_time=False):
 # Public native entry policy; private adapters and explicit legacyFalse stay unchanged.
 DEFAULT_NATIVE_INPUT_POLICY='bounded-root-pixel-timing-v1'
 
-def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
+def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=False, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
     if type(sequential_xy) is not bool: raise ValueError('Sequential XY opt-in must be an explicit boolean')
     if type(stroke_input) is not bool: raise ValueError('Stroke input opt-in must be an explicit boolean')
     if type(_allow_texture_material) is not bool: raise ValueError('Private texture origin must be boolean')
@@ -2553,7 +2553,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
     color_source=params.get('ColorSource/Type','plain')
     if engine=='paintbrush' and application!=1 and color_source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
-        if application==3 and color_source in ('gradient','uniform_random'):
+        # setupMaskingBrushPainter creates a separate white-on-black GrayA
+        # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
+        if (depth or _masking_painter) and color_source in ('pattern','lockedpattern'):
+            notes.append(compatibility('colorSource', 'Krita masking painter has no pattern; '+color_source+' resolves to its plain white foreground / black background source.', 'supported'))
+        elif (depth or _masking_painter) and color_source=='gradient':
+            notes.append(compatibility('colorSource', 'Krita masking painter supplies no gradient to the gradient color source. Its constructor asserts in debug builds and selectColor skips the lookup without a gradient; this source is not retained.', 'unsupported'))
+        elif application==3 and color_source in ('gradient','uniform_random'):
             notes.append(compatibility('colorSource', 'With a valid canvas gradient Krita GRADIENTMAP ignores the uniform '+color_source+' source; without one Krita uses a red fallback. The canvas gradient is selected at stroke time, so this condition cannot be resolved at import.'))
         elif application==3:
             pattern_fallback=' If no canvas pattern is available, Krita falls back to plain color.' if color_source in ('pattern','lockedpattern') else ''

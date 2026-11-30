@@ -153,7 +153,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
         token=COMPONENT190.set(True);radial_token=MASK_RADIAL190.set(True)
         try:
             component_data=png_preset(node)
-            component_options={**options,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None}
+            component_options={**options,'_masking_painter':child,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None}
             if _hatching_candidate and not child:
                 from native_timing195 import lower_timing195
                 component_values=native_params(node)
@@ -168,9 +168,13 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
                 result=impl(component_data,name,catalog,resources,0,**component_options)
         finally:MASK_RADIAL190.reset(radial_token);COMPONENT190.reset(token)
         bad=[n for n in result['compatibility']if n['status']=='unsupported']
-        if bad:raise ValueError('Unlowered native190 component options: '+', '.join(n['feature']for n in bad))
+        if bad:
+            role='masking.' if child else ''
+            details=[role+'colorSource: '+n['detail'] if n['feature']=='colorSource' else n['feature'] for n in bad]
+            raise ValueError('Unlowered native190 component options: '+', '.join(details))
         components.append(result);notes.extend({**n,'feature':('masking.'if child else'')+n['feature']}for n in result['compatibility'])
-        warnings.extend(result.get('warnings',[]))
+        warnings.extend(('masking.'+warning if child and warning.startswith('colorSource:') else warning)
+                        for warning in result.get('warnings',[]))
     parent,child=(c['descriptor']for c in components)
     parent['version']=revision
     child['version']=190 if _hatching_candidate else revision

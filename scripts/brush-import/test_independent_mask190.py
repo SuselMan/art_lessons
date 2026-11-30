@@ -15,6 +15,25 @@ PARAMS={**P,'PaintOpAction':'1','MaskingBrush/UseMasterSize':'false','MaskingBru
 def native(tmp,patch=None,external=None):
     params={**PARAMS,**(patch or{})};raw=authored(params);path=Path(tmp)/'Own190.kpp';path.write_bytes(raw);c=convert.Catalog(Path(tmp)/'native');convert_krita(path,c,external);return raw,c
 class IndependentMask190Tests(unittest.TestCase):
+ def test_masking_painter_color_sources_use_their_own_resources(self):
+  for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
+   with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
+    _,catalog=native(tmp,{'MaskingBrush/Preset/ColorSource/Type':source})
+    if source in ('pattern','lockedpattern'):
+     self.assertEqual(catalog.skipped,[])
+     note=next(n for n in catalog.brushes[0]['compatibility'] if n['feature']=='masking.colorSource')
+     self.assertEqual(note['status'],'supported')
+     self.assertIn('plain white foreground',note['detail'])
+    else:
+     self.assertEqual(catalog.brushes,[])
+     reason=catalog.skipped[0]['reasons'][0]
+     self.assertIn('masking.colorSource:',reason)
+     self.assertIn(source,reason)
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{'ColorSource/Type':'pattern','MaskingBrush/Preset/ColorSource/Type':'plain'})
+   reason=catalog.skipped[0]['reasons'][0]
+   self.assertIn('colorSource: Krita color source pattern',reason)
+   self.assertNotIn('masking.colorSource',reason)
  def test_unused_master_coefficient_does_not_reject_absolute_child_size(self):
   for master in ('false','true'):
    for ratio in ('1','9','0.001'):
