@@ -32,7 +32,7 @@ import { createSnapshotLagWatch } from '../health/snapshotLagWatch.js'
 import { reportException, reportIssue } from '../instrument.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
-import { advanceGeneratorInput264, isGeneratorLiveInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
+import { advanceGeneratorInput264, isGeneratorLiveInput264, isGeneratorInputStrokeChunk264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
 import { unfinishedGenerators264 } from './generatorOrder264.wip.js'
 
 import type { SocketData } from './socketData.js'
@@ -753,11 +753,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         const rows = await prisma.operation.findMany({ where: { roomId, userId, id: { in: ids }, type: 'stroke' }, select: { id: true, seq: true, layerId: true, data: true } })
         const record = rooms.get(roomId)
         if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId || !record) { ack({ ok: false }); return }
-        const found = rows.flatMap(row => {
+        const found: { id: string; seq: number; layerId: string; coveredSeq: number }[] = []
+        for (const row of rows.sort((a, b) => a.seq - b.seq)) {
           const op = row.data as Operation
-          return row.layerId && op.type === 'stroke' && op.generatorInput264 !== undefined
-            ? [{ id: row.id, seq: row.seq, layerId: row.layerId, coveredSeq: record.coveredSeqByLayer.get(row.layerId) ?? 0 }] : []
-        })
+          if (!row.layerId || !Number.isSafeInteger(row.seq) || row.seq <= 0 || !isGeneratorInputStrokeChunk264(op)
+            || op.type !== 'stroke' || op.id !== row.id || op.seq !== row.seq || op.userId !== userId || op.layerId !== row.layerId) continue
+          io.to(roomId).emit('operation_confirmed', { seq: row.seq, operation: op })
+          found.push({ id: row.id, seq: row.seq, layerId: row.layerId, coveredSeq: record.coveredSeqByLayer.get(row.layerId) ?? 0 })
+        }
         const foundIds = new Set(found.map(row => row.id))
         for (const id of ids) {
           const op = record.operationsById.get(id)
