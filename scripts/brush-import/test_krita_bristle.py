@@ -103,8 +103,16 @@ class BristleTests(unittest.TestCase):
         self.assertNotIn('initialization',d['bristle'])
         from convert import validate_portable_profile
         validate_portable_profile(d)
-        with self.assertRaisesRegex(ValueError,'Zero-density'):
+        with self.assertRaisesRegex(ValueError,'Empty Bristle'):
             self.convert('<param name="HairyBristle/density">0</param><param name="HairyInk/enabled">true</param>')
+
+    def test_low_density_retains_native_seventh_opaque_pixel(self):
+        from convert import validate_portable_profile
+        extra = '<param name="HairyBristle/density">0.01</param>'
+        first = self.convert(extra)['descriptor']
+        self.assertEqual(first['bristle']['hairs'], [[0, -.25, 1]])
+        self.assertEqual(self.convert(extra)['descriptor'], first)
+        validate_portable_profile(first)
 
     def test_signed_bristle_random_is_preserved_in_ink_and_noink(self):
         for ink in (False,True):

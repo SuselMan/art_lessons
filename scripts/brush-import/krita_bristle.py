@@ -3,10 +3,21 @@
 Soaking is staged behind the canonical-BEGIN139 palette contract. No per-frame or per-tile random selection.
 """
 from native_timing195 import clock_enabled,TIMING195
-import io,math,hashlib,re
+import io,math,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
+
+
+def _density_draws():
+    """KisRandomSource(0), Boost taus88, normalized on both endpoints."""
+    a, b, c = 2, 8, 16
+    u32 = 0xffffffff
+    while True:
+        a = (((a & 0xfffffffe) << 12) & u32) ^ ((((a << 13) ^ a) & u32) >> 19)
+        b = (((b & 0xfffffff8) << 4) & u32) ^ ((((b << 2) ^ b) & u32) >> 25)
+        c = (((c & 0xfffffff0) << 17) & u32) ^ ((((c << 3) ^ c) & u32) >> 11)
+        yield (a ^ b ^ c) / u32
 
 
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True):
@@ -62,21 +73,27 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         result['compatibility'].append(compatibility('bristleProceduralSource','Standard circular or rectangular procedural source rasterized at authored size and angle with deterministic per-pixel density and attenuation; Krita random sequence and raster rounding may differ.'))
     density=numeric(params.get('HairyBristle/density'),100)/100
     if not math.isfinite(density) or not 0<=density<=1:raise ValueError('Bristle density outside0..100')
-    zero_density=density==0
-    if zero_density and (ink_enabled or params.get('PaintOpAction','1')!='1' or erase or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
-        raise ValueError('Zero-density Bristle requires ordinary unmasked Build-up without ink or erase')
     mask_side=mask.width
     expansion=mask_side/side
     if expansion!=1 and ink_enabled and mask_side>256:raise ValueError('Expanded rotated Bristle ink initialization exceeds256px')
+    draws = _density_draws()
     hairs=[]
     for yy in range(mask_side):
         for xx in range(mask_side):
             alpha=mask.getpixel((xx,yy))/255
-            random=int.from_bytes(hashlib.sha256(f'{xx},{yy}'.encode()).digest()[:4],'big')/2**32
-            if not zero_density and alpha>0 and random<=density:hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
+            if alpha > 0 and (density == 1 or next(draws) <= density):
+                hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
     population_limit=4096 if ink_enabled else 8192
-    if len(hairs)>population_limit or not hairs and not zero_density:raise ValueError(f'Bristle population outside1..{population_limit}; reduce source mask/density')
-    if zero_density:result['compatibility'].append(compatibility('bristleZeroDensity','Zero density is represented as no hairs; Krita uses a seeded random comparison including its zero endpoint, so exact random-sequence parity is not claimed.'))
+    if len(hairs)>population_limit:raise ValueError(f'Bristle population exceeds {population_limit}; reduce source mask/density')
+    if not hairs:
+        empty_supported = (
+            density < 1 and _allow_initialization and not TIMING195.get() and not ink_enabled
+            and params.get('PaintOpAction','1') == '1' and not erase
+            and not any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
+        )
+        if not empty_supported:raise ValueError('Empty Bristle population requires sampled ordinary unmasked Build-up without ink, erase or timer')
+    if density < 1:
+        result['compatibility'].append(compatibility('bristleDensity','The imported alpha grid is scanned in row order with the native seed-zero Taus88 stream and inclusive density comparison. Selected hairs are stored in the descriptor.','supported'))
     def number(key,default,lo,hi):
         v=numeric(params.get('HairyBristle/'+key),default)
         if not math.isfinite(v) or not lo<=v<=hi:raise ValueError('Bristle setting outside bounded range: '+key)
