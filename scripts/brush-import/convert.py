@@ -540,7 +540,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None;m=descriptor.get('mixer')
         if (parent is not None or descriptor.get('version')!=52 or descriptor.get('model')!='mixer' or descriptor.get('paperInteraction')!=0
                 or type(wide_filter.get('version')) is not int or wide_filter['version']!=1 or set(wide_filter)!={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly'}
-                or any(type(wide_filter.get(k)) not in (int,float) or not math.isfinite(wide_filter[k]) or not 0<=wide_filter[k]<=19 for k in ('radiusX','radiusY'))
+                or any(type(wide_filter.get(k)) not in (int,float) or not math.isfinite(wide_filter[k]) or not 0<=wide_filter[k]<=(100 if wide_filter['kind']=='gaussian' else 99.99) for k in ('radiusX','radiusY'))
                 or wide_filter.get('kind')=='unsharp' and wide_filter.get('radiusX')!=wide_filter.get('radiusY')
                 or type(wide_filter.get('amount')) not in (int,float) or not 0<=wide_filter['amount']<=99.99
                 or type(wide_filter.get('threshold')) not in (int,float) or not 0<=wide_filter['threshold']<=255 or type(wide_filter.get('lightnessOnly')) is not bool

@@ -4,7 +4,7 @@ from test_krita import kpp
 from brush_contract import Catalog
 from krita_import import preset
 class FilterTests(unittest.TestCase):
-    def test_ordinary_gaussian_radius_fits_existing_kernel(self):
+    def test_ordinary_gaussian_mask_widget_radius(self):
         import copy
         from convert import validate_portable_profile
         cfg='<filterconfig><param name="horizRadius">19</param><param name="vertRadius">16.5</param></filterconfig>'
@@ -12,19 +12,21 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(d['version'],52)
         self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(19,16.5))
         validate_portable_profile(d)
-        for change in (lambda x:x['behavior'].update(erase=True),lambda x:x.update(version=51),lambda x:x['filter'].update(radiusX=19.01),lambda x:x['filter'].update(smudgeMode=True)):
+        validate_portable_profile(self.convert(extra=cfg.replace('19','100'))['descriptor'])
+        for change in (lambda x:x['behavior'].update(erase=True),lambda x:x.update(version=51),lambda x:x['filter'].update(radiusX=100.01),lambda x:x['filter'].update(smudgeMode=True)):
             bad=copy.deepcopy(d);change(bad)
             with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
-        with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','19.01'))
+        with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','100.01'))
         with self.assertRaises(ValueError):self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)
         for flag in ('Filter/smudgeMode','EraserMode','PressureFlow'):
             with self.subTest(flag=flag),self.assertRaises(ValueError):self.convert(extra=f'<param name="{flag}">yes</param>'+cfg)
-        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">19.01</param></filterconfig>')
+        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">100</param></filterconfig>')
     def test_ordinary_unsharp_wide_radius_and_closed_scope(self):
         import copy
         from convert import validate_portable_profile
         cfg='<filterconfig><param name="halfSize">19</param></filterconfig>'
         d=self.convert(kind='unsharp',extra=cfg)['descriptor']
+        validate_portable_profile(self.convert(kind='unsharp',extra=cfg.replace('19','99.99'))['descriptor'])
         self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(19,19));validate_portable_profile(d)
         for change in (lambda x:x['behavior'].update(erase=True),lambda x:x['filter'].update(radiusY=18),lambda x:x['filter'].update(radiusX=19.1)):
             bad=copy.deepcopy(d);change(bad)
