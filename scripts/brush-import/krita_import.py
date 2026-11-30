@@ -1091,6 +1091,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Unsupported MyPaint composite/timing mode')
         external_erase=reset_eraser or params.get('CompositeOp')=='erase'
         result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
+        if depth:result['descriptor']['mypaint'].pop('inputPolicy')
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')
@@ -3865,7 +3866,14 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
     if type(timed_input) is not bool: raise ValueError('Timed input opt-in must be an explicit boolean')
     if path.suffix.lower() in ('.kpp','.myb'):
         try:
-            catalog.brushes.append(_native_preset_transaction(catalog,lambda:preset(path.read_bytes(), path.name, catalog, external or {}, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy)))
+            raw=path.read_bytes()
+            if path.suffix.lower()=='.myb' and not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+                from mypaint_import import mypaint_preset
+                preview=path.with_name(path.stem+'_prev.png')
+                result=_native_preset_transaction(catalog,lambda:mypaint_preset(raw,path.name,catalog,preview.read_bytes() if preview.exists() else None,surface_policy='krita-legacy-v1'))
+            else:
+                result=_native_preset_transaction(catalog,lambda:preset(raw,path.name,catalog,external or {}, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy))
+            catalog.brushes.append(result)
         except (ValueError, ET.ParseError, OSError) as error:
             catalog.skipped.append({'name':path.stem,'reasons':[str(error)]})
         return

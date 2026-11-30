@@ -13,7 +13,7 @@ type Mirror={pixels:Uint8Array;sources:{buffer:AccumulationBuffer;revision:numbe
 type State={mirror:Map<string,Mirror>;handle:number;execution?:BrushExecutionContext;previous?:Dab;finished?:boolean;opacity:number;destroy():void}
 type Tile={pointer:number;dirty:boolean;written:boolean;tx:number;ty:number}
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
-export const myPaintTiltInput=(tilt:number,version:number)=>clamp(version===244||version===255||version===256||version===257?tilt:tilt/60,-1,1)
+export const myPaintTiltInput=(tilt:number,version:number,kritaFreehand=false)=>clamp(kritaFreehand||version===244||version===255||version===256||version===257?tilt:tilt/60,-1,1)
 /** Uses upstream brush dynamics AND tiled rasterizer. Q15 tile pages are
  * temporary within a paint call; canonical storage remains Grafetto's layers.
  * Quantize after every recorded input, independent of network batch sizes. */
@@ -48,6 +48,7 @@ export class MyPaintStrokePainter{
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
+  const kritaFreehand=brush.mypaint?.inputPolicy==='krita-freehand-v1'
   if(brush.version===195)execution=mask190RootExecution(brush,execution)
   if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
   if((brush.version===255||brush.version===256||brush.mypaint?.kritaEraseResetBase!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint external erase255 policy')
@@ -64,6 +65,10 @@ export class MyPaintStrokePainter{
    assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
    let previous=this.states.get(scratch)?.previous?.sourceTime??-Infinity
    for(const dab of endpoint?[...dabs,endpoint]:dabs){if(typeof dab.sourceTime!=='number'||!Number.isFinite(dab.sourceTime)||dab.sourceTime<0||dab.sourceTime<previous)throw Error('Invalid MyPaint177 recorded time');previous=dab.sourceTime}
+  }
+  if(kritaFreehand){
+   assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
+   if(dabs.some(dab=>!Number.isFinite(dab.sourceTime)||dab.sourceTime!<0||!Number.isFinite(dab.tiltX)||!Number.isFinite(dab.tiltY)))throw Error('Invalid MyPaint freehand input')
   }
   if((brush.version===156||brush.mypaint?.surfacePolicy!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid Krita legacy MyPaint156 policy')
   let state=this.states.get(scratch);if(!state&&!dabs.length)return
@@ -128,19 +133,22 @@ export class MyPaintStrokePainter{
   }
   const quantize=()=>{for(const t of tiles.values())if(t.dirty){k.grafetto_quantize(t.pointer);t.dirty=false}}
   const apply=(dab:Dab,final=false)=>{
-   const previous=state!.previous,dt=previous?Math.max(0,dab.sourceTime!-previous.sourceTime!)/1000:.015
-   const tiltX=myPaintTiltInput(dab.tiltX,brush.version),tiltY=myPaintTiltInput(dab.tiltY,brush.version)
+   const previous=state!.previous
+   const restart=kritaFreehand?!k.grafetto_stroke_started(state!.handle):!previous
+   const elapsed=previous?dab.sourceTime!-previous.sourceTime!:0
+   const dt=restart ? .015 : (kritaFreehand?Math.abs(elapsed):Math.max(0,elapsed))/1000
+   const tiltX=myPaintTiltInput(dab.tiltX,brush.version,kritaFreehand),tiltY=myPaintTiltInput(dab.tiltY,brush.version,kritaFreehand)
    k.grafetto_base(state!.handle,3,Math.log(Math.max(.2,dab.size/2)))
    k.grafetto_begin(state!.handle)
    try{
-    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)
+    if(restart)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)
     k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,tiltX,tiltY,dt)
    }finally{k.grafetto_end(state!.handle)}
    state!.previous={...dab};quantize()
   }
   withMyPaintTiles(request,()=>{
    for(const dab of dabs)apply(dab)
-   if(finish){const last=endpoint??state!.previous;if(last)apply({...last,sourceTime:endpoint?.sourceTime??last.sourceTime!+15},true);state!.finished=true}
+   if(finish){const last=endpoint??state!.previous;if(!kritaFreehand&&last)apply({...last,sourceTime:endpoint?.sourceTime??last.sourceTime!+15},true);state!.finished=true}
   })
   const changed=new Map<AccumulationBuffer,number>()
   for(const t of tiles.values())if(t.written){

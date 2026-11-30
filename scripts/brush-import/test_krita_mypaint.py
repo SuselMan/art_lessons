@@ -21,6 +21,7 @@ class MyPaintTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d=preset(kpp(engine='mypaintbrush'),'tilt.kpp',Catalog(Path(tmp)),{})['descriptor']
         self.assertEqual(d['version'],244)
+        self.assertEqual(d['mypaint']['inputPolicy'],'krita-freehand-v1')
         convert.validate_portable_profile(d)
         invalid=copy.deepcopy(d);invalid['behavior']['timing']={'version':1,'rate':60,'ignoreDistanceSpacing':False}
         with self.assertRaisesRegex(ValueError,'tilt244'):convert.validate_portable_profile(invalid)
@@ -52,6 +53,11 @@ class MyPaintTests(unittest.TestCase):
             with zipfile.ZipFile(path,'w')as z:z.writestr('paintoppresets/test.myb',json.dumps({'version':3,'settings':{'radius_logarithmic':{'base_value':2,'inputs':{}}}}))
             catalog=Catalog(Path(tmp)/'out');convert_krita(path,catalog)
             self.assertEqual(len(catalog.brushes),1);self.assertEqual(catalog.skipped,[])
+            standalone=Path(tmp)/'test.myb'
+            with zipfile.ZipFile(path) as archive:standalone.write_bytes(archive.read('paintoppresets/test.myb'))
+            second=Catalog(Path(tmp)/'standalone');convert_krita(standalone,second)
+            self.assertEqual(second.brushes[0]['descriptor'],catalog.brushes[0]['descriptor'])
+            self.assertEqual(second.brushes[0]['descriptor']['mypaint']['inputPolicy'],'krita-freehand-v1')
             self.assertAlmostEqual(catalog.brushes[0]['descriptor']['mypaint']['baseRadius'],math.exp(2))
     def test_rejections(self):
         for key,value in [('unknown',0),('paint_mode',1)]:

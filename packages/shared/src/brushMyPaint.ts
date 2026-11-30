@@ -1,11 +1,12 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
-export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';inputPolicy?:'krita-freehand-v1';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.mypaint===undefined)return d.version!==255&&d.version!==256&&d.version!==257
  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),m=d.mypaint,b=d.behavior
- if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','surfacePolicy','kritaEraseResetBase','kritaSampling'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(!object(m)||Object.keys(m).some(k=>!['version','kernel','settings','baseRadius','erase','inputPolicy','surfacePolicy','kritaEraseResetBase','kritaSampling'].includes(k))||m.version!==1||m.kernel!=='libmypaint-1.6.1'||typeof m.baseRadius!=='number'||!Number.isFinite(m.baseRadius)||m.baseRadius<=0||m.baseRadius>800||typeof m.erase!=='boolean'||!Array.isArray(m.settings)||m.settings.length>64)return false
+ if(m.inputPolicy!==undefined&&(m.inputPolicy!=='krita-freehand-v1'||![55,156,177,195,244,255,256,257].includes(Number(d.version))))return false
  const sampled=m.kritaSampling!==undefined
  if(sampled&&(m.kritaSampling!=='rectangle-v1'||![55,156,177,195,255,256,257].includes(Number(d.version))))return false
  if(d.version===257&&(!sampled||m.erase!==false||m.surfacePolicy!==undefined))return false
