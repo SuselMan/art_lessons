@@ -2772,13 +2772,13 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.inputKnots=!!(spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
     sampler.captureSourceTime=!!spacingBrush && brushRequiresSourceTime(spacingBrush)
     sampler.initialDirection=snapshot.initialDirection
-    sampler.captureSourceAngle=(spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
+    sampler.captureSourceAngle=(spacingBrush?.version===265||spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
     sampler.captureMarker258 = spacingBrush?.version===258
     sampler.captureGeneratorSize = spacingBrush?.tip.generatorSize?.version===1||spacingBrush?.behavior?.dual?.brush.tip.generatorSize?.version===1
-    sampler.captureSourceSize = sampler.captureGeneratorSize || !!spacingBrush && ((spacingBrush.version===260||spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
+    sampler.captureSourceSize = sampler.captureGeneratorSize || !!spacingBrush && (!!spacingBrush.hatching?.nativeGeometry||(spacingBrush.version===265||spacingBrush.version===260||spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
     const sourceSpacing:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>|undefined = spacingBrush?.grid?{mode:'diameter',coefficient:spacingBrush.grid.width*spacingBrush.grid.scale/Math.max(.01,snapshot.opts.size),isotropic:true}:spacingBrush?.behavior?.spacing ?? (spacingBrush && (spacingBrush.behavior?.sequentialRandom || sampler.recordedPen188) ? {mode:'diameter' as const,coefficient:spacingBrush.spacing} : undefined)
     sampler.autoSpacing = spacingBrush && sourceSpacing
-      ? { mode:sourceSpacing.mode, coefficient: sourceSpacing.coefficient, dynamics:sourceSpacing.dynamics, isotropic:sourceSpacing.isotropic, axisScale:sourceSpacing.axisScale, angleOffset:sourceSpacing.angleOffset, brush: { ...spacingBrush, scatter: undefined }, sizeMultiplier: this._dabSizeScale(snapshot.opts.tool, snapshot.opts.pencilType) }
+      ? { mode:sourceSpacing.mode, coefficient: sourceSpacing.coefficient, dynamics:sourceSpacing.dynamics, isotropic:sourceSpacing.isotropic, axisScale:sourceSpacing.axisScale, angleOffset:sourceSpacing.angleOffset, brush: spacingBrush.version===265?spacingBrush:{ ...spacingBrush, scatter: undefined }, sizeMultiplier: this._dabSizeScale(snapshot.opts.tool, snapshot.opts.pencilType) }
       : null
     const stampBrush = snapshot.opts.tool === 'digitalBrush'
       && digitalBrushFromPreset(snapshot.opts.pencilType).flowPer === 'stamp'
@@ -3572,7 +3572,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     if(!hasValidStrokeEndSample(op)) throw new Error('Invalid stroke endpoint sample')
     // (#536, §17.58) A peer's watercolour operation arriving while a settle is
@@ -4374,7 +4374,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'canvasEffect')this._smudge.prepareCanvasEffect()
       else if(painter === 'polygonFill')this._brush.preparePolygon()
       else if(painter === 'grid'){if(this._isGrid137Brush(descriptor))this._brush.prepareGridWash();this._smudge.prepareGrid()}
-      else if(painter === 'hatching')this._brush.prepareHatching(descriptor.version===204||descriptor.version===222)
+      else if(painter === 'hatching')this._brush.prepareHatching(descriptor.version===204||descriptor.version===222||descriptor.version===265||descriptor.version===266||descriptor.version===267)
       else if(painter === 'sketchLines'){if(descriptor.bristle?.version===2)this._brush.prepareBristleInk(descriptor.bristle.ink,descriptor.bristle.antialias,descriptor.bristle.compositing,descriptor);else if(hasBristleNativePointCoverage(descriptor))this._brush.prepareBristleNativeAA142();else if(descriptor.bristle&&!descriptor.bristle.antialias&&!descriptor.bristle.compositing)this._brush.prepareBristleRequests();else this._brush.prepareSketchLines()}
       else if(painter === 'requestWash')this._brush.prepareParticleWash()
       else if(painter === 'bristleWash')this._brush.prepareBristleWash()
@@ -4814,7 +4814,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     // Generator input has its own ordered sampler; commit it directly instead
     // of sending empty dabs through the peer preview queue.
@@ -7315,7 +7315,7 @@ export class PencilEngine implements PencilEngineAPI {
     for (const op of pageOps) { assertBrushRandomContext(op); if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     } }
     const changed = this._snapshotIO.absorbHistorical(pageOps)
     for (const op of changed) {
@@ -7681,7 +7681,7 @@ export class PencilEngine implements PencilEngineAPI {
     const sourceZoom=this._sourceInputZoom()
     const brush=this._opts.tool==='digitalBrush' ? digitalBrushFromPreset(this._opts.pencilType) : undefined
     const policy=brush?.behavior?.strokeInput
-    if((policy||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
+    if((policy||brush?.version===265||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
     const projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
     const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
     if(brush?.clone&&!this._cloneSource)return

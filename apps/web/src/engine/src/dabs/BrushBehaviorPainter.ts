@@ -2,6 +2,11 @@ import type { KritaRandomSnapshot } from '../presets/nativeRandom'
 import {autoGeneratorBinding} from './autoGeneratorBinding'
 import {autoGeneratorDabAdmitted} from './autoGeneratorAdmission'
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
+import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate} from '@grafetto/shared'
+import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
+import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
+import {hatchingWash263Binding} from '../presets/hatchingWash263'
+import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import { roundMarker258Admitted } from '../presets/roundMarker258'
 import { hasRoundMarker258Scope } from '@grafetto/shared'
 const marker258Signature=(brush:BrushDescriptor):string=>JSON.stringify(brush,(_key,value:unknown)=>
@@ -35,7 +40,7 @@ import{usesNativeFilterMask,usesNativeSketchSpray}from'../presets/nativeBrushFea
 import{NativeTipPlan194}from'../presets/nativeTipPlan194'
 import{isRegisteredBrushDescriptor}from'../presets/importedBrushes'
 
-import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild } from '../presets/independentMask190'
+import { mask190RootExecution, mask190ChildExecution, mask190Role, assertMaster260BoundChild, assertHatching265BoundChild } from '../presets/independentMask190'
 import{assertRecordedPen188Inputs}from '../presets/recordedPen188'
 import{assertAnimatedAlphaChild184Ready}from'../presets/animatedAlphaChild184'
 import{assertTextureGradientWash180Scope}from'@grafetto/shared'
@@ -105,6 +110,7 @@ import{curveInputRequests,finishCurveInput}from'../presets/curveInput'
 import{FilterBrushPass}from'./FilterBrushPass'
 import{PolygonFillBatch}from'./PolygonFillBatch'
 import{hatchingStampFragment}from'../raster/brushHatchingShader'
+import{hatchingNativeBackgroundRect,hatchingPredefinedScale}from'../raster/hatchingNativeGeometry'
 import{hatchingPlane}from'../presets/brushHatching'
 import {SketchLineBatch} from './SketchLineBatch'
 import { SprayShapeBatch } from './SprayShapeBatch'
@@ -133,7 +139,7 @@ import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
 const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
+const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
   'u_wickCap', 'u_tipPacking', 'u_dualTipPacking', 'u_lightnessMaterial',
@@ -609,7 +615,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
     if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
-    const child=brush.version===260?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
+    const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
     if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
@@ -625,7 +631,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
-  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0):void{
+  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
     if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Sketch/Spray194 composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
@@ -653,7 +659,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1i(c.u_secondaryCoverage,6)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
-      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
+      gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||brush.version===265||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
       const wet=brush.wet
       const wrapSurface=(v:number,p:number):number=>((v%p)+p)%p
       gl.uniform4f(c.u_surface,wet?.granulation??0,wet?.mottle??0,wet?.bloom??0,wet?.feather??0)
@@ -662,7 +668,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,this.grain(id));gl.uniform1i(c[name],unit)
       }
       gl.uniform1f(c.u_screentone,brush.screentonePx??0)
-      gl.uniform1f(c.u_erase,behavior.erase?1:0)
+      gl.uniform1f(c.u_erase,effectiveErase?1:0)
       const screenPeriod=(brush.screentonePx??0)*2
       gl.uniform2f(c.u_screenOrigin,screenPeriod?wrapSurface(tile.originX,screenPeriod):0,screenPeriod?wrapSurface(tile.originY,screenPeriod):0)
 
@@ -814,6 +820,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
     if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
     const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
+    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
+    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
+    const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
+    let hatchingSignature:string|undefined
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
+      const timed=hasHatchingTimedWash195Scope(brush)
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
+      hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
+    }
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
@@ -847,6 +863,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===233&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
+    if(execution?.maskRole190?.hatching265Snapshot&&execution.maskRole190.role==='child'){
+      if(!maskResourceRoot190)throw Error('Missing Hatching mask265 owner')
+      assertHatching265BoundChild(maskResourceRoot190,brush,execution)
+    }
     if(brush.version===260&&execution?.maskRole190?.role==='child'){
       if(!maskResourceRoot190)throw Error('Missing master mask260 owner')
       assertMaster260BoundChild(maskResourceRoot190,brush,execution)
@@ -1007,6 +1027,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
+    if(hatchingSignature!==undefined)state.hatchingWash263Signature=hatchingSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The
@@ -1077,7 +1098,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
@@ -1222,7 +1243,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const primaryTextureId=textureEraseId(brush.texture,effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
-    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===265||brush.version===266||brush.version===267):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
@@ -1243,7 +1264,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.useProgram(selected.program)
       const u = selected.uniforms
       if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
-      if((effects||brush.version===204)&&!noiseSettings){
+      if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
         gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
         gl.uniform4f(u.u_autoNoiseKey,0,0,0,0)
         gl.uniform4f(u.u_autoNoiseGridX,0,0,0,0)
@@ -1377,6 +1398,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
           if(brush.hatching&&s.hatching){
             gl.uniform4f(u.u_hatchBackground,...hatchingBackgroundUniform(brush.hatching,execution?.brushSource))
+            const geometry=brush.hatching.nativeGeometry
+            if(geometry){
+              if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
+              // The pipe's nominal scale is based on its first frame, while
+              // the selected frame supplies the dimensions of this dab.
+              const selectedFrame=gihFrames&&s.frameIndex!==undefined?gihFrames[s.frameIndex]:undefined
+              if(gihFrames&&!selectedFrame)throw Error('Hatching GIH frame geometry is unavailable')
+              const width=selectedFrame?.sourceWidth??geometry.width,height=selectedFrame?.sourceHeight??geometry.height
+              const rect=hatchingNativeBackgroundRect(width,height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
+              gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
+              gl.uniform1f(u.u_hatchBackgroundClipped,1)
+            }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
             const h=s.hatching
             gl.uniform2f(u.u_hatchStyle,h.thickness,brush.hatching.antialias?1:0)
             for(let i=0;i<3;i++)gl.uniform4f(u['u_hatch'+i],...(i<h.angles.length?hatchingPlane(h.angles[i],h.separation,brush.hatching.origin,tile.originX,tile.originY,brush.hatching.subpixel):[0,0,0,0])as [number,number,number,number])
@@ -1651,7 +1684,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed)
+      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267?effectiveErase:undefined)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190)
     if(!healingRequest)target.markContentPainted(bounds)
