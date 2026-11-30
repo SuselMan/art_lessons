@@ -28,7 +28,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
-    family_qt_scope=(params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
+    family_qt_scope=(params.get('PaintOpAction') in ('1','2') and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     if family_qt_scope:
         params=dict(params)
         for option in ('Angle','Crosshatching','Separation','Thickness'):
@@ -101,7 +101,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # The current effective composite op selects the paired erase texture.
     # Texture options use the same Qt conversions for Wash and Build-up.
     # Keep family sensor normalization independently scoped above.
-    texture_qt_scope=family_qt_scope or (wash and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
+    texture_qt_scope=family_qt_scope
     raw_texture_enabled=params.get('Texture/Pattern/Enabled')
     texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if texture_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
