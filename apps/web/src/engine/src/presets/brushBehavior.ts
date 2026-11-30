@@ -492,13 +492,13 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
     if(dims.some(d=>d.rank===1)&&animation.frames.length>256&&(tip.color!==undefined||tip.material!==undefined))throw Error('Rank-one GIH tensor exceeds material bounds')
-    if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
+    if(product>1024||animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&animation.frames.length>product+dims[0].rank-1||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
-    let stride=product,index=0
+    let stride=animation.nativePipeCells??product,index=0
     for(const [dimensionIndex,dimension] of dims.entries()){
 
-      stride/=dimension.rank
+      stride=Math.floor(stride/dimension.rank)
       // Per-axis stateless stream: no scatter/sourceRandom draws and no mutable RNG.
       const raw=dimension.mode==='incremental'?ordinal%dimension.rank:dimension.mode==='random'
         ?Math.floor(brushDabRandom((strokeSeed!^Math.imul(0x47494844+dimensionIndex,0x9e3779b1))>>>0,ordinal)*dimension.rank)
@@ -508,18 +508,19 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     return index%animation.frames.length
   }
 
+  const stride=animation.nativePipeCells===undefined?1:Math.floor(animation.nativePipeCells/animation.rank!)
   if(animation.mode==='xtilt'||animation.mode==='ytilt'){
-    const rank=animation.rank,index=gihTiltIndex(animation.mode==='xtilt'?tiltX:tiltY,rank)
+    const rank=animation.rank,index=gihTiltIndex(animation.mode==='xtilt'?tiltX:tiltY,rank,stride)
     if(rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||animation.roundingPolicy!=='qt5-half-up-v1'||animation.cursorPolicy!==undefined||!Array.isArray(animation.frames)||animation.frames.length<2||animation.frames.length>256||index===undefined)throw Error('Invalid GIH captured tilt input')
     // Qt5.15 qRound: nearest with negative half-ties toward positive infinity.
     // Degrees are NOT normalized; the native unsigned accumulation precedes actual EOF modulo.
-    return(index>>>0)%animation.frames.length
+    return ((index*stride)>>>0)%animation.frames.length
   }
   if(animation.mode==='angular'){
     const rank=animation.rank
     if(animation.cursorPolicy!=='first-request-v1'||rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||sourceAngle===undefined||!Number.isFinite(sourceAngle))throw Error('Invalid GIH captured angular input')
     const turn=2*Math.PI,wrapped=(sourceAngle+3*Math.PI/4)%turn,angle=wrapped<0?wrapped+turn:wrapped
-    return Math.trunc(angle/turn*rank)%animation.frames.length
+    return ((Math.trunc(angle/turn*rank)*stride)>>>0)%animation.frames.length
   }
   if(animation.mode==='velocity'){
     const rank=animation.rank
@@ -528,7 +529,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     // Keep its normalized speed domain; do NOT stretch log(2) to the last frame.
     const speed=Math.fround(normalizedSpeed)
     const index=Math.floor(Math.min(Math.log(1+speed),3)/3*((rank-1)+.5)+.5)
-    return (index>>>0)%animation.frames.length
+    return ((index*stride)>>>0)%animation.frames.length
   }
   if(animation.mode==='constant')return 0
   if(animation.mode==='pressure'){
@@ -537,8 +538,8 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     // Native selectPre uses static_cast<int>, then chooseNextBrush accumulates uint32.
     // Narrow author pressure exactly as the existing recorded dab codec does.
     const index=Math.trunc(p*(rank-1)+.5)
-    if(index< -2147483648||index>2147483647)throw Error('GIH pressure selection exceeds native int range')
-    return (index>>>0)%animation.frames.length
+    if(index< -2147483648||index>2147483647||index*stride< -2147483648||index*stride>2147483647)throw Error('GIH pressure selection exceeds native int range')
+    return ((index*stride)>>>0)%animation.frames.length
   }
   return animation.mode==='incremental' ? ordinal%animation.frames.length
     : Math.min(animation.frames.length-1,Math.floor(brushDabRandom(seed,0x40000+stream*0x10000+ordinal)*animation.frames.length))

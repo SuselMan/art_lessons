@@ -99,7 +99,7 @@ import{hasLegacySmudgeTiming129Scope}from'./legacySmudgeTiming129.js'
 export{hasLegacySmudgeTiming129Scope}from'./legacySmudgeTiming129.js'
 import{isOriginalRgbaGih119,isEqualOriginalRgbaGih121,isEqualLightnessGih123,isEqualGradientGih125,isUnequalGradientGih126,isUnequalLightnessGih124}from'./gihOriginalRgba119.js'
 export{isOriginalRgbaGih119,hasOriginalRgbaGih119Scope,isEqualOriginalRgbaGih121,hasEqualOriginalRgbaGih121Scope,isEqualLightnessGih123,hasEqualLightnessGih123Scope,isEqualGradientGih125,hasEqualGradientGih125Scope,isUnequalGradientGih126,hasUnequalGradientGih126Scope,isUnequalLightnessGih124,hasUnequalLightnessGih124Scope}from'./gihOriginalRgba119.js'
-import{gihTiltIndex}from'./gihTilt.js'
+import{gihTiltIndex,validGihCellCount}from'./gihTilt.js'
 export{gihTiltIndex}from'./gihTilt.js'
 import{isTangentNormalDescriptor,hasTangentNormalWash136Scope,type BrushTangentNormal}from'./brushTangentNormal.js'
 export type{BrushTangentNormal}from'./brushTangentNormal.js'
@@ -212,7 +212,7 @@ export interface BrushTip {
   /** Quantized mask operation before texture, flow and opacity. */
   alphaThreshold?: { value: number; softness: number; alignment?:{width:number;height:number} }
   /** Equal-size image-pipe frames; one selection per logical dab, before scatter. */
-  animation?: { mode: 'random' | 'incremental' | 'constant' | 'pressure' | 'velocity' | 'angular' | 'xtilt' | 'ytilt' | 'dimensions'; dimensions?: {mode:'constant'|'pressure'|'velocity'|'angular'|'xtilt'|'ytilt'|'random'|'incremental';rank:number}[]; randomPolicy?:'grafetto-dim-stream-v1'; rank?: number; cursorPolicy?: 'first-request-v1' | 'stroke-origin-v1'; roundingPolicy?:'qt5-half-up-v1'; frames: AssetId[]; geometry?: {version:1;frames:{sourceWidth:number;sourceHeight:number;maskBounds:{x:number;y:number;width:number;height:number}}[]} }
+  animation?: { mode: 'random' | 'incremental' | 'constant' | 'pressure' | 'velocity' | 'angular' | 'xtilt' | 'ytilt' | 'dimensions'; dimensions?: {mode:'constant'|'pressure'|'velocity'|'angular'|'xtilt'|'ytilt'|'random'|'incremental';rank:number}[]; randomPolicy?:'grafetto-dim-stream-v1'; rank?: number; nativePipeCells?: number; cursorPolicy?: 'first-request-v1' | 'stroke-origin-v1'; roundingPolicy?:'qt5-half-up-v1'; frames: AssetId[]; geometry?: {version:1;frames:{sourceWidth:number;sourceHeight:number;maskBounds:{x:number;y:number;width:number;height:number}}[]} }
   /** Straight adjusted-gray CAS plane paired with mask alpha; frame indices are shared. */
   material?: { kind: 'lightness'; gray: AssetId; grayFrames?: AssetId[]; strength: number }
   /** RGB planes or adjusted gray for a captured gradient, paired with mask alpha. */
@@ -906,7 +906,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (d.tip.animation !== undefined) {
       const animation = d.tip.animation
       if (d.tip.kind !== 'bitmap' || !record(animation)
-        || Object.keys(animation).some(key => !['mode','frames','geometry','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy'].includes(key))
+        || Object.keys(animation).some(key => !['mode','frames','geometry','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy','nativePipeCells'].includes(key))
+        || !validGihCellCount(animation.nativePipeCells,animation.mode)
         || !['random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(animation.mode))
         || (animation.mode==='constant'||animation.mode==='pressure') && Number(d.version)<91
         || animation.mode==='velocity' && Number(d.version)<92
@@ -922,7 +923,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         if(Number(d.version)<113||animation.rank!==undefined||animation.geometry!==undefined&&Number(d.version)<118||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(v=>record(v)&&Object.keys(v).every(k=>k==='mode'||k==='rank')&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&numberIn(v.rank,1,256)&&Number.isInteger(v.rank)&&(v.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode)))))return false
         const product=dims.reduce((n,v)=>n*Number(v.rank),1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
         if(dims.some(v=>v.rank===1)&&animation.frames.length>256&&(d.tip.color!==undefined||d.tip.material!==undefined))return false
-        if(product>1024||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||dims.every(v=>v.mode==='constant')||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))return false
+        if(product>1024||animation.nativePipeCells===undefined&&animation.frames.length>Math.min(1024,product+dims[0].rank-1)||dims.every(v=>v.mode==='constant')||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))return false
         const random=brushAnimationUsesMode(animation,'random'),sequence=random||brushAnimationUsesMode(animation,'incremental')
         if(sequence&&Number(d.version)<115||(random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined))return false
       }else if(animation.dimensions!==undefined||animation.randomPolicy!==undefined)return false
@@ -1352,11 +1353,11 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   const pressure=animations.some(a=>a.mode==='dimensions'&&brushAnimationUsesMode(a,'pressure'))
   const validTilt=(d:import('./stroke.js').Dab):boolean=>animations.every(animation=>{
     const tilt=animation.mode==='xtilt'?'tiltX':animation.mode==='ytilt'?'tiltY':undefined
-    if(tilt)return gihTiltIndex(d[tilt],animation.rank)!==undefined
+    if(tilt)return gihTiltIndex(d[tilt],animation.rank,animation.nativePipeCells===undefined?1:Math.floor(animation.nativePipeCells/animation.rank!))!==undefined
     if(animation.mode!=='dimensions'||!animation.dimensions)return true
-    let stride=animation.dimensions.reduce((n,v)=>n*v.rank,1)
+    let stride=animation.nativePipeCells??animation.dimensions.reduce((n,v)=>n*v.rank,1)
     for(const dimension of animation.dimensions){
-      stride/=dimension.rank
+      stride=Math.floor(stride/dimension.rank)
       if((dimension.mode==='xtilt'||dimension.mode==='ytilt')&&gihTiltIndex(d[dimension.mode==='xtilt'?'tiltX':'tiltY'],dimension.rank,stride)===undefined)return false
     }
     return true

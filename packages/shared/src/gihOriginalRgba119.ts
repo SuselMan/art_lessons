@@ -1,3 +1,4 @@
+import { validGihCellCount } from './gihTilt.js'
 /** Constant-work scope check only, for already prepared logical-dab consumers.
  * Does NOT validate inventory rows, refs, padding or unequal dimensions.
  * Actual preparation must run isOriginalRgbaGih119 before mutable paint state. */
@@ -49,14 +50,14 @@ export function isOriginalRgbaGih119(value:unknown):boolean{
 /** Full policy checks are once per preflight, never per logical dab. */
 function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,geometry=false):boolean{
  const a=t.animation as Record<string,unknown>,frames=a.frames as unknown[]
- if(frames[0]!==t.mask||Object.keys(a).some(k=>![...['mode','frames','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy'],...(geometry?['geometry']:[])].includes(k)))return false
+ if(!validGihCellCount(a.nativePipeCells,a.mode)||frames[0]!==t.mask||Object.keys(a).some(k=>![...['mode','frames','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy','nativePipeCells'],...(geometry?['geometry']:[])].includes(k)))return false
  const dims=a.mode==='dimensions'?a.dimensions:undefined,integerRank=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=2&&v<=256
  if(a.mode==='dimensions'){
   if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode))))))return false
   const product=dims.reduce((n,v)=>n*Number(v.rank),1)
   const rankOne=dims.some(v=>v.rank===1)
-  if(dims.every(v=>v.mode==='constant')||product>(rankOne?1024:256)||frames.length>product+(rankOne?dims[0].rank-1:0))return false
- }else if(!integerRank(a.rank)||frames.length>Number(a.rank)||a.dimensions!==undefined||a.randomPolicy!==undefined)return false
+  if(dims.every(v=>v.mode==='constant')||product>(rankOne?1024:256)||a.nativePipeCells===undefined&&frames.length>product+(rankOne?dims[0].rank-1:0))return false
+ }else if(!integerRank(a.rank)||a.nativePipeCells===undefined&&frames.length>Number(a.rank)||a.dimensions!==undefined||a.randomPolicy!==undefined)return false
  const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=uses('random')
  if(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)return false
  if(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)return false

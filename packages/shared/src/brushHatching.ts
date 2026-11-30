@@ -1,3 +1,4 @@
+import { validGihCellCount } from './gihTilt.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{isBrushBehavior,type BrushDynamic}from'./brushBehavior.js'
 import{isBrushCurve}from'./brushCurves.js'
@@ -73,14 +74,14 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(d.version!==263||!isBrushHatching(h))return false
  const t=d.tip as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(d).some(k=>!['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'].includes(k))||Object.keys(t).some(k=>!['kind','mask','maskBounds','profile','hardness','aspect','angle','rotation','imageSampling','animation'].includes(k)))return false
- if(t.animation!==undefined){const a=t.animation as Record<string,unknown>;if(t.kind!=='bitmap'||!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy'].includes(k))||!['random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<(a.mode==='angular'||a.mode==='dimensions'?1:2)||a.frames.length>(a.mode==='dimensions'||a.mode==='random'?1024:256)||a.frames[0]!==t.mask||!a.frames.every(x=>typeof x==='string'&&/^asset:[a-f0-9]{64}$/.test(x)))return false
+ if(t.animation!==undefined){const a=t.animation as Record<string,unknown>;if(t.kind!=='bitmap'||!a||!validGihCellCount(a.nativePipeCells,a.mode)||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['mode','frames','rank','geometry','cursorPolicy','roundingPolicy','dimensions','randomPolicy','nativePipeCells'].includes(k))||!['random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<(a.mode==='angular'||a.mode==='dimensions'?1:2)||a.frames.length>(a.mode==='dimensions'||a.mode==='random'?1024:256)||a.frames[0]!==t.mask||!a.frames.every(x=>typeof x==='string'&&/^asset:[a-f0-9]{64}$/.test(x)))return false
   let angular=a.mode==='angular'
   if(a.mode==='dimensions'){
    const dims=a.dimensions
    if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='mode,rank'&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(x.mode)&&Number.isInteger(x.rank)&&x.rank>=1&&x.rank<=256)||dims.every(x=>x.mode==='constant'))return false
    const product=dims.reduce((p,x)=>p*x.rank,1),tilt=dims.some(x=>x.mode==='xtilt'||x.mode==='ytilt'),random=dims.some(x=>x.mode==='random')
    angular=dims.some(x=>x.mode==='angular')
-   if(product>1024||a.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
+   if(product>1024||a.nativePipeCells===undefined&&a.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
   }else{
    if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
    if(a.mode==='angular'?(a.cursorPolicy!=='first-request-v1'||!Number.isInteger(a.rank)||!n(a.rank,2,256)):a.cursorPolicy!==undefined)return false
