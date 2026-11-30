@@ -91,7 +91,7 @@ def hatching_opaque_wash263_scope(d):
   if a['mode'] in ('pressure','velocity'):
    if type(a.get('rank')) is not int or not 1<=a['rank']<=(256 if a['mode']=='velocity' else 2147483647):return False
   elif mode not in ('angular','xtilt','ytilt') and 'rank' in a:return False
- if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
+ if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,100 if tip.get('profile') else 16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False
  if (tip['kind']=='bitmap' or 'mask' in tip) and (not isinstance(tip.get('mask'),str) or re.fullmatch(r'asset:[a-f0-9]{64}',tip['mask']) is None):return False
  if 'maskBounds' in tip:
   bounds=tip['maskBounds']

@@ -524,6 +524,8 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         from bristle_soak139 import valid_ink_scale
         if not valid_ink_scale(hair):raise ValueError('Invalid Bristle ink scale')
     tip=descriptor.get('tip')
+    if isinstance(tip,dict) and 'generatorRatio' in tip and descriptor.get('version')!=277:
+        raise ValueError('Unexpected thin Pixel generator ratio')
     if isinstance(tip,dict) and 'generatorSize' in tip:
         g=tip['generatorSize']
         if (not isinstance(g,dict) or set(g)-{'version','authoredDiameter','masterCoefficient','maxDiameter'}
@@ -991,6 +993,11 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        tip=d.get('tip') if isinstance(d,dict) else None
+        if isinstance(tip,dict) and 'aspect' in tip and not (
+            type(tip['aspect']) in (int,float) and 1<=tip['aspect']<=100
+        ):
+            raise ValueError('Portable brush aspect outside 1..100')
         if isinstance(d,dict) and 'behavior' in d:
             behavior=d['behavior']
             if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):
@@ -1115,7 +1122,7 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and (d.get('version')==236 or isinstance(allanon_render,dict) and allanon_render.get('blendMode')=='allanon'):
             from pixel_allanon236 import pixel_allanon236_scope
             if depth or not pixel_allanon236_scope(d):raise ValueError('Invalid PixelAllanon236 scope')
-        if isinstance(d,dict) and d.get('version')==233:
+        if isinstance(d,dict) and d.get('version') in (233,277):
             from pixel_thin233 import pixel_thin233_scope
             if depth or not pixel_thin233_scope(d):raise ValueError('Invalid Pixel233 thin auto-mask scope')
         if isinstance(d,dict) and d.get('version')==232:

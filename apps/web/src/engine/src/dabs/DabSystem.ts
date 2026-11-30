@@ -173,6 +173,7 @@ export class DabSystem {
   autoSpacing: { mode?: 'kritaAuto' | 'diameter'; coefficient: number; dynamics?: BrushDynamic[]; isotropic?: boolean; axisScale?: { x:number; y:number }; angleOffset?:number; brush: BrushDescriptor; sizeMultiplier: number } | null = null
   /** New source-request policies capture constructor size before F32/sensors. */
   captureSourceSize = false
+  captureThinPixelSize = false
   captureMarker258 = false
   /** WIP: exact user-effective auto-generator diameter, including zero. */
   captureGeneratorSize = false
@@ -589,6 +590,7 @@ export class DabSystem {
     fork.footprint = this.footprint
     fork.inputKnots=this.inputKnots
     fork.captureSourceSize = this.captureSourceSize
+    fork.captureThinPixelSize = this.captureThinPixelSize
     fork.captureMarker258 = this.captureMarker258
     fork.captureGeneratorSize = this.captureGeneratorSize
     fork.captureSourceTime=this.captureSourceTime
@@ -1252,7 +1254,7 @@ export class DabSystem {
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
       size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
-      ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
+      ...(this.captureMarker258 || this.captureThinPixelSize ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(this.brushExecution.maskRole190.version===265||!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),

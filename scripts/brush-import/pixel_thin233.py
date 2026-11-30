@@ -2,10 +2,12 @@
 import math
 
 def pixel_thin233_scope(d):
- if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=233 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
+ if not isinstance(d,dict) or type(d.get('version')) is not int or d['version'] not in (233,277) or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
  tip=d.get('tip');b=d.get('behavior')
  if not isinstance(tip,dict) or not isinstance(b,dict):return False
- if set(tip)-{'kind','hardness','aspect','angle','rotation','profile'} or tip.get('kind')!='procedural' or tip.get('rotation')!='fixed':return False
+ ratio=tip.get('generatorRatio')
+ if d['version']==277 and (type(ratio) not in (int,float) or not .01<=ratio<.0625 or 1/ratio!=tip.get('aspect')):return False
+ if set(tip)-({'kind','hardness','aspect','angle','rotation','profile'}|({'generatorRatio'} if d['version']==277 else set())) or tip.get('kind')!='procedural' or tip.get('rotation')!='fixed':return False
  aspect=tip.get('aspect');p=tip.get('profile')
  if type(aspect) not in (int,float) or not math.isfinite(aspect) or not 16<aspect<=100 or not isinstance(p,dict) or p.get('kind')!='standard' or p.get('shape') not in ('ellipse','rectangle'):return False
  if any(k in d for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','texture','scatter','wet')):return False

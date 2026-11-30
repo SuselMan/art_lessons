@@ -282,7 +282,7 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const token=typeof op.preset==='string'?/^brush:[A-Za-z0-9-]+@(\d+)(?::[A-Za-z0-9-]+)*$/.exec(op.preset):null
  const capturedGeometry=!!token&&[190,191,192,193,194,260].includes(Number(token[1]))
  const stationary195=!!token&&Number(token[1])===195
- const marker258=!!token&&Number(token[1])===258
+ const capturedSizePair=!!token&&[258,277].includes(Number(token[1]))
  const generatorValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const n=(v as Record<string,unknown>).generatorDiameter;return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100000}
  const markerValid=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isDabSourceSize(d.markerSourceSize)&&isDabSourceScale(d.markerSourceScale)}
  const required=!!token&&(Number(token[1])===188||Number(token[1])===216||Number(token[1])===217||Number(token[1])===273||stationary195||capturedGeometry)
@@ -292,7 +292,7 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  try{
   if(typeof op.dabsPacked==='string'&&[6,7,8,9].includes(Number(op.dabsPacked.slice(0,op.dabsPacked.indexOf(':'))))){if(op.dabs!==undefined)return false;decoded=unpackDabs(op.dabsPacked)}
   if(Array.isArray(op.dabs))for(const v of op.dabs){if(!v||typeof v!=='object')continue;const d=v as Record<string,unknown>;if(d.generatorSourceScale!==undefined&&!isDabSourceScale(d.generatorSourceScale)||d.generatorDiameter!==undefined&&!generatorValid(d)||d.sourceTwist!==undefined&&!isSourceTwist(d.sourceTwist)||d.sourceTangentialPressure!==undefined&&!isSourceTangentialPressure(d.sourceTangentialPressure))return false}
-  if(marker258){
+  if(capturedSizePair){
    if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false
    const dabs=op.dabsPacked!==undefined?(typeof op.dabsPacked==='string'?(decoded??unpackDabs(op.dabsPacked)):null):op.dabs??[]
    if(!Array.isArray(dabs)||!dabs.every(markerValid))return false
