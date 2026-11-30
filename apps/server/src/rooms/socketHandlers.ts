@@ -15,7 +15,7 @@ import {
   leaveRoom, retainRoomForJoin, removePaletteColor,
 } from './rooms.js'
 import { getRoomBacklog } from './roomStats.js'
-import { findDuplicateOperation, findStoredGeneratorDuplicate264, generatorAdmission264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
+import { finalizeGenerator264, findDuplicateOperation, findStoredGeneratorDuplicate264, generatorAdmission264, generatorAlreadyClosed264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
 import { ensureRoomLoaded, retainRoomLoadIntent } from './roomLoader.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
 import {
@@ -613,6 +613,16 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // that happened in production (root cause fixed separately in
     // leaveRoom/currentSocketForParticipant — see rooms.ts — but this stays
     // as a backstop against *any* unexpected throw here, not just that one).
+    socket.on('finalize_generator264', (data, ack) => {
+      const { roomId, userId } = socket.data
+      if (!socket.connected || !roomId || !userId || !data || typeof data.layerId !== 'string' || typeof data.strokeId !== 'string' || typeof data.expectedLastId !== 'string' || [data.layerId, data.strokeId, data.expectedLastId].some(value => !value || value.length > 128)) { ack({ ok: false }); return }
+      try {
+        const operation = finalizeGenerator264(roomId, userId, data.layerId, data.strokeId, data.expectedLastId)
+        if (!operation) { ack({ ok: false }); return }
+        io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+        ack({ ok: true })
+      } catch { ack({ ok: false }) }
+    })
     socket.on('reconcile_generator264', async (ids, ack) => {
       const { roomId, userId } = socket.data
       if (!roomId || !userId || !Array.isArray(ids) || ids.length > 256 || ids.some(id => typeof id !== 'string' || id.length > 128) || new Set(ids).size !== ids.length) { ack({ ok: false }); return }
@@ -698,7 +708,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // The admission check and append below have no await between them.
         const generatorAdmission = generatorAdmission264(roomId, op)
         if (generatorAdmission !== 'ok') {
-          ack?.({ ok: false, reason: generatorAdmission === 'waiting' ? 'generator_waiting' : 'invalid_operation' })
+          ack?.({ ok: false, reason: generatorAdmission === 'waiting' ? 'generator_waiting' : generatorAlreadyClosed264(roomId, op) ? 'generator_closed' : 'invalid_operation' })
           return
         }
         pinOperationBrush(roomId, userId, op)

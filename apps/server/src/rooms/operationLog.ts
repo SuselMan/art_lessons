@@ -112,6 +112,15 @@ export function generatorAdmission264(roomId: string, op: Operation): 'ok' | 'wa
   return record ? generatorOrder264(record.operations, op) : 'invalid'
 }
 
+/** Distinguish a late durable suffix from malformed input. */
+export function generatorAlreadyClosed264(roomId: string, op: Operation): boolean {
+  if (op.type !== 'stroke' || !op.generatorInput264 || !op.strokeId) return false
+  const record = rooms.get(roomId)
+  return !!record?.operations.some(previous => previous.type === 'stroke' && previous.userId === op.userId
+    && previous.layerId === op.layerId && previous.strokeId === op.strokeId
+    && previous.generatorInput264 !== undefined && previous.strokeEnd === true)
+}
+
 /** Finalize only the exact prefix reconciled by the caller.  The compare and
  * append are synchronous, so a newly admitted suffix cannot be cut off. */
 export function finalizeGenerator264(

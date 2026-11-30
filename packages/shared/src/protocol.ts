@@ -246,6 +246,8 @@ export type RejectReason =
   | 'invalid_operation'
   /** A preceding generator-input chunk has not reached this room yet. */
   | 'generator_waiting'
+  /** The server finalized the durable prefix; the saved late input needs recovery. */
+  | 'generator_closed'
 
 /** (#495) The reasons that are not verdicts on the operation.
  *
@@ -500,6 +502,7 @@ export type ClientToServerEvents = {
   reconcile_generator264: (ids: string[], ack: (result:
     | { ok: true; found: Array<{ id: string; seq: number; layerId: string; coveredSeq: number }> }
     | { ok: false }) => void) => void
+  finalize_generator264: (data: { layerId: string; strokeId: string; expectedLastId: string }, ack: (result: { ok: boolean }) => void) => void
   // (#429) One packet of the stroke currently under the pen — see
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation
