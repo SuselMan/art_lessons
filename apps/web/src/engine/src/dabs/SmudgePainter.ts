@@ -28,7 +28,7 @@ import {usesColorSmudgeTexture} from '../presets/colorSmudgeTexture'
 import{CanvasEffectBatch}from'./CanvasEffectBatch'
 import{deformRequest}from'../presets/brushDeform'
 import{GridCellBatch}from'./GridCellBatch'
-import{gridCells,gridBackgroundRect}from'../presets/brushGrid'
+import{gridCells,gridBackgroundRect,GridCellLimitError}from'../presets/brushGrid'
 import {CanvasProjectionSampler,type ProjectionReadSession,type ProjectionSampleLayer} from '../raster/CanvasProjectionSampler'
 import {COLOR_SMUDGE_MATERIAL_FRAG} from '../raster/colorSmudgeMaterialShader'
 import { COLOR_SMUDGE_MEAN_FRAG } from '../raster/colorSmudgeMeanShader'
@@ -822,7 +822,13 @@ export class SmudgePainter {
   }
   private gridRequest(brush:BrushDescriptor,dab:Dab,seed:number):{cells:ReturnType<typeof gridCells>;bounds:GridBounds}|undefined{
     if(![dab.x,dab.y,dab.size,dab.opacity,dab.pressure].every(Number.isFinite)||dab.size<=0)throw Error('Invalid Grid request geometry')
-    const cells=gridCells(brush.grid!,dab,seed)
+    let cells:ReturnType<typeof gridCells>
+    try {
+      cells=gridCells(brush.grid!,dab,seed)
+    } catch (error) {
+      if (error instanceof GridCellLimitError) return undefined
+      throw error
+    }
     if(!cells.length)return undefined
     const bounds=cells.reduce((b,c)=>({minX:Math.min(b.minX,c.x-c.width/2-1),minY:Math.min(b.minY,c.y-c.height/2-1),maxX:Math.max(b.maxX,c.x+c.width/2+1),maxY:Math.max(b.maxY,c.y+c.height/2+1)}),{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity})
     return{cells,bounds}
@@ -926,7 +932,7 @@ export class SmudgePainter {
       const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity,0,1)
       const batch=this.gridBatch??=new GridCellBatch(this.gl)
       for(const tile of target.resolveForPaint(bounds)){
-        if(!g.fillBackground&&!g.mixBackground&&!g.hsv){batch.paint(cells,tile.buffer,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,opacity);continue}
+        if(g.shape!==1&&!g.fillBackground&&!g.mixBackground&&!g.hsv){batch.paint(cells,tile.buffer,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,opacity);continue}
         const request=this.acquireScratch(tile.buffer.width,tile.buffer.height)
         try{
           request.clear()
