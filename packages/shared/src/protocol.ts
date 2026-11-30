@@ -1,3 +1,4 @@
+import type { GeneratorLiveInput264 } from './generatorInputOperations.wip.js'
 import type { BrushSourceContext } from './brushSource.js'
 import type { BrushRandomSeeds } from './brushRandom.js'
 import type { Operation } from './operations.js'
@@ -114,6 +115,8 @@ export type CursorMoveData = {
  *  belongs — the sender coalesces dabs into one packet per interval instead of
  *  emitting per frame. */
 export type StrokeLiveData = {
+  /** WIP: transient input range for generator replay; ordinary dabs remain unchanged. */
+  generatorLive264?: GeneratorLiveInput264
   /** Same recorded context as the authoritative operation, repeated per packet. */
   brushRandom?: BrushRandomSeeds
   brushSource?: BrushSourceContext

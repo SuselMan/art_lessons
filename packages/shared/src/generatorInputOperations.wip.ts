@@ -70,3 +70,18 @@ export function isGeneratorInputStrokeChunk264(value:unknown):boolean {
   if(operations.some((item,index)=>item.kind==='start' && index!==0 || item.kind==='end' && index!==operations.length-1))return false
   return (op.strokeEnd===true)===(operations[operations.length-1].kind==='end') && (op.strokeEnd===undefined || op.strokeEnd===true)
 }
+
+/** Transient delivery uses input offsets rather than durable batch sequence,
+ * since a durable batch may end at a different boundary from a live packet. */
+export type GeneratorLiveInput264 = { start: number; batch: GeneratorInputOperations264 }
+export function isGeneratorLiveInput264(value: unknown): value is GeneratorLiveInput264 {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const v=value as Record<string,unknown>
+  if (Object.keys(v).some(k=>k!=='start' && k!=='batch') || !Number.isSafeInteger(v.start) || (v.start as number)<0 || (v.start as number)>65536 || !isGeneratorInputOperations264(v.batch)) return false
+  const batch=v.batch
+  return batch.sequence===undefined && (v.start as number)+batch.operations.length<=65537
+    && ((v.start===0) === (batch.sampler!==undefined))
+    && (v.start!==0 || batch.operations[0].kind==='start')
+    && batch.operations.every((input,index)=>input.kind!=='start' || v.start===0 && index===0)
+    && batch.operations.every((input,index)=>input.kind!=='end' || index===batch.operations.length-1)
+}
