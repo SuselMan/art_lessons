@@ -8,6 +8,23 @@ from brush_contract import finalize_identity,compatibility
 
 def hatching_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
+    # fromXML stores bytearray separately; all other types are QString.
+    # QVariant::toInt first reads a signed 64-bit decimal, then narrows to
+    # signed 32-bit; failed conversions produce 0, which selects Wash.
+    action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+    if action_node is not None:
+        whitespace=' \t\r\n\v\f' if action_node.get('type')=='bytearray' else ' \t\r\n\v\f\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000'
+        action=_qt_guard_text(action_node)
+        if action_node.get('type')=='bytearray': action=action.split('\x00',1)[0]
+        action=action.strip(whitespace)
+        native_int=0
+        if re.fullmatch(r'[+-]?[0-9]+',action):
+            digits=action.lstrip('+-').lstrip('0') or '0'
+            parsed=int(digits) if len(digits)<=19 else 2**63
+            if action.startswith('-'): parsed=-parsed
+            native_int=((parsed+2**31)%2**32)-2**31 if len(digits)<=19 and -(2**63)<=parsed<2**63 else 0
+        params=dict(params)
+        params['PaintOpAction']='1' if native_int==1 else '2'
     # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
     # Hatching's ordinary untimed, unmasked family controls.
     inactive=('','false','0')
@@ -44,6 +61,10 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Krita, independently of texture mode and painting action.  Normalize
     # the local copy only; the original bytes still determine brush identity.
     params=dict(params)
+    # initializeTwin reads this property with getDouble's zero default, even
+    # though the UI-facing options reader uses six. Zero is not represented.
+    if 'Hatching/separation' not in params:
+        raise ValueError('Hatching missing separation (native zero is unsupported)')
     for flag in ('antialias','opaquebackground','subpixelprecision','nocrosshatching','perpendicular','minusthenplus','plusthenminus','moirepattern'):
         key='Hatching/bool_'+flag
         value=params.get(key)
@@ -72,7 +93,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         if separation_fallback and not params.get('Hatching/separation'):
             raise ValueError('Hatching invalid intervals require explicit separation')
     wash=params.get('PaintOpAction','1')=='2'
-    if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','AirbrushOption/isAirbrushing')):
+    if wash and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','AirbrushOption/isAirbrushing')):
         raise ValueError('Hatching Wash223 requires an unmasked, non-erase, untimed root')
     if 'PaintOpAction' in params and params['PaintOpAction'] not in ('1','2'):
         raise ValueError('Hatching Wash or unrecognized painting mode is unsupported')
@@ -86,15 +107,18 @@ def hatching_preset(data,root,params,name,catalog,external):
     erase_flag=enabled(erase_text)
     erase=erase_flag or params.get('CompositeOp','normal')=='erase'
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
-    if erase and (wash or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Hatching Erase224 requires ordinary Build-up root')
+    if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
     # hatch coverage (a clip, not a pigment effect). Only the native alpha
     # operations Multiply/Subtract are implemented for this family. Krita
     # falls back from Lightness/Gradient to Subtract before preprocessing.
-    # Erase inversion is refused explicitly.
+    # Wash retains paired texture resources for the captured erase state.
+    # Texture options use the same Qt conversions for Wash and Build-up.
+    # Keep family sensor normalization independently scoped above.
+    texture_qt_scope=family_qt_scope or (wash and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     raw_texture_enabled=params.get('Texture/Pattern/Enabled')
-    texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if family_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
+    texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if texture_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
     texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
     texture_qt_keys=('Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase')
     texture_qt_normalized=set()
@@ -102,7 +126,7 @@ def hatching_preset(data,root,params,name,catalog,external):
     # Ordinary Build-up Hatching reads these same texture flags with Qt
     # getBool before forwarding them to its dab cache. Canonicalize only the
     # private Pixel bridge; the original KPP remains the identity source.
-    if family_qt_scope and texture_enabled and texture_mode in (0,1,4,5,6,7,8,9,10,11):
+    if texture_qt_scope and texture_enabled and texture_mode in (0,1,4,5,6,7,8,9,10,11):
         params=dict(params)
         for key in (*texture_qt_keys,'Texture/Pattern/Enabled','PressureTexture/Strength/','Texture/Strength/UseCurve'):
             value=params.get(key)
@@ -126,14 +150,16 @@ def hatching_preset(data,root,params,name,catalog,external):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
     if texture_mode is not None and texture_mode not in (0,1,2,3,4,5,6,7,8,9,10,11):
         raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
-    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
-        raise ValueError('Hatching texture erase inversion is not implemented')
+    if texture_enabled and enabled(params.get('Texture/Pattern/AutoInvertOnErase')) and not wash:
+        raise ValueError('Hatching texture erase inversion is not implemented for Build-up')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_rotation=strip_unused_native_rotation(transformed)
     for node in transformed.findall('param'):
-        if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name')=='PaintOpAction':
+            if node.get('type')=='bytearray':node.attrib.pop('type')
+            node.text='1'
         if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
@@ -148,11 +174,12 @@ def hatching_preset(data,root,params,name,catalog,external):
         if node.get('name') in ('PressureAngle','PressureCrosshatching','PressureSeparation','PressureThickness'):
             transformed.remove(node)
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True);d=result['descriptor'];d['version']=47
+    native_image_geometry={}
+    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_hatching_source_capture=native_image_geometry);d=result['descriptor'];d['version']=47
     if d['tip'].get('autoNoise'):
         if d['tip'].get('profile',{}).get('kind')!='standard' or d['tip'].get('autoShape') or d['tip'].get('alphaThreshold'):
             raise ValueError('Hatching noise requires an ordinary standard procedural mask')
-        if 'texture' in d:raise ValueError('Hatching mask noise and texture cannot be combined')
+        if 'texture' in d and not (wash and enabled(params.get('Hatching/bool_opaquebackground'))):raise ValueError('Hatching mask noise and texture require opaque Wash')
         d['version']=204
     if d.get('behavior',{}).get('mirror'):d['version']=max(d['version'],94)
     for key in ('scatter','wet'):d.pop(key,None)
@@ -160,10 +187,41 @@ def hatching_preset(data,root,params,name,catalog,external):
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     def number(key,default,lo,hi):
         node=next((p for p in root.findall('param') if p.get('name')=='Hatching/'+key),None)
-        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
+        # Qt converts these plain, invalid ASCII words to zero. Keep special
+        # nonfinite spellings and more complex invalid input fail-closed.
+        native_zero=False
+        if key in ('angle','origin_x','origin_y','separation','thickness') and node is not None:
+            raw=_qt_guard_text(node)
+            text=raw.strip(' \t\r\n\v\f') if node.get('type')=='bytearray' else raw.strip()
+            canonical=re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text)
+            native_zero=bool(text and not canonical and re.fullmatch(r'[+-]?[A-Za-z0-9_]+',text) and text.lstrip('+-').lower() not in ('inf','nan'))
+            # Qt's C-locale double parser accepts ASCII digits only. Python
+            # accepts other decimal scripts, so recognize the bounded all-
+            # decimal case explicitly for QString and UTF-8 QByteArray.
+            try:
+                decimal_text=text.encode('latin-1').decode('utf-8') if node.get('type')=='bytearray' else text
+            except UnicodeError:
+                decimal_text=''
+            if decimal_text.isdecimal() and not decimal_text.isascii():native_zero=True
+        if native_zero:
+            value=0
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')!='bytearray':
+            # QString::toDouble uses Qt's C-locale number syntax. Python's
+            # float accepts some noncanonical spellings that Qt reads as zero;
+            # keep cases outside the proven subset fail-closed.
+            text=_qt_guard_text(node).strip()
+            if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
+                raise ValueError('Unsupported Hatching Qt numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
+        if native_zero:
+            pass
+        elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and node.get('type')=='bytearray':
             text=_qt_guard_text(node).strip(' \t\r\n\v\f')
             if text and not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text):
                 raise ValueError('Unsupported typed Hatching numeric encoding: '+key)
+            if text and not math.isfinite(float(text)):
+                raise ValueError('Unsupported Hatching nonfinite numeric: '+key)
             value=float(text) if text else 0
         elif key in ('angle','origin_x','origin_y','separation','thickness') and node is not None and not _qt_guard_text(node).strip():
             # Present empty QString converts to zero; only missing properties
@@ -218,19 +276,37 @@ def hatching_preset(data,root,params,name,catalog,external):
         dynamics['thickness']=[{'control':'off','minimum':0,'jitter':0,'curve':[[0,.5],[1,.5]]}]
     if enabled(params.get('Hatching/bool_opaquebackground')):
         h['opaqueBackground']=True;d['version']=max(d['version'],67)
+        if wash:
+            # WIP: retain the original auto-brush allocation geometry, not
+            # the user-resized dab size. The renderer does not consume this yet.
+            from krita_import import xml,auto_generator_diameter
+            from hatching_native_geometry import auto_geometry
+            definition=xml(params.get('brush_definition',''))
+            if definition.get('type')=='auto_brush':
+                generator=definition.find('MaskGenerator')
+                if generator is not None:
+                    h['nativeGeometry']=auto_geometry(auto_generator_diameter(generator,1),numeric(generator.get('ratio'),1),numeric(generator.get('spikes'),2),2 if definition.get('BrushVersion','1')=='1' else 1)
+            elif native_image_geometry:
+                h['nativeGeometry']={'version':2,'width':native_image_geometry['width'],'height':native_image_geometry['height']}
     if dynamics:h['dynamics']=dynamics
     d['hatching']=h
-    if erase:
+    if erase and not wash:
         from hatching_erase224 import hatching_erase224_scope
         d['version']=224
         d['behavior']['erase']=True
         if not hatching_erase224_scope(d):raise ValueError('Hatching Erase224 requires ordinary untextured root')
     if wash:
-        from hatching_wash223 import hatching_wash223_scope
-        d['version']=223
+        from hatching_wash223 import hatching_wash223_scope,hatching_opaque_wash263_scope,hatching_noisy_wash266_candidate,hatching_texture_wash267_candidate
+        opaque=h.get('opaqueBackground') is True
+        from independent_mask190 import COMPONENT190
+        if erase:d['behavior']['erase']=True
+        d['version']=267 if d.get('texture') else 266 if d['tip'].get('autoNoise') else 263 if opaque or erase or d['tip'].get('animation') or COMPONENT190.get() else 223
         d['behavior']['rendering']['accumulation']='alphaDarken'
-        if not hatching_wash223_scope(d):raise ValueError('Hatching Wash223 requires ordinary untextured root')
-    if texture_mode in (4,5,6,7,8,9,10,11):
+        scope_d={**d,'behavior':{k:v for k,v in d['behavior'].items() if k!='erase'}} if erase and not d.get('texture') and COMPONENT190.get() else d
+        if not opaque and COMPONENT190.get():scope_d={**scope_d,'hatching':{**scope_d['hatching'],'opaqueBackground':True}}
+        if not (hatching_texture_wash267_candidate(scope_d) if d['version']==267 else hatching_noisy_wash266_candidate(scope_d) if d['version']==266 else hatching_opaque_wash263_scope(scope_d) if d['version']==263 else hatching_wash223_scope(scope_d)):raise ValueError('Hatching Wash requires a supported root profile')
+        if d['version']==267 and any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching texture Wash267 requires supported root alpha texture')
+    if not wash and texture_mode in (4,5,6,7,8,9,10,11):
         from hatching_texture222 import hatching_texture222_scope
         d['version']=222
         if not hatching_texture222_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching Texture222 requires supported root alpha texture')

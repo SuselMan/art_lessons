@@ -7,7 +7,7 @@ import { hasIndependentMask190Scope, type Dab } from '@grafetto/shared'
 import { childSize187 } from '../../../../../../packages/shared/src/childAbsoluteSize187.testFixture'
 import { brush124, assets124, pixels124 } from '../../../../../../packages/shared/src/gihUnequalLightness124.testFixture'
 import { mask190ChildExecution, mask190RootExecution } from './independentMask190'
-import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs } from './brushExecutionContext'
+import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs, assertSameBrushExecutionContext } from './brushExecutionContext'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, type SecondarySamplingState } from './brushBehavior'
 import { captureLatchedRecordedPenInput, assertRecordedPen188Brush } from './recordedPen188'
 import { installBrushPixels } from './importedBrushes'
@@ -70,6 +70,34 @@ it('inherits unpressured master diameter even at zero parent pressure scale and 
  const resource=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,execution)
  expect(resource[0].size).toBe(7)
  expect(resource[0].sourceSize).toBe(7)
+})
+it('WIP retains a zero resource generator separately from child allocation',()=>{
+ const {root,child,execution}=pair()
+ child.tip.generatorSize={version:1,authoredDiameter:0}
+ root.behavior!.dual!.sizePolicy={kind:'resource',diameter:.01}
+ const input={...point(),generatorDiameter:20,generatorSourceScale:1}
+ // Synthetic capability only: public admission still rejects the option.
+ const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
+ expect(()=>assertBrushSourceInputs(child,[point()],undefined,experimental)).toThrow('Invalid generator diameter')
+ const out=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,experimental)
+ expect(out[0].generatorDiameter).toBe(0)
+ expect(out[0].sourceSize).toBe(1)
+ expect(out[0].size).toBe(0)
+})
+it('WIP keeps generator input on every resampled ordinary mask child request',()=>{
+ const {root,child,execution}=pair()
+ root.tip.generatorSize={version:1,authoredDiameter:0}
+ const experimental={...execution,maskRole190:{...execution.maskRole190!,needGenerator:true}}
+ const inputs=[{...point(),generatorDiameter:0,generatorSourceScale:.001},{...point(8,0),generatorDiameter:12,generatorSourceScale:.7}]
+ const state:SecondarySamplingState={remaining:0}
+ const out=secondaryBrushDabs(root,child,inputs,state,true,undefined,experimental)
+ expect(out.length).toBeGreaterThan(1)
+ for(const dab of out)expect(()=>assertBrushSourceInputs(child,[dab],undefined,experimental)).not.toThrow()
+ let replayState:SecondarySamplingState={remaining:0}
+ const replay=secondaryBrushDabs(root,child,inputs.slice(0,1),replayState,true,undefined,experimental)
+ replayState=structuredClone(replayState)
+ replay.push(...secondaryBrushDabs(root,child,inputs.slice(1),replayState,true,undefined,experimental))
+ expect(replay).toEqual(out)
 })
 it('keeps own child fan/geometry/pressure state invariant across chunks, savepoint clones and END',()=>{
  const {root,child,execution}=pair()
@@ -245,4 +273,26 @@ it('stationary195 child uses captured sourceTime in independently sampled size a
  const inputs=[0,25,50,75].map(sourceTime=>({...point(0,0),sourceTime,t:sourceTime}))
  const run=(chunks:Dab[][])=>{const sampling:SecondarySamplingState={remaining:0},state=beginBrushBehavior(inputs[0],execution),emitted:Dab[]=[],sizes:number[]=[];for(const chunk of chunks)for(const dab of secondaryBrushDabs(root,child,chunk,sampling,true,undefined,execution)){emitted.push(dab);sizes.push(...behaviorStampsForDab(child,dab,state,[1,1,1]).map(s=>s.size))}return{emitted,sizes}}
  const whole=run([inputs]);expect(run(inputs.map(d=>[d]))).toEqual(whole);expect(whole.emitted.map(d=>d.sourceTime)).toEqual(inputs.map(d=>d.sourceTime));expect(new Set(whole.sizes).size).toBeGreaterThan(1)
+})
+it('rejects a generator channel on legacy primary input before role execution',()=>{
+ const {root,primary}=pair()
+ expect(()=>assertBrushSourceInputs(root,[point()],undefined,primary)).not.toThrow()
+ expect(()=>assertBrushSourceInputs(root,[{...point(),generatorDiameter:0}],undefined,primary)).toThrow('Invalid generator diameter')
+ expect(()=>assertBrushSourceInputs(root,[],{...point(),generatorDiameter:0},primary)).toThrow('Invalid generator diameter')
+})
+
+it('validates precise generator scale before either mask role can change state',()=>{
+ const {root}=pair();root.behavior!.dual!.brush.tip.generatorSize={version:1,authoredDiameter:0}
+ const primary=mask190RootExecution(root)!,base={...point(),generatorDiameter:0,generatorSourceScale:.01}
+ expect(()=>assertBrushSourceInputs(root,[base],undefined,primary)).not.toThrow()
+ for(const generatorSourceScale of [undefined,NaN,-1,2])expect(()=>assertBrushSourceInputs(root,[{...base,generatorSourceScale}],undefined,primary)).toThrow('Invalid generator diameter')
+ const ordinary=pair()
+ expect(()=>assertBrushSourceInputs(ordinary.root,[{...point(),generatorSourceScale:.5}],undefined,ordinary.primary)).toThrow('Invalid generator diameter')
+})
+
+it('rejects a generator capture policy change during a mask gesture',()=>{
+ const {primary}=pair()
+ const changed={...primary,maskRole190:{...primary.maskRole190!,needGenerator:!primary.maskRole190!.needGenerator}}
+ expect(()=>assertSameBrushExecutionContext(primary,changed)).toThrow('execution role changed')
+ expect(()=>assertSameBrushExecutionContext(primary,structuredClone(primary))).not.toThrow()
 })

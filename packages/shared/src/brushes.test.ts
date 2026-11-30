@@ -104,6 +104,11 @@ describe('brush library contract', () => {
     child.behavior={version:2,rotation:{follow:0,random:'none',composition:{strength:1,additive:[native]}}}
     parent.behavior.dual={brush:child,blendMode:'multiply',sampling:'independent'}
     expect(brushRequiresRandomContext(parent)).toBe(true)
+    child.tip.generatorSize={version:1,authoredDiameter:0}
+    child.behavior={version:2,sequentialRandom:{version:1,kind:'qt5Taus88',policy:'scatterAxes'}}
+    expect(brushRequiresRandomContext(parent)).toBe(true)
+    delete child.behavior.sequentialRandom
+    expect(brushRequiresRandomContext(parent)).toBe(false)
     delete parent.behavior.dual
     parent.model='mixer';parent.mixer={load:0,pickup:0,strength:1,pickupDynamics:[native]}
     expect(brushRequiresRandomContext(parent)).toBe(true)
@@ -112,6 +117,17 @@ describe('brush library contract', () => {
     expect(brushRequiresRandomContext(parent)).toBe(false)
     parent.behavior.spacing={mode:'kritaAuto',coefficient:1,dynamics:[native]}
     expect(brushRequiresRandomContext(parent)).toBe(true)
+  })
+
+  it('admits thin standard Pixel only in the closed 233 scope', () => {
+    const data=library(),d=data.brushes[0].descriptor
+    d.version=233;d.category='paint';d.tip={kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'}
+    d.paperInteraction=0;d.flow=1;d.flowPer='stamp';d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+    expect(isBrushLibrary(data)).toBe(true)
+    d.tip.aspect=100.01;expect(isBrushLibrary(data)).toBe(false);d.tip.aspect=100
+    d.version=27;expect(isBrushLibrary(data)).toBe(false);d.version=233
+    d.behavior.erase=true;expect(isBrushLibrary(data)).toBe(false);delete d.behavior.erase
+    d.texture={id:'asset:'+'b'.repeat(64)} as never;expect(isBrushLibrary(data)).toBe(false)
   })
 
   it('requires the circular band and max-alpha accumulation together', () => {

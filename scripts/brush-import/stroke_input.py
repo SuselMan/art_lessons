@@ -111,7 +111,11 @@ def validate_policy(brush, depth=0, parent=None):
     behavior = brush.get('behavior', {})
     if not isinstance(behavior, dict) or 'strokeInput' not in behavior:
         return
-    if depth > 0 and not(depth==1 and independent_drawing_angle_pair(parent) and parent['behavior']['dual']['brush']is brush):
+    from hatching_wash223 import hatching_mask_wash265_candidate
+    h=parent.get('hatching') if isinstance(parent,dict) else None
+    projected={**parent,'hatching':{**h,'opaqueBackground':True}} if isinstance(h,dict) else parent
+    hatching_child=depth==1 and isinstance(projected,dict) and hatching_mask_wash265_candidate(projected) and parent.get('behavior',{}).get('dual',{}).get('brush') is brush
+    if depth > 0 and not(hatching_child or depth==1 and independent_drawing_angle_pair(parent) and parent['behavior']['dual']['brush']is brush):
         raise ValueError('Independent child stroke input policy is unsupported')
     policy = behavior['strokeInput']
     if (type(behavior.get('version')) is not int or behavior['version'] != 2

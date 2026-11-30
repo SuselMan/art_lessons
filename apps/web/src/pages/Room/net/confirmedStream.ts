@@ -106,6 +106,11 @@ export function createConfirmedStreamHandler({
       checkSnapshotBoundary()
       return
     }
+    // A durable retry may rebroadcast an older seq while its first delivery
+    // is still being revealed. The operation has not entered appliedOpIds yet;
+    // do not enqueue its dabs a second time. Do not dedupe by seq: an older
+    // first delivery can still be needed for replay.
+    if (pendingPreviewsRef.current.has(op.id)) return
     // Stroke ops are revealed progressively (#37 follow-up v2) rather than
     // committed on arrival — see the engine's onPreviewApplied option
     // above, which does the actual applyRemoteOp/syncFromLog once the

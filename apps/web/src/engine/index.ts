@@ -36,9 +36,10 @@ import { createCursorHistory, pushCursorHistory, startCursorDirection } from './
 import { brushExecutionContext, assertBrushSourceInputs, assertBrushExecutionContext, type BrushExecutionContext } from './src/presets/brushExecutionContext'
 import { createBrushRandomContext, brushRandomMetadata, assertBrushRandomContext } from './src/oplog/brushRandomContext'
 import { BrushMipCache } from './src/dabs/BrushMipCache'
-import{ copyBrushSourceContext,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
+import{ copyBrushSourceContext,strokeMayHaveGeneratorDiameter,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
 import { BrushPreparation, assertNativeImageAdmission,bindBrushPattern, bindBrushGradient,brushUsesStampEffects,brushPreparationPlan, brushPreparationBytes,brushPreparationTransientBytes, BRUSH_PREPARATION_BYTES,streamingSmudgeResources,streamingMaskResources, type BrushPreparationOptions, type BrushPreparationResult } from './src/dabs/BrushPreparation'
 import { importedAssetPixels } from './src/presets/importedBrushes'
+import { assertWideRandomMask190 } from './src/dabs/wideRandomMask190'
 import { hasOpenBrushStroke } from './src/oplog/openBrushStroke'
 import { clearReplayStart } from './src/oplog/clearReplayStart'
 import { cancelRestoreGeneration } from './restoreGeneration'
@@ -51,7 +52,7 @@ export type { CompositeItem } from './src/raster/LayerCompositor'
 import { pureWaterLayerProof } from './src/watercolor/pureWaterLayerProof'
 import { WatercolorSettlePlan, type WatercolorSettlePreview } from './src/raster/WatercolorSettlePlan'
 import { WatercolorCanonicalFIFO } from './src/watercolor/WatercolorCanonicalFIFO'
-import { WatercolorSettleQueue, type WatercolorSettleLifecycle } from './src/watercolor/WatercolorSettleQueue'
+import { WatercolorSettleQueue, type WatercolorSettleLifecycle, type WatercolorSettleQueueContext } from './src/watercolor/WatercolorSettleQueue'
 import { destroyField, type SettleField } from './src/buffers/SettleField'
 import { WC_HALF_RES_RADIUS_PX } from './src/watercolor/settleResolution'
 import { WatercolorPasses } from './src/raster/WatercolorPasses'
@@ -117,6 +118,12 @@ import {
   OperationLog, pixelReadLayerIds, pixelWriteLayerIds, type LogEntry, type PixelOperation,
 } from './src/oplog/OperationLog'
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
+import type { GeneratorInput264, GeneratorLiveInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
+import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
+import { GeneratorDurableTransfer264 } from './src/dabs/generatorDurableTransfer.wip'
+import { replayGeneratorInput264 } from './src/dabs/generatorInputReplay.wip'
+import { GeneratorLiveReconcile264 } from './src/dabs/generatorLiveReconcile264.wip'
+import { isGeneratorInputStrokeChunk264, type GeneratorSamplerSettings264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
 import {
   PENCIL_PRESETS, PENCIL_GRADES, GRAPHITE_GRAIN_DEFAULT,
@@ -368,6 +375,9 @@ export interface PencilEngineOptions {
   // over the socket from one place instead of every local call site having to
   // remember to.
   onLocalOperation?: (op: Operation) => void
+  /** Experimental generator transport: resolve only after durable handoff. */
+  onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
+  onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[], install: () => void) => Promise<void>
   // Fired once a peer's stroke reveal (previewOperation, #37 follow-up v2)
   // has finished playing back every dab — the caller must appendOperation it
   // ('remote') and re-sync derived state at that point, not on arrival, so
@@ -572,7 +582,7 @@ type EngineHandler = (data: PointerData) => void
 // 'local' (default) — a genuinely local action; triggers onLocalOperation for
 // broadcast. 'remote' — applying an operation that arrived from another
 // participant (room_state replay, peer_operation); must not be re-broadcast.
-export type OperationSource = 'local' | 'remote'
+export type OperationSource = 'local' | 'remote' | 'generatorRecovery264'
 
 // (#263) See PencilEngineAPI.peekUndo/peekRedo's own doc comments.
 export interface StructuralUndoRedoPeek {
@@ -660,12 +670,15 @@ export interface PencilEngineAPI {
   // read that has it applied.
   setDisplayFilter(ids: ReadonlySet<string> | null): void
   appendOperation(op: Operation, source?: OperationSource): void
+  appendRecoveredGenerator264(op: StrokeOperation): void
   /** (#537) The server has ordered this client's own operation `opId` at
    *  `seq`. Moves it from the pending tail of the log to its place in the
    *  room's true order and, if it had been painted before operations that now
    *  sort after it, re-settles the layers where that matters. False when there
    *  was nothing to confirm (already confirmed, never pending here). */
   confirmOperation(opId: string, seq: number): boolean
+  /** True only for pixels installed in this engine, not the server watermark. */
+  isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean
   /** (#537) The server refused this client's own pending operation for good:
    *  takes it back off the canvas and out of the history, so this client does
    *  not keep showing something nobody else will ever see. False when `opId`
@@ -1189,6 +1202,7 @@ function blobToDataUrl(blob: Blob): Promise<string | null> {
  *  everywhere else, and keeping the unpacking at the socket seam means a test
  *  can drive this without going through the codec. */
 export interface PeerLivePacket {
+  generatorLive264?: GeneratorLiveInput264
   brushRandom?: BrushRandomSeeds
   brushSource?:BrushSourceContext
   strokeId: string
@@ -1381,13 +1395,19 @@ interface PeerPreviewState {
  *  on screen meanwhile, swapped in whole when the replay has caught up. */
 class GridHostNotReady extends LayerTilesNotReady {constructor(outcome:GridWashNotReady,layerId?:string){super(outcome,layerId)}}
 interface GridAuthorCandidate {capability?:CanonicalBeginCapability;scratch?:RibbonStrokeScratch;input:PointerData;latest?:PointerData;end?:PointerData;snapshot:AuthorStartSnapshot;seeds:NonNullable<ReturnType<typeof createBrushRandomContext>>;strokeId:string;sampler:DabSystem;dabs:Dab[];binding?:GridWashBinding;blocked?:GridWashNotReady;committed:boolean;firstPublished?:boolean;firstElapsed?:number;finalizeEnd?:()=>void}
+/** State owned by one replay. This currently isolates ribbon chunks only;
+ * settle and smudge are still engine-owned. Do not use it as a transaction. */
+interface RebuildReplayContext {
+  chunks: Map<string, ReplayRibbonChunk>
+}
+
 interface RebuildJob {
   layerId: string
   gridBlocked?:GridWashNotReady
   gridProgress?:{opId:string;acceptedDabs:number}
   fresh: ILayerBuffer
-  /** The job's own replay-scratch cache: live washes keep theirs. */
-  chunks: Map<string, { strokeId: string; washStrokeId?: string; target: ILayerBuffer; scratch: RibbonStrokeScratch; lastDab: Dab }>
+  /** The job's replay-owned state; live washes keep their own cache. */
+  replay: RebuildReplayContext
   cp: Checkpoint | null
   /** Index in the layer's ops the replay began at (the checkpoint's reach). */
   start: number
@@ -1601,6 +1621,8 @@ export class PencilEngine implements PencilEngineAPI {
   private _charcoalGrainMode: number | undefined
   private _userId: string
   private _onLocalOperation?: (op: Operation) => void
+  private _onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
+  private _onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[], install: () => void) => Promise<void>
   private _onPreviewApplied?: (op: StrokeOperation) => void
   private readonly _snapshotDependentLayers = new Map<string, Set<string>>()
   private readonly _snapshotRepairRebuilds = new Set<string>()
@@ -1856,8 +1878,8 @@ export class PencilEngine implements PencilEngineAPI {
   private get _lostWashes() { return this._ribbonCache.lost }
   private get _spillJob() { return this._ribbonCache.spillJob }
   private _retireWashesOf(op: StrokeOperation): void { this._ribbonCache.retireWashesOf(op) }
-  private _replayChunkScratch(target: ILayerBuffer, strokeId: string | undefined, washId: string | undefined, dabs: Dab[], profile: RibbonProfile) {
-    return this._ribbonCache.replayChunkScratch(target, strokeId, washId, dabs, profile)
+  private _replayChunkScratch(target: ILayerBuffer, strokeId: string | undefined, washId: string | undefined, dabs: Dab[], profile: RibbonProfile, allowEmpty = false) {
+    return this._ribbonCache.replayChunkScratch(target, strokeId, washId, dabs, profile, allowEmpty)
   }
   private _trimChunkCache(): void { this._ribbonCache.trimChunkCache() }
   private _evictChunk(key: string, keep: boolean): void { this._ribbonCache.evictChunk(key, keep) }
@@ -2016,7 +2038,8 @@ export class PencilEngine implements PencilEngineAPI {
     failed: error => { this._wcAsyncError = error },
   })
 
-  private readonly _settleQueue = new WatercolorSettleQueue({
+  private _liveSettleQueueContext(): WatercolorSettleQueueContext {
+    return {
     beforeStart: () => {
       if (this._fieldReleaseTimer) { clearTimeout(this._fieldReleaseTimer); this._fieldReleaseTimer = 0 }
     },
@@ -2030,7 +2053,10 @@ export class PencilEngine implements PencilEngineAPI {
     continuationFailed: error => { this._wcAsyncError = error; this._cancelSettle() },
     noteActivity: now => { this._washActiveAt = now },
     scheduleFieldRelease: () => this._scheduleFieldRelease(),
-  })
+    }
+  }
+
+  private readonly _settleQueue = new WatercolorSettleQueue(this._liveSettleQueueContext())
 
   private readonly _watercolorPasses = new WatercolorPasses({
     gl: () => this.gl,
@@ -2072,7 +2098,7 @@ export class PencilEngine implements PencilEngineAPI {
     nibDrawCost: (tile, dab, preset) => this._nibDrawCost(tile, dab, preset),
     nibTouchesTile: (tile, dab, preset) => this._nibTouchesTile(tile, dab, preset),
     pageSize: () => this._pageSize(),
-    paintBrushStroke: (target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime) => this._paintBrushStroke(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime),
+    paintBrushStroke: (target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime,generatorSecondaryInput264) => this._paintBrushStroke(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime,generatorSecondaryInput264),
     resolveWithinSheet: (target, r) => this._resolveWithinSheet(target, r),
     revealAfterBatch: (tile, bounds, prev) => this._revealAfterBatch(tile, bounds, prev),
     revealBeforeBatch: (tile, bounds) => this._revealBeforeBatch(tile, bounds),
@@ -2100,7 +2126,11 @@ export class PencilEngine implements PencilEngineAPI {
    *  kept — see _diffuseField. */
   /** (§17.49) The settle's field: one entry, at exactly the size of the
    *  settle that asked for it last - see _diffuseFieldFor. */
-  private _fieldCache: Array<SettleField> = []
+  // Ownership wrapper keeps field-cache identity explicit. The active engine
+  // still owns this instance; isolated replay must use a different owner.
+  private readonly _liveSettleFields: { fields: Array<SettleField> } = { fields: [] }
+  private get _fieldCache(): Array<SettleField> { return this._liveSettleFields.fields }
+  private set _fieldCache(fields: Array<SettleField>) { this._liveSettleFields.fields = fields }
   // (#494) The transform, selection and image blits — see blitPasses.ts.
   private _passes!: BlitPasses
   private _quadBuf!: WebGLBuffer
@@ -2306,6 +2336,140 @@ export class PencilEngine implements PencilEngineAPI {
   private _strokePreset: string
   private _strokeColor: [number, number, number]
   private _strokeDabs: Dab[]
+  // Experimental author capture. Kept private while server admission and
+  // operation-aware rendering remain closed. Never silently truncate a stroke.
+  private _generatorInput264: GeneratorAuthorCapture264 | null = null
+  private _generatorTransfer264: GeneratorDurableTransfer264 | null = null
+  private _generatorTransferCapture264: GeneratorAuthorCapture264 | null = null
+  private _generatorTransferBusy264 = false
+  private _generatorTransferKick264?: () => void
+  private _beginGeneratorTransfer264(capture:GeneratorAuthorCapture264, operation:StrokeOperation, layers:string[]):void {
+    if (this._generatorTransfer264) {
+      if (this._generatorTransferCapture264 !== capture) throw Error('generator input: previous transfer is pending')
+      this._generatorTransferKick264?.()
+      return
+    }
+    const callback = this._onDurableGeneratorBatch264
+    const installed = new Set<string>()
+    const transfer = new GeneratorDurableTransfer264(capture,operation,layers,()=>nanoid(10),async ops => {
+      if (!callback) throw Error('generator input: durable transport unavailable')
+      await callback(ops, () => {
+        if (this._destroyed) throw Error('generator input: engine disposed before history installation')
+        for (const op of ops) {
+          if (installed.has(op.id)) continue
+          try { this._log.append(op,{pending:true},false) }
+          catch (error) {
+            if (this._log.doneOperations().some(existing => existing.id === op.id)) installed.add(op.id)
+            throw error
+          }
+          installed.add(op.id)
+        }
+      })
+    })
+    this._generatorTransfer264 = transfer
+    this._generatorTransferCapture264 = capture
+    const attempt = () => {
+      if (this._destroyed || this._generatorTransfer264 !== transfer || this._generatorTransferBusy264) return
+      this._generatorTransferBusy264 = true
+      void transfer.drain().then(() => {
+        this._generatorTransferBusy264 = false
+        if (this._generatorTransfer264 !== transfer) return
+        if (capture.hasReadyBatch()) { attempt(); return }
+        if (capture.ended) {
+          this._generatorTransfer264 = null
+          this._generatorTransferCapture264 = null
+          this._generatorTransferKick264 = undefined
+        }
+      }).catch(error => {
+        this._generatorTransferBusy264 = false
+        console.error('generator input handoff failed; retrying retained capture',error)
+        if (!this._destroyed && this._generatorTransfer264 === transfer) setTimeout(attempt, 1000)
+      })
+    }
+    this._generatorTransferKick264 = attempt
+    attempt()
+  }
+  private _generatorChildSampler264: DabSystem | null = null
+  private _generatorLiveOffset264 = 0
+  // WIP: scoped to the destination so a history rebuild cannot reuse a live
+  // gesture's samplers. Public admission remains closed until every replay
+  // path and failure recovery is covered.
+  private _generatorReplay264 = new WeakMap<object, Map<string, { root:DabSystem; child:DabSystem; settings:GeneratorSamplerSettings264; identity:string; nextSequence:number; inputState:'initial'|'active'|'ended'; watermark:GeneratorLiveReconcile264 }>>()
+  private _generatorReplayFailed264 = new WeakSet<object>()
+  private _replayGeneratorChunk264(target:ILayerBuffer, op:StrokeOperation, spreadSettle:boolean, liveStart?:number):void {
+    if(this._generatorReplayFailed264.has(target))throw Error('generator replay: target requires rebuild after failure')
+    if (!isGeneratorInputStrokeChunk264(op) || !op.generatorInput264 || !op.strokeId) throw Error('generator replay: invalid chunk')
+    let gestures=this._generatorReplay264.get(target)
+    if (!gestures) { gestures=new Map(); this._generatorReplay264.set(target,gestures) }
+    const key=JSON.stringify([op.userId,op.strokeId])
+    const identity=JSON.stringify([op.layerId,op.tool,op.preset,op.color,op.washId,op.brushRandom,op.brushSource])
+    let entry=gestures.get(key)
+    if (!entry) {
+      const settings=op.generatorInput264.sampler
+      if (!settings || (liveStart===undefined ? op.generatorInput264.sequence!==0 : liveStart!==0) || gestures.size>=128) throw Error('generator replay: missing settings, sequence, or too many gestures')
+      const root=new DabSystem(), child=new DabSystem()
+      const snapshot:AuthorStartSnapshot={opts:{...this._opts,tool:op.tool,pencilType:op.preset,size:settings.initialSize,opacity:settings.opacity},layerId:op.layerId,initialDirection:settings.initialDirection,cameraAngle:settings.cameraAngle,nibAngle:settings.nibAngle,nibAnchor:settings.nibAnchor,tiltResponse:settings.tiltResponse,extraLayerIds:[],dispatchNow:0,brushSource:op.brushSource}
+      const execution=brushExecutionContext(op.brushRandom,op.brushSource)
+      this._configureAuthorSampler(root,snapshot,execution)
+      this._configureAuthorSampler(child,snapshot,execution)
+      entry={root,child,settings:{...settings},identity,nextSequence:0,inputState:'initial',watermark:new GeneratorLiveReconcile264()}
+    } else if (entry.identity!==identity || op.generatorInput264.sampler && JSON.stringify(entry.settings)!==JSON.stringify(op.generatorInput264.sampler)) throw Error('generator replay: changed gesture identity')
+    if(!entry)throw Error('generator replay: missing state')
+    if(liveStart===undefined && op.generatorInput264.sequence!==entry.nextSequence)throw Error('generator replay: out of order chunk')
+    const replay=entry
+    try {
+      const skip=liveStart===undefined ? replay.watermark.claimConfirmed(op.generatorInput264.operations) : replay.watermark.claimLive(liveStart,op.generatorInput264.operations)
+      if(skip===undefined)throw Error('generator replay: conflicting live input requires rebuild')
+      const remaining=op.generatorInput264.operations.slice(skip)
+      if(!remaining.length) {
+        if(liveStart===undefined)replay.nextSequence++
+        if(liveStart===undefined && op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
+        return
+      }
+      const batch={version:1 as const,operations:remaining,...(replay.inputState==='initial' ? {sampler:op.generatorInput264.sampler} : {})}
+      const result=replayGeneratorInput264(replay.root,replay.inputState,batch,(input,dabs,childInput)=>
+        this._paintGeneratorInput264(target,op,replay.root,replay.settings,input,dabs,childInput,spreadSettle),replay.child)
+      replay.inputState=result.state
+      if(liveStart===undefined)replay.nextSequence++
+      if(liveStart===undefined && op.strokeEnd)gestures.delete(key);else gestures.set(key,replay)
+    } catch(error) {
+      // Painting can have partially changed the target. Never continue on it
+      // as though the failed chunk had been atomic; a fresh rebuild owns a
+      // different target and therefore a fresh replay lifecycle.
+      gestures.clear()
+      this._generatorReplayFailed264.add(target)
+      throw error
+    }
+  }
+  private _paintGeneratorInput264(target:ILayerBuffer,op:StrokeOperation,root:DabSystem,settings:GeneratorSamplerSettings264,input:GeneratorInput264,dabs:readonly Dab[],childInput:readonly Dab[],spreadSettle:boolean):void {
+    if (!op.strokeId) throw Error('generator replay: missing stroke id')
+    const baked=[...dabs]
+    bakeDabOpacity(baked,input.speed,op.tool,op.preset,settings.opacity,input.baseSize,root.spacingFactor)
+    this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
+  }
+  private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
+    const capture=this._generatorInput264
+    const first=this._generatorLiveOffset264===0 ? capture?.snapshot()[0]?.sampler : undefined
+    capture?.append(input)
+    if (capture?.hasReadyBatch() && this._strokeId && this._strokeLayerId) {
+      const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      this._beginGeneratorTransfer264(capture,operation,[this._strokeLayerId,...this._strokeExtraLayerIds])
+    }
+    if(capture && this._onLiveStrokeDabs && this._strokeId && this._strokeLayerId) {
+      // Snapshot is empty before START; obtain the sampler after appending it.
+      const sampler=first ?? (this._generatorLiveOffset264===0 ? capture.snapshot()[0]?.sampler : undefined)
+      const start=this._generatorLiveOffset264++
+      const packetSeq=this._livePacketSeq++
+      for(const layerId of [this._strokeLayerId,...this._strokeExtraLayerIds]) {
+        this._onLiveStrokeDabs({strokeId:this._strokeId,layerId,tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,
+          packetSeq,dabs:[],generatorLive264:{start,batch:{version:1,operations:[{...input}],...(sampler?{sampler}: {})}},
+          ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})})
+      }
+    }
+    return this._generatorChildSampler264?.generatorRawPoint264(input.kind,input.x,input.y,input.pressure,input.tiltX,input.tiltY,input.baseSize,input.speed,input.normalizedSpeed,input.time,{...(input.sourceTwist===undefined?{}:{sourceTwist:input.sourceTwist}),...(input.sourceTangentialPressure===undefined?{}:{sourceTangentialPressure:input.sourceTangentialPressure})})??[]
+  }
   /** (#573) The last dab of the gesture's previous chunk, once
    *  _flushStrokeChunk has emptied _strokeDabs — so the next batch still
    *  knows its predecessor. Without it the first dab after every 800-dab
@@ -2362,7 +2526,7 @@ export class PencilEngine implements PencilEngineAPI {
     add(this._strokeLayerId?this._layers.get(this._strokeLayerId):undefined,this._ribbonStrokeScratch)
     if(this._gridAuthor?.capability&&canonicalBeginIsStamp(this._gridAuthor.capability))add(this._layers.get(this._gridAuthor.snapshot.layerId),this._gridAuthor.scratch)
     for(const chunk of this._replayRibbonChunks.values())add(chunk.target,chunk.scratch)
-    for(const job of this._rebuildJobs.values())for(const chunk of job.chunks.values())add(chunk.target,chunk.scratch)
+    for(const job of this._rebuildJobs.values())for(const chunk of job.replay.chunks.values())add(chunk.target,chunk.scratch)
     return result
   }
   private _canonicalBeginOwners(target?:ILayerBuffer):CanonicalBeginOwnerInfo[]{
@@ -2608,11 +2772,13 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.inputKnots=!!(spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
     sampler.captureSourceTime=!!spacingBrush && brushRequiresSourceTime(spacingBrush)
     sampler.initialDirection=snapshot.initialDirection
-    sampler.captureSourceAngle=(spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
-    sampler.captureSourceSize = !!spacingBrush && ((spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
+    sampler.captureSourceAngle=(spacingBrush?.version===265||spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
+    sampler.captureMarker258 = spacingBrush?.version===258
+    sampler.captureGeneratorSize = spacingBrush?.tip.generatorSize?.version===1||spacingBrush?.behavior?.dual?.brush.tip.generatorSize?.version===1
+    sampler.captureSourceSize = sampler.captureGeneratorSize || !!spacingBrush && (!!spacingBrush.hatching?.nativeGeometry||(spacingBrush.version===265||spacingBrush.version===260||spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
     const sourceSpacing:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>|undefined = spacingBrush?.grid?{mode:'diameter',coefficient:spacingBrush.grid.width*spacingBrush.grid.scale/Math.max(.01,snapshot.opts.size),isotropic:true}:spacingBrush?.behavior?.spacing ?? (spacingBrush && (spacingBrush.behavior?.sequentialRandom || sampler.recordedPen188) ? {mode:'diameter' as const,coefficient:spacingBrush.spacing} : undefined)
     sampler.autoSpacing = spacingBrush && sourceSpacing
-      ? { mode:sourceSpacing.mode, coefficient: sourceSpacing.coefficient, dynamics:sourceSpacing.dynamics, isotropic:sourceSpacing.isotropic, axisScale:sourceSpacing.axisScale, angleOffset:sourceSpacing.angleOffset, brush: { ...spacingBrush, scatter: undefined }, sizeMultiplier: this._dabSizeScale(snapshot.opts.tool, snapshot.opts.pencilType) }
+      ? { mode:sourceSpacing.mode, coefficient: sourceSpacing.coefficient, dynamics:sourceSpacing.dynamics, isotropic:sourceSpacing.isotropic, axisScale:sourceSpacing.axisScale, angleOffset:sourceSpacing.angleOffset, brush: spacingBrush.version===265?spacingBrush:{ ...spacingBrush, scatter: undefined }, sizeMultiplier: this._dabSizeScale(snapshot.opts.tool, snapshot.opts.pencilType) }
       : null
     const stampBrush = snapshot.opts.tool === 'digitalBrush'
       && digitalBrushFromPreset(snapshot.opts.pencilType).flowPer === 'stamp'
@@ -2770,7 +2936,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _acceptGridAuthorDabs(dabs:readonly Dab[]):void{
     this._strokeDabs.push(...dabs)
     for(const dab of dabs)this._noteChunkDab(dab)
-    if(this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
+    if(!this._generatorInput264&&this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
     if(this._gridAuthor&&!this._gridAuthor.firstPublished&&dabs.some(isGridRenderableDab137)){this._gridAuthor.firstPublished=true;this._flushStrokeChunk()}
     else if(this._strokeDabs.length>=STROKE_DAB_CHUNK_LIMIT||this._chunkSpanExceeded())this._flushStrokeChunk()
   }
@@ -3128,6 +3294,8 @@ export class PencilEngine implements PencilEngineAPI {
     }
     this._userId = options.userId ?? 'local'
     this._onLocalOperation = options.onLocalOperation
+    this._onDurableGeneratorOperation264 = options.onDurableGeneratorOperation264
+    this._onDurableGeneratorBatch264 = options.onDurableGeneratorBatch264
     this._onPreviewApplied = options.onPreviewApplied
     this._onSnapshotHistoryRepairNeeded = options.onSnapshotHistoryRepairNeeded
     this._onQueuedOperationApplied = options.onQueuedOperationApplied
@@ -3393,12 +3561,18 @@ export class PencilEngine implements PencilEngineAPI {
    *  after applying — see `PencilEngineOptions.onLocalOperation`. Callers
    *  applying a `room_state` snapshot or a `peer_operation` must pass
    *  'remote' so the op is not echoed back to the server. */
+  appendRecoveredGenerator264(op: StrokeOperation): void {
+    if (!isGeneratorInputStrokeChunk264(op)) throw Error('generator recovery: invalid input')
+    if (this._destroyed || this._contextLost || this.gl.isContextLost() || !this._layers.has(op.layerId)) throw Error('generator recovery: target unavailable')
+    this.appendOperation(op, 'generatorRecovery264')
+  }
+
   appendOperation(op: Operation, source: OperationSource = 'local'): void {
     assertBrushRandomContext(op)
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if((brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     if(!hasValidStrokeEndSample(op)) throw new Error('Invalid stroke endpoint sample')
     // (#536, §17.58) A peer's watercolour operation arriving while a settle is
@@ -3466,7 +3640,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _appendOperationNow(op:Operation,source:OperationSource,canonicalExecution=false,alreadyLogged=false):void{
     try{this._appendOperationNowBody(op,source,canonicalExecution,alreadyLogged)}catch(error){
-      if(!(error instanceof LayerTilesNotReady))throw error
+      if(!(error instanceof LayerTilesNotReady) || source === 'generatorRecovery264')throw error
       const layers=pixelWriteLayerIds(op)
       const sourceLayer=error.layerId
       if(sourceLayer)this._blockGridLayer(sourceLayer,error.outcome)
@@ -3504,7 +3678,7 @@ export class PencilEngine implements PencilEngineAPI {
     // (#537) Local: the pending tail, applied ahead of the server's order.
     // Remote: already ordered, so into the confirmed region at its seq — which
     // is below any pending operation of this client's own.
-    const overtaken = alreadyLogged ? [] : this._log.append(op, source === 'local' ? { pending: true } : { serverSeq: op.seq })
+    const overtaken = alreadyLogged ? [] : this._log.append(op, source !== 'remote' ? { pending: true } : { serverSeq: op.seq })
     // Marked before the switch below applies it, not after: a merge or a
     // duplicate checkpoints its result on the spot, and a layer already known
     // to be out of order must refuse that checkpoint (_takeCheckpoint).
@@ -3620,6 +3794,35 @@ export class PencilEngine implements PencilEngineAPI {
           this._checkpointBeforeWash(op.layerId, op.washId, op.userId, op.timestamp, op.id)
         }
         if (buf) {
+          // WIP operation-only input has its own sampler lifecycle. It cannot
+          // pass through strokeDabs or the live-dab claim path. Admission is
+          // still closed until live reconciliation and recovery are wired.
+          if (op.generatorInput264) {
+            if (this._generatorReplayFailed264.has(buf)) {
+              if (source === 'generatorRecovery264') throw Error('generator recovery: target requires rebuild')
+              if (op.strokeEnd) {
+                if (op.strokeId) this._peerLiveStrokes.delete(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+                this._unsettledLayers.add(op.layerId)
+              }
+              break
+            }
+            try { this._replayGeneratorChunk264(buf,op,false) } catch (error) {
+              this._generatorReplayFailed264.add(buf)
+              if (source === 'generatorRecovery264') throw error
+              if (op.strokeId) {
+                const failed=this._peerLiveStrokes.get(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+                if (failed) failed.desynced=true
+                if (op.strokeEnd) this._peerLiveStrokes.delete(liveStrokeKey(op.userId,op.strokeId,op.layerId))
+              }
+              if (op.strokeEnd) this._unsettledLayers.add(op.layerId)
+              break
+            }
+            if (source === 'remote') this._claimLivePaintedDabs(op,op.generatorInput264.operations.length)
+            this._snapshots.markDirty(op.layerId)
+            if (op.layerId !== this._activeId) this._invalidateSplitCache()
+            this._displayIfNotSuspended()
+            break
+          }
           // Smudge (#416) needs no seeding here anymore: an operation is
           // self-sufficient again, because the imprint the tool carries is
           // reset at every gesture boundary and rebuilt from this op's own
@@ -4010,6 +4213,10 @@ export class PencilEngine implements PencilEngineAPI {
     return this._opQueue.length ? [...done, ...this._opQueue.map(q => q.op)] : done
   }
 
+  isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean {
+    return this._snapshots.isCovered(layerId, seq)
+  }
+
   /** Undoes this user's own latest done operation — and, unlike before #103,
    *  broadcasts it: wraps the target's id in an `operation_undo` and runs it
    *  through the normal `appendOperation` path (so `onLocalOperation` fires,
@@ -4142,6 +4349,9 @@ export class PencilEngine implements PencilEngineAPI {
   async prepareBrush(preset: string, options: BrushPreparationOptions = {}): Promise<BrushPreparationResult> {
     if (this._destroyed || this._contextLost || options.signal?.aborted) return { status: 'cancelled' }
     const descriptor = digitalBrushFromPreset(preset)
+    // Wide Mask190 admission covers the complete root/child bank before
+    // selected-brush program compilation or any asynchronous upload starts.
+    const wideMask190=descriptor.version===190&&assertWideRandomMask190(descriptor,()=>this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const beginCapability=this._beginCapability(descriptor)
     const plan=brushPreparationPlan(descriptor),capabilities=plan.capabilities
     const gradient=descriptor.texture?.material?.kind==='gradient'||descriptor.tip.color && 'gradient' in descriptor.tip.color ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
@@ -4164,7 +4374,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'canvasEffect')this._smudge.prepareCanvasEffect()
       else if(painter === 'polygonFill')this._brush.preparePolygon()
       else if(painter === 'grid'){if(this._isGrid137Brush(descriptor))this._brush.prepareGridWash();this._smudge.prepareGrid()}
-      else if(painter === 'hatching')this._brush.prepareHatching(descriptor.version===204||descriptor.version===222)
+      else if(painter === 'hatching')this._brush.prepareHatching(descriptor.version===204||descriptor.version===222||descriptor.version===265||descriptor.version===266||descriptor.version===267)
       else if(painter === 'sketchLines'){if(descriptor.bristle?.version===2)this._brush.prepareBristleInk(descriptor.bristle.ink,descriptor.bristle.antialias,descriptor.bristle.compositing,descriptor);else if(hasBristleNativePointCoverage(descriptor))this._brush.prepareBristleNativeAA142();else if(descriptor.bristle&&!descriptor.bristle.antialias&&!descriptor.bristle.compositing)this._brush.prepareBristleRequests();else this._brush.prepareSketchLines()}
       else if(painter === 'requestWash')this._brush.prepareParticleWash()
       else if(painter === 'bristleWash')this._brush.prepareBristleWash()
@@ -4198,6 +4408,9 @@ export class PencilEngine implements PencilEngineAPI {
     // Same immutable preset callers share one generation; raw aliases remain
     // separate keys until their full preparation plans are proven equivalent.
     if (this._destroyed || this._contextLost || options.signal?.aborted) return { status: 'cancelled' }
+    const releaseWide=wideMask190?this._brush.leaseSelectedWideMaskResources(resources):undefined
+    let failed=false
+    try {
     if (this._brushPreparationPreset !== preparationKey) {
       this._brushPreparationGeneration++
       this._brushPreparation.cancel()
@@ -4216,6 +4429,8 @@ export class PencilEngine implements PencilEngineAPI {
       return { status: 'skipped' }
     }
     return result
+    } catch(error) { failed=true;throw error }
+    finally { if(failed){try{releaseWide?.()}catch{/* Preserve the preparation error. */}}else releaseWide?.() }
   }
 
   setPencil(type: string): void  {if(type!==this._opts.pencilType&&this._gridAuthor?.committed&&this._authorInput.isParked)this._cancelOwnedAuthor(false);if(type!==this._opts.pencilType)this._cancelGridAuthorStart();this._opts.pencilType = type}
@@ -4599,8 +4814,11 @@ export class PencilEngine implements PencilEngineAPI {
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if((brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
+    // Generator input has its own ordered sampler; commit it directly instead
+    // of sending empty dabs through the peer preview queue.
+    if (op.generatorInput264) { this._onPreviewApplied?.(op); return }
     if (this.isSnapshotHistoryRepairPending(op.layerId)) { this._onPreviewApplied?.(op); return }
     if (this._contextLost || this.gl.isContextLost()) {
       // This callback commits the confirmed operation, not just its preview.
@@ -4711,7 +4929,7 @@ export class PencilEngine implements PencilEngineAPI {
         const op = entry.op
         return !entry.pending && entry.goneReason !== 'reject' && op.type === 'stroke'
           && op.userId === peerId && op.strokeId === packet.strokeId && op.layerId === packet.layerId
-          ? count + strokeDabs(op).length : count
+          ? count + (op.generatorInput264?.operations.length ?? strokeDabs(op).length) : count
       }, 0) : 0
       live = {
         peerId, strokeId: packet.strokeId, layerId: packet.layerId, tool: packet.tool,
@@ -4729,6 +4947,41 @@ export class PencilEngine implements PencilEngineAPI {
     // deleted): drop the packet and stop trusting the stream for this gesture
     // rather than silently losing dabs the watermark would still count.
     if (!buf) { live.desynced = true; return }
+
+    if (packet.generatorLive264) {
+      const incoming = packet.generatorLive264
+      const alreadyEnded = this._log.entries.some(entry => {
+        const op = entry.op
+        return !entry.pending && entry.goneReason !== 'reject' && op.type === 'stroke'
+          && op.userId === peerId && op.strokeId === packet.strokeId && op.layerId === packet.layerId
+          && !!op.generatorInput264 && !!op.strokeEnd
+      })
+      if (alreadyEnded) { live.ended = true; this._peerLiveStrokes.delete(key); return }
+      if (incoming.start !== live.liveOffset) { live.desynced = true; return }
+      const last = incoming.batch.operations[incoming.batch.operations.length - 1]
+      const operation: StrokeOperation = {
+        id: packet.strokeId, type: 'stroke', userId: peerId, timestamp: 0,
+        layerId: packet.layerId, tool: packet.tool, preset: packet.preset, color: packet.color,
+        strokeId: packet.strokeId, generatorInput264: incoming.batch,
+        ...(last?.kind === 'end' ? { strokeEnd: true } : {}),
+        ...(packet.washId ? { washId: packet.washId } : {}),
+        ...brushRandomMetadata(packet.brushRandom,packet.brushSource),
+      }
+      try { this._replayGeneratorChunk264(buf,operation,false,incoming.start) } catch {
+        this._generatorReplayFailed264.add(buf)
+        live.desynced = true
+        // Some pixels may have been painted before the sampler failed. Keep
+        // the gesture until durable END, then rebuild from confirmed history.
+        live.paintedTotal = Math.max(live.paintedTotal,live.committedOffset+1)
+        return
+      }
+      live.liveOffset += incoming.batch.operations.length
+      live.paintedTotal = Math.max(live.paintedTotal,live.liveOffset)
+      this._snapshots.markDirty(packet.layerId)
+      if (packet.layerId !== this._activeId) this._invalidateSplitCache()
+      this._displayIfNotSuspended()
+      return
+    }
 
     // (#536, ADR 011 §17.51) Not painted: a peer's watercolour lands when its
     // operation does, through the replay path - one settle per operation,
@@ -5396,7 +5649,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (job.timer) clearTimeout(job.timer)
     this._rebuildJobs.delete(layerId)
     if (this._settle && this._jobOwnsSettle(job)) this._completeSettle()
-    for (const c of job.chunks.values()) c.scratch.destroy()
+    for (const c of job.replay.chunks.values()) c.scratch.destroy()
     this._forgetWashesOf(job.fresh) // (§17.68)
     this._invalidateCanonicalBeginOwners(job.fresh,'prefix')
     job.fresh.destroy()
@@ -5451,8 +5704,8 @@ export class PencilEngine implements PencilEngineAPI {
         fresh.restoreTileContent(rect, pixels)
       }
     }
-    const job: RebuildJob = { layerId, fresh, chunks: new Map(), cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
-    if (best) this._seedWashes(best.cp, fresh, job.chunks) // (§17.56)
+    const job: RebuildJob = { layerId, fresh, replay: { chunks: new Map() }, cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
+    if (best) this._seedWashes(best.cp, fresh, job.replay.chunks) // (§17.56)
     this._rebuildJobs.set(layerId, job)
     job.timer = setTimeout(() => this._stepRebuildJob(job), 0)
   }
@@ -5485,7 +5738,7 @@ export class PencilEngine implements PencilEngineAPI {
     const gl = this.gl
     const t0 = performance.now()
     const live = this._replayRibbonChunks
-    this._replayRibbonChunks = job.chunks
+    this._replayRibbonChunks = job.replay.chunks
     this._inJobStep = true
     try {
       let i = job.start + job.applied.length
@@ -5510,7 +5763,7 @@ export class PencilEngine implements PencilEngineAPI {
       job.gridBlocked=error.outcome
       return
     } finally {
-      job.chunks = this._replayRibbonChunks
+      job.replay.chunks = this._replayRibbonChunks
       this._replayRibbonChunks = live
       this._inJobStep = false
     }
@@ -5649,7 +5902,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _jobOwnsSettle(job: RebuildJob): boolean {
     const scratch = this._settle?.scratch
-    for (const c of job.chunks.values()) if (c.scratch === scratch) return true
+    for (const c of job.replay.chunks.values()) if (c.scratch === scratch) return true
     return false
   }
 
@@ -5683,7 +5936,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._replayRibbonChunks.delete(k)
     }
     if (old) {this._invalidateCanonicalBeginOwners(old,'prefix');this._forgetWashesOf(old)} // (§17.68)
-    for (const [k, c] of job.chunks) this._replayRibbonChunks.set(k, c)
+    for (const [k, c] of job.replay.chunks) this._replayRibbonChunks.set(k, c)
     this._trimChunkCache() // (§17.68)
     // This author's open wash was painted over the old tiles.
     if (this._wash?.layerId === layerId) this._clearWash()
@@ -5791,6 +6044,8 @@ export class PencilEngine implements PencilEngineAPI {
    *  replay's business. Smudge carriers are scoped to the target buffer too,
    *  so another layer or temporary replay cannot replace a live imprint. */
   private _dropCarriedGestureState(buf: ILayerBuffer): void {
+    this._generatorReplay264.delete(buf)
+    this._generatorReplayFailed264.delete(buf)
     if (!this._historicalSourceDepth && this._settle) this._completeSettle() // (§17.52) before the scratch goes
     for (const [key, chunk] of this._replayRibbonChunks) {
       if (chunk.target !== buf) continue
@@ -5989,6 +6244,7 @@ export class PencilEngine implements PencilEngineAPI {
     switch (op.type) {
       case 'stroke': {
         this._retireWashesOf(op) // (§17.57)
+        if(op.generatorInput264){this._replayGeneratorChunk264(buf,op,spreadSettle);break}
         // Smudge (#416): nothing to seed — see appendOperation's own stroke
         // case for why replay/undo/redo is deterministic from the op's own
         // dabs alone now.
@@ -6351,6 +6607,7 @@ export class PencilEngine implements PencilEngineAPI {
   // ─── Checkpoints ─────────────────────────────────────────────────────────────
 
   private _maybeCheckpoint(layerId: string): void {
+    if (this._generatorInput264 || this._generatorTransfer264) return
     if (this._wcAsyncFinish && this._wcCanonical.pending) return
     // (#150) O(1) incremental count instead of a full `layerPixelOps(layerId)`
     // log scan on every stroke/image_import/layer_transform completion — see
@@ -7058,7 +7315,7 @@ export class PencilEngine implements PencilEngineAPI {
     for (const op of pageOps) { assertBrushRandomContext(op); if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if((brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     } }
     const changed = this._snapshotIO.absorbHistorical(pageOps)
     for (const op of changed) {
@@ -7339,7 +7596,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._cancelLiveDabFlush()
     // Only accepted input has entered _strokeDabs; cancellation may discard the
     // parked remainder but must first preserve that accepted prefix and its END.
-    if(!lost&&this._gridAuthor?.committed&&this._strokeId&&this._strokeLayerId&&(!this._gridAuthor.capability||!canonicalBeginIsStamp(this._gridAuthor.capability)||this._gridAuthor.strokeId===this._strokeId)){
+    if(!lost&&!this._generatorInput264&&this._gridAuthor?.committed&&this._strokeId&&this._strokeLayerId&&(!this._gridAuthor.capability||!canonicalBeginIsStamp(this._gridAuthor.capability)||this._gridAuthor.strokeId===this._strokeId)){
       this._flushStrokeChunk()
       const op:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
         tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,dabs:[],timestamp:Date.now(),
@@ -7353,6 +7610,13 @@ export class PencilEngine implements PencilEngineAPI {
     this._stopAirbrush();this._authorInput.cancel();this._authorTasks.reset()
     if(!owned)return
     const id=this._strokeId,layers=this._strokeLayerId?[this._strokeLayerId,...this._strokeExtraLayerIds]:[]
+    if(id && this._strokeLayerId && this._generatorInput264?.finishCancelled()) {
+      const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:id,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      this._beginGeneratorTransfer264(this._generatorInput264,operation,[...layers])
+      this._generatorInput264=null
+    }
     const scratch=this._ribbonStrokeScratch
     if(scratch){
       if(this._settle?.scratch===scratch)this._cancelSettle()
@@ -7417,7 +7681,7 @@ export class PencilEngine implements PencilEngineAPI {
     const sourceZoom=this._sourceInputZoom()
     const brush=this._opts.tool==='digitalBrush' ? digitalBrushFromPreset(this._opts.pencilType) : undefined
     const policy=brush?.behavior?.strokeInput
-    if((policy||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
+    if((policy||brush?.version===265||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
     const projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
     const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
     if(brush?.clone&&!this._cloneSource)return
@@ -7435,6 +7699,8 @@ export class PencilEngine implements PencilEngineAPI {
       extraLayerIds:[...this._eraseThroughIds],dispatchNow:now}
   }
   private _onStart(e:PointerData):void {
+    // Keep the just-painted gesture ordered until its durable history is installed.
+    if (this._generatorTransfer264) return
     this._cancelGridAuthorStart()
 
     if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){this._cloneSource={x:e.x,y:e.y};this._cloneOffset=undefined;this._clonePickArmed=false;return}
@@ -7735,6 +8001,10 @@ export class PencilEngine implements PencilEngineAPI {
     // SmudgePainter.paint does it off this stroke's own id, so the local and the
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
+    this._generatorLiveOffset264 = 0
+    this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,initialSize:snapshot.opts.size,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
+    this._generatorChildSampler264=this._generatorInput264?new DabSystem():null
+    if(this._generatorChildSampler264)this._configureAuthorSampler(this._generatorChildSampler264,snapshot,brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource))
     this._strokeChunkTail = undefined
     this._strokeChunkBox = null
     // #482: the running arc length and the speed-contact factor both used to
@@ -7798,8 +8068,10 @@ export class PencilEngine implements PencilEngineAPI {
       const cfg = this._dwellCfg
       this._dwellTimer = setInterval(() => this._paintDwellDab(cfg), cfg.intervalMs)
     }
-    const dabs = this._gridAuthor?.committed?(()=>{this._dabs=this._gridAuthor!.sampler;return this._gridAuthor!.dabs})():this._dabs.startStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,this._normalizedBrushSpeed(e),e.timeStamp-this._strokeStartTimestamp,captureLatchedRecordedPenInput(this._dabs.recordedPen188,e))
-    this._paintStrokeDabs(dabs, e.speed, this._gridAuthor?.firstElapsed??0)
+    const startSpeed=this._normalizedBrushSpeed(e), startTime=e.timeStamp-this._strokeStartTimestamp, startPen=captureLatchedRecordedPenInput(this._dabs.recordedPen188,e)
+    const childStart264=this._captureGeneratorInput264({kind:'start',x,y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:startTime,...(startSpeed===undefined?{}:{normalizedSpeed:startSpeed}),...startPen})
+    const dabs = this._gridAuthor?.committed?(()=>{this._dabs=this._gridAuthor!.sampler;return this._gridAuthor!.dabs})():this._dabs.startStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,startSpeed,startTime,startPen)
+    this._paintStrokeDabs(dabs, e.speed, this._gridAuthor?.firstElapsed??0,childStart264)
     this._display()
     this._handlers.strokeStart?.(e)
   }
@@ -7842,11 +8114,13 @@ export class PencilEngine implements PencilEngineAPI {
     }
     if(this._dabs.timing)this._airbrushInput={...e,x,y}
     const sourceTime=this._dabs.timing?this._timedElapsed():e.timeStamp-this._strokeStartTimestamp
-    const dabs = this._dabs.continueStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,this._normalizedBrushSpeed(e),sourceTime,captureLatchedRecordedPenInput(this._dabs.recordedPen188,e))
+    const normalizedSpeed=this._normalizedBrushSpeed(e), pen=captureLatchedRecordedPenInput(this._dabs.recordedPen188,e)
+    const childMove264=this._captureGeneratorInput264({kind:'move',x,y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:sourceTime,...(normalizedSpeed===undefined?{}:{normalizedSpeed}),...pen})
+    const dabs = this._dabs.continueStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,normalizedSpeed,sourceTime,pen)
     let painted = false
-    if (dabs.length) {
+    if (dabs.length || childMove264.length) {
       const t0 = performance.now()
-      this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp)
+      this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childMove264)
       painted = true
       if (this._strokeTool === 'watercolor') {
         this._wcPerf.batchAt.push(t0)
@@ -7962,7 +8236,9 @@ export class PencilEngine implements PencilEngineAPI {
     const t0 = this._debug ? performance.now() : 0
     const held=this._airbrushInput
     const finalTime=capturedTime??(this._dabs.timing?this._timedElapsed():e.timeStamp-this._strokeStartTimestamp)
+    const childEnd264=!catchupDone && held && !e.cancelled?this._captureGeneratorInput264({kind:'move',x:held.x,y:held.y,pressure:held.pressure,tiltX:held.tiltX,tiltY:held.tiltY,baseSize:this._physicalSize,speed:0,normalizedSpeed:0,time:finalTime,...captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)}):[]
     const dabs = !catchupDone && held && !e.cancelled ? this._dabs.continueStroke(held.x,held.y,held.pressure,held.tiltX,held.tiltY,this._physicalSize,0,0,finalTime,captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)) : []
+    this._captureGeneratorInput264({kind:'end',x:e.x,y:e.y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:finalTime})
     dabs.push(...this._dabs.endStroke(this._physicalSize, e.speed))
     const endpointBrush=this._strokeTool==='digitalBrush' ? digitalBrushFromPreset(this._strokePreset) : undefined
     const endInput=endpointBrush?.mypaint||endpointBrush?.behavior?.dual?.sampling==='independent' ? this._dabs.peekEndSample(this._physicalSize,e.speed) : undefined
@@ -7990,7 +8266,7 @@ export class PencilEngine implements PencilEngineAPI {
       applyWatercolorPooling(dabs, e.speed, ribbonProfileFor('watercolor', this._strokePreset).waterLevel)
       appendWatercolorLift(dabs, this._strokeChunkTail ? [this._strokeChunkTail, ...this._strokeDabs] : this._strokeDabs)
     }
-    if (dabs.length) this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp)
+    if (dabs.length || childEnd264.length) this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childEnd264)
     const grid=this._gridAuthor
     if(grid?.committed&&this._authorInput.isParked){
       grid.finalizeEnd=()=>this._completeAuthorEnd(e,layerId,dabs,strokeEndSample,t0)
@@ -8055,7 +8331,13 @@ export class PencilEngine implements PencilEngineAPI {
       })
     }
 
-    if (this._strokeDabs.length || strokeEndSample || completedGrid?.firstPublished) {
+    const generatorCapture = this._generatorInput264
+    if (generatorCapture && this._strokeId) {
+      const operation: StrokeOperation = {id:nanoid(10),type:'stroke',userId:this._userId,layerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      this._beginGeneratorTransfer264(generatorCapture,operation,[layerId,...this._strokeExtraLayerIds])
+    } else if (this._strokeDabs.length || strokeEndSample || completedGrid?.firstPublished) {
       // (#520) One operation per layer the gesture painted into — normally
       // exactly one, and several only under a cross-layer erase. They share
       // `strokeId`, which is what makes them one gesture to undo
@@ -8111,6 +8393,8 @@ export class PencilEngine implements PencilEngineAPI {
     this._strokeLayerId = null
     this._strokeExtraLayerIds = []
     this._strokeDabs = []
+    this._generatorInput264 = null
+    this._generatorChildSampler264 = null
     this._strokeChunkTail = undefined
     this._strokeChunkBox = null
     // (#536) …and only now may the *next* stroke read it. It has been on screen
@@ -8193,8 +8477,8 @@ export class PencilEngine implements PencilEngineAPI {
    *  `elapsedMs` is this call's dabs' distance from _strokeStartTimestamp —
    *  a peer's live-stroke reveal (previewOperation) plays them back at this
    *  pacing. */
-  private _paintStrokeDabs(dabs: Dab[], speed: number, elapsedMs: number): void {
-    if (!dabs.length || !this._strokeLayerId) return
+  private _paintStrokeDabs(dabs: Dab[], speed: number, elapsedMs: number, childInput264?:readonly Dab[]): void {
+    if ((!dabs.length && !childInput264?.length) || !this._strokeLayerId) return
     const layerId = this._strokeLayerId
     const buf = this._layers.get(layerId)
     if (!buf) return
@@ -8251,7 +8535,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._liveWetQueue += seen
       batchWet = seen
     }
-    const standing = this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, batchWet, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
+    const standing = this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, batchWet, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource),childInput264
     )
     this._paintExtraLayers(dabs)
     // …and this stroke's own water is *queued*, not laid. It reaches the paper
@@ -8297,7 +8581,7 @@ export class PencilEngine implements PencilEngineAPI {
     for (const d of dabs) this._noteChunkDab(d)
     // (#429) Same dab objects, queued for the live channel — see
     // onLiveStrokeDabs on why both paths must read the one baked result.
-    if (this._onLiveStrokeDabs) { this._liveDabQueue.push(...dabs); this._emitLiveDabsIfDue() }
+    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(...dabs); this._emitLiveDabsIfDue() }
     // #122: this is the hot path the split cache exists to keep off — a
     // stroke normally targets _strokeLayerId, captured as _activeId at
     // _onStart, and stays there for the stroke's whole duration, so this is
@@ -8422,7 +8706,7 @@ export class PencilEngine implements PencilEngineAPI {
     // operation, so it has to go down the live channel too, or a peer's
     // pre-painted prefix would drift out of step with the operation's own
     // dab count and the claim would skip the wrong ones.
-    if (this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
+    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
     if (this._strokeLayerId !== this._activeId) this._invalidateSplitCache()
     if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT || this._chunkSpanExceeded()) this._flushStrokeChunk()
     this._scheduleDisplay()
@@ -8536,7 +8820,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (!layerId || !this._strokeDabs.length) return
     // (#520) Per layer, exactly as _onEnd's own dispatch is — see its comment.
     const dabsPacked = packDabs(this._strokeDabs)
-    for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
+    if (!this._generatorInput264) for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
       const op: Operation = {
         id: nanoid(10), type: 'stroke', userId: this._userId,
         layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
@@ -8730,6 +9014,7 @@ export class PencilEngine implements PencilEngineAPI {
     strokeEnd = false,
     strokeEndSample?:StrokeOperation['strokeEndSample'],
     execution?:BrushExecutionContext,
+    generatorSecondaryInput264?:readonly Dab[],
   ): ReadonlyMap<Dab, number> | undefined {
     if (tool === 'digitalBrush') {
       const brush=digitalBrushFromPreset(presetName)
@@ -8751,7 +9036,7 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     if(tool==='digitalBrush'&&this._isGrid137Brush(digitalBrushFromPreset(presetName))&&!dabs.some(isGridRenderableDab137)){if(strokeEnd&&strokeId)this._smudge.finishGesture(userId,strokeId);return undefined}
-    if (!dabs.length && !strokeEndSample) {if(strokeEnd&&strokeId&&tool==='digitalBrush'&&this._isGrid137Brush(digitalBrushFromPreset(presetName)))this._smudge.finishGesture(userId,strokeId);return undefined}
+    if (!dabs.length && !strokeEndSample && !generatorSecondaryInput264?.length) {if(strokeEnd&&strokeId&&tool==='digitalBrush'&&this._isGrid137Brush(digitalBrushFromPreset(presetName)))this._smudge.finishGesture(userId,strokeId);return undefined}
     if(tool==='digitalBrush')this._smudge.prepareRecordedTexture191(digitalBrushFromPreset(presetName),execution)
     if(!(tool==='digitalBrush' && digitalBrushFromPreset(presetName).mixer?.paintThickness))target.dryColorSmudge?.()
     // V2 dynamics hash recorded float32 inputs, including distance/speed across batches.
@@ -8819,7 +9104,7 @@ export class PencilEngine implements PencilEngineAPI {
       dabs = dabs.map(codecDab)
       if (prevDab) prevDab = codecDab(prevDab)
     }
-    if (isRibbonTool(tool)) return this._paintRibbonDabs(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, strokeEnd, strokeEndSample, execution)
+    if (isRibbonTool(tool)) return this._paintRibbonDabs(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, strokeEnd, strokeEndSample, execution,undefined,generatorSecondaryInput264)
     // Everything else is a stamp tool — pencil, eraser, liner, charcoal.
     this._stamps.paint(target, dabs, tool, presetName, color)
     return undefined
@@ -8861,8 +9146,9 @@ export class PencilEngine implements PencilEngineAPI {
     strokeEndSample?:StrokeOperation['strokeEndSample'],
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): ReadonlyMap<Dab, number> | undefined {
-    const work = this._ribbonDabsWork(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, 0, strokeEnd, strokeEndSample, execution,canonicalBeginRuntime)
+    const work = this._ribbonDabsWork(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, 0, strokeEnd, strokeEndSample, execution,canonicalBeginRuntime,generatorSecondaryInput264)
     let r = work.next()
     while (!r.done) r = work.next()
     return r.value
@@ -8890,6 +9176,7 @@ export class PencilEngine implements PencilEngineAPI {
     strokeEndSample?:StrokeOperation['strokeEndSample'],
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): Generator<number, ReadonlyMap<Dab, number> | undefined, void> {
     // Transient scratch targets (live-tip/prediction preview, a peer's
     // reveal buffer) have no resolveForPaint() (only a real ILayerBuffer
@@ -8912,7 +9199,7 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     if (target instanceof AccumulationBuffer) return undefined
-    if(!dabs.length) {
+    if(!dabs.length && !generatorSecondaryInput264?.length) {
       const open=strokeId ? this._replayRibbonChunks.get(strokeId) : undefined
       if(strokeEnd && open?.target===target)this._brush.finish(open.scratch,strokeEndSample)
       return undefined
@@ -8926,7 +9213,7 @@ export class PencilEngine implements PencilEngineAPI {
     // batches slice their own digits, and the batch that decides the gesture's
     // cached scalars and its final recomposite is the first one.
     const initialProfile = ribbonProfileFor(tool, presetName, wetAt(wetProfile, 0))
-    const chunk = ribbonScratch ? null : this._replayChunkScratch(target, strokeId, washId, dabs, initialProfile)
+    const chunk = ribbonScratch ? null : this._replayChunkScratch(target, strokeId, washId, dabs, initialProfile, !!generatorSecondaryInput264?.length)
     const scratch = ribbonScratch ?? chunk?.scratch ?? new RibbonStrokeScratch(this._ribbonScratchPool, initialProfile.ink, initialProfile.normalizeDeposit)
     const profile = ribbonProfileFor(tool, presetName, scratch.finishContext?.landedWet ?? wetAt(wetProfile, 0))
     if (profile.normalizeDeposit && wetPeak(wetProfile) > 0 && scratch.foreignSources === null) {
@@ -9005,7 +9292,7 @@ export class PencilEngine implements PencilEngineAPI {
       const first=dabs.find(isGridRenderableDab137)
       if(first){if(!profile.brushStamp)throw Error('Filter147 stamp profile missing');this._brush.prepareFilterSmudge147(profile.brushStamp.brush);const ready=this._brush.prepareFilterBeginGesture(target,first,canonicalBeginRuntime.binding.userId,canonicalBeginRuntime.binding.strokeId,profile.brushStamp,execution,canonicalBeginRuntime,scratch);if(ready.kind==='notReady')throw new GridHostNotReady(ready,canonicalBeginRuntime.binding.layerId)}
     }
-    yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime)
+    yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime,generatorSecondaryInput264)
     if (strokeEnd || (!strokeId && !ribbonScratch)) this._brush.finish(scratch,strokeEndSample)
     // Replay finishes the stroke inside this call as far as it can know: a
     // one-shot has painted every dab there is, a chunk every dab of its own
@@ -9067,10 +9354,11 @@ export class PencilEngine implements PencilEngineAPI {
     pieceTris = 0,
     execution?:BrushExecutionContext,
     canonicalBeginRuntime?:CanonicalBeginRuntime,
+    generatorSecondaryInput264?:readonly Dab[],
   ): Generator<number, void, void> {
     const deferred = this._wcAsyncFinish && deferComposite && scratch === this._ribbonStrokeScratch
     yield* this._ribbonPainter.paint(target, dabs, preset, presetName, profile, color, scratch, prevDab, wetProfile, strokeSeed, deferComposite, pieceTris,
-      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime, ...(deferred ? { deferMaterial: request => {
+      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime,generatorSecondaryInput264, ...(deferred ? { deferMaterial: request => {
         this._holdAsyncScratch(scratch)
         const presentation = this._showAsyncPresentation(scratch, request.metadata.gesture, request.presentationDabs, presetName, color)
         const owner = this
@@ -9094,7 +9382,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _paintBrushStroke(
     target: ILayerBuffer, dabs: Dab[], preset: PencilPreset,
     stamp: { brush: BrushDescriptor; pressure: BrushPressureSettings },
-    color: [number, number, number], scratch: RibbonStrokeScratch, prevDab: Dab | undefined,execution?:BrushExecutionContext,canonicalBeginRuntime?:CanonicalBeginRuntime,
+    color: [number, number, number], scratch: RibbonStrokeScratch, prevDab: Dab | undefined,execution?:BrushExecutionContext,canonicalBeginRuntime?:CanonicalBeginRuntime,generatorSecondaryInput264?:readonly Dab[],
   ): void {
     if(stamp.brush.bristle?.version===2&&stamp.brush.bristle.soak){
       if(!hasBristleSoak139Scope(stamp.brush))throw Error('Invalid Bristle Soak139 scope')
@@ -9127,7 +9415,7 @@ export class PencilEngine implements PencilEngineAPI {
     else if(stamp.brush.spray&&stamp.brush.behavior?.rendering?.accumulation==='alphaDarken')this._brush.prepareSpraySources(true)
     else if(stamp.brush.spray&&(stamp.brush.spray.color.sampleInput||stamp.brush.spray.color.mixBackground||stamp.brush.spray.color.fillBackground))this._brush.prepareSpraySources()
     else if(stamp.brush.spray?.particle.image)this._brush.prepareSprayImages()
-    this._brush.paint(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime)
+    this._brush.paint(target, dabs, preset, stamp, color, scratch, prevDab,execution,canonicalBeginRuntime,generatorSecondaryInput264)
   }
 
   /** (#468 v6) One composite over everything the finished gesture touched, with

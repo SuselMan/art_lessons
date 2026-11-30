@@ -16,7 +16,7 @@ def component190(d,root=False,revision=190):
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=revision or d.get('model')!='stamp'or any(k in d for k in OTHER_ENGINES):return False
     tip=d.get('tip');b=d.get('behavior')
     if not isinstance(tip,dict)or tip.get('kind')not in('round','procedural','bitmap')or isinstance(tip.get('profile'),dict)and tip['profile'].get('kind')=='circleBand'or not isinstance(b,dict)or b.get('version')!=2:return False
-    if revision==190 and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
+    if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if not root:
         if any(k in d for k in('texture','wet'))or d.get('paperInteraction')!=0:return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase'}or b.get('erase')is True:return False
@@ -35,19 +35,31 @@ def component190(d,root=False,revision=190):
         if len(controls)!=1 or not isinstance(allowed,list) or len(allowed)!=1 or controls[0] is not allowed[0] or not isinstance(scatter,dict) or type(scatter.get('radius')) not in(int,float) or not 0<=scatter['radius']<=5 or controls[0]['combine'].get('constant')!=scatter['radius']:return False
     return strict(b)
 def independent_mask190_scope(d):
-    if not component190(d,True):return False
+    revision=260 if isinstance(d,dict)and d.get('version')==260 else 190
+    if not component190(d,True,revision):return False
     dual=d['behavior'].get('dual')
-    if not isinstance(dual,dict)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush')):return False
+    if not isinstance(dual,dict)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush'),False,revision):return False
     size=dual.get('sizePolicy')
+    if revision==260:
+        child=dual['brush']
+        if any(k in d for k in ('texture','wet','scatter')) or 'scatter'in child or 'animation'in d['tip'] or 'animation'in child['tip']:return False
+        if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual'} or set(child['behavior'])-{'version','rendering','spacing','speedInput'}:return False
+        from round_marker258 import _curve
+        if not _curve(d.get('sizeByPressure')) or not _curve(child.get('sizeByPressure')):return False
+        for tip in (d['tip'],child['tip']):
+            if set(tip)-{'kind','hardness','aspect','angle','rotation','profile'} or tip.get('kind')!='procedural' or tip.get('aspect')!=1 or tip.get('angle')!=0 or tip.get('rotation')!='fixed' or not isinstance(tip.get('profile'),dict) or tip['profile'].get('kind')!='standard' or tip['profile'].get('shape')!='ellipse':return False
+        root_render=d['behavior'].get('rendering');child_render=child['behavior'].get('rendering')
+        if not isinstance(root_render,dict)or not isinstance(child_render,dict)or root_render.get('blendMode')!='normal'or root_render.get('accumulation')!='alphaDarken'or child_render.get('blendMode')!='normal'or child_render.get('accumulation')!='directOver':return False
+        return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
     return size is None or isinstance(size,dict)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
 def validate_independent_mask190(d,parent=None):
     whole=parent if parent is not None else d
-    active=isinstance(whole,dict)and whole.get('version')==190
+    active=isinstance(whole,dict)and whole.get('version')in(190,260)
     behavior=d.get('behavior');dual=behavior.get('dual')if isinstance(behavior,dict)else None
     if parent is None and d.get('version')==231:
         from pixel_pressurein231 import pixel_pressurein231_scope
         if pixel_pressurein231_scope(d):return False
-    if d.get('version')==190 or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
+    if d.get('version')in(190,260) or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
         if not active or not independent_mask190_scope(whole)or parent is not None and whole['behavior']['dual']['brush']is not d:raise ValueError('Invalid native independent mask190 role')
     return active and independent_mask190_scope(whole)
 
@@ -93,7 +105,8 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     if animation is not None:
         if not isinstance(animation,dict)or set(animation)-{'mode','frames','rank','cursorPolicy','roundingPolicy','randomPolicy','dimensions','geometry'}or animation.get('mode')not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental','dimensions'):raise ValueError('Invalid190 animation')
         frames=animation.get('frames');mode=animation['mode']
-        if not isinstance(frames,list)or not 1<=len(frames)<=(1024 if animation.get('mode')=='dimensions' else 256) or not all(ref(a)for a in frames)or frames[0]!=tip.get('mask'):raise ValueError('Invalid190 frame inventory')
+        if not isinstance(frames,list)or not 1<=len(frames)<=(1024 if animation.get('mode')=='dimensions' or d.get('version')==190 and animation.get('mode')=='random' and not any(k in tip for k in ('color','material','imageSampling')) else 256) or not all(ref(a)for a in frames)or frames[0]!=tip.get('mask'):raise ValueError('Invalid190 frame inventory')
+        if len(frames)>256 and mode=='random' and (animation.get('geometry') is not None or len({asset_sizes[a] for a in frames})!=1 or len(frames)*asset_sizes[frames[0]]**2>1024*1024):raise ValueError('Wide random mask190 frame bank exceeds bounded scope')
         dims=animation.get('dimensions');modes=[mode]
         if mode=='dimensions':
             if not isinstance(dims,list)or not 2<=len(dims)<=4 or any(not isinstance(x,dict)or set(x)!={'mode','rank'}or x['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or type(x['rank'])is not int or not 1<=x['rank']<=256 or (x['rank']==1 and x['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for x in dims)or math.prod(x['rank']for x in dims)>1024 or len(frames)>min(1024,math.prod(x['rank']for x in dims)+dims[0]['rank']-1):raise ValueError('Invalid190 tensor')

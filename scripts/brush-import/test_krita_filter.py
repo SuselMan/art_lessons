@@ -4,6 +4,59 @@ from test_krita import kpp
 from brush_contract import Catalog
 from krita_import import preset
 class FilterTests(unittest.TestCase):
+    def test_ordinary_gaussian_radius_fits_existing_kernel(self):
+        import copy
+        from convert import validate_portable_profile
+        cfg='<filterconfig><param name="horizRadius">19</param><param name="vertRadius">16.5</param></filterconfig>'
+        result=self.convert(extra=cfg);d=result['descriptor']
+        self.assertEqual(d['version'],52)
+        self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(19,16.5))
+        validate_portable_profile(d)
+        for change in (lambda x:x['behavior'].update(erase=True),lambda x:x.update(version=51),lambda x:x['filter'].update(radiusX=19.01),lambda x:x['filter'].update(smudgeMode=True)):
+            bad=copy.deepcopy(d);change(bad)
+            with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
+        with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','19.01'))
+        with self.assertRaises(ValueError):self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)
+        for flag in ('Filter/smudgeMode','EraserMode','PressureFlow'):
+            with self.subTest(flag=flag),self.assertRaises(ValueError):self.convert(extra=f'<param name="{flag}">yes</param>'+cfg)
+        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">19.01</param></filterconfig>')
+    def test_ordinary_unsharp_wide_radius_and_closed_scope(self):
+        import copy
+        from convert import validate_portable_profile
+        cfg='<filterconfig><param name="halfSize">19</param></filterconfig>'
+        d=self.convert(kind='unsharp',extra=cfg)['descriptor']
+        self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(19,19));validate_portable_profile(d)
+        for change in (lambda x:x['behavior'].update(erase=True),lambda x:x['filter'].update(radiusY=18),lambda x:x['filter'].update(radiusX=19.1)):
+            bad=copy.deepcopy(d);change(bad)
+            with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
+        with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<param name="Filter/smudgeMode">true</param>'+cfg)
+    def test_wide_gaussian_portable_rejects_forged_erase(self):
+        import base64,json
+        from convert import portable_bundle
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);catalog=Catalog(root/'source')
+            data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">gaussian blur</param><filterconfig><param name="horizRadius">19</param><param name="vertRadius">1</param></filterconfig>')
+            catalog.brushes.append(preset(data,'wide.kpp',catalog,{}))
+            envelope={'library':catalog.write(),'assets':{k:base64.b64encode((catalog.output/v['file']).read_bytes()).decode() for k,v in catalog.assets.items()}}
+            path=root/'wide.grafetto-brushes.json';path.write_text(json.dumps(envelope))
+            out=Catalog(root/'good');portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)
+            envelope['library']['brushes'][0]['descriptor']['behavior']['erase']=True;path.write_text(json.dumps(envelope))
+            bad=Catalog(root/'bad')
+            with self.assertRaisesRegex(ValueError,'wide spatial Filter'):portable_bundle(path,bad)
+            self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{})
+    def test_wide_unsharp_portable_rejects_unequal_radius(self):
+        import base64,json
+        from convert import portable_bundle
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);catalog=Catalog(root/'source')
+            data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">unsharp</param><filterconfig><param name="halfSize">19</param></filterconfig>')
+            catalog.brushes.append(preset(data,'wide.kpp',catalog,{}))
+            envelope={'library':catalog.write(),'assets':{k:base64.b64encode((catalog.output/v['file']).read_bytes()).decode() for k,v in catalog.assets.items()}}
+            path=root/'wide.grafetto-brushes.json';path.write_text(json.dumps(envelope))
+            out=Catalog(root/'good');portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)
+            envelope['library']['brushes'][0]['descriptor']['filter']['radiusY']=18;path.write_text(json.dumps(envelope));bad=Catalog(root/'bad')
+            with self.assertRaisesRegex(ValueError,'wide spatial Filter'):portable_bundle(path,bad)
+            self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{})
     def convert(self,kind='gaussian blur',extra=''):
         data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">'+kind+'</param>'+extra)
         with tempfile.TemporaryDirectory()as d:return preset(data,'filter.kpp',Catalog(Path(d)),{})

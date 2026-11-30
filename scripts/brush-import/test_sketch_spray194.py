@@ -29,6 +29,19 @@ def check_portable(root,c,record):
  path=root/'own.grafetto-brushes.json';path.write_text(json.dumps(envelope));p=Catalog(root/'portable');convert.portable_bundle(path,p);assert p.brushes==[record]
  return envelope
 class SketchSpray194Tests(unittest.TestCase):
+ def test_modern_spray_missing_dynamics_enable_is_false_for_timed_and_untimed(self):
+  from brush_contract import finalize_identity
+  for version in ('2.3','3','unexpected'):
+   for timed in (False,True):
+    with self.subTest(version=version,timed=timed), tempfile.TemporaryDirectory() as tmp:
+     original=native194('spraybrush',params={'ShapeDynamicsVersion':version,'SprayShape/enabled':'true','PaintOpSettings/isAirbrushing':'true' if timed else 'false'})
+     image=Image.open(io.BytesIO(original));root=ET.fromstring(image.info['preset'])
+     root.remove(next(p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'))
+     raw=png_preset(root);d=preset(raw,'missing.kpp',Catalog(Path(tmp)),{})['descriptor']
+     self.assertFalse(d['spray']['dynamics']['randomSize'])
+     convert.validate_portable_profile(d)
+     previous=copy.deepcopy(d);previous['spray']['dynamics']['randomSize']=True
+     self.assertNotEqual(d['id'],finalize_identity(previous,raw)['id'])
  def test_unimplemented_behind_is_not_advertised_for_sketch_or_spray(self):
   self.assertNotIn('behind',NATIVE_MODES)
   with tempfile.TemporaryDirectory() as tmp:

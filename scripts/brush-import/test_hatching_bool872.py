@@ -6,11 +6,11 @@ from krita_import import convert_krita
 from convert import portable_bundle
 from test_krita import kpp
 
-def source(option,checked,curve,kind=None):
+def source(option,checked,curve,kind=None,*,implicit_hatching_separation=False):
  attr='' if kind is None else ' type="'+kind+'"'
  if kind=='bytearray':checked=base64.b64encode(checked.encode()).decode();curve=base64.b64encode(curve.encode()).decode()
  extra='<param name="PaintOpAction">1</param><param name="Pressure'+option+'"'+attr+'>'+checked+'</param><param name="'+option+'UseCurve"'+attr+'>'+curve+'</param><param name="'+option+'Sensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'
- return kpp(engine='hatchingbrush',resources=extra)
+ return kpp(engine='hatchingbrush',resources=extra,implicit_hatching_separation=implicit_hatching_separation)
 class HatchingBoolean872(unittest.TestCase):
  def test_supported_families_qt_checked_and_usecurve(self):
   for option,key in (('Angle','angle'),('Crosshatching','cross'),('Thickness','thickness')):
@@ -45,7 +45,7 @@ class HatchingBoolean872(unittest.TestCase):
      path=Path(tmp)/'x.kpp';path.write_bytes(data.getvalue());c=Catalog(Path(tmp)/'out');convert_krita(path,c)
      self.assertEqual(c.skipped,[]);self.assertTrue(c.brushes[0]['descriptor']['hatching']['dynamics']['separation'])
    with tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'bad.kpp';path.write_bytes(source('Separation','yes','yes',kind));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
+    path=Path(tmp)/'bad.kpp';path.write_bytes(source('Separation','yes','yes',kind,implicit_hatching_separation=True));c=Catalog(Path(tmp)/'out');convert_krita(path,c)
     self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_false_remains_unchecked(self):
   for option in ('Angle','Crosshatching','Thickness'):

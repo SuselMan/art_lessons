@@ -70,7 +70,7 @@ class Smudge193Tests(unittest.TestCase):
                             if unequal:self.assertIn('geometry',a)
                             validate_smudge193_portable(d,{a:v['size']for a,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
     def test_optional_scalar_texture_all_modes_and_projection_gradient(self):
-        image=Image.new('RGBA',(2,2),(30,90,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="pattern.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
+        image=Image.new('RGBA',(2,2),(30,90,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="pattern.png" type="patterns">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
         from color_smudge193 import validate_smudge193_portable
         with tempfile.TemporaryDirectory()as tmp:
             for mode in range(16):

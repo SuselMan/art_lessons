@@ -1,7 +1,7 @@
 import{mask190RootExecution}from'../presets/independentMask190'
 import{hasMyPaintTimer177Scope,isMyPaintDescriptor}from'../presets/stationary195Scopes'
 import type{BrushDescriptor,Dab}from'@grafetto/shared'
-import{MYPAINT_SCHEMA}from'@grafetto/shared'
+import{MYPAINT_SCHEMA,hasMyPaintTilt244Scope}from'@grafetto/shared'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{BehaviorScratch}from'./BrushBehaviorPainter'
@@ -13,6 +13,7 @@ type Mirror={pixels:Uint8Array;sources:{buffer:AccumulationBuffer;revision:numbe
 type State={mirror:Map<string,Mirror>;handle:number;execution?:BrushExecutionContext;previous?:Dab;finished?:boolean;opacity:number;destroy():void}
 type Tile={pointer:number;dirty:boolean;written:boolean;tx:number;ty:number}
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const myPaintTiltInput=(tilt:number,version:number)=>clamp(version===244||version===255||version===256?tilt:tilt/60,-1,1)
 /** Uses upstream brush dynamics AND tiled rasterizer. Q15 tile pages are
  * temporary within a paint call; canonical storage remains Grafetto's layers.
  * Quantize after every recorded input, independent of network batch sizes. */
@@ -38,13 +39,16 @@ export class MyPaintStrokePainter{
    }
    if(!pressure.opacity)k.grafetto_mapping(handle,1,0,0)
    const max=Math.max(...color),min=Math.min(...color),delta=max-min,h=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
-   for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.mypaint!.erase?1:undefined]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   for(const[name,value]of[['color_h',h/6],['color_s',max===0?0:delta/max],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   if(brush.version===255||brush.version===256)k.grafetto_external_erase(handle)
    this.states.set(scratch,state);scratch.brushNative=state;return state
   }catch(e){state.destroy();throw e}
  }
  paint(target:Target,dabs:readonly Dab[],brush:BrushDescriptor,color:[number,number,number],pressure:BrushPressureSettings,scratch:BehaviorScratch,execution?:BrushExecutionContext,finish=false,endpoint?:Dab):void{
+  if(brush.version===244&&!hasMyPaintTilt244Scope(brush))throw Error('Invalid MyPaint tilt244 policy')
+  if((brush.version===255||brush.version===256||brush.mypaint?.kritaEraseResetBase!==undefined)&&!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint external erase255 policy')
   if(brush.version===195)execution=mask190RootExecution(brush,execution)
-  if(brush.version===177||brush.version===195){
+  if(brush.version===177||brush.version===195||brush.version===256){
    if(!hasMyPaintTimer177Scope(brush))throw Error('Invalid MyPaint timer177 policy')
    assertBrushExecutionContext(brush,execution);assertBrushSourceInputs(brush,dabs,endpoint)
    let previous=this.states.get(scratch)?.previous?.sourceTime??-Infinity
@@ -96,11 +100,12 @@ export class MyPaintStrokePainter{
   const quantize=()=>{for(const t of tiles.values())if(t.dirty){k.grafetto_quantize(t.pointer);t.dirty=false}}
   const apply=(dab:Dab,final=false)=>{
    const previous=state!.previous,dt=previous?Math.max(0,dab.sourceTime!-previous.sourceTime!)/1000:.015
+   const tiltX=myPaintTiltInput(dab.tiltX,brush.version),tiltY=myPaintTiltInput(dab.tiltY,brush.version)
    k.grafetto_base(state!.handle,3,Math.log(Math.max(.2,dab.size/2)))
    k.grafetto_begin(state!.handle)
    try{
-    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),1)
-    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,clamp(dab.tiltX/60,-1,1),clamp(dab.tiltY/60,-1,1),dt)
+    if(!previous)k.grafetto_stroke(state!.handle,dab.x,dab.y,dab.pressure,tiltX,tiltY,1)
+    k.grafetto_stroke(state!.handle,dab.x,dab.y,final?0:dab.pressure,tiltX,tiltY,dt)
    }finally{k.grafetto_end(state!.handle)}
    state!.previous={...dab};quantize()
   }

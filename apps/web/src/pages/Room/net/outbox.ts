@@ -93,6 +93,7 @@ export class Outbox {
   private readonly waiting: string[] = []
   // Ids that hit MAX_ATTEMPTS and stopped retrying until the next resendAll.
   private readonly stalled = new Set<string>()
+  private readonly generatorHistoryInstalled = new Set<string>()
   // opIds with a runAttempt currently in flight — purely to avoid piling up
   // redundant concurrent attempts for the same entry (e.g. resendAll()
   // called again before an earlier attempt's timeout has even settled), not
@@ -111,6 +112,7 @@ export class Outbox {
   // from desktop. A crashed tab is a very ordinary way to leave IndexedDB
   // unopenable, so this failed exactly when it was needed most.
   private readonly pending = new Map<string, OutboxEntry>()
+  private readonly durableWrites = new Set<string>()
   // (#358) Set by dispose(): this queue's room is behind us and nothing it
   // still holds may reach the wire or the UI. See dispose's own comment.
   private disposed = false
@@ -206,11 +208,82 @@ export class Outbox {
    *  is best-effort and never gates the send (#296). */
   async enqueue(op: Operation): Promise<void> {
     if (this.disposed) return
+    if (this.durableWrites.has(op.id)) throw new Error('outbox: durable operation already being written')
     const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }
     this.pending.set(op.id, entry)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     await this.persist(entry)
     this.attempt(op.id)
+  }
+
+  /** Experimental durable handoff: unlike enqueue, storage failure is fatal.
+   * Once put resolves the caller may release its copy, even if this room was
+   * disposed while the write was in flight: a later hydrate owns the entry. */
+  async enqueueDurable(op: Operation): Promise<void> {
+    if (this.disposed) throw new Error('outbox: disposed')
+    if (this.pending.has(op.id) || this.durableWrites.has(op.id)) throw new Error('outbox: duplicate durable operation')
+    this.durableWrites.add(op.id)
+    const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }
+    try {
+      await this.storage.put(entry)
+      if (this.disposed) return
+      this.pending.set(op.id, entry)
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      this.attempt(op.id)
+    } finally {
+      this.durableWrites.delete(op.id)
+    }
+  }
+
+  /** Atomically transfer all target layers of one generator input batch. */
+  async enqueueDurableBatch(ops: readonly Operation[]): Promise<void> {
+    if (this.disposed || !ops.length) throw new Error('outbox: disposed or empty batch')
+    const ids = new Set(ops.map(op => op.id))
+    if (ids.size !== ops.length || ops.some(op => this.pending.has(op.id) || this.durableWrites.has(op.id))) throw new Error('outbox: duplicate durable operation')
+    for (const id of ids) this.durableWrites.add(id)
+    const entries = ops.map(op => ({ op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }))
+    try {
+      await this.storage.putMany(entries)
+      if (this.disposed) return
+      for (const entry of entries) this.pending.set(entry.op.id, entry)
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      for (const entry of entries) this.attempt(entry.op.id)
+    } finally { for (const id of ids) this.durableWrites.delete(id) }
+  }
+
+  /** Stage a generator batch without sending it. History must be installed
+   * before release; the durable flag also survives a crash or reload. */
+  async stageGeneratorBatch(ops: readonly Operation[]): Promise<void> {
+    if (this.disposed || !ops.length) throw new Error('outbox: disposed or empty batch')
+    const ids = new Set(ops.map(op => op.id))
+    const existing = ops.map(op => this.pending.get(op.id))
+    if (existing.every((entry, i) => entry?.generatorHistoryPending && JSON.stringify(entry.op) === JSON.stringify(ops[i]))) return
+    if (ids.size !== ops.length || ops.some(op => this.pending.has(op.id) || this.durableWrites.has(op.id))) throw new Error('outbox: duplicate durable operation')
+    for (const id of ids) this.durableWrites.add(id)
+    const entries: OutboxEntry[] = ops.map(op => ({ op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now(), generatorHistoryPending: true }))
+    try {
+      await this.storage.putMany(entries)
+      if (this.disposed) return
+      for (const entry of entries) { this.pending.set(entry.op.id, entry); this.stalled.add(entry.op.id) }
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+    } finally { for (const id of ids) this.durableWrites.delete(id) }
+  }
+
+  /** Call after hydrate to reconstruct history before releasing staged input. */
+  stagedGeneratorOperations(): readonly Operation[] {
+    return [...this.pending.values()].filter(entry => entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id)).map(entry => entry.op)
+  }
+
+  /** Release only after the caller installed every operation into local history. */
+  async releaseGeneratorBatch(ids: readonly string[]): Promise<void> {
+    if (this.disposed || !ids.length || new Set(ids).size !== ids.length) throw new Error('outbox: invalid generator release')
+    const entries = ids.map(id => this.pending.get(id))
+    if (entries.some(entry => !entry || !entry.generatorHistoryPending || entry.generatorTerminalReject !== undefined || this.durableWrites.has(entry.op.id))) throw new Error('outbox: generator batch is not staged')
+    // Do not clear the durable flag: the installed log belongs to this page
+    // lifetime. A reload must reconstruct it again before another send.
+    for (const id of ids) { this.generatorHistoryInstalled.add(id); this.stalled.delete(id) }
+    this.onPendingChange?.(this.pending.size, this.stalled.size)
+    for (const id of ids) this.attempt(id)
   }
 
   /** (#313) Pulls a previous page load's unconfirmed work into the live
@@ -222,13 +295,13 @@ export class Outbox {
    *  opening a room with no connection. Separating the load lets the offline
    *  screen say how much work is waiting instead of leaving the user to
    *  guess whether any of it survived. */
-  async hydrate(): Promise<void> {
-    await this.loadPersisted()
+  async hydrate(strict = false): Promise<void> {
+    await this.loadPersisted(strict)
     if (this.disposed) return
     this.onPendingChange?.(this.pending.size, this.stalled.size)
   }
 
-  private async loadPersisted(): Promise<void> {
+  private async loadPersisted(strict = false): Promise<void> {
     // Checked again *after* the read below, not only here: a room switch is
     // exactly the kind of thing that happens while an IndexedDB read is in
     // flight, and repopulating `pending` after dispose would undo it (#358).
@@ -240,11 +313,15 @@ export class Outbox {
       const persisted = await this.storage.getAll(this.roomId)
       if (this.disposed) return
       for (const entry of persisted) {
-        if (!this.pending.has(entry.op.id)) this.pending.set(entry.op.id, entry)
+        if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
+          this.pending.set(entry.op.id, entry)
+          if (entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+        }
       }
     } catch (err) {
       // Nothing to recover from a broken store, but everything queued in
       // this session still has to go out.
+      if (strict) throw err
       console.error('outbox: could not read persisted queue', err)
     }
   }
@@ -263,7 +340,10 @@ export class Outbox {
     // Re-arms anything that gave up: a reconnect (or a completed join) is
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
-    for (const entry of this.pending.values()) entry.attempts = 0
+    for (const entry of this.pending.values()) {
+      if (entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+      else entry.attempts = 0
+    }
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
@@ -331,6 +411,20 @@ export class Outbox {
         // is how the next transient reason gets silently treated as final and
         // costs somebody a stroke.
         if (!result.ok && isTransientReject(result.reason)) throw new Error(result.reason)
+        if (!result.ok && entry.op.type === 'stroke' && entry.op.generatorInput264 !== undefined) {
+          // Persist the verdict before reporting it. Never discard the source
+          // events: the experimental replay path may need manual recovery.
+          const rejected = { ...entry, generatorTerminalReject: result.reason }
+          await this.storage.put(rejected)
+          if (this.disposed) return
+          this.pending.set(opId, rejected)
+          this.stalled.add(opId)
+          this.onSettled?.(entry.op, result)
+          this.onStalled?.(entry.op)
+          this.onPendingChange?.(this.pending.size, this.stalled.size)
+          this.settleIdleWaiters()
+          return
+        }
         this.pending.delete(opId)
         // Settle against this board before yielding to IndexedDB. A page turn
         // during deletion must neither invoke the next board's refs nor lose

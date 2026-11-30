@@ -11,6 +11,13 @@ describe('Krita Spray scale', () => {
     expect(isBrushSpray({ ...spray, version: 3 })).toBe(false)
     expect(isBrushSpray({ ...spray, version: true })).toBe(false)
   })
+  it('accepts zero area aspect and rejects negative aspect', () => {
+    const spray = structuredClone(spray133().spray!)
+    spray.aspect = 0
+    expect(isBrushSpray(spray)).toBe(true)
+    spray.aspect = -0.01
+    expect(isBrushSpray(spray)).toBe(false)
+  })
   it('admits the native range and rejects larger values', () => {
     const spray = structuredClone(spray133().spray!)
     for (const scale of [4, 4.1, 10]) {
