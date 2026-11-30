@@ -1,7 +1,7 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 /** Clone reads the frozen pre-stroke layer. External source coordinates live
  * in the immutable gesture context, never in the reusable preset. */
-export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projectionCanvas';sourcePolicy?:'canonical-begin-v1';healing?:'lab-ratio-v1';resetSourcePoint?:true}
+export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projectionCanvas';sourcePolicy?:'canonical-begin-v1';healing?:'lab-ratio-v1';resetSourcePoint?:true;localSourcePolicy?:'canonical-begin-v1'}
 export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.clone===undefined)return true
@@ -9,13 +9,21 @@ export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructur
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v),c=d.clone,b=d.behavior
  const projection=record(c)&&(c.source!==undefined||c.sourcePolicy!==undefined)
  const reset=record(c)&&c.resetSourcePoint!==undefined
- return record(c)&&Object.keys(c).length===(projection?4:2)+(reset?1:0)&&Object.keys(c).every(k=>['version','moveSourcePoint',...(projection?['source','sourcePolicy']:[]),...(reset?['resetSourcePoint']:[])].includes(k))&&c.version===1&&typeof c.moveSourcePoint==='boolean'
+ const local=record(c)&&c.localSourcePolicy!==undefined
+ if(local&&(!reset||c.localSourcePolicy!=='canonical-begin-v1'||!record(b)||b.erase===true))return false
+ return record(c)&&Object.keys(c).length===(projection?4:2)+(reset?1:0)+(local?1:0)&&Object.keys(c).every(k=>['version','moveSourcePoint',...(projection?['source','sourcePolicy']:[]),...(reset?['resetSourcePoint']:[]),...(local?['localSourcePolicy']:[])].includes(k))&&c.version===1&&typeof c.moveSourcePoint==='boolean'
   &&(reset ? (d.version===213||d.version===220)&&c.resetSourcePoint===true&&c.moveSourcePoint===true&&!projection : d.version!==213&&d.version!==220)
   &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&b.erase!==true&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
   &&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined
   &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined||k==='texture'&&hasCloneTexture218Scope(d))
   &&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined
   &&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
+}
+
+export function hasCloneResetBeginScope(value:unknown):boolean{
+ if(!value||typeof value!=='object')return false
+ const brush=value as Record<string,unknown>,c=brush.clone
+ return !!c&&typeof c==='object'&&'localSourcePolicy' in c&&c.localSourcePolicy==='canonical-begin-v1'&&isCloneDescriptor(brush)
 }
 
 /** Immutable merged source admitted only through the canonical-BEGIN runtime. */
@@ -44,7 +52,7 @@ export function hasCloneTexture218Scope(value:unknown):boolean {
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||value.version!==218&&value.version!==219&&value.version!==220&&value.version!==221||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
  const c=value.clone,t=value.texture,b=value.behavior,tip=value.tip,app=t.application,r=b.rendering
- if((value.version===218 ? Object.keys(c).length!==2 : value.version===220 ? Object.keys(c).length!==3||c.moveSourcePoint!==true||c.resetSourcePoint!==true : value.version===221 ? (Object.keys(c).length!==(c.source===undefined?4:5)||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas') : Object.keys(c).length!==4||c.source!=='projectionCanvas'||c.sourcePolicy!=='canonical-begin-v1')||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
+ if((value.version===218 ? Object.keys(c).length!==2 : value.version===220 ? Object.keys(c).length!==(c.localSourcePolicy===undefined?3:4)||c.localSourcePolicy!==undefined&&c.localSourcePolicy!=='canonical-begin-v1'||c.moveSourcePoint!==true||c.resetSourcePoint!==true : value.version===221 ? (Object.keys(c).length!==(c.source===undefined?4:5)||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas') : Object.keys(c).length!==4||c.source!=='projectionCanvas'||c.sourcePolicy!=='canonical-begin-v1')||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined)return false
  if(!['round','bitmap','procedural'].includes(String(tip.kind))||obj(tip.profile)&&tip.profile.kind!=='standard')return false
  if(['mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>value[k]!==undefined)||['color','material','animation','autoNoise','autoShape','imageSampling'].some(k=>tip[k]!==undefined))return false
  if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true)return false

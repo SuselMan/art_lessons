@@ -172,7 +172,8 @@ def clone_versioned_scope(d):
         try:validate_clone_projection149(d)
         except ValueError:return False
     elif d['version']==213:
-        if set(c)!={'version','moveSourcePoint','resetSourcePoint'} or c.get('version')!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True:return False
+        from clone_texture218 import reset_source_fields
+        if not reset_source_fields(c) or c.get('version')!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True:return False
     elif set(c)!={'version','moveSourcePoint'} or c.get('version')!=1 or type(c.get('moveSourcePoint')) is not bool:return False
     allowed=[]
     def add(v):

@@ -1,6 +1,7 @@
 export { nativePaperPreset } from './src/presets/nativePaper'
 import { isEmptySnapshotTile } from './src/buffers/retileSnapshot'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSpraySource146Scope}from'./src/presets/stationary195Scopes'
+import{hasCloneResetBeginScope}from'@grafetto/shared'
 import{hasGridWash137Scope}from'./src/presets/stationary195Scopes'
 import{hasBristleInitializationScope,hasBristleNativePointCoverage,hasBristleSoak139Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasDeformOldData145Scope,hasExperimentCurrentPattern158Scope,hasFilterSmudge147Scope,hasMyPaintTimer177Scope,hasTangentNormalWash136Scope}from'./src/presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativeSmudgeFeatures,usesNativeSketchSpray}from'./src/presets/nativeBrushFeatures'
@@ -2500,6 +2501,7 @@ export class PencilEngine implements PencilEngineAPI {
     return true
   }
   private _beginCapability(brush:BrushDescriptor):CanonicalBeginCapability|undefined{
+    if(hasCloneResetBeginScope(brush))return'cloneProjection149'
     if(brush.clone&&'healing'in brush.clone){if(!hasCloneHealing152Scope(brush))throw Error('Invalid healing Clone152 scope');return'cloneHealing152'}
     if(brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined)){if(!hasCloneProjection149Scope(brush))throw Error('Invalid merged Clone149 scope');return'cloneProjection149'}
     if(this._isGrid137Brush(brush))return'grid137'
@@ -7692,14 +7694,17 @@ export class PencilEngine implements PencilEngineAPI {
     const projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
     const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
     if(brush?.clone&&!this._cloneSource)return
-    if(brush?.clone&&!brush.clone.resetSourcePoint&&!this._cloneOffset)this._cloneOffset={x:this._cloneSource!.x-e.x,y:this._cloneSource!.y-e.y}
-    const resetPoint=brush?.clone?.resetSourcePoint?this._snapPoint(e.x,e.y):undefined
-    const cloneOffset=resetPoint?{x:this._cloneSource!.x-resetPoint.x,y:this._cloneSource!.y-resetPoint.y}:this._cloneOffset
-    const clone=brush?.clone?{...this._cloneSource!,offsetX:cloneOffset!.x,offsetY:cloneOffset!.y}:undefined
+    let clone:BrushSourceContext['clone']
+    if(brush?.clone){
+      const picked=this._cloneSource!,start=this._snapPoint(e.x,e.y)
+      const offset=brush.clone.resetSourcePoint||!this._cloneOffset?{x:picked.x-start.x,y:picked.y-start.y}:this._cloneOffset
+      clone={...picked,offsetX:offset.x,offsetY:offset.y}
+    }
     const normalRotation=brush?.tangentNormal ? Math.atan2(Math.sin(this._authorCameraAngle),Math.cos(this._authorCameraAngle)) : undefined
     const background=brush&&(brush.behavior?.colorMix||brush.hatching?.opaqueBackground||brush.grid?.fillBackground||brush.grid?.mixBackground||brush.spray?.color.mixBackground||brush.spray?.color.fillBackground)?captureHatchingBackground(this._hatchingBackground):undefined
     const pattern=brush&&hasExperimentCurrentPattern158Scope(brush)?this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const brushSource:BrushSourceContext|undefined=projection||gradient||clone||normalRotation!==undefined||background||pattern ? copyBrushSourceContext({version:1,...(pattern?{pattern}:{}),...(background?{background}:{}),...(normalRotation===undefined?{}:{normalRotation}),...(projection?{projection}:{}),...(gradient?{gradient}:{}),...(clone?{clone}:{})}) : undefined
+    if(brush?.clone?.moveSourcePoint&&!brush.clone.resetSourcePoint&&!this._cloneOffset&&clone)this._cloneOffset={x:clone.offsetX,y:clone.offsetY}
     return {brushSource,opts:{...this._opts,graphiteColor:[...this._opts.graphiteColor],deskColor:[...this._opts.deskColor]},layerId,
       initialDirection:sourceZoom===undefined?0:startCursorDirection(this._sourceCursorHistory,e,sourceZoom,e.pointerType==='touch'),sourceZoom,
       cameraAngle:this._authorCameraAngle,nibAngle:this._nibAngleRadians,nibAnchor:this._nibAnchor,tiltResponse:this._tiltResponse,

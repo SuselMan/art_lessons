@@ -11,6 +11,10 @@ it('captures a fresh clone offset on each gesture only for Reset213',async()=>{
   for(const reset of [false,true]){
    const b=filter147();delete b.filter;delete b.mixer;b.id=reset?'imported-213213213213213213213213':'imported-054054054054054054054054';b.version=reset?213:54;b.model='stamp';b.clone={version:1,moveSourcePoint:true,...(reset?{resetSourcePoint:true as const}:{})}
    const library={schemaVersion:1 as const,assets:[],skipped:[],brushes:[{name:'Clone',source:'own',warnings:[],descriptor:b}]};expect(isBrushLibrary(library)).toBe(true);installBrushLibrary(library);engine.setPencil(`brush:${b.id}@${b.version}`);engine['_cloneSource']={x:3,y:4};engine['_cloneOffset']=undefined
+   if(!reset){
+    expect(()=>engine['_captureAuthorStart'](pointerSample(2e7,0),0)).toThrow('Invalid brush source context')
+    expect(engine['_cloneOffset']).toBeUndefined()
+   }
    const a=engine['_captureAuthorStart'](pointerSample(10,20),0)!.brushSource!,key=brushSourceKey(a)
    const z=engine['_captureAuthorStart'](pointerSample(20,30),1)!.brushSource!
    expect(a.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16});expect(z.clone).toEqual({x:3,y:4,offsetX:reset?-17:-7,offsetY:reset?-26:-16})
@@ -26,9 +30,9 @@ it('uses the snapped BEGIN and leaves the previous legacy offset intact across b
   await paperReady(engine);engine.initLayer('ink');engine.setActiveLayer('ink');engine.setTool('digitalBrush');engine.setRuler({a:{x:0,y:20},b:{x:60,y:20}})
   const make=(reset:boolean)=>{const b=filter147();delete b.filter;delete b.mixer;b.id=reset?'imported-213213213213213213213214':'imported-054054054054054054054055';b.version=reset?213:54;b.model='stamp';b.clone={version:1,moveSourcePoint:true,...(reset?{resetSourcePoint:true as const}:{})};installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'Clone',source:'own',warnings:[],descriptor:b}]});return `brush:${b.id}@${b.version}`}
   const old=make(false),reset=make(true),start=vi.spyOn(engine as any,'_executeAuthorStart').mockImplementation(()=>{});engine['_cloneSource']={x:3,y:4};engine.setPencil(old)
-  engine['_onStart'](pointerSample(10,11));expect(start.mock.calls[0][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-7})
+  engine['_onStart'](pointerSample(10,11));expect(start.mock.calls[0][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16})
   engine.setPencil(reset);engine['_onStart'](pointerSample(30,12));const [input,snapshot]=start.mock.calls[1];expect(input.x).toBe(30);expect(input.y).toBe(20);expect(snapshot.brushSource.clone).toEqual({x:3,y:4,offsetX:-27,offsetY:-16});expect(input.x+snapshot.brushSource.clone.offsetX).toBe(3);expect(input.y+snapshot.brushSource.clone.offsetY).toBe(4)
-  engine.setPencil(old);engine['_onStart'](pointerSample(40,13));expect(start.mock.calls[2][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-7})
+  engine.setPencil(old);engine['_onStart'](pointerSample(40,13));expect(start.mock.calls[2][1].brushSource.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16})
  }finally{engine.destroy()}
 })
 it('captures a fresh offset on each textured Reset220 gesture',async()=>{

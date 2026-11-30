@@ -16,7 +16,9 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         if node is None:return default
         value=_qt_guard_text(node)
         return value.lower() not in ('','0','false')
-    reset=source_flag('ResetSourcePoint')
+    move=source_flag('MoveSourcePoint',True)
+    # With a fixed source paintAt uses position minus hotspot, never offset.
+    reset=source_flag('ResetSourcePoint') and move
     if reset and not allow_reset:raise ValueError('Clone ResetSourcePoint requires public root')
     healing=source_flag('Healing')
     ignored_perspective=source_flag('CorrectPerspective')
@@ -88,7 +90,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
-    d['clone']={'version':1,'moveSourcePoint':source_flag('MoveSourcePoint',True)}
+    d['clone']={'version':1,'moveSourcePoint':move}
     projection=source_flag('CloneFromProjection')
     if projection:
         d['version']=149;d['clone'].update(source='projectionCanvas',sourcePolicy='canonical-begin-v1')
@@ -104,7 +106,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if reset:
         if d['version']!=54 or d['clone']['moveSourcePoint'] is not True:
             raise ValueError('Clone ResetSourcePoint requires ordinary moving-source scope')
-        d['version']=213;d['clone']['resetSourcePoint']=True
+        d['version']=213;d['clone'].update(resetSourcePoint=True,localSourcePolicy='canonical-begin-v1')
     if texture_candidate:
         from clone_texture218 import clone_texture218_scope
         d['version']=221 if healing else 220 if reset else 219 if projection else 218
@@ -114,7 +116,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. NORMAL OVER and transparent source semantics unchanged; ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
-    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
+    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
