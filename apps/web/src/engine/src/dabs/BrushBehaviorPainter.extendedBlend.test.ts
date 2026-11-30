@@ -38,6 +38,13 @@ it('prepares Krita27 with the same private program and fails before state after 
  expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.prepareCompositeEffects();expect(()=>f.paint([20])).not.toThrow();expect(f.scratch.brushBehavior).toBeDefined();f.painter.initGL();expect(()=>f.paint([24])).toThrow('Extended composite is not prepared');f.painter.destroy()
 })
 
+it('rejects malformed IMAGESTAMP erase262 before stroke state',()=>{
+ const selected=structuredClone(brush);selected.version=262;selected.behavior!.erase=true
+ const f=fixture(0,selected)
+ expect(()=>f.paint([20])).toThrow('Invalid IMAGESTAMP erase262 scope')
+ expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
 it('rejects master mask erase override before creating stroke state',()=>{
  const selected=structuredClone(brush);selected.version=260;selected.behavior!.erase=true
  const f=fixture(0,selected)

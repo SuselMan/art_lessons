@@ -70,13 +70,14 @@ def text_resource(definition,external):
     lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':definition.get('BrushVersion','1')});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
     return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested bold/italic unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
 
-def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope,allow_master260=False):
+def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope,allow_master260=False,_hatching_candidate=False):
     import xml.etree.ElementTree as ET
     from krita_import import xml,enabled,numeric,compatibility,_SOURCE_SCOPE,_child_curve_bytearray_wash,_child_mixed_qt_wash,_pixel_action_wash,_child_notcheckable_string
     from brush_contract import finalize_identity
     from curve_transfer import scaled_curve
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
-    if root.get('paintopid')!='paintbrush':raise ValueError('Mask190 is native Pixel only')
+    if root.get('paintopid')!=('hatchingbrush' if _hatching_candidate else 'paintbrush'):raise ValueError('Mask190 has unsupported root engine')
+    if _hatching_candidate and (revision!=265 or allow_master260):raise ValueError('Invalid private Hatching mask candidate')
     params={p.get('name'):p.text or''for p in root.findall('param')}
     from native_timing195 import native_params,_native_bool
     native_values=native_params(root)
@@ -91,6 +92,15 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     prefix='MaskingBrush/Preset/'
     child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
     if not child_params:raise ValueError('Missing native masking component')
+    if _hatching_candidate:
+        # Pixel-root Qt normalization is intentionally scoped to Pixel KPPs.
+        # Until the child bridge supports the other Qt spellings here, reject
+        # differing boolean interpretations instead of silently losing a sensor.
+        for key in child_params:
+            if key.startswith('Pressure') or key.endswith('UseCurve') or key in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+                full=prefix+key
+                if _native_bool(native_values,full)!=enabled(native_values[full]):
+                    raise ValueError('Unsupported Qt Hatching masking child flag: '+key)
     if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
     # This is the actual seven-option UI. Active copied foreign options cannot be
     # silently removed to fit a descriptor probe.
@@ -100,7 +110,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
     components=[];warnings=[];notes=[];resources=ChainMap({},external)
     for child in (False,True):
-        node=ET.Element('Preset',{'paintopid':'paintbrush','name':root.get('name','')+(' masking component'if child else'')})
+        node=ET.Element('Preset',{'paintopid':'hatchingbrush' if _hatching_candidate and not child else 'paintbrush','name':root.get('name','')+(' masking component'if child else'')})
         values=child_params if child else{k:v for k,v in params.items()if not k.startswith('MaskingBrush/')}
         for key,value in values.items():
             original=next((p for p in root.findall('param') if p.get('name')==(prefix+key if child else key)),None)
@@ -142,14 +152,28 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
             next(p for p in node.findall('param')if p.get('name')=='brush_definition').text=ET.tostring(definition,encoding='unicode')
         token=COMPONENT190.set(True);radial_token=MASK_RADIAL190.set(True)
         try:
-            result=impl(png_preset(node),name,catalog,resources,0,**{**options,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None})
+            component_data=png_preset(node)
+            component_options={**options,'stroke_input':False,'timed_input':True,'_allow_texture_material':True,'_native_sampling_candidate':None,'_primary_clock_read':False,'_default_input_policy':None}
+            if _hatching_candidate and not child:
+                from native_timing195 import lower_timing195
+                component_values=native_params(node)
+                clock=_native_bool(component_values,'PaintOpSettings/isAirbrushing')
+                if clock != enabled(component_values.get('PaintOpSettings/isAirbrushing')):
+                    raise ValueError('Unsupported Qt Hatching masking airbrush flag')
+                if clock:
+                    result=lower_timing195(component_data,node,component_values,name,catalog,resources,impl,component_options,_hatching_mask_candidate=True)
+                else:
+                    result=impl(component_data,name,catalog,resources,0,**component_options)
+            else:
+                result=impl(component_data,name,catalog,resources,0,**component_options)
         finally:MASK_RADIAL190.reset(radial_token);COMPONENT190.reset(token)
         bad=[n for n in result['compatibility']if n['status']=='unsupported']
         if bad:raise ValueError('Unlowered native190 component options: '+', '.join(n['feature']for n in bad))
         components.append(result);notes.extend({**n,'feature':('masking.'if child else'')+n['feature']}for n in result['compatibility'])
         warnings.extend(result.get('warnings',[]))
     parent,child=(c['descriptor']for c in components)
-    parent['version']=child['version']=revision
+    parent['version']=revision
+    child['version']=190 if _hatching_candidate else revision
     dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
     if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
     master260=None
@@ -166,9 +190,14 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
                 raise ValueError('Unsupported master size260 source encoding')
             from master_size260 import build_master260_candidate
             master260=build_master260_candidate(parent,child,dual['blendMode'],ratio,data)
-        else:child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        else:
+            child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+            if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+                child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+                notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
     else:
         size=components[1].get('sourceDefaults',{}).get('sizePx')
+        if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01
         if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
         dual['sizePolicy']={'kind':'resource','diameter':size}
     if master260 is None:parent['behavior']['dual']=dual
@@ -178,7 +207,10 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     if not scope(parent):raise ValueError('Native190 whole role scope rejected')
     child_seed=data+b'\0MaskingBrush/Preset/'
     finalize_identity(child,child_seed);finalize_identity(parent,data)
-    notes.append(compatibility('masking190','Native Pixel seven masking options retained with independent component cursor/state, accumulated GrayA and ten factory mask operations. Perspective uses native default1 without an external assistant scene. No font/ICC/native random or pixel identity claim.','supported'))
+    if _hatching_candidate:
+        notes.append(compatibility('masking265','Hatching Wash with independent mask; native pixel identity, GPU and full replay need verification.','approximate'))
+    else:
+        notes.append(compatibility('masking190','Native Pixel seven masking options retained with independent component cursor/state, accumulated GrayA and ten factory mask operations. Perspective uses native default1 without an external assistant scene. No font/ICC/native random or pixel identity claim.','supported'))
     if master260 is not None:notes.append(compatibility('maskingMasterSize260','The KPP does not capture Krita maximumBrushSize; this profile records the default 3000px mask cap. Non-default Krita settings, native size rounding and GPU/replay remain unverified.','approximate'))
     result={**components[0],'descriptor':parent,'name':root.get('name')or name,'source':Path(name).name,'compatibility':notes,'warnings':list(dict.fromkeys(warnings))}
     # The author's actual PNG preview is preserved, not the bridge thumbnail.

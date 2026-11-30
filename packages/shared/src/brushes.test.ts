@@ -104,6 +104,11 @@ describe('brush library contract', () => {
     child.behavior={version:2,rotation:{follow:0,random:'none',composition:{strength:1,additive:[native]}}}
     parent.behavior.dual={brush:child,blendMode:'multiply',sampling:'independent'}
     expect(brushRequiresRandomContext(parent)).toBe(true)
+    child.tip.generatorSize={version:1,authoredDiameter:0}
+    child.behavior={version:2,sequentialRandom:{version:1,kind:'qt5Taus88',policy:'scatterAxes'}}
+    expect(brushRequiresRandomContext(parent)).toBe(true)
+    delete child.behavior.sequentialRandom
+    expect(brushRequiresRandomContext(parent)).toBe(false)
     delete parent.behavior.dual
     parent.model='mixer';parent.mixer={load:0,pickup:0,strength:1,pickupDynamics:[native]}
     expect(brushRequiresRandomContext(parent)).toBe(true)
