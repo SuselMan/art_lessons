@@ -73,6 +73,8 @@ export interface BrushContext {
   particleSheet?():import('../presets/brushParticle').ParticleSheet
   particle212Staging?():{pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}
   canonicalResourcesReleased?():void
+  reserveBrushWorkingSet?(bytes:number):(()=>void)|undefined
+  recoverCurveWash?(target:ILayerBuffer,reason:'rollback'|'resource'):boolean
   reserveCanonicalBeginSource?(binding:CanonicalBeginBinding,bytes:number):(()=>void)|CanonicalBeginNotReady
   openLayeredCanonicalBegin?(target:ILayerBuffer,binding:CanonicalBeginBinding,projection:NonNullable<NonNullable<BrushExecutionContext['brushSource']>['projection']>,capability?:'cloneProjection149'|'cloneHealing152'):{kind:'ready';view:CanonicalBeginLayeredView}|CanonicalBeginNotReady
   openCanonicalBegin?(target:ILayerBuffer,binding:CanonicalBeginBinding,capability:CanonicalBeginCapability):CanonicalBeginResult

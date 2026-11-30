@@ -759,6 +759,7 @@ export class SmudgePainter {
   }
 
   /** Shared with Grid/Spray; admission happens before any source pool call. */
+  reserveBrushWorkingSet(bytes:number):(()=>void)|undefined{return this.gridBudget.reserve(bytes)}
   reserveCanonicalBeginSource(binding:CanonicalBeginBinding,bytes:number):(()=>void)|GridWashNotReady{return this.gridBudget.reserve(bytes)??gridCapacity(binding,this.gridBudget,bytes)}
   private deformKey(binding:CanonicalBeginBinding):string{return'deform145:'+gridGestureKey137(binding)}
   activeDeformOwners(target?:ILayerBuffer):readonly CanonicalBeginOwnerInfo[]{return[...this.wetGestures.values()].flatMap(s=>s.deformSource&&(!target||s.deformSource.target===target)?[{target:s.deformSource.target,binding:s.deformSource.binding,capability:'deformOld145' as const}]:[])}

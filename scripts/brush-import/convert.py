@@ -1008,7 +1008,7 @@ def portable_bundle(path,catalog):
                 raise ValueError('Invalid portable brush behavior')
         trace=d.get('curveTrace') if isinstance(d,dict) else None
         if isinstance(d,dict) and (d.get('version')==259 or isinstance(trace,dict) and trace.get('version')==3):
-            if (depth or d.get('version') not in (167,195,215,225,259) or not isinstance(trace,dict)
+            if (depth or d.get('version') not in (167,195,215,225,227,259) or not isinstance(trace,dict)
                 or trace.get('version')!=3 or set(trace)-{'version','history','smoothing','connect','opacity','dynamics'}
                 or type(trace.get('history')) is not int or not 1<=trace['history']<=300
                 or type(trace.get('connect')) is not bool or type(trace.get('smoothing')) is not bool
@@ -1022,8 +1022,8 @@ def portable_bundle(path,catalog):
                 or any(not isinstance(p,list) or len(p)!=2 or p[1]!=1 for p in response)
                 or any(k in d for k in ('spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','clone','filter','mypaint','tangentNormal'))
                 or any(k in behavior for k in ('dual','wetMix','taper')) or behavior.get('version')!=2
-                or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('blendMode')!='normal'
-                or d.get('version') not in (195,167) and 'timing' in behavior):
+                or behavior.get('rendering',{}).get('accumulation') not in (('directOver','alphaDarken') if d.get('version') in (195,227) else ('directOver',)) or behavior.get('rendering',{}).get('blendMode')!='normal'
+                or d.get('version') not in (195,167,227) and 'timing' in behavior):
                 raise ValueError('Invalid portable native Curve rendering configuration')
             dynamics=trace.get('dynamics',{})
             if not isinstance(dynamics,dict) or set(dynamics)-{'width','opacity'}:raise ValueError('Invalid Curve dynamics')
@@ -1140,6 +1140,9 @@ def portable_bundle(path,catalog):
             if depth or not pixel_darken230_scope(d):raise ValueError('Invalid Pixel Darken230 scope')
         from krita_tilt215 import validate_tilt215
         validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==227:
+            from curve_wash227 import curve_wash227_scope
+            if depth or not curve_wash227_scope(d):raise ValueError('Invalid Curve Wash227 scope')
         if isinstance(d,dict) and d.get('version')==226:
             from bristle_erase226 import bristle_erase226_scope
             if depth or not bristle_erase226_scope(d):raise ValueError('Invalid Bristle Erase226 scope')
