@@ -48,9 +48,10 @@ function sketchLinePixels(
    deposit(pos,Math.floor(value+.5),1)
   } else {
    const base = Math.floor(value), fraction = value-base
-   const gain = pos === start || pos === end ? .5 : 1
-   deposit(pos,base,Math.floor((1-fraction)*gain*255)/255)
-   deposit(pos,base+1,Math.floor(fraction*gain*255)/255)
+   // KisPainter uses the lower Y coordinate as the first steep endpoint gain.
+   const gain = vertical && pos === Math.min(start,end) ? pos : pos === start || pos === end ? .5 : 1
+   deposit(pos,base,(Math.trunc((1-fraction)*gain*255) & 255)/255)
+   deposit(pos,base+1,(Math.trunc(fraction*gain*255) & 255)/255)
   }
  }
 }
