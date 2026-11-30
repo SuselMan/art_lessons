@@ -33,3 +33,13 @@ class MyPaintExternalErase255(unittest.TestCase):
    row=preset(kpp(engine='mypaintbrush',resources=extra),'x.kpp',Catalog(Path(tmp)),{})
    self.assertEqual(row['descriptor']['version'],256)
    self.assertTrue(any(note['feature']=='mypaintExternalErase256' for note in row['compatibility']))
+ def test_eraser_mode_overrides_other_composite_with_native_internal_rate_and_paint_mode(self):
+  for names in (('paint_mode',),('dabs_per_second',),('paint_mode','dabs_per_second')):
+   with self.subTest(names=names),tempfile.TemporaryDirectory() as tmp:
+    doc={'version':3,'settings':{name:{'base_value':1,'inputs':{}} for name in names}}
+    encoded=base64.b64encode(json.dumps(doc).encode()).decode()
+    fields='<param name="MyPaint/json" type="bytearray">'+encoded+'</param><param name="EraserMode">true</param>'
+    d=preset(kpp(engine='mypaintbrush',mode='multiply',resources=fields),'g.kpp',Catalog(Path(tmp)),{})['descriptor']
+    self.assertEqual(d['version'],255);self.assertTrue(d['mypaint']['kritaEraseResetBase'])
+    self.assertEqual('timing' in d['behavior'],'dabs_per_second' in names)
+    validate_portable_profile(d)

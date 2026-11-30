@@ -9,7 +9,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
  const sampled=m.kritaSampling!==undefined
  if(sampled&&(m.kritaSampling!=='rectangle-v1'||![55,156,177,195,255,256,257].includes(Number(d.version))))return false
  if(d.version===257&&(!sampled||m.erase!==false||m.surfacePolicy!==undefined))return false
- let activeSmudge=false
+ let internalRate=false,activeSmudge=false
  if(d.version===257){
   if(!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
   const r=b.rendering,t=d.tip
@@ -17,7 +17,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
  }
  if(d.version===255){
-  if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||Object.keys(b).some(k=>!['version','rendering'].includes(k)))return false
+  if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!==undefined||!object(b)||Object.keys(b).some(k=>!['version','rendering','timing'].includes(k)))return false
   const r=b.rendering,t=d.tip
   if(!object(r)||Object.keys(r).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||r.mode!=='buildUp'||r.blendMode!=='normal'||r.accumulation!=='directOver'||r.wetEdges!==0||r.burntEdges!==0||r.burntEdgesMode!=='multiply')return false
   if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
@@ -35,7 +35,8 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   ids.add(setting.id);const meta=MYPAINT_SCHEMA.settings[setting.id]
   if(typeof setting.base!=='number'||!Number.isFinite(setting.base)||setting.base<meta.min||setting.base>meta.max||!Array.isArray(setting.inputs)||setting.inputs.length>MYPAINT_SCHEMA.inputs.length)return false
   // v1 native surface, recorded contact input only. Reject unsupported modes.
-  if(!legacy156&&!timer177&&meta.name==='paint_mode'&&(setting.base!==0||setting.inputs.length))return false
+  if(d.version!==255&&!legacy156&&!timer177&&meta.name==='paint_mode'&&(setting.base!==0||setting.inputs.length))return false
+  if(meta.name==='dabs_per_second'&&(setting.base!==0||setting.inputs.length>0))internalRate=true
   const inputs=new Set<number>()
   for(const input of setting.inputs){
    if(!object(input)||Object.keys(input).length!==2||typeof input.id!=='number'||!Number.isInteger(input.id)||input.id<0||input.id>=MYPAINT_SCHEMA.inputs.length||inputs.has(input.id)||meta.constant||!Array.isArray(input.points)||input.points.length===1||input.points.length>64)return false
@@ -47,6 +48,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
    if(meta.name==='smudge')activeSmudge=true
   }
  }
+ if(d.version===255&&object(b)&&b.timing!==undefined&&!internalRate)return false
  return (!sampled||activeSmudge)&&points<=4096&&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined&&['clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&object(b)&&b.version===2&&b.dual===undefined&&(stationary||timer177||b.timing===undefined||object(b.timing)&&Object.keys(b.timing).length===3&&b.timing.version===1&&b.timing.rate===60&&b.timing.ignoreDistanceSpacing===false)&&b.wetMix===undefined&&b.taper===undefined
 }
 

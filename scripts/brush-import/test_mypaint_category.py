@@ -36,7 +36,7 @@ class MyPaintCategoryTests(unittest.TestCase):
                                 self.assertEqual(d['mypaint']['erase'],outer)
                                 setting=next(x for x in d['mypaint']['settings'] if x['id']==32)
                                 self.assertEqual(setting['base'],inner);self.assertEqual(setting['inputs'][0]['points'],[[0,0],[1,1]])
-                                self.assertEqual(d['version'],195 if timer else 55)
+                                self.assertEqual(d['version'],(256 if outer else 177) if timer else (255 if outer else 244))
                                 results.append(d)
                             self.assertEqual(results[0],results[1])
 
