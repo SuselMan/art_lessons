@@ -45,3 +45,27 @@ Krita smoothing and their generated request times can differ. The source
 comparison covers the host contract, without a device or pixel comparison.
 [Krita MyPaint paintop](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops/mypaint/MyPaintPaintOp.cpp#L43-L85)
 and [freehand endPaint](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/libs/ui/tool/kis_tool_freehand_helper.cpp#L703).
+
+## Mapping inputs in libmypaint 1.6.1
+
+The host supplies position, pressure, tilt and elapsed time. The kernel builds
+the following 18 mapping inputs for each update in
+`third_party/libmypaint/mypaint-brush.c`.
+
+| Mapping inputs | Source |
+| --- | --- |
+| pressure | Device pressure scaled by the exponential pressure gain. |
+| speed1, speed2 | Two independently filtered speed estimates with their own gamma curves. |
+| random, stroke, custom | Kernel random sample, stroke progress capped at one, and filtered custom input. |
+| direction, direction_angle | Filtered movement direction modulo 180° and 360°, respectively. |
+| tilt_declination, tilt_ascension, tilt_declinationx, tilt_declinationy | Pen inclination, orientation and per-axis declination derived from the two tilt axes. |
+| attack_angle | Angular difference between tilt orientation and movement direction with its 90° offset. |
+| gridmap_x, gridmap_y | Clamped kernel grid coordinates. |
+| brush_radius | Current logarithmic base radius. |
+| viewzoom, barrel_rotation | Legacy stroke calls fix host zoom at one and barrel rotation at zero. The zoom mapping uses logarithmic radius and zoom. |
+
+Both hosts use the legacy call, which also fixes view rotation at zero. Krita's
+surface callback ignores the lock-alpha argument and handles colorize inside
+the dab. Opacity mapping in the kernel and changes made by the host opacity
+control are separate stages. A source comparison of these inputs does not
+establish identical random sequences, device timing or pixel output.
