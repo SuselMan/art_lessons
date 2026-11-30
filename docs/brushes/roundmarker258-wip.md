@@ -1,72 +1,11 @@
-# Round Marker small-size admission: inactive prototype
+# Round Marker geometry and spacing
 
-The branch opts bounded, untimed root Round Marker imports into version 258 and
-validates the same scope in portable and shared library paths. It remains WIP
-until independent review and the checks below are complete.
+The source reference is Krita revision `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`, in `plugins/paintops/roundmarker/kis_roundmarkerop.cpp`, `libs/image/brushengine/kis_paintop_utils.{h,cpp}` and `kis_distance_information.cpp`.
 
-Pinned Krita `kis_roundmarkerop.cpp` computes `diameter = baseDiameter * scale`
-and returns before updating its previous circle when
-`checkSizeTooSmall(scale, diameter, diameter)` sees `scale * diameter < .01`.
-The existing renderer drops diameters below .5 after generating behavior stamps.
-For example, diameter .1 from base .1 and scale 1 is admitted by Krita; roughly
-the same diameter from base 30 and scale .01 is not.
+* At LOD 0 the diameter is the base diameter times the Size response. A paint request with response times diameter below .01 returns default spacing without replacing the previous circle. Otherwise the radius is half the diameter. The .5 px minimum belongs to the next distance step. It does not truncate the visible footprint.
+* Krita subtracts (.5,.5) after symmetry when it samples at integer pixel coordinates. The ordinary Grafetto shader compares the unshifted centre to fragment pixel centres. Both conventions give the same relative coordinates. The first circle is filled, subsequent circles use the previous admitted circle for difference clipping.
+* Manual isotropic spacing uses diameter times the spacing coefficient. Auto uses diameter below one and its square root otherwise. Both apply the Spacing response and a .5 px minimum step. Host spacing refresh computes the distance even if a paint request at that size would be rejected. A Round Marker host tick never emits a stationary circle.
+* The layer is painted at document resolution. The author supplies the tool size directly through `Engine._physicalSize`. Tip and prediction use the same sampler, while remote and stored operations consume recorded geometry. Zoom transforms the displayed layer. This corresponds to native LOD 0. Grafetto has no reduced-resolution Round Marker paint device.
+* In Krita the child created by `KisPaintOpSettings::createMaskingSettings` is always Pixel. Round Marker is a root here. Round Marker's settings widget offers marker, composite, size and spacing options. Its `paintIncremental()` returns false, so a manually serialized root with an external Pixel mask could use indirect painting in Krita. That separate combination is outside the import contract.
 
-Remaining work before activation:
-
-* Record the actual base size and scale in every authoring dab and endpoint,
-  including timed and replay paths. The existing `captureBrushSourceSize`
-  truncates and clamps to at least 1 and is unsuitable for this paint op.
-* Require canonical captured inputs at both operation validation and descriptor
-  validation, and gate before any state or previous-coverage-circle mutation.
-  Prove author, remote, storage, and partial/preview replay paths with tests.
-* Resolve precision: `sourceSize` and `sourceScale` currently serialize as
-  float32 while Krita's calculations use qreal. Near the admission boundary the
-  float32 reconstruction can choose a different branch. A bounded profile or new
-  representation must be justified; the prototype does not claim exact parity.
-* Check direct runtime calls, pressure settings, changing brush size and any
-  scale/LOD factors, then validate actual rendered pixels and circle clipping.
-* Preserve all old descriptor identities and rendering. Version 258 has not
-  been activated and must be checked again for collisions before integration.
-
-## Path investigation
-
-`KisRoundMarkerOpOptionData::read` uses `getDouble` for diameter. In Grafetto,
-`setSize` and `_physicalSize` preserve the supplied number, and the tool store
-uses imported `sourceDefaults.sizePx`, so values below 1 are reachable. At the
-boundary, native `.01 * 1 * 1 >= .01` is true whereas the existing wire's
-`Math.fround(.01)` is `0.009999999776482582`, changing the decision. Packed dab
-layouts 3–6 allow a positive fractional source size but encode it and source
-scale as float32. Merely adding capture and the current helper is therefore not
-an exact implementation; a new float64 representation or a separately captured
-native admission decision with an explicit trust/validation contract is needed.
-
-On rejection Krita returns the default zero `KisSpacingInformation`; its
-`KisDistanceInformation::getNextPointPositionIsotropic` applies the .5px floor.
-The versioned sampler now applies that floor after rejected requests. Tests
-cover constant pressure and a rejected-to-admitted pressure transition; spline
-interpolation and full native request cadence are not claimed identical.
-
-The selected candidate is an explicit, versioned pair of float64 values rather
-than a boolean decision: it keeps the values independently range-checkable on
-the server and consumers and leaves the semantic decision reproducible. The
-packed v7 codec uses a 16-byte little-endian pair and round-trips the boundary;
-layouts 1–6 keep their historical encoding. Do not overload
-`sourceAngle` or existing float32 slots: their semantics belong to other profiles.
-
-The author must capture values before float32 narrowing and use those same
-canonical values for immediate, tip, prediction and persisted rendering. A
-double wire alone does not establish Krita parity: Grafetto's pressure curve,
-input sampling, lod and renderer quantization remain separate approximations.
-
-Author `_makeDab` currently calls `captureBrushSourceSize` and captures scale
-separately; enable a marker-specific capture without modifying other profiles.
-Prediction uses `forkForPreview`, which copies `captureSourceSize`; live tip uses
-`peekTipDabs`. Both pass to `_paintDabs` and need the same canonicalized inputs.
-Ordinary Round Marker has no end sample today; a supplied endpoint must still
-be validated if a versioned contract admits one. Dabs reach server operationGate
-and descriptor-specific `BrushLibraryStorage.acceptsExecutionInputs`; renderer
-`BrushBehaviorPainter` validates inputs too. The client has additional explicit
-source-input checks in `engine/index.ts` at the stored/remote paths around 3402,
-4611 and 7070, which must include the new profile. Gate before behavior state
-and before advancing `previousCoverageCircle`; a rejected dab must not replace
-the previous circle. Verify independent chunks and speculative scratch reuse.
+Ordinary bounded imports use descriptor 258. Packed dab layout 7 preserves the base and response as doubles for both the admission check and painting. New host-refresh 195 operations also record that pair. Older 195 operations replay their recorded geometry. Supported Size and Spacing responses are constant or single pressure curves. Input interpolation, sensor transfer sampling, painter symmetry, direct painting fallback and native/GPU pixel agreement have not been verified by execution.

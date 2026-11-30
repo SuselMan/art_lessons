@@ -1,4 +1,4 @@
-"""Bounded untimed root Round Marker 258 scope; not activated by the importer."""
+"""Bounded untimed root Round Marker 258 scope."""
 import math
 import re
 
@@ -38,7 +38,14 @@ def has_round_marker258_scope(d):
     behavior=d.get('behavior')
     if not _keys(behavior,{'version','spacing','rendering','erase'}) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
     spacing=behavior.get('spacing')
-    if not _keys(spacing,{'mode','coefficient','isotropic'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
+    if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
+    if 'dynamics' in spacing:
+        controls=spacing['dynamics']
+        if not isinstance(controls,list) or len(controls)!=1:return False
+        pressure=controls[0]
+        if (not _keys(pressure,{'control','minimum','jitter','curve'}) or pressure.get('control')!='pressure'
+            or not _number(pressure.get('minimum'),0,0) or not _number(pressure.get('jitter'),0,0)
+            or not _curve(pressure.get('curve'))):return False
     rendering=behavior.get('rendering')
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
             and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode')=='normal'

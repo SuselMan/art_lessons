@@ -34,7 +34,8 @@ class RoundMarker258ScopeTests(unittest.TestCase):
         self.assertEqual(eraser['version'],258)
         self.assertIs(eraser['behavior']['erase'],True)
         dynamic=reader.read({'PressureSpacing':'true','SpacingSensor':'<params id="pressure"/>'})['descriptor']
-        self.assertEqual(dynamic['version'],28)
+        self.assertEqual(dynamic['version'],258)
+        self.assertTrue(has_round_marker258_scope(dynamic))
         from timing195_corpus import corpus195
         from krita_import import preset, DEFAULT_NATIVE_INPUT_POLICY
         from brush_contract import Catalog

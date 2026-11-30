@@ -112,7 +112,6 @@ def roundmarker_preset(data, root, params, name):
         from krita_import import _SOURCE_SCOPE
         if _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]!='roundmarker':
             raise ValueError('Round-marker spacing dynamics requires native root')
-        if TIMING195.get():raise ValueError('Round-marker spacing dynamics with timer unsupported')
         from krita_import import size_like_controls
         notes=[]
         spacing_controls=size_like_controls(params,'Spacing',notes) if is_enabled(params.get('SpacingUseCurve','true')) else []
@@ -120,7 +119,9 @@ def roundmarker_preset(data, root, params, name):
             raise ValueError('Unsupported round-marker Spacing sensors')
         coefficient*=value('SpacingValue',1,0,1)
     if auto and 0 < coefficient < .001:
-        raise ValueError('Round-marker auto-spacing coefficient below supported .001')
+        # sqrt(maximum recorded diameter of 100000) * .001 is below
+        # the distance sampler's .5px floor, even at full pressure.
+        coefficient = 0
     # Native effectiveSpacing forces isotropic axes; a zero auto law is
     # equivalent to zero diameter law before its common .5px minimum step.
     profile = {'mode': 'kritaAuto' if auto and coefficient else 'diameter',
