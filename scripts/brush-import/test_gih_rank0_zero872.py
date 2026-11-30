@@ -81,6 +81,7 @@ class Rank0Zero872(unittest.TestCase):
    record=c.brushes[0];d=record['descriptor']
    self.assertEqual(d['tip']['animation']['mode'],'dimensions')
    self.assertEqual(d['tip']['animation']['dimensions'],[{'mode':'angular','rank':1},{'mode':'constant','rank':1}])
+   self.assertEqual(d['tip']['animation']['cursorPolicy'],'stroke-origin-v1')
    self.assertEqual(len(d['tip']['animation']['frames']),1)
    notes={n['feature']:n for n in record['compatibility']}
    self.assertEqual(notes['gihRankZeroAngular']['status'],'approximate')
@@ -291,9 +292,9 @@ class Rank0Zero872(unittest.TestCase):
   # Krita's sanitize() demotes only incremental/angular, so a random selection
   # with rank0=0 survives and selectPost() then asks the random source for the
   # empty range 0..-1. There is no defined frame, so it is not guessed.
-  with self.assertRaises(ValueError) as ctx:
-   gih(pipe(2,2,header(2,'rank0:0 sel0:random')))
-  self.assertIn('random',str(ctx.exception))
+  for selector in ('rank0:0 sel0:random','sel0:random'):
+   with self.subTest(selector=selector),self.assertRaisesRegex(ValueError,'Boost uniform_smallint precondition'):
+    gih(pipe(2,2,header(2,selector)))
  def test_unknown_sel0_reports_the_krita_constant_fallback(self):
   with tempfile.TemporaryDirectory() as tmp:
    c=imported(tmp,(2,'dim:1 ncells:2 sel0:weird'))

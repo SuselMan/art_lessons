@@ -343,7 +343,7 @@ def gih(data, preserve_color=False):
             # selection with a zero rank survives and selectPost() then asks
             # the random source for the empty range 0..-1, which has no
             # defined value. Such a pipe is rejected instead of guessed.
-            raise ValueError('Unsupported GIH random selection with a zero rank')
+            raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
         sensor_stride=dim==1 and sel0 in('pressure','velocity','xtilt','ytilt','angular') and 2<=rank<=256 and rank!=count and count<=256 and count%rank==0 and params.get('ncells')==str(count)
         if dim==1 and not zero_stride and ((rank==0 and sel0!='constant')or(rank!=0 and rank!=count and sel0!='constant' and not sensor_stride and (sel0 not in('random','incremental')or not 1<=rank<=256))):
             raise ValueError('Unsupported GIH rank/count selection combination')
@@ -1381,7 +1381,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             # sanitize() demotes rank-zero Angular to Constant but the
             # parasite keeps needsMovement. Reuse the existing functional
             # Angular gate with a single retained first frame, for plain root
-            # alpha Pixel only. First-request policy remains approximate.
+            # alpha Pixel only. Freehand distance starts at the stroke origin.
             from native_timing195 import _native_bool
             rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
             overwritten_angular=pipe.get('overwrittenAngular',False)
@@ -1454,7 +1454,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 if pipe['mode']=='dimensions':
                     d['tip']['animation']['dimensions']=pipe['dimensions']
                     if gih_uses_mode(d['tip']['animation'],'random'):d['tip']['animation']['randomPolicy']='grafetto-dim-stream-v1'
-                    if gih_uses_mode(d['tip']['animation'],'angular'):d['tip']['animation']['cursorPolicy']='first-request-v1'
+                    if gih_uses_mode(d['tip']['animation'],'angular'):d['tip']['animation']['cursorPolicy']='stroke-origin-v1' if rank_zero_gate else 'first-request-v1'
                     if gih_uses_mode(d['tip']['animation'],'xtilt')or gih_uses_mode(d['tip']['animation'],'ytilt'):d['tip']['animation']['roundingPolicy']='qt5-half-up-v1'
                 if pipe['mode']in('xtilt','ytilt'):d['tip']['animation']['roundingPolicy']='qt5-half-up-v1'
                 if unequal:
@@ -1482,14 +1482,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             if 'selectorRank' in pipe:
                 notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} differs from ncells {pipe['declaredCount']}; frame references retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; Grafetto does not reject those inputs and no equivalence is claimed there.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
             if overwritten_angular:
-                notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with an approximate first request.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
+                notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with a stroke-origin movement threshold.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
                 # The frame choice then matches, but the angular parasite keeps
                 # needsMovement=true, so Krita still withholds painting until the
                 # pointer moves; Grafetto's constant pipe has no such gate.
                 if pipe['rankZeroDemotion']['declaredMode']=='angular':
-                    notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and uses the existing per-attempt Angular gate, whose first request differs from native.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
+                    notes.append(compatibility('gihRankZeroAngular',('Krita demotes rank0 Angular to Constant but retains its movement gate; Grafetto retains the first frame and requires movement from the stroke origin, then from the preceding attempt.' if rank_zero_gate else 'Krita retains an Angular movement gate, while this unsupported scope emits a constant pipe without that gate.'),'approximate' if rank_zero_gate else 'unsupported'))
                 elif pipe['rankZeroDemotion']['declaredMode']=='velocity':
                     notes.append(compatibility('gihRankZeroVelocity','For finite nonnegative native drawing speed Qt5 rounds the rank-zero velocity selector to zero; the first frame is retained without an Angular movement gate. Native precision and pixels remain unverified.','supported'))
                 elif pipe['rankZeroDemotion']['declaredMode']=='pressure':
@@ -2548,7 +2548,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
             policy=stroke_input_policy(params,xml,native_transfer)
             if policy is None or policy.get('fanCorners') or behavior.get('rotation')!={'follow':1,'random':'none'}:raise ValueError('Angular GIH active rotation requires identity unlocked DrawingAngle without fan')
         behavior.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
-        notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. Explicit first-request-v1 paints the first request; native first-point initialization and float-vector threshold rounding may differ.','supported'))
+        notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))
     # Krita's IMAGESTAMP takes its own pixels, not the selected color source.
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
     color_source=params.get('ColorSource/Type','plain')

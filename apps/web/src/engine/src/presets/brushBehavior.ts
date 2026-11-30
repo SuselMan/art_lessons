@@ -55,6 +55,7 @@ export interface BrushBehaviorState {
   strokeRandomCache?: {seed:number;values:[string,number][]}
   pending?: BehaviorPlaced[]
   /** Angular movement history includes rejected logical requests, independently of painted geometry. */
+  strokeOrigin?: {x:number;y:number}
   angularCursor?: {x:number;y:number}
   angularPreviousSize?: number
   dabOrdinal?: number
@@ -278,7 +279,7 @@ export function splitBrushTail(stamps: BehaviorPlaced[], distance: number, end: 
 }
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
 export function beginBrushBehavior(dab: Dab, execution?: BrushExecutionContext): BrushBehaviorState {
-  return { ...(execution ? {execution:brushExecutionContext(execution.brushRandom,execution.brushSource,execution.maskRole190)} : {}), charge: 1, seed: brushDabSeed(dab.x, dab.y, dab.pressure), distance: 0, firstAngle: dab.angle, opacity: dab.opacity }
+  return { ...(execution ? {execution:brushExecutionContext(execution.brushRandom,execution.brushSource,execution.maskRole190)} : {}), strokeOrigin:{x:Math.fround(dab.x),y:Math.fround(dab.y)}, charge: 1, seed: brushDabSeed(dab.x, dab.y, dab.pressure), distance: 0, firstAngle: dab.angle, opacity: dab.opacity }
 }
 /** PointerEvent tilt axes describe slopes, not independent polar angles. */
 function penTilt(dab:Dab): {angle:number;azimuth:number} {
@@ -447,7 +448,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
     if(dims.some(d=>d.rank===1)&&((animation.frames.length>product||product>256)&&(tip.color!==undefined||tip.material!==undefined)))throw Error('Rank-one GIH tensor exceeds material bounds')
-    if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1':animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
+    if(product>1024||animation.frames.length<1||animation.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
     let stride=product,index=0
@@ -579,7 +580,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(!(usesNativeSketchSpray(brush)&&brush.sketch)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))advanceBrushAnimation(brush, state)
   if(mask190||brush.version===231)state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
   if(angular){
-    const previous=state.angularCursor
+    const useOrigin=brush.tip.animation?.cursorPolicy==='stroke-origin-v1'
+    const previous=state.angularCursor??(useOrigin?state.strokeOrigin:undefined)
     const x=Math.fround(dab.x),y=Math.fround(dab.y)
     const travelled=previous?Math.hypot(x-previous.x,y-previous.y):0
     // Native registers total stroke length even when canPaintFor emits no dab.
@@ -592,8 +594,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     if(previous)state.distance+=travelled/Math.max(.5,(dab.size+(state.angularPreviousSize??dab.size))*.5)
     state.angularPreviousSize=dab.size
     state.angularCursor={x,y}
-    // first-request-v1 is explicit functional policy, not native initialization identity.
-    if(previous&&travelled<.5){
+    // Freehand initializes Krita's distance history at the stroke start.
+    if((previous||useOrigin)&&travelled<.5){
       state.dabSequence=(state.dabSequence??0)+1
       return []
     }
