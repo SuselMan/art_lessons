@@ -34,7 +34,7 @@ def natural_run(points):
 def native_transfer(text, sample_count=256):
     if type(sample_count) is not int or not 2<=sample_count<=65536:
         raise ValueError('Krita transfer resolution exceeds bounded offline limit')
-    records=[record.split(',') for record in text.split(';') if record.strip()]
+    records=[[field for field in record.split(',') if field] for record in text.split(';') if record]
     if not 1<=len(records)<=256:
         raise ValueError('Krita curve knot count exceeds limit')
     points=[];corners=[]
@@ -46,9 +46,9 @@ def native_transfer(text, sample_count=256):
             raise ValueError('Invalid or unordered Krita curve point')
         if points and x-points[-1][0]<1e-12:
             raise ValueError('Krita curve knots are too close for bounded spline compilation')
-        points.append((x,y));corners.append('is_corner' in (flag.strip() for flag in record[2:]))
+        points.append((x,y));corners.append('is_corner' in record[2:])
     # Identity sensors bypass the vendor lookup and retain raw input semantics.
-    if all(abs(x-y)<=min(abs(x),abs(y))*1e-12 for x,y in points) and points[0]==(0,0) and points[-1]==(1,1):
+    if all(abs(x-y)*1e12<=min(abs(x),abs(y)) for x,y in points[1:-1]) and points[0]==(0,0) and points[-1]==(1,1):
         return [[0,0],[1,1]]
     ends=[0]+[i for i in range(1,len(points)-1) if corners[i]]+[len(points)-1]
     if len(points)==1:
