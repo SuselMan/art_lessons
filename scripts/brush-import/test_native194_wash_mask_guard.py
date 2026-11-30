@@ -35,11 +35,7 @@ class WashMaskGuardTests(unittest.TestCase):
                                     path.write_bytes(raw)
                                 catalog = convert.Catalog(Path(tmp) / ('out' + suffix))
                                 convert_krita(path, catalog)
-                                if action is None and timer == 'true':
-                                    self.assertIn('Implicit Krita Wash', str(catalog.skipped))
-                                elif action is None and mask != 'false':
-                                    self.assertIn('Implicit Krita Wash', str(catalog.skipped))
-                                elif action == '2' and mask == 'true' and timer == 'false':
+                                if action in ('2', None) and mask == 'true' and timer == 'false':
                                     # Canonical indirect Wash masking is implemented.
                                     self.assertEqual(catalog.skipped, [])
                                     self.assertEqual(len(catalog.brushes), 1)
@@ -51,13 +47,15 @@ class WashMaskGuardTests(unittest.TestCase):
                                     self.assertEqual(descriptor['behavior']['rendering']['accumulation'], 'alphaDarken')
                                     self.assertTrue(scope194(descriptor))
                                     validate194_portable(descriptor, {a: v['size'] for a, v in catalog.assets.items()}, convert.validate_portable_profile, convert.validate_portable_dynamics)
-                                elif action == '2' and mask != 'false':
+                                elif action in ('2', None) and mask != 'false':
                                     # Noncanonical boolean or an independent timer is refused, not dropped.
                                     self.assertIn('Unsupported noncanonical or timed MaskingBrush/Enabled', str(catalog.skipped))
                                 else:
                                     self.assertEqual(catalog.skipped, [])
                                     self.assertEqual(len(catalog.brushes), 1)
-                                    self.assertNotIn('dual', catalog.brushes[0]['descriptor']['behavior'])
+                                    behavior = catalog.brushes[0]['descriptor']['behavior']
+                                    self.assertNotIn('dual', behavior)
+                                    self.assertEqual(behavior['rendering']['accumulation'], 'directOver' if action == '1' else 'alphaDarken')
 
     def test_buildup_masking_is_not_lowered_as_dual(self):
         for engine in ('sketchbrush', 'spraybrush'):

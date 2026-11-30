@@ -60,7 +60,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  if composite is None:raise ValueError('Unknown native194 composite: '+raw)
  erase=composite=='erase'or any(clock_enabled(params, k)for k in('EraserMode','Krita/erase'))
  if erase:composite='normal'
- action=params.get('PaintOpAction','1')
+ action=params.get('PaintOpAction','2')
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
  # Krita freehand creates the masking renderer only for indirect Wash; BuildUp
  # never paints the child, so a canonical mask is lowered only for Wash.

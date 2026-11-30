@@ -691,15 +691,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     params = {p.get('name'): p.text or '' for p in root.findall('param')}
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
-    # These Krita paintops read an absent PaintOpAction as Wash. Their
-    # Grafetto adapters otherwise assume BuildUp, so do not silently change
-    # composition while the full implicit-Wash path is not implemented.
-    if engine=='gridbrush' and 'PaintOpAction' not in params:
-        raise ValueError('Implicit Krita Wash for '+engine+' is not supported')
-    if engine in ('sketchbrush', 'spraybrush') and 'PaintOpAction' not in params:
-        if depth or any(clock_enabled(params, k) for k in ('PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing')):
-            raise ValueError('Implicit Krita Wash with timer or nested brush is not supported')
-        params['PaintOpAction']='2'
+    # All five settings classes use KisPaintingModeOptionData::read() and
+    # compare its result to BUILDUP. Resolve the default before selecting the
+    # geometry, masking or timing adapter; keep the original KPP for identity.
+    if engine in ('sketchbrush','curvebrush','particlebrush','gridbrush','spraybrush'):
+        params.setdefault('PaintOpAction','2')
     simple_sketch=False
     if engine=='sketchbrush':
         mode=next((p for p in root.findall('param') if p.get('name')=='Sketch/simpleMode'),None)
@@ -3685,11 +3681,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
             mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
             typed=mask_node is not None and mask_node.get('type')=='bytearray'
             timer=any(clock_enabled(native_params(root), k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-            if 'PaintOpAction' not in original_params and timer:
-                raise ValueError('Implicit Krita Wash with timer is not supported')
             if original_params.get('PaintOpAction','2')=='2' and mask.lower() not in ('','false','0'):
-                if 'PaintOpAction' not in original_params:
-                    raise ValueError('Implicit Krita Wash with masking brush is unsupported')
                 if typed or timer or mask.lower() not in ('true','1'):
                     raise ValueError('Unsupported noncanonical or timed MaskingBrush/Enabled for native Sketch/Spray Wash')
         if root.get('paintopid')=='paintbrush':

@@ -16,17 +16,12 @@ class ImplicitWashTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Duplicate Krita parameter'):
                     preset(kpp(engine=engine, implicit_action=True, resources=duplicate), 'duplicate.kpp', Catalog(Path(tmp)), {})
 
-    def test_missing_action_is_rejected_for_each_engine(self):
-        for engine in ('gridbrush',):
-            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                with self.assertRaisesRegex(ValueError, 'Implicit Krita Wash'):
-                    preset(kpp(engine=engine, implicit_action=True), 'implicit.kpp', Catalog(Path(tmp)), {})
-
     def test_missing_action_matches_explicit_wash(self):
-        for engine in ('curvebrush', 'sketchbrush', 'spraybrush'):
+        for engine in ('curvebrush', 'sketchbrush', 'spraybrush', 'particlebrush', 'gridbrush'):
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                implicit = preset(kpp(engine=engine, implicit_action=True), 'implicit.kpp', Catalog(Path(tmp) / 'implicit'), {})['descriptor']
-                explicit = preset(kpp(engine=engine, resources='<param name="PaintOpAction">2</param>'), 'explicit.kpp', Catalog(Path(tmp) / 'explicit'), {})['descriptor']
+                geometry = '<param name="Grid/scale">1</param>' if engine == 'gridbrush' else ''
+                implicit = preset(kpp(engine=engine, implicit_action=True, resources=geometry), 'implicit.kpp', Catalog(Path(tmp) / 'implicit'), {})['descriptor']
+                explicit = preset(kpp(engine=engine, resources=geometry+'<param name="PaintOpAction">2</param>'), 'explicit.kpp', Catalog(Path(tmp) / 'explicit'), {})['descriptor']
                 implicit.pop('id'); explicit.pop('id')
                 self.assertEqual(implicit, explicit)
                 self.assertEqual(implicit['behavior']['rendering']['accumulation'], 'alphaDarken')
