@@ -36,10 +36,9 @@ class StrokeInputTests(unittest.TestCase):
         empty=self.brush({**PARAMS,'CustomRotation':'true','CurveRotation':curved,'RotationcommonCurve':''})
         self.assertEqual(empty['descriptor']['behavior']['rotation']['follow'],1)
         for key in ('CustomRotation','RotationUseSameCurve'):
-            with tempfile.TemporaryDirectory() as tmp:
-                path=Path(tmp)/'bad.kpp';path.write_bytes(authored({**PARAMS,key:'yes','CurveRotation':curved}))
-                catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-                self.assertFalse(catalog.brushes);self.assertIn('noncanonical',str(catalog.skipped))
+            params={**PARAMS,'CurveRotation':curved}
+            self.assertEqual(self.brush({**params,key:'yes'})['descriptor']['behavior'],
+                             self.brush({**params,key:'true'})['descriptor']['behavior'])
 
     def test_single_rotation_empty_and_legacy_curve_matrix(self):
         curved='0,0;0.5,0.1;1,1;'
@@ -49,18 +48,13 @@ class StrokeInputTests(unittest.TestCase):
             ({'CustomRotation':'true','CurveRotation':curved,'RotationcommonCurve':''},'identity'),
             ({'CustomRotation':'true','CurveRotation':curved,'RotationcommonCurve':'0,0;1,1;'},'identity'),
             ({'CustomRotation':'true','CurveRotation':curved,'RotationSensor':'<params id="SENSOR"><curve/></params>'},'identity'),
-            ({'CustomRotation':'true','CurveRotation':curved,'RotationUseSameCurve':'false','RotationSensor':'<params id="SENSOR"><curve/></params>'},'reject'),
+            ({'CustomRotation':'true','CurveRotation':curved,'RotationUseSameCurve':'false','RotationSensor':'<params id="SENSOR"><curve/></params>'},'identity'),
         )
         for sensor in ('fuzzy','drawingangle'):
             for patch,expected in scenarios:
                 with self.subTest(sensor=sensor,patch=patch):
                     params={**PARAMS,'RotationSensor':f'<params id="{sensor}"/>',**patch}
                     params['RotationSensor']=params['RotationSensor'].replace('SENSOR',sensor)
-                    if expected=='reject':
-                        with tempfile.TemporaryDirectory() as tmp:
-                            path=Path(tmp)/'bad.kpp';path.write_bytes(authored(params));catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-                            self.assertFalse(catalog.brushes);self.assertIn('empty individual Rotation',str(catalog.skipped))
-                        continue
                     desc=self.brush(params)['descriptor'];behavior=desc['behavior']
                     if sensor=='drawingangle':
                         rotation=behavior['rotation']

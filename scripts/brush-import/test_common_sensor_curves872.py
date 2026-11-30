@@ -1,0 +1,47 @@
+"""Common response precedence at import and in the portable Hatching descriptor."""
+import base64
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from brush_contract import Catalog
+from convert import portable_bundle
+from curve_transfer import native_transfer
+from krita_import import convert_krita, sensor_controls
+from test_krita import kpp
+
+
+class CommonSensorCurves(unittest.TestCase):
+    def test_last_sensor_proposes_identity_for_the_entire_group(self):
+        definition = ('<params id="sensorslist"><ChildSensor id="pressure">'
+                      '<curve>0,1;1,0;</curve></ChildSensor><ChildSensor id="speed"/></params>')
+        for option in ('Texture/Strength/', 'SmudgeRate', 'Rate', 'Ratio', 'Curves opacity'):
+            with self.subTest(option=option):
+                params = {option + 'Sensor': definition}
+                controls = sensor_controls(params, option, [])
+                self.assertEqual([c['curve'] for c in controls], [[[0,0],[1,1]]] * 2)
+                params[option + 'UseSameCurve'] = 'false'
+                controls = sensor_controls(params, option, [])
+                self.assertEqual([c['curve'] for c in controls], [native_transfer("0,1;1,0;"), [[0,0],[1,1]]])
+
+    def test_empty_list_loads_pressure_with_legacy_curve_and_roundtrips(self):
+        settings = ('<param name="PaintOpAction">1</param><param name="PressureThickness">true</param>'
+                    '<param name="ThicknessSensor"><![CDATA[<params id="sensorslist"/>]]></param>'
+                    '<param name="CustomThickness">yes</param><param name="CurveThickness">0,1;1,0;</param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'brush.kpp'
+            path.write_bytes(kpp(engine='hatchingbrush', resources=settings))
+            catalog = Catalog(root / 'out')
+            convert_krita(path, catalog)
+            self.assertEqual(catalog.skipped, [])
+            controls = catalog.brushes[0]['descriptor']['hatching']['dynamics']['thickness']
+            self.assertEqual([(c['control'], c['curve']) for c in controls], [('pressure', native_transfer('0,1;1,0;'))])
+            assets = {key: base64.b64encode((catalog.output / a['file']).read_bytes()).decode()
+                      for key, a in catalog.assets.items()}
+            path = root / 'portable.json'
+            path.write_text(json.dumps({'library': catalog.write(), 'assets': assets}))
+            restored = Catalog(root / 'restored')
+            portable_bundle(path, restored)
+            self.assertEqual(restored.brushes, catalog.brushes)

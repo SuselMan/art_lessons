@@ -34,6 +34,7 @@ from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
 from brush_numeric import numeric
 from legacy_radius872 import auto_generator_diameter, legacy_radius_generator
+from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
@@ -656,8 +657,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         custom=params[custom_key]
         if not isinstance(custom,str) or custom.lower() not in ('true','false','1','0'):
             raise ValueError('Unsupported noncanonical '+custom_key)
-    sensor=xml(sensor_definition)
-    sensors=list(sensor.findall('ChildSensor')) if sensor.get('id')=='sensorslist' else [sensor]
+    sensors=sensor_nodes(sensor_definition,xml)
     if len(sensors)>32: raise ValueError('Krita sensor count limit')
     ids=[node.get('id') for node in sensors]
     if len(ids)!=len(set(ids)): raise ValueError('Duplicate Krita sensor')
@@ -668,15 +668,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
         return []
-    legacy_curve=params.get('Curve'+option,'0,0;1,1;') if 'curve' not in sensor_definition and enabled(params.get('Custom'+option)) else '0,0;1,1;'
-    use_common=enabled(params.get(option+'UseSameCurve','true'))
-    common_key=option+'commonCurve'
-    # Krita treats a present empty common curve as identity; absence falls
-    # back to the sensor/legacy curve. With same=false it is not read.
-    if use_common and common_key in params and not params[common_key]:
-        common='0,0;1,1;'
-    else:
-        common=params.get(common_key) or (sensors[-1].findtext('curve') if sensors else None)
+    curves=effective_curves(params,option,sensor_definition,sensors)
     controls=[]
     source_ids=[]
     supported={'pressure':'pressure','declination':'tiltElevation','xtilt':'tiltX','ytilt':'tiltY','ascension':'azimuth','speed':'speed','drawingangle':'direction','fuzzy':'random','fuzzystroke':'strokeRandom','fade':'dabProgress','distance':'distance'}
@@ -686,7 +678,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     if COMPONENT190.get() or allow_pressure_in:supported['pressurein']='pressureIn'
     if allow_time:supported['time']='time'
     if allow_recorded_pen:supported.update(rotation='barrelRotation',tangentialpressure='tangentialPressure')
-    for node in sensors:
+    for node,curve in zip(sensors,curves):
         name=node.get('id','')
         if name not in supported:
             notes.append(compatibility(option+'Sensor','Unsupported Krita sensor '+name,'unsupported'));continue
@@ -696,7 +688,6 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
             except (ValueError,OverflowError): period=0
             if not 1<=period<=(2147483647 if name in('time','distance') else 1000000) or (not re.fullmatch(r'[+-]?[0-9]+',raw.strip())if name in('time','distance')else str(period)!=raw.strip()):
                 notes.append(compatibility(option+'Sensor','Invalid or out-of-range '+name+' duration/length; sensor unsupported.','unsupported'));continue
-        curve=(common if use_common and common else node.findtext('curve')) or legacy_curve
         transfer=native_transfer(curve)
         if len(controls)>=(16 if compound or option=='Rotation' else 4):
             notes.append(compatibility(option+'Sensor','More than four active supported sensors; excess controls unsupported.','unsupported'));continue
@@ -740,8 +731,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
 def size_like_controls(params, option, notes, *, allow_time=False):
     """Size-like expression; stylus rotation waits for a recorded twist channel."""
     if not enabled(params.get(option+'UseCurve','true')): return []
-    sensor=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
-    sensors=list(sensor.findall('ChildSensor')) if sensor.get('id')=='sensorslist' else [sensor]
+    sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
     if not COMPONENT190.get()and any(node.get('id')=='rotation' for node in sensors):
         notes.append(compatibility(option+'SensorCombination','Stylus rotation requires a recorded twist channel; constant rate retained.','unsupported'))
         return []
@@ -829,7 +819,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if pen_value=='':
             # Krita's sensor pack resolves an empty definition to pressure.
             pen_value='<params id="pressure"/>'
-        pen_nodes=xml(pen_value);pen_nodes=list(pen_nodes.findall('ChildSensor'))if pen_nodes.get('id')=='sensorslist'else[pen_nodes]
+        pen_nodes=sensor_nodes(pen_value,xml)
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
         if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
@@ -1991,8 +1981,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         continue
             raise ValueError('Unsupported noncanonical active HSV outside static scope: '+option)
         if not enabled(params.get('Pressure'+option)):continue
-        node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
-        sensors=list(node.findall('ChildSensor')) if node.get('id')=='sensorslist' else [node]
+        sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
         pixel_tilt=engine=='paintbrush' and (_SOURCE_SCOPE.get() or ('',))[0]=='paintbrush'
         has_tilt=pixel_tilt and any(node.get('id') in tilt_sensors for node in sensors)
         single_tilt=has_tilt and len(sensors)==1
@@ -2059,8 +2048,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         rotation_decoded=True;rotation_static=True
         notes.append(compatibility('RotationConstant','Checked Rotation with a disabled sensor curve retains its native constant half-turn; saved sensor data is inactive.','supported'))
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
-        rotation_sensor=xml(params.get('RotationSensor') or '<params id="pressure"/>')
-        rotation_sensors=list(rotation_sensor.findall('ChildSensor')) if rotation_sensor.get('id')=='sensorslist' else [rotation_sensor]
+        rotation_sensors=sensor_nodes(params.get('RotationSensor') or '',xml)
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
@@ -2083,30 +2071,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 rotation_decoded=True
                 notes.append(compatibility('RotationCurve','Single additive tilt-direction response compiled before native angle strength; raw tilt direction includes neutral zero-tilt orientation.'))
     def single_rotation_curve(node):
-        # Krita selects the old curve by presence of the literal token in the
-        # sensor XML, and an explicitly empty common curve means identity.
-        definition=params.get('RotationSensor') or '<params id="pressure"/>'
-        same=params.get('RotationUseSameCurve','true')
-        if not isinstance(same,str) or same.lower() not in ('true','false','1','0'):
-            raise ValueError('Unsupported noncanonical RotationUseSameCurve')
-        use_common=enabled(same)
-        override=use_common and 'RotationcommonCurve' in params
-        custom=params.get('CustomRotation','false')
-        if 'curve' not in definition and not override and (not isinstance(custom,str) or custom.lower() not in ('true','false','1','0')):
-            raise ValueError('Unsupported noncanonical CustomRotation')
-        if override:
-            return params.get('RotationcommonCurve') or '0,0;1,1;'
-        element=node.find('curve')
-        if 'curve' not in definition and enabled(custom):
-            curve=params.get('CurveRotation','0,0;1,1;')
-        elif element is not None:
-            curve=element.text or ''
-        else:
-            curve='0,0;1,1;'
-        if not curve:
-            if use_common:return '0,0;1,1;'
-            raise ValueError('Unsupported empty individual Rotation sensor curve')
-        return curve
+        definition=params.get('RotationSensor') or ''
+        return effective_curves(params,'Rotation',definition,[node])[0]
 
     # Native fuzzy is additive [-1,1]. C(u) is evaluated in unsigned space,
     # then mapped back before RotationValue. Physical Qt rotation is
@@ -2595,8 +2561,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 # skips its sensors unless at least one native axis is enabled.
                 if option=='Mirror' and not (enabled(params.get('HorizontalMirrorEnabled'))or enabled(params.get('VerticalMirrorEnabled'))):continue
                 if not enabled(params.get('Pressure'+option))or not enabled(params.get(option+'UseCurve','true')):continue
-                sensor=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
-                sensors=list(sensor.findall('ChildSensor'))if sensor.get('id')=='sensorslist'else[sensor]
+                sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
                 if any(node.get('id')=='fuzzy'for node in sensors):refresh_random.append(option)
             rate_notes=[]
             controls=size_like_controls(params,'Rate',rate_notes,allow_time=False) if clock_enabled(params, 'PressureRate') else []

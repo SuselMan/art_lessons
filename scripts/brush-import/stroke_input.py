@@ -1,4 +1,5 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
+from sensor_curves import effective_curves, sensor_nodes
 import math
 import re
 
@@ -15,8 +16,8 @@ def source_policy(params, parse_xml, transfer):
     """
     if not _enabled(params.get('PressureRotation')) or not _enabled(params.get('RotationUseCurve', 'true')):
         return None
-    root = parse_xml(params.get('RotationSensor') or '<params id="pressure"/>')
-    nodes = list(root.findall('ChildSensor')) if root.get('id') == 'sensorslist' else [root]
+    definition = params.get('RotationSensor') or ''
+    nodes = sensor_nodes(definition, parse_xml)
     if len(nodes) != 1 or nodes[0].get('id') != 'drawingangle':
         return None
     node = nodes[0]
@@ -30,7 +31,7 @@ def source_policy(params, parse_xml, transfer):
         raise ValueError('Invalid active DrawingAngle input settings') from error
     if locked or mode != 0 or strength != 1 or not math.isfinite(offset) or not -360 <= offset <= 360:
         return None
-    curve = (params.get('RotationcommonCurve') if _enabled(params.get('RotationUseSameCurve', 'true')) else None) or node.findtext('curve') or '0,0;1,1;'
+    curve = effective_curves(params, 'Rotation', definition, nodes)[0]
     if transfer(curve) != [[0, 0], [1, 1]]:
         return None
     policy = {'version': 1, 'initialDirection': 'cursorHistory'}
