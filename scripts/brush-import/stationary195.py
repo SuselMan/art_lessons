@@ -30,7 +30,7 @@ def role195(d,parent=None):
     family=keys[0]if keys else'smudge'if d.get('model')=='mixer'else'pixel'
     if 'timing'not in b:raise ValueError('Native195 requires canonical host timing')
     if isinstance(b.get('timing'),dict)and b['timing'].get('hostOnly') is True and family!='deform':raise ValueError('Host-only timer requires Deform')
-    if family!='pixel'and 'dual'in b:raise ValueError('Native195 child belongs only to Pixel')
+    if family not in ('pixel','sketch','spray') and 'dual'in b:raise ValueError('Invalid native195 masked family')
     if family=='pixel'and'dual'in b:
         dual=b['dual'];child=dual.get('brush')if isinstance(dual,dict)else None
         if not isinstance(child,dict)or type(child.get('version'))is not int or child['version']not in(190,191):raise ValueError('Native195 child keeps literal190/191')

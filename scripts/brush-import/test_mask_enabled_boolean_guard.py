@@ -126,13 +126,9 @@ class MaskEnabledBooleanGuard(unittest.TestCase):
                     path.write_bytes(native194(engine=engine, params={'PaintOpAction': '2', 'MaskingBrush/Enabled': value, 'MaskingBrush/Preset/brush_definition': child}))
                     out = Catalog(Path(tmp) / 'out')
                     convert_krita(path, out)
-                    if value == 'true':
-                        self.assertEqual(out.skipped, [])
-                        self.assertEqual(len(out.brushes), 1)
-                        self.assertIn('dual', out.brushes[0]['descriptor']['behavior'])
-                    else:
-                        self.assertFalse(out.brushes)
-                        self.assertIn('Unsupported noncanonical or timed MaskingBrush/Enabled', out.skipped[0]['reasons'][0])
+                    self.assertEqual(out.skipped, [])
+                    self.assertEqual(len(out.brushes), 1)
+                    self.assertIn('dual', out.brushes[0]['descriptor']['behavior'])
 
     def test_private_adapter_does_not_inherit_public_guard(self):
         with tempfile.TemporaryDirectory() as tmp:

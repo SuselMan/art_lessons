@@ -85,8 +85,29 @@ def xml(data):
         # document order. Resolve each brush slot separately before any wrapper
         # inspects its type or tries to load an overwritten resource.
         slots={'brush_definition','MaskingBrush/Preset/brush_definition'}
+        if root.get('paintopid') in ('sketchbrush','spraybrush'):
+            slots.update(p.get('name') for p in root.findall('param')
+                         if (p.get('name') or '').startswith('MaskingBrush/'))
+            slots.update(('PaintOpAction','PaintOpSettings/isAirbrushing'))
         definitions={p.get('name'):p for p in root.findall('param') if p.get('name') in slots}
         root[:]=[p for p in root if p.tag!='param' or p.get('name') not in slots or definitions[p.get('name')] is p]
+        if root.get('paintopid') in ('sketchbrush','spraybrush'):
+            # Work on the effective QVariant only. Source bytes still own identity.
+            nodes={p.get('name'):p for p in root.findall('param')}
+            for key in ('MaskingBrush/Enabled','MaskingBrush/UseMasterSize','PaintOpSettings/isAirbrushing'):
+                node=nodes.get(key)
+                if node is not None:
+                    node.text='false' if _qt_guard_text(node).lower() in ('','0','false') else 'true'
+                    node.attrib.pop('type',None)
+            if 'MaskingBrush/Enabled' in nodes:
+                action=nodes.get('PaintOpAction')
+                if action is not None:
+                    from brush_numeric import qt_paintop_action
+                    action.text=qt_paintop_action(_qt_guard_text(action),bytearray=action.get('type')=='bytearray')
+                    action.attrib.pop('type',None)
+                if nodes['MaskingBrush/Enabled'].text=='true' and (action is None or action.text=='2'):
+                    legacy=nodes.get('AirbrushOption/isAirbrushing')
+                    if legacy is not None:root.remove(legacy)
     return root
 
 
@@ -3724,18 +3745,16 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
                 from native_mask190 import lower_pair
                 from hatching_wash223 import hatching_mask_wash265_candidate
                 return _native_preset_transaction(catalog,lambda:lower_pair(data,name,catalog,external,_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True))
-        # Freehand Wash uses the masking painter for both native families. The
-        # 194 bridge lowers a canonical enabled mask as an independent dual; a
-        # noncanonical boolean, a typed value or an independent timer cannot.
         if root.get('paintopid') in ('sketchbrush','spraybrush'):
-            original_params={p.get('name'):p.text or '' for p in root.findall('param')}
-            mask=original_params.get('MaskingBrush/Enabled','')
-            mask_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='MaskingBrush/Enabled'),None)
-            typed=mask_node is not None and mask_node.get('type')=='bytearray'
-            timer=any(clock_enabled(native_params(root), k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-            if original_params.get('PaintOpAction','2')=='2' and mask.lower() not in ('','false','0'):
-                if typed or timer or mask.lower() not in ('true','1'):
-                    raise ValueError('Unsupported noncanonical or timed MaskingBrush/Enabled for native Sketch/Spray Wash')
+            # xml() has resolved the effective root flags. The older direct
+            # engine timers cannot carry an independent masking component.
+            props={p.get('name'):p.text for p in root.findall('param')}
+            if (props.get('PaintOpAction','2')=='2' and props.get('MaskingBrush/Enabled')=='true'
+                    and props.get('PaintOpSettings/isAirbrushing')=='true' and not TIMING195.get()):
+                if '_default_input_policy' not in options:
+                    options['_default_input_policy']=DEFAULT_NATIVE_INPUT_POLICY
+                if options['_default_input_policy']!=DEFAULT_NATIVE_INPUT_POLICY or not options.get('_allow_texture_material',True):
+                    raise ValueError('Masked Sketch/Spray timer requires the native host clock')
         if root.get('paintopid')=='paintbrush':
             rotation_params={p.get('name'):p.text or '' for p in root.findall('param')}
             mask=rotation_params.get('MaskingBrush/Enabled')
@@ -3777,7 +3796,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
         if host_only:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
-        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid')=='deformbrush' else enabled(params.get('PaintOpSettings/isAirbrushing')))
+        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid') in ('deformbrush','sketchbrush','spraybrush') else enabled(params.get('PaintOpSettings/isAirbrushing')))
         if modern_timer:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))

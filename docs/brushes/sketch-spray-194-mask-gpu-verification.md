@@ -231,3 +231,20 @@ The engine selects its frozen stroke-BEGIN layer from the stored policy.
 Existing brush IDs retain their recorded dependency. Fill background still
 uses the captured background colour. This change was traced through the
 painter and importer without a GPU run or a pixel comparison.
+
+### Masked Wash and the parent clock (#872, static review)
+
+Sketch and Spray enable incremental painting only for Build-up. The freehand
+strategy creates the masking renderer for indirect painting, and the host
+reads `PaintOpSettings/isAirbrushing`. A saved `AirbrushOption/isAirbrushing`
+alone does not schedule a masked stroke. The importer resolves repeated mask
+properties in document order and reads the final QString or QByteArray with
+Qt boolean semantics. It gives the child its own brush definition and settings.
+[Krita freehand stroke](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/libs/ui/tool/strokes/kis_painter_based_stroke_strategy.cpp#L315-L335)
+
+A stationary-enabled root stores the host clock in v195 and retains the v190
+independent child, its separate spacing and accumulated GrayA surface. The
+family composite stays on the parent. Untimed masked strokes use v194. An
+explicit import policy that disables host timing rejects the timed mask.
+This extension was reviewed through import and replay code. The earlier GPU
+results above cover the untimed path.
