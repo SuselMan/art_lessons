@@ -3548,6 +3548,16 @@ def preset(data,name,catalog,external,depth=0,**options):
             if engine=='hairybrush' and clean.get('pipe')=='true':
                 note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native font raster, initial Qt selection and RNG remain approximate.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
+        elif engine == 'deformbrush' and depth == 0 and 'MaskingBrush/Enabled' in params:
+            # Deform always paints incrementally. Krita only constructs an
+            # independent mask painter for an indirect stroke.
+            from native_mask190 import png_preset
+            for node in root.findall('param'):
+                if (node.get('name') or '').startswith('MaskingBrush/'):
+                    root.remove(node)
+            result = _preset_scoped(png_preset(root), name, catalog, external, depth, **options)
+            result['descriptor'] = finalize_identity(result['descriptor'], data)
+            result['preview'] = preset_preview(source)
         else:
             result=_preset_scoped(data,name,catalog,external,depth,**options)
         # Apply after all adapters: several re-finalize the descriptor.
