@@ -10,8 +10,8 @@ export function assertWideRandomMask190(root:BrushDescriptor,maximumTextureSide?
  if(!hasIndependentMask190Scope(root))throw Error('Invalid wide random Mask190 scope')
  for(const component of wide){
   const tip=component.tip,animation=tip.animation!,frames=animation.frames
-  const sizes=frames.map(id=>Math.sqrt(importedAssetPixels(id).length))
-  if(tip.color||tip.material||tip.imageSampling||animation.geometry||sizes.some(n=>!Number.isInteger(n)||n<2||n>2048||(n&(n-1))!==0||n!==sizes[0])||frames.length>1024||frames.length*sizes[0]**2>1024*1024)throw Error('Invalid wide random Mask190 frame bank')
+  const sizes=[...new Set(frames)].map(id=>Math.sqrt(importedAssetPixels(id).length))
+  if(sizes.some(n=>!Number.isInteger(n)||n<2||n>2048||(n&(n-1))!==0||!animation.geometry&&n!==sizes[0])||frames.length>1024||sizes.reduce((pixels,side)=>pixels+side**2,0)>16*1024*1024)throw Error('Invalid wide random Mask190 frame bank')
  }
  const resources=brushPreparationResources(root)
  const size=(id:string)=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256

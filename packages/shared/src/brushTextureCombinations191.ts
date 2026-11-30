@@ -32,7 +32,7 @@ export function texture191SmudgeCore(v:unknown,policy?:BrushStructurePolicy):boo
   const seen=new Set<object>()
   const clock=(x:unknown):boolean=>{if(!obj(x)&&!Array.isArray(x)||seen.has(x as object))return false;seen.add(x as object);return obj(x)&&(x.control==='time'||obj(x.randomSource)&&x.randomSource.kind==='grafettoSourceTime-v1')||Object.values(x).some(clock)}
   if(!stationary&&(b.timing!==undefined||clock(b)||clock(m)))return false
-  if(t.animation!==undefined&&(!obj(t.animation)||!own(t.animation,['mode','frames'])||typeof t.animation.mode!=='string'||!['random','incremental'].includes(t.animation.mode)||!Array.isArray(t.animation.frames)||t.animation.frames.length<2||t.animation.frames.length>256))return false
+  if(t.animation!==undefined&&(!obj(t.animation)||!own(t.animation,['mode','frames'])||typeof t.animation.mode!=='string'||!['random','incremental'].includes(t.animation.mode)||!Array.isArray(t.animation.frames)||t.animation.frames.length<2||t.animation.frames.length>(t.animation.mode==='random'?1024:256)))return false
   if(typeof m.algorithm!=='string'||!['krita-mask','krita-stamp'].includes(m.algorithm)||(stationary?!['round','procedural','bitmap'].includes(String(t.kind)):t.kind!=='bitmap'))return false
   if(obj(t.animation)&&t.animation.geometry!==undefined)return false
   if(m.colorRateComposite!==undefined&&(typeof m.colorRateComposite!=='string'||!['hardMixPhotoshop','grainMerge','grainExtract','negation','erase'].includes(m.colorRateComposite)))return false

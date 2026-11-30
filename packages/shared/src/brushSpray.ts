@@ -49,7 +49,7 @@ export function hasSprayWash133Scope(value:unknown):boolean {
  if(!['round','procedural','bitmap'].includes(String(t.kind)))return false
  if(t.profile!==undefined&&(!obj(t.profile)||t.profile.kind!=='standard'))return false
  if(s.particle.shape==='tip'&&(t.kind!=='bitmap'||t.profile!==undefined||typeof t.mask!=='string'))return false
- if(t.animation!==undefined){const a=t.animation;if(s.particle.shape!=='tip'||!obj(a)||!['random','incremental'].includes(String(a.mode))||Object.keys(a).some(k=>!['mode','frames'].includes(k))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||!a.frames.every(x=>typeof x==='string'))return false}
+ if(t.animation!==undefined){const a=t.animation;if(s.particle.shape!=='tip'||!obj(a)||!['random','incremental'].includes(String(a.mode))||Object.keys(a).some(k=>!['mode','frames'].includes(k))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>(a.mode==='random'?1024:256)||!a.frames.every(x=>typeof x==='string'))return false}
  return true
 }
 

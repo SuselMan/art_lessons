@@ -127,9 +127,10 @@ export class BrushPainter {
   }
   /** One capability owner for selected readiness, recorded dispatch and paint. */
   private recordedStampResources(brush:BrushDescriptor,existing?:readonly BrushPreparationResource[],paletteBound=false):readonly BrushPreparationResource[]|undefined {
-    let wideRandom=brush.version===234
-    if(wideRandom&&!hasGihRandom234Scope(brush))throw Error('Invalid wide random GIH scope')
-    if(wideRandom){const frames=brush.tip.animation!.frames;const sizes=frames.map(id=>Math.sqrt(importedAssetPixels(id).length));if(sizes.some(n=>!Number.isInteger(n)||n<2||n>2048||(n&(n-1))!==0||n!==sizes[0])||frames.length*sizes[0]**2>1024*1024)throw Error('Invalid wide random GIH frame bank')}
+    const hasWideFrames=(b:BrushDescriptor|undefined)=>b?.tip.animation?.mode==='random'&&b.tip.animation.frames.length>256
+    let wideRandom=!!(hasWideFrames(brush)||hasWideFrames(brush.behavior?.dual?.brush))
+    if(brush.version===234&&!hasGihRandom234Scope(brush))throw Error('Invalid wide random GIH scope')
+    if(brush.version===234){const frames=brush.tip.animation!.frames;const sizes=frames.map(id=>Math.sqrt(importedAssetPixels(id).length));if(sizes.some(n=>!Number.isInteger(n)||n<2||n>2048||(n&(n-1))!==0||n!==sizes[0])||new Set(frames).size*sizes[0]**2>16*1024*1024)throw Error('Invalid wide random GIH frame bank')}
     const mask190=brush.version===265?(prepareLoadedHatchingMask265(brush,!!brush.behavior?.erase),true):brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):usesNativeSketchSpray(brush)?hasSketchSpray194Scope(brush):usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):usesNativeFilterMask(brush)?hasFilterMask192Scope(brush):usesNativePixelMaterials(brush)?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush)
     if(mask190&&brush.version===190)wideRandom=assertWideRandomMask190(brush,()=>this.imageDimensionLimit())
     if(mask190&&brushUsesGradient(brush)&&!paletteBound)return undefined

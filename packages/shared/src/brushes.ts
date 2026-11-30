@@ -915,7 +915,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || animation.mode!=='dimensions'&&animation.mode!=='xtilt'&&animation.mode!=='ytilt'&&animation.roundingPolicy!==undefined
         || animation.mode!=='dimensions'&&animation.mode!=='angular' && animation.cursorPolicy!==undefined
         || (animation.mode==='dimensions'||animation.mode==='angular'||animation.mode==='xtilt'||animation.mode==='ytilt' ? false : animation.mode==='pressure'||animation.mode==='velocity' ? !numberIn(animation.rank,1,animation.mode==='velocity'?256:2147483647)||!Number.isInteger(animation.rank) : animation.rank!==undefined)
-        || !Array.isArray(animation.frames) || animation.frames.length < (animation.mode==='dimensions'||animation.mode==='angular'?1:2) || animation.frames.length > (animation.mode==='dimensions'||d.version===234||mask190&&d.version===190&&animation.mode==='random'?1024:256)
+        || !Array.isArray(animation.frames) || animation.frames.length < (animation.mode==='dimensions'||animation.mode==='angular'?1:2) || animation.frames.length > (animation.mode==='dimensions'||animation.mode==='random'?1024:256)
         || !animation.frames.every(ref) || animation.frames[0] !== d.tip.mask) return false
       if(animation.mode==='dimensions'){
         const dims=animation.dimensions
@@ -927,8 +927,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         if(sequence&&Number(d.version)<115||(random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined))return false
       }else if(animation.dimensions!==undefined||animation.randomPolicy!==undefined)return false
       const frameIds = animation.frames
-      if((d.version===234||mask190&&d.version===190&&animation.mode==='random'&&frameIds.length>256)&&(frameIds.length*Number(assetSizes.get(String(frameIds[0])))**2>1024*1024||animation.geometry!==undefined||d.tip.color!==undefined||d.tip.material!==undefined||d.tip.imageSampling!==undefined))return false
-      const sizes = new Set(value.assets.filter(asset => frameIds.includes(asset.id)).map(asset => asset.size))
+      if(d.version===234&&(animation.geometry!==undefined||d.tip.color!==undefined||d.tip.material!==undefined||d.tip.imageSampling!==undefined))return false
+      const sizes = new Set(frameIds.map(id => assetSizes.get(String(id))))
       if (animation.geometry === undefined) { if (sizes.size !== 1) return false }
       else {
         // Revision86 preserves original per-frame geometry; legacy animations retain their equal-size law.
@@ -981,7 +981,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       }
       const ids=[...frames,...planes]
       const geometry=record(d.tip.animation)?d.tip.animation.geometry:undefined
-      if(geometry===undefined){if(new Set(value.assets.filter(a=>ids.includes(a.id)).map(a=>a.size)).size!==1)return false}
+      if(geometry===undefined){if(new Set(ids.map(id=>assetSizes.get(String(id)))).size!==1)return false}
       else {
         // New86 only: equal physical planes WITHIN each frame; different frames may use different sides.
         if(!pixelImage&&!smudge193&&!native194||!('planes' in color)&&!unequalSensorGradient126&&!mask190)return false
@@ -1002,7 +1002,18 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const grayFrames = (material.grayFrames ?? [material.gray]) as unknown[]
       const paired = [...alphaFrames,...grayFrames]
       if(unequalSensorLightness124||mask190){if(alphaFrames.some((id,index)=>assetSizes.get(String(id))!==assetSizes.get(String(grayFrames[index]))))return false}
-      else if (new Set(value.assets.filter(asset => paired.includes(asset.id)).map(asset => asset.size)).size !== 1) return false
+      else if (new Set(paired.map(id=>assetSizes.get(String(id)))).size !== 1) return false
+    }
+    const wideTip=d.tip as unknown as BrushTip
+    if(wideTip.animation?.mode==='random'&&wideTip.animation.frames.length>256){
+      const planes=new Set<string>(wideTip.animation.frames)
+      const color=wideTip.color
+      if(color&&'planes' in color)for(const tuple of color.frames??[color.planes])for(const id of tuple)planes.add(id)
+      if(color&&'gradient' in color)for(const id of color.gradient.grayFrames??[color.gradient.gray])planes.add(id)
+      if(wideTip.material)for(const id of wideTip.material.grayFrames??[wideTip.material.gray])planes.add(id)
+      let pixels=0
+      for(const id of planes)pixels+=(assetSizes.get(id)??Infinity)**2
+      if(pixels>16*1024*1024)return false
     }
     const key = `${d.id}@${d.version}`
     if (keys.has(key)) return false
@@ -1239,12 +1250,12 @@ export function isIndependentDrawingAnglePair(value:unknown):boolean {
   if((value.version===189||child?.version===189)&&!absolute189)return false
   const images=record(value.tip)&&value.tip.imageSampling!==undefined||child&&record(child.tip)&&child.tip.imageSampling!==undefined
   if(images&&(typeof value.version!=='number'||value.version<122||!child||typeof child.version!=='number'||child.version<122))return false
-  //130 is a closed animated sibling: 2..256 equal Lightness frames and
-  // 2..256 equal native grayscale masks. Full loaded metadata is checked before planning.
+  //130 is a closed animated sibling: 2..1024 equal Lightness frames and
+  // 2..1024 equal native grayscale masks. Full loaded metadata is checked before planning.
   const animated130=!!child&&Number(value.version)>=130&&Number(child.version)>=130&&record(value.tip)&&record(child.tip)&&record(value.tip.animation)&&record(child.tip.animation)
     &&value.tip.animation.mode==='random'&&child.tip.animation.mode==='random'
     &&Object.keys(value.tip.animation).every(k=>['mode','frames'].includes(k))&&Object.keys(child.tip.animation).every(k=>['mode','frames'].includes(k))
-    &&Array.isArray(value.tip.animation.frames)&&value.tip.animation.frames.length>=2&&value.tip.animation.frames.length<=256&&Array.isArray(child.tip.animation.frames)&&child.tip.animation.frames.length>=2&&child.tip.animation.frames.length<=256
+    &&Array.isArray(value.tip.animation.frames)&&value.tip.animation.frames.length>=2&&value.tip.animation.frames.length<=1024&&Array.isArray(child.tip.animation.frames)&&child.tip.animation.frames.length>=2&&child.tip.animation.frames.length<=1024
     &&value.tip.mask===value.tip.animation.frames[0]&&child.tip.mask===child.tip.animation.frames[0]
     &&record(value.tip.material)&&Array.isArray(value.tip.material.grayFrames)&&value.tip.material.grayFrames.length===value.tip.animation.frames.length&&value.tip.material.gray===value.tip.material.grayFrames[0]
   //128 only: existing static Lightness/Wash root with independently sampled

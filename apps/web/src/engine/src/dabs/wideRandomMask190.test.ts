@@ -22,8 +22,8 @@ it('admits a bounded wide child and rejects an oversized or uneven bank before G
  const sizes=vi.spyOn(imported,'importedAssetPixels').mockImplementation(()=>new Uint8Array(4))
  try{
   expect(assertWideRandomMask190(root)).toBe(true)
-  sizes.mockImplementation(()=>new Uint8Array(4096))
-  expect(()=>assertWideRandomMask190(root)).toThrow('Invalid wide random Mask190 frame bank')
+  sizes.mockReturnValue(new Uint8Array(4096))
+  expect(assertWideRandomMask190(root)).toBe(true)
   sizes.mockImplementation(key=>new Uint8Array(key===other?16:4));child.tip.animation!.frames[1]=other
   expect(()=>assertWideRandomMask190(root)).toThrow('Invalid wide random Mask190 frame bank')
  }finally{sizes.mockRestore()}

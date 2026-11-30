@@ -344,7 +344,7 @@ export function brushPreparationBytes(resources: readonly BrushPreparationResour
  * subsequently protected and loaded by the existing wet-texture LRU. */
 export function streamingSmudgeResources(brush:BrushDescriptor,resources:readonly BrushPreparationResource[],maximumTextureSide:number):BrushPreparationResource[] {
  const animation=brush.tip.animation
- if(!usesNativeSmudgeFeatures(brush)||brush.model!=='mixer'||brush.mixer?.algorithm!=='krita-mask'||!brush.mixer.paintThickness||brush.tip.material?.kind!=='lightness'||animation?.mode!=='dimensions'||animation.frames.length<2||animation.geometry||brush.tip.color||brush.behavior?.dual||brush.texture?.material)return [...resources]
+ if(!usesNativeSmudgeFeatures(brush)||brush.model!=='mixer'||brush.mixer?.algorithm!=='krita-mask'||!brush.mixer.paintThickness||brush.tip.material?.kind!=='lightness'||(!animation||(animation.mode!=='dimensions'&&animation.mode!=='random'))||animation.frames.length<2||animation.geometry||brush.tip.color||brush.behavior?.dual||brush.texture?.material)return [...resources]
  const assetSize=(id:string)=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256
  if(brushPreparationBytes(resources,assetSize)+brushPreparationTransientBytes(resources)<=BRUSH_PREPARATION_BYTES)return [...resources]
  const frames=resources.filter(r=>r.painter==='wet'&&!r.grain&&!!r.colorPlanes),fixed=resources.filter(r=>!(r.painter==='wet'&&!r.grain&&r.colorPlanes))
@@ -363,7 +363,7 @@ export function streamingSmudgeResources(brush:BrushDescriptor,resources:readonl
  * leased; validate room for that page plus any subsequently selected page. */
 export function isStreamingMaskBrush(brush:BrushDescriptor):boolean {
  const animation=brush.tip.animation,child=brush.behavior?.dual?.brush
- return (hasIndependentMask190Scope(brush)||hasNativePixel202Scope(brush))&&brush.tip.material?.kind==='lightness'&&animation?.mode==='dimensions'&&animation.frames.length>1&&!animation.geometry&&!brush.tip.color&&!brush.texture?.material&&(!child||['procedural','bitmap'].includes(child.tip.kind)&&!child.tip.color&&!child.tip.material&&!child.texture)
+ return (hasIndependentMask190Scope(brush)||hasNativePixel202Scope(brush))&&brush.tip.material?.kind==='lightness'&&(animation?.mode==='dimensions'||animation?.mode==='random')&&animation.frames.length>1&&!animation.geometry&&!brush.tip.color&&!brush.texture?.material&&(!child||['procedural','bitmap'].includes(child.tip.kind)&&!child.tip.color&&!child.tip.material&&!child.texture)
 }
 export function streamingMaskResources(brush:BrushDescriptor,resources:readonly BrushPreparationResource[],maximumTextureSide:number):BrushPreparationResource[] {
  const animation=brush.tip.animation
