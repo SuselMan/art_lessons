@@ -81,6 +81,13 @@ def xml(data):
         for child in node:
             visit(child, depth+1)
     visit(root)
+    if root.tag=='Preset':
+        # KisPropertiesConfiguration::fromXML assigns direct param siblings in
+        # document order. Resolve each brush slot separately before any wrapper
+        # inspects its type or tries to load an overwritten resource.
+        slots={'brush_definition','MaskingBrush/Preset/brush_definition'}
+        definitions={p.get('name'):p for p in root.findall('param') if p.get('name') in slots}
+        root[:]=[p for p in root if p.tag!='param' or p.get('name') not in slots or definitions[p.get('name')] is p]
     return root
 
 
@@ -1642,11 +1649,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     notes.append(compatibility('integerImagePyramid','Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison.'))
             if kind=='svg_brush':
                 notes.append(compatibility('svgRasterizer','Captured SVG mask rasterized on white at1000px by bounded librsvg policy; Qt edge/indexed-gray rounding may differ. Unsupported external resources/fonts/filters are rejected.'if captured_svg_source else'Pinned official stock SVG rasterized on white at native1000px using librsvg; Qt SVG edge antialiasing may differ. General SVG uploads remain unsupported.'))
-        # KisScalingSizeBrush::userEffectiveSize is longest native side * scale.
-        # Predefined tips saved by older Krita omit BrushVersion or use 1.
-        # The native factory doubles only this exact version's scale.
-        legacy_scale=2 if definition.get('BrushVersion','1')=='1' else 1
-        source_size=max(mask.size)*numeric(definition.get('scale'),1)*legacy_scale
+        # The predefined factory doubles the model scale; fromXMLLoadResult
+        # doubles the resulting resource scale again on the live brush.
+        from legacy_radius872 import dom_double
+        legacy_scale=4 if definition.get('BrushVersion','1')=='1' else 1
+        scale=dom_double(definition.get('scale','1'),0)
+        source_size=max(mask.size)*scale*legacy_scale
+        if not .01<=source_size<=10000:
+            raise ValueError('Predefined brush size outside supported .01..10000')
         source_metric=mask.size
         if (COMPONENT193.get()or COMPONENT194.get())and d['tip'].get('kind')=='bitmap'and 'animation'not in d['tip']:
             if any(type(v)is not int or not 1<=v<=2048 for v in source_metric):raise ValueError('Smudge193 static source geometry exceeds existing2048 bound')
@@ -3626,8 +3636,10 @@ def preset(data,name,catalog,external,depth=0,**options):
             if definition_node.get('type')=='bytearray':
                 raw_definition=base64.b64decode(''.join(raw_definition.split()),validate=True).decode('utf-8')
             definition=xml(raw_definition)
-        if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and definition.get('BrushVersion','1')=='1' and result.get('sourceDefaults') is not None:
-            finalize_identity(result['descriptor'],data,identity_revision='predefined-legacy-scale-v1')
+        if definition is not None and definition.get('type') in ('gbr_brush','png_brush','svg_brush','abr_brush') and result.get('sourceDefaults') is not None:
+            from legacy_radius872 import dom_double
+            if definition.get('BrushVersion','1')=='1' or dom_double(definition.get('scale','1'),0)!=numeric(definition.get('scale'),1):
+                finalize_identity(result['descriptor'],data,identity_revision='predefined-effective-scale-v2')
         if definition is not None and definition.get('type')=='kis_text_brush' and 'scale' in definition.attrib and result.get('sourceDefaults') is not None:
             finalize_identity(result['descriptor'],data,identity_revision='text-ignored-scale-v1')
         if definition is not None and definition.get('type')=='auto_brush' and result.get('sourceDefaults') is not None:

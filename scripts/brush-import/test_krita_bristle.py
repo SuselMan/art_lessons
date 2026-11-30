@@ -72,9 +72,9 @@ class BristleTests(unittest.TestCase):
     def test_population_is_fixed_and_bounded(self):
         a=self.convert();b=self.convert();self.assertEqual(a['descriptor'],b['descriptor']);self.assertEqual(a['descriptor']['version'],143);self.assertEqual(len(a['descriptor']['bristle']['hairs']),16)
     def test_legacy_predefined_size_changes_bristle_initialization(self):
-        # Krita doubles predefined scale for version 1 or a missing version.
-        # The full-coverage 4x4 GBR therefore initializes an 8x8 grid.
-        for version,side in (('2',4),('1',8),(None,8)):
+        # Both native loading stages double predefined scale for version 1 or a missing version.
+        # The full-coverage 4x4 GBR therefore initializes an 16x16 grid.
+        for version,side in (('2',4),('1',16),(None,16)):
             with self.subTest(version=version):
                 result=self.convert(brush_version=version)
                 self.assertEqual(result['sourceDefaults']['sizePx'],side)

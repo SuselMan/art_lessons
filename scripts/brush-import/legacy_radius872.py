@@ -16,7 +16,7 @@ from brush_numeric import numeric
 import math,re
 
 
-def _generator_double(value, default):
+def dom_double(value, default):
     """Bounded German-locale fallback after the existing C-decimal path.
 
     Krita's KisDomUtils::toDouble first calls QString::toDouble and only
@@ -26,7 +26,7 @@ def _generator_double(value, default):
     if not isinstance(value,str):return default
     text=value.strip()
     if text.lower() in ('nan','inf','+inf','-inf'):
-        raise ValueError('Non-finite auto-generator size is unsupported')
+        raise ValueError('Non-finite brush dimension is unsupported')
     c_decimal=r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
     if re.fullmatch(c_decimal,text):
         try:result=float(text)
@@ -46,16 +46,16 @@ def auto_generator_diameter(generator, default=1):
     A present "radius" wins over "diameter"; without "radius" the
     "diameter" attribute is used, otherwise `default`. A present but
     unparsable "radius" or "diameter" is read as 0.0. A missing diameter
-    uses `default`. German syntax is bounded by _generator_double;
+    uses `default`. German syntax is bounded by dom_double;
     non-finite values are explicitly rejected.
     """
     if generator is None:
         return numeric(None, default)
     radius = generator.get('radius')
     if radius is not None:
-        return _generator_double(radius, 0)
+        return dom_double(radius, 0)
     diameter=generator.get('diameter')
-    return numeric(None,default) if diameter is None else _generator_double(diameter,0)
+    return numeric(None,default) if diameter is None else dom_double(diameter,0)
 
 
 def definitely_invalid_ascii(value):

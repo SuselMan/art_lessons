@@ -57,7 +57,7 @@ class Initialization141(unittest.TestCase):
  def test_legacy141_portable_grid_duplicate_and_non_u8_remain_rejected(self):
   # A reconstructed side-4 descriptor tests the old 141 contract; it is not
   # presented as bytes captured from an actual historical saved document.
-  for version,side in (('2',4),(None,8)):
+  for version,side in (('2',4),(None,16)):
    with self.subTest(version=version),tempfile.TemporaryDirectory()as tmp:
     c,_=self.native(tmp,brush_version=version);env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};d=env['library']['brushes'][0]['descriptor'];self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],side);d['version']=141;d['bristle']['initialization']={'sourceSide':side,'resizePolicy':'mask-population-v1'};self.assertTrue(bristle_resize141_scope(d));p=Path(tmp)/'legacy.grafetto-brushes.json';p.write_text(json.dumps(env));good=Catalog(Path(tmp)/'legacy-good');portable_bundle(p,good);self.assertEqual(good.brushes,env['library']['brushes'])
     for case in('duplicate','nonU8'):
