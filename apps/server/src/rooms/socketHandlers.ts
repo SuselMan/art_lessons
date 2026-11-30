@@ -239,6 +239,29 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
   const endedLive264 = new Set<string>()
   const expiryTimers264 = new Map<string, ReturnType<typeof setTimeout>>()
   const expiryMs264 = 10 * 60_000
+  // Ordinary room writes are best-effort. Generator ACKs instead require the
+  // complete resident prefix to exist durably, including retries after a lost
+  // insert; never infer persistence merely from flushRoomWrites resolving.
+  const ensureGeneratorDurable264 = async (roomId: string, op: Operation) => {
+    if (op.type !== 'stroke' || !op.generatorInput264 || !op.strokeId) return
+    await flushRoomWrites(roomId)
+    const record = rooms.get(roomId)
+    if (!record) throw Error('generator persistence: room unavailable')
+    const prefix = record.operations.filter(candidate => candidate.type === 'stroke' && candidate.generatorInput264 && candidate.userId === op.userId && candidate.layerId === op.layerId && candidate.strokeId === op.strokeId && candidate.seq !== undefined && candidate.seq <= op.seq!)
+    if (!prefix.some(candidate => candidate.id === op.id)) {
+      const row = await prisma.operation.findUnique({ where: { id: op.id }, select: { roomId: true, seq: true } })
+      if (!row || row.roomId !== roomId || row.seq !== op.seq) throw Error('generator persistence: prefix unavailable')
+      return
+    }
+    for (const item of prefix) {
+      if (item.type !== 'stroke') throw Error('generator persistence: invalid prefix')
+      const row = await prisma.operation.upsert({ where: { id: item.id }, update: {}, create: {
+        id: item.id, seq: item.seq!, type: item.type, roomId, userId: item.userId,
+        layerId: item.layerId, tool: item.tool, data: item,
+      }, select: { roomId: true, seq: true } })
+      if (row.roomId !== roomId || row.seq !== item.seq) throw Error('generator persistence: identity conflict')
+    }
+  }
   const scheduleExpiry264 = (roomId: string, userId: string, layerId: string, strokeId: string, lastId: string, delay = expiryMs264) => {
     const key = generatorKey264(roomId, userId, layerId, strokeId)
     const previous = expiryTimers264.get(key)
@@ -261,13 +284,17 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         }
         await flushRoomWrites(roomId)
         const row = await prisma.operation.findUnique({ where: { id: lastId }, select: { roomId: true, createdAt: true } })
-        if (!current() || !row || row.roomId !== roomId) return
+        if (!current()) return
+        if (!row || row.roomId !== roomId) { reschedule(30_000); return }
         const remaining = row.createdAt.getTime() + expiryMs264 - Date.now()
         if (remaining > 0) { reschedule(remaining); return }
         // Compare-and-append is synchronous and rejects a prefix that advanced.
         if (liveGenerators264.has(key) && !endedLive264.has(key)) { reschedule(expiryMs264); return }
         const operation = finalizeGenerator264(roomId, userId, layerId, strokeId, lastId)
-        if (operation) io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+        if (operation) {
+          await ensureGeneratorDurable264(roomId, operation)
+          io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+        }
       })().catch(err => {
         log.error({ err, roomId }, 'generator expiry failed')
         reschedule(30_000)
@@ -679,13 +706,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // that happened in production (root cause fixed separately in
     // leaveRoom/currentSocketForParticipant — see rooms.ts — but this stays
     // as a backstop against *any* unexpected throw here, not just that one).
-    socket.on('finalize_generator264', (data, ack) => {
+    socket.on('finalize_generator264', async (data, ack) => {
       const { roomId, userId } = socket.data
       if (!socket.connected || !roomId || !userId || !data || typeof data.layerId !== 'string' || typeof data.strokeId !== 'string' || typeof data.expectedLastId !== 'string' || [data.layerId, data.strokeId, data.expectedLastId].some(value => !value || value.length > 128)) { ack({ ok: false }); return }
       try {
         if (liveGenerators264.has(generatorKey264(roomId, userId, data.layerId, data.strokeId))) { ack({ ok: false }); return }
         const operation = finalizeGenerator264(roomId, userId, data.layerId, data.strokeId, data.expectedLastId)
         if (!operation) { ack({ ok: false }); return }
+        await ensureGeneratorDurable264(roomId, operation)
         io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
         ack({ ok: true })
       } catch { ack({ ok: false }) }
@@ -742,6 +770,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           existing ??= findDuplicateOperation(roomId, op.id)
         }
         if (existing) {
+          await ensureGeneratorDurable264(roomId, existing)
           ack?.({ ok: true, seq: existing.seq!, duplicate: true })
           return
         }
@@ -789,7 +818,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) { ack?.({ ok: false, reason: 'not_joined' }); return }
           if (closed) { ack?.({ ok: false, reason: 'generator_closed' }); return }
           const duplicate = findDuplicateOperation(roomId, op.id)
-          if (duplicate) { ack?.({ ok: true, seq: duplicate.seq!, duplicate: true }); return }
+          if (duplicate) { await ensureGeneratorDurable264(roomId, duplicate); ack?.({ ok: true, seq: duplicate.seq!, duplicate: true }); return }
           const currentReason = getOperationRejectReason(roomId, userId, op)
           if (currentReason) { ack?.({ ok: false, reason: currentReason }); return }
           if (!hasRequiredOperationBrushContext(roomId, userId, op)) { ack?.({ ok: false, reason: 'invalid_operation' }); return }
@@ -829,6 +858,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
             expiryTimers264.delete(key)
           } else scheduleExpiry264(roomId, userId, stamped.layerId, stamped.strokeId, stamped.id)
         }
+        await ensureGeneratorDurable264(roomId, stamped)
         ack?.({ ok: true, seq: stamped.seq! })
         io.to(roomId).emit('operation_confirmed', { seq: stamped.seq!, operation: stamped })
         // (#480) После рассылки, а не до: проверка — наблюдение за комнатой, и
