@@ -58,7 +58,7 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
 }
 export function assertSameBrushExecutionContext(previous: BrushExecutionContext | undefined, incoming: BrushExecutionContext | undefined): void {
   const previousRole=previous?.maskRole190,nextRole=incoming?.maskRole190
-  if(previousRole?.particle212Snapshot!==nextRole?.particle212Snapshot||previousRole?.master260Snapshot!==nextRole?.master260Snapshot||(previousRole?.version??190)!==(nextRole?.version??190)||previousRole?.rootId!==nextRole?.rootId||previousRole?.childId!==nextRole?.childId||previousRole?.role!==nextRole?.role||previousRole?.needTime!==nextRole?.needTime||previousRole?.needSpeed!==nextRole?.needSpeed||previousRole?.needRandom!==nextRole?.needRandom||previousRole?.needGradient!==nextRole?.needGradient||previousRole?.stationary195?.family!==nextRole?.stationary195?.family||previousRole?.stationary195?.callback!==nextRole?.stationary195?.callback||previousRole?.stationary195?.variant!==nextRole?.stationary195?.variant)throw Error('Mask190 execution role changed during a gesture')
+  if(previousRole?.particle212Snapshot!==nextRole?.particle212Snapshot||previousRole?.master260Snapshot!==nextRole?.master260Snapshot||(previousRole?.version??190)!==(nextRole?.version??190)||previousRole?.rootId!==nextRole?.rootId||previousRole?.childId!==nextRole?.childId||previousRole?.role!==nextRole?.role||previousRole?.needTime!==nextRole?.needTime||previousRole?.needSpeed!==nextRole?.needSpeed||previousRole?.needRandom!==nextRole?.needRandom||previousRole?.needGradient!==nextRole?.needGradient||previousRole?.needGenerator!==nextRole?.needGenerator||previousRole?.stationary195?.family!==nextRole?.stationary195?.family||previousRole?.stationary195?.callback!==nextRole?.stationary195?.callback||previousRole?.stationary195?.variant!==nextRole?.stationary195?.variant)throw Error('Mask190 execution role changed during a gesture')
   const a = previous?.brushRandom, b = incoming?.brushRandom
   if(a && (!b || a.version !== b.version || a.strokeSeed !== b.strokeSeed || a.sequentialSeed !== b.sequentialSeed)) throw Error('Brush execution context changed during a gesture')
   const x=previous?.brushSource,y=incoming?.brushSource
@@ -67,6 +67,11 @@ export function assertSameBrushExecutionContext(previous: BrushExecutionContext 
 
 /** Validate the entire logical batch before state, queue, log or GL effects. */
 export function assertBrushSourceInputs(brush: BrushDescriptor, dabs: readonly Dab[], endpoint?: Dab, execution?:BrushExecutionContext): void {
+  {
+    const enabled=execution?.maskRole190?.needGenerator??(!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize)
+    const valid=(d:Dab)=>enabled?typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000&&typeof d.generatorSourceScale==='number'&&Number.isFinite(d.generatorSourceScale)&&d.generatorSourceScale>=0&&d.generatorSourceScale<=1:d.generatorDiameter===undefined&&d.generatorSourceScale===undefined
+    if(!dabs.every(valid)||endpoint&&!valid(endpoint))throw Error('Invalid generator diameter for brush')
+  }
   execution=mask190RootExecution(brush,execution)
   const role=mask190Role(brush,execution)
   assertRecordedPen188Inputs(brush,dabs,endpoint,role!==undefined)

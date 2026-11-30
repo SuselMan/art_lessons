@@ -9,6 +9,31 @@ function system(capture=true,scale=(p:number)=>.485944+(1-.485944)*p):DabSystem 
   return s
 }
 describe('canonical source request capture',()=>{
+  it('captures authored zero generator diameter and a later resized diameter independently',()=>{
+    const s=system(false);s.captureGeneratorSize=true
+    const first=s.startStroke(0,20,1,0,0,0)[0]
+    expect(first.generatorDiameter).toBe(0)
+    expect(first.size).toBe(0)
+    expect(unpackDabs(packDabs([codecDab(first)]))[0].generatorDiameter).toBe(0)
+    expect(s.peekEndSample(0)?.generatorDiameter).toBe(0)
+    const moved=s.continueStroke(1,20,1,0,0,0)
+    expect(moved.every(d=>d.generatorDiameter===0)).toBe(true)
+    const resized=system(false);resized.captureGeneratorSize=true
+    expect(resized.startStroke(0,20,1,0,0,.01)[0].generatorDiameter).toBe(.01)
+    expect(resized.forkForPreview().captureGeneratorSize).toBe(true)
+    const allocation=system(true);allocation.captureGeneratorSize=true
+    const zero=allocation.startStroke(0,20,1,0,0,0)[0]
+    expect(zero.generatorDiameter).toBe(0);expect(zero.sourceSize).toBe(1)
+  })
+  it('retains F64 generator scale through canonicalization even when another field is rounded',()=>{
+    const s=system(false,()=>.010000000000000002);s.captureGeneratorSize=true
+    const dab=s.startStroke(.1,20,1,0,0,0)[0]
+    expect(dab.generatorSourceScale).toBe(.010000000000000002)
+    const canonical=codecDab(dab)
+    expect(canonical.x).toBe(Math.fround(.1))
+    expect(canonical.generatorSourceScale).toBe(dab.generatorSourceScale)
+    expect(unpackDabs(packDabs([canonical]))[0].generatorSourceScale).toBe(dab.generatorSourceScale)
+  })
   it('records double marker geometry for author, preview and endpoint without changing legacy capture',()=>{
     const s=system(false,()=>.123456789012345);s.captureMarker258=true
     const first=s.startStroke(0,20,1,0,0,.01)[0]

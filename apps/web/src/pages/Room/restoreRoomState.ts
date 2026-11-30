@@ -46,6 +46,7 @@ export interface RestoreRoomStateDeps {
   backfillHistory: (boardId: string, engine: PencilEngineAPI, fromSeq: number) => Promise<void>
   applyRemoteOp: (op: Operation) => void
   syncFromLogNow: () => void
+  recoverGenerator264?: (engine: PencilEngineAPI, signal: AbortSignal, historyComplete: boolean) => Promise<void>
   markJoinRestoreDone: () => void
   dispatchParticipants: (action: { type: 'room_state'; participants: Participant[] }) => void
   setRestoreFailure: (reason: RestoreFailureReason) => void
@@ -263,6 +264,10 @@ export async function restoreRoomState(
       )
       deps.replayIncompleteRef.current = true
       deps.notifyReplayIncomplete()
+    }
+    if (engine && deps.recoverGenerator264) {
+      await deps.recoverGenerator264(engine, signal, failed === 0)
+      checkCurrent()
     }
     release()
     checkCurrent()

@@ -1,3 +1,6 @@
+import type { KritaRandomSnapshot } from '../presets/nativeRandom'
+import {autoGeneratorBinding} from './autoGeneratorBinding'
+import {autoGeneratorDabAdmitted} from './autoGeneratorAdmission'
 import {imageStampErase262Binding} from '../presets/imageStampErase262'
 import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate} from '@grafetto/shared'
 import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
@@ -164,6 +167,8 @@ export interface BehaviorScratch extends BrushScratch {
   brushSecondary(): {scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer}
   brushNative?:{destroy():void}
   brushBehavior?: BrushBehaviorState
+  generatorRandom264?: KritaRandomSnapshot
+  autoGeneratorSignature?: string
   brushCeiling(tile: AccumulationBuffer): AccumulationBuffer
   brushCeilingCopy(tile: AccumulationBuffer): AccumulationBuffer
   brushPreview(tile: AccumulationBuffer): {
@@ -608,8 +613,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // or when centreline resampling emits no new secondary dab.
       markContentPainted:bounds=>{ secondaryDirty=unionBounds(secondaryDirty,bounds) },
     }
+    const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
+    if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
     const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190)
+    if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
   }
   /** A changing mask can reveal or hide earlier coverage without a new
@@ -807,7 +815,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number,
     number
-  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false): void {
+  ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
+    if(generatorSecondaryInput264 && !brush.tip.generatorSize && !brush.behavior?.dual?.brush.tip.generatorSize)throw Error('Generator secondary input requires generator scope')
+    const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
+    if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
+    const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
     if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
     if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
     const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
@@ -946,6 +958,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // random seed or direction from that request. Keep finish processing for
     // an already initialized stroke even when the entire batch is rejected.
     if(brush.version===258)dabs=dabs.filter(dab=>roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
+    // Reject before creating behavior state: the first accepted request owns
+    // the seed, opacity and direction, including when batches are split.
+    const secondaryInputDabs=generatorSecondaryInput264??dabs
+    if(brush.tip.generatorSize)dabs=dabs.filter(autoGeneratorDabAdmitted)
     const filteredGradient=!(usesNativeSketchSpray(brush)&&brush.sketch)&&usesFilteredPixelGradient(brush)
     const materialVariant=textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
     if(textureLightness&&!(filteredGradient?this.materialTipGradientStamps.has('lightness'):this.lightnessStamp))throw Error('Texture Lightness108 program was not prepared')
@@ -970,7 +986,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const noiseSettings=noise&&!(usesNativeSketchSpray(brush)&&brush.sketch)&&(noise.density!==1||noise.randomness!==0)?prepareAutoMaskNoise(noise.density,noise.randomness):undefined
     const noiseConfig=noiseSettings?autoMaskNoiseUniforms(noiseSettings):undefined
 
-    if (!dabs.length && !scratch.brushBehavior && !scratch.brushNative)
+    if (!dabs.length && !scratch.brushBehavior && !scratch.brushNative && !(brush.behavior?.dual?.sampling==='independent' && secondaryInputDabs.length))
       return
     const gradientLut=textureGradient||originalRgba&&brush.tip.color&&'gradient' in brush.tip.color?execution?.brushSource?.gradient:undefined
     if(originalRgba&&brush.tip.color&&'gradient' in brush.tip.color&&!gradientLut)throw Error('Pixel gradient map requires a captured palette')
@@ -1002,28 +1018,35 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
+    if(!dabs.length&&!scratch.brushBehavior&&brush.tip.generatorSize){
+      if(autoGeneratorSignature!==undefined)scratch.autoGeneratorSignature=autoGeneratorSignature
+      this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+      return
+    }
     const state = scratch.brushBehavior ?? beginBrushBehavior(dabs[0],execution)
+    if(scratch.generatorRandom264)state.sequentialRandom=scratch.generatorRandom264
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
+    if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
     if(hatchingSignature!==undefined)state.hatchingWash263Signature=hatchingSignature
     if(bristleWash||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The
       // child paints its own tile and the primary composite reads it back.
-      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.paintBristleWash(target,dabs,brush,state,color,scratch,sketch194?1:preset.sizeMultiplier,pressure,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},sketchMask,secondary.secondaryState)
       if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(particleWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Particle Wash requires its tiled stroke target')
-      const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},secondary.secondaryState)
       if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
     if(sprayWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Spray Wash requires its tiled stroke target')
-      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
+      const secondary=usesNativeSketchSpray(brush)?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
       this.sprayRequestPainter!.paint(target,dabs,brush,state,color,pressure,preset.sizeMultiplier,{
         accepted:()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},
         tile:tile=>{const entry=scratch.getOrCreate(tile.buffer);return{coverage:entry.coverage,previous:scratch.brushCeiling(tile.buffer)}},
@@ -1047,7 +1070,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // One independent secondary mask owner, shared with the Sketch/Spray194
     // Wash branches above. The child paints its own tile; the primary
     // composite reads it back as the secondary coverage.
-    const {secondaryState,secondaryDirty}=this.paintIndependentSecondary(target,brush,dabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    const sharedGenerator=!!(scratch.generatorRandom264||brush.tip.generatorSize||behavior.dual?.brush.tip.generatorSize)
+    const earlySecondary=sharedGenerator?undefined:this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
     const independent=behavior.dual?.sampling==='independent'?behavior.dual.brush:undefined
 
     const accumulation=behavior.rendering?.accumulation
@@ -1078,6 +1102,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
     const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
     const incoming = dabs.flatMap(dab => {
+      // WIP: state is still advanced by behaviorStampsForDab below; only the
+      // generated coverage is suppressed for an empty auto-generator.
+      const emptyAutoGenerator=!!brush.tip.generatorSize&&dab.generatorDiameter===0
       const previous = state.previous
       let flow = brush.flow
       if (brush.flowPer === 'pass' && flow < 1) {
@@ -1095,6 +1122,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // Geometry/RNG still advance above, but a discarded tiny footprint must
       // not leave a high average behind for the next visible low-opacity dab.
       const emitted=behaviorStampsForDab(brush, dab, state, brush.tangentNormal?tangentNormalColor(brush.tangentNormal,dab,execution!.brushSource!.normalRotation!):color,sketchMask?{sketchMask}:undefined)
+      // Krita checks the dynamic scale against the generator's minimum 1px
+      // allocation, then queues even a transparent zero-diameter mask. Its
+      // queued opacity still contributes to subsequent Wash dabs.
+      if(emptyAutoGenerator) {
+        if(accumulation==='alphaDarken')for(const st of emitted)
+          advanceWashOpacity(state.washOpacity??={average:0,maximum:0},clamp(opacity*st.opacityScale))
+        // The queued transparent native dab affects Wash history once but has
+        // no coverage. Do not let an allocation-sized stamp reach rendering.
+        return []
+      }
       if(brush.bristle?.version===1){
         // The bristle producer returns fresh wrappers, never pending/state-owned stamps.
         // Compact only this invocation's array and place its wrappers without cloning each hair.
@@ -1129,10 +1166,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
         const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment):undefined
-        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:flow*st.flowScale,ceiling,pressure:dab.pressure,
+        return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:(brush.version===195||brush.version===209)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:flow*st.flowScale,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
     })
+    if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
+    const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
+    if(sharedGenerator)state.sequentialRandom=scratch.generatorRandom264
     // Prepare once per admitted placed dab, before tile traversal. The same
     // stroke state survives operation chunks; a new scratch starts a new disc.
     const circleClips = new Map<BehaviorPlaced, CircleDifference>()

@@ -1173,6 +1173,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         if generator is None:
             raise ValueError('Missing Krita auto-brush generator')
         source_size=auto_generator_diameter(generator,1)
+        if source_size<0 or source_size>10000:
+            # Krita accepts these values; the engine's source/default geometry
+            # is bounded and silently clamping would change their behaviour.
+            raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         shape = generator.get('type', 'circle')
@@ -2425,6 +2429,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
                 notes.append(compatibility('maskingSize','Absolute size of linked masking tip requires calibration; saved master ratio used.'))
         ratio=clamp(ratio,.01,8)
         child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+        if master_enabled and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
+            child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+            notes.append(compatibility('masking.zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
         child=finalize_identity(child,child_png.getvalue())
         if child['version']==31: d['version']=31
         mode=params.get('MaskingBrush/MaskingCompositeOp','multiply')
@@ -3031,10 +3038,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, sequential_xy=False,
         d['version']=262
         if not image_stamp_erase_scope(d):raise ValueError('Unsupported IMAGESTAMP erase descriptor scope')
         notes.append(compatibility('imageStampErase262','Full RGB and alpha retained; erase consumes source alpha. Qt filtering, native colour-space rounding and replay need verification.','approximate'))
+    if kind=='auto_brush' and source_size==0:
+        # WIP: preserve generator zero separately from minimum allocation.
+        # Public/portable validators reject this option until runtime is ready.
+        d['tip']['generatorSize']={'version':1,'authoredDiameter':0}
+        # WIP: retain native axis-selected sequential placement in this new
+        # identity. Public validators still reject generatorSize until the
+        # root/child RNG ordering and replay contract are complete.
+        if d.get('scatter') and behavior.get('scatter'):
+            behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
+        notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
-        result['sourceDefaults']={'sizePx':clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
+        result['sourceDefaults']={'sizePx':0 if kind=='auto_brush' and source_size==0 else clamp(source_size,.01,10000),'opacity':d['opacity'],'flow':d['flow']}
     return with_resource_notes(result)
 
 
@@ -3543,9 +3560,9 @@ def preset(data,name,catalog,external,depth=0,**options):
                 raw=radius if radius is not None else generator.get('diameter')
                 old=numeric(raw,0 if radius is not None else 1)
                 new=auto_generator_diameter(generator,1)
-                if (isinstance(raw,str) and numeric(raw,None) is None and
+                if (isinstance(raw,str) and
                     new != old and clamp(new,.01,10000) != clamp(old,.01,10000) and
-                    result['sourceDefaults'].get('sizePx') == clamp(new,.01,10000)):
+                    result['sourceDefaults'].get('sizePx') == (0 if new==0 else clamp(new,.01,10000))):
                     from legacy_radius872 import definitely_invalid_ascii
                     revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
                     finalize_identity(result['descriptor'],data,identity_revision=revision)

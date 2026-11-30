@@ -1,6 +1,7 @@
 import {hasHatchingWashGihScope} from '@grafetto/shared'
 import {hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
+import {recordedAutoGeneratorDiameter} from './autoGeneratorSize'
 import{dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
@@ -34,6 +35,7 @@ import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushSta
 export interface BrushBehaviorState {
   /** Cloneable gesture identity survives RibbonScratch spill and replay. */
   imageErase262Signature?:string
+  autoGeneratorSignature?:string
   hatchingWash263Signature?:string
   dyna?:DynaState
   tangentPoint209?:boolean
@@ -132,10 +134,15 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   const result: Dab[] = []
   const resourceSize=nativeMask&&primary.behavior?.dual?.sizePolicy?.kind==='resource'?primary.behavior.dual.sizePolicy.diameter:undefined
   const masterPolicy=primary.behavior?.dual?.sizePolicy?.kind==='master260'?primary.behavior.dual.sizePolicy:undefined
-  const baseSize=(d:Dab):number=>resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
-  const size = (d:Dab):Dab=>({...d,...(nativeMask?{sourceSize:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
+  const legacyMaster=!!child.tip.generatorSize?.masterCoefficient&&!primary.behavior?.dual?.sizePolicy
+  const baseSize=(d:Dab):number=>legacyMaster?recordedAutoGeneratorDiameter(primary,d,'child')/child.tip.generatorSize!.masterCoefficient!:child.tip.generatorSize?recordedAutoGeneratorDiameter(primary,d,'child'):resourceSize??(masterPolicy?masterMask260Diameter(d.sourceSize!,masterPolicy.coefficient,masterPolicy.maxDiameter):nativeMask?d.sourceSize!:(endpoint ? endpoint.baseSize : d.size/Math.max(.01,sizePressure?curveAt(primary.sizeByPressure,d.pressure):1)))
+  const size = (d:Dab):Dab=>{
+    // A non-native ordinary child does not own the parent generator channel.
+    const {generatorDiameter: _diameter,generatorSourceScale: _scale,...ordinary}=d
+    return ({...(child.tip.generatorSize||nativeMask?d:ordinary),...(child.tip.generatorSize?{generatorDiameter:recordedAutoGeneratorDiameter(primary,d,'child'),generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?d.pressure:1)}:{}),...(nativeMask?{sourceSize:child.tip.generatorSize&&baseSize(d)===0?1:Math.fround(baseSize(d)),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?d.pressure:1))}:{}),opacity:child.opacity ?? 1,
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})
+  }
   const spacing=(dab:Dab,pathAngle:number):number=>{
     const profile=child.behavior?.spacing ?? {mode:'diameter' as const,coefficient:child.spacing}
     const geometry=state.geometry ??= beginBrushBehavior(dab,execution)
@@ -150,7 +157,8 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     for(const request of requests){
       const info=request.information,fraction=request.fraction
       const projectedBase=previous?previous.baseDiameter+fraction*(baseDiameter-previous.baseDiameter):baseDiameter
-      const placed:Dab={...point,...info,angle:child.tip.rotation==='fixed'?child.tip.angle:previous?previous.dab.angle+fraction*(point.angle-previous.dab.angle):point.angle,sourceAngle:info.angle,sourceSize:Math.fround(projectedBase),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?info.pressure:1)),size:projectedBase*curveAt(child.sizeByPressure,sizePressure?info.pressure:1),...(previous?.dab.sourceTime===undefined||point.sourceTime===undefined?{}:{sourceTime:previous.dab.sourceTime+fraction*(point.sourceTime-previous.dab.sourceTime)})}
+      const projectedGenerator=child.tip.generatorSize?(previous?.dab.generatorDiameter===undefined?point.generatorDiameter!:previous.dab.generatorDiameter+fraction*(point.generatorDiameter!-previous.dab.generatorDiameter)):undefined
+      const placed:Dab={...point,...info,...(projectedGenerator===undefined?{}:{generatorDiameter:projectedGenerator,generatorSourceScale:curveAt(child.sizeByPressure,sizePressure?info.pressure:1)}),angle:child.tip.rotation==='fixed'?child.tip.angle:previous?previous.dab.angle+fraction*(point.angle-previous.dab.angle):point.angle,sourceAngle:info.angle,sourceSize:child.tip.generatorSize&&projectedBase===0?1:Math.fround(projectedBase),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?info.pressure:1)),size:projectedBase*curveAt(child.sizeByPressure,sizePressure?info.pressure:1),...(previous?.dab.sourceTime===undefined||point.sourceTime===undefined?{}:{sourceTime:previous.dab.sourceTime+fraction*(point.sourceTime-previous.dab.sourceTime)})}
       result.push(placed);finalSpacing=spacing(placed,info.angle)
     }
     state.sourceCursor={x:point.x,y:point.y,angle:state.childFan!.previous!.angle}
@@ -170,6 +178,12 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
       const t=travel/length,lerp=(a:number,b:number):number=>Math.fround(a+(b-a)*t)
       const pressure=lerp(previous.pressure,raw.pressure)
       const point:Dab={...(nativeMask?{sourceSize:Math.fround(lerp(baseSize(previous),baseSize(raw))),sourceScale:Math.fround(curveAt(child.sizeByPressure,sizePressure?pressure:1))}:{}),...(hasRecordedPenInput(previous)||hasRecordedPenInput(raw)?interpolatePenInput(previous,raw,t):EMPTY_RECORDED_PEN_INPUT),x:lerp(previous.x,raw.x),y:lerp(previous.y,raw.y),size:lerp(baseSize(previous),baseSize(raw))*curveAt(child.sizeByPressure,sizePressure?pressure:1),pressure,angle:child.tip.rotation==='fixed'?child.tip.angle:lerp(previous.angle,raw.angle),aspectRatio:child.tip.aspect,tiltX:lerp(previous.tiltX,dab.tiltX),tiltY:lerp(previous.tiltY,dab.tiltY),opacity:child.opacity ?? 1,t:lerp(previous.t,dab.t),...(previous.sourceTime===undefined||raw.sourceTime===undefined?{}:{sourceTime:(1-t)*previous.sourceTime+t*raw.sourceTime}),...(previous.normalizedSpeed!==undefined && raw.normalizedSpeed!==undefined ? {normalizedSpeed:Math.fround(lerp(previous.normalizedSpeed,raw.normalizedSpeed))} : {})}
+      if(child.tip.generatorSize){point.generatorDiameter=recordedAutoGeneratorDiameter(primary,previous,'child')+t*(recordedAutoGeneratorDiameter(primary,raw,'child')-recordedAutoGeneratorDiameter(primary,previous,'child'));point.generatorSourceScale=curveAt(child.sizeByPressure,sizePressure?pressure:1)}
+      else if(nativeMask&&execution?.maskRole190?.needGenerator){
+        if(previous.generatorDiameter===undefined||raw.generatorDiameter===undefined||previous.generatorSourceScale===undefined||raw.generatorSourceScale===undefined)throw Error('Missing generator input for child sampling')
+        point.generatorDiameter=previous.generatorDiameter+t*(raw.generatorDiameter-previous.generatorDiameter)
+        point.generatorSourceScale=previous.generatorSourceScale+t*(raw.generatorSourceScale-previous.generatorSourceScale)
+      }
       travel+=Math.max(stepFloor,nativeMask?emit(point,lerp(baseSize(previous),baseSize(raw))):(()=>{capture?.(point);result.push(point);return spacing(point,direction)})())
     }
     state.remaining=travel-length;state.direction=direction;state.previous={...raw}
@@ -628,7 +642,9 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
-    const geometry=brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
+    const geometry=brush.tip.generatorSize
+      ? brushRequestGeometry(1,dab.generatorSourceScale!*sizeScale,angle)
+      : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
     if(!geometry.admitted) {
       state.previous={...dab}
