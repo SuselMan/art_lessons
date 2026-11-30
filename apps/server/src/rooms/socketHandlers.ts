@@ -800,6 +800,9 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         }
         if (existing) {
           await ensureGeneratorDurable264(roomId, existing)
+          if (existing.type === 'stroke' && existing.generatorInput264) {
+            io.to(roomId).emit('operation_confirmed', { seq: existing.seq!, operation: existing })
+          }
           ack?.({ ok: true, seq: existing.seq!, duplicate: true })
           return
         }
@@ -847,7 +850,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) { ack?.({ ok: false, reason: 'not_joined' }); return }
           if (closed) { ack?.({ ok: false, reason: 'generator_closed' }); return }
           const duplicate = findDuplicateOperation(roomId, op.id)
-          if (duplicate) { await ensureGeneratorDurable264(roomId, duplicate); ack?.({ ok: true, seq: duplicate.seq!, duplicate: true }); return }
+          if (duplicate) {
+            await ensureGeneratorDurable264(roomId, duplicate)
+            if (duplicate.type === 'stroke' && duplicate.generatorInput264) io.to(roomId).emit('operation_confirmed', { seq: duplicate.seq!, operation: duplicate })
+            ack?.({ ok: true, seq: duplicate.seq!, duplicate: true }); return
+          }
           const currentReason = getOperationRejectReason(roomId, userId, op)
           if (currentReason) { ack?.({ ok: false, reason: currentReason }); return }
           if (!hasRequiredOperationBrushContext(roomId, userId, op)) { ack?.({ ok: false, reason: 'invalid_operation' }); return }
