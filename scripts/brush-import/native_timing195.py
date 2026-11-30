@@ -22,13 +22,20 @@ def clock_enabled(params, key, default=None):
     return False if TIMING195.get() and key in CLOCK_FLAGS else enabled(params.get(key,default))
 
 
+def decode_native_property(engine,key,raw):
+    if engine=='spraybrush' and key in ('SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'
+    return raw.decode(encoding)
+
+
 def native_params(node):
     values={p.get('name'):p.text or''for p in node.findall('param')}
     if len(values)!=len(node.findall('param')):raise ValueError('Duplicate Krita parameter')
     for p in node.findall('param'):
         if p.get('type')=='bytearray':
-            encoding='latin-1' if node.get('paintopid')=='spraybrush' and p.get('name')=='ColorOption/colorPerParticle' else 'utf-8'
-            values[p.get('name')]=base64.b64decode(''.join((p.text or'').split()),validate=True).decode(encoding)
+            raw=base64.b64decode(''.join((p.text or'').split()),validate=True)
+            values[p.get('name')]=decode_native_property(node.get('paintopid'),p.get('name'),raw)
     return values
 
 

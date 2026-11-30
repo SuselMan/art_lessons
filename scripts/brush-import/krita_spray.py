@@ -248,18 +248,32 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     if angular_fallback:angular='uniform'
     # Pinned Krita chooses the property namespace by the version value for
     # both timed and untimed imports, defaulting a missing version to 2.2.
-    prefix='SprayShape/' if params.get('ShapeDynamicsVersion','2.2')=='2.2' else 'ShapeDynamics/'
-    # The modern reader defaults its independent enable flag to false.  Only
-    # the legacy bridge retains the historical SprayShape fallback.
-    active=enabled(params.get('ShapeDynamics/enabled',params.get('SprayShape/enabled','false') if prefix=='SprayShape/' else 'false'))
-    flag=lambda key:active and enabled(params.get(prefix+key))
-    def angle_value(flag_key,key,default=0):return math.radians(number(prefix+key,default,-360,360)) if flag(flag_key) else 0
+    legacy=params.get('ShapeDynamicsVersion','2.2')=='2.2'
+    prefix='SprayShape/' if legacy else 'ShapeDynamics/'
+    # The legacy reader leaves enabled uninitialized. All five pinned Spray
+    # KPPs (default + benchmarks) specify individual switches and omit both
+    # enable keys. Honor their switches independently of the particle shape.
+    def flag(key):
+        if legacy:return _native_bool(params,prefix+key)
+        return enabled(params.get('ShapeDynamics/enabled')) and enabled(params.get(prefix+key))
+    fixed_angle=0
+    if flag('fixedRotation'):
+        if legacy:
+            from brush_numeric import qt_text_int
+            key=prefix+'fixedAngle'
+            node=root.find(f"param[@name='{key}']")
+            fixed_angle=qt_text_int(params.get(key,''),bytearray=node is not None and node.get('type')=='bytearray') & 0xffff
+            if fixed_angle>360:
+                if any(flag(k) for k in ('randomRotation','followCursor','followDrawingAngle')):
+                    raise ValueError('Spray quint16 fixed angle with interpolation is unsupported')
+                fixed_angle%=360
+        else:fixed_angle=number(prefix+'fixedAngle',0,-360,360)
     color=enabled(params.get('ColorOption/useRandomHSV'))
     spray={'version':2,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',1,0,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
            'count':int(number('Spray/particleCount',12,0,1024)),'jitter':number('Spray/jitterMoveAmount',1,0,5) if enabled(params.get('Spray/jitterMovement')) else 0,
            'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in inverse_cdf(pdf,upper))},'angular':''.join(format(round(v*65535),'04x') for v in inverse_cdf(curve_pdf('Spray/angularDistribution',False) if angular=='curveBased' else lambda x:1)),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},
-           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':angle_value('fixedRotation','fixedAngle'),'randomAngle':number(prefix+'randomRotationWeight',.5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',1,0,1) if flag('followDrawingAngle') else 0},
+           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':number(prefix+'randomRotationWeight',0 if legacy else .5,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',0 if legacy else 1,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',0 if legacy else 1,0,1) if flag('followDrawingAngle') else 0},
            'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
     if not shape and params.get('SprayShape/shape','0')!='0':
@@ -292,6 +306,8 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     result['descriptor']=finalize_identity(d,data);result['sourceDefaults']['sizePx']=diameter
     note=compatibility('spray','Independent area/particle geometry, count/density (bounded4096 particles per dab), inverse-CDF distributions, particle dynamics and colour retained. Grafetto RNG, raster AA, image-pipe selection and colour rounding differ from native Krita.')
     result['compatibility']=[n for n in result['compatibility'] if n['feature']!='kritaEngine']+[note]
+    if legacy and any(flag(key) for key in ('randomSize','fixedRotation','randomRotation','followCursor','followDrawingAngle')):
+        result['compatibility'].append(compatibility('sprayLegacyDynamics','Krita 2.2 dynamics leave the master switch unspecified. Grafetto honors each saved SprayShape dynamics switch.','approximate'))
     if (radial_fallback and params.get('Spray/radialDistributionType')) or angular_fallback:
         result['compatibility'].append(compatibility('sprayDistributionFallback','Unknown radial distribution uses the legacy Gaussian flag; unknown angular distribution uses uniform, as in Krita.','supported'))
     if enabled(params.get('PressureSpacing')) or enabled(params.get('Spacing/Isotropic')):
