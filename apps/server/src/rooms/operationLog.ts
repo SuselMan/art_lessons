@@ -1,4 +1,5 @@
-import { generatorOrder264 } from './generatorOrder264.wip.js'
+import { randomUUID } from 'node:crypto'
+import { generatorOrder264, unfinishedGenerators264 } from './generatorOrder264.wip.js'
 import type { Operation, RejectReason } from '@grafetto/shared'
 
 import { operationRejectReason } from './operationGate.js'
@@ -109,6 +110,27 @@ export function generatorAdmission264(roomId: string, op: Operation): 'ok' | 'wa
   if (op.type !== 'stroke' || op.generatorInput264 === undefined) return 'ok'
   const record = rooms.get(roomId)
   return record ? generatorOrder264(record.operations, op) : 'invalid'
+}
+
+/** Finalize only the exact prefix reconciled by the caller.  The compare and
+ * append are synchronous, so a newly admitted suffix cannot be cut off. */
+export function finalizeGenerator264(
+  roomId: string, userId: string, layerId: string, strokeId: string, expectedLastId: string,
+): Operation | null {
+  const record = rooms.get(roomId)
+  if (!record) return null
+  const last = unfinishedGenerators264(record.operations, userId)
+    .find(op => op.layerId === layerId && op.strokeId === strokeId)
+  if (!last || last.id !== expectedLastId || last.generatorInput264?.sequence === undefined) return null
+  const batch = last.generatorInput264
+  const input = batch.operations[batch.operations.length - 1]
+  const { seq: _seq, ...base } = last
+  const end = {
+    ...base, id: randomUUID(), strokeEnd: true as const,
+    generatorInput264: { version: 1 as const, sequence: batch.sequence + 1, operations: [{ ...input, kind: 'end' as const }] },
+  }
+  if (generatorAdmission264(roomId, end) !== 'ok') return null
+  return recordOperation(roomId, end)
 }
 
 export function recordOperation(roomId: string, op: Operation): Operation {
