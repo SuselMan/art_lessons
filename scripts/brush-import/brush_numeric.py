@@ -29,3 +29,14 @@ def qt_text_int(value, *, bytearray=False):
     if text.startswith('-'):n=-n
     if n < -9223372036854775808 or n > 9223372036854775807:return 0
     return ((n+2147483648)%4294967296)-2147483648
+
+def qt_paintop_action(text, *, bytearray):
+    """Classify a present Qt5 PaintOpAction as the canonical Bristle/Hatching mode."""
+    # QString accepts QChar::isSpace; QByteArray converts its C-string prefix.
+    spaces = ' \t\r\n\v\f'
+    if bytearray:
+        text = text.split('\x00', 1)[0]
+    else:
+        spaces += '\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000'
+    # Whitespace has already been handled; avoid a second Unicode strip.
+    return '1' if qt_text_int(text.strip(spaces), bytearray=True) == 1 else '2'

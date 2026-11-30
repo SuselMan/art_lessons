@@ -1,6 +1,6 @@
 """Authored bounded native-format fixture, not original Sumi-e identity proof."""
 from pathlib import Path
-import io,json,struct,copy,base64,tempfile,unittest
+import io,json,struct,copy,base64,tempfile,unittest,zipfile
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import Catalog,finalize_identity
@@ -15,11 +15,11 @@ def authored(action='2',extra=None):
  for key,value in params.items():ET.SubElement(root,'param',{'name':key}).text=value
  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGB',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
 class BristleWash135(unittest.TestCase):
- def test_noncanonical_modes_rejected_without_losing_wash(self):
-  for action in (' 1 ','garbage'):
+ def test_qstring_action_conversion(self):
+  for action,law in [(' \u2003+01 ', 'directOver'),('4294967297','directOver'),('garbage','alphaDarken'),('9223372036854775809','alphaDarken'),('1.0','alphaDarken')]:
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'mode.kpp';path.write_bytes(authored(action));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR})
-    self.assertEqual(len(c.skipped),1);self.assertIn('Unsupported noncanonical Bristle painting mode',c.skipped[0]['reasons'][0]);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
+    catalog,_=self.native(tmp,action)
+    self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['rendering']['accumulation'],law)
  def test_noncanonical_integer_modes_use_closed_native_wash(self):
   with tempfile.TemporaryDirectory() as tmp:
    rows=[]
@@ -29,13 +29,34 @@ class BristleWash135(unittest.TestCase):
   for action in ('0','3','4','-1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'ink.kpp';path.write_bytes(authored(action,{'HairyInk/enabled':'true','HairyInk/soak':'true'}));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
- def test_qbytearray_action_uses_decoded_integer(self):
-  for action in ('1','4'):
-   with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
-    source=Image.open(io.BytesIO(authored(action)));root=ET.fromstring(source.info['preset']);node=next(n for n in root.findall('param') if n.get('name')=='PaintOpAction');node.set('type','bytearray');node.text=base64.b64encode(action.encode()).decode()
-    info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=info)
-    path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=Catalog(Path(tmp)/'native');convert_krita(path,catalog,{'own.gbr':GBR});self.assertEqual(catalog.skipped,[])
-    descriptor=catalog.brushes[0]['descriptor'];self.assertEqual(bristle_wash135_scope(descriptor),action!='1');self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'directOver' if action=='1' else 'alphaDarken')
+ def test_binary_action_standalone_bundle_and_host_timer(self):
+  for raw,law in [(b'  +01\0\xff','directOver'),(b'\xa01','alphaDarken')]:
+   for timed in (False,True):
+    with self.subTest(raw=raw,timed=timed),tempfile.TemporaryDirectory() as tmp:
+     root=Path(tmp)
+     extra={'PaintOpSettings/isAirbrushing':'true','HairyBristle/useCompositing':'true'} if timed else {}
+     source=Image.open(io.BytesIO(authored(extra=extra)))
+     xml=ET.fromstring(source.info['preset'])
+     node=next(p for p in xml.findall('param') if p.get('name')=='PaintOpAction')
+     node.set('type','bytearray')
+     node.text=base64.b64encode(raw).decode('ascii')
+     info=PngImagePlugin.PngInfo()
+     info.add_text('version','5.0')
+     info.add_text('preset',ET.tostring(xml,encoding='unicode'))
+     path=root/'mode.kpp'
+     source.save(path,format='PNG',pnginfo=info)
+     bundle=root/'mode.bundle'
+     with zipfile.ZipFile(bundle,'w') as archive:
+      archive.write(path,'paintoppresets/mode.kpp')
+      archive.writestr('brushes/own.gbr',GBR)
+     for input_path in (path,bundle):
+      catalog=Catalog(root/input_path.suffix[1:])
+      convert_krita(input_path,catalog,{'own.gbr':GBR} if input_path==path else None)
+      self.assertEqual(catalog.skipped,[])
+      descriptor=catalog.brushes[0]['descriptor']
+      self.assertEqual(descriptor['behavior']['rendering']['accumulation'],law)
+      self.assertEqual('timing' in descriptor['behavior'],timed)
+      self.assertEqual(descriptor['id'],finalize_identity(copy.deepcopy(descriptor),path.read_bytes())['id'])
  def test_absent_mode_and_explicit_buildup_remain_direct(self):
   for action in (None,'1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:

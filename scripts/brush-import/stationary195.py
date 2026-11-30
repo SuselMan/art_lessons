@@ -105,6 +105,9 @@ def validate_mypaint195(v):
 
 def validate_bristle195(d,sizes,raw_assets):
     v=d['bristle']
+    if d['behavior']['rendering'].get('accumulation')=='alphaDarken':
+        from bristle_wash135 import bristle_wash135_scope
+        if not bristle_wash135_scope(d,stationary=True):raise ValueError('Invalid native195 Bristle Wash scope')
     obj(v,{'version':enum(1,2),'hairs':lambda x:isinstance(x,list)and 1<=len(x)<=8192 and all(isinstance(h,list)and len(h)==3 and all(number(-.5,.5)(p)for p in h[:2])and number()(h[2])for h in x),'scale':number(-10,10),'shear':number(-10,10),'random':number(-100,100),'mousePressure':boolean,'threshold':boolean,'connected':boolean,'antialias':boolean,'compositing':boolean},{'maskExpansion':number(1,2),'ink':lambda x:isinstance(x,dict),'saturationLookup':lambda x:isinstance(x,dict),'soak':lambda x:isinstance(x,dict),'initialization':lambda x:isinstance(x,dict)})
     from bristle_soak139 import valid_ink_scale
     if v['version']==1 and any(k in v for k in('ink','saturationLookup','soak','maskExpansion'))or v['version']==2 and('ink'not in v or'initialization'in v or len(v['hairs'])>4096 or not valid_ink_scale(v)):raise ValueError('Invalid native195 Bristle ink version')
