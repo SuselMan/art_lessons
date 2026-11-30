@@ -120,6 +120,7 @@ import {
 import { PointerInput, type DiagLog, type PointerData, type PressureMap } from './src/input/PointerInput'
 import type { GeneratorInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { GeneratorAuthorCapture264 } from './src/dabs/generatorAuthorCapture.wip'
+import { GeneratorDurableTransfer264 } from './src/dabs/generatorDurableTransfer.wip'
 import { replayGeneratorInput264 } from './src/dabs/generatorInputReplay.wip'
 import { isGeneratorInputStrokeChunk264, type GeneratorSamplerSettings264 } from '../../../../packages/shared/src/generatorInputOperations.wip'
 import { normalizedBrushSpeed } from './src/input/brushSpeed'
@@ -375,7 +376,7 @@ export interface PencilEngineOptions {
   onLocalOperation?: (op: Operation) => void
   /** Experimental generator transport: resolve only after durable handoff. */
   onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
-  onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[]) => Promise<void>
+  onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[], install: () => void) => Promise<void>
   // Fired once a peer's stroke reveal (previewOperation, #37 follow-up v2)
   // has finished playing back every dab — the caller must appendOperation it
   // ('remote') and re-sync derived state at that point, not on arrival, so
@@ -1619,7 +1620,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _userId: string
   private _onLocalOperation?: (op: Operation) => void
   private _onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
-  private _onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[]) => Promise<void>
+  private _onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[], install: () => void) => Promise<void>
   private _onPreviewApplied?: (op: StrokeOperation) => void
   private readonly _snapshotDependentLayers = new Map<string, Set<string>>()
   private readonly _snapshotRepairRebuilds = new Set<string>()
@@ -2336,6 +2337,7 @@ export class PencilEngine implements PencilEngineAPI {
   // Experimental author capture. Kept private while server admission and
   // operation-aware rendering remain closed. Never silently truncate a stroke.
   private _generatorInput264: GeneratorAuthorCapture264 | null = null
+  private _generatorTransfer264: GeneratorDurableTransfer264 | null = null
   // WIP: hold accepted cancelled inputs and immutable metadata until the
   // durable generator transport owns them. Public admission remains closed.
   private _cancelledGenerator264 = new Map<string, {capture:GeneratorAuthorCapture264; operation:StrokeOperation; layers:string[]}>()
@@ -2853,7 +2855,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _acceptGridAuthorDabs(dabs:readonly Dab[]):void{
     this._strokeDabs.push(...dabs)
     for(const dab of dabs)this._noteChunkDab(dab)
-    if(this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
+    if(!this._generatorInput264&&this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
     if(this._gridAuthor&&!this._gridAuthor.firstPublished&&dabs.some(isGridRenderableDab137)){this._gridAuthor.firstPublished=true;this._flushStrokeChunk()}
     else if(this._strokeDabs.length>=STROKE_DAB_CHUNK_LIMIT||this._chunkSpanExceeded())this._flushStrokeChunk()
   }
@@ -6465,6 +6467,7 @@ export class PencilEngine implements PencilEngineAPI {
   // ─── Checkpoints ─────────────────────────────────────────────────────────────
 
   private _maybeCheckpoint(layerId: string): void {
+    if (this._generatorInput264 || this._generatorTransfer264) return
     if (this._wcAsyncFinish && this._wcCanonical.pending) return
     // (#150) O(1) incremental count instead of a full `layerPixelOps(layerId)`
     // log scan on every stroke/image_import/layer_transform completion — see
@@ -7556,6 +7559,8 @@ export class PencilEngine implements PencilEngineAPI {
       extraLayerIds:[...this._eraseThroughIds],dispatchNow:now}
   }
   private _onStart(e:PointerData):void {
+    // Keep the just-painted gesture ordered until its durable history is installed.
+    if (this._generatorTransfer264) return
     this._cancelGridAuthorStart()
 
     if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){this._cloneSource={x:e.x,y:e.y};this._cloneOffset=undefined;this._clonePickArmed=false;return}
@@ -8185,7 +8190,20 @@ export class PencilEngine implements PencilEngineAPI {
       })
     }
 
-    if (this._strokeDabs.length || strokeEndSample || completedGrid?.firstPublished) {
+    const generatorCapture = this._generatorInput264
+    if (generatorCapture && this._strokeId) {
+      const operation: StrokeOperation = {id:nanoid(10),type:'stroke',userId:this._userId,layerId,
+        tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
+        ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
+      const callback = this._onDurableGeneratorBatch264
+      const transfer = new GeneratorDurableTransfer264(generatorCapture,operation,[layerId,...this._strokeExtraLayerIds],()=>nanoid(10),async ops => {
+        if (!callback) throw Error('generator input: durable transport unavailable')
+        await callback(ops, () => { for (const op of ops) this._log.append(op,{pending:true}) })
+      })
+      this._generatorTransfer264 = transfer
+      void transfer.drain().then(() => { if (this._generatorTransfer264 === transfer) this._generatorTransfer264 = null })
+        .catch(error => { console.error('generator input handoff failed; capture retained',error) })
+    } else if (this._strokeDabs.length || strokeEndSample || completedGrid?.firstPublished) {
       // (#520) One operation per layer the gesture painted into — normally
       // exactly one, and several only under a cross-layer erase. They share
       // `strokeId`, which is what makes them one gesture to undo
@@ -8429,7 +8447,7 @@ export class PencilEngine implements PencilEngineAPI {
     for (const d of dabs) this._noteChunkDab(d)
     // (#429) Same dab objects, queued for the live channel — see
     // onLiveStrokeDabs on why both paths must read the one baked result.
-    if (this._onLiveStrokeDabs) { this._liveDabQueue.push(...dabs); this._emitLiveDabsIfDue() }
+    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(...dabs); this._emitLiveDabsIfDue() }
     // #122: this is the hot path the split cache exists to keep off — a
     // stroke normally targets _strokeLayerId, captured as _activeId at
     // _onStart, and stays there for the stroke's whole duration, so this is
@@ -8554,7 +8572,7 @@ export class PencilEngine implements PencilEngineAPI {
     // operation, so it has to go down the live channel too, or a peer's
     // pre-painted prefix would drift out of step with the operation's own
     // dab count and the claim would skip the wrong ones.
-    if (this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
+    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
     if (this._strokeLayerId !== this._activeId) this._invalidateSplitCache()
     if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT || this._chunkSpanExceeded()) this._flushStrokeChunk()
     this._scheduleDisplay()
@@ -8668,7 +8686,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (!layerId || !this._strokeDabs.length) return
     // (#520) Per layer, exactly as _onEnd's own dispatch is — see its comment.
     const dabsPacked = packDabs(this._strokeDabs)
-    for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
+    if (!this._generatorInput264) for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
       const op: Operation = {
         id: nanoid(10), type: 'stroke', userId: this._userId,
         layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,

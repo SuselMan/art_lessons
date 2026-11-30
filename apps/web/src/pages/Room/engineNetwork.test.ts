@@ -28,7 +28,7 @@ function setup() {
     engineRef: { current: engine },
     appliedOpIdsRef: { current: new Set<string>() },
     pendingIdsRef: { current: new Set<string>() },
-    outbox: { enqueue: vi.fn(async () => {}), enqueueDurable: vi.fn(async () => {}), enqueueDurableBatch: vi.fn(async () => {}) },
+    outbox: { enqueue: vi.fn(async () => {}), enqueueDurable: vi.fn(async () => {}), stageGeneratorBatch: vi.fn(async () => {}), releaseGeneratorBatch: vi.fn(async () => {}) },
     markActive: vi.fn(),
     pendingPreviewsRef: { current: createPendingPreviews() },
     applyRemoteOp: vi.fn(),

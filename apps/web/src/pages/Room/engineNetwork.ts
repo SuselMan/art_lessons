@@ -19,7 +19,7 @@ export interface EngineNetworkDeps {
   appliedOpIdsRef: RefObject<Set<string>>
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
-  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'enqueueDurableBatch'>
+  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'stageGeneratorBatch' | 'releaseGeneratorBatch'>
   markActive: (userId: string) => void
   pendingPreviewsRef: RefObject<PendingPreviews>
   applyRemoteOp: (op: Operation) => void
@@ -43,11 +43,14 @@ export function createEngineNetworkCallbacks({
   applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, sendLive, sendLiveEnd, previewScheduleRef,
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
-    onDurableGeneratorBatch264: async ops => {
+    onDurableGeneratorBatch264: async (ops, install) => {
       if (isBoardObserver() || ops.some(op => appliedOpIdsRef.current.has(op.id))) throw Error('generator input: read only or duplicate operation')
+      await outbox.stageGeneratorBatch(ops)
       for (const op of ops) appliedOpIdsRef.current.add(op.id)
-      try { await outbox.enqueueDurableBatch(ops) }
-      catch (error) { for (const op of ops) appliedOpIdsRef.current.delete(op.id); throw error }
+      // The durable source inputs are retained on failure. Never release them
+      // to the server before the author history contains the same operations.
+      install()
+      await outbox.releaseGeneratorBatch(ops.map(op => op.id))
       markActive(useRoomStore.getState().userId)
     },
     onDurableGeneratorOperation264: async op => {
