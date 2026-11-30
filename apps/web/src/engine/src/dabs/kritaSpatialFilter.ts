@@ -27,8 +27,11 @@ export function filterKritaPatch(f: KritaSpatialFilter, source: Uint8Array, plan
   const random = f.kind === 'randomPick' ? coordinateGenerators(seeds!, bounds.minX, bounds.minY, width, height) : []
   const bins = new Uint8Array(256), sums = new Float64Array(256 * 3)
   const blocks = new Map<number, number[]>()
+  if (f.kind === 'pixelize' && f.pixelWidth === 1 && f.pixelHeight === 1) return out
   const columns = f.kind === 'pixelize' ? Math.ceil(width / f.pixelWidth) + 1 : 0
   for (let y = bounds.minY; y < bounds.maxY; y++) {
+    // No later pixel will sample a completed row of blocks.
+    if (f.kind === 'pixelize' && y % f.pixelHeight === 0) blocks.clear()
     for (let x = bounds.minX; x < bounds.maxX; x++) {
       const dst = offset(x, y)
       if (f.kind === 'randomPick') {
