@@ -1001,6 +1001,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
     if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
     const markerBinding=this.bindings.get(scratch)
+    if(brush.version===277)assertBrushSourceInputs(brush,dabs,endpoint,execution)
     if((brush.version===258||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
     if ((brush.version === 268 || isPixelModuloMode(brush.behavior?.rendering?.blendMode)) &&
         (!hasPixelModuloScope(brush) || effectiveErase)) throw Error('Invalid Pixel Modulo scope')
@@ -1022,7 +1023,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if((brush.version===238||brush.behavior?.rendering?.blendMode==='negation')&&(!hasPixelNegation238Scope(brush)||effectiveErase))throw Error('Invalid PixelNegation238 scope')
     if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||effectiveErase))throw Error('Invalid PixelGrain237 scope')
     if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||effectiveErase))throw Error('Invalid PixelAllanon236 scope')
-    if(brush.version===233&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
+    if((brush.version===233||brush.version===277)&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
     if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
     if(execution?.maskRole190?.hatching265Snapshot&&execution.maskRole190.role==='child'){
@@ -1310,7 +1311,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         // Compact only this invocation's array and place its wrappers without cloning each hair.
         let count=0
         for(const st of emitted){
-          if(!(brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
+          if(!(brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.version===233||brush.version===277||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25))continue
           const ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
           const wash=accumulation==='alphaDarken' ? advanceWashOpacity(state.washOpacity??=( {average:0,maximum:0} ),ceiling) : undefined
           const placed=st as BehaviorPlaced
@@ -1332,7 +1333,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const ink=state.bristle!.ink??=createBristleInkState(brush.bristle.hairs.length)
         const span=saturationTable?advancePreparedBristleSaturationInk(saturationTable,bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias):advanceBristleInkBulk(bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias)
         return {...st,flowScale:1,bristleInkSpan:geometry.sampleAlpha===undefined?span:{...span,sampleAlpha:geometry.sampleAlpha}}
-      }).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.version===233||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
+      }).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.version===233||brush.version===277||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
         let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))

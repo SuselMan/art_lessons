@@ -18,6 +18,20 @@ it('preserves 233 thin Pixel aspect through stamp generation',()=>{
  const old=behaviorStampsForDab({...thin,version:27},input,beginBrushBehavior(input),color)[0]
  expect(old.aspect).toBe(20)
 })
+it('uses constructor axes for the thin Pixel cutoff and spacing, keeping the floating mask diameter',()=>{
+ const brush:BrushDescriptor={...DIGITAL_BRUSHES[0],version:277,paperInteraction:0,
+   tip:{kind:'procedural',hardness:1,aspect:100,generatorRatio:.01,angle:Math.PI/2,rotation:'fixed',
+     profile:{kind:'standard',shape:'rectangle',horizontalFade:1,verticalFade:1,antialias:false}},
+   behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const point={...dabs[0],markerSourceSize:20.9,markerSourceScale:.01}
+ const draw=(d:Dab)=>behaviorStampsForDab(brush,d,beginBrushBehavior(d),color)
+ expect(draw({...point,markerSourceScale:.009999999999999998})).toHaveLength(0)
+ expect(draw(point)[0]).toMatchObject({size:20.9*.01,aspect:100})
+ expect(()=>draw(dabs[0])).toThrow('source geometry')
+ const full={...point,markerSourceScale:1}
+ const axes=brushSourceSpacingAxes(brush,full,beginBrushBehavior(full),{mode:'diameter',coefficient:1},.01,0)
+ expect(axes.x).toBeCloseTo(1);expect(axes.y).toBeCloseTo(20);expect(axes.angle).toBe(0)
+})
 it('applies half-strength pressure hue around neutral',()=>{
  const state=beginBrushBehavior(dabs[0])
  for(const pressure of [0,.25,.5,.75,1]){

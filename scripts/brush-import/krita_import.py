@@ -2958,9 +2958,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if thin_ratio:
         from pixel_thin233 import pixel_thin233_scope
         if d['version']!=27:raise ValueError('Thin auto-mask requires ordinary root Pixel233')
-        d['version']=233
+        d['version']=277
+        d['tip']['generatorRatio']=authored_ratio
         if not pixel_thin233_scope(d) or any(n['status']=='unsupported' for n in notes):raise ValueError('Thin auto-mask outside closed root Pixel233 scope')
-        note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; rendering/replay and native pixels require comparison.')
+        note=compatibility('pixelThin233','Native standard auto-mask ratio 0.01..<0.0625 retained without clamping; captured diameter and Size response govern request admission and characteristic spacing; native pixels require comparison.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if wide_random234:
         warnings=list(dict.fromkeys(warnings))

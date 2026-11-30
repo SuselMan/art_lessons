@@ -29,7 +29,7 @@ export type Dab = {
   /** WIP: user-effective auto-generator diameter; zero denotes empty. */
   generatorDiameter?: number
   generatorSourceScale?: number
-  /** Round Marker pre-narrowing qreal size and response, encoded together in packed v7. */
+  /** Round Marker and thin Pixel pre-narrowing qreal size and response, encoded together in packed v7. */
   markerSourceSize?: number
   markerSourceScale?: number
   /** Optional barrel degrees [0,360) and native painting tangential pressure [0,1], independent of direction/tilt. */

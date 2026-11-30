@@ -524,6 +524,8 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         from bristle_soak139 import valid_ink_scale
         if not valid_ink_scale(hair):raise ValueError('Invalid Bristle ink scale')
     tip=descriptor.get('tip')
+    if isinstance(tip,dict) and 'generatorRatio' in tip and descriptor.get('version')!=277:
+        raise ValueError('Unexpected thin Pixel generator ratio')
     if isinstance(tip,dict) and 'generatorSize' in tip:
         g=tip['generatorSize']
         if (not isinstance(g,dict) or set(g)-{'version','authoredDiameter','masterCoefficient','maxDiameter'}
@@ -1115,7 +1117,7 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and (d.get('version')==236 or isinstance(allanon_render,dict) and allanon_render.get('blendMode')=='allanon'):
             from pixel_allanon236 import pixel_allanon236_scope
             if depth or not pixel_allanon236_scope(d):raise ValueError('Invalid PixelAllanon236 scope')
-        if isinstance(d,dict) and d.get('version')==233:
+        if isinstance(d,dict) and d.get('version') in (233,277):
             from pixel_thin233 import pixel_thin233_scope
             if depth or not pixel_thin233_scope(d):raise ValueError('Invalid Pixel233 thin auto-mask scope')
         if isinstance(d,dict) and d.get('version')==232:
