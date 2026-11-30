@@ -732,19 +732,32 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!owner||this.activeWideParticle.has(scratch))throw Error('Wide Particle stage unavailable')
     this.activeWideParticle.add(scratch)
     try{
-      const identity=JSON.stringify([brush,preset.sizeMultiplier,pressure,color,execution])
+      const sheet=brush.version===272?this.ctx.particleSheet?.():undefined
+      if(brush.version===272&&sheet===undefined)throw Error('Signed Particle requires document bounds')
+      const identity=JSON.stringify([brush,preset.sizeMultiplier,pressure,color,execution,sheet])
       const prior=scratch.brushBehavior
       if(prior&&prior.particleWideIdentity!==identity)throw Error('Wide Particle stroke changed')
       const current=scratch.particleWideFinalMappingStamp()
       const start=prior?structuredClone(prior):beginBrushBehavior(dabs[0],execution)
       const initial=start.particle??{values:new Float64Array(),ordinal:0}
-      let solver=initial,bounds:BrushBounds|undefined
+      const advance=(state:BrushBehaviorState,dab:Dab,plan:ReturnType<typeof planParticleChunks>)=>{
+        const previous=state.previous
+        if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)/Math.max(.5,(dab.size+previous.size)*.5)
+        state.particle=plan.finalState;state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
+      }
+      const preview=structuredClone(start)
+      let bounds:BrushBounds|undefined
       for(const dab of dabs){
-        const plan=planParticleChunks(particle,dab,solver,color)
-        solver=plan.finalState
+        const plan=planParticleChunks(particle,dab,preview.particle??initial,color,sheet)
+        advance(preview,dab,plan)
         if(plan.bounds)bounds=unionBounds(bounds,plan.bounds)
       }
-      if(!bounds)return
+      if(!bounds){
+        current()
+        preview.particleWideIdentity=identity
+        scratch.brushBehavior=preview
+        return
+      }
       const {w,h}=target.coarseWorldSize(1)
       const tilesWide=Math.ceil(bounds.maxX/w)-Math.floor(bounds.minX/w)
       const tilesHigh=Math.ceil(bounds.maxY/h)-Math.floor(bounds.minY/h)
@@ -773,11 +786,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const state=start
         state.particleWideIdentity=identity
         for(const dab of dabs){
-          const plan=planParticleChunks(particle,dab,state.particle??initial,color)
+          const plan=planParticleChunks(particle,dab,state.particle??initial,color,sheet)
           const previous=state.previous
-          if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)/Math.max(.5,(dab.size+previous.size)*.5)
-          state.particle=plan.finalState;state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
-          const area=plan.bounds!
+          advance(state,dab,plan)
+          const area=plan.bounds
+          if(!area)continue
           const ceiling=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*state.opacity)
           let flow=brush.flow
           if(brush.flowPer==='pass'&&flow<1){
@@ -956,7 +969,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
-    if(brush.particle && brush.particle.count*brush.particle.iterations>16384 || scratch.brushBehavior?.particleWideIdentity!==undefined){
+    if(brush.version===272||brush.particle && (brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0) || scratch.brushBehavior?.particleWideIdentity!==undefined){
       if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190)throw Error('Invalid wide Particle scope')
       assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
       this.paintWideParticle(target,dabs,preset,brush,pressure,color,scratch,execution)

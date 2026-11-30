@@ -36,3 +36,14 @@ it('private two-pass plan validates before rendering and replays the same reques
  expect(count).toBe(plan.count);expect(plan.finalState.ordinal).toBe(1);expect(plan.bounds).not.toBeNull()
  expect(()=>planParticleChunks(config,{...dab,x:2147483647},original,[1,0,0])).toThrow();expect(original).toEqual(state())
 })
+
+it('checks the Qt5 rounded centre without clamping the signed trajectory',async()=>{
+ const {planParticleChunks}=await import('./brushParticle')
+ const signed={...p,scaleX:-1,gravity:0},sheet={width:4,height:4}
+ const plan=(x:number,clip:typeof sheet|null)=>planParticleChunks(signed,{...dab,x},state(),[1,0,0],clip)
+ expect(plan(-.5,sheet).count).toBe(1)
+ expect(plan(3.5,sheet).count).toBe(0)
+ const outside=plan(-1,sheet)
+ expect(outside.bounds).toBeNull();expect(outside.finalState.values[0]).toBe(-1)
+ expect(plan(-1,null).count).toBe(1)
+})

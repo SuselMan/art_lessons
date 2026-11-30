@@ -70,6 +70,7 @@ import { BrushBehaviorPainter, type BehaviorScratch } from './BrushBehaviorPaint
 
 export interface BrushContext {
   /** Experimental 212 owner; absent in production until replay and budget are wired. */
+  particleSheet?():import('../presets/brushParticle').ParticleSheet
   particle212Staging?():{pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}
   canonicalResourcesReleased?():void
   reserveCanonicalBeginSource?(binding:CanonicalBeginBinding,bytes:number):(()=>void)|CanonicalBeginNotReady

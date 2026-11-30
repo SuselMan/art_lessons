@@ -1,6 +1,6 @@
 """Closed request-level Particle Wash. No wire/source/resource reads."""
 import math
-def particle_wash134_scope(d,maximum=16384):
+def particle_wash134_scope(d,maximum=16384,signed=False):
     if not isinstance(d,dict):return False
     b=d.get('behavior');t=d.get('tip');p=d.get('particle')
     if not all(isinstance(v,dict)for v in(b,t,p)):return False
@@ -14,16 +14,17 @@ def particle_wash134_scope(d,maximum=16384):
       and not any(k in d for k in('mixer','spray','bristle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx'))
       and t.get('kind')=='round'and num(t.get('aspect'),1,1)and num(t.get('hardness'),1,1) and t.get('rotation')=='fixed'and num(t.get('angle'),0,0) and not set(t)-{'kind','hardness','aspect','rotation','angle'}
       and b.get('version')==2 and not set(b)-{'version','rendering'}and isinstance(r,dict)and r.get('mode')=='buildUp'and r.get('blendMode')=='normal'and r.get('accumulation')=='alphaDarken'and num(r.get('wetEdges',0),0,0)and num(r.get('burntEdges',0),0,0) and not r.get('gammaCorrect')and not r.get('luminance')
-      and type(p.get('version'))is int and p.get('version')==1 and type(p.get('count'))is int and 1<=p['count']<=500 and type(p.get('iterations'))is int and 1<=p['iterations']<=300 and p['count']*p['iterations']<=maximum and num(p.get('gravity'),0,1)and num(p.get('weight'),0,1)and num(p.get('scaleX'),0,10)and num(p.get('scaleY'),0,10)and not set(p)-{'version','count','iterations','gravity','weight','scaleX','scaleY'})
+      and type(p.get('version'))is int and p.get('version')==1 and type(p.get('count'))is int and 1<=p['count']<=500 and type(p.get('iterations'))is int and 1<=p['iterations']<=300 and p['count']*p['iterations']<=maximum and num(p.get('gravity'),-1 if signed else 0,1)and num(p.get('weight'),0,1)and num(p.get('scaleX'),-10 if signed else 0,10)and num(p.get('scaleY'),-10 if signed else 0,10)and not set(p)-{'version','count','iterations','gravity','weight','scaleX','scaleY'})
 def particle_wide_scope(d):
-    if not isinstance(d,dict) or d.get('version')!=271:return False
+    if not isinstance(d,dict) or d.get('version') not in (271,272):return False
     b=d.get('behavior');p=d.get('particle')
     if not isinstance(b,dict) or not isinstance(p,dict) or 'timing' in b:return False
     r=b.get('rendering')
     if not isinstance(r,dict) or r.get('accumulation') not in ('alphaDarken','directOver'):return False
     if 'erase' in b and (b['erase'] is not True or r['accumulation']!='directOver'):return False
     probe={**d,'version':134,'behavior':{**{k:v for k,v in b.items() if k!='erase'},'rendering':{**r,'accumulation':'alphaDarken'}}}
-    return particle_wash134_scope(probe,150000) and p['count']*p['iterations']>16384
+    signed=d['version']==272
+    return particle_wash134_scope(probe,150000,signed) and (min(p['gravity'],p['scaleX'],p['scaleY'])<0 if signed else p['count']*p['iterations']>16384)
 
 def validate_particle_wash134(d,parent=None):
     if isinstance(d,dict)and 'particle'in d:
