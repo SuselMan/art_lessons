@@ -85,10 +85,15 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     for key in ('scatter','texture','wet'):d.pop(key,None)
     for key in ('scatter','spacing'):d['behavior'].pop(key,None)
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    effective_scale=number('scale',2,0 if ink_enabled else -10,10)*expansion
+    authored_scale=number('scale',2,-10,10)
+    effective_scale=authored_scale*expansion
+    # Normalized rotated masks span ceil(side * extent), at most twice side.
+    split_expansion=ink_enabled and abs(effective_scale)>10
+    if split_expansion:effective_scale=authored_scale
     if not -10<=effective_scale<=10:raise ValueError('Expanded Bristle scale outside bounded range')
     d['bristle']={'version':1,'hairs':hairs,'scale':effective_scale,'shear':number('shear',0,-10,10),'random':number('random',2,-100,100)/expansion,'mousePressure':enabled(params.get('HairyBristle/useMousePressure')),'threshold':enabled(params.get('HairyBristle/threshold')),'connected':enabled(params.get('HairyBristle/isConnected')),'antialias':aa,'compositing':compositing}
     if ink_enabled:
+        if split_expansion:d['bristle']['maskExpansion']=expansion
         from curve_transfer import native_transfer
         import struct
         amount=numeric(params.get('HairyInk/inkAmount'),1024)

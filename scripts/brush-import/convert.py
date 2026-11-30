@@ -519,6 +519,10 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None,native265Root=None):
     from mypaint_sampling257 import sampling_profile
     descriptor=sampling_profile(descriptor,parent)
+    hair=descriptor.get('bristle')
+    if isinstance(hair,dict) and (hair.get('version')==2 or 'maskExpansion' in hair):
+        from bristle_soak139 import valid_ink_scale
+        if not valid_ink_scale(hair):raise ValueError('Invalid Bristle ink scale')
     tip=descriptor.get('tip')
     if isinstance(tip,dict) and 'generatorSize' in tip:
         g=tip['generatorSize']

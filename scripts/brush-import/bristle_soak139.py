@@ -4,6 +4,13 @@ import math
 def _num(v,a,z):return type(v)in(int,float)and math.isfinite(v)and a<=v<=z
 def _int(v,a,z):return _num(v,a,z)and int(v)==v
 
+def valid_ink_scale(h):
+    scale=h.get('scale')
+    if not _num(scale,-10,10):return False
+    if 'maskExpansion' not in h:return True
+    factor=h['maskExpansion']
+    return h.get('version')==2 and _num(factor,1,2) and abs(scale*factor)>10
+
 def bristle_soak139_scope(d):
     if not isinstance(d,dict)or not all(isinstance(d.get(k),dict)for k in('bristle','behavior','tip')):return False
     h,b,t=d['bristle'],d['behavior'],d['tip'];s=h.get('soak');r=b.get('rendering');ink=h.get('ink')
@@ -18,8 +25,8 @@ def bristle_soak139_scope(d):
             key=(round(x*n),round(y*n))
             if key in seen:return False
             seen.add(key)
-    if set(h)-{'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak'}or not _int(h.get('version'),2,2)or not isinstance(ink,dict):return False
-    if not all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))or not _num(h.get('scale'),0,10)or not _num(h.get('shear'),-10,10)or not _num(h.get('random'),-100,100):return False
+    if set(h)-{'version','hairs','scale','maskExpansion','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak'}or not _int(h.get('version'),2,2)or not isinstance(ink,dict):return False
+    if not all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))or not valid_ink_scale(h)or not _num(h.get('shear'),-10,10)or not _num(h.get('random'),-100,100):return False
     if set(ink)!={'depletion','useOpacity','useSaturation','useWeights','pressureWeight','bristleLengthWeight','bristleInkAmountWeight','inkDepletionWeight'}or not isinstance(ink.get('depletion'),list)or not 1<=len(ink['depletion'])<=65536 or not all(_num(v,0,1)for v in ink['depletion'])or not all(type(ink.get(k))is bool for k in('useOpacity','useSaturation','useWeights'))or not all(_num(ink.get(k),0,1)for k in('pressureWeight','bristleLengthWeight','bristleInkAmountWeight'))or not _num(ink.get('inkDepletionWeight'),0,100):return False
     if ink['useSaturation']:
         v=h.get('saturationLookup')
