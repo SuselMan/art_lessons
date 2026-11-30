@@ -17,7 +17,7 @@ class PixelTextTip872(unittest.TestCase):
   a,_=text_resource(ET.fromstring(base+'/>'),plain)
   b,_=text_resource(ET.fromstring(base+' scale="9" angle="2" useAutoSpacing="1" autoSpacingCoeff="7"/>'),extra)
   self.assertEqual(a.attrib,b.attrib);self.assertEqual(plain,extra);self.assertEqual(a.get('spacing'),'1.0')
-  self.assertEqual(a.get('BrushVersion'),'1');self.assertNotIn('scale',a.attrib)
+  self.assertEqual(a.get('BrushVersion'),'2');self.assertEqual(a.get('scale'),'2')
  def test_filter_text_ignores_foreign_scale_and_preserves_identity(self):
   with tempfile.TemporaryDirectory() as t:
    sizes=[]

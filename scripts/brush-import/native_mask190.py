@@ -67,7 +67,7 @@ def text_resource(definition,external):
     import xml.etree.ElementTree as ET
     # TextBrushFactory only consumes text, font, pipe and spacing. Predefined
     # tip transform fields accidentally serialized on Text have no effect.
-    lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':definition.get('BrushVersion','1')});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
+    lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':'2','scale':'2' if definition.get('BrushVersion','1')=='1' else '1'});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
     return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested bold/italic unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
 
 def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope,allow_master260=False,_hatching_candidate=False):
