@@ -656,7 +656,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==211 or isinstance(threshold_for_alignment,dict) and 'alignment'in threshold_for_alignment:
         from pixel_alignment import pixel_alignment211_scope
         if parent is not None or not pixel_alignment211_scope(descriptor):raise ValueError('Invalid bitmap pixel alignment211 scope')
-    if descriptor.get('version')==210 or 'dyna'in descriptor:
+    if descriptor.get('version') in (210,278) or 'dyna'in descriptor:
         from dyna_scope import dyna210_scope
         if parent is not None or not dyna210_scope(descriptor):raise ValueError('Invalid DynaDraw210 scope')
     if descriptor.get('version')==273:

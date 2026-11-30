@@ -2,7 +2,7 @@ import {hasHatchingWashGihScope} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
 import {recordedAutoGeneratorDiameter} from './autoGeneratorSize'
-import{dynaStamps,type DynaState}from'./brushDyna'
+import{dynaActionStamps,dynaStamps,type DynaState}from'./brushDyna'
 import{tangentConstructorIsPoint195}from'./tangentConstructor195'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'./nativeBrushFeatures'
 import { independentChildFan190Requests, type IndependentChildFan190State } from '../input/independentChildFan190'
@@ -37,6 +37,7 @@ export interface BrushBehaviorState {
   imageErase262Signature?:string
   autoGeneratorSignature?:string
   hatchingWash263Signature?:string
+  dynaCanvas?:{width:number;height:number}
   dyna?:DynaState
   tangentPoint209?:boolean
   maxPressure?:number
@@ -748,7 +749,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   if(brush.dyna){
     const dyna=state.dyna??={x:0,y:0,vx:0,vy:0,initialized:false}
-    const stamps=dynaStamps(brush.dyna,dab,dyna,adjustedColor)
+    const stamps=brush.dyna.version===3?dynaActionStamps(brush.dyna,dab,dyna,adjustedColor,state.dynaCanvas):dynaStamps(brush.dyna,dab,dyna,adjustedColor)
     state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
     return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }
