@@ -262,6 +262,33 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (row.roomId !== roomId || row.seq !== item.seq) throw Error('generator persistence: identity conflict')
     }
   }
+  // Keep a room resident while its synthetic END lacks durable confirmation.
+  // snapshotStore independently verifies every generator row before coverage.
+  // On process restart an unpersisted END disappears and the durable prefix is
+  // rediscovered by scheduleRoomExpiry264.
+  const pendingGeneratorEnds264 = new Set<string>()
+  const retryGeneratorEnd264 = (roomId: string, operation: Operation) => {
+    if (pendingGeneratorEnds264.has(operation.id)) return
+    pendingGeneratorEnds264.add(operation.id)
+    const residency = retainRoomForJoin(roomId)
+    const attempt = () => {
+      void ensureGeneratorDurable264(roomId, operation).then(() => {
+        pendingGeneratorEnds264.delete(operation.id)
+        residency.release()
+        io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+      }).catch(err => {
+        log.error({ err, roomId, operationId: operation.id }, 'generator END persistence retry failed')
+        const timer = setTimeout(attempt, 30_000)
+        timer.unref()
+      })
+    }
+    const timer = setTimeout(attempt, 30_000)
+    timer.unref()
+  }
+  const persistGeneratorEnd264 = async (roomId: string, operation: Operation) => {
+    try { await ensureGeneratorDurable264(roomId, operation) }
+    catch (err) { retryGeneratorEnd264(roomId, operation); throw err }
+  }
   const scheduleExpiry264 = (roomId: string, userId: string, layerId: string, strokeId: string, lastId: string, delay = expiryMs264) => {
     const key = generatorKey264(roomId, userId, layerId, strokeId)
     const previous = expiryTimers264.get(key)
@@ -292,7 +319,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (liveGenerators264.has(key) && !endedLive264.has(key)) { reschedule(expiryMs264); return }
         const operation = finalizeGenerator264(roomId, userId, layerId, strokeId, lastId)
         if (operation) {
-          await ensureGeneratorDurable264(roomId, operation)
+          await persistGeneratorEnd264(roomId, operation)
           io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
         }
       })().catch(err => {
@@ -713,7 +740,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (liveGenerators264.has(generatorKey264(roomId, userId, data.layerId, data.strokeId))) { ack({ ok: false }); return }
         const operation = finalizeGenerator264(roomId, userId, data.layerId, data.strokeId, data.expectedLastId)
         if (!operation) { ack({ ok: false }); return }
-        await ensureGeneratorDurable264(roomId, operation)
+        await persistGeneratorEnd264(roomId, operation)
         io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
         ack({ ok: true })
       } catch { ack({ ok: false }) }
