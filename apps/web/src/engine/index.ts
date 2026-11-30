@@ -3799,14 +3799,16 @@ export class PencilEngine implements PencilEngineAPI {
           // still closed until live reconciliation and recovery are wired.
           if (op.generatorInput264) {
             if (this._generatorReplayFailed264.has(buf)) {
+              if (source === 'generatorRecovery264') throw Error('generator recovery: target requires rebuild')
               if (op.strokeEnd) {
                 if (op.strokeId) this._peerLiveStrokes.delete(liveStrokeKey(op.userId,op.strokeId,op.layerId))
                 this._unsettledLayers.add(op.layerId)
               }
               break
             }
-            try { this._replayGeneratorChunk264(buf,op,false) } catch {
+            try { this._replayGeneratorChunk264(buf,op,false) } catch (error) {
               this._generatorReplayFailed264.add(buf)
+              if (source === 'generatorRecovery264') throw error
               if (op.strokeId) {
                 const failed=this._peerLiveStrokes.get(liveStrokeKey(op.userId,op.strokeId,op.layerId))
                 if (failed) failed.desynced=true

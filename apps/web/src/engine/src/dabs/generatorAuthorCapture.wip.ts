@@ -21,7 +21,7 @@ export class GeneratorAuthorCapture264 {
     this.lastInput = {...input}
     this.count++
   }
-  hasReadyBatch(): boolean { return this.batches.length > 0 || this.current.length >= 1024 || this.lastInput?.kind === 'end' }
+  hasReadyBatch(): boolean { return this.batches.length > 0 || this.current.length > 0 && (this.current.length >= 1024 || this.lastInput?.kind === 'end') }
   get ended(): boolean { return this.lastInput?.kind === 'end' }
   /** Transfer exactly the oldest batch after its consumer accepts it. */
   drain(accept: (batch: GeneratorInputOperations264) => void): boolean {
