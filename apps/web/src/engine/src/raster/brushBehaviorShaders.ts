@@ -330,16 +330,19 @@ export const BRUSH_STAMP_FRAG = `
         float multiplier=hard ? F : 1.0;
         float opacity=O*multiplier;
         float average=u_washAverage*multiplier;
-        float source=M*opacity;
+        float sourceMask=floor(M*255.0+0.5)/255.0;
+        float source=sourceMask*opacity;
         float full=dst;
         if (average>opacity && average>dst)
           full=mix(source,average,dst/average);
         else if (opacity>=average && opacity>dst)
-          full=mix(dst,opacity,M);
+          full=mix(dst,opacity,sourceMask);
         float zero=hard ? source+dst-source*dst : dst;
         float alpha=mix(zero,full,F);
-        vec3 color=dst>0.0 ? mix(previous.rgb/dst,pigment,source) : pigment;
-        gl_FragColor=vec4(color*alpha,alpha);
+        vec3 dabColor=floor(clamp(pigment,0.0,1.0)*255.0+0.5)/255.0;
+        vec3 color=dst>0.0 ? mix(previous.rgb,dabColor,source) : dabColor;
+        // The intermediate RGBA8 surface rounds each straight channel per dab.
+        gl_FragColor=vec4(color,alpha);
         return;
       }
       if (u_washMode < 1.5 || u_washMode > 3.5) {
@@ -404,7 +407,7 @@ void main() {
  vec4 ink=texture2D(u_strokeCoverage,uv);
 
  vec4 base=texture2D(u_original,uv);
- vec3 pigment=ink.rgb/max(ink.a,0.00392157);
+ vec3 pigment=u_physicalAccumulation>1.5 ? ink.rgb : ink.rgb/max(ink.a,0.00392157);
  float coverage=ink.a;
  if(u_secondaryEnabled>0.5 && coverage>0.0) {
   vec4 maskSurface=texture2D(u_secondaryCoverage,uv);
