@@ -29,7 +29,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
  const timer177=isMyPaintTimer177Header(d,policy),legacy156=(d.version===156||stationary)&&m.surfacePolicy==='krita-legacy-v1'
  if((d.version===177||d.version===256)&&!timer177)return false
  if(m.surfacePolicy!==undefined&&!legacy156&&!timer177||d.version===156&&!legacy156)return false
- const ids=new Set<number>();let points=0
+ const ids=new Set<number>()
  for(const setting of m.settings){
   if(!object(setting)||Object.keys(setting).length!==3||!Number.isInteger(setting.id)||typeof setting.id!=='number'||setting.id<0||setting.id>=MYPAINT_SCHEMA.settings.length||ids.has(setting.id))return false
   ids.add(setting.id);const meta=MYPAINT_SCHEMA.settings[setting.id]
@@ -41,7 +41,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   for(const input of setting.inputs){
    if(!object(input)||Object.keys(input).length!==2||typeof input.id!=='number'||!Number.isInteger(input.id)||input.id<0||input.id>=MYPAINT_SCHEMA.inputs.length||inputs.has(input.id)||meta.constant||!Array.isArray(input.points)||input.points.length===1||input.points.length>64)return false
    inputs.add(input.id);let previous=-Infinity
-   for(const p of input.points){if(!Array.isArray(p)||p.length!==2||p.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1e6)||p[0]<previous)return false;previous=p[0];points++}
+   for(const p of input.points){if(!Array.isArray(p)||p.length!==2||p.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1e6)||p[0]<previous)return false;previous=p[0]}
   }
   if(sampled&&(setting.base!==0||setting.inputs.some(input=>input.points.length>0))){
    if(meta.name==='lock_alpha')return false
@@ -49,7 +49,7 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   }
  }
  if(d.version===255&&object(b)&&b.timing!==undefined&&!internalRate)return false
- return (!sampled||activeSmudge)&&points<=4096&&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined&&['clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&object(b)&&b.version===2&&b.dual===undefined&&(stationary||timer177||b.timing===undefined||object(b.timing)&&Object.keys(b.timing).length===3&&b.timing.version===1&&b.timing.rate===60&&b.timing.ignoreDistanceSpacing===false)&&b.wetMix===undefined&&b.taper===undefined
+ return (!sampled||activeSmudge)&&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined&&['clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&object(b)&&b.version===2&&b.dual===undefined&&(stationary||timer177||b.timing===undefined||object(b.timing)&&Object.keys(b.timing).length===3&&b.timing.version===1&&b.timing.rate===60&&b.timing.ignoreDistanceSpacing===false)&&b.wetMix===undefined&&b.taper===undefined
 }
 
 /**177 is ONLY the nativeKPP host clock; libmypaint's internal rate is separate. */

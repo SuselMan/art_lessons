@@ -95,21 +95,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
 
 
 def validate_mypaint195(v):
-    import json
-    from pathlib import Path
-    schema=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text());settings=schema['settings']
     obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1')})
-    ids=set();count=0
-    for setting in v['settings']:
-        obj(setting,{'id':integer(0,len(settings)-1),'base':number(-1e6,1e6),'inputs':lambda x:isinstance(x,list)and len(x)<=16})
-        if setting['id']in ids:raise ValueError('Duplicate native195 MyPaint setting')
-        ids.add(setting['id']);inputs=set();meta=settings[setting['id']]
-        if not number(meta['min'],meta['max'])(setting['base'])or len(setting['inputs'])>len(schema['inputs'])or meta['constant']and setting['inputs']:raise ValueError('Invalid native195 MyPaint setting range')
-        for item in setting['inputs']:
-            obj(item,{'id':integer(0,len(schema['inputs'])-1),'points':lambda x:isinstance(x,list)and len(x)!=1 and len(x)<=64 and all(sequence(2,number(-1e6,1e6))(p)for p in x)})
-            if item['id']in inputs or any(a[0]>z[0]for a,z in zip(item['points'],item['points'][1:])):raise ValueError('Invalid native195 MyPaint input')
-            inputs.add(item['id']);count+=len(item['points'])
-    if count>4096:raise ValueError('Native195 MyPaint point budget')
+    from mypaint_legacy156 import validate_mypaint_settings
+    validate_mypaint_settings(v['settings'])
 
 
 def validate_bristle195(d,sizes,raw_assets):

@@ -28,9 +28,14 @@ def validate_mypaint_legacy156(d,parent=None):
     if d.get('model')!='stamp'or type(d.get('paperInteraction'))not in(int,float)or d.get('paperInteraction')!=0 or any(k in d for k in('mixer','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'))or not isinstance(b,dict)or type(b.get('version'))is not int or b.get('version')!=2 or any(k in b for k in('dual','wetMix','taper')):fail()
     timing=b.get('timing')
     if not timer177 and timing is not None and timing!={'version':1,'rate':60,'ignoreDistanceSpacing':False}:fail()
-    settings=m.get('settings')
+
+    validate_mypaint_settings(m.get('settings'))
+
+def validate_mypaint_settings(settings):
+    # libmypaint allocates 64 points independently for each setting/input pair.
+    def fail():raise ValueError('Invalid MyPaint kernel settings or mapping')
     if not isinstance(settings,list)or len(settings)>64:fail()
-    ids=set();total=0
+    ids=set()
     for s in settings:
         if not isinstance(s,dict)or set(s)!={'id','base','inputs'}or type(s['id'])is not int or not 0<=s['id']<len(SCHEMA['settings'])or s['id']in ids:fail()
         ids.add(s['id']);meta=SCHEMA['settings'][s['id']];value=s['base'];inputs=s['inputs']
@@ -43,5 +48,4 @@ def validate_mypaint_legacy156(d,parent=None):
             previous=-math.inf
             for point in points:
                 if not isinstance(point,list)or len(point)!=2 or any(type(v)not in(int,float)or not math.isfinite(v)or abs(v)>1e6 for v in point)or point[0]<previous:fail()
-                previous=point[0];total+=1
-    if total>4096:fail()
+                previous=point[0]

@@ -729,6 +729,9 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         mask190=True
     else:mask190=validate_independent_mask190(descriptor,parent)
     mypaint255=descriptor.get('mypaint')
+    if isinstance(mypaint255,dict) and 'surfacePolicy' not in mypaint255 and 'kritaEraseResetBase' not in mypaint255 and descriptor.get('version')!=195:
+        from mypaint_legacy156 import validate_mypaint_settings
+        validate_mypaint_settings(mypaint255.get('settings'))
     has_erase255=isinstance(mypaint255,dict) and 'kritaEraseResetBase' in mypaint255
     if descriptor.get('version')==256:
         from mypaint_legacy156 import validate_mypaint_legacy156

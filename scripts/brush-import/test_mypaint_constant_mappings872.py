@@ -21,3 +21,17 @@ class MyPaintConstantMappings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             raw=json.dumps({'version':3,'settings':{'opaque_linearize':{'base_value':0,'inputs':{'pressure':[[0,0]]}}}}).encode()
             with self.assertRaises(ValueError):mypaint_preset(raw,'bad.myb',Catalog(Path(tmp)))
+
+    def test_independent_native_curve_capacity_and_portable_validation(self):
+        from convert import validate_portable_profile
+        points=[[i,0] for i in range(64)]
+        inputs={name:points for name in SCHEMA['inputs']}
+        settings={meta['name']:{'base_value':meta['default'],'inputs':inputs}
+                  for meta in SCHEMA['settings'] if meta['name'] in ('opaque','hardness','elliptical_dab_angle','offset_by_random')}
+        with tempfile.TemporaryDirectory() as tmp:
+            raw=json.dumps({'version':3,'settings':settings}).encode()
+            d=mypaint_preset(raw,'dense.myb',Catalog(Path(tmp)))['descriptor']
+            self.assertEqual(sum(len(i['points']) for s in d['mypaint']['settings'] for i in s['inputs']),4608)
+            validate_portable_profile(d)
+            d['mypaint']['settings'][0]['inputs'][0]['points'].append([64,0])
+            with self.assertRaises(ValueError):validate_portable_profile(d)
