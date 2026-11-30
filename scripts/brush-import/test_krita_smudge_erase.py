@@ -35,7 +35,7 @@ class SmudgeEraseTests(unittest.TestCase):
             if application==2:self.assertIn('material',d['tip']);self.assertIn('paintThickness',d['mixer'])
             if application==3:self.assertIn('gradient',d['tip']['color'])
             convert.validate_portable_mixer(d)
-    def test_eraser_mode_alone_is_not_misrepresented_as_native_erase_composite(self):
+    def test_eraser_mode_alone_uses_native_erase_composite(self):
         d=fixtures.LegacyForegroundTests().brush({'EraserMode':'true'}).brushes[0]['descriptor']
-        self.assertNotIn('colorRateComposite',d['mixer']);self.assertFalse(d['behavior'].get('erase',False))
+        self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['colorRateComposite'],'erase');self.assertTrue(d['behavior']['erase'])
 if __name__=='__main__':unittest.main()

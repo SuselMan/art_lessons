@@ -10,8 +10,35 @@ const color: [
   number
 ] = [0.8, 0.3, 0.1]
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
+it('preserves 233 thin Pixel aspect through stamp generation',()=>{
+ const input={...dabs[0],aspectRatio:100,pressure:1}
+ const thin:BrushDescriptor={...DIGITAL_BRUSHES[0],paperInteraction:0,version:233,tip:{kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const stamp=behaviorStampsForDab(thin,input,beginBrushBehavior(input),color)[0]
+ expect(stamp.aspect).toBe(100)
+ const old=behaviorStampsForDab({...thin,version:27},input,beginBrushBehavior(input),color)[0]
+ expect(old.aspect).toBe(20)
+})
+it('applies half-strength pressure hue around neutral',()=>{
+ const state=beginBrushBehavior(dabs[0])
+ for(const pressure of [0,.25,.5,.75,1]){
+  const control=brushDynamicValue({control:'pressure',minimum:0,jitter:0,curve:[[0,.25],[1,.75]]},{...dabs[0],pressure},state,0)
+  expect(2*control-1).toBeCloseTo(.5*(2*pressure-1),12)
+ }
+})
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
 describe('v2 logical brush state', () => {
+  it('retains native single-sensor scatter strength five and replays its placement',()=>{
+    const input={...dabs[0],pressure:1},source={...DIGITAL_BRUSHES[0],scatter:{count:1,radius:4,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2 as const,scatter:{countJitter:0,bothAxes:true,placement:'xyUniform' as const},modulations:{scatter:[{control:'pressure' as const,minimum:0,jitter:0}]}}}
+    const large={...source,scatter:{...source.scatter,radius:5}},smallStamp=behaviorStampsForDab(source,input,beginBrushBehavior(input),color)[0],largeStamp=behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]
+    expect(largeStamp.x-input.x).toBeCloseTo((smallStamp.x-input.x)*1.25)
+    expect(largeStamp.y-input.y).toBeCloseTo((smallStamp.y-input.y)*1.25)
+    expect(behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]).toEqual(largeStamp)
+  })
+  it('scales a legacy SmudgeRadius compound before the final clamp', () => {
+    const input={...dabs[0],pressure:1,tiltX:0,tiltY:0}, state=beginBrushBehavior(input)
+    const control={control:'off' as const,minimum:0,jitter:0,combine:{mode:'sum' as const,constant:.01,scaling:[{control:'pressure' as const,minimum:0,jitter:0},{control:'tiltElevation' as const,minimum:0,jitter:0}],additive:[]}}
+    expect(.01*brushDynamicValue(control,input,state,0)).toBeCloseTo(.02,12)
+  })
   it('uses signed HSV white/black mixing and a half-turn hue range', () => {
     expect(hsvAdjustColor([1,0,0],0,0,.5)).toEqual([1,.5,.5])
     expect(hsvAdjustColor([1,0,0],0,0,-.5)).toEqual([.5,0,0])
@@ -341,4 +368,11 @@ it('captures Auto-mask noise identity on logical stamps independently of render 
  expect(replay.autoNoiseKey).toBe(second.autoNoiseKey)
  const absent=behaviorStampsForDab({...b,tip:{...b.tip,autoNoise:undefined}},input,beginBrushBehavior(input),color)[0]
  expect(absent).not.toHaveProperty('autoNoiseKey')
+})
+
+it('rejects malformed Pixel233 before changing behavior state',()=>{
+ const input=dabs[0],state=beginBrushBehavior(input),before=structuredClone(state)
+ const invalid={...DIGITAL_BRUSHES[0],version:233} as BrushDescriptor
+ expect(()=>behaviorStampsForDab(invalid,input,state,color)).toThrow('Invalid Pixel233 scope')
+ expect(state).toEqual(before)
 })

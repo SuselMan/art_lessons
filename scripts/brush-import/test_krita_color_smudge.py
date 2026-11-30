@@ -2,9 +2,10 @@
 import unittest,copy,json,base64,hashlib,tempfile
 from pathlib import Path
 import convert
-from test_krita_foreground import LegacyForegroundTests
-class ColorSmudgeImportTests(LegacyForegroundTests):
-    def test_photoshop_hard_mix_is_foreground_only_modern_capability(self):
+import test_krita_foreground as foreground_fixture
+class ColorSmudgeImportTests(unittest.TestCase):
+    brush = foreground_fixture.LegacyForegroundTests.brush
+    def test_photoshop_hard_mix_is_foreground_only_for_modern_and_legacy(self):
         for definition in [None,'<Brush type="png_brush" filename="tip.png" brushApplication="1"/>']:
             extra={'SmudgeRateUseNewEngine':'true','CompositeOp':'hard_mix_photoshop'}
             c=self.brush(extra,definition)if definition else self.brush(extra)
@@ -16,7 +17,10 @@ class ColorSmudgeImportTests(LegacyForegroundTests):
                 bad=copy.deepcopy(d);bad['mixer'].update(change)
                 with self.assertRaises(ValueError):convert.validate_portable_mixer(bad)
         old=self.brush({'CompositeOp':'hard_mix_photoshop','SmudgeRateUseNewEngine':'false'}).brushes[0]['descriptor']
-        self.assertNotIn('colorRateComposite',old['mixer'])
+        self.assertEqual(old['version'],193);self.assertNotIn('algorithm',old['mixer']);self.assertEqual(old['mixer']['source'],'previousCanvas');self.assertEqual(old['mixer']['colorRateComposite'],'hardMixPhotoshop');self.assertEqual(old['behavior']['rendering']['blendMode'],'normal');self.assertAlmostEqual(old['mixer']['foreground']['rate'],.14)
+        convert.validate_portable_mixer(old,smudge193=True)
+        bad=copy.deepcopy(old);bad['mixer']['colorRateComposite']='not-a-native-mode'
+        with self.assertRaises(ValueError):convert.validate_portable_mixer(bad,smudge193=True)
     def test_new_smearing_rates_not_legacy_prefactor(self):
         d=self.brush({'SmudgeRateUseNewEngine':'true','SmudgeRateValue':'.9'}).brushes[0]['descriptor']
         self.assertEqual(d['mixer']['algorithm'],'krita-mask')
@@ -56,7 +60,7 @@ class ColorSmudgeImportTests(LegacyForegroundTests):
         c=self.brush({'PressurePaintThickness':'true','PaintThicknessValue':'.4','PaintThicknessThicknessMode':'1','PaintThicknessUseCurve':'true','PaintThicknessSensor':'<params id="pressure"/>'},'<Brush type="png_brush" filename="tip.png" brushApplication="2"/>')
         self.assertEqual(c.skipped,[])
         d=c.brushes[0]['descriptor']
-        self.assertEqual(d['version'],37)
+        self.assertEqual(d['version'],193)
         self.assertEqual(d['tip']['material']['kind'],'lightness')
         self.assertEqual(d['mixer']['algorithm'],'krita-mask')
         self.assertEqual(d['mixer']['paintThickness']['value'],.4)

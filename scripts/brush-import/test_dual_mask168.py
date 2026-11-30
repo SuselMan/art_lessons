@@ -28,5 +28,16 @@ class DualMask168Tests(unittest.TestCase):
   for mode in['multiply','subtract','darken','overlay','linear_dodge']:
    raw=self.raw(mode)
    with tempfile.TemporaryDirectory()as tmp:
-    a=preset(raw,'own.kpp',Catalog(Path(tmp)/'new'),{});b=ns['preset'](raw,'own.kpp',Catalog(Path(tmp)/'old'),{});self.assertEqual(json.dumps(a,sort_keys=True),json.dumps(b,sort_keys=True))
+    a=preset(raw,'own.kpp',Catalog(Path(tmp)/'new'),{});b=ns['preset'](raw,'own.kpp',Catalog(Path(tmp)/'old'),{})
+    # Mixed baseline: pinned importer with current dependencies. The original
+    # default opacity/flow changed; compare both values and every other field.
+    oldroot=b['descriptor'];newroot=a['descriptor'];oldchild=oldroot['behavior']['dual']['brush'];newchild=newroot['behavior']['dual']['brush']
+    for previous,current in ((oldroot,newroot),(oldchild,newchild)):
+     self.assertEqual(previous['version'],27);self.assertEqual(current['version'],27);self.assertNotEqual(previous['id'],current['id']);previous['id']=current['id']
+     for key in ('opacityByPressure','flowByPressure'):
+      self.assertEqual(previous[key],[[0,1],[1,1]]);self.assertEqual(current[key],[[0,0],[1,1]]);previous[key]=current[key]
+    expected={'OpacityCurve','FlowCurve','masking.OpacityCurve','masking.FlowCurve'}
+    extra=[n for n in a['compatibility'] if n['feature'] in expected];self.assertEqual({n['feature']for n in extra},expected);self.assertTrue(all(n['status']=='approximate' for n in extra));self.assertFalse(any(n['feature'] in expected for n in b['compatibility']))
+    a=copy.deepcopy(a);a['compatibility']=[n for n in a['compatibility'] if n['feature'] not in expected];a['warnings']=[w for w in a['warnings'] if w.split(':',1)[0] not in expected]
+    self.assertEqual(json.dumps(a,sort_keys=True),json.dumps(b,sort_keys=True))
 if __name__=='__main__':unittest.main()

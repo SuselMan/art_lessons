@@ -2,31 +2,51 @@
 
 Soaking is staged behind the canonical-BEGIN139 palette contract. No per-frame or per-tile random selection.
 """
-from native_timing195 import clock_enabled
-import io,math,hashlib
+from native_timing195 import clock_enabled,TIMING195
+import io,math,hashlib,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True):
-    from krita_import import preset,enabled,numeric
+    from krita_import import preset,enabled,numeric,_qt_guard_text
     if type(_allow_initialization)is not bool:raise ValueError('Private Bristle initialization origin must be boolean')
+    # The native getInt branch selects Build-up only for 1. Decode the
+    # supported canonical decimal QString/QByteArray encodings and send every
+    # other integer through the existing closed Wash135 admission.
+    action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+    if action_node is not None:
+        action=_qt_guard_text(action_node)
+        if not re.fullmatch(r'[+-]?[0-9]+',action):
+            raise ValueError('Unsupported noncanonical Bristle painting mode')
+        if len(action.lstrip('+-'))>10 or not -(2**31)<=int(action)<2**31:
+            raise ValueError('Unsupported noncanonical Bristle painting mode')
+        params={**params,'PaintOpAction':'1' if int(action)==1 else '2'}
     ink_enabled=enabled(params.get('HairyInk/enabled'))
     soak=ink_enabled and enabled(params.get('HairyInk/soak'))
     if soak and(params.get('PaintOpAction','1')!='1'or enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal directOver untimed input')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Bristle timed input is not implemented')
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Bristle supports normal compositing only')
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
+        raise ValueError('Unsupported Bristle EraserMode encoding')
+    erase_flag=enabled(erase_text)
+    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
+    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
+    if erase and (params.get('PaintOpAction','1')!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('HairyInk/enabled','MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Erase226 requires ordinary unmasked Build-up root without ink')
     aa=enabled(params.get('HairyBristle/antialias'));compositing=enabled(params.get('HairyBristle/useCompositing'))
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror
     ignored_flow=strip_unused_native_flow(transformed)
     ignored_mirror=strip_unused_native_mirror(transformed)
     for node in transformed.findall('param'):
-        if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name')=='PaintOpAction':node.attrib.pop('type',None);node.text='1'
+        if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+        if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     original_source={}
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_bristle_source_capture=original_source);d=result['descriptor'];tip=d['tip']
+    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_bristle_source_capture=original_source);d=result['descriptor'];tip=d['tip']
     side=max(1,round(result['sourceDefaults']['sizePx']))
     if side>256:raise ValueError('Bristle initialization mask exceeds256px')
     if tip['kind']=='bitmap':
@@ -42,6 +62,9 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         result['compatibility'].append(compatibility('bristleProceduralSource','Standard circular or rectangular procedural source rasterized at authored size and angle with deterministic per-pixel density and attenuation; Krita random sequence and raster rounding may differ.'))
     density=numeric(params.get('HairyBristle/density'),100)/100
     if not math.isfinite(density) or not 0<=density<=1:raise ValueError('Bristle density outside0..100')
+    zero_density=density==0
+    if zero_density and (ink_enabled or params.get('PaintOpAction','1')!='1' or erase or any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','EraserMode','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+        raise ValueError('Zero-density Bristle requires ordinary unmasked Build-up without ink or erase')
     mask_side=mask.width
     expansion=mask_side/side
     if expansion!=1 and ink_enabled and mask_side>256:raise ValueError('Expanded rotated Bristle ink initialization exceeds256px')
@@ -50,9 +73,10 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         for xx in range(mask_side):
             alpha=mask.getpixel((xx,yy))/255
             random=int.from_bytes(hashlib.sha256(f'{xx},{yy}'.encode()).digest()[:4],'big')/2**32
-            if alpha>0 and random<=density:hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
+            if not zero_density and alpha>0 and random<=density:hairs.append([(xx-mask_side//2)/mask_side,(yy-mask_side//2)/mask_side,alpha])
     population_limit=4096 if ink_enabled else 8192
-    if not 0<len(hairs)<=population_limit:raise ValueError(f'Bristle population outside1..{population_limit}; reduce source mask/density')
+    if len(hairs)>population_limit or not hairs and not zero_density:raise ValueError(f'Bristle population outside1..{population_limit}; reduce source mask/density')
+    if zero_density:result['compatibility'].append(compatibility('bristleZeroDensity','Zero density is represented as no hairs; Krita uses a seeded random comparison including its zero endpoint, so exact random-sequence parity is not claimed.'))
     def number(key,default,lo,hi):
         v=numeric(params.get('HairyBristle/'+key),default)
         if not math.isfinite(v) or not lo<=v<=hi:raise ValueError('Bristle setting outside bounded range: '+key)
@@ -63,7 +87,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     effective_scale=number('scale',2,0 if ink_enabled else -10,10)*expansion
     if not -10<=effective_scale<=10:raise ValueError('Expanded Bristle scale outside bounded range')
-    d['bristle']={'version':1,'hairs':hairs,'scale':effective_scale,'shear':number('shear',0,-10,10),'random':number('random',2,0,100)/expansion,'mousePressure':enabled(params.get('HairyBristle/useMousePressure')),'threshold':enabled(params.get('HairyBristle/threshold')),'connected':enabled(params.get('HairyBristle/isConnected')),'antialias':aa,'compositing':compositing}
+    d['bristle']={'version':1,'hairs':hairs,'scale':effective_scale,'shear':number('shear',0,-10,10),'random':number('random',2,-100,100)/expansion,'mousePressure':enabled(params.get('HairyBristle/useMousePressure')),'threshold':enabled(params.get('HairyBristle/threshold')),'connected':enabled(params.get('HairyBristle/isConnected')),'antialias':aa,'compositing':compositing}
     if ink_enabled:
         from curve_transfer import native_transfer
         import struct
@@ -73,19 +97,47 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         amount=int(amount)
         curve=native_transfer(params.get('HairyInk/inkDepletionCurve','0,0;1,1;'),amount)
         samples=curve['samples'] if isinstance(curve,dict) else [i/(amount-1) for i in range(amount)]
+        use_weights=enabled(params.get('HairyInk/useWeights'))
+        ignored_weights=[]
         def ink_number(key,default,lo,hi):
             value=numeric(params.get('HairyInk/'+key),default)
-            if not math.isfinite(value) or not lo<=value<=hi:raise ValueError('Bristle ink setting outside bounded range: '+key)
+            if not math.isfinite(value):raise ValueError('Bristle ink setting outside bounded range: '+key)
+            if not lo<=value<=hi:
+                if use_weights:raise ValueError('Bristle ink setting outside bounded range: '+key)
+                # Native unweighted ink never reads these values. Preserve
+                # existing in-range descriptors, normalize only ignored values
+                # that the portable contract cannot represent.
+                ignored_weights.append(key)
+                return default
             return value
         d['version']=72
         d['bristle']['version']=2
         d['bristle']['ink']={'depletion':[struct.unpack('f',struct.pack('f',v))[0] for v in samples],
             'useOpacity':enabled(params.get('HairyInk/useOpacity','true')),'useSaturation':enabled(params.get('HairyInk/useSaturation')),
-            'useWeights':enabled(params.get('HairyInk/useWeights')),
+            'useWeights':use_weights,
             'pressureWeight':ink_number('pressureWeights',50,0,100)/100,
             'bristleLengthWeight':ink_number('bristleLengthWeights',50,0,100)/100,
             'bristleInkAmountWeight':ink_number('bristleInkAmountWeight',50,0,100)/100,
             'inkDepletionWeight':ink_number('inkDepletionWeight',50,0,100)}
+        if use_weights:
+            # Krita getInt() reads integer properties; the first three int
+            # percentages are then divided by 100.0 and assigned to quint8 in
+            # KisHairyProperties. Restrict this lowering to canonical integer
+            # text until typed QVariant edge cases are independently checked.
+            for key in ('pressureWeights','bristleLengthWeights','bristleInkAmountWeight','inkDepletionWeight'):
+                raw=params.get('HairyInk/'+key)
+                if raw is not None and (not isinstance(raw,str) or re.fullmatch(r'[+-]?[0-9]+',raw.strip()) is None):
+                    raise ValueError('Noncanonical active Bristle integer weight: '+key)
+                if raw is not None:
+                    text=raw.strip();digits=text.lstrip('+-').lstrip('0') or '0'
+                    if len(digits)>3 or not 0<=(-1 if text.startswith('-') else 1)*int(digits)<=100:
+                        raise ValueError('Bristle ink setting outside bounded range: '+key)
+            ink=d['bristle']['ink']
+            for key in ('pressureWeight','bristleLengthWeight','bristleInkAmountWeight'):
+                ink[key]=math.trunc(ink[key])
+            result['compatibility'].append(compatibility('bristleNativeWeightedIntegers','Native weighted Bristle stores the first three integer percentages divided by100 in unsigned integer fields; the retained values are truncated before opacity and saturation.','supported'))
+        if ignored_weights:
+            result['compatibility'].append(compatibility('nativeIgnored.bristleWeights','Disabled native ink weights outside portable bounds are ignored and normalized: '+', '.join(ignored_weights)+'.','supported'))
     if ink_enabled and d['bristle']['ink']['useSaturation']:
         from captured_bristle import install_bristle
         lookup,_quality=install_bristle(d['bristle']['ink'],catalog)
@@ -100,6 +152,8 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     ignored={'gihSelection','gihFrameCount','kritaEngine','autoSpacing'}
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored]
     result['compatibility'].append(compatibility('bristle','Mask-derived fixed hairs, pressure contact, shear, jitter, mouse pressure and connected paths retained. Initialization uses the first pipe frame and deterministic Grafetto population; GPU capsule coverage/additive AA differs from native per-pixel DDA/Wu. Aliased maximum-alpha preserves the whole winning pigment via batched depth ranking; Opacity depletion uses persistent per-hair counters and a bounded GPU curve; saturation/soaking remain rejected.'))
+    if d['bristle']['random']<0:
+        result['compatibility'].append(compatibility('bristleSignedRandom','Signed jitter is retained; Grafetto and Krita use different random generators and transformed geometry, so exact hair positions require native comparison.'))
     if ink_enabled and d['bristle']['ink']['useSaturation']:
         result['compatibility']=[dict(n,detail=n['detail'].replace('saturation/soaking remain rejected.','Saturation uses a compiled functional lookup; soaking remains rejected.'))if n['feature']=='bristle'else n for n in result['compatibility']]
         result['compatibility'].append(compatibility('bristleSaturation','Immutable profile compiled once into a trusted bounded CAS lookup. Functional clamped HSL interval transfer; deterministic quality-screen evidence is not a native RGB8/ICC identity or universal error bound. Canvas soaking remains unsupported.'))
@@ -123,7 +177,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
             result['compatibility'].append(compatibility('bristleResize','This Soak preset keeps legacy139 fixed imported hairs: density below100% or initialization side above64 is outside the mask-population resize policy. Toolbar resizing stretches existing hairs; native reinitialization population differs.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     if not ink_enabled:
-        if _allow_initialization and expansion==1 and density==1 and params.get('PaintOpAction','1')=='1':
+        if _allow_initialization and not erase and expansion==1 and density==1 and params.get('PaintOpAction','1')=='1':
             from bristle_soak139 import bristle_resize141_scope
             candidate={**d,'version':141,'bristle':{**d['bristle'],'initialization':{'sourceSide':side,'resizePolicy':'mask-population-v1'}}}
             if not enabled(params.get('Krita/erase'))and not enabled(params.get('EraserMode'))and bristle_resize141_scope(candidate):
@@ -147,5 +201,14 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         else:
             result['compatibility'].append(compatibility('bristleInitialization','Legacy fixed imported hairs retained: non-full density, masking/private origin or Wash is outside ordinary141 initialization. Toolbar resizing stretches these hairs rather than rebuilding the native mask population.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
+    if d['version'] in (45,66,141,143) and not erase and not TIMING195.get():
+        from krita_tilt215 import upgrade_tilt215
+        if upgrade_tilt215(d):
+            result['compatibility'].append(compatibility('bristleTilt215','Krita axis tilt normalization is retained for size, opacity and rotation on fixed-hair Bristle. Native device input and hair rasterization require comparison.'))
+            result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
+    if erase:
+        from bristle_erase226 import bristle_erase226_scope
+        d['version']=226;d['behavior']['erase']=True
+        if not bristle_erase226_scope(d):raise ValueError('Bristle Erase226 requires fixed AA compositing hairs')
     result['descriptor']=finalize_identity(d,data)
     return result

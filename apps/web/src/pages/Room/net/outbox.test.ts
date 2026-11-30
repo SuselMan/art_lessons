@@ -34,6 +34,109 @@ async function flushMicrotasks(times = 6): Promise<void> {
 }
 
 describe('Outbox', () => {
+  it('keeps staged generator batches paused across reload until history is restored', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(async () => ({ ok: true, seq: 1 }) satisfies SendResult)
+    const first = new Outbox({ roomId: ROOM, storage, send })
+    await first.stageGeneratorBatch([op('staged-a'), op('staged-b')])
+    await first.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    first.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    await restored.releaseGeneratorBatch(['staged-a', 'staged-b'])
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('requires history restoration again after reload following release', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(() => new Promise<SendResult>(() => {}))
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await outbox.stageGeneratorBatch([op('staged')])
+    await outbox.releaseGeneratorBatch(['staged'])
+    expect((await storage.getAll(ROOM))[0].generatorHistoryPending).toBe(true)
+    outbox.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+  it('does not send any target layer if atomic durable batch storage fails', async () => {
+    const storage = createInMemoryOutboxStorage()
+    storage.putMany = async () => { throw Error('disk unavailable') }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await expect(outbox.enqueueDurableBatch([op('layer-a'), op('layer-b')])).rejects.toThrow('disk unavailable')
+    expect(await storage.getAll(ROOM)).toEqual([])
+    expect(outbox.pendingCount).toBe(0)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('retains rejected generator inputs across reload without retrying them', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const generator = { ...op('generator-rejected'), generatorInput264: { version: 1, operations: [] } } as StrokeOperation
+    const send = vi.fn(async () => ({ ok: false, reason: 'target_gone' }) satisfies SendResult)
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await outbox.enqueueDurable(generator)
+    await flushMicrotasks()
+    expect(await storage.getAll(ROOM)).toEqual([expect.objectContaining({ op: generator, generatorTerminalReject: 'target_gone' })])
+    expect(outbox.stalledCount).toBe(1)
+    outbox.dispose()
+    const restored = new Outbox({ roomId: ROOM, storage, send })
+    await restored.resendAll()
+    await flushMicrotasks()
+    expect(restored.stalledCount).toBe(1)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('durable handoff retains caller ownership on storage failure', async () => {
+    const storage = createInMemoryOutboxStorage()
+    storage.put = async () => { throw new Error('disk unavailable') }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    await expect(outbox.enqueueDurable(op('durable-failure'))).rejects.toThrow('disk unavailable')
+    expect(outbox.pendingCount).toBe(0)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('keeps a durable entry for later hydration when disposed during its write', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const put = storage.put.bind(storage)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    storage.put = async entry => { await gate; await put(entry) }
+    const send = vi.fn()
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    const writing = outbox.enqueueDurable(op('durable-disposed'))
+    outbox.dispose()
+    release()
+    await writing
+    expect((await storage.getAll(ROOM)).map(entry => entry.op.id)).toEqual(['durable-disposed'])
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('does not hydrate a durable write before its handoff completes', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const put = storage.put.bind(storage)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    storage.put = async entry => { await put(entry); await gate }
+    const send = vi.fn(async () => ({ ok: true, seq: 1 }) satisfies SendResult)
+    const outbox = new Outbox({ roomId: ROOM, storage, send })
+    const writing = outbox.enqueueDurable(op('durable-race'))
+    await flushMicrotasks()
+    await outbox.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    await expect(outbox.enqueue(op('durable-race'))).rejects.toThrow()
+    release()
+    await writing
+    await flushMicrotasks()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(outbox.pendingCount).toBe(0)
+  })
+
   it('removes the entry and reports ok once send resolves', async () => {
     const storage = createInMemoryOutboxStorage()
     const onSettled = vi.fn()

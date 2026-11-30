@@ -6,6 +6,25 @@ def _number(v,lo,hi):return type(v)in(int,float)and math.isfinite(v)and lo<=v<=h
 
 def validate_canonical_effect_scopes(d,depth=0):
     deform=d.get('deform');f=d.get('filter')
+    if _record(deform) and 'rotationConstant' in deform and (deform['rotationConstant'] is not True or 'rotationBase' not in deform):
+        raise ValueError('Invalid Deform constant Rotation flag')
+    if _record(deform) and 'rotationBase' in deform:
+        base=deform['rotationBase'];tip=d.get('tip');behavior=d.get('behavior')
+        if not _number(base,-2*math.pi,2*math.pi) or not _record(tip) or not _number(tip.get('angle'),-2*math.pi,2*math.pi) or not _record(behavior):
+            raise ValueError('Invalid Deform Rotation base')
+        rotation=behavior.get('rotation')
+        if rotation is None:
+            if deform.get('rotationConstant') is not True:raise ValueError('Deform constant Rotation must be explicit')
+            delta=tip['angle']-base
+            if abs(math.cos(delta)+1)>1e-9 or abs(math.sin(delta))>1e-9:raise ValueError('Invalid Deform constant Rotation')
+        else:
+            if 'rotationConstant' in deform:raise ValueError('Deform dynamic Rotation cannot be constant')
+            delta=tip['angle']-base
+            if abs(math.cos(delta)-1)>1e-9 or abs(math.sin(delta))>1e-9:raise ValueError('Deform dynamic Rotation base does not match tip angle')
+            composition=rotation.get('composition') if _record(rotation) else None
+            scaling=composition.get('scaling') if _record(composition) else None
+            if not _record(rotation) or rotation.get('follow')!=0 or rotation.get('random')!='none' or not _record(composition) or composition.get('absolute') is not None or composition.get('additive')!=[] or not isinstance(scaling,list) or len(scaling)!=1 or not _record(scaling[0]) or scaling[0].get('control')!='pressure':
+                raise ValueError('Unsupported Deform dynamic Rotation scope')
     if d.get('version')==192:
         from filter_mask192 import validate_filter192
         validate_filter192(d,depth)
@@ -19,14 +38,20 @@ def validate_canonical_effect_scopes(d,depth=0):
         from deform_timer160 import validate_deform_timer160
         validate_deform_timer160(d,depth)
         return
+    if _record(deform) and 'nativeAspect' in deform:
+        tip=d.get('tip')
+        if not _number(deform['nativeAspect'],.01,2) or not _record(tip) or tip.get('kind')!='round' or tip.get('aspect')!=1:
+            raise ValueError('Deform nativeAspect requires a round unit-aspect tip')
     if _record(deform)and 'sourcePolicy'in deform:
         b=d.get('behavior');m=d.get('mixer');r=b.get('rendering')if _record(b)else None
-        if(depth or type(d.get('version'))is not int or d['version']!=145 or deform.get('sourcePolicy')!='canonical-begin-v1'
-           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale'}or type(deform.get('version'))is not int or deform['version']!=1
-           or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
+        from deform_wide214 import deform_wide214_scope
+        allow_erase = d.get('version') == 214 and deform_wide214_scope(d)
+        if(depth or type(d.get('version'))is not int or d['version'] not in (145,214) or deform.get('sourcePolicy')!='canonical-begin-v1'
+           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'}or type(deform.get('version'))is not int or deform['version']!=1
+           or 'nativeAspect'in deform and not _number(deform['nativeAspect'],.01,2) or 'rotationBase'in deform and not _number(deform['rotationBase'],-2*math.pi,2*math.pi) or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
            or d.get('model')!='mixer'or not _record(m)or m.get('source')!='previousCanvas'or any(k in m for k in('algorithm','sampling','foreground','paintThickness'))
            or any(k in d for k in('experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','mypaint','tangentNormal','filter'))or not _number(d.get('paperInteraction'),0,0)
-           or not _record(b)or b.get('version')!=2 or any(k in b for k in('erase','dual','timing','wetMix','taper'))or not _record(r)or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or not _number(r.get('wetEdges'),0,0)or not _number(r.get('burntEdges'),0,0)):
+           or not _record(b)or b.get('version')!=2 or ('erase' in b and not allow_erase) or any(k in b for k in('dual','timing','wetMix','taper'))or not _record(r)or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or not _number(r.get('wetEdges'),0,0)or not _number(r.get('burntEdges'),0,0)):
             raise ValueError('Deform145 requires closed root canonical BEGIN scope')
     if _record(f)and 'maskPolicy'in f and d.get('version')==179:
         if f.get('kind')not in('desaturate','posterize','gaussian','unsharp')or f.get('maskPolicy')!='bitmap-alpha-v1':raise ValueError('Filter179 requires one of four existing bitmap filters')
@@ -37,7 +62,7 @@ def validate_canonical_effect_scopes(d,depth=0):
         return
     if _record(f)and f.get('spatialPolicy')=='unsharp-lab-halo-v1':
         keys={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly','smudgeMode','sourcePolicy','spatialPolicy'}
-        if(depth or type(d.get('version'))is not int or d['version']!=159 or set(f)!=keys or type(f.get('version'))is not int or f['version']!=1 or f.get('kind')!='unsharp'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or not _number(f.get('radiusX'),0,16)or f.get('radiusY')!=f['radiusX']or not _number(f.get('amount'),0,5)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):raise ValueError('Unsharp159 requires closed Lab/alpha spatial policy')
+        if(depth or type(d.get('version'))is not int or d['version']!=159 or set(f)!=keys or type(f.get('version'))is not int or f['version']!=1 or f.get('kind')!='unsharp'or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or not _number(f.get('radiusX'),0,16)or f.get('radiusY')!=f['radiusX']or not _number(f.get('amount'),0,99.99)or type(f.get('threshold'))is not int or not 0<=f['threshold']<=255 or type(f.get('lightnessOnly'))is not bool):raise ValueError('Unsharp159 requires closed Lab/alpha spatial policy')
         b=d.get('behavior',{})
         if 'softness'in b or any(isinstance(b.get(k),dict)and 'softness'in b[k]for k in('dynamics','modulations')):raise ValueError('Unsharp159 dynamicsoftness unsupported')
         validate_canonical_effect_scopes({**d,'filter':{'version':2,'kind':'invert','smudgeMode':True,'sourcePolicy':'canonical-begin-v1'}},depth)

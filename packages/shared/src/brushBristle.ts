@@ -38,7 +38,7 @@ export type BrushBristle=BristleGeometry&({version:1;ink?:never;saturationLookup
 export function isBrushBristle(value:unknown):value is BrushBristle{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(v).every(k=>['version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak','initialization'].includes(k))&&((v.version===1&&v.ink===undefined&&v.saturationLookup===undefined&&v.soak===undefined&&(v.initialization===undefined||(isBristleInitialization141(v.initialization,v.hairs)||isBristleInitialization143(v.initialization))))||(v.version===2&&v.initialization===undefined&&isBristleInk(v.ink)&&(v.soak===undefined||isBristleSoak139(v.soak,v.hairs))&&(v.saturationLookup===undefined||v.ink.useSaturation&&isBristleSaturationLookup(v.saturationLookup))))&&n(v.scale,v.version===1?-10:0,10)&&n(v.shear,-10,10)&&n(v.random,0,100)&&['mousePressure','threshold','connected','antialias','compositing'].every(k=>typeof v[k]==='boolean')&&Array.isArray(v.hairs)&&v.hairs.length>0&&v.hairs.length<=(v.version===1?8192:4096)&&v.hairs.every(h=>Array.isArray(h)&&h.length===3&&n(h[0],-.5,.5)&&n(h[1],-.5,.5)&&n(h[2],0,1))
+ return Object.keys(v).every(k=>['version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak','initialization'].includes(k))&&((v.version===1&&v.ink===undefined&&v.saturationLookup===undefined&&v.soak===undefined&&(v.initialization===undefined||(isBristleInitialization141(v.initialization,v.hairs)||isBristleInitialization143(v.initialization))))||(v.version===2&&v.initialization===undefined&&isBristleInk(v.ink)&&(v.soak===undefined||isBristleSoak139(v.soak,v.hairs))&&(v.saturationLookup===undefined||v.ink.useSaturation&&isBristleSaturationLookup(v.saturationLookup))))&&n(v.scale,v.version===1?-10:0,10)&&n(v.shear,-10,10)&&n(v.random,-100,100)&&['mousePressure','threshold','connected','antialias','compositing'].every(k=>typeof v[k]==='boolean')&&Array.isArray(v.hairs)&&(v.hairs.length>0||v.version===1&&v.initialization===undefined)&&v.hairs.length<=(v.version===1?8192:4096)&&v.hairs.every(h=>Array.isArray(h)&&h.length===3&&n(h[0],-.5,.5)&&n(h[1],-.5,.5)&&n(h[2],0,1))
 }
 
 export function isBristleSaturationLookup(value:unknown):value is BrushBristleSaturationLookup {
@@ -70,7 +70,7 @@ export function hasBristleWash135Scope(value:unknown,policy?:BrushStructurePolic
  const t=value.tip,b=value.behavior,r=b.rendering,h=value.bristle
  const one=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=1&&p[1]===1)
  return Number.isInteger(value.version)&&Number(value.version)>=135&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)
- &&h.version===1&&h.hairs.length<=4096&&h.scale>=0&&h.antialias===true&&h.compositing===(value.version===203)
+ &&h.version===1&&h.hairs.length>0&&h.hairs.length<=4096&&h.scale>=0&&h.antialias===true&&h.compositing===(value.version===203)
  &&['mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'].every(k=>value[k]===undefined)
  &&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0&&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))
  &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))
@@ -226,4 +226,13 @@ export function isBristleDescriptor(d:Record<string,unknown>,policy?:BrushStruct
  if(d.bristle===undefined)return true
  if(!record(d.tip))return false
  return !(!isBrushBristle(d.bristle)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.curveTrace!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasBristleWash135Scope(d,policy))||d.behavior.rendering.blendMode!=='normal')
+}
+
+/** Fixed-hair, antialiased Bristle eraser; source-area resizing and ink stay closed. */
+export function hasBristleErase226Scope(value:unknown):boolean {
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const v=value as Record<string,unknown>,h=v.bristle,b=v.behavior
+ if(v.version!==226||!isBristleDescriptor(v)||!h||typeof h!=='object'||Array.isArray(h)||!b||typeof b!=='object'||Array.isArray(b))return false
+ const hairs=h as Record<string,unknown>,behavior=b as Record<string,unknown>,r=behavior.rendering
+ return hairs.version===1&&hairs.antialias===true&&hairs.compositing===true&&hairs.initialization===undefined&&behavior.erase===true&&!['dual','timing','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>behavior[k]!==undefined)&&!!r&&typeof r==='object'&&!Array.isArray(r)&&(r as Record<string,unknown>).mode==='buildUp'&&(r as Record<string,unknown>).accumulation==='directOver'&&(r as Record<string,unknown>).blendMode==='normal'&&((r as Record<string,unknown>).wetEdges??0)===0&&((r as Record<string,unknown>).burntEdges??0)===0
 }

@@ -13,7 +13,8 @@ class ParticleTimer157Tests(unittest.TestCase):
     def test_actual_native_static_timer_and_default_closed_scope(self):
         params='<param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">100.13</param>'
         a=self.make(params,timed=True);b=self.make(params,default=True)
-        self.assertEqual(a,b);d=a['descriptor'];self.assertEqual(d['version'],157);self.assertTrue(particle_timer157_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);validate_particle_timer157(d)
+        d=a['descriptor'];self.assertEqual(d['version'],157);self.assertTrue(particle_timer157_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);validate_particle_timer157(d)
+        current=b['descriptor'];self.assertEqual(current['version'],195);self.assertEqual(current['particle'],d['particle']);self.assertEqual(current['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
         with self.assertRaisesRegex(ValueError,'timed'):self.make(params,timed=False)
     def test_false_and_untimed_true_preserve_full_49_134_records(self):
         for p in ['', '<param name="PaintOpAction">2</param>']:

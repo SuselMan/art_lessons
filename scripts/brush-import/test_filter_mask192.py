@@ -1,5 +1,5 @@
 """Authored native Filter KPP/CAS, expanded forms and strict portable gates."""
-import base64,copy,io,json,struct,tempfile,unittest
+import base64,copy,io,json,struct,tempfile,unittest,zipfile
 from pathlib import Path
 from PIL import Image
 from test_krita import kpp
@@ -41,6 +41,141 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_native_config_reads_direct_properties_and_rejects_ambiguous_types(self):
+        cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:f['amount']==0),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,key,default,inner,check in cases:
+                with self.subTest(kind=kind):
+                    prefix='<param name="Filter/id">'+kind+'</param>'
+                    if kind=='hsvadjustment':prefix+='<param name="Filter/smudgeMode">true</param>'
+                    fixed='<param name="type">0</param><param name="compatibilityMode">false</param>' if kind=='hsvadjustment' else ''
+                    nested='<filterconfig>'+fixed+'<wrapper><param name="'+key+'">'+inner+'</param></wrapper></filterconfig>'
+                    p=root/(kind+'.kpp');p.write_bytes(kpp(engine='filter',resources=prefix+nested));c=Catalog(root/(kind+'out'));convert_krita(p,c)
+                    self.assertFalse(c.skipped);self.assertTrue(check(c.brushes[0]['descriptor']['filter']))
+                    for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('nestedtext','<param name="'+key+'">1<b>2</b></param>'),('underscore','<param name="'+key+'">1_0</param>')]:
+                        p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'));c=Catalog(root/(kind+mode));convert_krita(p,c);self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
+    def test_normalize_public_import_and_portable_scope(self):
+        import convert
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for smudge in ('true','false'):
+                raw=kpp(engine='filter',resources='<param name="Filter/id">normalize</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="ignored">42</param></filterconfig>')
+                path=root/(smudge+'.kpp');path.write_bytes(raw);c=Catalog(root/('out'+smudge));convert_krita(path,c)
+                self.assertFalse(c.skipped);row=c.brushes[0];d=row['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],'normalize')
+                self.assertTrue(any(n['feature']=='normalizeFilter' and n['status']=='approximate' for n in row['compatibility']))
+                validate_filter192_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                bad=copy.deepcopy(d);bad['filter']['ignored']=42;self.assertFalse(scope192(bad))
+    def test_threshold_root_config_factory_fallback_and_portable(self):
+        import convert
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for i,(config,expected) in enumerate((('',0),('<filterconfig><param name="threshold">128</param></filterconfig>',128),('<filterconfig><wrapper><param name="threshold">128</param></wrapper></filterconfig>',0),('<filterconfig><param name="threshold">-4</param></filterconfig>',-1),('<filterconfig><param name="threshold">400</param></filterconfig>',255),('<param name="Filter/configuration"><![CDATA[<params><param name="threshold">200</param></params>]]></param>',0))):
+                raw=kpp(engine='filter',resources='<param name="Filter/id">threshold</param>'+config);path=root/(str(i)+'.kpp');path.write_bytes(raw)
+                c=Catalog(root/('out'+str(i)));convert_krita(path,c);self.assertEqual(c.skipped,[]);row=c.brushes[0];d=row['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['threshold'],expected)
+                self.assertTrue(any(n['feature']=='thresholdFilter' and n['status']=='approximate' for n in row['compatibility']))
+                validate_filter192_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                bad=copy.deepcopy(d);bad['filter']['threshold']=256;self.assertFalse(scope192(bad))
+            bad=kpp(engine='filter',resources='<param name="Filter/id">threshold</param><filterconfig><param name="threshold">1_0</param></filterconfig>');path=root/'bad.kpp';path.write_bytes(bad);c=Catalog(root/'bad');convert_krita(path,c);self.assertFalse(c.brushes);self.assertTrue(c.skipped)
+            typed=kpp(engine='filter',resources='<param name="Filter/id">threshold</param><filterconfig><param name="threshold" type="bytearray">1234</param></filterconfig>');path=root/'typed.kpp';path.write_bytes(typed);c=Catalog(root/'typed');convert_krita(path,c);self.assertFalse(c.brushes);self.assertIn('QByteArray',c.skipped[0]['reasons'][0])
+    def test_reset_transparent_public_import_and_portable_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for smudge in ('true','false'):
+                raw=kpp(engine='filter',resources='<param name="Filter/id">resettransparent</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="ignored">42</param></filterconfig>')
+                path=root/(smudge+'.kpp');path.write_bytes(raw);catalog=Catalog(root/('out'+smudge));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);row=catalog.brushes[0];d=row['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],'resetTransparent')
+                self.assertTrue(any(n['feature']=='resetTransparentFilter' and n['status']=='approximate' for n in row['compatibility']))
+                import convert
+                validate_filter192_portable(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                bad=copy.deepcopy(d);bad['filter']['ignored']=42;self.assertFalse(scope192(bad))
+    def test_channel_extrema_public_import_and_closed_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ('maximize','minimize'):
+                for smudge in ('true','false'):
+                    raw=kpp(engine='filter',resources='<param name="Filter/id">'+kind+'</param><param name="Filter/smudgeMode">'+smudge+'</param><filterconfig><param name="unused">42</param></filterconfig>')
+                    path=root/(kind+smudge+'.kpp');path.write_bytes(raw)
+                    catalog=Catalog(root/('out-'+kind+smudge));convert_krita(path,catalog)
+                    self.assertEqual(catalog.skipped,[])
+                    d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['kind'],kind)
+                    import convert
+                    validate_filter192_portable(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
+                    self.assertTrue(any(x['feature']=='channelExtremaFilter' and x['status']=='approximate' for x in catalog.brushes[0]['compatibility']))
+                    bad=copy.deepcopy(d);bad['filter']['unused']=42;self.assertFalse(scope192(bad))
+    def test_native_filter192_root_configuration_is_authoritative(self):
+        choices=[('colorbalance','<param name="cyan_red_shadows">60</param>'),('hsvadjustment','<param name="type">0</param><param name="s">50</param><param name="compatibilityMode">false</param>'),('noise','<param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param>')]
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,fields in choices:
+                nested='<param name="Filter/configuration"><![CDATA[<params>'+fields+'</params>]]></param>'
+                for mode,config in [('nested',nested),('root',nested+'<filterconfig>'+fields+'</filterconfig>')]:
+                    for bundle in (False,True):
+                        with self.subTest(kind=kind,mode=mode,bundle=bundle):
+                            raw=kpp(engine='filter',resources='<param name="Filter/id">'+kind+'</param>'+config)
+                            stem=kind+mode+str(bundle);path=root/(stem+('.bundle' if bundle else '.kpp'))
+                            if bundle:
+                                with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                            else:path.write_bytes(raw)
+                            catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
+                            if mode=='nested' and kind=='hsvadjustment':
+                                self.assertEqual(len(catalog.skipped),1);self.assertEqual(catalog.brushes,[]);continue
+                            self.assertEqual(catalog.skipped,[]);f=catalog.brushes[0]['descriptor']['filter']
+                            if kind=='colorbalance':self.assertEqual(f['shadows'][0],0 if mode=='nested' else .6)
+                            elif kind=='hsvadjustment':self.assertEqual(f['amount'],.5)
+                            elif mode=='root':self.assertEqual(f['seeds'],[1,2,3,4])
+                            else:
+                                self.assertEqual(len(f['seeds']),4)
+                                self.assertTrue(any(x['feature']=='noiseMissingSeeds' and x['status']=='approximate' for x in catalog.brushes[0]['compatibility']))
+    def test_point_filters_factory_fallback_in_public_kpp_and_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind,key,native_default,authored in [('desaturate','type',0,3),('posterize','steps',16,7)]:
+                nested='<param name="Filter/configuration"><![CDATA[<params><param name="'+key+'">'+str(authored)+'</param></params>]]></param>'
+                for label,config,expected in [('nested',nested,native_default),('root',nested+'<filterconfig><param name="'+key+'">'+str(authored)+'</param></filterconfig>',authored)]:
+                    for mode in ('copy','multiply'):
+                        for bundle in (False,True):
+                            with self.subTest(kind=kind,label=label,mode=mode,bundle=bundle):
+                                raw=kpp(engine='filter',mode=mode,resources='<param name="Filter/id">'+kind+'</param>'+config)
+                                stem=kind+label+mode+str(bundle);path=root/(stem+('.bundle' if bundle else '.kpp'))
+                                if bundle:
+                                    with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                                else:path.write_bytes(raw)
+                                catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
+                                self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['filter'][key],expected)
+    def test_gaussian_factory_fallback_in_public_expanded_bundle(self):
+        nested='<param name="Filter/configuration"><![CDATA[<params><param name="horizRadius">12</param><param name="vertRadius">13</param></params>]]></param>'
+        root_config='<filterconfig><param name="horizRadius">2</param><param name="vertRadius">3</param></filterconfig>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for label,config,expected in [('nested',nested,(5,5)),('root',nested+root_config,(2,3))]:
+                raw=kpp(engine='filter',mode='multiply',resources='<param name="Filter/id">gaussian blur</param><param name="Filter/smudgeMode">true</param>'+config)
+                for bundle in (False,True):
+                    with self.subTest(label=label,bundle=bundle):
+                        path=root/(label+str(bundle)+('.bundle' if bundle else '.kpp'))
+                        if bundle:
+                            with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
+                        else:path.write_bytes(raw)
+                        catalog=Catalog(root/('out-'+label+str(bundle)));convert_krita(path,catalog)
+                        self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertTrue(scope192(d))
+                        self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),expected)
+    def test_blur_without_root_filterconfig_uses_krita_factory_defaults(self):
+        nested='<param name="Filter/configuration"><![CDATA[<params><param name="halfWidth">12</param><param name="halfHeight">12</param></params>]]></param>'
+        explicit='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="strength">100</param></filterconfig>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            descriptors=[]
+            for label,extra in (('nested',nested),('empty',''),('root',nested+explicit)):
+                path=root/(label+'.kpp');path.write_bytes(kpp(engine='filter',resources='<param name="Filter/id">blur</param>'+extra))
+                catalog=Catalog(root/('out-'+label));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[])
+                descriptors.append(catalog.brushes[0]['descriptor'])
+            for d in descriptors[:2]:
+                self.assertEqual(d['filter']['kind'],'softBlur')
+                self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(5,5))
+            self.assertEqual(descriptors[2]['filter']['kind'],'hardBlur')
+            self.assertEqual((descriptors[2]['filter']['radiusX'],descriptors[2]['filter']['radiusY']),(10,10))
+            self.assertNotEqual(descriptors[0]['id'],descriptors[2]['id'])
     def test_hard_circular_blur_radius_10(self):
         config='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="shape">0</param><param name="strength">100</param><param name="rotate">0</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
@@ -85,6 +220,17 @@ class Filter192Tests(unittest.TestCase):
             result=read(config);d=result['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['seeds'],[1,2,3,4]);self.assertTrue(any(x['feature']=='noiseFilter' and x['status']=='approximate' for x in result['compatibility']))
             for bad in (config.replace('>50<','>101<'),config.replace('seedRed','unknownSeed')):
                 with self.assertRaises(ValueError):read(bad)
+    def test_noise_missing_seeds_are_captured_and_reproducible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);raw=kpp(resources='<param name="Filter/id">noise</param><filterconfig><param name="seedRed">42</param></filterconfig>',engine='filter')
+            records=[]
+            for i in range(2):
+                path=root/(str(i)+'.kpp');path.write_bytes(raw);catalog=Catalog(root/('out'+str(i)));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);records.append(catalog.brushes[0])
+            self.assertEqual(records[0]['descriptor'],records[1]['descriptor'])
+            f=records[0]['descriptor']['filter'];self.assertEqual(f['seeds'][1],42);self.assertTrue(scope192(records[0]['descriptor']))
+            self.assertTrue(any(n['feature']=='noiseMissingSeeds' and n['status']=='approximate' for n in records[0]['compatibility']))
+            self.assertEqual(len(set(f['seeds'])),4)
     def test_hsv_saturation_native_mode_and_rejections(self):
         config='<filterconfig><param name="type">0</param><param name="h">0</param><param name="s">50</param><param name="v">0</param><param name="colorize">false</param><param name="compatibilityMode">false</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
@@ -102,6 +248,20 @@ class Filter192Tests(unittest.TestCase):
             validate_filter192_portable(d,{k:v['size']for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
             for bad_config in (config.replace('-60','-101'),config.replace('false','maybe')):
                 with self.assertRaises(ValueError):preset(kpp(resources='<param name="Filter/id">colorbalance</param>'+bad_config,engine='filter'),'bad.kpp',Catalog(Path(tmp)/('bad'+str(len(bad_config)))),{})
+    def test_color_balance_ignores_krita_factory_typo_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def read(fields):
+                config='<filterconfig>'+''.join('<param name="'+k+'">'+v+'</param>' for k,v in fields)+'</filterconfig>'
+                return preset(kpp(resources='<param name="Filter/id">colorbalance</param>'+config,engine='filter'),'balance.kpp',Catalog(Path(tmp)/str(len(fields))),{})['descriptor']['filter']
+            ignored=[(axis+'_'+tone,'37') for tone in ('shadows','midtones','highlights') for axis in ('yellow_green','magenta_blue')]
+            active=[('cyan_red_shadows','-60'),('magenta_green_shadows','40'),('yellow_blue_highlights','25'),('preserve_luminosity','false')]
+            self.assertEqual(read(ignored),read([]))
+            self.assertEqual(read(ignored+active),read(active))
+            f=read(ignored+active)
+            self.assertEqual(f['shadows'],[-.6,.4,0]);self.assertEqual(f['highlights'],[0,0,.25]);self.assertFalse(f['preserveLuminosity'])
+            with self.assertRaisesRegex(ValueError,'Unknown Color Balance setting'):
+                read(ignored+[('yellow_green_unknown','0')])
+
     def test_native_filterconfig_retains_authored_unsharp_parameters(self):
         definition='<Brush type="auto_brush" randomness=".6"><MaskGenerator type="circle" ratio="1" diameter="16" id="soft" softness_curve="0,1;1,0;" antialiasEdges="0"/></Brush>'
         extra='<param name="Filter/id">unsharp</param><filterconfig version="1"><param name="amount">2</param><param name="halfSize">4</param><param name="lightnessOnly">true</param><param name="threshold">0</param></filterconfig>'

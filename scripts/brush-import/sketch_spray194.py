@@ -12,9 +12,18 @@ def scope194(d,*,clock195=False):
  if any(k in d for k in('mixer','wet','texture','scatter','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
  t,b=d.get('tip'),d.get('behavior')
  if not obj(t)or not obj(b)or t.get('kind')not in('round','procedural','bitmap')or'alphaThreshold'in t:return False
- if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment'}or b.get('version')!=2:return False
+ if set(b)-({'timing'}if clock195 else set())-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','erase','falloff','colorAdjustment'}-({'dual'}if not clock195 else set())or b.get('version')!=2:return False
  r=b.get('rendering')
  if not obj(r)or r.get('mode')!='buildUp'or r.get('blendMode')!='normal'or r.get('accumulation')not in('directOver','alphaDarken')or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('gammaCorrect')is True or r.get('luminance')is True:return False
+ if 'dual'in b:
+  # Krita freehand paints the child mask only for indirect Wash; the component
+  # is the ordinary native190 Pixel mask with its own cursor, state and GrayA.
+  from independent_mask190 import component190,MODES
+  dual=b['dual']
+  if r.get('accumulation')!='alphaDarken'or not obj(dual)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values():return False
+  if not component190(dual.get('brush')):return False
+  size=dual.get('sizePolicy')
+  if size is not None and(not obj(size)or set(size)!={'kind','diameter'}or size.get('kind')!='resource'or type(size.get('diameter'))not in(int,float)or not math.isfinite(size['diameter'])or not .01<=size['diameter']<=10000):return False
  if d.get('flow')!=1 or d.get('flowPer')!='stamp':return False
  flat=d.get('flowByPressure')
  if not isinstance(flat,list)or len(flat)<2 or any(not isinstance(p,list)or len(p)!=2 or type(p[0])not in(int,float)or not math.isfinite(p[0])or not 0<=p[0]<=1 or type(p[1])not in(int,float)or p[1]!=1 for p in flat):return False
@@ -54,14 +63,20 @@ def scope194(d,*,clock195=False):
  # The old metadata primitive intentionally excludes Shape4. Validate the same
  # particle schema after checking its one IMAGE flag, without a descriptor proxy.
  p=metadata.get('particle')
- if not obj(p)or'image'in p and p['image']is not True:return False
+ if not obj(p)or'image'in p and (p['image']is not True or p.get('shape')!='tip'):return False
  metadata['particle']={k:v for k,v in p.items()if k!='image'}
  return _spray133_metadata(metadata)
 def validate194(d,parent=None):
  if parent is not None or not scope194(d):raise ValueError('Sketch/Spray194 requires complete native whole-role scope')
 def validate194_portable(d,sizes,profile,dynamics,parent=None):
  validate194(d,parent)
- from independent_mask190 import validate_mask190_portable
- validate_mask190_portable(d,sizes,lambda node,**kw:profile(node,parent=parent,sketchSpray194=True),dynamics,parent,role_validator=lambda node,p:node is d and p is None)
+ from independent_mask190 import validate_mask190_portable,component190
+ def role(node,p):
+  if node is d:return p is None
+  return p is d and isinstance(node,dict)and node.get('version')==190 and component190(node)and d.get('behavior',{}).get('dual',{}).get('brush')is node
+ def check_profile(node,**kw):
+  if node is d:profile(node,parent=parent,sketchSpray194=True)
+  else:profile(node,parent=d,native194Root=d)
+ validate_mask190_portable(d,sizes,check_profile,dynamics,parent,role_validator=role)
  if 'sketch'in d:
   for values in d['sketch'].get('dynamics',{}).values():dynamics(values)

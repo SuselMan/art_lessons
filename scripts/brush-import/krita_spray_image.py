@@ -4,7 +4,6 @@ Krita imageUrl is a reference here, never a path/URL opened by this adapter.
 No Qt renderer/parser implementation is copied. Canonical RGBA retains source
 channel bytes; ICC and Qt's resize/rotation filtering are not reproduced.
 """
-import base64
 import hashlib
 import io
 import xml.etree.ElementTree as ET
@@ -12,7 +11,7 @@ from PIL import Image
 from brush_contract import MAX_PIXELS
 
 
-def capture_spray_image(root, reference, resolve_resource):
+def capture_spray_image(reference, resolve_resource):
     if not reference or not callable(resolve_resource):
         raise ValueError('Spray image shape requires a captured portable image resource')
     payload=resolve_resource(reference)
@@ -32,14 +31,8 @@ def capture_spray_image(root, reference, resolve_resource):
     rgba=Image.frombytes('RGBA',image.size,image.convert('RGBA').tobytes())
     encoded=io.BytesIO();rgba.save(encoded,format='PNG');png=encoded.getvalue()
     filename='grafetto-captured-spray-'+hashlib.sha256(png).hexdigest()+'.png'
-    resources=root.find('resources')
-    if resources is None:resources=ET.SubElement(root,'resources')
-    # Deterministic key includes actual bytes; a colliding original key is not
-    # trusted. The canonical captured bytes are appended and MD5-validated by
-    # the SAME existing preset reader on its normal second pass.
-    ET.SubElement(resources,'resource',{'filename':filename,'md5sum':hashlib.md5(png).hexdigest()}).text=base64.b64encode(png).decode('ascii')
     definition=ET.Element('Brush',{'type':'png_brush','filename':filename,'brushApplication':'1','scale':'1','ratio':'1','spacing':'0.1','useAutoSpacing':'0','angle':'0'})
-    return ET.tostring(definition,encoding='unicode'),image.size
+    return ET.tostring(definition,encoding='unicode'),image.size,(filename,png)
 
 
 def spray_image_bounds(source_size,side):

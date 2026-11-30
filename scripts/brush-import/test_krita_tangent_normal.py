@@ -11,6 +11,33 @@ class TangentNormalTests(unittest.TestCase):
         d=self.convert()['descriptor'];self.assertEqual(d['tangentNormal'],{'version':1,'direction':'tilt','channels':[0,2,4],'elevationSensitivity':1,'mix':.5});self.assertEqual(d['behavior']['rendering']['accumulation'],'directOver')
         d=self.convert('<param name="Tangent/directionType">3</param><param name="Tangent/swizzleGreen">3</param><param name="Tangent/elevationSensitivity">25</param>')['descriptor']
         self.assertEqual(d['tangentNormal']['direction'],'mix');self.assertEqual(d['tangentNormal']['channels'],[0,3,4]);self.assertEqual(d['tangentNormal']['elevationSensitivity'],.25)
+    def test_rotation_uses_recorded_twist(self):
+        d=self.convert('<param name="Tangent/directionType">2</param>')['descriptor'];self.assertEqual(d['version'],216);self.assertEqual(d['tangentNormal']['direction'],'rotation')
     def test_invalid_and_missing_sensor(self):
-        for key,value in [('directionType','2'),('directionType','1.5'),('swizzleRed','6'),('mixValue','nan'),('elevationSensitivity','-1')]:
+        for key,value in [('directionType','1.5'),('swizzleRed','6'),('mixValue','nan'),('elevationSensitivity','-1')]:
             with self.assertRaises(ValueError):self.convert('<param name="Tangent/'+key+'">'+value+'</param>')
+    def test_eraser_mode_uses_existing_composite_and_retains_identity(self):
+        action='<param name="PaintOpAction">1</param>'
+        for composite,kind,value in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
+            with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
+                flag=f'<param name="EraserMode" type="{kind}">{value}</param>'
+                actual=preset(kpp(engine='tangentnormal',mode=composite,resources=action+flag),'a.kpp',Catalog(Path(tmp)/'a'),{})['descriptor']
+                reference=preset(kpp(engine='tangentnormal',mode='erase',resources=action),'b.kpp',Catalog(Path(tmp)/'b'),{})['descriptor']
+                self.assertTrue(actual['behavior']['erase']);self.assertNotEqual(actual['id'],reference['id'])
+                actual.pop('id');reference.pop('id');self.assertEqual(actual,reference)
+    def test_eraser_mode_rejects_unimplemented_scopes(self):
+        flag='<param name="EraserMode">true</param>'
+        for extra in ('','<param name="PaintOpAction">2</param>','<param name="PaintOpAction">1</param><param name="MaskingBrush/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
+            with self.subTest(extra=extra),self.assertRaises(ValueError):self.convert(flag+extra)
+
+class TangentCompoundScatterTests(unittest.TestCase):
+    def test_root_buildup_scatter_compound(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import preset
+        extra='<param name="PressureScatter">true</param><param name="ScatterValue">5</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+        with TemporaryDirectory() as folder:
+            d=preset(kpp(engine='tangentnormal',resources=extra),'normal.kpp',Catalog(Path(folder)),{})['descriptor']
+        self.assertEqual(d['version'],148);self.assertEqual(d['scatter']['radius'],5)
+        self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)

@@ -33,12 +33,22 @@ class SequentialXYTests(unittest.TestCase):
                       {'brush_definition':PARAMS['brush_definition'].replace('ratio="1"','ratio=".5"')},
                       {'PressureRotation':'true','RotationSensor':'<params id="fuzzy"/>'}]:
             params={**PARAMS,**patch};self.assertEqual(self.brush(params),self.brush(params,opt_in=True))
-    def test_child_never_gets_a_sequential_policy_and_dual_parent_is_ineligible(self):
+    def test_native_dual_components_retain_opt_in_axis_policies(self):
         p={**PARAMS,'MaskingBrush/Enabled':'true'}
         p.update({'MaskingBrush/Preset/'+key:value for key,value in PARAMS.items()})
         old=self.brush(p);new=self.brush(p,opt_in=True)
-        self.assertEqual(old,new);self.assertFalse(compatible(new['descriptor']))
-        self.assertNotIn('sequentialRandom',new['descriptor']['behavior']['dual']['brush']['behavior'])
+        before=old['descriptor'];after=new['descriptor'];self.assertEqual(after['version'],190)
+        for d in (before,before['behavior']['dual']['brush']):self.assertNotIn('sequentialRandom',d['behavior'])
+        for d in (after,after['behavior']['dual']['brush']):self.assertEqual(d['behavior']['sequentialRandom'],{'version':1,'kind':'qt5Taus88','policy':'scatterAxes'})
+        original=copy.deepcopy(old);current=copy.deepcopy(new)
+        for record in (original,current):
+            root=record['descriptor'];child=root['behavior']['dual']['brush']
+            for d in (root,child):d.pop('id');d['behavior'].pop('sequentialRandom',None)
+        self.assertEqual(original,current)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'bundle.grafetto-brushes.json'
+            path.write_text(json.dumps({'library':{'schemaVersion':1,'brushes':[new],'assets':[],'skipped':[]},'assets':{}}))
+            out=convert.Catalog(root/'out');convert.portable_bundle(path,out);self.assertEqual(out.brushes,[new])
     def test_consumer_family_gates_reject_each_other_random_or_effect_path(self):
         source=self.brush()['descriptor']
         mutations=[lambda d:d.update(model='mixer'),lambda d:d.update(texture={}),lambda d:d.update(wet={}),lambda d:d.update(paperInteraction=.1),

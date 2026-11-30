@@ -13,11 +13,20 @@ class SketchTimer161Tests(unittest.TestCase):
     def test_actual_native_static_timer_and_default_closed_scope(self):
         params='<param name="PaintOpSettings/isAirbrushing">true</param><param name="PaintOpSettings/rate">100.13</param>'
         a=self.make(params,timed=True);b=self.make(params,default=True)
-        self.assertEqual(a,b);d=a['descriptor'];self.assertEqual(d['version'],161);self.assertTrue(sketch_timer161_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);self.assertEqual(d['behavior']['speedInput'],{'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'});validate_sketch_timer161(d)
+        d=a['descriptor'];self.assertEqual(d['version'],161);self.assertTrue(sketch_timer161_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);self.assertEqual(d['behavior']['speedInput'],{'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'});validate_sketch_timer161(d)
+        # Explicit timed=True retains v161. Default input policy uses the v195
+        # host clock. Compare all remaining fields after enumerating differences.
+        old=copy.deepcopy(d);new=b['descriptor'];self.assertEqual(new['version'],195);old['version']=195;self.assertNotEqual(old['id'],new['id']);old['id']=new['id']
+        self.assertEqual(new['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});old['behavior']['strokeInput']=new['behavior']['strokeInput']
+        self.assertEqual(new['sketch']['composite'],'normal');old['sketch']['composite']='normal'
+        self.assertEqual(new['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False});old['behavior']['timing']=new['behavior']['timing'];self.assertEqual(old,new)
+        self.assertEqual([n['feature'] for n in b['compatibility']],['OpacityCurve','sketchSpray194','nativeHost195'])
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);c=Catalog(root/'source');c.brushes.append(b);env={'library':c.write(),'assets':{}};path=root/'brush.json';path.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(path,out);self.assertEqual(out.brushes,[b])
         with self.assertRaisesRegex(ValueError,'timed'):self.make(params,timed=False)
     def test_false_and_untimed_true_preserve_full_44_records(self):
         for p in ['']:
-            a=self.make(p,timed=False);self.assertEqual(a,self.make(p,timed=True));self.assertEqual(a,self.make(p,default=True));self.assertEqual(a['descriptor']['version'],44)
+            a=self.make(p,timed=False);self.assertEqual(a,self.make(p,timed=True));self.assertEqual(a,self.make(p,default=True));self.assertEqual(a['descriptor']['version'],194);self.assertNotIn('timing',a['descriptor']['behavior']);self.assertEqual(a['descriptor']['sketch']['mode'],'simple')
     def test_active_unclosed_rate_wash_controls_rejected(self):
         timer='<param name="PaintOpSettings/isAirbrushing">true</param>'
         for p in [timer+'<param name="PressureRate">true</param><param name="RateSensor">&lt;params id="fuzzy"/&gt;</param>',timer+'<param name="PaintOpAction">2</param>',timer+'<param name="PaintOpSettings/ignoreSpacing">true</param>',timer+'<param name="PaintOpSettings/rate">0</param>']:

@@ -1,5 +1,7 @@
 from pathlib import Path
-import unittest,tempfile,json,copy
+import unittest,tempfile,json,copy,io,base64
+from PIL import Image
+from krita_import import convert_krita
 from test_texture_lightness108 import fixture,portable
 from brush_contract import Catalog
 from convert import portable_bundle
@@ -23,6 +25,19 @@ class TextureGradientWash180Tests(unittest.TestCase):
     path=root/(kind+'.json');path.write_text(json.dumps(bad));dest=Catalog(root/kind)
     with self.subTest(kind=kind),self.assertRaises(ValueError):portable_bundle(path,dest)
     self.assertFalse(dest.brushes);self.assertFalse(dest.assets);self.assertEqual(list(dest.output.iterdir()),[])
- def test_native_active_options_outsideclosed_scope_reject(self):
-  for values in[{'PaintOpSettings/isAirbrushing':'true'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'},{'Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="fuzzy"/>'},{'Texture/Pattern/AutoInvertOnErase':'true'}]:
-   with self.subTest(values=values),tempfile.TemporaryDirectory()as tmp,self.assertRaises(ValueError):fixture(Path(tmp),{'PaintOpAction':'2','Texture/Pattern/TexturingMode':'3',**values})
+ def test_expanded_native_options_and_explicit_alias_limitation(self):
+  def png(image):
+   data=io.BytesIO();image.save(data,format='PNG');return data.getvalue()
+  pattern=Image.new('RGBA',(2,2));pattern.putdata([(0,0,0,0),(0,0,0,128),(255,0,0,255),(0,0,255,255)])
+  resources={'authored-pattern.png':png(pattern),'tip.png':png(Image.new('RGBA',(4,4),(0,0,0,128)))}
+  cases=[('canonical',{'PaintOpSettings/isAirbrushing':'true'}),('alias',{'AirbrushOption/isAirbrushing':'true'}),('erase',{'Krita/erase':'true'}),('random',{'Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="fuzzy"/>'}),('invert',{'Texture/Pattern/AutoInvertOnErase':'true'})]
+  for kind,values in cases:
+   with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);_,_,raw=fixture(root,{'PaintOpAction':'2','Texture/Pattern/TexturingMode':'3',**values});path=root/'authored.kpp';path.write_bytes(raw);c=Catalog(root/'public');convert_krita(path,c,resources);self.assertEqual(c.skipped,[]);b=c.brushes[0];d=b['descriptor']
+    self.assertEqual(d['texture']['material']['kind'],'gradient');self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+    if kind=='canonical':self.assertEqual((d['version'],d['behavior']['timing']['version']),(195,2))
+    elif kind=='alias':self.assertNotIn('timing',d['behavior']);self.assertTrue(any(n['feature']=='airbrush' and n['status']=='approximate' for n in b['compatibility']))
+    elif kind=='erase':self.assertTrue(d['behavior']['erase'])
+    elif kind=='random':self.assertTrue(any(v['control']=='random' for v in d['behavior']['modulations']['grainDepth']))
+    else:self.assertIn('eraseId',d['texture'])
+    library=c.write();env={'library':library,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in library['assets']}};bundle=root/'portable.json';bundle.write_text(json.dumps(env));out=Catalog(root/'roundtrip');portable_bundle(bundle,out);self.assertEqual(out.brushes,c.brushes)

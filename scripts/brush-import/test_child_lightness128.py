@@ -25,7 +25,11 @@ class ChildLightness128(unittest.TestCase):
  def test_wrong_wholepair_never_emits_fake128_child_policy(self):
   for patch in[{'PressureRotation':'false'},{'MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" fanCornersEnabled="1" fanCornersStep="30"/>'},{'PressureScatter':'true','ScatterValue':'.2'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:
-    c,_=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertLess(d['version'],128);self.assertNotIn('strokeInput',d['behavior']['dual']['brush']['behavior'])
+    c,_=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];ch=d['behavior']['dual']['brush'];self.assertEqual((d['version'],ch['version']),(190,190));self.assertFalse(independent_drawing_angle_pair(d))
+    if 'MaskingBrush/Preset/RotationSensor' in patch:self.assertEqual(ch['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory','fanCorners':{'stepDegrees':30}})
+    else:self.assertNotIn('strokeInput',ch['behavior'])
+    if 'PressureScatter' in patch:self.assertEqual(d['scatter']['radius'],.2)
+    payload={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'generic.json';path.write_text(json.dumps(payload));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
  def test_portable128_parentproof_pair_sizes_policies_and_scope_fail_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.imported(tmp);payload={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};path=Path(tmp)/'Own.grafetto-brushes.json';path.write_text(json.dumps(payload));good=convert.Catalog(Path(tmp)/'good');convert.portable_bundle(path,good);self.assertEqual(good.brushes,c.brushes)

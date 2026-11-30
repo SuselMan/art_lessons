@@ -6,7 +6,7 @@ from krita_import import preset
 from convert import portable_bundle
 class FilterPosterize117Tests(unittest.TestCase):
  def convert(self,cfg='',extra='',filter_id='posterize',mode='copy'):
-  params='<param name="Filter/id">'+filter_id+'</param><param name="Filter/configuration"><![CDATA[<params>'+cfg+'</params>]]></param>'+extra;data=kpp(engine='filter',mode=mode,resources=params)
+  params='<param name="Filter/id">'+filter_id+'</param><filterconfig>'+cfg+'</filterconfig>'+extra;data=kpp(engine='filter',mode=mode,resources=params)
   with tempfile.TemporaryDirectory()as folder:
    result=preset(data,'OwnPosterize.kpp',Catalog(Path(folder)),{});self.assertEqual(finalize_identity(copy.deepcopy(result['descriptor']),data)['id'],result['descriptor']['id']);return result
  def test_genuine_native_steps_default_and_original_source_identity_unused_blur(self):

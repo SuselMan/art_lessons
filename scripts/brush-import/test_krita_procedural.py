@@ -49,9 +49,13 @@ class ProceduralTests(unittest.TestCase):
                 if extra['SoftnessUseCurve']=='true':self.assertIn('softness',d['behavior']['modulations'])
                 else:self.assertNotIn('softness',d['behavior'].get('modulations',{}))
     def test_softness_unsupported_sensor_does_not_become_constant(self):
-        b,_=self.brush(extra={'PressureSoftness':'true','SoftnessUseCurve':'true','SoftnessSensor':'<params id="rotation"/>'})
-        self.assertNotIn('softness',b['descriptor']['behavior']);self.assertNotIn('profile',b['descriptor']['tip'])
-        self.assertTrue(any(n['status']=='unsupported'for n in b['compatibility']))
+        from krita_import import convert_krita
+        params={'PressureSoftness':'true','SoftnessUseCurve':'true','SoftnessSensor':'<params id="rotation"/>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'unsupported.kpp';path.write_bytes(authored(params));c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c)
+            self.assertFalse(c.brushes);self.assertEqual(len(c.skipped),1)
+            self.assertIn('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only',c.skipped[0]['reasons'][0])
+            self.assertFalse(c.assets)
     def test_checked_unit_constant_softness_and_unchecked_stale_values(self):
         for params in [{'PressureSoftness':'false','SoftnessValue':'.2'},{'PressureSoftness':'true','SoftnessUseCurve':'false','SoftnessValue':'1'}]:
             b,_=self.brush(extra=params);self.assertEqual(b['descriptor']['tip']['profile']['kind'],'standard')

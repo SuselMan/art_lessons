@@ -42,3 +42,11 @@ describe('whole Color Smudge193 combinations',()=>{
   d.version=176;d.mixer!.colorRateComposite='softLight';expect(isBrushLibrary(library192(d))).toBe(false)
  })
 })
+it('admits compound native Scatter only at the matching root target',()=>{
+ const d=smudge(),leaf={control:'pressure' as const,minimum:0,jitter:0,curve:[[0,1],[1,1]] as [number,number][]}
+ d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0}
+ d.behavior!.scatter={countJitter:0,bothAxes:true,placement:'xyUniform'}
+ d.behavior!.modulations={scatter:[{control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:5,scaling:[leaf,leaf],additive:[]}}]}
+ expect(isBrushLibrary(library192(d))).toBe(true)
+ d.scatter.radius=4;expect(isBrushLibrary(library192(d))).toBe(false)
+})

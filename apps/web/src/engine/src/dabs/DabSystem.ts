@@ -1,5 +1,6 @@
 import{tangentConstructorIsPoint195}from'../presets/tangentConstructor195'
 import { mask190SourceSize } from '../presets/independentMask190'
+import { roundMarker258Admitted } from '../presets/roundMarker258'
 import{assertRecordedPen188Inputs,assertRecordedPen188Values}from '../presets/recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,canonicalPenInput,interpolatePenInput,type RecordedPenInput}from '@grafetto/shared'
 import{hasMyPaintTimer177Scope}from'@grafetto/shared'
@@ -172,12 +173,16 @@ export class DabSystem {
   autoSpacing: { mode?: 'kritaAuto' | 'diameter'; coefficient: number; dynamics?: BrushDynamic[]; isotropic?: boolean; axisScale?: { x:number; y:number }; angleOffset?:number; brush: BrushDescriptor; sizeMultiplier: number } | null = null
   /** New source-request policies capture constructor size before F32/sensors. */
   captureSourceSize = false
+  captureMarker258 = false
+  /** WIP: exact user-effective auto-generator diameter, including zero. */
+  captureGeneratorSize = false
   captureSourceTime = false
   captureSourceAngle = false
   recordedPen188?:BrushDescriptor
   mypaintTiming177?:BrushDescriptor
   deformTiming160?:BrushDescriptor
   sketchTiming161?:BrushDescriptor
+  curvePenWidth?:number
   curveHostTiming167?:BrushDescriptor
   particleTiming157?:BrushDescriptor
   stationary195?:StationaryAuthorPolicy195
@@ -584,12 +589,15 @@ export class DabSystem {
     fork.footprint = this.footprint
     fork.inputKnots=this.inputKnots
     fork.captureSourceSize = this.captureSourceSize
+    fork.captureMarker258 = this.captureMarker258
+    fork.captureGeneratorSize = this.captureGeneratorSize
     fork.captureSourceTime=this.captureSourceTime
     fork.captureSourceAngle=this.captureSourceAngle
     fork.recordedPen188=this.recordedPen188
     fork.mypaintTiming177=this.mypaintTiming177
     fork.deformTiming160=this.deformTiming160
     fork.sketchTiming161=this.sketchTiming161
+    fork.curvePenWidth=this.curvePenWidth
     fork.curveHostTiming167=this.curveHostTiming167
     fork.particleTiming157=this.particleTiming157
     fork.stationary195=this.stationary195
@@ -979,6 +987,12 @@ export class DabSystem {
   }
 
   private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number): number {
+    // Krita's rejected Round Marker paintAt returns the default zero spacing;
+    // KisDistanceInformation applies its 0.5px floor to the next request.
+    if(this.captureMarker258&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
+      this._spacingAxes={x:.5,y:.5,angle:0}
+      return .5
+    }
     if(this.mypaintTiming177){
       const diameter=this._mypaintDiameter177
       if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint177 constructor diameter')
@@ -1118,6 +1132,31 @@ export class DabSystem {
     return sourceTimingInterval(this.timing!.rate,this.stationary195&&this.timing!.rate===0?0:factor)
   }
 
+  /** Experimental 264 child input: one unresampled point per input event.
+   * Use a dedicated instance; this state must not share the root sampler. */
+  generatorRawPoint264(kind:'start'|'move'|'end',x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Dab[] {
+    if(this.recordedPen188)assertRecordedPen188Values(pen)
+    const canonical=canonicalPenInput(pen)
+    if(kind==='end'){
+      if(!this._sourcePrevious)throw Error('Generator child input missing start')
+      this._sourcePrevious=undefined
+      return []
+    }
+    if(kind==='start')this._reset()
+    else if(!this._sourcePrevious)throw Error('Generator child input missing start')
+    this._speed=speed
+    const previous=this._sourcePrevious
+    const distance=previous?Math.hypot(x-previous.x,y-previous.y):0
+    const filtered=this._filterPressure(pressure,distance)
+    const sample={...canonical,x,y,pressure:filtered,tiltX,tiltY,t:time,angle:0,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
+    const angle=previous?sourceDrawingDirection(previous,sample,previous.angle):this.initialDirection
+    const dab=this._makeDab(x,y,filtered,tiltX,tiltY,baseSize,angle,distance,normalizedSpeed,canonical)
+    dab.t=time
+    if(this.captureSourceTime)dab.sourceTime=time
+    this._sourcePrevious={...sample,angle}
+    return [dab]
+  }
+
   /** One serial author input. Pump in bounded batches; do not interleave inputs
    * or prediction forks while a stream is suspended. Replay never calls this.
    */
@@ -1211,9 +1250,11 @@ export class DabSystem {
     // is the only place that knows elapsed wall-clock time.
     return {
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
-      size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
+      size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
-      ...(this.captureSourceSize ? {sourceSize:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
+      ...(this.captureMarker258 ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
+      ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
+      ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(this.brushExecution.maskRole190.version===265||!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }
   }

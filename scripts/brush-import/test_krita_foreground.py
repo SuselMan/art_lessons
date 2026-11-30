@@ -46,13 +46,16 @@ class LegacyForegroundTests(unittest.TestCase):
             self.assertNotIn('flow',d['behavior'].get('modulations',{}))
 
     def test_strategy_gate_applies_to_pure_and_foreground(self):
-        gates=[({'CompositeOp':'negation'},None),({'SmudgeRateMode':'2'},None)]
         for color in ['0','.7']:
-            for extra,definition in gates:
-                with self.subTest(color=color,extra=extra,definition=definition):
-                    c=self.brush({'ColorRateValue':color,**extra},definition);self.assertEqual(c.skipped,[])
-                    b=c.brushes[0];self.assertNotIn('source',b['descriptor']['mixer'])
-                    self.assertTrue(any(x['feature']=='colorSmudge' and x['status']=='unsupported' for x in b['compatibility']))
+            with self.subTest(color=color,mode='negation'):
+                c=self.brush({'ColorRateValue':color,'CompositeOp':'negation'});self.assertEqual(c.skipped,[])
+                d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['source'],'previousCanvas');self.assertEqual(d['mixer']['colorRateComposite'],'negation');self.assertEqual(d['behavior']['rendering']['blendMode'],'normal')
+                if color=='0':self.assertNotIn('foreground',d['mixer'])
+                else:self.assertAlmostEqual(d['mixer']['foreground']['rate'],.14)
+                convert.validate_portable_mixer(d,smudge193=True)
+            with self.subTest(color=color,mode='unknown strategy'):
+                c=self.brush({'ColorRateValue':color,'SmudgeRateMode':'2'});self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
+                self.assertIn('Unknown native Color Smudge strategy',c.skipped[0]['reasons'][0])
         for color in ['0','.7']:
             for mode in ['multiply','screen']:
                 b=self.brush({'ColorRateValue':color,'CompositeOp':mode}).brushes[0]
@@ -146,7 +149,7 @@ class ForegroundGradientTests(unittest.TestCase):
     def test_gradient_map_retains_gray_alpha_and_uses_stamp_strategy(self):
         c=self.brush({},'<Brush type="png_brush" filename="tip.png" brushApplication="3" AdjustmentVersion="2"/>')
         d=c.brushes[0]['descriptor']
-        self.assertEqual(d['version'],39)
+        self.assertEqual(d['version'],193)
         self.assertEqual(d['mixer']['algorithm'],'krita-stamp')
         self.assertIn('gradient',d['tip']['color'])
         self.assertNotIn('material',d['tip'])
@@ -156,7 +159,7 @@ class ForegroundGradientTests(unittest.TestCase):
     def test_color_smudge_ignores_saved_pixel_lightness_strength(self):
         d=self.brush({'PressureLightnessStrength':'true','LightnessStrengthValue':'.2','LightnessStrengthUseCurve':'true'},'<Brush type="png_brush" filename="tip.png" brushApplication="2"/>').brushes[0]['descriptor']
         self.assertEqual(d['tip']['material']['strength'],1)
-        self.assertEqual(d['version'],40)
+        self.assertEqual(d['version'],193)
 
     def test_saved_pixel_softness_does_not_disable_color_smudge_native_profile(self):
         c=self.brush({'PressureSoftness':'true','SoftnessValue':'.2','SoftnessUseCurve':'true','PressureLightnessStrength':'true','PressurePaintThickness':'true','PressureSmudgeRadius':'true','SmudgeRateMode':'0'})

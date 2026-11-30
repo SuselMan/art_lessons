@@ -1,0 +1,50 @@
+name: Brush importer Python suite
+
+on:
+  schedule:
+    # Daily at 03:00 UTC; GitHub may delay scheduled runs under load.
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  brush-import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository and historical test baselines
+        uses: actions/checkout@v4
+        with:
+          # Several regression tests read pinned ancestor files with git show.
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: scripts/brush-import/requirements.txt
+
+      - name: Install importer dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          python -m pip install -r scripts/brush-import/requirements.txt
+          node scripts/brush-import/build_bristle_saturation.mjs
+
+      - name: Test brush importer
+        run: python -m unittest discover -s scripts/brush-import -v
+
+
+      - name: Check MyPaint schema contract
+        if: always() && !cancelled()
+        run: python scripts/mypaint/test_schema_contract.py

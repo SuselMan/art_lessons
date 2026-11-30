@@ -7,6 +7,36 @@ from native_timing195 import native_timing,clock_enabled,TIMING195
 from timing195_corpus import corpus195,write_bundle195
 
 class NativeTiming195Tests(unittest.TestCase):
+    def test_clone_timer_diagnostic_follows_public_canonical_and_alias_paths(self):
+        import io,xml.etree.ElementTree as ET
+        from PIL import Image
+        from native_mask190 import png_preset
+        raw=next(data for name,engine,data in corpus195() if name=='host-default-duplicate')
+        node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+        flag=next(p for p in node.findall('param') if p.get('name')=='PaintOpSettings/isAirbrushing')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ('canonical','alias','no-timer'):
+                flag.set('name','AirbrushOption/isAirbrushing' if kind=='alias' else 'PaintOpSettings/isAirbrushing')
+                flag.text='false' if kind=='no-timer' else 'true'
+                path=root/(kind+'.kpp');path.write_bytes(png_preset(node))
+                catalog=Catalog(root/('out-'+kind));convert_krita(path,catalog)
+                if kind=='alias':
+                    self.assertEqual(catalog.brushes,[])
+                    self.assertEqual(len(catalog.skipped),1)
+                    self.assertIn('Clone timers unsupported',str(catalog.skipped[0]))
+                    continue
+                self.assertEqual(catalog.skipped,[])
+                record=catalog.brushes[0]
+                note=next(n for n in record['compatibility'] if n['feature']=='clone')
+                if kind=='canonical':
+                    self.assertEqual(record['descriptor']['version'],195)
+                    self.assertIn('timing',record['descriptor']['behavior'])
+                    self.assertIn('nonpainting refresh only',note['detail'])
+                    self.assertNotIn('No timer',note['detail'])
+                else:
+                    self.assertNotIn('timing',record['descriptor']['behavior'])
+                    self.assertIn('No timer',note['detail'])
     def test_canonical_native_bundle_all_family_roles_and_default_rates(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp);path=root/'original.bundle';write_bundle195(path);c=Catalog(root/'out');convert_krita(path,c)
@@ -73,8 +103,10 @@ class NativeTiming195Tests(unittest.TestCase):
             accepted={**base,key:factor/(2147483647+.5)};validate_timing195(accepted,validate_portable_dynamics)
             for value in(factor/2147483648,1e-30):
                 with self.subTest(key=key,value=value),self.assertRaises(ValueError):validate_timing195({**base,key:value},validate_portable_dynamics)
-        for key in('PaintOpSettings/ignoreSpacing','PaintOpSettings/updateSpacingBetweenDabs'):
-            with self.subTest(key=key),self.assertRaises(ValueError):native_timing({key:'not-a-bool'},'deformbrush')
+        for key,field in (('PaintOpSettings/ignoreSpacing','ignoreDistanceSpacing'),('PaintOpSettings/updateSpacingBetweenDabs','updateSpacingBetweenDabs')):
+            with self.subTest(key=key):
+                self.assertTrue(native_timing({key:'not-a-bool'},'deformbrush')[0][field])
+                with self.assertRaises(ValueError):native_timing({key:[]},'deformbrush')
     def test_native_bytearray_rate_sensor_resolves_before_compiling_and_keeps_original_identity(self):
         import base64,io,xml.etree.ElementTree as ET
         from PIL import Image
@@ -97,6 +129,44 @@ class NativeTiming195Tests(unittest.TestCase):
         self.assertEqual(native_timing({},'deformbrush')[0],{'version':2,'rate':20,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
         t,_=native_timing({'PressureRate':'true','RateSensor':'<params id="unknown"/>'},'duplicate');self.assertNotIn('rateDynamics',t)
         with self.assertRaises(ValueError):native_timing({'PressureRate':'true','RateSensor':'<params id="unknown"/>'},'deformbrush')
+    def test_rate_qvariant_yes_no_keep_dynamics(self):
+        base={'PressureRate':'true','RateUseCurve':'true','RateSensor':'<params id="pressure"/>'}
+        expected=native_timing(base,'paintbrush')[0]['rateDynamics']
+        self.assertTrue(expected)
+        for checked in ('true','yes','no'):
+            for curve in ('true','yes','no'):
+                with self.subTest(checked=checked,curve=curve):
+                    params={**base,'PressureRate':checked,'RateUseCurve':curve}
+                    self.assertEqual(native_timing(params,'paintbrush')[0]['rateDynamics'],expected)
+        self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'false','RateUseCurve':'yes'},'paintbrush')[0])
+        self.assertNotIn('rateDynamics',native_timing({**base,'PressureRate':'no'},'duplicate')[0])
+
+    def test_rate_qvariant_noncanonical_string_semantics(self):
+        base={'PressureRate':'true','RateUseCurve':'true','RateSensor':'<params id="pressure"/>'}
+        expected=native_timing(base,'paintbrush')[0]['rateDynamics']
+        for key in ('PressureRate','RateUseCurve'):
+            for value in ('YES','NO',' false ','0 ',' ','2','unexpected'):
+                with self.subTest(key=key,value=value):
+                    self.assertEqual(native_timing({**base,key:value},'paintbrush')[0]['rateDynamics'],expected)
+            for value in ('','0','false','FALSE','FaLsE'):
+                with self.subTest(key=key,value=value):
+                    self.assertNotIn('rateDynamics',native_timing({**base,key:value},'paintbrush')[0])
+        self.assertEqual(native_timing({'PressureRate':'true','RateSensor':'<params id="pressure"/>'},'paintbrush')[0]['rateDynamics'],expected)
+
+    def test_public_rate_qvariant_bytearray_matches_true(self):
+        import base64
+        from test_krita import kpp
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);expected=None
+            for label,value,typed in [('true','true',False),('yes','yes',False),('no','no',True),('yes-bytearray','yes',True),('upper','YES',False),('spaced',' false ',False),('spaced-bytearray',' false ',True)]:
+                flag=lambda key: '<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+ (base64.b64encode(value.encode()).decode() if typed else value) +'</param>'
+                options='<param name="PaintOpSettings/isAirbrushing">true</param>'+flag('PressureRate')+flag('RateUseCurve')+'<param name="RateSensor"><![CDATA[<params id="pressure"/>]]></param>'
+                path=root/(label+'.kpp');path.write_bytes(kpp(resources=options));c=Catalog(root/label);convert_krita(path,c)
+                self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195)
+                controls=d['behavior']['timing']['rateDynamics']
+                if expected is None:expected=controls
+                else:self.assertEqual(controls,expected)
+
     def test_legacy_explicit_false_and_noncanonical_alias_are_not_promoted(self):
         from test_krita import kpp
         with tempfile.TemporaryDirectory()as tmp:
@@ -106,3 +176,13 @@ class NativeTiming195Tests(unittest.TestCase):
             self.assertFalse(TIMING195.get())
 
 if __name__=='__main__':unittest.main()
+
+class NativeRateTilt872(unittest.TestCase):
+    def test_authored_rate_axes_keep_literal195_and_native_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);write_bundle195(root/'own.bundle');catalog=Catalog(root/'out');convert_krita(root/'own.bundle',catalog)
+            self.assertEqual(catalog.skipped,[])
+            records={Path(r['source']).stem:r['descriptor'] for r in catalog.brushes}
+            for name,control in [('rate-xtilt','kritaTiltX'),('rate-declination','kritaTiltElevation')]:
+                descriptor=records[name];self.assertEqual(descriptor['version'],195)
+                self.assertEqual(descriptor['behavior']['timing']['rateDynamics'][0]['control'],control)

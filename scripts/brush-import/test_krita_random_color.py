@@ -1,13 +1,54 @@
 """Missing native random options must survive as independent response inputs."""
 from pathlib import Path
 import copy
+import io
 import tempfile
 import unittest
 import convert
 from PIL import Image,PngImagePlugin
-from krita_import import convert_krita
+from krita_import import convert_krita, preset
+from test_krita import kpp
 
 class RandomOptionTests(unittest.TestCase):
+    def test_pixel_color_source_is_reported_only_when_used(self):
+        for source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
+            with self.subTest(source=source):
+                result=self.brush({'ColorSource/Type':source})
+                notes=[n for n in result['compatibility'] if n['feature']=='colorSource']
+                self.assertEqual(len(notes),1)
+                self.assertEqual(notes[0]['status'],'unsupported')
+                self.assertIn(source,notes[0]['detail'])
+                self.assertTrue(any('colorSource:' in w for w in result['warnings']))
+        for params in ({},{'ColorSource/Type':'plain'},{'ColorSource/Type':'unknown'}):
+            self.assertFalse(any(n['feature']=='colorSource' for n in self.brush(params)['compatibility']))
+        combined=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixSensor':'<params id="pressure"/>','PaintOpAction':'2'})
+        self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in combined['compatibility']))
+
+    def test_image_stamp_ignores_selected_color_source(self):
+        image=Image.new('RGBA',(2,2),(40,80,160,255));raw=io.BytesIO();image.save(raw,format='PNG')
+        definition='<Brush type="png_brush" filename="tip.png" brushApplication="1"/>'
+        data=kpp(definition,resources='<param name="ColorSource/Type">gradient</param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            result=preset(data,'stamp.kpp',convert.Catalog(Path(tmp)),{'tip.png':raw.getvalue()})
+            self.assertFalse(any(n['feature']=='colorSource' for n in result['compatibility']))
+
+    def test_gradient_tip_color_source_depends_on_source_class_and_canvas_gradient(self):
+        image=Image.new('RGBA',(2,2),(40,80,160,255));raw=io.BytesIO();image.save(raw,format='PNG')
+        definition='<Brush type="png_brush" filename="tip.png" brushApplication="3"/>'
+        for source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
+            with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
+                data=kpp(definition,resources='<param name="ColorSource/Type">'+source+'</param>')
+                result=preset(data,'gradient.kpp',convert.Catalog(Path(tmp)),{'tip.png':raw.getvalue()})
+                note=next(n for n in result['compatibility'] if n['feature']=='colorSource')
+                self.assertEqual(note['status'],'approximate' if source in ('gradient','uniform_random') else 'unsupported')
+                self.assertIn('Without a valid gradient' if note['status']=='unsupported' else 'without one',note['detail'])
+                self.assertIn('red fallback',note['detail'])
+                self.assertIn('stroke time',note['detail'])
+                if source in ('pattern','lockedpattern'):
+                    self.assertIn('If no canvas pattern is available, Krita falls back to plain color.',note['detail'])
+                else:
+                    self.assertNotIn('no canvas pattern',note['detail'])
+
     def brush(self,params):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'Generic.kpp'
@@ -72,6 +113,24 @@ class RandomOptionTests(unittest.TestCase):
         self.assertAlmostEqual(control['curve']['samples'][-1],.5+.22*(.591495-.5))
         self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
         convert.validate_portable_profile(result['descriptor'])
+
+    def test_pixel_hue_pressure_strength_scales_about_neutral(self):
+        result=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hUseSameCurve':'false','hSensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>'})
+        control=result['descriptor']['behavior']['colorAdjustment']['hue']
+        self.assertEqual(control['control'],'pressure')
+        curve=control['curve'];self.assertEqual(curve,[[0,.25],[1,.75]])
+        self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
+        convert.validate_portable_profile(result['descriptor'])
+
+    def test_pixel_hue_speed_and_distance_keep_nonunit_strength(self):
+        for sensor in ('speed','distance'):
+            with self.subTest(sensor=sensor):
+                result=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hUseSameCurve':'false','hSensor':'<params id="'+sensor+'"><curve>0,0;1,1;</curve></params>'})
+                control=result['descriptor']['behavior']['colorAdjustment']['hue']
+                self.assertEqual(control['control'],sensor)
+                self.assertEqual(control['curve'],[[0,.25],[1,.75]])
+                self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
+                convert.validate_portable_profile(result['descriptor'])
 
     def test_saturation_speed_preserves_strength_and_input(self):
         result=self.brush({'Pressures':'true','sValue':'.42','sSensor':'<params id="speed"/>','sUseCurve':'true'})
@@ -162,3 +221,68 @@ class DabProgressTests(unittest.TestCase):
             validate_portable_dynamics([dict(c,minimum=0,jitter=0)])
         for c in [{'control':'dabProgress','period':0,'periodic':False},{'control':'strokeRandom','randomStream':-1},{'control':'pressure','period':1,'periodic':False},{'control':'random','randomStream':0},{'control':'dabProgress','period':True,'periodic':False}]:
             with self.assertRaises(ValueError): validate_portable_dynamics([dict(c,minimum=0,jitter=0)])
+
+class PixelDarken230Tests(RandomOptionTests):
+    def test_public_pressure_darken_strength(self):
+        for strength in ('0.5','1'):
+            record=self.brush({'PressureDarken':'true','DarkenValue':strength,'DarkenUseCurve':'true','DarkenSensor':'<params id="pressure"/>'})
+            d=record['descriptor'];self.assertEqual(d['version'],230)
+            self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-float(strength))
+            self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+            self.assertTrue(any(w.startswith('darken230:') for w in record['warnings']))
+
+    def test_public_static_darken_ignores_sensor(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'false','DarkenSensor':'<params id="pressure"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('off',-.5))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelPerspective872Tests(RandomOptionTests):
+    def test_public_flow_and_size_like_accept_perspective_curve(self):
+        for option in ('Flow','Ratio','Spacing','Softness','Sharpness'):
+            with self.subTest(option=option):
+                record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="perspective"><curve>0,0;1,0.4;</curve></params>'})
+                self.assertFalse(any(n['status']=='unsupported' and option in n['feature'] and 'perspective' in n['detail'] for n in record['compatibility']))
+
+class PixelPressureIn231Tests(RandomOptionTests):
+    def test_public_pressurein_for_size_opacity_and_flow(self):
+        for option in ('Size','Opacity','Flow'):
+            with self.subTest(option=option):
+                record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="pressurein"><curve>0,0;1,1;</curve></params>'})
+                d=record['descriptor'];self.assertEqual(d['version'],231)
+                self.assertEqual(d['behavior']['modulations'][option.lower()][0]['control'],'pressureIn')
+                self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelDarkenBitmap230Tests(unittest.TestCase):
+    def test_public_bitmap_alpha_mask_keeps_pressure_darken(self):
+        img=Image.new('L',(4,4),128);buf=io.BytesIO();img.save(buf,format='PNG')
+        definition='<Brush type="png_brush" filename="mask.png" brushApplication="0"/>'
+        data=kpp(definition,resources='<param name="PressureDarken">true</param><param name="DarkenValue">0.5</param><param name="DarkenUseCurve">true</param><param name="DarkenSensor"><![CDATA[<params id="pressure"/>]]></param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
+            self.assertEqual(d['version'],230);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
+            self.assertEqual(d['behavior']['dynamics']['brightness']['strength'],-.5)
+
+class PixelPressureInBitmap231Tests(unittest.TestCase):
+    def test_public_bitmap_pressurein_is_retained(self):
+        img=Image.new('L',(4,4),128);buf=io.BytesIO();img.save(buf,format='PNG')
+        definition='<Brush type="png_brush" filename="mask.png" brushApplication="0"/>'
+        data=kpp(definition,resources='<param name="PressureOpacity">true</param><param name="OpacityUseCurve">true</param><param name="OpacitySensor"><![CDATA[<params id="pressurein"/>]]></param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            record=preset(data,'bitmap.kpp',convert.Catalog(Path(tmp)),{'mask.png':buf.getvalue()});d=record['descriptor']
+            self.assertEqual(d['version'],231);self.assertEqual(d['tip']['kind'],'bitmap');self.assertIn('mask',d['tip'])
+            self.assertEqual(d['behavior']['modulations']['opacity'][0]['control'],'pressureIn')
+
+class PixelDarkenSpeed230Tests(RandomOptionTests):
+    def test_public_speed_darken_retains_strength(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'true','DarkenSensor':'<params id="speed"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength']),('speed',-.5))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+
+class PixelDarkenDistance230Tests(RandomOptionTests):
+    def test_public_distance_darken_retains_period(self):
+        record=self.brush({'PressureDarken':'true','DarkenValue':'0.5','DarkenUseCurve':'true','DarkenSensor':'<params id="distance" length="30" periodic="0"/>'})
+        d=record['descriptor'];self.assertEqual(d['version'],230)
+        c=d['behavior']['dynamics']['brightness'];self.assertEqual((c['control'],c['strength'],c['period']),('distance',-.5,30))
+        self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))

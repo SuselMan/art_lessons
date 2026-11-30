@@ -10,6 +10,26 @@ from krita_import import convert_krita,preset
 from convert import portable_bundle
 
 class CurveFade195Tests(unittest.TestCase):
+    def test_timed_native_qvariant_checked_and_usecurve(self):
+        raw=next(raw for name,engine,raw in corpus195() if name=='host-default-curvebrush')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for option,key in (('Line width','width'),('Curves opacity','opacity')):
+                baseline=None
+                for label,typed,value in (('canonical',False,'true'),('string-yes',False,'yes'),('string-no',False,'no'),('bytes-yes',True,'yes'),('bytes-no',True,'no'),('upper',False,'YES'),('space',False,' false '),('bytes-space',True,' false ')):
+                    with self.subTest(option=option,label=label):
+                        node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+                        for prop,val in (('Pressure'+option,value),(option+'UseCurve',value),(option+'Sensor','<params id="pressure"><curve>0,0;1,1;</curve></params>')):
+                            for old in list(node.findall('param')):
+                                if old.get('name')==prop:node.remove(old)
+                            child=ET.SubElement(node,'param',name=prop)
+                            if typed and prop!=option+'Sensor':child.set('type','bytearray');child.text=base64.b64encode(val.encode()).decode()
+                            else:child.text=val
+                        p=root/(key+'-'+label+'.kpp');p.write_bytes(png_preset(node));c=Catalog(root/(key+'-'+label));convert_krita(p,c)
+                        self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195)
+                        controls=d['curveTrace']['dynamics'][key];self.assertTrue(controls)
+                        if baseline is None:baseline=controls
+                        else:self.assertEqual(controls,baseline)
     def test_public_native_portable_and_legacy_warning_scope(self):
         raw=next(raw for name,engine,raw in corpus195()if name=='host-default-curvebrush')
         def source(sensor='fade',extra=None):

@@ -5,6 +5,7 @@ from legacy_color_smudge_minmax172 import legacy_color_smudge_minmax172_scope, v
 """Offline, bounded brush archive reader. Pillow is used only for raster conversion."""
 from legacy_color_smudge_overlay154 import legacy_color_smudge_overlay154_scope, validate_legacy_color_smudge_overlay154
 from clone_healing152 import validate_clone_healing152
+from pixel_modulo import MODULO_MODES, pixel_modulo_scope
 from pixel_original_dual151 import pixel_original_dual151_scope, validate_pixel_original_dual151
 from pixel_original_hsv150 import pixel_original_hsv150_scope, validate_pixel_original_hsv150
 from pixel_gradient_wash138 import pixel_gradient_wash138_scope
@@ -451,63 +452,7 @@ def photoshop(path,catalog):
         except ValueError as e: catalog.skipped.append({'name':name,'reasons':[str(e)]})
 
 
-def validate_portable_dynamics(controls):
-    def finite(value,low=0,high=1):
-        return type(value) in (int,float) and math.isfinite(value) and low<=value<=high
-    if not isinstance(controls,list) or len(controls)>4: raise ValueError('Invalid portable dynamic count')
-    def keyed(source,kind="qt5Taus88"):
-        return (isinstance(source,dict) and set(source)=={'kind','key'} and source.get('kind')==kind
-                and isinstance(source.get('key'),str) and '\0' not in source['key']
-                and 1<=len(source['key'].encode('utf-16-le','surrogatepass'))//2<=128)
-    for control in controls:
-        if isinstance(control,dict) and 'combine'in control:
-            c=control['combine']
-            if (set(control)!={'control','minimum','jitter','combine'} or control.get('control')!='off' or not finite(control.get('minimum'),0,0) or not finite(control.get('jitter'),0,0)
-                    or not isinstance(c,dict) or set(c)-{'mode','scaling','additive','constant','absolute','policy'} or c.get('mode')not in('product','sum','max','min','difference')
-                    or not isinstance(c.get('scaling'),list) or not isinstance(c.get('additive'),list)):
-                raise ValueError('Invalid portable combined dynamic')
-            if 'policy'in c and c['policy'] not in ('native-scatter-v1','native-hue-v1','native-hsv-strength-v1','native-darken-v1'):raise ValueError('Invalid combined dynamic policy')
-            if c.get('policy')=='native-darken-v1' and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control')!='pressure' or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control')!='random'):raise ValueError('Invalid native darken combination')
-            if c.get('policy')=='native-hue-v1' and (c['mode']!='product' or 'constant'in c or 'absolute'in c or len(c['scaling'])>1 or not 1<=len(c['additive'])<=2 or any(not isinstance(v,dict)or v.get('control')not in ('pressure','time','distance') for v in c['scaling']) or any(not isinstance(v,dict)or v.get('control')not in ('random','strokeRandom') for v in c['additive'])):raise ValueError('Invalid native hue combination')
-            if c.get('policy')=='native-hsv-strength-v1' and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control') not in ('pressure','speed','time','distance') or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control') not in ('random','strokeRandom')):raise ValueError('Invalid native HSV strength combination')
-            if 'constant'in c and not finite(c['constant'],0,4 if c.get('policy')=='native-scatter-v1'else 1):raise ValueError('Invalid combined dynamic constant')
-            children=c['scaling']+c['additive']
-            absolute=c.get('absolute')
-            if absolute is not None:
-                if (not isinstance(absolute,dict)or set(absolute)!={'locked','angleOffset','curve'}or type(absolute.get('locked'))is not bool or not finite(absolute.get('angleOffset'),-360,360)):raise ValueError('Invalid combined absolute angle')
-                validate_portable_dynamics([{'control':'off','minimum':0,'jitter':0,'curve':absolute['curve']}])
-            if not (1<=len(children)<=16 or len(children)==0 and absolute is not None) or any(not isinstance(child,dict)or'combine'in child for child in children):raise ValueError('Invalid portable combined dynamic leaves')
-            for child in children:validate_portable_dynamics([child])
-            continue
-        if (not isinstance(control,dict) or set(control)-{'control','minimum','jitter','strength','fade','curve','randomStream','randomSource','period','periodic'}
-                or control.get('control') not in ('pressureIn','perspective','barrelRotation','tangentialPressure','off','pressure','tilt','speed','fade','direction','initialDirection','tiltElevation','tiltX','tiltY','azimuth','tiltDirection','random','strokeRandom','dabProgress','time','distance')
-                or (control.get('control')=='strokeRandom' and not (
-                    ('randomSource' not in control and type(control.get('randomStream')) is int and 0<=control['randomStream']<=4294967295)
-                    or ('randomStream' not in control and keyed(control.get('randomSource')))))
-                or (control.get('control')=='random' and ('randomStream' in control or 'randomSource' in control and not keyed(control['randomSource'],'grafettoSourceTime-v1')))
-                or (control.get('control')not in('strokeRandom','random') and ('randomStream' in control or 'randomSource' in control))
-                or (control.get('control')in('dabProgress','time','distance') and (type(control.get('period')) is not int or not 1<=control['period']<=(2147483647 if control['control']!='dabProgress'else 1000000) or type(control.get('periodic')) is not bool))
-                or (control.get('control')not in('dabProgress','time','distance') and ('period' in control or 'periodic' in control))
-                or not finite(control.get('minimum')) or not finite(control.get('jitter'))
-                or ('strength' in control and not finite(control['strength'],-1,1))
-                or ('fade' in control and not finite(control['fade'],.001,100000))):
-            raise ValueError('Invalid portable dynamic')
-        if 'curve' not in control: continue
-        curve=control['curve']
-        if isinstance(curve,dict):
-            if (set(curve)-{'kind','samples','endpointEpsilon','preserveInputSign'} or curve.get('kind')!='uniform'
-                    or not isinstance(curve.get('samples'),list) or not 2<=len(curve['samples'])<=256
-                    or any(not finite(v) for v in curve['samples'])
-                    or ('endpointEpsilon' in curve and not finite(curve['endpointEpsilon'],0,.001))
-                    or ('preserveInputSign' in curve and type(curve['preserveInputSign']) is not bool)):
-                raise ValueError('Invalid portable dynamic transfer')
-        elif isinstance(curve,list) and 2<=len(curve)<=256:
-            previous=-1
-            for point in curve:
-                if not isinstance(point,list) or len(point)!=2 or not all(finite(v) for v in point) or point[0]<=previous:
-                    raise ValueError('Invalid portable dynamic knots')
-                previous=point[0]
-        else: raise ValueError('Invalid portable dynamic curve')
+from portable_dynamics import validate_portable_dynamics
 
 
 def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native195=False):
@@ -571,7 +516,38 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
         if gradient and 'positionDynamics' in foreground:validate_portable_dynamics(foreground['positionDynamics'])
 
 
-def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None):
+def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None,native265Root=None):
+    from mypaint_sampling257 import sampling_profile
+    descriptor=sampling_profile(descriptor,parent)
+    tip=descriptor.get('tip')
+    if isinstance(tip,dict) and 'generatorSize' in tip:
+        g=tip['generatorSize']
+        if (not isinstance(g,dict) or set(g)-{'version','authoredDiameter','masterCoefficient','maxDiameter'}
+                or type(g.get('version')) is not int or g['version']!=1 or type(g.get('authoredDiameter')) not in (int,float) or g['authoredDiameter']!=0
+                or tip.get('kind') not in ('round','procedural') or ('masterCoefficient' in g)!=('maxDiameter' in g)):
+            raise ValueError('Invalid auto-generator size option')
+        if 'masterCoefficient' in g and (parent is None or type(g['masterCoefficient']) not in (int,float) or not math.isfinite(g['masterCoefficient']) or not .01<=g['masterCoefficient']<=8 or type(g['maxDiameter']) not in (int,float) or g['maxDiameter']!=3000):
+            raise ValueError('Invalid child auto-generator master policy')
+    if descriptor.get('version')==262:
+        from image_stamp_erase262 import image_stamp_erase_scope
+        if parent is not None or not image_stamp_erase_scope(descriptor):raise ValueError('Invalid IMAGESTAMP erase262 scope')
+    wide_filter=descriptor.get('filter')
+    if isinstance(wide_filter,dict) and wide_filter.get('kind') in ('gaussian','unsharp') and any(type(wide_filter.get(k)) in (int,float) and wide_filter[k]>16 for k in ('radiusX','radiusY')):
+        b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None;m=descriptor.get('mixer')
+        if (parent is not None or descriptor.get('version')!=52 or descriptor.get('model')!='mixer' or descriptor.get('paperInteraction')!=0
+                or type(wide_filter.get('version')) is not int or wide_filter['version']!=1 or set(wide_filter)!={'version','kind','radiusX','radiusY','amount','threshold','lightnessOnly'}
+                or any(type(wide_filter.get(k)) not in (int,float) or not math.isfinite(wide_filter[k]) or not 0<=wide_filter[k]<=19 for k in ('radiusX','radiusY'))
+                or wide_filter.get('kind')=='unsharp' and wide_filter.get('radiusX')!=wide_filter.get('radiusY')
+                or type(wide_filter.get('amount')) not in (int,float) or not 0<=wide_filter['amount']<=99.99
+                or type(wide_filter.get('threshold')) not in (int,float) or not 0<=wide_filter['threshold']<=255 or type(wide_filter.get('lightnessOnly')) is not bool
+                or not isinstance(m,dict) or m.get('source')!='previousCanvas' or any(k in m for k in ('algorithm','foreground','sampling','paintThickness'))
+                or not isinstance(b,dict) or b.get('version')!=2 or ('erase' in b and b['erase'] is not False) or any(k in b for k in ('dual','timing','wetMix','taper'))
+                or not isinstance(r,dict) or r.get('accumulation')!='directOver' or r.get('blendMode')!='normal' or r.get('wetEdges')!=0 or r.get('burntEdges')!=0
+                or any(k in descriptor for k in ('deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','mypaint','tangentNormal'))):
+            raise ValueError('Invalid wide spatial Filter brush scope')
+    if descriptor.get('version')==258:
+        from round_marker258 import has_round_marker258_scope
+        if parent is not None or not has_round_marker258_scope(descriptor):raise ValueError('Invalid Round Marker258 scope')
     def hue_policies(v):
         if isinstance(v,dict):return ([v]if isinstance(v.get('combine'),dict)and v['combine'].get('policy')=='native-hue-v1'else[])+[c for key,child in v.items() if key!='brush' for c in hue_policies(child)]
         return [c for child in v for c in hue_policies(child)]if isinstance(v,list)else[]
@@ -621,6 +597,11 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation')!='alphaDarken'):
             raise ValueError('Color Mix197 requires an ordinary root Pixel wash')
         validate_portable_dynamics([{'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
+    c=descriptor.get('clone')
+    if descriptor.get('version')==213 or isinstance(c,dict) and 'resetSourcePoint' in c:
+        b=descriptor.get('behavior');r=b.get('rendering') if isinstance(b,dict) else None
+        if parent is not None or descriptor.get('version') not in (213,220) or not isinstance(c,dict) or set(c)!={'version','moveSourcePoint','resetSourcePoint'} or type(c.get('version')) is not int or c['version']!=1 or c.get('moveSourcePoint') is not True or c.get('resetSourcePoint') is not True or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or any(k in descriptor and not(k=='texture' and descriptor.get('version')==220) for k in ('mixer','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','mypaint','tangentNormal')) or not isinstance(b,dict) or b.get('version')!=2 or any(k in b for k in ('dual','timing','wetMix','taper')) or not isinstance(r,dict) or r.get('accumulation')!='directOver' or r.get('blendMode')!='normal' or r.get('wetEdges')!=0 or r.get('burntEdges')!=0:
+            raise ValueError('Invalid Clone Reset213 scope')
     clone_radial_aa200=descriptor.get('version')==200
     if clone_radial_aa200:
         tip=descriptor.get('tip',{});behavior=descriptor.get('behavior',{});render=behavior.get('rendering',{}) if isinstance(behavior,dict) else {};clone=descriptor.get('clone')
@@ -693,13 +674,28 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==203:
         from bristle_wash135 import bristle_wash135_scope
         if parent is not None or not bristle_wash135_scope(descriptor):raise ValueError('Invalid Bristle Wash203 scope')
-    if descriptor.get('version')==202:
+    whole212=parent if parent is not None else descriptor
+    particle212=False
+    if isinstance(whole212,dict) and whole212.get('version')==212:
+        from native_particle_mask212 import particle_mask212_scope
+        particle212=particle_mask212_scope(whole212) and (parent is None and descriptor is whole212 or parent is whole212 and whole212['behavior']['dual']['brush'] is descriptor)
+    if descriptor.get('version')==212 and not particle212:raise ValueError('Invalid Particle mask212 scope')
+    if particle212:mask190=True
+    elif descriptor.get('version')==202:
         from native_pixel202 import scope202
         if parent is not None or not scope202(descriptor):raise ValueError('Invalid native202 scope')
+        mask190=True
+    elif native265Root is not None:
+        from hatching_wash223 import hatching_mask_wash265_candidate
+        if not hatching_mask_wash265_candidate(native265Root) or not (descriptor is native265Root and parent is None or parent is native265Root and native265Root['behavior']['dual']['brush'] is descriptor):raise ValueError('Invalid actual265 component authority')
         mask190=True
     elif native195Root is not None:
         from independent_mask190 import component190
         if parent is not native195Root or native195Root.get('version')!=195 or native195Root.get('behavior',{}).get('dual',{}).get('brush')is not descriptor or descriptor.get('version')not in(190,191)or not component190(descriptor,False,descriptor['version']):raise ValueError('Invalid actual195 child component authority')
+        mask190=True
+    elif native194Root is not None:
+        from independent_mask190 import component190
+        if parent is not native194Root or native194Root.get('version')!=194 or native194Root.get('behavior',{}).get('dual',{}).get('brush')is not descriptor or descriptor.get('version')!=190 or not component190(descriptor,False,190):raise ValueError('Invalid actual194 child component authority')
         mask190=True
     elif native195:mask190=True
     elif sketchSpray194:
@@ -719,11 +715,37 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if not texture191_role(descriptor,parent):raise ValueError('Missing191 profile component authority')
         mask190=True
     else:mask190=validate_independent_mask190(descriptor,parent)
+    mypaint255=descriptor.get('mypaint')
+    has_erase255=isinstance(mypaint255,dict) and 'kritaEraseResetBase' in mypaint255
+    if descriptor.get('version')==256:
+        from mypaint_legacy156 import validate_mypaint_legacy156
+        validate_mypaint_legacy156(descriptor,parent)
+    if descriptor.get('version')==255 or has_erase255 and descriptor.get('version')!=256:
+        if (parent is not None or descriptor.get('version')!=255 or not isinstance(mypaint255,dict) or
+            type(mypaint255.get('kritaEraseResetBase')) is not bool or mypaint255.get('erase') is not True or
+            'surfacePolicy' in mypaint255 or not isinstance(descriptor.get('behavior'),dict) or
+            'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint external erase255 scope')
+        b=descriptor['behavior']
+        if (set(b)!={'version','rendering'} or b.get('version')!=2 or
+            b.get('rendering')!={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'} or
+            descriptor.get('tip')!={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}):
+            raise ValueError('Invalid MyPaint external erase255 rendering scope')
+        if any(type(b['rendering'][k]) not in(int,float) for k in ('wetEdges','burntEdges')) or any(type(descriptor['tip'][k]) not in(int,float) for k in ('hardness','aspect','angle')) or type(b['version']) is not int:
+            raise ValueError('Invalid MyPaint external erase255 rendering types')
+        # Reuse the complete legacy schema validator on a structural proxy;
+        # 255 additionally forbids paint_mode, as does the shared validator.
+        from mypaint_legacy156 import validate_mypaint_legacy156
+        proxy_m=dict(mypaint255);del proxy_m['kritaEraseResetBase'];proxy_m['surfacePolicy']='krita-legacy-v1'
+        validate_mypaint_legacy156({**descriptor,'version':156,'mypaint':proxy_m},parent)
+        from mypaint_import import SETTINGS
+        if any(s['id']==SETTINGS['paint_mode']['id'] and (s['base']!=0 or s['inputs']) for s in mypaint255['settings']):
+            raise ValueError('Invalid MyPaint external erase255 paint mode')
     if not mask190:
         """Bound the portable Python boundary; shared isBrushLibrary remains the
         authoritative whole-library validator before installation."""
         from mypaint_legacy156 import validate_mypaint_legacy156
         validate_mypaint_legacy156(descriptor,parent)
+        if descriptor.get('version')==244 and (parent is not None or not isinstance(descriptor.get('mypaint'),dict) or 'surfacePolicy' in descriptor['mypaint'] or not isinstance(descriptor.get('behavior'),dict) or 'timing' in descriptor['behavior']):raise ValueError('Invalid MyPaint tilt244 scope')
         from bristle_soak139 import validate_bristle_soak139,validate_bristle_initialization141
         validate_bristle_soak139(descriptor,parent)
         validate_bristle_initialization141(descriptor,parent)
@@ -785,7 +807,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     behavior=descriptor.get('behavior',{})
     if isinstance(behavior,dict):
         rendering=behavior.get('rendering',{})
-        if any(isinstance(behavior.get(k),dict) and any(mode in('hardMixPhotoshop','kritaHardMix') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in('hardMixPhotoshop','kritaHardMix'):raise ValueError('Extended composite is rendering-only')
+        if any(isinstance(behavior.get(k),dict) and any(mode in (*MODULO_MODES,'hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean','parallel','gammaDark','gammaLight','gammaIllumination','glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid','interpolation','interpolation2x','penumbraA','penumbraB','penumbraC','penumbraD','softLightIFS','softLightPegtop','pNormA','pNormB','easyDodge','easyBurn','hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity','hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity','hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness','hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue') for mode in behavior[k].values()) for k in ('grain','dual','wetMix')) or isinstance(rendering,dict) and rendering.get('burntEdgesMode')in(*MODULO_MODES,'hardMixPhotoshop','kritaHardMix','allanon','grainMerge','grainExtract','negation','additiveSubtractive','arcTangent','geometricMean','parallel','gammaDark','gammaLight','gammaIllumination','glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid','interpolation','interpolation2x','penumbraA','penumbraB','penumbraC','penumbraD','softLightIFS','softLightPegtop','pNormA','pNormB','easyDodge','easyBurn','hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity','hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity','hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness','hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'):raise ValueError('Extended composite is rendering-only')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='hardMixPhotoshop' and (descriptor['version']<102 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Photoshop Hard Mix requires root Pixel102')
         if not mask190 and isinstance(rendering,dict) and rendering.get('blendMode')=='kritaHardMix' and (descriptor['version']<104 or (not smudge193 and descriptor.get('model')!='stamp') or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True or any(k in descriptor for k in ('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))):raise ValueError('Krita Hard Mix requires root Pixel104')
     filter_config=descriptor.get('filter')
@@ -821,7 +843,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         dims=sketch.get('maskSize');bounds=tip.get('maskBounds')
         if descriptor['version']<101 or (not smudge193 and descriptor.get('model')!='stamp') or tip.get('kind')!='bitmap' or tip.get('aspect')!=1 or not isinstance(dims,list)or len(dims)!=2 or any(type(n)is not int or not 1<=n<=256 for n in dims)or type(sketch.get('distanceOpacity'))is not bool or any(k in tip and(k!='animation'or not (sketch_gih174_scope(descriptor)or sketch_pressure_gih181_scope(descriptor)or sketch_angular_gih182_scope(descriptor)))for k in('color','animation','material','imageSampling','profile','autoNoise','autoShape'))or not isinstance(bounds,dict):raise ValueError('Invalid portable Sketch101 mask')
     noise=tip.get('autoNoise')
-    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version')!=204:raise ValueError('Hatching mask noise requires revision204')
+    if noise is not None and descriptor.get('hatching') is not None and descriptor.get('version') not in (204,265,266,267):raise ValueError('Hatching mask noise requires revision204 or 266')
     if noise is not None and(not isinstance(noise,dict)or set(noise)!={'version','density','randomness'}or type(noise.get('version'))is not int or noise['version']!=1
             or not all(type(noise.get(k))in(int,float)and math.isfinite(noise[k])and 0<=noise[k]<=1 for k in('density','randomness'))
             or (not smudge193 and descriptor.get('model')!='stamp')or tip.get('kind')!='procedural'or not isinstance(profile,dict)or profile.get('kind')not in('standard','gaussian','radialCurve','radialCurveSoftness','gaussian2D','curveRectangle','curveRectangleSoftness')):raise ValueError('Invalid portable auto mask noise')
@@ -949,6 +971,195 @@ def portable_bundle(path,catalog):
     trusted_raw_assets={asset['id']:raw for asset,raw in validated}
     asset_sizes={asset['id']:asset['size'] for asset,_ in validated}
     def validate_descriptor(d,depth=0,parent=None):
+        if isinstance(d,dict) and 'behavior' in d:
+            behavior=d['behavior']
+            if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):
+                raise ValueError('Invalid portable brush behavior')
+        trace=d.get('curveTrace') if isinstance(d,dict) else None
+        if isinstance(d,dict) and (d.get('version')==259 or isinstance(trace,dict) and trace.get('version')==3):
+            if (depth or d.get('version') not in (167,195,215,225,259) or not isinstance(trace,dict)
+                or trace.get('version')!=3 or set(trace)-{'version','history','smoothing','connect','opacity','dynamics'}
+                or type(trace.get('history')) is not int or not 1<=trace['history']<=300
+                or type(trace.get('connect')) is not bool or type(trace.get('smoothing')) is not bool
+                or type(trace.get('opacity')) not in (int,float) or not 0<=trace['opacity']<=1
+                or d.get('model')!='stamp' or d.get('tip',{}).get('kind')!='round' or d.get('paperInteraction')!=0):
+                raise ValueError('Invalid portable native Curve pen')
+            behavior=d.get('behavior',{})
+            tip=d.get('tip',{})
+            response=d.get('sizeByPressure')
+            if (tip.get('aspect')!=1 or not isinstance(response,list) or len(response)<2
+                or any(not isinstance(p,list) or len(p)!=2 or p[1]!=1 for p in response)
+                or any(k in d for k in ('spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','clone','filter','mypaint','tangentNormal'))
+                or any(k in behavior for k in ('dual','wetMix','taper')) or behavior.get('version')!=2
+                or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('blendMode')!='normal'
+                or d.get('version') not in (195,167) and 'timing' in behavior):
+                raise ValueError('Invalid portable native Curve rendering configuration')
+            dynamics=trace.get('dynamics',{})
+            if not isinstance(dynamics,dict) or set(dynamics)-{'width','opacity'}:raise ValueError('Invalid Curve dynamics')
+            for controls in dynamics.values():validate_portable_dynamics(controls)
+        if isinstance(d,dict) and d.get('version')==234:
+            from gih_random234 import gih_random234_scope
+            if depth or not gih_random234_scope(d):raise ValueError('Invalid wide random GIH scope')
+            frames=d['tip']['animation']['frames']
+            if any(a not in asset_sizes for a in frames) or len(frames)*asset_sizes[frames[0]]**2>1024*1024:raise ValueError('Wide random GIH bank exceeds limit')
+        hsy_behavior=d.get('behavior') if isinstance(d,dict) else None
+        hsy_render=hsy_behavior.get('rendering') if isinstance(hsy_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version') == 268 or isinstance(hsy_render,dict) and hsy_render.get('blendMode') in MODULO_MODES):
+            if depth or not pixel_modulo_scope(d):
+                raise ValueError('Invalid Pixel Modulo scope')
+        if isinstance(d,dict) and (d.get('version')==254 or isinstance(hsy_render,dict) and hsy_render.get('blendMode') in ('hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity')):
+            from pixel_hsy254 import pixel_hsy254_scope
+            if depth or not pixel_hsy254_scope(d):raise ValueError('Invalid PixelHsy254 scope')
+        hsl_behavior=d.get('behavior') if isinstance(d,dict) else None
+        hsl_render=hsl_behavior.get('rendering') if isinstance(hsl_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==253 or isinstance(hsl_render,dict) and hsl_render.get('blendMode') in ('hslColor','hslHue','hslSaturation','hslIncreaseSaturation','hslDecreaseSaturation','hslLightness','hslIncreaseLightness','hslDecreaseLightness')):
+            from pixel_hsl253 import pixel_hsl253_scope
+            if depth or not pixel_hsl253_scope(d):raise ValueError('Invalid PixelHsl253 scope')
+        hsi_behavior=d.get('behavior') if isinstance(d,dict) else None
+        hsi_render=hsi_behavior.get('rendering') if isinstance(hsi_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==252 or isinstance(hsi_render,dict) and hsi_render.get('blendMode') in ('hsiColor','hsiHue','hsiSaturation','hsiIncreaseSaturation','hsiDecreaseSaturation','hsiIntensity','hsiIncreaseIntensity','hsiDecreaseIntensity')):
+            from pixel_hsi252 import pixel_hsi252_scope
+            if depth or not pixel_hsi252_scope(d):raise ValueError('Invalid PixelHsi252 scope')
+        hsv_behavior=d.get('behavior') if isinstance(d,dict) else None
+        hsv_render=hsv_behavior.get('rendering') if isinstance(hsv_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==251 or isinstance(hsv_render,dict) and hsv_render.get('blendMode') in ('hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue')):
+            from pixel_hsv251 import pixel_hsv251_scope
+            if depth or not pixel_hsv251_scope(d):raise ValueError('Invalid PixelHsv251 scope')
+        easy_behavior=d.get('behavior') if isinstance(d,dict) else None
+        easy_render=easy_behavior.get('rendering') if isinstance(easy_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==250 or isinstance(easy_render,dict) and easy_render.get('blendMode') in ('easyDodge','easyBurn')):
+            from pixel_easy250 import pixel_easy250_scope
+            if depth or not pixel_easy250_scope(d):raise ValueError('Invalid PixelEasy250 scope')
+        pnorm_behavior=d.get('behavior') if isinstance(d,dict) else None
+        pnorm_render=pnorm_behavior.get('rendering') if isinstance(pnorm_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==247 or isinstance(pnorm_render,dict) and pnorm_render.get('blendMode') in ('pNormA','pNormB')):
+            from pixel_pnorm247 import pixel_pnorm247_scope
+            if depth or not pixel_pnorm247_scope(d):raise ValueError('Invalid PixelPNorm247 scope')
+        soft_variants_behavior=d.get('behavior') if isinstance(d,dict) else None
+        soft_variants_render=soft_variants_behavior.get('rendering') if isinstance(soft_variants_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==249 or isinstance(soft_variants_render,dict) and soft_variants_render.get('blendMode') in ('softLightIFS','softLightPegtop')):
+            from pixel_soft_variants249 import pixel_soft_variants249_scope
+            if depth or not pixel_soft_variants249_scope(d):raise ValueError('Invalid PixelSoftVariants249 scope')
+        penumbra_behavior=d.get('behavior') if isinstance(d,dict) else None
+        penumbra_render=penumbra_behavior.get('rendering') if isinstance(penumbra_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==248 or isinstance(penumbra_render,dict) and penumbra_render.get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD')):
+            from pixel_penumbra248 import pixel_penumbra248_scope
+            if depth or not pixel_penumbra248_scope(d):raise ValueError('Invalid PixelPenumbra248 scope')
+        interpolation_behavior=d.get('behavior') if isinstance(d,dict) else None
+        interpolation_render=interpolation_behavior.get('rendering') if isinstance(interpolation_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==246 or isinstance(interpolation_render,dict) and interpolation_render.get('blendMode') in ('interpolation','interpolation2x')):
+            from pixel_interpolation246 import pixel_interpolation246_scope
+            if depth or not pixel_interpolation246_scope(d):raise ValueError('Invalid PixelInterpolation246 scope')
+        quadratic_behavior=d.get('behavior') if isinstance(d,dict) else None
+        quadratic_render=quadratic_behavior.get('rendering') if isinstance(quadratic_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==245 or isinstance(quadratic_render,dict) and quadratic_render.get('blendMode') in ('glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid')):
+            from pixel_quadratic245 import pixel_quadratic245_scope
+            if depth or not pixel_quadratic245_scope(d):raise ValueError('Invalid PixelQuadratic245 scope')
+        gamma_behavior=d.get('behavior') if isinstance(d,dict) else None
+        gamma_render=gamma_behavior.get('rendering') if isinstance(gamma_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==243 or isinstance(gamma_render,dict) and gamma_render.get('blendMode') in ('gammaDark','gammaLight','gammaIllumination')):
+            from pixel_gamma243 import pixel_gamma243_scope
+            if depth or not pixel_gamma243_scope(d):raise ValueError('Invalid PixelGamma243 scope')
+        parallel_behavior=d.get('behavior') if isinstance(d,dict) else None
+        parallel_render=parallel_behavior.get('rendering') if isinstance(parallel_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==242 or isinstance(parallel_render,dict) and parallel_render.get('blendMode')=='parallel'):
+            from pixel_parallel242 import pixel_parallel242_scope
+            if depth or not pixel_parallel242_scope(d):raise ValueError('Invalid PixelParallel242 scope')
+        geom_behavior=d.get('behavior') if isinstance(d,dict) else None
+        geom_render=geom_behavior.get('rendering') if isinstance(geom_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==241 or isinstance(geom_render,dict) and geom_render.get('blendMode')=='geometricMean'):
+            from pixel_geometric_mean241 import pixel_geometric_mean241_scope
+            if depth or not pixel_geometric_mean241_scope(d):raise ValueError('Invalid PixelGeometricMean241 scope')
+        arc_behavior=d.get('behavior') if isinstance(d,dict) else None
+        arc_render=arc_behavior.get('rendering') if isinstance(arc_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==240 or isinstance(arc_render,dict) and arc_render.get('blendMode')=='arcTangent'):
+            from pixel_arc_tangent240 import pixel_arc_tangent240_scope
+            if depth or not pixel_arc_tangent240_scope(d):raise ValueError('Invalid PixelArcTangent240 scope')
+        addsub_behavior=d.get('behavior') if isinstance(d,dict) else None
+        addsub_render=addsub_behavior.get('rendering') if isinstance(addsub_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==239 or isinstance(addsub_render,dict) and addsub_render.get('blendMode')=='additiveSubtractive'):
+            from pixel_additive_subtractive239 import pixel_additive_subtractive239_scope
+            if depth or not pixel_additive_subtractive239_scope(d):raise ValueError('Invalid PixelAdditiveSubtractive239 scope')
+        negation_behavior=d.get('behavior') if isinstance(d,dict) else None
+        negation_render=negation_behavior.get('rendering') if isinstance(negation_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==238 or isinstance(negation_render,dict) and negation_render.get('blendMode')=='negation'):
+            from pixel_negation238 import pixel_negation238_scope
+            if depth or not pixel_negation238_scope(d):raise ValueError('Invalid PixelNegation238 scope')
+        grain_behavior=d.get('behavior') if isinstance(d,dict) else None
+        grain_render=grain_behavior.get('rendering') if isinstance(grain_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==237 or isinstance(grain_render,dict) and grain_render.get('blendMode') in ('grainMerge','grainExtract')):
+            from pixel_grain237 import pixel_grain237_scope
+            if depth or not pixel_grain237_scope(d):raise ValueError('Invalid PixelGrain237 scope')
+        allanon_behavior=d.get('behavior') if isinstance(d,dict) else None
+        allanon_render=allanon_behavior.get('rendering') if isinstance(allanon_behavior,dict) else None
+        if isinstance(d,dict) and (d.get('version')==236 or isinstance(allanon_render,dict) and allanon_render.get('blendMode')=='allanon'):
+            from pixel_allanon236 import pixel_allanon236_scope
+            if depth or not pixel_allanon236_scope(d):raise ValueError('Invalid PixelAllanon236 scope')
+        if isinstance(d,dict) and d.get('version')==233:
+            from pixel_thin233 import pixel_thin233_scope
+            if depth or not pixel_thin233_scope(d):raise ValueError('Invalid Pixel233 thin auto-mask scope')
+        if isinstance(d,dict) and d.get('version')==232:
+            from particle_erase232 import particle_erase232_scope
+            if depth or not particle_erase232_scope(d):raise ValueError('Invalid Particle Erase232 scope')
+        if isinstance(d,dict) and d.get('version')==231:
+            from pixel_pressurein231 import pixel_pressurein231_scope
+            if depth or not pixel_pressurein231_scope(d):raise ValueError('Invalid Pixel PressureIn231 scope')
+        if isinstance(d,dict) and d.get('version')==230:
+            from pixel_darken230 import pixel_darken230_scope
+            if depth or not pixel_darken230_scope(d):raise ValueError('Invalid Pixel Darken230 scope')
+        from krita_tilt215 import validate_tilt215
+        validate_tilt215(d, depth)
+        if isinstance(d,dict) and d.get('version')==226:
+            from bristle_erase226 import bristle_erase226_scope
+            if depth or not bristle_erase226_scope(d):raise ValueError('Invalid Bristle Erase226 scope')
+        if isinstance(d,dict) and d.get('version')==225:
+            from curve_erase225 import curve_erase225_scope
+            if depth or not curve_erase225_scope(d):raise ValueError('Invalid Curve Erase225 scope')
+        if isinstance(d,dict) and d.get('version')==224:
+            from hatching_erase224 import hatching_erase224_scope
+            if depth or not hatching_erase224_scope(d):raise ValueError('Invalid Hatching Erase224 scope')
+        if isinstance(d,dict) and d.get('version')==223:
+            from hatching_wash223 import hatching_wash223_scope
+            if depth or not hatching_wash223_scope(d):raise ValueError('Invalid Hatching Wash223 scope')
+        if isinstance(d,dict) and d.get('version')==265:
+            from hatching_wash223 import hatching_mask_wash265_candidate
+            from independent_mask190 import validate_mask190_portable
+            def role265(value,owner):
+                whole=owner if owner is not None else value
+                return hatching_mask_wash265_candidate(whole) and (owner is None or whole['behavior']['dual']['brush'] is value)
+            validate_mask190_portable(d,asset_sizes,lambda value,parent=None,**_:validate_portable_profile(value,parent=parent,native265Root=d),validate_portable_dynamics,parent,role_validator=role265,native195=True)
+            return
+        if isinstance(d,dict) and d.get('version')==266:
+            from hatching_wash223 import hatching_noisy_wash266_candidate
+            if depth or not hatching_noisy_wash266_candidate(d):raise ValueError('Invalid Hatching noisy Wash266 scope')
+        if isinstance(d,dict) and d.get('version')==267:
+            from hatching_wash223 import hatching_texture_wash267_candidate
+            if depth or not hatching_texture_wash267_candidate(d):raise ValueError('Invalid Hatching texture Wash267 scope')
+        if isinstance(d,dict) and d.get('version')==263:
+            from hatching_wash223 import hatching_opaque_wash263_scope
+            if depth or not hatching_opaque_wash263_scope(d):raise ValueError('Invalid Hatching opaque Wash263 scope')
+        if isinstance(d,dict) and d.get('version')==222:
+            from hatching_texture222 import hatching_texture222_scope
+            if depth or not hatching_texture222_scope(d):raise ValueError('Invalid Hatching Texture222 scope')
+        if isinstance(d,dict) and d.get('version') in (218,219,220,221):
+            from clone_texture218 import clone_texture218_scope
+            if depth or not clone_texture218_scope(d):raise ValueError('Invalid Clone Texture218 scope')
+        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation'):
+            t=d.get('tangentNormal');b=d.get('behavior')
+            if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
+        if isinstance(d,dict) and d.get('version')==270 and (depth or not deform_timer160_scope(d)):
+            raise ValueError('Invalid Deform270 wide timed scope')
+        if isinstance(d,dict) and d.get('version')==214:
+            from deform_wide214 import deform_wide214_scope
+            if depth or not deform_wide214_scope(d):raise ValueError('Invalid Deform214 wide-spacing scope')
+        if isinstance(d,dict)and d.get('version')==212:
+            from native_particle_mask212 import particle_mask212_scope
+            from independent_mask190 import validate_mask190_portable
+            def role212(value,owner):
+                whole=owner if owner is not None else value
+                return particle_mask212_scope(whole) and (owner is None or whole['behavior']['dual']['brush'] is value)
+            validate_mask190_portable(d,asset_sizes,lambda value,parent=None,**_:validate_portable_profile(value,parent=parent),validate_portable_dynamics,parent,role_validator=role212,native195=True)
+            return
         if isinstance(d,dict)and d.get('version')==202:
             from native_pixel202 import scope202
             from independent_mask190 import validate_mask190_portable
@@ -1014,7 +1225,7 @@ def portable_bundle(path,catalog):
             behavior=d.get('behavior',{})
             if not isinstance(behavior,dict)or not isinstance(behavior.get('modulations'),dict):raise ValueError('Native scatter expression requires one scatter target')
             allowed=behavior['modulations'].get('scatter',[]);scatter=d.get('scatter',{})
-            if len(native_scatter)!=1 or not isinstance(allowed,list)or len(allowed)!=1 or depth or type(d.get('version'))not in(int,float)or d['version']<148 or d.get('model')!='stamp'or not isinstance(scatter,dict)or not isinstance(scatter.get('radius'),(int,float))or not 0<=scatter['radius']<=4 or any(not any(c is a for a in allowed)or c['combine'].get('constant')!=scatter['radius']for c in native_scatter)or behavior.get('dual')or any(k in d for k in('mixer','spray','bristle','sketch','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Native scatter expression requires root Pixel148')
+            if len(native_scatter)!=1 or not isinstance(allowed,list)or len(allowed)!=1 or depth or type(d.get('version'))not in(int,float)or d['version']<148 or d.get('model')!='stamp'or not isinstance(scatter,dict)or not isinstance(scatter.get('radius'),(int,float))or not 0<=scatter['radius']<=5 or any(not any(c is a for a in allowed)or c['combine'].get('constant')!=scatter['radius']for c in native_scatter)or behavior.get('dual')or ('tangentNormal'in d and behavior.get('rendering',{}).get('accumulation')!='directOver')or any(k in d for k in('mixer','spray','bristle','sketch','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint')):raise ValueError('Native scatter expression requires root Pixel or Tangent148')
 
         from spray_wash133 import validate_spray_wash133
         validate_spray_wash133(d,depth)
@@ -1048,13 +1259,26 @@ def portable_bundle(path,catalog):
         child=behavior.get('dual',{}).get('brush',{}) if isinstance(behavior.get('dual',{}),dict) else {}
         child_tip=child.get('tip',{}) if isinstance(child,dict) else {}
         own_animation=tip.get('animation',{});child_animation=child_tip.get('animation',{}) if isinstance(child_tip,dict) else {}
-        if isinstance(child_animation,dict)and child_animation.get('mode')=='dimensions':raise ValueError('Multidimensional GIH secondary is unsupported')
-        validate_dimensions(d,depth)
-        if isinstance(child_animation,dict)and child_animation.get('mode')=='angular':raise ValueError('Angular GIH secondary is unsupported')
-        if (isinstance(own_animation,dict)and own_animation.get('mode')=='velocity')or(isinstance(child_animation,dict)and child_animation.get('mode')=='velocity'):
-            speed=behavior.get('speedInput')
+        from hatching_wash223 import hatching_opaque_wash263_scope, hatching_mask_wash265_candidate, hatching_texture_wash267_candidate, hatching_timed_wash195_scope
+        h=d.get('hatching'); projected={**d,'hatching':{**h,'opaqueBackground':True}} if isinstance(h,dict) else d
+        hatching_gih=not depth and any(f(projected) for f in (hatching_opaque_wash263_scope,hatching_mask_wash265_candidate,hatching_texture_wash267_candidate,hatching_timed_wash195_scope))
+        parent_h=parent.get('hatching') if isinstance(parent,dict) else None
+        projected_parent={**parent,'hatching':{**parent_h,'opaqueBackground':True}} if isinstance(parent_h,dict) else parent
+        child_capability=depth==1 and isinstance(projected_parent,dict) and hatching_mask_wash265_candidate(projected_parent) and parent.get('behavior',{}).get('dual',{}).get('brush') is d
+        validate_dimensions(d,depth,structural_only=hatching_gih or child_capability)
+        if child_capability and isinstance(own_animation,dict):
+            mode=own_animation.get('mode')
+            if mode in ('angular','xtilt','ytilt'):
+                rank=own_animation.get('rank')
+                if type(rank) is not int or not 2<=rank<=256:raise ValueError('Invalid Hatching secondary selector rank')
+                if mode=='angular' and own_animation.get('cursorPolicy')!='first-request-v1':raise ValueError('Invalid Hatching secondary angular policy')
+                if mode in ('xtilt','ytilt') and own_animation.get('roundingPolicy')!='qt5-half-up-v1':raise ValueError('Invalid Hatching secondary tilt policy')
+        if isinstance(child_animation,dict)and child_animation.get('mode') in ('angular','dimensions') and not hatching_gih:raise ValueError('GIH secondary selector is unsupported')
+        from gih_dimensions import uses_mode as animation_uses_mode
+        if animation_uses_mode(own_animation,'velocity') or animation_uses_mode(child_animation,'velocity'):
+            speed=(parent.get('behavior',{}) if child_capability else behavior).get('speedInput')
             if d['version']<92 or not isinstance(speed,dict) or speed!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'} or type(speed.get('version'))is not int or type(speed.get('maximum'))not in(int,float):raise ValueError('GIH velocity requires root captured speedInput30')
-        validate_variable_gih_descriptor(d,asset_sizes)
+        validate_variable_gih_descriptor(d,asset_sizes,component=child_capability)
         if is_sensor_original_rgba119(d):
             for index,row in enumerate(d['tip']['animation']['geometry']['frames']):
                 padding_ids=[d['tip']['animation']['frames'][index],*d['tip']['color']['frames'][index]];w=row['sourceWidth'];h=row['sourceHeight'];side=asset_sizes[padding_ids[0]];ox=(side-w)//2;oy=(side-h)//2
@@ -1133,10 +1357,10 @@ def portable_bundle(path,catalog):
             if animation['mode'] in ('constant','pressure') and d['version']<91:raise ValueError('GIH sensor selection requires revision91')
             if animation['mode']=='velocity' and d['version']<92:raise ValueError('GIH velocity requires revision92')
             if animation['mode']in('xtilt','ytilt'):
-                if(depth or d['version']<112 or animation.get('roundingPolicy')!='qt5-half-up-v1' or type(animation.get('rank'))is not int or not 2<=animation['rank']<=256 or 'cursorPolicy'in animation or 'geometry'in animation and d['version']<118 or d.get('model')!='stamp' or('color'in tip and not(is_sensor_original_rgba119(d)or is_sensor_original_rgba121(d)or is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)))or any(k in tip and(k!='material'or not(is_equal_lightness_gih123(d)or is_unequal_lightness_gih124(d)))for k in('material','profile','imageSampling','autoNoise','autoShape')) or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('erase') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Invalid portable tilt GIH scope/policy')
+                if not (hatching_gih or child_capability) and (depth or d['version']<112 or animation.get('roundingPolicy')!='qt5-half-up-v1' or type(animation.get('rank'))is not int or not 2<=animation['rank']<=256 or 'cursorPolicy'in animation or 'geometry'in animation and d['version']<118 or d.get('model')!='stamp' or('color'in tip and not(is_sensor_original_rgba119(d)or is_sensor_original_rgba121(d)or is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)))or any(k in tip and(k!='material'or not(is_equal_lightness_gih123(d)or is_unequal_lightness_gih124(d)))for k in('material','profile','imageSampling','autoNoise','autoShape')) or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('erase') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('strokeInput',{}).get('fanCorners') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0):raise ValueError('Invalid portable tilt GIH scope/policy')
             elif animation['mode']!='dimensions'and 'roundingPolicy'in animation:raise ValueError('Unexpected portable GIH rounding policy')
             if animation['mode']=='angular'and not sketch_angular_gih182_scope(d):
-                if (depth or d['version']<110 or animation.get('cursorPolicy')!='first-request-v1' or type(animation.get('rank'))is not int or not 2<=animation['rank']<=256 or 'geometry'in animation and d['version']<118 or d.get('model')!='stamp' or('color'in tip and not(is_sensor_original_rgba119(d)or is_sensor_original_rgba121(d)or is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)))or any(k in tip and(k!='material'or not(is_equal_lightness_gih123(d)or is_unequal_lightness_gih124(d)))for k in('material','profile','imageSampling','autoNoise','autoShape')) or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('erase') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0 or behavior.get('strokeInput')!={'version':1,'initialDirection':'cursorHistory'}):raise ValueError('Invalid portable angular GIH scope/cursor policy')
+                if not (hatching_gih or child_capability) and (depth or d['version']<110 or animation.get('cursorPolicy')!='first-request-v1' or type(animation.get('rank'))is not int or not 2<=animation['rank']<=256 or 'geometry'in animation and d['version']<118 or d.get('model')!='stamp' or('color'in tip and not(is_sensor_original_rgba119(d)or is_sensor_original_rgba121(d)or is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)))or any(k in tip and(k!='material'or not(is_equal_lightness_gih123(d)or is_unequal_lightness_gih124(d)))for k in('material','profile','imageSampling','autoNoise','autoShape')) or any(k in d for k in('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or behavior.get('dual') or behavior.get('erase') or behavior.get('timing') or behavior.get('sequentialRandom') or behavior.get('rendering',{}).get('blendMode')!='normal' or behavior.get('rendering',{}).get('accumulation')!='directOver' or behavior.get('rendering',{}).get('wetEdges',0)!=0 or behavior.get('rendering',{}).get('burntEdges',0)!=0 or behavior.get('strokeInput')!={'version':1,'initialDirection':'cursorHistory'}):raise ValueError('Invalid portable angular GIH scope/cursor policy')
             elif animation['mode']not in('dimensions','angular')and 'cursorPolicy'in animation:raise ValueError('Unexpected portable GIH cursor policy')
             if animation['mode']in('pressure','velocity'):
 
@@ -1144,7 +1368,7 @@ def portable_bundle(path,catalog):
                 if type(animation.get('rank')) is not int or not 1<=animation['rank']<=maximum:raise ValueError('Invalid portable GIH selector rank')
             elif animation['mode']not in('dimensions','angular','xtilt','ytilt')and 'rank'in animation:raise ValueError('Unexpected portable GIH rank')
             frames=animation['frames']
-            if not isinstance(frames,list) or not (1 if animation['mode']in('angular','dimensions')else 2)<=len(frames)<=(1024 if animation['mode']=='dimensions' else 256) or frames[0]!=tip.get('mask') or any(not isinstance(frame,str) or frame not in ids for frame in frames): raise ValueError('Missing portable animation asset')
+            if not isinstance(frames,list) or not (1 if animation['mode']in('angular','dimensions')else 2)<=len(frames)<=(1024 if animation['mode']=='dimensions' or d.get('version')==234 else 256) or frames[0]!=tip.get('mask') or any(not isinstance(frame,str) or frame not in ids for frame in frames): raise ValueError('Missing portable animation asset')
             if 'geometry'not in animation and len({asset_sizes[frame] for frame in frames})!=1: raise ValueError('Portable animation assets differ in size')
         if 'color' in tip:
             color=tip['color'];frames=tip.get('animation',{}).get('frames',[tip.get('mask')])
@@ -1213,6 +1437,7 @@ def portable_bundle(path,catalog):
                    or rect['y']+rect['height']>asset_sizes[frame] for frame in frames):
                 raise ValueError('Portable integer image source exceeds asset')
         if 'texture' in d and (not isinstance(d['texture'],dict) or d['texture'].get('id') not in ids or d['texture'].get('eraseId',d['texture'].get('id')) not in ids): raise ValueError('Missing portable grain asset')
+        if d.get('version') in (265,267) and isinstance(d.get('texture'),dict) and 'eraseId' in d['texture'] and asset_sizes.get(d['texture']['id'])!=asset_sizes.get(d['texture']['eraseId']):raise ValueError('Invalid Hatching texture Wash267 erase dimensions')
         behavior=d.get('behavior',{})
         if not isinstance(behavior,dict): raise ValueError('Invalid portable behavior')
         texture=d.get('texture',{})
@@ -1231,7 +1456,7 @@ def portable_bundle(path,catalog):
             application=texture['application']
             if set(application)!={'mode','soft'} or type(application.get('soft'))is not bool:raise ValueError('Invalid Texture105 application')
             if depth or d['version']<105 or behavior.get('dual'):raise ValueError('Texture105 is root-only at revision105')
-            if d.get('model')=='stamp' and any(k in d for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
+            if d.get('model')=='stamp' and any(k in d and not (k=='clone' and d.get('version') in (218,219,220,221) or k=='hatching' and d.get('version') in (222,265,267)) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Texture105 requires Pixel or modern MASK')
         if d.get('model')=='mixer' and isinstance(texture,dict) and isinstance(texture.get('application'),dict) and texture['application'].get('mode')in('darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'):
             m=d.get('mixer',{});application=texture['application']
             if (depth or type(d.get('version'))!=int or d['version']<103 or set(application)!={'mode','soft'} or type(application['soft'])!=bool or m.get('algorithm')!='krita-mask' or m.get('source')!='previousCanvas' or m.get('colorRateComposite')is not None or m.get('paintThickness')is not None or tip.get('kind')!='bitmap' or any(k in tip for k in('animation','color','material')) or behavior.get('dual') or behavior.get('erase') or behavior.get('rendering',{}).get('blendMode')!='normal' or texture.get('eraseId')):
@@ -1242,7 +1467,7 @@ def portable_bundle(path,catalog):
             if (not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','dynamics','isotropic','axisScale','angleOffset'}
                     or spacing.get('mode') not in ('diameter','kritaAuto')
                     or type(spacing.get('coefficient')) not in (int,float) or not math.isfinite(spacing['coefficient'])
-                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=100
+                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=(500 if d.get('version') in (214,270) else 100)
                     or ('isotropic' in spacing and type(spacing['isotropic']) is not bool)):
                 raise ValueError('Invalid portable spacing profile')
             if 'axisScale' in spacing:

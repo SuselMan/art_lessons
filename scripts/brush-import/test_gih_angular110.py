@@ -14,6 +14,21 @@ class Angular110(unittest.TestCase):
   for actual in[1,2]:
    with tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,actual);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],110);self.assertEqual(d['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});self.assertEqual(d['tip']['animation']['cursorPolicy'],'first-request-v1');self.assertEqual(d['tip']['animation']['rank'],8);self.assertEqual(len(d['tip']['animation']['frames']),actual)
+ def test_strided_angular_keeps_cursor_policy_and_eof(self):
+  for count,rank,actual in ((4,2,1),(4,2,4),(6,3,2),(8,4,4)):
+   with self.subTest(count=count,rank=rank,actual=actual):
+    data=pipe(count,actual).replace(('rank0:%d'%count).encode(),('rank0:%d'%rank).encode())
+    original=gih(pipe(count,actual))['frames'];parsed=gih(data)
+    self.assertEqual(parsed['selectorRank'],rank)
+    self.assertEqual([f.getpixel((1,0)) for f in parsed['frames']],
+                     [original[((count//rank)*i)%actual].getpixel((1,0)) for i in range(rank)])
+    with tempfile.TemporaryDirectory() as tmp:
+     p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+     c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data})
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation']
+     self.assertEqual((a['mode'],a['rank'],a['cursorPolicy']),('angular',rank,'first-request-v1'))
+     self.assertEqual(d['behavior']['strokeInput']['initialDirection'],'cursorHistory')
+  with self.assertRaises(ValueError):gih(pipe(6,3).replace(b'rank0:6',b'rank0:3'))
  def test_portable_positive_and_closed_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp);data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};p=Path(tmp)/'Own.grafetto-brushes.json';p.write_text(json.dumps(data));out=convert.Catalog(Path(tmp)/'good');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
@@ -36,7 +51,8 @@ class Angular110(unittest.TestCase):
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe()})
     # Curve deliberately ignores the original brush_definition; it may import its own round tip.
-    if engine!='curvebrush':self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine not in ('curvebrush','sketchbrush'):self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine=='sketchbrush':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],194);self.assertEqual(c.brushes[0]['descriptor']['sketch']['mode'],'simple');self.assertFalse(any(n['feature'].startswith('gih') for n in c.brushes[0]['compatibility']));self.assertFalse(any(w.startswith('gih') for w in c.brushes[0]['warnings']))
     for record in c.brushes:
      self.assertNotEqual(record['descriptor']['tip'].get('animation',{}).get('mode'),'angular')
      self.assertFalse(any(n.get('feature')=='gihAngular'and n.get('status')=='supported'for n in record.get('compatibility',[])))

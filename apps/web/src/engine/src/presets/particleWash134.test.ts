@@ -2,6 +2,13 @@ import{brushPreparationPlan}from'../dabs/BrushPreparation'
 import{it,expect}from'vitest'
 import{particle134,dab134}from'../../../../../../packages/shared/src/particleWash134.testFixture'
 import{beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
+it('232 eraser retains the same particle request geometry across cloned replay',()=>{
+ const erase=particle134(),paint=particle134();erase.version=232;erase.behavior!.erase=true;erase.behavior!.rendering!.accumulation='directOver';paint.version=49;paint.behavior!.rendering!.accumulation='directOver'
+ const first=dab134(),second=dab134(4,1),a=beginBrushBehavior(first),b=beginBrushBehavior(first)
+ expect(behaviorStampsForDab(erase,first,a,[.8,.2,.1])).toEqual(behaviorStampsForDab(paint,first,b,[.8,.2,.1]))
+ const restored=structuredClone(a)
+ expect(behaviorStampsForDab(erase,second,restored,[.8,.2,.1])).toEqual(behaviorStampsForDab(erase,second,a,[.8,.2,.1]))
+})
 it('existing actual solver geometry/absolute initialization/ordinal/RNG are identical134 vs49 and chunks',()=>{const b=particle134(),old=particle134();old.version=49;old.behavior!.rendering!.accumulation='directOver';const inputs=[dab134(),dab134(4,1),dab134(-6,2)],a=beginBrushBehavior(inputs[0]),c=beginBrushBehavior(inputs[0]),split=beginBrushBehavior(inputs[0]);const whole=inputs.map(d=>behaviorStampsForDab(b,d,a,[.8,.2,.1])),legacy=inputs.map(d=>behaviorStampsForDab(old,d,c,[.8,.2,.1])),packets=[];for(const chunk of[inputs.slice(0,1),inputs.slice(1)])for(const d of chunk)packets.push(behaviorStampsForDab(b,d,split,[.8,.2,.1]));expect(whole).toEqual(legacy);expect(packets).toEqual(whole);expect(a).toEqual(c);expect(split).toEqual(a);expect(whole.map(x=>x.length)).toEqual([975,975,975]);expect(a.particle!.ordinal).toBe(3)})
 it('independent rational external-opacity witness: final projection once differs from per-request opacity, including zero and full coverage',()=>{
  // Closed rational OVER of two identical requests, independent of production helpers.

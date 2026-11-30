@@ -4,7 +4,7 @@ export interface BrushParticle{version:1;count:number;iterations:number;gravity:
 export function isBrushParticle(v:unknown):v is BrushParticle{
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const p=v as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,200)&&(p.count as number)*(p.iterations as number)<=16384&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,2)&&n(p.scaleY,0,2)
+ return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY'].includes(k))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=16384&&n(p.gravity,0,1)&&n(p.weight,0,1)&&n(p.scaleX,0,10)&&n(p.scaleY,0,10)
 }
 export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
@@ -12,6 +12,16 @@ export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStruc
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(record(b)&&record(b.rendering)&&b.rendering.accumulation==='alphaDarken')return hasParticleWash134Scope(d,policy)
  return isBrushParticle(d.particle)&&d.model==='stamp'&&['mixer','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&((stationary||b.timing===undefined)||hasParticleTimer157Scope(d,policy))&&b.wetMix===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
+}
+
+export function hasParticleErase232Scope(value:unknown):boolean{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const d=value as Record<string,unknown>,b=d.behavior
+ if(d.version!==232||!b||typeof b!=='object'||Array.isArray(b))return false
+ const behavior=b as Record<string,unknown>,r=behavior.rendering
+ if(behavior.erase!==true||!r||typeof r!=='object'||Array.isArray(r)||(r as Record<string,unknown>).accumulation!=='directOver')return false
+ const {erase:_,...rest}=behavior
+ return hasParticleWash134Scope({...d,version:134,behavior:{...rest,rendering:{...r as Record<string,unknown>,accumulation:'alphaDarken'}}})
 }
 
 /** New native Particle request Wash. Whole library still validates every field. */

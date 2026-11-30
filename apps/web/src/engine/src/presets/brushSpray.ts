@@ -33,6 +33,6 @@ export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:nu
 /** Same area/jitter computation for particles and the real pre-particle background,
  * including requests whose population is zero. */
 export function sprayRequestGeometry(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:number){
- const s=brush.spray!,random=(i:number)=>brushDabRandom((seed^Math.imul(ordinal+1,0x9e3779b9))>>>0,i),radius=dab.size*.5*s.scale
+ const s=brush.spray!,random=(i:number)=>brushDabRandom((seed^Math.imul(ordinal+1,0x9e3779b9))>>>0,i),radius=dab.size*.5*(s.version===1?s.scale:1)
  return{x:dab.x+(random(0)*2-1)*radius*s.jitter,y:dab.y+(random(1)*2-1)*radius*s.jitter,radius}
 }

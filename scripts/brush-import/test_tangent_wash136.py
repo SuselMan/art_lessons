@@ -11,7 +11,7 @@ PARAMS=json.loads((Path(__file__).parent/'fixtures/tangent_wash136_controls.json
 def authored(action='2',extra=None):
  root=ET.Element('Preset',{'name':'Own Tangent136 derivative','paintopid':'tangentnormal'})
  for k,v in{**PARAMS,'PaintOpAction':action,**(extra or{})}.items():ET.SubElement(root,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));b=io.BytesIO();Image.new('RGB',(2,2),'red').save(b,format='PNG',pnginfo=info);return b.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));b=io.BytesIO();Image.new('RGB',(2,2),'red').save(b,format='PNG',pnginfo=info);return b.getvalue()
 class TangentWash136(unittest.TestCase):
  def test_point_sharpness_wash_uses_version209(self):
   definition='<Brush type="auto_brush" spacing="0.1"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" spikes="2" diameter="1" id="default" antialiasEdges="0"/></Brush>'
@@ -75,6 +75,18 @@ class TangentWash136(unittest.TestCase):
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
  def test_native_outside_closed_branch_has_no_published_outputs(self):
-  for extra in[{'Tangent/directionType':'2'},{'PaintOpSettings/isAirbrushing':'true'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
+  for extra in[{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with tempfile.TemporaryDirectory()as tmp:
     file=Path(tmp)/'Own.kpp';file.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(file,c);self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
+
+ def test_stationary_host_timer_uses_expanded195_scope(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c,_=self.native(tmp,extra={'PaintOpSettings/isAirbrushing':'true'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['behavior']['timing'],{'version':2,'rate':20,'hostRate':20,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
+   file=Path(tmp)/'stationary.json';file.write_text(json.dumps({'library':c.write(),'assets':{}}));out=Catalog(Path(tmp)/'portable');portable_bundle(file,out);self.assertEqual(out.brushes,c.brushes)
+
+class TangentRotationWash217(unittest.TestCase):
+ def test_native_wash_roundtrip(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'rotation.kpp';path.write_bytes(authored(extra={'Tangent/directionType':'2'}));catalog=Catalog(Path(tmp)/'native');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertEqual(d['version'],217);self.assertEqual(d['tangentNormal']['direction'],'rotation');self.assertTrue(tangent_wash136_scope(d))
+   p=Path(tmp)/'portable.json';p.write_text(json.dumps({'library':catalog.write(),'assets':{}}));out=Catalog(Path(tmp)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,catalog.brushes)

@@ -45,3 +45,13 @@ describe('GIH92 bounded capture admission',()=>{
   delete d.behavior.dual;expect(hasBrushSourceInputs(d,[{...input,normalizedSpeed:undefined}])).toBe(true)
  })
 })
+
+it('admits bounded wide random alpha bank only in closed Pixel234 scope',()=>{
+ const c=library(),d=c.brushes[0].descriptor,id=c.assets[0].id
+ d.version=234;d.paperInteraction=0;d.tip.rotation='fixed';d.tip.animation={mode:'random',frames:Array(257).fill(id)}
+ d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+ expect(isBrushLibrary(c)).toBe(true)
+ d.version=27;expect(isBrushLibrary(c)).toBe(false);d.version=234
+ d.tip.animation.frames=Array(1025).fill(id);expect(isBrushLibrary(c)).toBe(false)
+ d.tip.animation.frames=Array(257).fill(id);c.assets[0].size=128;expect(isBrushLibrary(c)).toBe(false)
+})

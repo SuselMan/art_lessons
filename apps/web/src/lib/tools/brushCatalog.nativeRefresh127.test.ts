@@ -23,3 +23,19 @@ it('archived metadata hides only picker entries while real immutable preset reso
   expect(installedBrushes().find(b=>b.descriptor.id===historical.descriptor.id)?.archived).toBe(true)
  }finally{owned.records=[];retainImportedBrushResources([])}
 })
+it('picker and gallery agree on fixed and dynamic MyPaint erasers without changing descriptors',async()=>{
+ const {galleryBrushRole,MYPAINT_SCHEMA}=await import('@grafetto/shared')
+ const id=MYPAINT_SCHEMA.settings.find(s=>s.name==='eraser')!.id
+ const fixed=record('Fixed eraser','imported-127888888888888888888888',156),mixed=record('Dynamic eraser','imported-127999999999999999999999',156),forced=record('Forced eraser','imported-127aaaaaaaaaaaaaaaaaaaaaa',156)
+ const m=(erase:boolean,base:number,inputs:{id:number;points:[number,number][]}[])=>({version:1 as const,kernel:'libmypaint-1.6.1' as const,baseRadius:4,erase,settings:[{id,base,inputs}]})
+ fixed.descriptor.mypaint=m(false,1,[]);mixed.descriptor.mypaint=m(false,1,[{id:0,points:[[0,-1],[1,0]]}]);forced.descriptor.mypaint=m(true,0,[])
+ const before=JSON.stringify([fixed,mixed,forced]);owned.records=[fixed,mixed,forced]
+ try{expect([fixed,mixed,forced].map(galleryBrushRole)).toEqual(['eraser','drawing','eraser']);expect(pickerImportedBrushes('eraser')).toEqual([fixed,forced]);expect(pickerImportedBrushes()).toEqual([mixed]);expect(JSON.stringify([fixed,mixed,forced])).toBe(before);fixed.descriptor.mypaint!.settings[0].base=.5;expect(galleryBrushRole(fixed)).toBe('drawing')}finally{owned.records=[]}
+})
+it('keeps externally flagged MyPaint erasers with dynamic eraser mappings in drawing',async()=>{
+ const {galleryBrushRole,MYPAINT_SCHEMA}=await import('@grafetto/shared')
+ const dynamic=record('Dynamic external eraser','imported-127bbbbbbbbbbbbbbbbbbbbbb',156)
+ dynamic.descriptor.mypaint={version:1,kernel:'libmypaint-1.6.1',baseRadius:4,erase:true,settings:[{id:MYPAINT_SCHEMA.settings.find(s=>s.name==='eraser')!.id,base:0,inputs:[{id:0,points:[[0,-1],[1,0]]}]}]}
+ const before=JSON.stringify(dynamic);owned.records=[dynamic]
+ try{expect(galleryBrushRole(dynamic)).toBe('drawing');expect(pickerImportedBrushes()).toEqual([dynamic]);expect(pickerImportedBrushes('eraser')).toEqual([]);expect(JSON.stringify(dynamic)).toBe(before)}finally{owned.records=[]}
+})

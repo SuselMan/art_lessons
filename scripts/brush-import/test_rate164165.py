@@ -4,13 +4,13 @@ from pathlib import Path
 from PIL import Image
 from test_krita import kpp
 from krita_import import preset
-from brush_contract import Catalog
+from brush_contract import Catalog,finalize_identity
 from convert import portable_bundle
 PIN='3f6d88ce1edf74e70477e5318beb7dffee9f9283'
 TIMER='<param name="PaintOpSettings/isAirbrushing">true</param>'
 RATE='<param name="PressureRate">true</param><param name="RateSensor">&lt;params id="pressure"&gt;&lt;curve&gt;0,0;1,1;&lt;/curve&gt;&lt;/params&gt;</param><param name="RateValue">0.5</param>'
 class Rate164165Tests(unittest.TestCase):
- def raw(self,family,extra):return kpp(engine={'Sketch':'sketchbrush','Deform':'deformbrush','Particle':'particlebrush'}[family],resources=({'Sketch':'<param name="Sketch/simpleMode">true</param>','Deform':'<param name="Deform/useOldData">true</param>','Particle':''}[family])+extra)
+ def raw(self,family,extra):return kpp(engine={'Sketch':'sketchbrush','Deform':'deformbrush','Particle':'particlebrush'}[family],resources=({'Sketch':'<param name="Sketch/simpleMode">true</param>','Deform':'<param name="Deform/useOldData">true</param><param name="Brush/diameter">80</param><param name="Brush/spacing">0.15</param><param name="Deform/deformAmount">0.05</param>','Particle':''}[family])+extra)
  def test_real_native_dynamic_pressure_strength_and_false_remain_closed(self):
   for family,version in[('Sketch',164),('Deform',165)]:
    raw=self.raw(family,TIMER+RATE)
@@ -28,7 +28,22 @@ class Rate164165Tests(unittest.TestCase):
     with tempfile.TemporaryDirectory()as tmp:
      current=preset(raw,'own.kpp',Catalog(Path(tmp)/'current'),{},timed_input=True);args=[raw,root,params,'own.kpp',Catalog(Path(tmp)/'baseline'),{}]
      if family=='Sketch':args.append(lambda name:None)
-     previous=baseline(*args,timed_input=True);self.assertEqual(json.dumps(current,sort_keys=True,separators=(',',':')),json.dumps(previous,sort_keys=True,separators=(',',':')))
+     if family in ('Sketch','Deform'):
+      # The pinned adapter predates the explicit private bridge. Keep its old
+      # adapter semantics while using current dependencies (mixed baseline).
+      import krita_import
+      from unittest.mock import patch
+      real=krita_import.preset
+      with patch.object(krita_import,'preset',side_effect=lambda *a,**kw:real(*a,**{**kw,'_adapter_private':True})):
+       previous=baseline(*args,timed_input=True)
+     else:previous=baseline(*args,timed_input=True)
+     if family in ('Sketch','Deform'):
+      old=previous['descriptor'];new=current['descriptor']
+      self.assertEqual(old['opacityByPressure'],[[0,1],[1,1]]);self.assertEqual(new['opacityByPressure'],[[0,0],[1,1]]);old['opacityByPressure']=new['opacityByPressure']
+      self.assertNotEqual(old['id'],new['id']);self.assertEqual(finalize_identity(copy.deepcopy(new),raw)['id'],new['id']);old['id']=new['id']
+      notes=[n for n in current['compatibility'] if n['feature']=='OpacityCurve'];self.assertEqual(len(notes),1);self.assertEqual(notes[0]['status'],'approximate');current['compatibility']=[n for n in current['compatibility'] if n['feature']!='OpacityCurve']
+      warnings=[w for w in current['warnings'] if w.startswith('OpacityCurve:')];self.assertEqual(len(warnings),1);current['warnings']=[w for w in current['warnings'] if not w.startswith('OpacityCurve:')]
+     self.assertEqual(current,previous)
  def test_native_fuzzy_ignore_wash_and_portable_invalid_preoutput(self):
   for family in['Sketch','Deform']:
    for extra in[TIMER+'<param name="PressureRate">true</param><param name="RateSensor">&lt;params id="fuzzy"/&gt;</param>',TIMER+'<param name="PaintOpSettings/ignoreSpacing">true</param>',TIMER+'<param name="Krita/erase">true</param>']:

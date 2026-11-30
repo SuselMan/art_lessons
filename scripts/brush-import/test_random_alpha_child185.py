@@ -14,10 +14,10 @@ class RandomAlphaChild185Tests(unittest.TestCase):
      bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['version']=version;p.write_text(json.dumps(bad));denied=Catalog(Path(tmp)/str(version))
      with self.assertRaises(ValueError):portable_bundle(p,denied)
      self.assertFalse(denied.brushes);self.assertFalse(denied.assets)
- def test_all_old_generic_and184_whole_records_stay_identical(self):
+ def test_old_generic_and184_portable_and_new_scopes(self):
   ns={'__name__':'old_import'};exec(compile(subprocess.check_output(['git','show','019e192c5d9213a6c64e4873e6c929dcb52fc763:scripts/brush-import/krita_import.py']),'old_import.py','exec'),ns)
   for blend in('multiply','subtract','darken','hard_mix_softer_photoshop','hard_mix_photoshop'):
    for mode in('constant','incremental','pressure','random'):
     if mode=='random'and blend.startswith('hard_mix'):continue
     with self.subTest(blend=blend,mode=mode),tempfile.TemporaryDirectory()as tmp:
-     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};self.assertEqual(preset(raw,'Old.kpp',Catalog(Path(tmp)/'new'),res),ns['preset'](raw,'Old.kpp',Catalog(Path(tmp)/'old'),res))
+     raw=old184.AnimatedAlphaChild184Tests().raw(blend);res={'own184.gih':pipe174(mode)};old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');old=ns['preset'](raw,'Old.kpp',old_catalog,res);new=preset(raw,'Old.kpp',new_catalog,res);old184.assert_historical_portable_and_new_scope(self,old,old_catalog,new,new_catalog,blend,mode,tmp,raw)

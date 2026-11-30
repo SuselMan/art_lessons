@@ -25,7 +25,10 @@ class ChildLightness130(unittest.TestCase):
  def test_no_blanket_GIH_sampling_or_fake_child_policy_for_ineligible_parent_or_private_origin(self):
   for patch in[{'PressureRotation':'false'},{'MaskingBrush/Preset/PressureRotation':'false'},{'MaskingBrush/Preset/PressureScatter':'true'},{'MaskingBrush/Preset/PressureMirror':'true'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:
-    c,_=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];ch=d['behavior']['dual']['brush'];self.assertLess(d['version'],130);self.assertNotIn('strokeInput',ch['behavior']);self.assertNotIn('imageSampling',ch['tip'])
+    c,_=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];ch=d['behavior']['dual']['brush'];self.assertEqual((d['version'],ch['version']),(190,190));self.assertFalse(independent_drawing_angle_pair(d));self.assertNotIn('strokeInput',ch['behavior']);self.assertNotIn('imageSampling',ch['tip'])
+    if 'MaskingBrush/Preset/PressureScatter' in patch:self.assertEqual(ch['scatter']['radius'],1.06)
+    if 'MaskingBrush/Preset/PressureMirror' in patch:self.assertTrue(ch['behavior']['mirror']['horizontal']);self.assertTrue(ch['behavior']['mirror']['vertical'])
+    payload={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'generic.json';path.write_text(json.dumps(payload));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
   with tempfile.TemporaryDirectory()as tmp:
    c=convert.Catalog(Path(tmp)/'private');d=preset(authored(params130()),'private.kpp',c,resources130(),_allow_texture_material=False)['descriptor'];self.assertNotIn('strokeInput',d['behavior']['dual']['brush']['behavior']);self.assertNotIn('imageSampling',d['behavior']['dual']['brush']['tip'])
   with tempfile.TemporaryDirectory()as tmp:

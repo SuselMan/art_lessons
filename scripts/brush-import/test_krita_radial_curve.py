@@ -101,12 +101,13 @@ class RadialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             params={'brush_definition':definition(600),'MaskingBrush/Enabled':'true','MaskingBrush/MasterSizeCoeff':'.1','MaskingBrush/Preset/brush_definition':definition(110)}
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush']
-            self.assertEqual((d['version'],child['version']),(31,31))
+            self.assertEqual((d['version'],child['version']),(190,190))
             self.assertEqual(d['tip']['profile']['resolution'],2400);self.assertEqual(child['tip']['profile']['resolution'],440)
             self.assertAlmostEqual(child['sizeByPressure'][0][1],.1)
             params['brush_definition']='<Brush type="auto_brush"><MaskGenerator id="default" type="circle" diameter="60" ratio="1"/></Brush>'
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor']
-            self.assertEqual(d['version'],31);self.assertEqual(d['behavior']['dual']['brush']['version'],31)
+            child=d['behavior']['dual']['brush'];self.assertEqual((d['version'],child['version']),(190,190))
+            self.assertEqual(d['tip']['profile']['kind'],'standard');self.assertEqual(child['tip']['profile']['resolution'],440)
     def test_dynamic_or_threshold_fallback_and_invalid_source(self):
         for params in [{'PressureSharpness':'true','SharpnessUseCurve':'false'}]:
             with tempfile.TemporaryDirectory() as tmp:

@@ -25,7 +25,13 @@ class ChildDrawingAngle122(unittest.TestCase):
  def test_child_only_fan_and_incompatible_scope_never_fake122(self):
   for patch in[{'PressureRotation':'false'},{'MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" fanCornersEnabled="1" fanCornersStep="30"/>'},{'PressureScatter':'true','ScatterValue':'.2'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:
-    c=self.imported(tmp,patch);d=c.brushes[0]['descriptor'];self.assertNotIn('strokeInput',d['behavior']['dual']['brush']['behavior']);self.assertFalse(independent_drawing_angle_pair(d));self.assertLess(d['version'],122)
+    c=self.imported(tmp,patch);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];self.assertFalse(independent_drawing_angle_pair(d))
+    if 'PressureRotation' in patch:self.assertEqual((d['version'],child['version']),(27,27));self.assertNotIn('strokeInput',child['behavior'])
+    else:
+     self.assertEqual((d['version'],child['version']),(190,190))
+     if 'MaskingBrush/Preset/RotationSensor' in patch:self.assertEqual(child['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory','fanCorners':{'stepDegrees':30}})
+     else:self.assertNotIn('strokeInput',child['behavior']);self.assertEqual(d['scatter']['radius'],.2)
+     env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};path=Path(tmp)/'generic.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
 
  def test_old120_procedural_pair_and_literal_bitmap_source_are_distinct(self):
   with tempfile.TemporaryDirectory()as tmp:

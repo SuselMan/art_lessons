@@ -15,6 +15,11 @@ function library(): BrushLibrary {
 }
 
 describe('brush library contract', () => {
+  it('accepts single-sensor scatter through the native strength five',()=>{
+    const data=library(),d=data.brushes[0].descriptor
+    d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0}
+    expect(isBrushLibrary(data)).toBe(true);d.scatter.radius=5.01;expect(isBrushLibrary(data)).toBe(false)
+  })
   it('validates and retains the bounded paired erase texture',()=>{
     const data=library(),d=data.brushes[0].descriptor,eraseId=`asset:${'b'.repeat(64)}`as const
     data.assets.push({id:eraseId,size:2,file:'b'.repeat(64)+'.bin'});d.version=77
@@ -99,6 +104,11 @@ describe('brush library contract', () => {
     child.behavior={version:2,rotation:{follow:0,random:'none',composition:{strength:1,additive:[native]}}}
     parent.behavior.dual={brush:child,blendMode:'multiply',sampling:'independent'}
     expect(brushRequiresRandomContext(parent)).toBe(true)
+    child.tip.generatorSize={version:1,authoredDiameter:0}
+    child.behavior={version:2,sequentialRandom:{version:1,kind:'qt5Taus88',policy:'scatterAxes'}}
+    expect(brushRequiresRandomContext(parent)).toBe(true)
+    delete child.behavior.sequentialRandom
+    expect(brushRequiresRandomContext(parent)).toBe(false)
     delete parent.behavior.dual
     parent.model='mixer';parent.mixer={load:0,pickup:0,strength:1,pickupDynamics:[native]}
     expect(brushRequiresRandomContext(parent)).toBe(true)
@@ -109,6 +119,17 @@ describe('brush library contract', () => {
     expect(brushRequiresRandomContext(parent)).toBe(true)
   })
 
+  it('admits thin standard Pixel only in the closed 233 scope', () => {
+    const data=library(),d=data.brushes[0].descriptor
+    d.version=233;d.category='paint';d.tip={kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'}
+    d.paperInteraction=0;d.flow=1;d.flowPer='stamp';d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+    expect(isBrushLibrary(data)).toBe(true)
+    d.tip.aspect=100.01;expect(isBrushLibrary(data)).toBe(false);d.tip.aspect=100
+    d.version=27;expect(isBrushLibrary(data)).toBe(false);d.version=233
+    d.behavior.erase=true;expect(isBrushLibrary(data)).toBe(false);delete d.behavior.erase
+    d.texture={id:'asset:'+'b'.repeat(64)} as never;expect(isBrushLibrary(data)).toBe(false)
+  })
+
   it('requires the circular band and max-alpha accumulation together', () => {
     const data=library(),d=data.brushes[0].descriptor
     d.tip={kind:'procedural',profile:{kind:'circleBand',antialias:true},hardness:1,aspect:1,angle:0,rotation:'fixed'}
@@ -116,6 +137,7 @@ describe('brush library contract', () => {
     expect(isBrushLibrary(data)).toBe(false)
     d.behavior={version:2,rendering:{accumulation:'maxAlpha',mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
     expect(isBrushLibrary(data)).toBe(true)
+    d.behavior.erase=true;expect(isBrushLibrary(data)).toBe(true);delete d.behavior.erase
     d.flow=.5;expect(isBrushLibrary(data)).toBe(false);d.flow=1
     d.opacityByPressure=[[0,0],[1,1]];expect(isBrushLibrary(data)).toBe(false);d.opacityByPressure=[[0,1],[1,1]]
     d.tip.aspect=2;expect(isBrushLibrary(data)).toBe(false);d.tip.aspect=1

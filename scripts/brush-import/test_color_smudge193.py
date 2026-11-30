@@ -9,9 +9,21 @@ from brush_contract import Catalog
 from color_smudge193 import scope193,NATIVE_MODES,COMPOSITES
 import convert
 
-def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra=''):
-    return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode)
+def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra='',default_size_sensor=True):
+    return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode,default_size_sensor=default_size_sensor)
 class Smudge193Tests(unittest.TestCase):
+    def test_eraser_mode_overrides_composite_with_qt_encodings(self):
+        for composite,kind,text in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
+            with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
+                flag=f'<param name="EraserMode" type="{kind}">{text}</param>'
+                actual=preset(native193(mode=composite,extra=flag),'actual.kpp',Catalog(Path(tmp)/'a'),{})
+                expected=preset(native193(mode='erase'),'expected.kpp',Catalog(Path(tmp)/'b'),{})
+                a=actual['descriptor'].copy();b=expected['descriptor'].copy();a.pop('id');b.pop('id');self.assertEqual(a,b)
+                self.assertEqual(a['mixer']['colorRateComposite'],'erase');self.assertTrue(a['behavior']['erase'])
+    def test_eraser_mode_rejects_unhandled_boolean_and_timer(self):
+        for extra in ('<param name="EraserMode">yes</param>','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>','<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>'):
+            with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError):preset(native193(mode='normal',extra=extra),'bad.kpp',Catalog(Path(tmp)),{})
     def test_embedded_pattern_bytearray_survives_native_bridge(self):
         pattern=io.BytesIO();Image.new('L',(4,4),128).save(pattern,format='PNG')
         encoded=base64.b64encode(base64.b64encode(pattern.getvalue())).decode()
@@ -58,7 +70,7 @@ class Smudge193Tests(unittest.TestCase):
                             if unequal:self.assertIn('geometry',a)
                             validate_smudge193_portable(d,{a:v['size']for a,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
     def test_optional_scalar_texture_all_modes_and_projection_gradient(self):
-        image=Image.new('RGBA',(2,2),(30,90,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="pattern.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
+        image=Image.new('RGBA',(2,2),(30,90,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="pattern.png" type="patterns">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
         from color_smudge193 import validate_smudge193_portable
         with tempfile.TemporaryDirectory()as tmp:
             for mode in range(16):
@@ -70,7 +82,7 @@ class Smudge193Tests(unittest.TestCase):
     def test_ignored_pixel_options_and_unknown_option_rejection(self):
         with tempfile.TemporaryDirectory()as tmp:
             extra='<param name="PressureFlow">true</param><param name="FlowValue">.2</param><param name="PressureSoftness">true</param><param name="PressureSharpness">true</param><param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="rotation"/>]]></param>'
-            d=preset(native193(extra=extra),'Own193.kpp',Catalog(Path(tmp)/'ok'),{})['descriptor'];self.assertEqual(d['flow'],1);self.assertNotIn('alphaThreshold',d['tip']);self.assertTrue(scope193(d))
+            d=preset(native193(extra=extra,default_size_sensor=False),'Own193.kpp',Catalog(Path(tmp)/'ok'),{})['descriptor'];self.assertEqual(d['flow'],1);self.assertNotIn('alphaThreshold',d['tip']);self.assertTrue(scope193(d))
             with self.assertRaises(ValueError):preset(native193(extra='<param name="PressureUnknown193">true</param>'),'bad.kpp',Catalog(Path(tmp)/'bad'),{})
     def test_portable_whole_roundtrip_rejects_foreign_before_publication(self):
         with tempfile.TemporaryDirectory()as tmp:
@@ -133,3 +145,16 @@ class Smudge193Tests(unittest.TestCase):
                 image=Image.new('RGBA',(3,7),(30,80,160,128));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="normal.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>'
                 c=Catalog(Path(tmp)/str(app));d=preset(native193(mode='normal',tip='<Brush type="png_brush" filename="normal.png" brushApplication="'+str(app)+'" spacing=".1"/>',extra=resource),'Normal.kpp',c,{})['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['version'],193);self.assertEqual(d['tip']['sourceGeometry'],{'version':1,'width':3,'height':7});self.assertEqual(d['mixer']['colorRateComposite'],'normal');self.assertNotIn('imageSampling',d['tip']);validate_smudge193_portable(d,{a:v['size']for a,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
             image=Image.new('RGB',(3,7),(64,64,64));out=io.BytesIO();image.save(out,format='PNG');resource='<resources><resource filename="opaque.png" type="brushes">'+base64.b64encode(out.getvalue()).decode()+'</resource></resources>';c=Catalog(Path(tmp)/'opaque');raw=native193(mode='normal',tip='<Brush type="png_brush" filename="opaque.png" brushApplication="0" spacing=".1"/>',extra=resource);d=preset(raw,'OldMask.kpp',c,{})['descriptor'];self.assertLess(d['version'],193);self.assertEqual(d['tip']['imageSampling']['sourceRect']['width'],3);self.assertEqual(d['tip']['imageSampling']['sourceRect']['height'],7);self.assertNotIn('sourceGeometry',d['tip'])
+
+class CompoundScatter193Tests(unittest.TestCase):
+    def test_native_compound_scatter_is_retained(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import preset
+        extra='<param name="PressureScatter">true</param><param name="ScatterValue">5</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+        with TemporaryDirectory() as folder:
+            result=preset(native193(extra=extra),'scatter.kpp',Catalog(Path(folder)),{})
+        d=result['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['scatter']['radius'],5)
+        self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+        self.assertFalse(any(n['status']=='unsupported' for n in result['compatibility']))

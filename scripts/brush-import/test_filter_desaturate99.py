@@ -6,7 +6,7 @@ from krita_import import preset
 from convert import portable_bundle
 class FilterDesaturate99Tests(unittest.TestCase):
  def convert(self,cfg=''):
-  params='<param name="Filter/id">desaturate</param><param name="Filter/configuration"><![CDATA[<params>'+cfg+'</params>]]></param>'
+  params='<param name="Filter/id">desaturate</param><filterconfig>'+cfg+'</filterconfig>'
   with tempfile.TemporaryDirectory()as folder:return preset(kpp(engine='filter',mode='copy',resources=params),'desaturate.kpp',Catalog(Path(folder)),{})
  def test_six_native_types_and_absent_default_preserve_unused_configuration(self):
   for t in range(6):

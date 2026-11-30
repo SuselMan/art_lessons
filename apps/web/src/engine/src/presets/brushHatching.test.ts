@@ -1,5 +1,7 @@
 import{expect,it}from'vitest'
-import type{BrushHatching}from'@grafetto/shared'
+import type{BrushHatching,BrushDescriptor,BrushDynamic,Dab}from'@grafetto/shared'
+import{beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
+import{DIGITAL_BRUSHES}from'./digitalBrushPresets'
 import{hatchingPlacement,hatchingPlane}from'./brushHatching'
 import{isBrushHatching}from'../../../../../../packages/shared/src/brushHatching'
 import{hatchingStampFragment}from'../raster/brushHatchingShader'
@@ -7,6 +9,11 @@ it('the versioned hatching shader applies noise before hatching coverage',()=>{c
 import{createBrushStampFragment}from'../raster/brushBehaviorShaders'
 const h:BrushHatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true}
 const c={angle:1,cross:1,separation:1,thickness:1}
+it('clamps zero nominal thickness to one pixel for every sensor value',()=>{
+ expect(isBrushHatching({...h,thickness:0})).toBe(true)
+ expect(isBrushHatching({...h,thickness:-.1})).toBe(false)
+ for(const value of [0,.5,1])expect(hatchingPlacement({...h,thickness:0},{...c,thickness:value}).thickness).toBe(1)
+})
 it('always draws configured unchecked cross passes but gates checked ones',()=>{expect(hatchingPlacement({...h,style:'perpendicular'},c).angles).toEqual([Math.PI/2,0]);expect(hatchingPlacement({...h,style:'perpendicular',dynamics:{cross:[]}},{...c,cross:.5}).angles).toEqual([0]);expect(hatchingPlacement({...h,style:'minusPlus',dynamics:{cross:[]}},{...c,cross:.5}).angles).toEqual([-Math.PI/4,0])})
 it('moire replaces the base hatch and uses the cross sensor angle',()=>{expect(hatchingPlacement({...h,style:'moire'},c).angles[0]).toBeCloseTo(-10*Math.PI/180);expect(hatchingPlacement({...h,style:'moire',dynamics:{cross:[]}},{...c,cross:.25}).angles).toEqual([Math.PI/2])})
 it('uses native closed-upper dyadic separation intervals',()=>{const b={...h,dynamics:{separation:[]}};expect([0,.25,.5,.75,1].map(separation=>hatchingPlacement(b,{...c,separation}).separation)).toEqual([16,16,8,4,2])})
@@ -16,9 +23,30 @@ it('validates geometry and generates an opt-in shader without changing legacy',(
 it('assembles a coloured request before common opacity and keeps historical line-only branch explicit',()=>{
  const source=hatchingStampFragment(createBrushStampFragment(true,true,true))
  expect(source).toContain('uniform vec4 u_hatchBackground')
- expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),u_hatchBackground,hatch,1.0,1.0)')
+ expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),background,hatch,1.0,1.0)')
+ expect(source).toContain('background.a*=mix(1.0,inside,u_hatchBackgroundClipped)')
  expect(source).toContain('pigment=request.a>0.0?request.rgb/request.a:vec3(0.0)')
  expect(source).toContain('shape*=request.a')
  expect(source).toContain('else shape*=hatch')
  expect(source.match(/float amount = shape \* v_opacity;/g)).toHaveLength(1)
+})
+
+it('applies the imported unchecked thickness factor while retaining historical strokes',()=>{
+ const dab:Dab={x:0,y:0,size:20,pressure:.4,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0}
+ const half:BrushDynamic={control:'off',minimum:0,jitter:0,curve:[[0,.5],[1,.5]]}
+ const base:BrushDescriptor={...DIGITAL_BRUSHES[0],hatching:{...h,thickness:4}}
+ const sample=(brush:BrushDescriptor)=>behaviorStampsForDab(brush,dab,beginBrushBehavior(dab),[1,1,1])[0].hatching!.thickness
+ expect(isBrushHatching({...base.hatching!,dynamics:{thickness:[half]}})).toBe(true)
+ expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[half]}}})).toBe(2)
+ expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[]}}})).toBe(4)
+ expect(sample(base)).toBe(4)
+})
+
+it('carries recorded allocation inputs into geometry-enabled hatching stamps',()=>{
+ const dab:Dab={x:3,y:4,size:8,pressure:.5,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0,sourceSize:Math.fround(16.3),sourceScale:.5}
+ const base:BrushDescriptor={...DIGITAL_BRUSHES[0],hatching:{...h,nativeGeometry:{version:1,width:12,height:9,brushScale:2}}}
+ const stamp=behaviorStampsForDab(base,dab,beginBrushBehavior(dab),[1,1,1])[0]
+ expect(stamp.hatchingSource).toEqual({size:Math.fround(16.3),scale:.5})
+ const legacy={...base,hatching:h}
+ expect(behaviorStampsForDab(legacy,dab,beginBrushBehavior(dab),[1,1,1])[0].hatchingSource).toBeUndefined()
 })

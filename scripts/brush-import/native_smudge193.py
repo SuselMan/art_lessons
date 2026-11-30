@@ -8,7 +8,7 @@ from native_mask190 import png_preset,text_resource
 from color_smudge193 import COMPONENT193,NATIVE_MODES,validate_smudge193
 
 def lower_smudge193(data,name,catalog,external,impl,options):
-    from krita_import import xml,enabled,numeric,preset_preview
+    from krita_import import xml,enabled,numeric,preset_preview,_qt_guard_text
     from independent_mask190 import COMPONENT190
     from texture_combinations191 import COMPONENT191
     from brush_contract import compatibility,finalize_identity
@@ -17,11 +17,17 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','MaskingBrush/Enabled')):raise ValueError('Smudge193 excludes new timer families and non-native dual')
     if numeric(params.get('SmudgeRateMode'),0)not in(0,1):raise ValueError('Unknown native Color Smudge strategy')
     raw_mode=params.get('CompositeOp','normal');composite=NATIVE_MODES.get(raw_mode)
+    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
+    erase_text=_qt_guard_text(erase_node)
+    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):raise ValueError('Unsupported Color Smudge EraserMode encoding')
+    if enabled(erase_text)or enabled(params.get('Krita/erase')):composite='erase'
     if composite is None:raise ValueError('Unknown native Color Smudge composite: '+raw_mode)
-    if enabled(params.get('EraserMode'))or enabled(params.get('Krita/erase')):composite='erase'
     # Only the private bridge substitutes foreground composite with normal. It
     # is restored as FOREGROUND ONLY after the existing native strategy parser.
     values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','FlowValue':'1','PressureFlow':'false','PressureSoftness':'false','PressureSharpness':'false','SoftnessValue':'1'}
+    curve_node=next((p for p in root.findall('param') if p.get('name')=='SizeUseCurve'),None)
+    size_curve=_qt_guard_text(curve_node)
+    if size_curve is not None and size_curve.lower() in ('yes','no'):values['SizeUseCurve']='true'
     resources=ChainMap({},external);definition=xml(values.get('brush_definition',''));text_warning=None
     if definition.get('type')=='kis_text_brush':
         definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -31,6 +37,9 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     for key,value in values.items():
         original=next((p for p in root.findall('param') if p.get('name')==key),None)
         attributes=dict(original.attrib) if original is not None else {'name':key}
+        if key in ('CompositeOp','EraserMode','Krita/erase'):attributes.pop('type',None)
+        if key=='SizeUseCurve' and size_curve is not None and size_curve.lower() in ('yes','no'):
+            attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value
     preview=preset_preview(image);preset_name=root.get('name')or name;bridge=png_preset(node)
     del image,root,node,params,values,definition
@@ -50,6 +59,10 @@ def lower_smudge193(data,name,catalog,external,impl,options):
             if not b[field]:b.pop(field)
     for ignored in('softness','falloff'):b.pop(ignored,None)
     validate_smudge193(d)
+    from krita_tilt215 import upgrade_smudge193
+    if upgrade_smudge193(d):
+        validate_smudge193(d)
+        result['compatibility'].append(compatibility('smudgeTilt193','Krita tilt normalization is retained in the native Color Smudge193 renderer; input-device and raster differences require comparison.'))
     bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
     if bad:raise ValueError('Unlowered native Smudge193 settings: '+', '.join(bad))
     result['compatibility'].append(compatibility('colorSmudge193','Whole native Color Smudge keeps existing legacy/modern/unshaded-height feedback. Captured composite applies only to foreground Color Rate; final transfer is unchanged. Native Pixel Flow/Softness/Sharpness are ignored. Original tip geometry, per-request selectors and captured source inputs remain independent. Qt/ICC/U8/native RNG identity is not claimed.','supported'))
