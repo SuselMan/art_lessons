@@ -1244,9 +1244,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const footprintFor=(stamp:BehaviorPlaced,pad:number)=>{
       if (stamp.sketchLine) {
         const [x1,y1,x2,y2] = stamp.sketchLine
+        const margin = pad + Math.ceil(stamp.size*.5) + 1
         return {
-          minX: Math.floor(Math.min(x1,x2))-pad, minY: Math.floor(Math.min(y1,y2))-pad,
-          maxX: Math.floor(Math.max(x1,x2))+2+pad, maxY: Math.floor(Math.max(y1,y2))+2+pad,
+          minX: Math.floor(Math.min(x1,x2))-margin, minY: Math.floor(Math.min(y1,y2))-margin,
+          maxX: Math.floor(Math.max(x1,x2))+1+margin, maxY: Math.floor(Math.max(y1,y2))+1+margin,
         }
       }
       if(hasBristleNativePointCoverage(brush)){const line=(stamp as BehaviorPlaced&{bristleTrajectory142?:{start:readonly[number,number];end:readonly[number,number]}}).bristleTrajectory142;if(!line)throw Error('Missing native AA142 footprint');return bristleNativeAA142Bounds(line,pad)}
