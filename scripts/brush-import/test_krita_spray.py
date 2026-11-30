@@ -19,6 +19,26 @@ def preset(data, name, catalog, external):
     return spray_preset(data,root,params,name,catalog,external)
 
 class SprayTest(unittest.TestCase):
+    def test_public_wash_noncanonical_color_boolean_fails_closed(self):
+        for key in ('useRandomOpacity','colorPerParticle','useRandomHSV',
+                    'sampleInputColor','fillBackground','mixBgColor'):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
+                data=self.make(f'<param name="PaintOpAction">2</param><param name="ColorOption/{key}">yes</param>')
+                with self.assertRaisesRegex(ValueError,'Unsupported Spray Qt color boolean'):
+                    public_preset(data,'wash.kpp',Catalog(Path(directory)),{})
+        with tempfile.TemporaryDirectory() as directory:
+            data=self.make('<param name="PaintOpAction">1</param><param name="ColorOption/useRandomOpacity">yes</param>')
+            d=public_preset(data,'buildup.kpp',Catalog(Path(directory)),{})['descriptor']
+            self.assertTrue(d['spray']['color']['randomOpacity'])
+        with tempfile.TemporaryDirectory() as directory:
+            data=self.make('<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param><param name="ColorOption/useRandomOpacity">yes</param>')
+            with self.assertRaisesRegex(ValueError,'Unsupported Spray Qt color boolean'):
+                public_preset(data,'timed.kpp',Catalog(Path(directory)),{})
+        with tempfile.TemporaryDirectory() as directory:
+            data=self.make('<param name="PaintOpAction">2</param><param name="ColorOption/useRandomOpacity" type="bytearray">eWVz</param>')
+            with self.assertRaisesRegex(ValueError,'Unsupported Spray Qt color boolean'):
+                public_preset(data,'typed.kpp',Catalog(Path(directory)),{})
+
     def make(self,extra=''):
         if 'name="PaintOpAction"' not in extra:extra='<param name="PaintOpAction">1</param>'+extra
         for key in ('Spray/scale','Spray/aspect'):
@@ -35,6 +55,13 @@ class SprayTest(unittest.TestCase):
             convert.validate_portable_profile(brush['descriptor'])
         with self.assertRaisesRegex(ValueError,'Spray/scale'):
             self.convert('<param name="Spray/scale">10.01</param>')
+    def test_zero_area_aspect_is_preserved_by_public_import_and_portable(self):
+        import convert
+        raw=self.make('<param name="Spray/aspect">0</param>')
+        with tempfile.TemporaryDirectory() as directory:
+            brush=public_preset(raw,'zero.kpp',Catalog(Path(directory)),{})
+        self.assertEqual(brush['descriptor']['spray']['aspect'],0)
+        convert.validate_portable_profile(brush['descriptor'])
     def test_new_revision_has_distinct_identity_and_public_import(self):
         import copy
         from brush_contract import finalize_identity

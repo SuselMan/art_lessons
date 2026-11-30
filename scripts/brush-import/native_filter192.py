@@ -2,10 +2,30 @@
 from native_timing195 import clock_enabled
 import copy
 import hashlib
+import re
 import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
 from filter_mask192 import FILTER192,MODES,validate_filter192
+
+def _root_filter_config(root):
+    """Read the direct QString properties consumed by Krita fromXML."""
+    configs=root.findall('filterconfig')
+    if len(configs)>1:raise ValueError('Duplicate Filter configuration')
+    nodes=configs[0].findall('param') if configs else []
+    if any(p.get('type')=='bytearray' for p in nodes):raise ValueError('Typed Filter QByteArray is unsupported')
+    if any(len(p) for p in nodes):raise ValueError('Nested Filter property text is unsupported')
+    config={p.get('name'):p.text or '' for p in nodes}
+    if len(config)!=len(nodes):raise ValueError('Duplicate Filter configuration parameter')
+    return config
+
+def _qt_int_strict(value):
+    if not isinstance(value,str):raise ValueError('Invalid Filter integer')
+    text=value.strip()
+    if not re.fullmatch(r'[+-]?[0-9]+',text):raise ValueError('Invalid Filter integer')
+    number=int(text)
+    if not -2147483648<=number<=2147483647:raise ValueError('Filter integer outside int32')
+    return number
 
 def lower_filter192(data,root,params,name,catalog,external):
     from krita_import import _preset_impl,xml,enabled,numeric
@@ -26,36 +46,44 @@ def lower_filter192(data,root,params,name,catalog,external):
     for key,value in values.items():
         if key.startswith('Filter/')or key in('brush_definition','CompositeOp','EraserMode'):ET.SubElement(kernel,'param',name=key).text=value
     if params.get('Filter/id')=='blur':
-        configs=root.findall('filterconfig')
-        if len(configs)>1:raise ValueError('Duplicate Filter configuration')
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
         # When the root is absent, Blur reads its own native defaults instead.
-        cfg=configs[0] if configs else None
-        config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
-        if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
+        config=_root_filter_config(root)
         if set(config)-{'halfWidth','halfHeight','shape','rotate','strength','lockAspect'}:raise ValueError('Unknown Blur setting')
         if config.get('shape','0')!='0' or config.get('rotate','0')!='0' or config.get('strength','0') not in ('0','100'):raise ValueError('Unsupported Blur shape or strength')
-        try:radius=int(config.get('halfWidth','5'));height=int(config.get('halfHeight','5'))
+        try:radius=_qt_int_strict(config.get('halfWidth','5'));height=_qt_int_strict(config.get('halfHeight','5'))
         except (ValueError,TypeError):raise ValueError('Invalid Blur radius')from None
         if not 1<=radius<=64 or height!=radius:raise ValueError('Unsupported Blur radius or aspect')
         if config.get('strength','0')=='100' and radius!=10:raise ValueError('Unsupported hard Blur radius')
         f={'version':3,'kind':'hardBlur' if config.get('strength','0')=='100' else 'softBlur','radiusX':radius,'radiusY':radius}
+    elif params.get('Filter/id')=='threshold':
+        config=_root_filter_config(root)
+        if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
+        raw_threshold=config.get('threshold','0').strip()
+        if not re.fullmatch(r'[+-]?[0-9]+',raw_threshold):raise ValueError('Invalid Threshold parameter')
+        threshold=int(raw_threshold)
+        if not -2147483648<=threshold<=2147483647:raise ValueError('Threshold outside int32')
+        # intensity8 is 0..255, so values outside this range are equivalent
+        # to the two finite endpoints used by the GPU descriptor.
+        f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
+    elif params.get('Filter/id')=='normalize':
+        # Native Normalize ignores its filter configuration.
+        f={'version':3,'kind':'normalize'}
+    elif params.get('Filter/id')=='resettransparent':
+        # Krita ignores this filter's configuration.
+        f={'version':3,'kind':'resetTransparent'}
     elif params.get('Filter/id') in ('maximize','minimize'):
         # Both native filters ignore the entire filter configuration.
         f={'version':3,'kind':params['Filter/id']}
     elif params.get('Filter/id')=='noise':
-        configs=root.findall('filterconfig')
-        if len(configs)>1:raise ValueError('Duplicate Filter configuration')
         # Native FilterOp replaces the copied property with factory config
         # loaded from the root. Missing seeds use a stable source-derived
         # replacement, captured in the descriptor for deterministic replay.
-        cfg=configs[0] if configs else None
-        config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
-        if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
+        config=_root_filter_config(root)
         if set(config)-{'level','opacity','grayscale','seedThreshold','seedRed','seedGreen','seedBlue'}:raise ValueError('Unknown Noise setting')
         def integer(key,default,limit):
-            try:value=int(config.get(key,default))
+            try:value=_qt_int_strict(config.get(key,str(default)))
             except (ValueError,TypeError):raise ValueError('Invalid Noise parameter')from None
             if not 0<=value<=limit:raise ValueError('Noise parameter outside native range')
             return value
@@ -66,30 +94,22 @@ def lower_filter192(data,root,params,name,catalog,external):
         if gray not in ('true','false','1','0'):raise ValueError('Invalid Noise grayscale')
         f={'version':3,'kind':'noise','level':integer('level',50,100),'opacity':integer('opacity',100,100),'grayscale':gray in ('true','1'),'seeds':seeds}
     elif params.get('Filter/id')=='hsvadjustment':
-        configs=root.findall('filterconfig')
-        if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else None
-        config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
-        if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
+        config=_root_filter_config(root)
         if set(config)-{'h','s','v','type','colorize','compatibilityMode'}:raise ValueError('Unknown HSV adjustment setting')
         if config.get('type','1')!='0' or config.get('h','0')!='0' or config.get('v','0')!='0' or config.get('colorize','false').lower() not in ('false','0') or config.get('compatibilityMode','true').lower() not in ('false','0'):raise ValueError('Unsupported HSV adjustment mode')
-        try:amount=int(config.get('s','0'))
+        try:amount=_qt_int_strict(config.get('s','0'))
         except (ValueError,TypeError):raise ValueError('Invalid HSV saturation')from None
         if not -100<=amount<=100:raise ValueError('HSV saturation outside native range')
         f={'version':3,'kind':'hsvSaturation','amount':amount/100}
     elif params.get('Filter/id')=='colorbalance':
-        configs=root.findall('filterconfig')
-        if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-        cfg=configs[0] if configs else None
-        config={p.get('name'):p.text or '' for p in cfg.iter('param')} if cfg is not None else {}
-        if cfg is not None and len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
+        config=_root_filter_config(root)
         keys=[axis+'_'+tone for tone in ('shadows','midtones','highlights') for axis in ('cyan_red','magenta_green','yellow_blue')]
         # Krita's defaultConfiguration writes these six names, but its color
         # transformation reads only magenta_green/yellow_blue; they are not aliases.
         ignored_defaults={axis+'_'+tone for tone in ('shadows','midtones','highlights') for axis in ('yellow_green','magenta_blue')}
         if set(config)-set(keys)-ignored_defaults-{'preserve_luminosity'}:raise ValueError('Unknown Color Balance setting')
         def channel(key):
-            try:value=int(config.get(key,'0'))
+            try:value=_qt_int_strict(config.get(key,'0'))
             except (ValueError,TypeError):raise ValueError('Invalid Color Balance channel')from None
             if not -100<=value<=100:raise ValueError('Color Balance channel outside native range')
             return value/100
@@ -149,6 +169,9 @@ def lower_filter192(data,root,params,name,catalog,external):
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
+    if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
+    if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
+    if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','Native channel extrema are approximated on unassociated sRGB U8; byte rounding, transparency, other color spaces and GPU pixels require comparison.'))
     if f['kind']=='hardBlur':result['compatibility'].append(compatibility('hardBlurFilter','Native circular radius10 convolution with antialiased edge; color-space conversion and byte rounding remain approximate.'))
     if f['kind']=='softBlur':result['compatibility'].append(compatibility('softBlurFilter','Circular native Blur approximated by a separable Gaussian with matched variance; exact kernel shape and Qt rounding differ.'))

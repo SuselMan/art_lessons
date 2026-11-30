@@ -74,7 +74,7 @@ class GridWash137(unittest.TestCase):
     elif case in ('flowCurve','opacityCurve','sizeCurve'):d[{'flowCurve':'flowByPressure','opacityCurve':'opacityByPressure','sizeCurve':'sizeByPressure'}[case]]=[[0,0],[1,1]]
     elif case=='dynamics':b['dynamics']={'opacity':{}}
     elif case=='width':g['width']=1025
-    elif case=='division':g['division']=17
+    elif case=='division':g['division']=26
     else:g['border']=[-1,0]
     file.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)

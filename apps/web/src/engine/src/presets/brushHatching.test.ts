@@ -23,7 +23,8 @@ it('validates geometry and generates an opt-in shader without changing legacy',(
 it('assembles a coloured request before common opacity and keeps historical line-only branch explicit',()=>{
  const source=hatchingStampFragment(createBrushStampFragment(true,true,true))
  expect(source).toContain('uniform vec4 u_hatchBackground')
- expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),u_hatchBackground,hatch,1.0,1.0)')
+ expect(source).toContain('hatchingBackgroundRequest(vec4(pigment,1.0),background,hatch,1.0,1.0)')
+ expect(source).toContain('background.a*=mix(1.0,inside,u_hatchBackgroundClipped)')
  expect(source).toContain('pigment=request.a>0.0?request.rgb/request.a:vec3(0.0)')
  expect(source).toContain('shape*=request.a')
  expect(source).toContain('else shape*=hatch')
@@ -39,4 +40,13 @@ it('applies the imported unchecked thickness factor while retaining historical s
  expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[half]}}})).toBe(2)
  expect(sample({...base,hatching:{...base.hatching!,dynamics:{thickness:[]}}})).toBe(4)
  expect(sample(base)).toBe(4)
+})
+
+it('carries recorded allocation inputs into geometry-enabled hatching stamps',()=>{
+ const dab:Dab={x:3,y:4,size:8,pressure:.5,angle:0,aspectRatio:1,tiltX:0,tiltY:0,opacity:1,t:0,sourceSize:Math.fround(16.3),sourceScale:.5}
+ const base:BrushDescriptor={...DIGITAL_BRUSHES[0],hatching:{...h,nativeGeometry:{version:1,width:12,height:9,brushScale:2}}}
+ const stamp=behaviorStampsForDab(base,dab,beginBrushBehavior(dab),[1,1,1])[0]
+ expect(stamp.hatchingSource).toEqual({size:Math.fround(16.3),scale:.5})
+ const legacy={...base,hatching:h}
+ expect(behaviorStampsForDab(legacy,dab,beginBrushBehavior(dab),[1,1,1])[0].hatchingSource).toBeUndefined()
 })
