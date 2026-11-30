@@ -8045,14 +8045,17 @@ export class PencilEngine implements PencilEngineAPI {
       this._dbgFrameCount = 0
       this._dbgMaxFrame = 0
     }
-    // Watercolor ribbons cannot paint AccumulationBuffer previews; real dabs
-    // and the physical end of the stroke remain on the canonical layer.
-    if (this._predictPointer && this._strokeTool !== 'watercolor'&&!(this._strokeTool==='digitalBrush'&&this._beginCapability(digitalBrushFromPreset(snapshot.opts.pencilType)))) {
+    // Particle advances its solver on the document layer. A speculative
+    // accumulation buffer cannot render it and must not advance the gesture.
+    const previewBrush = this._strokeTool === 'digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType) : undefined
+    const canPaintPreview = this._strokeTool !== 'watercolor' && !previewBrush?.particle &&
+      !(previewBrush && this._beginCapability(previewBrush))
+    if (this._predictPointer && canPaintPreview) {
       this._previewBuf = this._previewBufPool.acquire(this.canvas.width, this.canvas.height)
       this._previewBuf.clear()
       this._previewBufOrigin = this._cameraCenteredOrigin()
     }
-    if (this._liveTip && this._strokeTool !== 'watercolor'&&!(this._strokeTool==='digitalBrush'&&this._beginCapability(digitalBrushFromPreset(snapshot.opts.pencilType)))) {
+    if (this._liveTip && canPaintPreview) {
       this._tipBuf = this._tipBufPool.acquire(this.canvas.width, this.canvas.height)
       this._tipBuf.clear()
       this._tipBufOrigin = this._cameraCenteredOrigin()
