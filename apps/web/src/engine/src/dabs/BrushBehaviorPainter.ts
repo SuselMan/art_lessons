@@ -1,3 +1,4 @@
+import {smallTilesRepeatRect} from './kritaSmallTiles'
 import {noiseRequestSeeds} from './kritaFilterNoise'
 import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
 import {particleWideRegionBytes} from '../buffers/particleWideBudget'
@@ -66,6 +67,7 @@ import{type BrushPattern}from'@grafetto/shared'
 import{hasParticleTimer157Scope}from'@grafetto/shared'
 
 import{planUnsharp159}from'./filterUnsharp159Plan'
+import {isKritaSpatialFilter,planKritaSpatialFilter} from './kritaSpatialFilter'
 import{planGaussian153,planSoftBlur}from'./filterGaussian153Plan'
 import{hasSprayRectangleNoise155Scope}from'@grafetto/shared'
 import{planCloneHealing152}from'./cloneHealing152Math'
@@ -520,8 +522,24 @@ export class BrushBehaviorPainter {
       if(!bounds){scratch.brushBehavior=probe;accepted++;continue}
       // Recovery/reentrant replay must finish before any outer request lease.
       const tiles=target.resolveForPaint(bounds)
-      const f=brush.filter,native192=usesNativeFilterMask(brush),spatial=(native192?f?.kind==='gaussian'||f?.kind==='unsharp'||(f?.kind==='softBlur'||f?.kind==='hardBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush))&&f&&'radiusX'in f?{...((native192?f.kind==='unsharp':hasFilterUnsharp159Scope(brush))?planUnsharp159(bounds,f.radiusX):(f.kind==='softBlur'||f.kind==='hardBlur')?planSoftBlur(bounds,f.radiusX):planGaussian153(bounds,f.radiusX,f.radiusY)),destinations:[]as Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>}:undefined
-      const temporaryTiles=spatial?target.resolveForPaint(spatial.needed):tiles
+      const f=brush.filter,native192=usesNativeFilterMask(brush)
+      let plan
+      if(native192&&isKritaSpatialFilter(f))plan=planKritaSpatialFilter(f,bounds)
+      else if(f&&'radiusX' in f){
+        if(f.kind==='unsharp'&&(native192||hasFilterUnsharp159Scope(brush)))plan=planUnsharp159(bounds,f.radiusX)
+        else if(f.kind==='gaussian'&&(native192||hasFilterGaussian153Scope(brush)))plan=planGaussian153(bounds,f.radiusX,f.radiusY)
+        else if(native192&&(f.kind==='softBlur'||f.kind==='hardBlur'))plan=planSoftBlur(bounds,f.radiusX)
+      }
+      const spatial=plan&&{...plan,destinations:[]as Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>}
+      let temporaryTiles=spatial?target.resolveForPaint(spatial.needed):tiles
+      if(spatial && f?.kind==='smallTiles'){
+        const repeats=smallTilesRepeatRect(spatial.bounds,f.numberOfTiles)
+        if(repeats.maxX && repeats.maxY){
+          const unique=new Map(temporaryTiles.map(tile=>[tile.buffer,tile]))
+          for(const tile of target.resolveForPaint(repeats)) unique.set(tile.buffer,tile)
+          temporaryTiles=[...unique.values()]
+        }
+      }
       if(scratch.brushBehavior!==prior)throw Error('Filter147 gesture changed during recovery')
       const existing=scratch.filterSmudge147State,state=existing??new FilterSmudge147State(scratch.canonicalSource!.retain(),(w,h)=>this.ctx.acquireSprayScratch!(w,h),bytes=>this.ctx.reserveCanonicalBeginSource!(runtime.binding,bytes))
       let request:FilterSmudge147Request|undefined,published=false,failed=false,failure:unknown
@@ -529,7 +547,7 @@ export class BrushBehaviorPainter {
         const planned=state.prepareRequest(temporaryTiles,spatial);if(planned.kind==='notReady')throw new FilterSmudge147Blocked(planned,accepted);request=planned.request
         let staged=base
         const proxy=new Proxy(scratch,{get:(target,key)=>key==='brushBehavior'?staged:typeof Reflect.get(target,key)==='function'?Reflect.get(target,key).bind(target):Reflect.get(target,key),set:(target,key,value)=>{if(key==='brushBehavior'){staged=value;return true}return Reflect.set(target,key,value)}})
-        const noiseSeeds=f?.kind==='noise'&&f.version===280?noiseRequestSeeds(f.seeds,execution?.brushRandom,state.acceptedRequests):undefined
+        const noiseSeeds=f?.kind==='randomPick'||f?.kind==='noise'&&f.version===280?noiseRequestSeeds(f.seeds,execution?.brushRandom,state.acceptedRequests):undefined
         this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames,noiseSeeds})
         state.acceptedRequests++
         scratch.brushBehavior=staged;scratch.filterSmudge147State=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase:false,runtime});published=true;accepted++
@@ -1951,7 +1969,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       }
       this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
     }
-    if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190)
+    if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
     if(!healingRequest)target.markContentPainted(bounds)
     } finally { releaseTextures() }
   }

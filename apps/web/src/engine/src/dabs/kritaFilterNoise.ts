@@ -47,9 +47,12 @@ function generator(seed:number,x:number,y:number,width:number,height:number,tabl
   return value/18446744073709551616
  }
 }
-export function noiseRectangle(seeds:readonly number[],level:number,gray:boolean,x:number,y:number,width:number,height:number):Uint8Array<ArrayBuffer>{
+export function coordinateGenerators(seeds:readonly number[],x:number,y:number,width:number,height:number){
  salt??=Uint8Array.from(atob(encodedSalt),c=>c.charCodeAt(0))
- const [threshold,red,green,blue]=seeds.slice(0,gray?2:4).map(seed=>generator(seed,x,y,width,height,salt!))
+ return seeds.map(seed=>generator(seed,x,y,width,height,salt!))
+}
+export function noiseRectangle(seeds:readonly number[],level:number,gray:boolean,x:number,y:number,width:number,height:number):Uint8Array<ArrayBuffer>{
+ const [threshold,red,green,blue]=coordinateGenerators(seeds.slice(0,gray?2:4),x,y,width,height)
  const result=new Uint8Array(width*height*4),cutoff=(100-level)*0.01
  for(let row=0;row<height;row++)for(let column=0;column<width;column++){
   if(threshold(column,row)<=cutoff)continue

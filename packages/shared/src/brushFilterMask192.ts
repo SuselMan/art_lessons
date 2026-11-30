@@ -20,6 +20,13 @@ export function isFilterComposite192(v: unknown): v is FilterComposite192 {
 export function isFilterMask192Payload(v: unknown): boolean {
   if (!obj(v) || v.maskPolicy !== 'native-dab-v1' || v.sourcePolicy !== 'canonical-begin-v1' || typeof v.smudgeMode !== 'boolean' || !isFilterComposite192(v.composite)) return false
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
+  const integer=(value:unknown,min:number,max:number)=>Number.isInteger(value)&&number(value,min,max)
+  if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
+  if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
+  if (v.kind==='smallTiles') return v.version===3 && keys(v,[...common,'numberOfTiles']) && integer(v.numberOfTiles,1,5)
+  if (v.kind==='randomPick') return v.version===3 && keys(v,[...common,'level','opacity','windowsize','seeds'])
+    && integer(v.level,0,100) && integer(v.opacity,0,100) && number(v.windowsize,0,100)
+    && Array.isArray(v.seeds) && v.seeds.length===3 && v.seeds.every(seed=>seed===null||integer(seed,-2147483648,2147483647))
   if (v.kind === 'softBlur' || v.kind === 'hardBlur') return v.version === 3 && keys(v,[...common,'radiusX','radiusY']) && Number.isInteger(v.radiusX) && number(v.radiusX,1,64) && v.radiusY===v.radiusX && (v.kind!=='hardBlur'||v.radiusX===10)
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)

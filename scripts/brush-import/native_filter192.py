@@ -26,6 +26,45 @@ def _qt_int_strict(value):
     if not -2147483648<=number<=2147483647:raise ValueError('Filter integer outside int32')
     return number
 
+def _spatial_filter_config(root,filter_id):
+    import base64
+    import math
+    from brush_numeric import qt_text_int
+    config=root.find('filterconfig')
+    props={} if config is None else {p.get('name'):p for p in config.findall('param')}
+    def read(key):
+        node=props[key]
+        raw=node.text or ''
+        if len(node):raise ValueError('Nested spatial Filter property: '+key)
+        if node.get('type')=='bytearray':
+            raw=base64.b64decode(''.join(raw.split()),validate=True).partition(b'\0')[0].decode('latin-1')
+        return raw,node.get('type')=='bytearray'
+    def integer(key,default):
+        if key not in props:return default
+        raw,is_bytes=read(key)
+        return qt_text_int(raw,bytearray=is_bytes)
+    def bounded(key,default,lo,hi,clamp_min=False):
+        value=integer(key,default)
+        if clamp_min:value=max(lo,value)
+        if not lo<=value<=hi:raise ValueError(f'{filter_id} {key} outside supported {lo}..{hi}')
+        return value
+    if filter_id=='oilpaint':
+        return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
+    if filter_id=='pixelize':
+        return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id=='smalltiles':
+        return dict(version=3,kind='smallTiles',numberOfTiles=bounded('numberOfTiles',2,1,5))
+    window=2.5
+    if 'windowsize' in props:
+        raw,_=read('windowsize')
+        raw=raw.strip()
+        if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',raw):
+            raise ValueError('Invalid Random Pick windowsize')
+        window=float(raw)
+    if not math.isfinite(window) or not 0<=window<=100:raise ValueError('Random Pick windowsize outside supported 0..100')
+    return dict(version=3,kind='randomPick',level=bounded('level',50,0,100),opacity=bounded('opacity',100,0,100),
+                windowsize=window,seeds=[integer(key,None) for key in ('seedThreshold','seedH','seedV')])
+
 def lower_filter192(data,root,params,name,catalog,external):
     from krita_import import _preset_impl,xml,enabled,numeric
     from krita_filter import _legacy_filter_preset
@@ -66,6 +105,8 @@ def lower_filter192(data,root,params,name,catalog,external):
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick'):
+        f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id')=='normalize':
         # Native Normalize ignores its filter configuration.
         f={'version':3,'kind':'normalize'}
@@ -170,6 +211,10 @@ def lower_filter192(data,root,params,name,catalog,external):
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
+    if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick'):
+        result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='randomPick' and None in f['seeds']:
+        result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))

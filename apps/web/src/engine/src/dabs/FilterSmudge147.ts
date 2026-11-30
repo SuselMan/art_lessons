@@ -1,10 +1,12 @@
+import {SmallTilesChunks} from './kritaSmallTiles'
+import {isKritaSpatialFilter} from './kritaSpatialFilter'
 import {noiseRectangle} from './kritaFilterNoise'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
 import{hasFilterGaussian153Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope}from'../presets/stationary195Scopes'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
 import{FilterGaussian153Pass}from'./FilterGaussian153'
 
-const spatialFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp'||(brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush)
+const spatialFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?isKritaSpatialFilter(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp'||(brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush)
 const unsharpFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush)
 import{type BrushDescriptor,type BrushFilter}from'@grafetto/shared'
 import type{PaintTarget}from'../buffers/ILayerBuffer'
@@ -22,12 +24,13 @@ void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
 const COPY=`precision highp float;uniform sampler2D u_current;uniform sampler2D u_next;uniform sampler2D u_mask;uniform vec2 u_resolution;uniform vec2 u_patchResolution;uniform float u_opacity;${FILTER_COMPOSITE192_GLSL}
 void main(){vec2 pixel=gl_FragCoord.xy;vec2 local=vec2(pixel.x,u_resolution.y-pixel.y);vec2 patch=vec2(local.x/u_patchResolution.x,1.-local.y/u_patchResolution.y);vec4 current=texture2D(u_current,patch),next=texture2D(u_next,patch);float mask=texture2D(u_mask,pixel/u_resolution).a;gl_FragColor=filterSelection(current,next,clamp(mask*u_opacity,0.,1.));}`
 export{CanonicalBeginBlocked as FilterSmudge147Blocked}from'./CanonicalBeginRuntime'
-export interface FilterGaussian153Plan{readonly bounds:WorldRect;readonly needed:WorldRect;readonly update?:WorldRect;readonly side:number;readonly destinations:Array<{tile:PaintTarget;mask:AccumulationBuffer}>}
+export interface FilterGaussian153Plan{readonly bounds:WorldRect;readonly needed:WorldRect;readonly update?:WorldRect;readonly side:number;readonly cpuPlanes?:2|3;readonly destinations:Array<{tile:PaintTarget;mask:AccumulationBuffer}>}
 interface StoredTemporary{tile:PaintTarget;lease:CanonicalSourceLease}
 export interface FilterSmudge147Request{readonly working:CanonicalSourceLease;readonly next:CanonicalSourceLease;readonly stages:readonly CanonicalSourceLease[];readonly spatial?:FilterGaussian153Plan;temporaryTiles():readonly PaintTarget[];temporary(tile:PaintTarget):AccumulationBuffer;assertCurrent():void;release():void}
 /** Mutable T belongs only to this gesture scratch. Never retain/share it on a clone.
  * Restoring from a checkpoint must replay this capability from full BEGIN. */
 export class FilterSmudge147State{
+ smallTilesChunks=new SmallTilesChunks()
  acceptedRequests=0
  private live=true
  private readonly temporary=new Map<string,StoredTemporary>()
@@ -43,7 +46,7 @@ export class FilterSmudge147State{
   // Existing projection sampler has one square world/pixel extent.
   maxW=maxH=spatial?.side??Math.max(maxW,maxH)
   if(spatial&&(!Number.isSafeInteger(maxW)||maxW<1))throw Error('Invalid Gaussian153 patch')
-  const transientBytes=(spatial?4:2)*maxW*maxH*4;if(!Number.isSafeInteger(bytes+transientBytes))throw Error('Filter147 byte overflow')
+  const transientBytes=(spatial?4+(spatial.cpuPlanes??0):2)*maxW*maxH*4;if(!Number.isSafeInteger(bytes+transientBytes))throw Error('Filter147 byte overflow')
   const persistent=bytes?this.claim(bytes):()=>{};if(typeof persistent!=='function')return persistent
   let transientClaim:ReturnType<CanonicalSourceClaim>
   try{transientClaim=this.claim(transientBytes)}catch(error){try{persistent()}catch{/* Preserve the resource admission failure. */}throw error}
@@ -114,6 +117,6 @@ export class FilterSmudge147Pass{
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
   tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}
  }
- finishSpatial(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false):void{if(spatialFilter(brush,validated192)){if(!this.gaussian)throw Error('Gaussian153 programs not prepared');this.gaussian.paint(brush,state,request,validated192)}}
+ finishSpatial(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{if(spatialFilter(brush,validated192)){if(!this.gaussian)throw Error('Gaussian153 programs not prepared');this.gaussian.paint(brush,state,request,validated192,seeds)}}
 
 }
