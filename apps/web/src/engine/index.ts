@@ -5941,6 +5941,8 @@ export class PencilEngine implements PencilEngineAPI {
    *  replay's business. Smudge carriers are scoped to the target buffer too,
    *  so another layer or temporary replay cannot replace a live imprint. */
   private _dropCarriedGestureState(buf: ILayerBuffer): void {
+    this._generatorReplay264.delete(buf)
+    this._generatorReplayFailed264.delete(buf)
     if (!this._historicalSourceDepth && this._settle) this._completeSettle() // (§17.52) before the scratch goes
     for (const [key, chunk] of this._replayRibbonChunks) {
       if (chunk.target !== buf) continue
