@@ -35,7 +35,7 @@ export * from './rest.js'
 export * from './roomOpen.js'
 
 // (#366) Stroke dab encoding — see dabCodec.ts.
-export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs } from './dabCodec.js'
+export { DAB_PACK_VERSION, packDabs, strokeDabs, unpackDabs, strokeMayHaveGeneratorDiameter } from './dabCodec.js'
 
 export type {
   AdminActionList, AdminActionRow, AdminDevice, AdminIpBan, AdminIpBanList, AdminIpDetail, AdminLessonList,
@@ -50,6 +50,7 @@ export * from './brushDefinition.js'
 export * from './brushBehavior.js'
 
 export * from './brushCurves.js'
+export { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 
 export * from './strokeEndSample.js'
 
@@ -77,6 +78,7 @@ export {isCurveTraceDescriptor} from './brushCurveTrace.js'
 export {isBristleDescriptor} from './brushBristle.js'
 export {isGridDescriptor} from './brushGrid.js'
 export {isHatchingDescriptor} from './brushHatching.js'
+export {hasHatchingNoisyWash266Candidate,hasHatchingMaskWash265Candidate,hasHatchingTextureWash267Candidate} from './brushHatching.js'
 export {isExperimentDescriptor} from './brushExperiment.js'
 export {isCloneDescriptor} from './brushClone.js'
 export {isTangentNormalDescriptor} from './brushTangentNormal.js'
@@ -90,5 +92,6 @@ export {hasParticleMask212Candidate} from './particleMask212.js'
 export * from './brushPixelHsi252.js'
 export * from './brushPixelHsv251.js'
 
+export * from './brushPixelModulo.js'
 export * from './brushPixelHsy254.js'
 export * from './brushPixelHsl253.js'

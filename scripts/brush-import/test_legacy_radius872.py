@@ -130,7 +130,7 @@ class LegacyRadius872Tests(unittest.TestCase):
     def test_unparsable_legacy_radius_reads_as_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             brush=imported(tmp,generator(radius='abc'))
-            self.assertEqual(brush['sourceDefaults']['sizePx'],0.01)
+            self.assertEqual(brush['sourceDefaults']['sizePx'],0)
 
     def sketch_kpp(self, definition):
         preset=('<Preset name="QA Radius Sketch" paintopid="sketchbrush">'

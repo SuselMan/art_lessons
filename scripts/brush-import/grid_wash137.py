@@ -12,7 +12,7 @@ def grid_wash137_scope(d):
     return(_integer(d.get('version')) and d['version']>=137 and d.get('model')=='mixer'and num(d.get('paperInteraction'),0,0)
       and not set(g)-{'version','sourcePolicy','width','height','scale','offset','division','pressureDivision','border','randomBorder','shape','sampleInput','colorPerCell','randomOpacity','fillBackground','mixBackground','hsv'}
       and _integer(g.get('version')) and g['version']==1 and g.get('sourcePolicy')=='canonical-begin-v1'and num(g.get('width'),1,1024)and num(g.get('height'),1,1024)and num(g.get('scale'),.01,10)
-      and _integer(g.get('division')) and 0<=g['division']<=16 and _integer(g.get('shape')) and g['shape']==(0 if foreground else 1)
+      and _integer(g.get('division')) and 0<=g['division']<=25 and _integer(g.get('shape')) and g['shape']==(0 if foreground else 1)
       and isinstance(g.get('offset'),list)and len(g['offset'])==2 and all(num(v,-1e9,1e9)for v in g['offset'])and isinstance(g.get('border'),list)and len(g['border'])==2 and all(num(v,0,1000)for v in g['border'])
       and g.get('sampleInput')is (not foreground) and all(g.get(k)is False for k in('pressureDivision','randomBorder','colorPerCell','randomOpacity'))and not any(k in g for k in('hsv','fillBackground','mixBackground'))
       and not any(k in d for k in('spray','sketch','bristle','curveTrace','hatching','particle','deform','experiment','filter','clone','mypaint','tangentNormal','wet','texture','scatter'))

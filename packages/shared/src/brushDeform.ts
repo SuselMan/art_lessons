@@ -6,6 +6,12 @@ export function isBrushDeform(value:unknown):value is BrushDeform{
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  return Object.keys(v).every(k=>['version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'].includes(k))&&v.version===1&&(v.sourcePolicy===undefined||v.sourcePolicy==='canonical-begin-v1')&&Number.isInteger(v.mode)&&n(v.mode,1,8)&&n(v.amount,0,1)&&n(v.density,0,1)&&n(v.jitter,0,10)&&n(v.baseScale,.01,10)&&(v.nativeAspect===undefined||n(v.nativeAspect,.01,2))&&(v.rotationBase===undefined||n(v.rotationBase,-2*Math.PI,2*Math.PI))&&(v.rotationConstant===undefined||(v.rotationConstant===true&&v.rotationBase!==undefined))&&typeof v.counter==='boolean'&&typeof v.bilinear==='boolean'
 }
+function isWideDeformErase(d:Record<string,unknown>):boolean {
+ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(![195,214,270].includes(Number(d.version))||!record(d.behavior)||d.behavior.erase!==true||!record(d.mixer)||d.mixer.smearAlpha!==false)return false
+ const spacing=d.behavior.spacing
+ return record(spacing)&&spacing.mode==='diameter'&&spacing.isotropic===true&&typeof spacing.coefficient==='number'&&spacing.coefficient>100&&spacing.coefficient<=500
+}
 export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.deform===undefined)return true
@@ -26,7 +32,17 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
    if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||c.scaling[0].control!=='pressure')return false
   }
  }
- return isBrushDeform(d.deform)&&(d.deform.nativeAspect===undefined||record(d.tip)&&d.tip.kind==='round'&&d.tip.aspect===1)&&(d.deform.sourcePolicy===undefined||stationary||(d.version===145||d.version===214)||hasDeformTimer160Scope(d,policy))&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined)&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
+ return isBrushDeform(d.deform)&&(d.deform.nativeAspect===undefined||record(d.tip)&&d.tip.kind==='round'&&d.tip.aspect===1)&&(d.deform.sourcePolicy===undefined||stationary||(d.version===145||d.version===214)||hasDeformTimer160Scope(d,policy))&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined||isWideDeformErase(d))&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
+}
+
+/** The host timer keeps its literal v195 payload, including the source policy. */
+export function hasWideStationaryDeformSpacing(d:Record<string,unknown>):boolean {
+ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(d.version!==195||!isBrushDeform(d.deform)||!record(d.behavior))return false
+ const {spacing,erase,dual,timing}=d.behavior
+ return (erase===undefined||isWideDeformErase(d))&&dual===undefined&&record(timing)&&timing.version===2&&record(spacing)
+   &&Object.keys(spacing).length===3&&spacing.mode==='diameter'&&spacing.isotropic===true
+   &&typeof spacing.coefficient==='number'&&spacing.coefficient>100&&spacing.coefficient<=500
 }
 
 /** Root current-source Deform with native spacing beyond the old100 bound. */
@@ -34,7 +50,7 @@ export function hasDeformWide214Scope(value:unknown):boolean {
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||value.version!==214||!isDeformDescriptor(value)||!obj(value.deform)||(value.deform.sourcePolicy!==undefined&&value.deform.sourcePolicy!=='canonical-begin-v1')||!obj(value.tip)||value.tip.kind!=='round'||!obj(value.behavior))return false
  const b=value.behavior,s=b.spacing
- return ['clone','filter','mypaint','tangentNormal'].every(k=>value[k]===undefined)&&b.timing===undefined&&b.erase===undefined&&obj(s)&&Object.keys(s).every(k=>['mode','coefficient','isotropic'].includes(k))&&s.mode==='diameter'&&s.isotropic===true&&typeof s.coefficient==='number'&&Number.isFinite(s.coefficient)&&s.coefficient>100&&s.coefficient<=500
+ return ['clone','filter','mypaint','tangentNormal'].every(k=>value[k]===undefined)&&b.timing===undefined&&(b.erase===undefined||isWideDeformErase(value))&&obj(s)&&Object.keys(s).every(k=>['mode','coefficient','isotropic'].includes(k))&&s.mode==='diameter'&&s.isotropic===true&&typeof s.coefficient==='number'&&Number.isFinite(s.coefficient)&&s.coefficient>100&&s.coefficient<=500
 }
 
 /** Transaction-source opt-in; old current-data Deform remains unchanged. */
@@ -54,8 +70,9 @@ export function hasDeformTimer160Scope(value:unknown,_policy?:BrushStructurePoli
  if(!obj(value)||!Number.isInteger(value.version)||Number(value.version)<160||!obj(value.tip)||!obj(value.behavior)||!obj(value.mixer))return false
  const b=value.behavior,c=b.timing,t=value.tip,m=value.mixer,r=b.rendering,spacing=b.spacing
  if(!isNativePressureRateTiming(c,Number(value.version)>=165))return false
- if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>100||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
+ if(t.kind!=='round'||['profile','animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>t[k]!==undefined)||!obj(r)||r.mode!=='buildUp'||!obj(spacing)||spacing.mode!=='diameter'||spacing.isotropic!==true||typeof spacing.coefficient!=='number'||!Number.isFinite(spacing.coefficient)||spacing.coefficient<=0||spacing.coefficient>(value.version===270?500:100)||Object.keys(spacing).some(k=>!['mode','coefficient','isotropic'].includes(k)))return false
  if(m.load!==0||m.initialLoad!==0||m.pickup!==1||m.strength!==1||typeof m.smearAlpha!=='boolean'||Object.keys(m).some(k=>!['load','initialLoad','pickup','strength','source','smearAlpha'].includes(k)))return false
  const behavior={...b};delete behavior.timing
+ if(value.version===270)return hasDeformWide214Scope({...value,version:214,behavior})&&obj(value.deform)&&value.deform.sourcePolicy==='canonical-begin-v1'
  return hasDeformOldData145Scope({...value,version:145,behavior})
 }
