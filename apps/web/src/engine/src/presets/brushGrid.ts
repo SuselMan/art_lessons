@@ -4,6 +4,8 @@ import{brushDabRandom}from'./digitalBrushPresets'
 export interface GridCell{x:number;y:number;width:number;height:number;sampleX:number;sampleY:number;alpha:number;hsv?:readonly[number,number,number]}
 export class GridCellLimitError extends RangeError {}
 export function gridCells(g:BrushGrid,dab:Dab,seed:number):GridCell[]{
+ // Zero scale collapses both the footprint and the cell steps.
+ if(g.scale===0)return[]
  const input={x:Math.fround(dab.x),y:Math.fround(dab.y),size:Math.fround(dab.size),pressure:Math.fround(dab.pressure)}
  const cw=g.width*g.scale,ch=g.height*g.scale,division=Math.max(1,Math.floor(g.scale*(g.pressureDivision?Math.trunc(g.division*input.pressure):g.division)+.5)),sx=cw/division,sy=ch/division,nx=Math.ceil(input.size/sx),ny=Math.ceil(input.size/sy)
  // Reject oversized requests explicitly before any allocation or rendering;
@@ -40,6 +42,7 @@ export function gridHsv(g:BrushGrid,seed:number,index:number):readonly[number,nu
 }
 /** Native background rectangle is one aligned base cell, not the brush union. */
 export function gridBackgroundRect(g:BrushGrid,dab:Dab):{minX:number;minY:number;maxX:number;maxY:number}{
+ if(g.scale===0)return{minX:0,minY:0,maxX:0,maxY:0}
  const cw=g.width*g.scale,ch=g.height*g.scale,size=Math.fround(dab.size)
  let x=Math.fround(dab.x)-size/2+cw/2-g.offset[0],y=Math.fround(dab.y)-size/2+ch/2-g.offset[1]
  x=x-x%cw+g.offset[0];y=y-y%ch+g.offset[1]

@@ -50,11 +50,12 @@ def grid_preset(data,root,params,name,catalog,external):
         return v
     # read() overwrites the UI struct's initial values. Missing dimensions
     # read as zero and qMax to 1; missing division reads as zero. Missing
-    # scale also reads zero, which this renderer cannot represent safely.
-    if 'Grid/scale' not in params:raise ValueError('Grid missing scale resolves to zero in Krita and is unsupported')
-    try:scale=float(params['Grid/scale'])
-    except (TypeError,ValueError):raise ValueError('Invalid Grid scale; zero/native conversion is unsupported') from None
-    if not math.isfinite(scale) or not .01<=scale<=10:raise ValueError('Grid scale outside bounded range')
+    # scale also reads zero. Keep the configured toolbar diameter for an
+    # empty grid: changing the diameter cannot create a cell at zero scale.
+    raw_scale = params.get('Grid/scale', '0').strip()
+    try:scale=float(raw_scale or '0')
+    except (TypeError,ValueError):raise ValueError('Invalid Grid scale') from None
+    if not math.isfinite(scale) or (scale != 0 and not .01<=scale<=10):raise ValueError('Grid scale outside bounded range')
     width=number('gridWidth',1,1,1024);height=number('gridHeight',1,1,1024);division=number('divisionLevel',0,0,25)
     if int(division)!=division:raise ValueError('Grid division must be integer')
     diameter=numeric(params.get('Grid/diameter'),width)or width
@@ -93,4 +94,4 @@ def grid_preset(data,root,params,name,catalog,external):
         if not grid_wash137_scope(d):raise ValueError('Grid Wash137 requires closed root sampled rectangle canonical-BEGIN scope')
         note=compatibility('gridWash',('Foreground colour with canonical-BEGIN gesture identity; ' if d['version']==208 else 'Canonical-BEGIN source policy with one captured gesture identity; point sampling and ' )+'per-request RGBA accumulation uses native Grid geometry with unit Flow/Opacity response. External captured operation opacity is applied once. Canonical concurrency ordering, GPU cell-edge/point sampling and native pixel identity are qualified; runtime host/source readiness is required before enabling this staged capability.')
     im=Image.open(io.BytesIO(data));im.load()
-    return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':diameter*scale,'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}
+    return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':diameter if scale == 0 else diameter*scale,'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}

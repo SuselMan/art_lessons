@@ -19,17 +19,25 @@ class GridMissingDefaults872(unittest.TestCase):
     self.assertEqual((d['grid']['width'],d['grid']['height'],record['sourceDefaults']['sizePx']),expected)
     self.assertEqual(d['grid']['division'],0)
     p=root/'portable.json';p.write_text(json.dumps({'library':c.write(),'assets':{}}));reopened=Catalog(root/'reopened');portable_bundle(p,reopened);self.assertEqual(reopened.brushes,c.brushes)
- def test_missing_scale_is_explicitly_rejected_for_kpp_and_bundle(self):
-  # Native zero scale makes cellWidth/cellHeight zero before fmod/division;
-  # the existing positive-scale grid contract cannot encode it faithfully.
+ def test_missing_scale_preserves_empty_grid_for_kpp_and_bundle(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);raw=data({});single=root/'g.kpp';single.write_bytes(raw);bundle=root/'g.bundle'
    with zipfile.ZipFile(bundle,'w') as z:z.writestr('paintoppresets/g.kpp',raw)
    for i,path in enumerate((single,bundle)):
-    c=Catalog(root/str(i));convert_krita(path,c);self.assertEqual(c.brushes,[])
-    self.assertIn('missing scale resolves to zero',c.skipped[0]['reasons'][0])
- def test_zero_and_malformed_scale_are_not_silently_replaced(self):
-  for index,scale in enumerate(('0','','bad','nan')):
+    c=Catalog(root/str(i));convert_krita(path,c)
+    self.assertEqual(c.skipped,[])
+    record=c.brushes[0];grid=record['descriptor']['grid']
+    self.assertEqual((grid['width'],grid['height'],grid['division'],grid['scale']),(1,1,0,0))
+    self.assertEqual(record['sourceDefaults']['sizePx'],1)
+    portable=root/'portable.json';portable.write_text(json.dumps({'library':c.write(),'assets':{}}))
+    reopened=Catalog(root/'reopened');portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,c.brushes)
+ def test_explicit_zero_and_invalid_scale(self):
+  for scale in ('0','','bad','nan','-1','.001'):
    with self.subTest(scale=scale),tempfile.TemporaryDirectory() as tmp:
-    root=Path(tmp);f=root/'g.kpp';f.write_bytes(data({'scale':scale}));c=Catalog(root/'out');convert_krita(f,c)
-    self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('scale',c.skipped[0]['reasons'][0])
+    root=Path(tmp);f=root/'g.kpp';f.write_bytes(data({'scale':scale,'gridWidth':'12'}));c=Catalog(root/'out');convert_krita(f,c)
+    if scale in ('0',''):
+     self.assertEqual(c.skipped,[])
+     self.assertEqual(c.brushes[0]['descriptor']['grid']['scale'],0)
+     self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],12)
+    else:
+     self.assertEqual(c.brushes,[]);self.assertIn('scale',c.skipped[0]['reasons'][0])
