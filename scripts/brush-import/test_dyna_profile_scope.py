@@ -64,14 +64,15 @@ class DynaProfileScope(unittest.TestCase):
    bundle=root/'portable.json';bundle.write_text(json.dumps(env))
    out=Catalog(root/'out');portable_bundle(bundle,out)
    descriptor=out.brushes[0]['descriptor']
-   self.assertEqual(descriptor['dyna'],{'version':2,'mass':0.0,'drag':0.65,'diameter':3,'twoCircles':True})
+   self.assertEqual(descriptor,catalog.brushes[0]['descriptor'])
+   self.assertEqual((descriptor['version'],descriptor['dyna']['version'],descriptor['dyna']['twoCircles']),(278,3,True))
 
  def test_portable_bundle_rejects_an_unproven_second_circle(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);path=native_preset(root,'')
    catalog=Catalog(root/'native');from krita_import import convert_krita;convert_krita(path,catalog)
    self.assertFalse(catalog.skipped);env={'library':catalog.write(),'assets':{}}
-   descriptor=env['library']['brushes'][0]['descriptor'];descriptor['dyna']['twoCircles']=True
+   descriptor=env['library']['brushes'][0]['descriptor'];descriptor['dyna']['twoCircles']=1
    bundle=root/'portable.json';bundle.write_text(json.dumps(env))
    with self.assertRaises(ValueError)as caught:
     portable_bundle(bundle,Catalog(root/'out'))
@@ -87,5 +88,5 @@ class DynaProfileScope(unittest.TestCase):
      Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
      catalog=Catalog(root/f'out{index}');from krita_import import convert_krita;convert_krita(path,catalog)
      self.assertFalse(catalog.skipped);self.assertTrue(catalog.brushes)
-     self.assertEqual(catalog.brushes[0]['descriptor']['dyna']['version'],2)
+     self.assertEqual(catalog.brushes[0]['descriptor']['dyna']['version'],3)
      self.assertTrue(catalog.brushes[0]['descriptor']['dyna']['twoCircles'])

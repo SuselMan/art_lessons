@@ -68,7 +68,7 @@ class DynaImport(unittest.TestCase):
      c=Catalog(root/f'out{i}');convert_krita(path,c)
      self.assertFalse(c.skipped);self.assertTrue(c.brushes)
      dyna=c.brushes[0]['descriptor']['dyna']
-     self.assertEqual(dyna['version'],2 if two else 1)
+     self.assertEqual(dyna['version'],3)
      self.assertEqual(dyna.get('twoCircles',False),two)
 
  def test_circle_roundtrip_and_rejected_action(self):
@@ -76,9 +76,9 @@ class DynaImport(unittest.TestCase):
    root=Path(tmp);path=root/'own.kpp'
    def write(action):
     p=PngImagePlugin.PngInfo();p.add_text('version','5.0');p.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/action">'+action+'</param><param name="Dyna/diameter">3</param><param name="Dyna/drag">0.65</param><param name="Dyna/mass">0</param></Preset>');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=p)
-   write('0');c=Catalog(root/'native');convert_krita(path,c);self.assertFalse(c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],210)
+   write('0');c=Catalog(root/'native');convert_krita(path,c);self.assertFalse(c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],278)
    env={'library':c.write(),'assets':{}};f=root/'portable.json';f.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
-   bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['dyna']['diameter']=33;f.write_text(json.dumps(bad))
+   bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['dyna']['diameter']=1001;f.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/'bad'))
    write('4');rejected=Catalog(root/'rejected');convert_krita(path,rejected);self.assertTrue(rejected.skipped);self.assertFalse(rejected.brushes)
 

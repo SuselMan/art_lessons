@@ -40,18 +40,16 @@ def dyna_preset(data,root,params,name,catalog,external):
     diameter=uint16('Dyna/diameter') if action==0 else 0
     if diameter>1000:raise ValueError('DynaDraw circle diameter exceeds native UI')
     line=_native_bool(params,'Dyna/enableLine')
-    dyna={'version':2 if two_circles else 1,'mass':mass,'drag':drag,'diameter':diameter}
-    if two_circles:dyna['twoCircles']=True
-    if wash or action or line or diameter>32:
-        count=uint16('Dyna/lineCount') if action==3 else 0
-        if count>99:raise ValueError('DynaDraw line count exceeds native UI')
-        dyna.update(version=3,action=action,enableLine=line,twoCircles=two_circles and action==0,
-                    width=bounded('Dyna/width',0,15) if action in (1,2) else 0,
-                    widthRange=bounded('Dyna/widthRange',-99,99.99) if action in (1,2) else 0,
-                    fixedAngle=_native_bool(params,'Dyna/useFixedAngle') and action!=0,
-                    angle=bounded('Dyna/angle',0,360) if action!=0 and _native_bool(params,'Dyna/useFixedAngle') else 0,
-                    lineCount=count,lineSpacing=bounded('Dyna/lineSpacing',0,99.99) if action==3 else 0)
-    d=descriptor(data,'');d.update(version=278 if dyna['version']==3 else 210,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken' if wash else 'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
+    count=uint16('Dyna/lineCount') if action==3 else 0
+    if count>99:raise ValueError('DynaDraw line count exceeds native UI')
+    fixed_angle=action!=0 and _native_bool(params,'Dyna/useFixedAngle')
+    dyna=dict(version=3,mass=mass,drag=drag,diameter=diameter,action=action,
+              enableLine=line,twoCircles=two_circles and action==0,
+              width=bounded('Dyna/width',0,15) if action in (1,2) else 0,
+              widthRange=bounded('Dyna/widthRange',-99,99.99) if action in (1,2) else 0,
+              fixedAngle=fixed_angle,angle=bounded('Dyna/angle',0,360) if fixed_angle else 0,
+              lineCount=count,lineSpacing=bounded('Dyna/lineSpacing',0,99.99) if action==3 else 0)
+    d=descriptor(data,'');d.update(version=278,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken' if wash else 'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
     note=compatibility('dynaDraw','Legacy filtered movement and selected drawing action retained. Host callback subdivision and raster rounding may differ from Krita 3.')
     im=Image.open(io.BytesIO(data));im.load()
     return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':max(.01,int(diameter)),'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}

@@ -69,8 +69,11 @@ export function dynaActionStamps(d:Extract<BrushDyna,{version:3}>,input:Dab,stat
  if(d.action===0){
   const speed=Math.min(d.diameter,Math.hypot(state.vx*width,state.vy*height))
   const radius=Math.trunc(d.diameter*.5+speed),sides=Math.trunc(d.diameter+speed)
-  if(sides>=3)for(const center of d.twoCircles?[prev,now]:[prev]){
-   polygon(Array.from({length:sides},(_,i)=>({x:center.x+radius*Math.cos(i/sides*2*Math.PI),y:center.y+radius*Math.sin(i/sides*2*Math.PI)})))
+  if(sides>=3){
+   const step=1/sides,turn=2*Math.PI
+   for(const center of d.twoCircles?[prev,now]:[prev]){
+    polygon(Array.from({length:sides},(_,i)=>({x:center.x+radius*Math.cos(i*step*turn),y:center.y+radius*Math.sin(i*step*turn)})))
+   }
   }
  }else if(d.action===3){
   const lines=state.lines!

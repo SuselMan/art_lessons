@@ -56,3 +56,26 @@ it('uses normalized force and absolute screen offsets for the legacy parallel li
  const copy=structuredClone(s)
  expect(dynaActionStamps(d,dab(75),copy,black,canvas)).toEqual(dynaActionStamps(d,dab(75),s,black,canvas))
 })
+
+it('applies both canvas-normalized thresholds before placing the two circles',()=>{
+ const d={version:3,action:0,diameter:3,enableLine:false,twoCircles:true,width:0,widthRange:0,
+  fixedAngle:false,angle:0,lineCount:0,lineSpacing:0,mass:0,drag:0} as const
+ const black:[number,number,number]=[0,0,0]
+ for(const width of [100,10000]){
+  const canvas={width,height:10000},s=state()
+  const apply=(x:number)=>dynaActionStamps(d,dab(x),s,black,canvas)
+  apply(0)
+  const stamps=apply(.006)
+  if(width===10000){
+   expect(stamps).toEqual([])
+   expect(s.vx).toBe(0)
+   expect(apply(.02)).toEqual([])
+   expect(s.vx).toBeCloseTo(.0000004,13)
+   expect(apply(.02)).toEqual([])
+   expect(apply(.02)).toHaveLength(2)
+  }else{
+   expect(stamps).toHaveLength(2)
+   expect(stamps.map(v=>'polygon' in v?v.polygon.points[0].x:null)).toEqual([1,1.0012])
+  }
+ }
+})
