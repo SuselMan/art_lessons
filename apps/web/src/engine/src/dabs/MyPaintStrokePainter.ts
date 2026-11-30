@@ -23,6 +23,7 @@ export class MyPaintStrokePainter{
  private readonly pool:number[]=[]
  destroy():void{if(!this.pool.length&&!this.samplePage)return;const k=mypaintKernel();if(this.samplePage){k.grafetto_free(this.samplePage);this.samplePage=0}for(const p of this.pool)k.grafetto_free(p);this.pool.length=0}
  private create(scratch:BehaviorScratch,brush:BrushDescriptor,dab:Dab,color:[number,number,number],pressure:BrushPressureSettings,execution?:BrushExecutionContext):State{
+  if(!brush.mypaint||!isMyPaintDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid MyPaint kernel settings')
   scratch.brushNative?.destroy()
   const k=mypaintKernel(),handle=k.grafetto_create(execution!.brushRandom!.strokeSeed)
   if(!handle)throw Error('MyPaint brush allocation failed')

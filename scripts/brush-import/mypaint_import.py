@@ -12,7 +12,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
-    values=[];total=0;ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
+    values=[];ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
     for key,setting in doc['settings'].items():
         if key not in SETTINGS:
             unknown_settings+=1
@@ -30,14 +30,13 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             previous=-math.inf
             for p in points:
                 if not isinstance(p,list)or len(p)!=2 or any(type(v)not in(int,float)or not math.isfinite(v)or abs(v)>1e6 for v in p)or p[0]<previous:raise ValueError('Invalid MyPaint mapping')
-                previous=p[0];total+=1
+                previous=p[0]
             mappings.append({'id':INPUTS[control],'points':points})
         if not partial:successful_settings+=1
         if meta['constant'] and mappings:
             # Pinned libmypaint computes all mappings, but the 11 schema
             # constant settings are consumed via BASEVAL (or unused); the
-            # bridge never queries their mapping metadata. Keep validation and
-            # point-budget accounting, then omit these inert mappings.
+            # bridge never queries their mapping metadata. Validate them before omitting these inert mappings.
             if key not in {'opaque_linearize','speed1_gamma','speed2_gamma','slow_tracking','tracking_noise','color_h','color_s','color_v','restore_color','stroke_threshold','pressure_gain_log'}:
                 raise ValueError('Unknown MyPaint constant mapping semantics: '+key)
             ignored_constant_mappings=True
@@ -55,7 +54,6 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     # Krita ignores the parser's false result when applying embedded KPP
     # settings to its already-defaulted brush, but rejects standalone MYB.
     if not successful_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting processed completely')
-    if total>4096:raise ValueError('MyPaint sensor budget exceeded')
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
     d={'id':'pending','version':55,'model':'stamp','category':'paint','tip':{'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},'paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1,'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}},'mypaint':{'version':1,'kernel':'libmypaint-1.6.1','settings':values,'baseRadius':radius,'erase':erase}}
