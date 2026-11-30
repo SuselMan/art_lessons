@@ -321,6 +321,27 @@ export const BRUSH_STAMP_FRAG = `
 
     if (u_washMode > 0.5) {
       float M=clamp(amount,0.0,1.0), O=clamp(u_ceiling,0.0,1.0), F=u_washFlow;
+      if (u_washMode > 4.5) {
+        // Tangent pigment changes per dab. Both Krita alpha-darken variants
+        // blend straight RGB before interpolating the full- and zero-flow alpha.
+        vec4 previous=texture2D(u_previousCeiling,gl_FragCoord.xy/u_resolution);
+        bool hard=u_washMode>5.5;
+        float dst=previous.a;
+        float multiplier=hard ? F : 1.0;
+        float opacity=O*multiplier;
+        float average=u_washAverage*multiplier;
+        float source=M*opacity;
+        float full=dst;
+        if (average>opacity && average>dst)
+          full=mix(source,average,dst/average);
+        else if (opacity>=average && opacity>dst)
+          full=mix(dst,opacity,M);
+        float zero=hard ? source+dst-source*dst : dst;
+        float alpha=mix(zero,full,F);
+        vec3 color=dst>0.0 ? mix(previous.rgb/dst,pigment,source) : pigment;
+        gl_FragColor=vec4(color*alpha,alpha);
+        return;
+      }
       if (u_washMode < 1.5 || u_washMode > 3.5) {
         // Native normal OVER consumes opacity; its composite ignores Flow.
         float a=M*O*(u_washMode>3.5 ? 1.0 : F); gl_FragColor=vec4(pigment*a,a); return;
