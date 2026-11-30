@@ -17,7 +17,8 @@ def deform_wide214_scope(d):
  if type(deform.get('counter')) is not bool or type(deform.get('bilinear')) is not bool:return False
  if any(k in mixer for k in ('algorithm','sampling','foreground','paintThickness')):return False
  if any(k in d for k in ('experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','filter','mypaint','tangentNormal')):return False
- if behavior.get('version')!=2 or any(k in behavior for k in ('erase','dual','timing','wetMix','taper')):return False
+ if 'erase' in behavior and (behavior['erase'] is not True or mixer.get('smearAlpha') is not False):return False
+ if behavior.get('version')!=2 or any(k in behavior for k in ('dual','timing','wetMix','taper')):return False
  render=behavior.get('rendering');spacing=behavior.get('spacing')
  if not isinstance(render,dict) or render.get('accumulation')!='directOver' or render.get('blendMode')!='normal' or render.get('wetEdges')!=0 or render.get('burntEdges')!=0:return False
  if not isinstance(spacing,dict) or set(spacing)!={'mode','coefficient','isotropic'} or spacing.get('mode')!='diameter' or spacing.get('isotropic') is not True:return False
