@@ -36,7 +36,7 @@ def decode_native_property(engine,key,raw):
         if key=='Sketch/lineWidth':
             from brush_numeric import qt_text_int
             return str(qt_text_int(raw.decode('latin-1'),bytearray=True))
-    if engine=='spraybrush' and key in ('SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
+    if engine=='spraybrush' and key in ('ColorOption/sampleInputColor','SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
         return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
     encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'
     return raw.decode(encoding)

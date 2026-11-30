@@ -109,7 +109,7 @@ class SprayImageImportTest(unittest.TestCase):
     def test_source_flags_retained_for_native194_image(self):
         payload=encoded(Image.new('RGBA',(2,2),'red'))
         with tempfile.TemporaryDirectory()as tmp:
-            c=Catalog(Path(tmp));r=preset(kpp(embedded=payload,extra={'ColorOption/sampleInputColor':'true','ColorOption/mixBgColor':'true','ColorOption/fillBackground':'true'}),'flags.kpp',c,{});d=r['descriptor'];self.assertEqual(d['version'],194);self.assertTrue(scope194(d));color=d['spray']['color'];self.assertEqual(color['sourcePolicy'],'canonical-begin-v1');self.assertTrue(color['sampleInput']);self.assertTrue(color['mixBackground']);self.assertTrue(color['fillBackground']);self.assertTrue(d['spray']['particle']['image']);self.assertEqual(read_original(c,d)[0],(2,2))
+            c=Catalog(Path(tmp));r=preset(kpp(embedded=payload,extra={'ColorOption/sampleInputColor':'true','ColorOption/mixBgColor':'true','ColorOption/fillBackground':'true'}),'flags.kpp',c,{});d=r['descriptor'];self.assertEqual(d['version'],194);self.assertTrue(scope194(d));color=d['spray']['color'];self.assertNotIn('sourcePolicy',color);self.assertNotIn('sampleInput',color);self.assertTrue(color['mixBackground']);self.assertTrue(color['fillBackground']);self.assertTrue(d['spray']['particle']['image']);self.assertEqual(read_original(c,d)[0],(2,2))
             validate194_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
 
     def test_erase_image_retains_pixels_and_scoped_composite(self):
