@@ -104,4 +104,33 @@ export async function recoverGenerator264(
   const ids = staged.map(op => op.id)
   markInstalled(ids)
   await outbox.releaseGeneratorBatch(ids)
+  // This must run after room admission: the outbox cannot send while recovery
+  // holds the join gate. A stalled queue is not proof of delivery, so ask the
+  // server for every exact ID before finalizing any recovered prefix.
+  void (async () => {
+    await outbox.whenIdle(30_000)
+    if (signal.aborted || !isCurrent() || !socket.connected) return
+    const confirmed = new Set<string>()
+    for (let i = 0; i < ids.length; i += 256) {
+      const page = ids.slice(i, i + 256)
+      const result = await new Promise<{ok: true; found: Confirmation[]} | {ok: false}>(resolve => {
+        const timer = setTimeout(() => resolve({ ok: false }), 10_000)
+        socket.emit('reconcile_generator264', page, result => { clearTimeout(timer); resolve(result) })
+      })
+      if (!result.ok || signal.aborted || !isCurrent()) return
+      for (const item of result.found) if (page.includes(item.id)) confirmed.add(item.id)
+    }
+    const gestures = new Map<string, typeof staged>()
+    for (const op of staged) {
+      if (op.type !== 'stroke' || !op.strokeId || !op.generatorInput264) return
+      const key = JSON.stringify([op.userId, op.layerId, op.strokeId])
+      gestures.set(key, [...(gestures.get(key) ?? []), op])
+    }
+    for (const ops of gestures.values()) {
+      if (!ops.every(op => confirmed.has(op.id))) continue
+      const last = [...ops].sort((a, b) => (a.type === 'stroke' ? a.generatorInput264!.sequence! : 0) - (b.type === 'stroke' ? b.generatorInput264!.sequence! : 0)).at(-1)
+      if (!last || last.type !== 'stroke' || !last.strokeId || last.strokeEnd) continue
+      socket.emit('finalize_generator264', { layerId: last.layerId, strokeId: last.strokeId, expectedLastId: last.id }, () => {})
+    }
+  })().catch(() => { /* persisted entries remain available on reconnect */ })
 }

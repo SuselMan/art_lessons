@@ -33,6 +33,7 @@ import { reportException, reportIssue } from '../instrument.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
 import { advanceGeneratorInput264, isGeneratorLiveInput264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
+import { unfinishedGenerators264 } from './generatorOrder264.wip.js'
 
 import type { SocketData } from './socketData.js'
 export type { SocketData } from './socketData.js'
@@ -233,6 +234,8 @@ export async function announceBoardThumbnail(
 const personalBoardsInFlight = new Set<string>()
 
 export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): void {
+  const liveGenerators264 = new Map<string, Set<string>>()
+  const generatorKey264 = (roomId: string, userId: string, layerId: string, strokeId: string) => JSON.stringify([roomId, userId, layerId, strokeId])
   // (#480) Один на процесс, как и io: состояние в нём — «о чём по этой
   // комнате уже отчитались», и оно должно переживать отдельное соединение.
   const lagWatch = createSnapshotLagWatch()
@@ -335,12 +338,22 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // keeps the logical participant present when this transport leaves.
     const activeLiveStrokes = new Map<string, string>()
     const generatorLive = new Map<string, Map<string, { offset:number; state:'active'|'ended'; identity:string }>>()
+    const ownedGeneratorKeys264 = new Set<string>()
+    const releaseGeneratorKeys264 = () => {
+      for (const key of ownedGeneratorKeys264) {
+        const owners = liveGenerators264.get(key)
+        owners?.delete(socket.id)
+        if (!owners?.size) liveGenerators264.delete(key)
+      }
+      ownedGeneratorKeys264.clear()
+    }
     const cancelLiveStrokes = (userId: string) => {
       for (const [strokeId, boardId] of activeLiveStrokes) {
         socket.to(boardId).emit('peer_stroke_live_end', { userId, strokeId, cancelled: true })
       }
       activeLiveStrokes.clear()
       generatorLive.clear()
+      releaseGeneratorKeys264()
     }
     // (#480) Устройство здесь же, рядом с userId — см. clientDescription.ts:
     // до этого связать одно с другим можно было только склейкой с nginx по
@@ -617,6 +630,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       const { roomId, userId } = socket.data
       if (!socket.connected || !roomId || !userId || !data || typeof data.layerId !== 'string' || typeof data.strokeId !== 'string' || typeof data.expectedLastId !== 'string' || [data.layerId, data.strokeId, data.expectedLastId].some(value => !value || value.length > 128)) { ack({ ok: false }); return }
       try {
+        if (liveGenerators264.has(generatorKey264(roomId, userId, data.layerId, data.strokeId))) { ack({ ok: false }); return }
         const operation = finalizeGenerator264(roomId, userId, data.layerId, data.strokeId, data.expectedLastId)
         if (!operation) { ack({ ok: false }); return }
         io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
@@ -643,7 +657,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
             found.push({ id, seq: op.seq, layerId: op.layerId, coveredSeq: record.coveredSeqByLayer.get(op.layerId) ?? 0 })
           }
         }
-        ack({ ok: true, found })
+        const unfinished = unfinishedGenerators264(record.operations, userId).filter(op => op.strokeId && !liveGenerators264.has(generatorKey264(roomId, userId, op.layerId, op.strokeId)))
+        ack({ ok: true, found, unfinished })
       } catch { ack({ ok: false }) }
     })
     socket.on('operation', async (op: Operation, ack) => {
@@ -817,6 +832,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         let layers = generatorLive.get(data.strokeId)
         if (!layers) { layers = new Map(); generatorLive.set(data.strokeId, layers) }
         layers.set(data.layerId, generatorNext)
+        const key = generatorKey264(roomId, userId, data.layerId, data.strokeId)
+        const owners = liveGenerators264.get(key) ?? new Set<string>()
+        owners.add(socket.id)
+        liveGenerators264.set(key, owners)
+        ownedGeneratorKeys264.add(key)
       }
       activeLiveStrokes.set(data.strokeId, roomId)
       socket.to(roomId).emit('peer_stroke_live', { ...data, userId })
@@ -834,6 +854,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (!roomId || !userId) return
       activeLiveStrokes.delete(strokeId)
       generatorLive.delete(strokeId)
+      for (const key of [...ownedGeneratorKeys264]) {
+        const [board, owner, , gesture] = JSON.parse(key) as string[]
+        if (board !== roomId || owner !== userId || gesture !== strokeId) continue
+        const owners = liveGenerators264.get(key)
+        owners?.delete(socket.id)
+        if (!owners?.size) liveGenerators264.delete(key)
+        ownedGeneratorKeys264.delete(key)
+      }
       socket.to(roomId).emit('peer_stroke_live_end', { userId, strokeId, ...(cancelled === true ? { cancelled: true } : {}) })
     })
 

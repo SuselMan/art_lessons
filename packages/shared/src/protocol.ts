@@ -500,7 +500,7 @@ export type ClientToServerEvents = {
   operation: (op: Operation, ack?: (result: SendResult) => void) => void
   /** Resolve a bounded page of this author's durable generator operation IDs. */
   reconcile_generator264: (ids: string[], ack: (result:
-    | { ok: true; found: Array<{ id: string; seq: number; layerId: string; coveredSeq: number }> }
+    | { ok: true; found: Array<{ id: string; seq: number; layerId: string; coveredSeq: number }>; unfinished: import('./operations.js').StrokeOperation[] }
     | { ok: false }) => void) => void
   finalize_generator264: (data: { layerId: string; strokeId: string; expectedLastId: string }, ack: (result: { ok: boolean }) => void) => void
   // (#429) One packet of the stroke currently under the pen — see
