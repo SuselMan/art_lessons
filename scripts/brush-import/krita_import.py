@@ -3632,15 +3632,22 @@ def preset(data,name,catalog,external,depth=0,**options):
             if raw_definition:text_definition=xml(raw_definition)
         from native_timing195 import _native_bool
         text_advanced=text_definition is not None and text_definition.get('type')=='kis_text_brush' and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
-        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and (engine=='paintbrush' or not text_advanced) and (engine in ('paintbrush','hairybrush','hatchingbrush','duplicate','tangentnormal') or text_definition.get('pipe','false')!='true'):
+        lower_root_text = engine in ('paintbrush','hairybrush','hatchingbrush','duplicate','tangentnormal') or (
+            not text_advanced and text_definition is not None and text_definition.get('pipe','false')!='true')
+        if text_definition is not None and text_definition.get('type')=='kis_text_brush' and lower_root_text:
             from collections import ChainMap
             from native_mask190 import text_resource,png_preset
             import copy
             text_root=copy.deepcopy(root)
             clean=ET.Element('Brush',{'text':text_definition.get('text','The quick brown fox ate your text'),'font':text_definition.get('font',''),'pipe':'true' if text_definition.get('pipe','false')=='true' else 'false','spacing':text_definition.get('spacing','1.0'),'BrushVersion':text_definition.get('BrushVersion','1')})
-            if engine=='hairybrush' and clean.get('pipe')=='true':
-                utf16=clean.get('text','').encode('utf-16-be','surrogatepass');units=[utf16[i:i+2] for i in range(0,len(utf16),2)]
-                if units and units[0]!=min(units):raise ValueError('Bristle text pipe clone ordering requires separate verification')
+            bristle_pipe=engine=='hairybrush' and clean.get('pipe')=='true'
+            if bristle_pipe:
+                # The Hairy constructor loads a fresh TextBrush from XML and
+                # consumes its mask once, before incrementing its pipe cursor.
+                units=clean.get('text','').encode('utf-16-le','surrogatepass')
+                if not units:raise ValueError('Empty text pipe requires separate verification')
+                clean.set('text',units[:2].decode('utf-16-le','surrogatepass'))
+                clean.set('pipe','false')
             resources=ChainMap({},external)
             lowered,warning=text_resource(clean,resources)
             target=next(p for p in text_root.findall('param') if p.get('name')=='brush_definition')
@@ -3649,24 +3656,24 @@ def preset(data,name,catalog,external,depth=0,**options):
             result=_preset_scoped(png_preset(text_root),name,catalog,resources,depth,**options)
             if engine in ('hatchingbrush','duplicate','tangentnormal') and clean.get('pipe')=='true':
                 animation=result['descriptor'].get('tip',{}).get('animation')
-                if animation is not None and (animation.get('mode')!='incremental' or 'geometry' in animation):raise ValueError('Text pipe requires equal glyph geometry')
+                if animation is not None and animation.get('mode')!='incremental':raise ValueError('Invalid text pipe cursor')
                 if animation is not None:
                     frames=animation['frames'];sides=[catalog.assets[frame]['size'] for frame in frames]
-                    if len(set(sides))!=1 or len(frames)*sides[0]**2>1024*1024:raise ValueError('Text pipe exceeds bounded alpha bank')
+                    if sum(side*side for side in sides)>1024*1024:raise ValueError('Text pipe exceeds bounded alpha bank')
             result['descriptor']=finalize_identity(result['descriptor'],data,identity_revision='text-legacy-scale-v1' if clean.get('BrushVersion')=='1' else None)
             result['preview']=preset_preview(source)
             note=compatibility('pixelTextTip' if engine=='paintbrush' else 'nativeTextTip',warning);result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
             if engine=='tangentnormal' and clean.get('pipe')=='true':
-                note=compatibility('tangentTextPipe','Captured equal-sized glyph masks follow text order; native font, normal direction, GPU and replay remain approximate.')
+                note=compatibility('tangentTextPipe','Captured glyph masks follow text order; native font, normal direction, GPU and replay remain approximate.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
             if engine=='duplicate' and clean.get('pipe')=='true':
-                note=compatibility('cloneTextPipe','Captured equal-sized glyph masks follow text order; native font, clone source sampling and replay remain approximate.')
+                note=compatibility('cloneTextPipe','Captured glyph masks follow text order; native font, clone source sampling and replay remain approximate.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
             if engine=='hatchingbrush' and clean.get('pipe')=='true':
-                note=compatibility('hatchingTextPipe','Captured equal-sized glyph masks follow text order; native font layout, RNG and replay remain approximate.')
+                note=compatibility('hatchingTextPipe','Captured glyph masks follow text order; native font layout, RNG and replay remain approximate.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
-            if engine=='hairybrush' and clean.get('pipe')=='true':
-                note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native font raster, initial Qt selection and RNG remain approximate.')
+            if bristle_pipe:
+                note=compatibility('bristleTextPipe','Bristle constructs hairs once from the initial text-pipe glyph; native hair placement and RNG require comparison.')
                 result['compatibility'].append(note);result['warnings'].append(note['feature']+': '+note['detail'])
         elif engine == 'deformbrush' and depth == 0 and 'MaskingBrush/Enabled' in params:
             # Deform always paints incrementally. Krita only constructs an

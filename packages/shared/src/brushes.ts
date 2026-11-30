@@ -515,6 +515,20 @@ export interface BrushLibrary {
 
 import { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 
+/** These ordinary paintops apply an incremental alpha mask before their own compositing. */
+export function incrementalAlphaGeometryFamily(value: unknown): 'hatching' | 'clone' | 'tangentNormal' | undefined {
+  if (!record(value) || value.model !== 'stamp' || value.texture !== undefined
+      || !record(value.tip) || value.tip.kind !== 'bitmap' || value.tip.color !== undefined
+      || value.tip.material !== undefined || !record(value.tip.animation) || value.tip.animation.mode !== 'incremental'
+      || !record(value.behavior) || value.behavior.dual !== undefined || value.behavior.timing !== undefined
+      || value.behavior.erase === true || !record(value.behavior.rendering)
+      || value.behavior.rendering.accumulation !== 'directOver') return undefined
+  if (value.version === 47 && record(value.hatching)) return 'hatching'
+  if (value.version === 54 && record(value.clone)) return 'clone'
+  if (value.version === 56 && record(value.tangentNormal)) return 'tangentNormal'
+  return undefined
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -934,10 +948,12 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       else {
         // Revision86 preserves original per-frame geometry; legacy animations retain their equal-size law.
         const geometry=animation.geometry,tip=d.tip
+        const incrementalFamily = incrementalAlphaGeometryFamily(d)
+        if (incrementalFamily && frameIds.reduce<number>((pixels, id) => pixels + Number(assetSizes.get(String(id))) ** 2, 0) > 1024 ** 2) return false
         const hatchGeometry=record(d.hatching)&&[hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingTextureWash267Candidate,hasHatchingTimedWash195Scope].some(f=>f({...d,hatching:{...d.hatching as Record<string,unknown>,opaqueBackground:true}}))
         const sensorGeometry=['angular','xtilt','ytilt','dimensions'].includes(String(animation.mode))
         if(!mask190&&!hatchGeometry&&sensorGeometry&&(Number(d.version)<118||frameIds.length<2||record(d.scatter)&&Number(d.scatter.radius)>0||(tip.color!==undefined&&!originalSensorRgba119&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!unequalSensorLightness124))))return false
-        if(Number(d.version)<86||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(filter192&&(k==='mixer'||k==='filter')||smudge193&&k==='mixer'||native194&&(k==='sketch'||k==='spray')||hatchGeometry&&k==='hatching'))
+        if(Number(d.version)<86&&!incrementalFamily||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&k!==incrementalFamily&&!(filter192&&(k==='mixer'||k==='filter')||smudge193&&k==='mixer'||native194&&(k==='sketch'||k==='spray')||hatchGeometry&&k==='hatching'))
           ||d.tip.profile!==undefined||d.tip.imageSampling!==undefined||d.tip.material!==undefined&&!unequalSensorLightness124&&!mask190
           ||record(d.behavior)&&(d.behavior.edgeBleed!==undefined||!mask190&&d.behavior.colorAdjustment!==undefined||record(d.behavior.rendering)&&!!d.behavior.rendering.wetEdges||!mask190&&record(d.behavior.dynamics)&&d.behavior.dynamics.sharpness!==undefined||!mask190&&record(d.behavior.modulations)&&d.behavior.modulations.sharpness!==undefined)
           ||!mask190&&!hatchGeometry&&record(d.behavior)&&d.behavior.dual!==undefined||!record(geometry)

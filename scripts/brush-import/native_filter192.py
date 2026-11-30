@@ -145,6 +145,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     for key,value in normal.items():
         original=next((p for p in root.findall('param') if p.get('name')==key),None)
         attributes=dict(original.attrib) if original is not None else {'name':key}
+        if key=='brush_definition' and warning is not None:attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value
     tokens=[(FILTER192,FILTER192.set(True)),(COMPONENT190,COMPONENT190.set(True)),(COMPONENT191,COMPONENT191.set(True))]
     try:result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_default_input_policy=None)
