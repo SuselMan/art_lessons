@@ -30,7 +30,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         params={**params,'PaintOpAction':action}
     ink_enabled=enabled(params.get('HairyInk/enabled'))
     soak=ink_enabled and enabled(params.get('HairyInk/soak'))
-    if soak and(params.get('PaintOpAction','1')!='1'or enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal directOver untimed input')
+    if soak and(enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal untimed input')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Bristle timed input is not implemented')
     erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
     erase_text=_qt_guard_text(erase_node)
@@ -180,14 +180,14 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     # admitted late on the completed genuine Bristle descriptor, never on a child.
     if params.get('PaintOpAction','1')=='2':
         from bristle_wash135 import bristle_wash135_scope
-        d['version']=203 if compositing else 135;d['behavior']['rendering']['accumulation']='alphaDarken'
-        if enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or not bristle_wash135_scope(d):raise ValueError('Bristle Wash135 requires closed no-ink AA additive request')
-        result['compatibility'].append(compatibility('bristleWash','One AA hair-line request is transferred through common creamy Wash with the selected per-hair composition; captured external stroke opacity is applied once. Hair geometry/seed and first-anchor policy are unchanged; capsule coverage is a functional approximation to native Wu/DDA.'))
+        d['version']=281 if ink_enabled or not aa or effective_scale<0 or len(hairs)>4096 else 203 if compositing else 135;d['behavior']['rendering']['accumulation']='alphaDarken'
+        if enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or not bristle_wash135_scope(d):raise ValueError('Bristle Wash requires supported root request geometry and controls')
+        result['compatibility'].append(compatibility('bristleWash','One hair-line request is transferred through common creamy Wash with the selected per-hair composition; captured external stroke opacity is applied once. Hair geometry/seed and first-anchor policy are unchanged; capsule coverage is a functional approximation to native Wu/DDA.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     if soak:
         result['compatibility']=[dict(n,detail=n['detail'].replace('saturation/soaking remain rejected.','Saturation requires its trusted compiled lookup. Soaking uses canonical-BEGIN source palette.').replace('soaking remains rejected.','Soaking uses canonical-BEGIN source palette.').replace('Canvas soaking remains unsupported.','Canvas soaking uses canonical-BEGIN source palette.'))if n['feature']in('bristle','bristleSaturation')else n for n in result['compatibility']]
         result['compatibility'].append(compatibility('bristleSoak','All hair colors sampled once before the first line writes, from canonical-BEGIN active-layer old pixels at nearest-integer initialization coordinates. Source alpha is retained unless opacity depletion replaces it; palette is rebuilt by full BEGIN replay. Functional canonical concurrency, color-space and raster behavior are not native pixel identity.'))
-        if d['version']==140:
+        if d['bristle']['soak'].get('resizePolicy')=='mask-population-v1':
             result['compatibility'].append(compatibility('bristleResize','Complete initialization alpha grid retained: captured sourceSize1..64 rebuilds a dense mask population once per gesture using deterministic bilinear pixel-center/clamped-edge/U8 filtering; pressure and Bristle Scale transform this population afterwards. Native Qt filtering bytes are not identical.'))
         else:
             result['compatibility'].append(compatibility('bristleResize','This Soak preset keeps legacy139 fixed imported hairs: density below100% or initialization side above64 is outside the mask-population resize policy. Toolbar resizing stretches existing hairs; native reinitialization population differs.'))

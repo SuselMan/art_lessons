@@ -686,7 +686,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         t=descriptor.get('tip',{});b=descriptor.get('behavior',{});r=b.get('rendering',{}) if isinstance(b,dict) else {}
         if (parent is not None or descriptor.get('model')!='stamp' or not isinstance(descriptor.get('hatching'),dict) or not isinstance(t,dict) or t.get('kind')!='procedural' or not isinstance(t.get('profile'),dict) or t['profile'].get('kind')!='standard' or not isinstance(t.get('autoNoise'),dict) or any(k in t for k in ('autoShape','alphaThreshold')) or any(k in descriptor for k in ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or not isinstance(b,dict) or 'dual' in b or 'timing' in b or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation')!='directOver'):
             raise ValueError('Invalid Hatching noise204 scope')
-    if descriptor.get('version')==203:
+    if descriptor.get('version') in (203,281):
         from bristle_wash135 import bristle_wash135_scope
         if parent is not None or not bristle_wash135_scope(descriptor):raise ValueError('Invalid Bristle Wash203 scope')
     whole212=parent if parent is not None else descriptor

@@ -1,6 +1,7 @@
 import{it,expect,vi}from'vitest'
 import{bristle135,dab135}from'../../../../../../packages/shared/src/bristleWash135.testFixture'
 import{BrushPainter,type BrushContext}from'./BrushPainter'
+import{BristleRequestBatch}from'./BristleRequestBatch'
 import{RequestWashBatch}from'./RequestWashBatch'
 import{SketchLineBatch}from'./SketchLineBatch'
 import{MockGL}from'../../testing/mockGL'
@@ -33,3 +34,22 @@ it('request-only actual raster uses same bounded body, skips composite and requi
 it('same Painter reentrant tile recovery happens before outer request lease; reset invalidates shared kernel exactly once',()=>{const o=setup(),raster=vi.spyOn(SketchLineBatch.prototype,'paintRequest').mockImplementation(()=>{}),wash=vi.spyOn(RequestWashBatch.prototype,'transfer').mockImplementation(()=>{});try{const b=bristle135();o.painter.prepareRecordedStampResources(b);o.painter.prepareBristleWash();o.paint(b,[dab135(-5,0)]);const raw=o.acquire.getMockImplementation()!,resolve=(o.target as TiledLayerBuffer).resolveForPaint.bind(o.target);o.acquire.mockImplementation((w,h)=>{expect(o.leases.every(x=>x.released)).toBe(true);return raw(w,h)});const innerEntry={original:o.buffer(64,64),coverage:o.buffer(64,64)},feedback=o.buffer(64,64),inner={getOrCreate:()=>innerEntry,brushCeiling:()=>feedback,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch,innerTarget=Object.assign(Object.create(TiledLayerBuffer.prototype)as TiledLayerBuffer,{coarseWorldSize:()=>({w:64,h:64}),resolveForPaint:()=>[{buffer:o.buffer(64,64),originX:-32,originY:-32,contentRect:null}],markContentPainted:vi.fn()});vi.spyOn(o.target as TiledLayerBuffer,'resolveForPaint').mockImplementationOnce(bounds=>{expect(o.acquire).not.toHaveBeenCalled();expect(o.s.brushBehavior!.bristle!.ordinal).toBe(0);o.painter.paint(innerTarget,[dab135(-1,0),dab135(1,10)],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:true,opacity:true}},[.8,.2,.1],inner,undefined);return resolve(bounds)});o.paint(b,[dab135(1,10)]);expect(o.leases).toHaveLength(2);expect(o.leases.every(x=>x.released)).toBe(true);const kernel=o.painter['behavior']['requestWash']!,reset=vi.spyOn(kernel,'reset');o.painter.initGL();expect(reset).toHaveBeenCalledTimes(1);expect(()=>o.paint(b)).toThrow('not prepared')}finally{raster.mockRestore();wash.mockRestore();o.painter.destroy()}})
 
 it('actual scratch snapshot keeps original/coverage/feedback and cloned solver history; restore continuation matches fresh replay',()=>{const o=setup(),pool=new RibbonScratchPool(o.gl as unknown as WebGLRenderingContext),tile=new AccumulationBuffer(o.gl as unknown as WebGLRenderingContext,64,64,'nearest'),scratch=new RibbonStrokeScratch(pool,false),raster=vi.spyOn(SketchLineBatch.prototype,'paintRequest').mockImplementation(()=>{}),wash=vi.spyOn(RequestWashBatch.prototype,'transfer').mockImplementation(()=>{});let snapshot:ReturnType<RibbonStrokeScratch['snapshot']>=null,restored:RibbonStrokeScratch|undefined;try{const b=bristle135();o.painter.prepareRecordedStampResources(b);o.painter.prepareBristleWash();const target=Object.assign(Object.create(TiledLayerBuffer.prototype)as TiledLayerBuffer,{coarseWorldSize:()=>({w:64,h:64}),resolveForPaint:()=>[{buffer:tile,originX:-32,originY:-32,contentRect:null}],markContentPainted:vi.fn()});o.painter.paint(target,[dab135(-2,0),dab135(2,10)],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:true,opacity:true}},[.8,.2,.1],scratch,undefined);snapshot=scratch.snapshot(o.gl as unknown as WebGLRenderingContext,()=>({originX:-32,originY:-32}));expect(snapshot).not.toBeNull();if(!snapshot)throw Error('snapshot absent');expect(Object.keys(snapshot.tiles[0].bufs).sort()).toEqual(['coverage','inkLoad','original']);restored=RibbonStrokeScratch.restore(pool,snapshot,target);expect(restored.brushBehavior).toEqual(scratch.brushBehavior);expect(restored.brushBehavior!.bristle!.ends).not.toBe(scratch.brushBehavior!.bristle!.ends);const next=dab135(4,1),a=behaviorStampsForDab(b,next,scratch.brushBehavior!,[.8,.2,.1]),c=behaviorStampsForDab(b,next,restored.brushBehavior!,[.8,.2,.1]);expect(a).toEqual(c);expect(restored.brushBehavior).toEqual(scratch.brushBehavior)}finally{if(snapshot)freeScratchSnapshot(snapshot);restored?.destroy();scratch.destroy();tile.destroy();pool.destroy();raster.mockRestore();wash.mockRestore();o.painter.destroy()}})
+
+it('Wash281 advances ink once per hair and transfers the completed request pigment',()=>{
+ const o=setup(),raster=vi.spyOn(BristleRequestBatch.prototype,'paint').mockImplementation(()=>{}),dimensions=vi.spyOn(BristleRequestBatch.prototype,'prepareDimensions').mockImplementation(()=>{}),wash=vi.spyOn(RequestWashBatch.prototype,'transfer').mockImplementation(()=>{})
+ try{
+  const b=bristle135(),ink={depletion:[0,1],useOpacity:true,useWeights:false,useSaturation:false,pressureWeight:0,bristleLengthWeight:0,bristleInkAmountWeight:0,inkDepletionWeight:0}
+  b.version=281
+  b.bristle={...b.bristle!,version:2,initialization:undefined,antialias:false,compositing:false,ink}
+  o.painter.prepareRecordedStampResources(b)
+  o.painter.prepareBristleWash()
+  o.painter.prepareBristleInk(ink,false,false,b)
+  o.paint(b,[dab135(-1,0),dab135(1,10,1),dab135(3,20,.5)])
+  expect(raster).toHaveBeenCalled()
+  expect(raster.mock.calls.every(call=>call[5]?.antialias===false&&call[5].compositing===false&&call[0].every(stamp=>'bristleInkSpan' in stamp))).toBe(true)
+  expect(o.s.brushBehavior!.bristle!.ink!.hairs.every(hair=>hair.counter>0)).toBe(true)
+  expect(wash).toHaveBeenCalled()
+  expect(wash.mock.calls.every(call=>call[6]===undefined)).toBe(true)
+  expect(o.leases.every(lease=>lease.released)).toBe(true)
+ }finally{raster.mockRestore();dimensions.mockRestore();wash.mockRestore();o.painter.destroy()}
+})
