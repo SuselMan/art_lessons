@@ -1,7 +1,7 @@
 export { nativePaperPreset } from './src/presets/nativePaper'
 import { isEmptySnapshotTile } from './src/buffers/retileSnapshot'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSpraySource146Scope}from'./src/presets/stationary195Scopes'
-import{capturesThinPixelGeometry,hasCloneResetBeginScope}from'@grafetto/shared'
+import{capturesThinPixelGeometry,hasCloneResetBeginScope,isPixelBinaryMode}from'@grafetto/shared'
 import{hasGridWash137Scope}from'./src/presets/stationary195Scopes'
 import{hasBristleInitializationScope,hasBristleNativePointCoverage,hasBristleSoak139Scope,hasCloneHealing152Scope,hasCloneProjection149Scope,hasDeformOldData145Scope,hasExperimentCurrentPattern158Scope,hasFilterSmudge147Scope,hasMyPaintTimer177Scope,hasTangentNormalWash136Scope}from'./src/presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativeSmudgeFeatures,usesNativeSketchSpray}from'./src/presets/nativeBrushFeatures'
@@ -9468,6 +9468,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(hasExperimentCurrentPattern158Scope(stamp.brush)){assertBrushExecutionContext(stamp.brush,execution);this._brush.prepareExperimentPattern(stamp.brush,execution?.brushSource?.pattern)}
     if(brushCapturesColorSourcePattern(stamp.brush)){assertBrushExecutionContext(stamp.brush,execution);this._brush.prepareColorSourcePattern(stamp.brush,execution?.brushSource?.pattern)}
     this._brush.preparePixelModulo(stamp.brush.behavior?.rendering?.blendMode)
+    if(isPixelBinaryMode(stamp.brush.behavior?.rendering?.blendMode))this._brush.prepareCompositeEffects()
     this._brush.prepareRecordedStampResources(stamp.brush)
     if(usesNativeSketchSpray(stamp.brush)?brushUsesGradient(stamp.brush):stamp.brush.model==='stamp'&&!stamp.brush.spray&&(stamp.brush.tip.color&&'gradient'in stamp.brush.tip.color||(stamp.brush.version===190||stamp.brush.version===191)&&brushUsesGradient(stamp.brush)))this._brush.preparePixelGradient(stamp.brush,execution)
     if(stamp.brush.markerComposite)this._brush.prepareMarkerComposite(stamp.brush.markerComposite)
