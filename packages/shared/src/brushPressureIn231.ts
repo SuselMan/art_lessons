@@ -11,7 +11,21 @@ export function hasPixelPressureIn231Scope(value:unknown):boolean {
  if(!obj(color)||!Object.entries(color).every(([k,c])=>obj(c)&&obj(c.combine)&&c.combine.policy===(k==='hue'?'native-hue-v1':'native-hsv-strength-v1')))return false
  let found=0
  for(const c of Object.values(color))for(const x of (c as {combine:{scaling:unknown[]}}).combine.scaling)if(obj(x)&&x.control==='pressureIn')found++
- for(const list of Object.values(modulations)){if(!Array.isArray(list))return false;for(const c of list){if(!obj(c)||c.combine!==undefined)return false;if(c.control==='pressureIn')found++}}
+ for(const list of Object.values(modulations)){
+  if(!Array.isArray(list))return false
+  for(const control of list){
+   if(!obj(control))return false
+   const group=control.combine
+   if(group===undefined){
+    if(control.control==='pressureIn')found++
+    continue
+   }
+   if(control.control!=='off'||!obj(group)||group.policy!==undefined||group.absolute!==undefined
+      ||!Array.isArray(group.additive)||group.additive.length!==0||!Array.isArray(group.scaling)
+      ||group.scaling.filter(leaf=>obj(leaf)&&leaf.control==='pressureIn').length!==1)return false
+   found++
+  }
+ }
  if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(modulations.grainDepth)||!modulations.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
  else if(modulations.grainDepth!==undefined)return false
  const count=(x:unknown):number=>Array.isArray(x)?x.reduce((n,v)=>n+count(v),0):obj(x)?(x.control==='pressureIn'?1:0)+Object.values(x).reduce<number>((n,v)=>n+count(v),0):0

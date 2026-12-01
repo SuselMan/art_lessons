@@ -1,4 +1,17 @@
 """Closed Pixel pressure-in admission; input history is replayed per gesture."""
+def pressurein_modulation(control):
+    if not isinstance(control, dict):
+        return False
+    if control.get('control') == 'pressureIn':
+        return 'combine' not in control
+    group = control.get('combine')
+    return (control.get('control') == 'off' and isinstance(group, dict)
+            and 'policy' not in group and 'absolute' not in group
+            and group.get('additive') == [] and isinstance(group.get('scaling'), list)
+            and sum(isinstance(leaf, dict) and leaf.get('control') == 'pressureIn'
+                    for leaf in group['scaling']) == 1)
+
+
 def pixel_pressurein231_scope(d):
     if not isinstance(d,dict) or d.get('version')!=231 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
@@ -8,11 +21,11 @@ def pixel_pressurein231_scope(d):
     if set(b)-{'version','rendering','modulations','spacing','rotation','speedInput','colorAdjustment'} or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation') not in ('directOver','alphaDarken') or not isinstance(m,dict) or set(m)-{'size','opacity','flow','grainDepth'}:return False
     # HSV options compose pressure-in inside their native combination.
     if not isinstance(color,dict) or not all(isinstance(c,dict) and isinstance(c.get('combine'),dict) and c['combine'].get('policy')==('native-hue-v1' if k=='hue' else 'native-hsv-strength-v1') for k,c in color.items()):return False
-    if not all(isinstance(v,list) and all(isinstance(c,dict) and 'combine' not in c for c in v) for v in m.values()):return False
+    if not all(isinstance(v,list) and all(isinstance(c,dict) and ('combine' not in c or pressurein_modulation(c)) for c in v) for v in m.values()):return False
     def count(v):
         if isinstance(v,dict):return int(v.get('control')=='pressureIn')+sum(count(x) for x in v.values())
         return sum(count(x) for x in v) if isinstance(v,list) else 0
-    found=sum(c.get('control')=='pressureIn' for v in m.values() for c in v)+sum(x.get('control')=='pressureIn' for c in color.values() for x in c['combine'].get('scaling',[]) if isinstance(x,dict))
+    found=sum(pressurein_modulation(c) for v in m.values() for c in v)+sum(x.get('control')=='pressureIn' for c in color.values() for x in c['combine'].get('scaling',[]) if isinstance(x,dict))
     if 'texture'in d:
         texture=d['texture'];application=texture.get('application') if isinstance(texture,dict) else None
         if not isinstance(application,dict) or application.get('mode')not in ('multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material'in texture or 'eraseId'in texture or not any(c.get('control')=='pressureIn' for c in m.get('grainDepth',[])):return False

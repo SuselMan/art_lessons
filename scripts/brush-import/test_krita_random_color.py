@@ -326,6 +326,21 @@ class PixelPressureIn231Tests(RandomOptionTests):
                 self.assertEqual(d['behavior']['modulations'][option.lower()][0]['control'],'pressureIn')
                 self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
 
+    def test_public_pressurein_combines_with_current_pressure(self):
+        for mode, name in enumerate(('product', 'sum', 'max', 'min', 'difference')):
+            with self.subTest(mode=name):
+                record = self.brush({
+                    'PressureSize': 'true', 'SizeUseCurve': 'true', 'SizeValue': '0.5',
+                    'SizeSensor': '<params id="sensorslist"><ChildSensor id="pressurein"/><ChildSensor id="pressure"/></params>',
+                    'SizecurveMode': str(mode),
+                })
+                descriptor = record['descriptor']
+                self.assertEqual(descriptor['version'], 231)
+                group = descriptor['behavior']['modulations']['size'][0]['combine']
+                self.assertEqual((group['mode'], group['constant']), (name, 0.5))
+                self.assertEqual({leaf['control'] for leaf in group['scaling']}, {'pressureIn', 'pressure'})
+                self.assertFalse(any(note['status'] == 'unsupported' for note in record['compatibility']))
+
 class PixelDarkenBitmap230Tests(unittest.TestCase):
     def test_public_bitmap_alpha_mask_keeps_pressure_darken(self):
         img=Image.new('L',(4,4),128);buf=io.BytesIO();img.save(buf,format='PNG')

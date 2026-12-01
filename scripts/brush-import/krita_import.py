@@ -667,6 +667,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
     compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v','Darken','Mix') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
+    compound = compound or (allow_pressure_in and option in ('Size','Opacity','Flow') and 'pressurein' in ids and len(ids)>1)
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
         return []
@@ -1886,7 +1887,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         checked=size_checked if option=='Size' else _canonical_not_checkable(params,option) or enabled(params.get('Pressure'+option,params.get(option+'UseCurve','false')))
         if not checked:
             continue
-        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity','Flow')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and (engine=='paintbrush'or engine=='colorsmudge'and COMPONENT193.get())and depth==0 and (_allow_texture_material or _SOURCE_SCOPE.get() in (('tangentnormal',None),('tangentnormal','1'))) and not enabled(params.get('MaskingBrush/Enabled')),allow_pressure_in=engine=='paintbrush' and depth==0 and option in ('Size','Opacity','Flow') and not COMPONENT190.get() and not enabled(params.get('MaskingBrush/Enabled')) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and xml(params.get(option+'Sensor') or '<params id="pressure"/>').get('id')=='pressurein')
+        controls=sensor_controls(params,option,notes,allow_recorded_pen=engine=='paintbrush'and depth==0 and option in('Size','Opacity','Flow')and not enabled(params.get('MaskingBrush/Enabled')),allow_time=timed_input or(_primary_clock_read and option=='Size'),allow_scatter_policy=option=='Scatter'and (engine=='paintbrush'or engine=='colorsmudge'and COMPONENT193.get())and depth==0 and (_allow_texture_material or _SOURCE_SCOPE.get() in (('tangentnormal',None),('tangentnormal','1'))) and not enabled(params.get('MaskingBrush/Enabled')),allow_pressure_in=engine=='paintbrush' and depth==0 and option in ('Size','Opacity','Flow') and not COMPONENT190.get() and not enabled(params.get('MaskingBrush/Enabled')) and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush')
         if controls:
             # Keep pressure in the canonical curves so dab spacing sees size
             # pressure before sampling; remaining sensors modulate the stamps.
@@ -3023,17 +3024,25 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity, flow, ratio, scatter, softness, sharpness, spacing, mirror and rotation scaling; native device input and rendered strokes require comparison.'))
-    pressurein_controls=[(key,c) for key,items in behavior.get('modulations',{}).items() for c in items if c.get('control')=='pressureIn']
+    from pixel_pressurein231 import pixel_pressurein231_scope
+    pressurein_controls=[
+        (key,c) for key,items in behavior.get('modulations',{}).items() for c in items
+        if c.get('control')=='pressureIn' or any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))
+    ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
     if (pressurein_controls or pressurein_colors) and not COMPONENT190.get():
         old_version=d['version'];d['version']=231
-        from pixel_pressurein231 import pixel_pressurein231_scope
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version
             for key,c in pressurein_controls:
+                group=c.get('combine')
+                if group:
+                    group['scaling']=[leaf for leaf in group['scaling'] if leaf.get('control')!='pressureIn']
+                    if group['scaling'] or group['additive'] or 'absolute' in group:
+                        continue
                 behavior['modulations'][key].remove(c)
                 if not behavior['modulations'][key]:del behavior['modulations'][key]
             if pressurein_controls and not behavior['modulations']:del behavior['modulations']
