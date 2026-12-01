@@ -11,6 +11,19 @@ class Pattern158Tests(unittest.TestCase):
    old=preset(kpp(engine='experimentbrush'),'old.kpp',c,{});self.assertEqual(old['descriptor']['version'],50);self.assertNotIn('fill',old['descriptor']['experiment']);self.assertNotEqual(a['descriptor']['id'],old['descriptor']['id'])
    for field in['<param name="Experiment/fillType">2</param>','<param name="Experiment/fillType">1</param><param name="PaintOpSettings/isAirbrushing">true</param>']:
     with self.assertRaises(ValueError):preset(kpp(engine='experimentbrush',resources=field),'invalid.kpp',c,{})
+ def test_eraser_mode_overrides_composite_and_keeps_native_fill(self):
+  with tempfile.TemporaryDirectory() as directory:
+   catalog=Catalog(Path(directory))
+   for fill in (0,1):
+    settings=(f'<param name="Experiment/fillType">{fill}</param>'
+              '<param name="EraserMode" type="internal">TRUE</param>')
+    raw=kpp(engine='experimentbrush', mode='multiply', resources=settings)
+    descriptor=preset(raw,'eraser.kpp',catalog,{})['descriptor']
+    self.assertEqual(descriptor['version'],292)
+    self.assertIs(descriptor['behavior']['erase'],True)
+    self.assertEqual(descriptor['experiment'].get('fill'),'canvasPattern' if fill else None)
+   raw=kpp(engine='experimentbrush', mode='erase')
+   self.assertIs(preset(raw,'erase-op.kpp',catalog,{})['descriptor']['behavior']['erase'],True)
  def test_portable_policy_negatives_are_before_outputs(self):
   with tempfile.TemporaryDirectory()as directory:
    root=Path(directory);d=preset(kpp(engine='experimentbrush',resources='<param name="Experiment/fillType">1</param>'),'pattern.kpp',Catalog(root),{})['descriptor']

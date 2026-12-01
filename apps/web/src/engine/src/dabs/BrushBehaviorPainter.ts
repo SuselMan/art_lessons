@@ -1187,7 +1187,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!mask190&&assertPixelAlphaDual170Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual170 erase is outside scope')
     if(!mask190&&assertPixelAlphaDual168Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual168 erase is outside scope')
     const canvasPattern=brush.experiment?.fill!==undefined
-    if(canvasPattern&&(!hasExperimentCurrentPattern158Scope(brush)||effectiveErase))throw Error('Invalid Experiment Pattern158 scope')
+    if(canvasPattern&&(!hasExperimentCurrentPattern158Scope(brush)||effectiveErase&&(brush.version!==292||brush.behavior?.erase!==true)))throw Error('Invalid Experiment Pattern158 scope')
     if(!usesNativeSketchSpray(brush)&&brush.sketch?.maskSignal!==undefined&&((!hasSketchImageAlpha162Scope(brush)&&!hasSketchProcedural173Scope(brush)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))||effectiveErase))throw Error('Invalid Sketch162 alpha selector scope')
     if(brush.sketch && brush.behavior?.timing){
       const nativeTimedSketch = mask190 && execution?.maskRole190?.stationary195?.family === 'sketch'

@@ -8,6 +8,14 @@ it('whole library admits only versioned root Experiment requirement, old foregro
  for(const mutate of[(b:ReturnType<typeof library158>)=>b.brushes[0].descriptor.version=157,(b:ReturnType<typeof library158>)=>b.brushes[0].descriptor.model='mixer',(b:ReturnType<typeof library158>)=>b.brushes[0].descriptor.behavior!.erase=true]){const l=library158();mutate(l);expect(isBrushLibrary(l)).toBe(false)}
  const old=library158();old.brushes[0].descriptor.version=50;delete old.brushes[0].descriptor.experiment!.fill;delete old.brushes[0].descriptor.experiment!.patternPolicy;expect(isBrushLibrary(old)).toBe(true);expect(hasExperimentCurrentPattern158Scope(old.brushes[0].descriptor)).toBe(false)
 })
+it('allows authored erasing with captured pattern fill',()=>{
+ const library=library158()
+ const brush=library.brushes[0].descriptor
+ brush.version=292
+ brush.behavior!.erase=true
+ expect(isBrushLibrary(library)).toBe(true)
+ expect(hasExperimentCurrentPattern158Scope(brush)).toBe(true)
+})
 it('full non-square immutable metadata binds exact period/CAS and explicit none, no receiver fallback',()=>{
  const pattern=pattern158();expect(isBrushPattern(pattern)).toBe(true);expect(brushPatternAssetIds(pattern)).toHaveLength(4)
  const source=copyBrushSourceContext({version:1,pattern}),strokeId=createBrushSourceNonce('ownPattern158',source)
