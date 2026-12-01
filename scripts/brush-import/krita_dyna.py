@@ -8,7 +8,12 @@ from brush_numeric import qt_text_int,qt_paintop_action
 
 def dyna_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,preset_preview
-    if params.get('CompositeOp','normal')!='normal' or _native_bool(params,'EraserMode') or enabled(params.get('Krita/erase')) or any(clock_enabled(params,k)for k in ('AirbrushOption/isAirbrushing','PaintOpSettings/isAirbrushing')):raise ValueError('DynaDraw composition or timer is unsupported')
+    composite=params.get('CompositeOp','normal')
+    erase=_native_bool(params,'EraserMode') or composite=='erase'
+    if (not erase and composite!='normal') or enabled(params.get('Krita/erase')):
+        raise ValueError('Unsupported DynaDraw composition')
+    if any(clock_enabled(params,k) for k in ('AirbrushOption/isAirbrushing','PaintOpSettings/isAirbrushing')):
+        raise ValueError('DynaDraw timer is unsupported')
     def number(key,default):
         try:return float(params.get(key,default))
         except (ValueError,TypeError,OverflowError):raise ValueError('Invalid DynaDraw value: '+key)from None
@@ -51,6 +56,7 @@ def dyna_preset(data,root,params,name,catalog,external):
               fixedAngle=fixed_angle,angle=bounded('Dyna/angle',0,360) if fixed_angle else 0,
               lineCount=count,lineSpacing=bounded('Dyna/lineSpacing',0,99.99) if action==3 else 0)
     d=descriptor(data,'');d.update(version=278,model='stamp',category='paint',paperInteraction=0,spacing=.2,flow=1,opacity=1,tip={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},dyna=dyna,behavior={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'alphaDarken' if wash else 'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}})
+    if erase:d['behavior']['erase']=True
     note=compatibility('dynaDraw','Legacy filtered movement and selected drawing action retained. Host callback subdivision and raster rounding may differ from Krita 3.')
     im=Image.open(io.BytesIO(data));im.load()
     return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':max(.01,int(diameter)),'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}

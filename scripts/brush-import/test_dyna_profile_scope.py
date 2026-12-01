@@ -67,6 +67,23 @@ class DynaProfileScope(unittest.TestCase):
    self.assertEqual(descriptor,catalog.brushes[0]['descriptor'])
    self.assertEqual((descriptor['version'],descriptor['dyna']['version'],descriptor['dyna']['twoCircles']),(278,3,True))
 
+ def test_native_eraser_retains_buildup_and_wash(self):
+  from krita_import import preset
+  from test_krita import kpp
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog=Catalog(Path(tmp))
+   for action,accumulation in ((1,'directOver'),(2,'alphaDarken')):
+    fields=(f'<param name="PaintOpAction">{action}</param>'
+            '<param name="EraserMode" type="internal">TRUE</param>')
+    raw=kpp(engine='dynabrush',mode='multiply',resources=fields)
+    descriptor=preset(raw,'eraser.kpp',catalog,{})['descriptor']
+    self.assertTrue(dyna210_scope(descriptor))
+    self.assertIs(descriptor['behavior']['erase'],True)
+    self.assertEqual(descriptor['behavior']['rendering']['accumulation'],accumulation)
+   old=single_circle_descriptor()
+   old['behavior']['erase']=True
+   self.assertFalse(dyna210_scope(old))
+
  def test_portable_bundle_rejects_an_unproven_second_circle(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);path=native_preset(root,'')
