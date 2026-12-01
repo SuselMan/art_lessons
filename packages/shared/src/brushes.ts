@@ -1,3 +1,4 @@
+import {hasPixelBinaryScope, isPixelBinaryMode} from './brushPixelBinary.js'
 import {hasPixelModuloScope, isPixelModuloMode} from './brushPixelModulo.js'
 import {hasPixelHsy254Scope} from './brushPixelHsy254.js'
 import {hasPixelHsl253Scope} from './brushPixelHsl253.js'
@@ -630,6 +631,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===213&&(maskRoot!==undefined||!record(d.clone)||d.clone.resetSourcePoint!==true||!isCloneDescriptor(d)))return false
     if((d.version===210||d.version===278||d.dyna!==undefined)&&(maskRoot!==undefined||!hasDyna210Scope(d)))return false
     if(d.version===234&&(maskRoot!==undefined||!hasGihRandom234Scope(d)))return false
+    if (d.version === 282 || record(d.behavior) && record(d.behavior.rendering) && isPixelBinaryMode(d.behavior.rendering.blendMode)) {
+      if (maskRoot !== undefined || !hasPixelBinaryScope(d)) return false
+    }
     if (d.version === 268 || record(d.behavior) && record(d.behavior.rendering) && isPixelModuloMode(d.behavior.rendering.blendMode)) {
       if (maskRoot !== undefined || !hasPixelModuloScope(d)) return false
     }

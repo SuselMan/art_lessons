@@ -94,5 +94,6 @@ export * from './brushPixelHsi252.js'
 export * from './brushPixelHsv251.js'
 
 export * from './brushPixelModulo.js'
+export * from './brushPixelBinary.js'
 export * from './brushPixelHsy254.js'
 export * from './brushPixelHsl253.js'

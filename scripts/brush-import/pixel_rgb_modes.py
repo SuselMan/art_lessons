@@ -1,4 +1,5 @@
 """Extended Krita RGB operator IDs with final-blend kernels in Grafetto."""
+from pixel_binary import BINARY_MODES
 from pixel_modulo import MODULO_MODES
 
 PIXEL_RGB_MODES = {
@@ -73,5 +74,5 @@ PIXEL_RGB_MODES = {
     'value': 'hsvValue',
     'inc_value': 'hsvIncreaseValue',
     'dec_value': 'hsvDecreaseValue',
-    **{mode: mode for mode in MODULO_MODES},
+    **{mode: mode for mode in (*MODULO_MODES, *BINARY_MODES)},
 }

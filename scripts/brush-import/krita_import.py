@@ -1857,6 +1857,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if spacing_checked or isotropic:
         notes.append(compatibility('spacingDynamics','Native spacing strength/response retained after fixed/auto law and before distance floor; update-between-dabs clock, rotated characteristic dimensions and subpixel accumulation still require calibration.'))
     modes={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','soft_light_svg':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix' if engine=='paintbrush' else 'hardMix','hard_mix_photoshop':'hardMixPhotoshop' if engine=='paintbrush' else 'hardMix','darker color':'darkerColor','lighter color':'lighterColor'}
+    from pixel_binary import BINARY_MODES, pixel_binary_scope
     from pixel_modulo import MODULO_MODES, pixel_modulo_scope
     from pixel_rgb_modes import PIXEL_RGB_MODES
     if engine=='paintbrush': modes.update(PIXEL_RGB_MODES)
@@ -3114,6 +3115,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         proxy={**d,'version':236,'behavior':{**behavior,'rendering':{**behavior['rendering'],'blendMode':'allanon'}}}
         if depth or d['version']!=27 or not pixel_allanon236_scope(proxy):raise ValueError('Equivalence requires ordinary root Pixel Build-up scope')
         notes.append(compatibility('equivalence','Krita source returns absolute channel difference; existing Pixel difference compositor is reused for SDR. Native U8 rounding, alpha and ICC remain to be compared.'))
+    if behavior.get('rendering', {}).get('blendMode') in BINARY_MODES:
+        if depth or d['version'] != 27:
+            raise ValueError('Binary requires an ordinary root Pixel Build-up brush')
+        d['version'] = 282
+        if not pixel_binary_scope(d):
+            raise ValueError('Invalid Pixel Binary scope')
+        notes.append(compatibility('pixelBinary', 'Krita U8 bitwise channel operations with Grafetto premultiplied alpha compositing.'))
     if behavior.get('rendering', {}).get('blendMode') in MODULO_MODES:
         if depth or d['version'] != 27:
             raise ValueError('Modulo requires an ordinary root Pixel Build-up brush')

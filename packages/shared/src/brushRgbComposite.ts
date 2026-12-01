@@ -1,4 +1,5 @@
 import { BRUSH_BLEND_MODES } from './brushBehavior.js'
+import { isPixelBinaryMode, PIXEL_BINARY_MODES, type PixelBinaryMode } from './brushPixelBinary.js'
 import { isPixelModuloMode, type PixelModuloMode } from './brushPixelModulo.js'
 
 /** Numeric ABI of createBrushBlendGLSL, shared by final layer composites. */
@@ -75,10 +76,10 @@ const rgbCodes = {
   hsyDecreaseLuminosity: 91,
 } as const
 
-export type MarkerComposite = keyof typeof rgbCodes | PixelModuloMode | 'copy' | 'behind' | 'greater' | 'dissolve'
+export type MarkerComposite = keyof typeof rgbCodes | PixelModuloMode | PixelBinaryMode | 'copy' | 'behind' | 'greater' | 'dissolve'
 
 export function isMarkerComposite(value: unknown): value is MarkerComposite {
-  return typeof value === 'string' && (Object.prototype.hasOwnProperty.call(rgbCodes,value) || isPixelModuloMode(value) ||
+  return typeof value === 'string' && (Object.prototype.hasOwnProperty.call(rgbCodes,value) || isPixelModuloMode(value) || isPixelBinaryMode(value) ||
     value === 'copy' || value === 'behind' || value === 'greater' || value === 'dissolve')
 }
 
@@ -89,6 +90,7 @@ export function markerCompositeProgram(mode: MarkerComposite) {
 }
 
 export function rgbBlendCode(name: string | undefined): number {
+  if (isPixelBinaryMode(name)) return 101 + PIXEL_BINARY_MODES.indexOf(name)
   if (isPixelModuloMode(name)) return 92
   if (name && Object.prototype.hasOwnProperty.call(rgbCodes,name)) return rgbCodes[name as keyof typeof rgbCodes]
   return Math.max(0, BRUSH_BLEND_MODES.findIndex(mode => mode === name))
