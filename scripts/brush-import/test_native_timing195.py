@@ -16,9 +16,10 @@ class NativeTiming195Tests(unittest.TestCase):
         flag=next(p for p in node.findall('param') if p.get('name')=='PaintOpSettings/isAirbrushing')
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            for kind in ('canonical','alias','no-timer'):
+            for kind in ('canonical','alias','no-timer','erase'):
                 flag.set('name','AirbrushOption/isAirbrushing' if kind=='alias' else 'PaintOpSettings/isAirbrushing')
                 flag.text='false' if kind=='no-timer' else 'true'
+                if kind=='erase':ET.SubElement(node,'param',name='EraserMode').text='true'
                 path=root/(kind+'.kpp');path.write_bytes(png_preset(node))
                 catalog=Catalog(root/('out-'+kind));convert_krita(path,catalog)
                 if kind=='alias':
@@ -28,8 +29,9 @@ class NativeTiming195Tests(unittest.TestCase):
                     continue
                 self.assertEqual(catalog.skipped,[])
                 record=catalog.brushes[0]
-                note=next(n for n in record['compatibility'] if n['feature']=='clone')
-                if kind=='canonical':
+                note=next(n for n in record['compatibility'] if n['feature']==('cloneErase' if kind=='erase' else 'clone'))
+                if kind in ('canonical','erase'):
+                    self.assertEqual(record['descriptor']['behavior'].get('erase',False),kind=='erase')
                     self.assertEqual(record['descriptor']['version'],195)
                     self.assertIn('timing',record['descriptor']['behavior'])
                     self.assertIn('nonpainting refresh only',note['detail'])

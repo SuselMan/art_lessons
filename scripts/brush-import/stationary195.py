@@ -90,7 +90,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         elif family=='clone':
             obj(v,{'version':exact(1),'moveSourcePoint':boolean},{'source':exact('projectionCanvas'),'sourcePolicy':exact('canonical-begin-v1'),'healing':exact('lab-ratio-v1')})
             if ('source'in v or'healing'in v)!=('sourcePolicy'in v):raise ValueError('Invalid native195 Clone source pair')
-            if ('source'in v or'healing'in v)and(b.get('erase')is True or any(k in t for k in('color','material','imageSampling','animation','autoNoise'))):raise ValueError('Invalid native195 Clone captured source role')
+            from clone_projection149 import uses_native_clone_erase
+            if b.get('erase') is True and not uses_native_clone_erase(d):raise ValueError('Invalid native195 Clone erase')
+            if ('source'in v or'healing'in v) and any(k in t for k in('color','material','imageSampling','animation','autoNoise')):raise ValueError('Invalid native195 Clone captured source role')
             if 'healing'in v and'autoShape'in t:raise ValueError('Invalid native195 Clone healing tip')
         elif family=='tangentNormal' and v.get('version')==274:
             from tangent_wash136 import tangent_wash136_scope

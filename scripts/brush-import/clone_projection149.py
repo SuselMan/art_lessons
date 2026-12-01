@@ -2,10 +2,12 @@
 def uses_native_clone_erase(d):
     b=d.get('behavior');t=d.get('tip')
     textured=d.get('version') in (218,219,220,221)
-    return ((textured or d.get('version') in (149,152,213,294)) and isinstance(d.get('clone'),dict)
+    return ((textured or d.get('version') in (149,152,195,213,294)) and isinstance(d.get('clone'),dict)
             and isinstance(d.get('cloneSourceOrigin'),dict) and isinstance(b,dict) and b.get('erase') is True
             and isinstance(t,dict) and not any(k in t for k in ('color','material','imageSampling','animation','autoNoise'))
-            and ('texture' in d)==textured and 'timing' not in b and 'dual' not in b)
+            and ('texture' in d)==textured and 'dual' not in b
+            and (isinstance(b.get('timing'),dict) and b['timing'].get('version')==2
+                 if d.get('version')==195 else 'timing' not in b))
 
 def validate_clone_projection149(d,depth=0):
     c=d.get('clone')if isinstance(d,dict)else None

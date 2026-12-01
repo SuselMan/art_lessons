@@ -7,10 +7,11 @@ export function usesNativeCloneErase(value:unknown):boolean {
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!record(value))return false
  const textured=value.version===218||value.version===219||value.version===220||value.version===221
- if(!textured&&value.version!==149&&value.version!==152&&value.version!==213&&value.version!==294)return false
+ if(!textured&&value.version!==149&&value.version!==152&&value.version!==195&&value.version!==213&&value.version!==294)return false
  const {behavior,tip}=value
  return record(value.clone)&&record(value.cloneSourceOrigin)&&record(behavior)&&behavior.erase===true
-  &&behavior.timing===undefined&&behavior.dual===undefined&&(value.texture!==undefined)===textured&&record(tip)
+  &&(value.version===195?record(behavior.timing)&&behavior.timing.version===2:behavior.timing===undefined)
+  &&behavior.dual===undefined&&(value.texture!==undefined)===textured&&record(tip)
   &&['color','material','imageSampling','animation','autoNoise'].every(k=>tip[k]===undefined)
 }
 export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
@@ -27,7 +28,7 @@ export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructur
   &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&(b.erase!==true||usesNativeCloneErase(d))&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
   &&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined
   &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined||k==='texture'&&hasCloneTexture218Scope(d))
-  &&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined
+  &&record(b)&&b.version===2&&(!stationary||b.erase!==true||usesNativeCloneErase(d))&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined
   &&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
 }
 

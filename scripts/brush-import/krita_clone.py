@@ -26,8 +26,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     composite=params.get('CompositeOp','normal')
     erase=_native_bool(params,'EraserMode') or composite=='erase'
     if not erase and composite!='normal':raise ValueError('Clone requires normal OVER or erase')
-    if erase and (TIMING195.get() or _native_bool(params,'MaskingBrush/Enabled')):
-        raise ValueError('Clone erase requires an untimed unmasked source')
+    if erase and _native_bool(params,'MaskingBrush/Enabled'):
+        raise ValueError('Clone erase requires an unmasked source')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Clone timers unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     # DuplicateOp::paintAt constructs and applies Size, Opacity and Rotation;
@@ -95,6 +95,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
     texture_candidate=allow_reset and bool(d.get('texture'))
+    if erase and texture_enabled and TIMING195.get():raise ValueError('Native195 Clone erase requires an untextured source')
     if erase and texture_enabled and not texture_candidate:raise ValueError('Clone erase requires the authored scalar pattern')
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
@@ -129,7 +130,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         if not clone_texture218_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Clone Texture218 requires supported scalar alpha texture')
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads the frozen pre-stroke layer. Masked COPY accumulates the stroke; NORMAL OVER applies stroke opacity once. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
-    if erase:note=compatibility('cloneErase','Native Clone composes the sampled alpha with masked COPY in the temporary stroke. Final ERASE uses the temporary alpha times stroke opacity against the original destination. Source rounding and ICC identity remain qualified.')
+    if erase:note=compatibility('cloneErase','Native Clone composes the sampled alpha with masked COPY in the temporary stroke. Final ERASE uses the temporary alpha times stroke opacity against the original destination. Source rounding and ICC identity remain qualified. '+timer_note)
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. Masked COPY retains transparent source pixels when replacing a prior dab in the temporary stroke. Final composite applies the stroke once. ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke before the final layer composite. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
