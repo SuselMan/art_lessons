@@ -33,8 +33,13 @@ void main() {
  gl_FragColor=tangentWash(texture2D(u_previous,v_uv),line.rgb,line.a,
    u_parameters.x,u_parameters.y,u_parameters.z,u_parameters.w>0.5);
 }`
-const PATTERN_FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_pattern;uniform vec2 u_origin;uniform vec2 u_size;uniform vec4 u_rect;uniform float u_side;uniform float u_opacity;varying vec2 v_uv;
-void main(){vec2 world=u_origin+vec2(floor(v_uv.x*u_size.x),u_size.y-1.-floor(v_uv.y*u_size.y));vec2 phase=world-u_rect.zw*floor((world+.5)/u_rect.zw);vec2 uv=(u_rect.xy+phase+.5)/u_side;gl_FragColor=texture2D(u_pattern,uv)*(texture2D(u_source,v_uv).a*u_opacity);}`
+const PATTERN_FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_pattern;uniform vec2 u_phase;uniform vec2 u_size;uniform vec4 u_rect;uniform float u_side;uniform float u_opacity;varying vec2 v_uv;
+void main(){
+ vec2 pixel=vec2(floor(v_uv.x*u_size.x),u_size.y-1.-floor(v_uv.y*u_size.y));
+ vec2 phase=mod(u_phase+pixel,u_rect.zw);
+ vec2 uv=(u_rect.xy+phase+.5)/u_side;
+ gl_FragColor=texture2D(u_pattern,uv)*(texture2D(u_source,v_uv).a*u_opacity);
+}`
 /** Clip the dominant axis to the tile before walking a one-pixel Sketch line.
  * Pixel ownership is evaluated in document coordinates so adjacent tiles agree. */
 function sketchLinePixels(
@@ -209,7 +214,11 @@ export class SketchLineBatch{
   if(pattern?.pattern.kind==='rgba'){
     const p=pattern.pattern,r=p.sourceRect
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,pattern.view!.texture);gl.uniform1i(gl.getUniformLocation(program,'u_pattern'),1)
-    gl.uniform2f(gl.getUniformLocation(program,'u_origin'),originX,originY);gl.uniform2f(gl.getUniformLocation(program,'u_size'),coverage.width,coverage.height)
+    // KoPattern repeats from document zero. Reduce the tile origin in
+    // double precision to keep texel offsets at distant document coordinates.
+    const wrap=(value:number,period:number)=>(value%period+period)%period
+    gl.uniform2f(gl.getUniformLocation(program,'u_phase'),wrap(originX,r.width),wrap(originY,r.height))
+    gl.uniform2f(gl.getUniformLocation(program,'u_size'),coverage.width,coverage.height)
     gl.uniform4f(gl.getUniformLocation(program,'u_rect'),r.x,r.y,r.width,r.height);gl.uniform1f(gl.getUniformLocation(program,'u_side'),p.side)
   }else gl.uniform4f(gl.getUniformLocation(program,'u_flatColor'),...last.color,1)
   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(position);coverage.endDraw()
