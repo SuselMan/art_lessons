@@ -14,7 +14,8 @@ it('admits ordinary alpha texture only when its strength uses PressureIn',()=>{
  d.texture={id:mask133,strength:.5,periodPx:4,patternSize:{width:4,height:4},application:{mode:'multiply',soft:false},offset:{x:0,y:0,randomX:false,randomY:false}}
  d.behavior!.modulations!.grainDepth=[{control:'pressureIn',minimum:0,jitter:0}]
  expect(isBrushLibrary(l)).toBe(true)
- d.texture.application!.mode='darken';expect(isBrushLibrary(l)).toBe(false)
+ for(const mode of ['darken','overlay','colorDodge','hardMixSofterPhotoshop']){d.texture.application!.mode=mode;expect(isBrushLibrary(l)).toBe(true)}
+ d.texture.application!.mode='height';expect(isBrushLibrary(l)).toBe(false)
 })
 
 it('admits pressure-in inside a native HSV combination only',()=>{

@@ -12,7 +12,7 @@ export function hasPixelPressureIn231Scope(value:unknown):boolean {
  let found=0
  for(const c of Object.values(color))for(const x of (c as {combine:{scaling:unknown[]}}).combine.scaling)if(obj(x)&&x.control==='pressureIn')found++
  for(const list of Object.values(modulations)){if(!Array.isArray(list))return false;for(const c of list){if(!obj(c)||c.combine!==undefined)return false;if(c.control==='pressureIn')found++}}
- if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(modulations.grainDepth)||!modulations.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
+ if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(modulations.grainDepth)||!modulations.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
  else if(modulations.grainDepth!==undefined)return false
  const count=(x:unknown):number=>Array.isArray(x)?x.reduce((n,v)=>n+count(v),0):obj(x)?(x.control==='pressureIn'?1:0)+Object.values(x).reduce<number>((n,v)=>n+count(v),0):0
  return found>0&&found===count(b)

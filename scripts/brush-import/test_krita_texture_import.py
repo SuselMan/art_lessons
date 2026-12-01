@@ -66,12 +66,14 @@ class TextureImportTests(unittest.TestCase):
                 convert.validate_portable_profile(b['descriptor'])
 
     def test_pressure_in_strength_keeps_gesture_maximum_control(self):
-        for mode in ('0','1'):
+        # KisTextureOption strength is mode-independent; only the blend op changes.
+        modes={'0':'multiply','1':'subtract','4':'darken','5':'overlay','6':'colorDodge','7':'colorBurn','8':'linearDodge','9':'linearBurn','10':'hardMixPhotoshop','11':'hardMixSofterPhotoshop'}
+        for mode in modes:
             with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
                 b,t,_,_=self.imported(tmp,{'Texture/Pattern/TexturingMode':mode,'PressureTexture/Strength/':'true','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="pressurein"><curve>0,0;1,1;</curve></params>'})
                 d=b['descriptor'];self.assertEqual(d['version'],231)
                 self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'pressureIn')
-                self.assertEqual(t['application']['mode'],'multiply' if mode=='0' else 'subtract')
+                self.assertEqual(t['application']['mode'],modes[mode])
                 convert.validate_portable_profile(d)
                 self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
 

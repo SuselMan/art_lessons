@@ -15,6 +15,6 @@ def pixel_pressurein231_scope(d):
     found=sum(c.get('control')=='pressureIn' for v in m.values() for c in v)+sum(x.get('control')=='pressureIn' for c in color.values() for x in c['combine'].get('scaling',[]) if isinstance(x,dict))
     if 'texture'in d:
         texture=d['texture'];application=texture.get('application') if isinstance(texture,dict) else None
-        if not isinstance(application,dict) or application.get('mode')not in ('multiply','subtract') or 'material'in texture or 'eraseId'in texture or not any(c.get('control')=='pressureIn' for c in m.get('grainDepth',[])):return False
+        if not isinstance(application,dict) or application.get('mode')not in ('multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material'in texture or 'eraseId'in texture or not any(c.get('control')=='pressureIn' for c in m.get('grainDepth',[])):return False
     elif 'grainDepth'in m:return False
     return found>0 and found==count(b)
