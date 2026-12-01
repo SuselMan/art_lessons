@@ -58,7 +58,7 @@ const callbacks: Record<Stationary195Family, Stationary195Role['callback']> = {
  * native1x1 shortcut at allocation time; a descriptor cannot know that size. */
 export function resolveStationary195Role(value: unknown): Stationary195Role | null {
   if (!obj(value) || value.version !== 195 || !obj(value.tip) || !obj(value.behavior)
-    || !isBrushBehavior(value.behavior,hasWideStationaryDeformSpacing(value))) return null
+    || !isBrushBehavior(value.behavior,hasWideStationaryDeformSpacing(value),obj(value.tip.profile)&&value.tip.profile.kind==='circleBand')) return null
   const b = value.behavior, tip = value.tip
   if (b.clockRead !== undefined || !obj(b.timing) || b.timing.version !== 2) return null
   const present = payloads.filter(key => value[key] !== undefined)

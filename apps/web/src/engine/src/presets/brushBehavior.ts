@@ -104,7 +104,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
-  const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
+  const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index),brush.tip.profile?.kind==='circleBand'?'native-size-absolute187-v1':undefined),1) ?? 1
   if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
     const diameter=input.markerSourceSize!*input.markerSourceScale!
     const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
