@@ -27,20 +27,24 @@ class PixelEraserModeTest(unittest.TestCase):
                 self.assertTrue(a['behavior']['erase'])
                 self.assertFalse(any(n['feature']=='blendMode' and n['status']=='unsupported' for n in actual.brushes[0]['compatibility']))
 
-    def test_unimplemented_mask_timer_and_noncanonical_flag_are_rejected(self):
+    def test_unimplemented_mask_and_timer_are_rejected(self):
         for extra in ('<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>',
-                      '<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',
-                      '<param name="EraserMode">yes</param>'):
+                      '<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
             with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
                 result=self.imported(tmp,'normal',extra)
                 self.assertEqual(result.brushes,[]);self.assertTrue(result.skipped)
 
     def test_native_qvariant_encodings_and_duplicate_flags(self):
-        for kind,text in [('string','true'),('internal','true'),('bool','true'),('bytearray','dHJ1ZQ==')]:
-            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
+        for kind,text,erases in [
+            ('string','true',True), ('internal','true',True), ('bool','true',True),
+            ('string','no',True), ('string',' false ',True), ('string','2',True),
+            ('string','FALSE',False), ('string','0',False), ('string','',False),
+            ('bytearray','bm8=',True), ('bytearray','ZmFsc2U=',False),
+        ]:
+            with self.subTest(kind=kind,text=text),tempfile.TemporaryDirectory() as tmp:
                 result=self.imported(tmp,'normal',f'<param name="EraserMode" type="{kind}">{text}</param>')
                 self.assertEqual(result.skipped,[])
-                self.assertTrue(result.brushes[0]['descriptor']['behavior']['erase'])
+                self.assertEqual(bool(result.brushes[0]['descriptor']['behavior'].get('erase')),erases)
         for values in [('true','false'),('false','true')]:
             with self.subTest(values=values),tempfile.TemporaryDirectory() as tmp:
                 result=self.imported(tmp,'normal',''.join(f'<param name="EraserMode">{v}</param>' for v in values))

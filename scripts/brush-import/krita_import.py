@@ -922,7 +922,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # The source Pixel preset's EraserMode takes precedence over CompositeOp.
     # Synthetic bridges and masking children do not own that source flag.
     if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
-        eraser=eraser or enabled(_qt_guard_text(next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)))
+        eraser=eraser or _pixel_eraser_mode(root)
     pattern_external = _pattern_bundle_resources(external)
     archive_external = _archive_resource_keys(external)
     abr_external = _abr_bundle_resources(external)
@@ -1716,13 +1716,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     and kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26 and payload[:8]==b'\x89PNG\r\n\x1a\n'
                     and payload[24:26] in (b'\x08\x02',b'\x08\x06') and image.mode in ('RGB','RGBA') and is_png_native_image(image)):
                 from native_timing195 import _native_bool
-                eraser_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
-                eraser_text=_qt_guard_text(eraser_node) if eraser_node is not None else 'false'
                 composite_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='CompositeOp'),None)
                 composite_text=_qt_guard_text(composite_node) if composite_node is not None else 'normal'
                 legacy_erase=enabled(params.get('Krita/erase'))
-                if (eraser_text.lower() not in ('','0','false','1','true') or composite_text not in ('normal','erase')
-                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase' or legacy_erase)
+                if (composite_text not in ('normal','erase')
+                        or not (_pixel_eraser_mode(root) or composite_text=='erase' or legacy_erase)
                         or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
                     raise ValueError('Unsupported IMAGESTAMP erase source scope')
                 image_erase262=True
@@ -3462,6 +3460,12 @@ def _qt_guard_text(node):
     except (ValueError,UnicodeError): raise ValueError('Unsupported malformed typed '+(node.get('name') or 'property')) from None
 
 
+def _pixel_eraser_mode(root):
+    from native_timing195 import _native_bool
+    node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+    return node is not None and _native_bool({'EraserMode':_qt_guard_text(node)},'EraserMode')
+
+
 def _pixel_action_wash(root):
     """Accept literal 2 or its strict QByteArray encoding, without rewriting input."""
     entries=root.findall('param');nodes={p.get('name'):p for p in entries}
@@ -3628,19 +3632,12 @@ def preset(data,name,catalog,external,depth=0,**options):
                 value=_qt_guard_text(nodes.get(flag))
                 if value is not None and value.lower() not in ('','0','false'):
                     raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
-    if engine=='paintbrush':
-        erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
-        erase_text=_qt_guard_text(erase_node)
-        # fromXML treats bytearray specially; every other type attribute,
-        # including the native writer's "internal", becomes a QString.
-        if erase_node is not None and erase_text.lower() not in ('','0','1','false','true'):
-            raise ValueError('Unsupported Pixel EraserMode encoding')
-        if enabled(erase_text):
-            nodes={p.get('name'):p for p in root.findall('param')}
-            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
-                value=_qt_guard_text(nodes.get(flag))
-                if value is not None and value.lower() not in ('','0','false'):
-                    raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
+    if engine=='paintbrush' and _pixel_eraser_mode(root):
+        nodes={p.get('name'):p for p in root.findall('param')}
+        for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+            value=_qt_guard_text(nodes.get(flag))
+            if value is not None and value.lower() not in ('','0','false'):
+                raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
     resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
