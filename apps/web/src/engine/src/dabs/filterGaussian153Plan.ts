@@ -16,3 +16,12 @@ export function planSoftBlur(bounds:WorldRect,radius:number):{bounds:WorldRect;n
  if(![r.minX,r.minY,r.maxX,r.maxY,needed.minX,needed.minY,needed.maxX,needed.maxY,side].every(Number.isSafeInteger))throw Error('Soft blur geometry overflow')
  return{bounds:r,needed,side}
 }
+
+export function planNativeBlur(bounds: WorldRect, radiusX: number, radiusY: number) {
+  const dab = {minX: Math.floor(bounds.minX), minY: Math.floor(bounds.minY), maxX: Math.ceil(bounds.maxX), maxY: Math.ceil(bounds.maxY)}
+  // Krita rotates the samples inside the original (unrotated) kernel dimensions.
+  const needed = {minX: dab.minX - 2*radiusX, minY: dab.minY - 2*radiusY, maxX: dab.maxX + 2*radiusX, maxY: dab.maxY + 2*radiusY}
+  const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
+  if (side < 1 || !Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side)) throw Error('Invalid Blur geometry')
+  return {bounds: dab, needed, side}
+}

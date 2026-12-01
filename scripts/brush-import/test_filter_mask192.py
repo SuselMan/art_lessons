@@ -188,17 +188,23 @@ class Filter192Tests(unittest.TestCase):
                 self.assertEqual(catalog.skipped,[])
                 descriptors.append(catalog.brushes[0]['descriptor'])
             for d in descriptors[:2]:
-                self.assertEqual(d['filter']['kind'],'softBlur')
+                self.assertEqual((d['filter']['kind'],d['filter']['strength']),('nativeBlur',0))
                 self.assertEqual((d['filter']['radiusX'],d['filter']['radiusY']),(5,5))
-            self.assertEqual(descriptors[2]['filter']['kind'],'hardBlur')
+            self.assertEqual((descriptors[2]['filter']['kind'],descriptors[2]['filter']['strength']),('nativeBlur',100))
             self.assertEqual((descriptors[2]['filter']['radiusX'],descriptors[2]['filter']['radiusY']),(10,10))
             self.assertNotEqual(descriptors[0]['id'],descriptors[2]['id'])
-    def test_hard_circular_blur_radius_10(self):
-        config='<filterconfig><param name="halfWidth">10</param><param name="halfHeight">10</param><param name="shape">0</param><param name="strength">100</param><param name="rotate">0</param></filterconfig>'
+    def test_rotated_rectangle_blur_with_unequal_radii(self):
+        config = '<filterconfig><param name="halfWidth">13</param><param name="halfHeight">3</param><param name="shape">1</param><param name="strength">40</param><param name="rotate">-20</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
-            result=preset(kpp(resources='<param name="Filter/id">blur</param>'+config,engine='filter'),'blur.kpp',Catalog(Path(tmp)/'native'),{})
-            descriptor=result['descriptor'];self.assertTrue(scope192(descriptor));self.assertEqual(descriptor['filter']['kind'],'hardBlur')
-            bad=copy.deepcopy(descriptor);bad['filter']['radiusX']=11;bad['filter']['radiusY']=11;self.assertFalse(scope192(bad))
+            result = preset(kpp(resources='<param name="Filter/id">blur</param>'+config, engine='filter'),
+                            'blur.kpp', Catalog(Path(tmp)/'native'), {})
+            descriptor = result['descriptor']
+            self.assertTrue(scope192(descriptor))
+            f = descriptor['filter']
+            self.assertEqual((f['kind'], f['shape'], f['radiusX'], f['radiusY'], f['strength'], f['angle']),
+                             ('nativeBlur', 'rectangle', 13, 3, 40, 160))
+            f['radiusX'] = 101
+            self.assertFalse(scope192(descriptor))
     def test_default_gray_law(self):
         image=Image.new('RGBA',(4,1));image.putdata([(255,0,0,255),(0,255,0,255),(0,0,255,255),(255,255,255,128)])
         self.assertEqual(image_coverage192(image).tobytes(),bytes([127,220,76,128]))
@@ -223,12 +229,12 @@ class Filter192Tests(unittest.TestCase):
                 else:d['filter'][{'policy':'maskPolicy','source':'sourcePolicy','composite':'composite'}[mutation]]='wrong'
                 path.write_text(json.dumps(bad))
                 with self.subTest(mutation=mutation),self.assertRaises(ValueError):convert.portable_bundle(path,Catalog(root/mutation))
-    def test_soft_blur_radius_and_scope(self):
+    def test_blur_radius_and_scope(self):
         config='<filterconfig><param name="halfWidth">41</param><param name="halfHeight">41</param><param name="shape">0</param><param name="strength">0</param><param name="rotate">0</param></filterconfig>'
         with tempfile.TemporaryDirectory() as tmp:
             def read(value):return preset(kpp(resources='<param name="Filter/id">blur</param>'+value,engine='filter'),'blur.kpp',Catalog(Path(tmp)/str(len(value))),{})
-            result=read(config);d=result['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['radiusX'],41);self.assertTrue(any(x['feature']=='softBlurFilter' and x['status']=='approximate' for x in result['compatibility']))
-            for bad in (config.replace('>41<','>65<'),config.replace('name="shape">0','name="shape">1')):
+            result=read(config);d=result['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['radiusX'],41);self.assertTrue(any(x['feature']=='nativeBlurFilter' and x['status']=='approximate' for x in result['compatibility']))
+            for bad in (config.replace('>41<','>101<'),config.replace('name="strength">0','name="strength">101')):
                 with self.assertRaises(ValueError):read(bad)
     def test_noise_seeds_and_bounds(self):
         config='<filterconfig><param name="level">50</param><param name="opacity">50</param><param name="seedThreshold">1</param><param name="seedRed">2</param><param name="seedGreen">3</param><param name="seedBlue">4</param></filterconfig>'

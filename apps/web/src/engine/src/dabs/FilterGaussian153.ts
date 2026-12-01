@@ -11,7 +11,7 @@ import type{FilterSmudge147State,FilterSmudge147Request}from'./FilterSmudge147'
 import{CanvasProjectionSampler}from'../raster/CanvasProjectionSampler'
 import{createProgram,createFullscreenQuad}from'../raster/utils'
 import{filterKernel}from'../presets/brushFilter'
-import{FILTER_GAUSSIAN_BLUR_GLSL,WIDE_BLUR}from'./filterGaussianKernel'
+import{FILTER_GAUSSIAN_BLUR_GLSL,NATIVE_BLUR,WIDE_BLUR}from'./filterGaussianKernel'
 import{FilterUnsharp159Stage}from'./FilterUnsharp159Stage'
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const OVER=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_old;uniform vec2 u_resolution;uniform vec4 u_needed;uniform float u_sourceOver;void main(){vec2 uv=gl_FragCoord.xy/u_resolution,p=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y);vec4 s=texture2D(u_source,uv),t=texture2D(u_old,uv);bool inside=p.x>=u_needed.x&&p.y>=u_needed.y&&p.x<u_needed.z&&p.y<u_needed.w;gl_FragColor=inside?s+t*(1.-s.a)*u_sourceOver:t;}`
@@ -28,6 +28,7 @@ export class FilterGaussian153Pass{
  private over?:WebGLProgram
  private blur?:WebGLProgram
  private wideBlur?:WebGLProgram
+ private nativeBlur?:WebGLProgram
  private hardBlur?:WebGLProgram
  private copy?:WebGLProgram
  private readonly gl:WebGLRenderingContext
@@ -35,16 +36,17 @@ export class FilterGaussian153Pass{
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.over??=createProgram(this.gl,VERT,OVER);this.blur??=createProgram(this.gl,VERT,FILTER_GAUSSIAN_BLUR_GLSL);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare()}
  prepareWideBlur():void{this.wideBlur??=createProgram(this.gl,VERT,WIDE_BLUR)}
+ prepareNativeBlur():void{this.nativeBlur??=createProgram(this.gl,VERT,NATIVE_BLUR)}
  prepareHardBlur():void{this.hardBlur??=createProgram(this.gl,VERT,HARD_BLUR)}
  assertUnsharp159Prepared():void{if(!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared')}
  prepareUnsharp159():void{if(!this.geometry||!this.blur||!this.over||!this.copy)throw Error('Spatial programs must be prepared');(this.unsharp??=new FilterUnsharp159Stage(this.gl,(program,target,rect)=>this.draw(program,target,rect))).prepare()}
- forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.hardBlur=undefined;this.copy=undefined;this.sampler.forget()}
- destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.hardBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);this.sampler.destroy();this.forget()}
+ forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.hardBlur=undefined;this.nativeBlur=undefined;this.copy=undefined;this.sampler.forget()}
+ destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.hardBlur,this.nativeBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);this.sampler.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,r:WorldRect):void{const g=this.gl;g.useProgram(program);g.uniform2f(g.getUniformLocation(program,'u_resolution'),target.width,target.height);g.uniform4f(g.getUniformLocation(program,'u_rect'),r.minX,r.minY,r.maxX-r.minX,r.maxY-r.minY);g.bindBuffer(g.ARRAY_BUFFER,this.geometry!);const a=g.getAttribLocation(program,'a_position');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);try{g.drawArrays(g.TRIANGLES,0,6)}finally{g.disableVertexAttribArray(a)}}
  private bind(program:WebGLProgram,items:readonly(readonly[number,AccumulationBuffer,string])[]):void{for(const[unit,buffer,name]of items){this.gl.activeTexture(this.gl.TEXTURE0+unit);this.gl.bindTexture(this.gl.TEXTURE_2D,buffer.texture);this.gl.uniform1i(this.gl.getUniformLocation(program,name),unit)}}
  private store(source:AccumulationBuffer,origin:{x:number;y:number},tile:PaintTarget,r:WorldRect):void{const hit=intersection(extent(tile),r);if(!hit)return;source.copyRegionInto(tile.buffer,hit.minX-origin.x,source.height-(hit.maxY-origin.y),hit.minX-tile.originX,tile.buffer.height-(hit.maxY-tile.originY),hit.maxX-hit.minX,hit.maxY-hit.minY)}
  paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{
-  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?isKritaSpatialFilter(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
+  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?isKritaSpatialFilter(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'||brush.filter?.kind==='nativeBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
   if(unsharp&&!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared');const f=brush.filter!;if(!isKritaSpatialFilter(f)&&!('radiusX'in f))throw Error('Gaussian153 radii missing');request.assertCurrent()
   const plan=request.spatial,[filtered,old,u,horizontal]=request.stages.map(x=>x.buffer),g=this.gl,side=plan.side,origin={x:plan.needed.minX,y:plan.needed.minY},world={minX:origin.x,minY:origin.y,maxX:origin.x+side,maxY:origin.y+side},full={minX:0,minY:0,maxX:side,maxY:side},temporary=request.temporaryTiles()
   const privateTextures=new Set([...request.stages.map(x=>x.buffer.texture),...temporary.map(x=>x.buffer.texture)])
@@ -66,6 +68,21 @@ export class FilterGaussian153Pass{
   }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
    const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
    filtered.writePixels(pixels)
+  }else if(f.kind==='nativeBlur'){
+   const program=this.nativeBlur
+   if(!program)throw Error('Native Blur program not prepared')
+   const angle=f.angle*Math.PI/180, x=2/(2*f.radiusX+1), y=2/(2*f.radiusY+1)
+   const roi={minX:plan.bounds.minX-origin.x,minY:plan.bounds.minY-origin.y,maxX:plan.bounds.maxX-origin.x,maxY:plan.bounds.maxY-origin.y}
+   filtered.beginReplaceDraw()
+   try{
+    g.useProgram(program);this.bind(program,[[0,u,'u_source']])
+    g.uniform2f(g.getUniformLocation(program,'u_radius'),f.radiusX,f.radiusY)
+    g.uniform2f(g.getUniformLocation(program,'u_rotation'),Math.cos(angle),Math.sin(angle))
+    g.uniform2f(g.getUniformLocation(program,'u_outer'),x,y)
+    g.uniform2f(g.getUniformLocation(program,'u_fade'),f.strength?100*x/f.strength:1,f.strength?100*y/f.strength:1)
+    g.uniform1i(g.getUniformLocation(program,'u_rectangle'),f.shape==='rectangle'?1:0)
+    this.draw(program,filtered,roi)
+   }finally{filtered.endDraw()}
   }else if(f.kind==='hardBlur'){if(!this.hardBlur)throw Error('Hard Blur program not prepared');filtered.beginReplaceDraw();try{g.useProgram(this.hardBlur);this.bind(this.hardBlur,[[0,u,'u_source']]);this.draw(this.hardBlur,filtered,full)}finally{filtered.endDraw()}}
   else if('radiusX' in f) for(const[input,output,axis,radius]of[[u,horizontal,0,f.radiusX],[horizontal,filtered,1,f.radiusY]]as const){
    const wide=f.kind!=='softBlur'&&radius>19,program=wide?this.wideBlur:this.blur

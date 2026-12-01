@@ -89,12 +89,15 @@ def lower_filter192(data,root,params,name,catalog,external):
         # When the root is absent, Blur reads its own native defaults instead.
         config=_root_filter_config(root)
         if set(config)-{'halfWidth','halfHeight','shape','rotate','strength','lockAspect'}:raise ValueError('Unknown Blur setting')
-        if config.get('shape','0')!='0' or config.get('rotate','0')!='0' or config.get('strength','0') not in ('0','100'):raise ValueError('Unsupported Blur shape or strength')
-        try:radius=_qt_int_strict(config.get('halfWidth','5'));height=_qt_int_strict(config.get('halfHeight','5'))
-        except (ValueError,TypeError):raise ValueError('Invalid Blur radius')from None
-        if not 1<=radius<=64 or height!=radius:raise ValueError('Unsupported Blur radius or aspect')
-        if config.get('strength','0')=='100' and radius!=10:raise ValueError('Unsupported hard Blur radius')
-        f={'version':3,'kind':'hardBlur' if config.get('strength','0')=='100' else 'softBlur','radiusX':radius,'radiusY':radius}
+        radius_x = _qt_int_strict(config.get('halfWidth', '5'))
+        radius_y = _qt_int_strict(config.get('halfHeight', '5'))
+        strength = _qt_int_strict(config.get('strength', '0'))
+        angle = _qt_int_strict(config.get('rotate', '0')) % 180
+        shape = 'rectangle' if _qt_int_strict(config.get('shape', '0')) == 1 else 'ellipse'
+        if not (0 <= radius_x <= 100 and 0 <= radius_y <= 100 and 0 <= strength <= 100):
+            raise ValueError('Blur radius or strength exceeds the supported range')
+        f = dict(version=3, kind='nativeBlur', radiusX=radius_x, radiusY=radius_y,
+                 strength=strength, angle=angle, shape=shape)
     elif params.get('Filter/id')=='threshold':
         config=_root_filter_config(root)
         if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
@@ -219,8 +222,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
-    if f['kind']=='hardBlur':result['compatibility'].append(compatibility('hardBlurFilter','Native circular radius10 convolution with antialiased edge; color-space conversion and byte rounding remain approximate.'))
-    if f['kind']=='softBlur':result['compatibility'].append(compatibility('softBlurFilter','Circular native Blur approximated by a separable Gaussian with matched variance; exact kernel shape and Qt rounding differ.'))
+    if f['kind']=='nativeBlur':
+        result['compatibility'].append(compatibility('nativeBlurFilter','Krita ellipse and rectangle mask kernels retained; RGBA8 convolution rounding and device-boundary pixels may differ.'))
     if f['kind']=='noise':
         result['compatibility'].append(compatibility('noiseFilter','Native salted 64-bit coordinate noise, strict threshold, RGB byte truncation and integer opacity weights retained. Color-space conversion and premultiplied mixing can differ.'))
         if missing_noise_seeds:result['compatibility'].append(compatibility('noiseMissingSeeds','Missing seeds '+', '.join(missing_noise_seeds)+' are selected for each filter request from the recorded gesture random stream.'))

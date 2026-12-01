@@ -13,12 +13,13 @@ export type KritaSpatialFilter =
  | {version:3;kind:'pixelize';pixelWidth:number;pixelHeight:number}
  | {version:3;kind:'smallTiles';numberOfTiles:number}
  | {version:3;kind:'randomPick';level:number;opacity:number;windowsize:number;seeds:[number|null,number|null,number|null]}
+type NativeBlurBrushFilter = {version:3;kind:'nativeBlur';radiusX:number;radiusY:number;strength:number;angle:number;shape:'ellipse'|'rectangle'}
 export type SoftBlurBrushFilter={version:3;kind:'softBlur';radiusX:number;radiusY:number}|{version:3;kind:'hardBlur';radiusX:number;radiusY:number}
 export type GaussianSmudge153=SpatialBrushFilter&FilterSmudge147&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'}
 export type UnsharpSmudge159=SpatialBrushFilter&FilterSmudge147&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}
 export type BitmapFilterSmudge169={version:2;kind:'invert';smudgeMode:true;sourcePolicy:'canonical-begin-v1';maskPolicy:'bitmap-alpha-v1'}
 export type BitmapFilterSmudge179=((Exclude<PointwiseBrushFilter,{kind:'invert'}>&FilterSmudge147)|GaussianSmudge153|UnsharpSmudge159)&{maskPolicy:'bitmap-alpha-v1'}
-export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|HsvSaturationBrushFilter|NoiseBrushFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
+export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|HsvSaturationBrushFilter|NoiseBrushFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|NativeBlurBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
 export type BrushFilter=NativeFilterMask192|BitmapFilterSmudge179|BitmapFilterSmudge169|UnsharpSmudge159|GaussianSmudge153|SpatialBrushFilter|PointwiseBrushFilter|(PointwiseBrushFilter&FilterSmudge147)
 export function isPosterizeBrushFilter(value:unknown):value is Extract<BrushFilter,{kind:'posterize'}>{
  if(isFilterMask192Payload(value)&&value&&typeof value==='object'&&'kind'in value&&value.kind==='posterize')return true
