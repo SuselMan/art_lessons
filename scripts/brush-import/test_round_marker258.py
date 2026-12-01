@@ -14,7 +14,7 @@ class RoundMarker258ScopeTests(unittest.TestCase):
         source['version']=258
         self.assertTrue(has_round_marker258_scope(source))
         for path,value in [
-            (('behavior','rendering','blendMode'),'multiply'),
+            (('behavior','rendering','blendMode'),'unmapped-composite'),
             (('behavior','dual'),{'brush':{}}),
             (('behavior','spacing','dynamics'),[]),
             (('tip','profile','antialias'),False),
@@ -54,7 +54,7 @@ class RoundMarker258ScopeTests(unittest.TestCase):
             path=root/'portable.json';path.write_text(json.dumps(envelope))
             restored=Catalog(root/'restored');portable_bundle(path,restored)
             self.assertEqual(restored.brushes,[row])
-            envelope['library']['brushes'][0]['descriptor']['behavior']['rendering']['blendMode']='multiply'
+            envelope['library']['brushes'][0]['descriptor']['behavior']['rendering']['blendMode']='unmapped-composite'
             path.write_text(json.dumps(envelope))
             with self.assertRaisesRegex(ValueError,'Round Marker258'):
                 portable_bundle(path,Catalog(root/'bad'))

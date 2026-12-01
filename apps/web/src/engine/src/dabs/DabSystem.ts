@@ -990,6 +990,23 @@ export class DabSystem {
   }
 
   private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number, refresh = false): number {
+    const marker=this.autoSpacing?.brush.tip.profile
+    const historyMarker=this.captureMarker258 && marker?.kind==='circleBand' &&
+      [marker.sizeDynamics,this.autoSpacing?.dynamics].some(controls=>controls?.some(c=>c.control==='dabProgress'||c.control==='distance'))
+    const step=this._requestSpacing(dab,baseSize,maxSpacing,refresh)
+    if(historyMarker && !refresh){
+      // KisPaintInformation snapshots distance and sequence before paintAt.
+      // registerPaintedDab runs afterwards, including for a too-small request.
+      const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
+      const previous=state.previous
+      state.worldDistance=(state.worldDistance??0)+(previous?Math.hypot(dab.x-previous.x,dab.y-previous.y):0)
+      state.dabSequence=(state.dabSequence??0)+1
+      state.previous={...dab}
+    }
+    return step
+  }
+
+  private _requestSpacing(dab:Dab,baseSize:number,maxSpacing:number,refresh:boolean):number {
     // Krita's rejected Round Marker paintAt returns the default zero spacing;
     // KisDistanceInformation applies its 0.5px floor to the next request.
     if(this.captureMarker258&&!refresh&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
@@ -1120,7 +1137,7 @@ export class DabSystem {
   }
 
   private _acceptStationaryRequest195(dab:Dab,kind:'point'|'line'='point'):void {
-    if(!this.stationary195)return
+    if(!this.stationary195 || this.captureMarker258)return
     const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution),previous=state.previous
     if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)
     const registered=kind==='point'||this.stationary195.family==='bristle'
@@ -1251,7 +1268,7 @@ export class DabSystem {
     // (preset × user opacity × speed) before rendering and recording. `t` is
     // likewise stamped by the engine (PencilEngine._paintStrokeDabs), which
     // is the only place that knows elapsed wall-clock time.
-    return {
+    const dab:Dab={
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
       size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
@@ -1260,6 +1277,13 @@ export class DabSystem {
       ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(this.brushExecution.maskRole190.version===265||!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }
+    const marker=this.captureMarker258&&this.autoSpacing?.brush.tip.profile
+    if(marker&&marker.kind==='circleBand'&&marker.sizeDynamics){
+      const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
+      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0),dab.markerSourceScale!)
+      dab.markerSourceScale=Math.min(1,Math.max(0,scale))
+    }
+    return dab
   }
 }
 

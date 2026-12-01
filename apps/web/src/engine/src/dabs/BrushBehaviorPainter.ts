@@ -1206,6 +1206,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // random seed or direction from that request. Keep finish processing for
     // an already initialized stroke even when the entire batch is rejected.
     const timedMarker = brush.version===195 && brush.tip.profile?.kind==='circleBand'
+    if(timedMarker && brush.tip.profile?.kind==='circleBand' && brush.tip.profile.sizeDynamics && dabs.some(dab=>dab.markerSourceSize===undefined))throw Error('Missing authored Round Marker size')
     if(brush.version===258 || timedMarker)dabs=dabs
       .filter(dab=>timedMarker && dab.markerSourceSize===undefined || roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
       .map(dab=>dab.markerSourceSize===undefined?dab:{...dab,size:dab.markerSourceSize*dab.markerSourceScale!})

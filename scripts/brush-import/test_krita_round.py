@@ -53,13 +53,38 @@ class RoundMarkerTests(unittest.TestCase):
         fixed=self.read({'PressureSize':'true','SizeValue':'.4','SizeUseCurve':'false'})
         self.assertEqual(fixed['descriptor']['sizeByPressure'],[[0,.4],[1,.4]])
         self.assertIn('Size sensors',self.read({'PressureSize':'true','SizeSensor':'<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="time"/></params>'},fail=True))
+    def test_marker_author_captures_tilt_size_and_spacing(self):
+        for timed in (False,True):
+            params={'PressureSize':'true','SizeSensor':'<params id="xtilt"/>',
+                    'PressureSpacing':'true','SpacingSensor':'<params id="declination"/>',
+                    'FlowValue':'.2','PressureOpacity':'yes','OpacitySensor':'not xml'}
+            if timed:params.update({'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'20'})
+            d=self.read(params)['descriptor']
+            self.assertEqual(d['version'],195 if timed else 258)
+            self.assertEqual(d['tip']['profile']['sizeDynamics'][0]['control'],'kritaXTiltDegrees')
+            self.assertEqual(d['behavior']['spacing']['dynamics'][0]['control'],'kritaDeclination')
+            if timed:
+                from stationary195 import validate_portable195
+                validate_portable195(d,{},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={})
+            else:convert.validate_portable_profile(d)
+
+    def test_marker_distance_and_fade_keep_their_own_periods(self):
+        d=self.read({'PressureSize':'true','SizeSensor':'<params id="fade" length="5" periodic="1"/>',
+                     'PressureSpacing':'true','SpacingSensor':'<params id="distance" length="30"/>'})['descriptor']
+        self.assertEqual(d['version'],258)
+        fade=d['tip']['profile']['sizeDynamics'][0]
+        self.assertEqual((fade['control'],fade['period'],fade['periodic']),('dabProgress',5,True))
+        distance=d['behavior']['spacing']['dynamics'][0]
+        self.assertEqual((distance['control'],distance['period'],distance['periodic']),('distance',30,False))
+        convert.validate_portable_profile(d)
+
     def test_neutral_saved_canvas_state_is_accepted(self):
         self.read({'runtimeCanvasMirroredX':'false','runtimeCanvasMirroredY':'false','runtimeCanvasRotation':'0'})
-        self.assertIn('non-neutral canvas transform',self.read({'runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
         for axis in ('runtimeCanvasMirroredX','runtimeCanvasMirroredY'):
             for value in ('yes','no',' true '):
                 with self.subTest(axis=axis,value=value):
-                    self.assertIn('non-neutral canvas transform',self.read({axis:value},fail=True))
+                    self.assertEqual(self.read({axis:value})['descriptor']['tip']['profile']['kind'],'circleBand')
             for value in ('no','false'):
                 with self.subTest(axis=axis,typed=value),tempfile.TemporaryDirectory() as tmp:
                     source=Image.open(io.BytesIO(authored({axis:value})))
@@ -67,8 +92,8 @@ class RoundMarkerTests(unittest.TestCase):
                     node.set('type','bytearray');node.text=base64.b64encode(value.encode()).decode()
                     meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();source.save(out,format='PNG',pnginfo=meta)
                     path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-                    self.assertEqual(bool(catalog.skipped),value=='no')
-        self.assertIn('non-neutral canvas transform',self.read({'runtimeCanvasRotation':'10'},fail=True))
+                    self.assertFalse(catalog.skipped)
+        self.assertEqual(self.read({'runtimeCanvasRotation':'10'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_active_spacing_refresh_fails_closed(self):
         for value in ('true','yes','no'):
@@ -200,7 +225,11 @@ class RoundMarkerTests(unittest.TestCase):
                 row=self.read({'EraserMode':'true','CompositeOp':mode});actual=dict(row['descriptor']);expected=dict(baseline)
                 actual.pop('id');expected.pop('id');self.assertEqual(actual,expected)
                 self.assertTrue(actual['behavior']['erase'])
-                self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':mode},fail=True))
+                if mode=='multiply':
+                    rendering=self.read({'CompositeOp':mode})['descriptor']['behavior']['rendering']
+                    self.assertEqual((rendering['blendMode'],rendering['accumulation']),('multiply','maxAlpha'))
+                else:
+                    self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':mode},fail=True))
 
     def test_size_checked_and_curve_flags_use_qt_boolean(self):
         for checked in ('yes','no'):
@@ -263,7 +292,7 @@ class RoundMarkerTests(unittest.TestCase):
                 before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                 self.assertEqual(after,before)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerBrushMirror' and n['status']=='approximate' for n in row['compatibility']))
-        self.assertIn('non-neutral canvas transform',self.read({'PressureMirror':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'PressureMirror':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_scatter_does_not_move_round_marker(self):
         baseline=self.read()
@@ -273,7 +302,7 @@ class RoundMarkerTests(unittest.TestCase):
                 before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                 self.assertEqual(after,before)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerScatter' and n['status']=='approximate' for n in row['compatibility']))
-        self.assertIn('non-neutral canvas transform',self.read({'PressureScatter':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'PressureScatter':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_scatter_with_refresh_only_timer(self):
         from convert import validate_portable_profile,validate_portable_dynamics
@@ -299,7 +328,7 @@ class RoundMarkerTests(unittest.TestCase):
                 before=dict(reference['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                 self.assertEqual(after,before);self.assertEqual(after['version'],195)
                 validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
-        self.assertIn('non-neutral canvas transform',self.read({**base,'PressureMirror':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({**base,'PressureMirror':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_tip_options_preserve_circle_and_spacing(self):
         baseline=self.read()
@@ -310,7 +339,7 @@ class RoundMarkerTests(unittest.TestCase):
                     before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                     self.assertEqual(after,before)
                     self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerTipOptions' and n['status']=='approximate' for n in row['compatibility']))
-        self.assertIn('non-neutral canvas transform',self.read({'PressureRatio':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'PressureRatio':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_texture_settings_do_not_change_circle_or_load_pattern(self):
         baseline=self.read()
@@ -320,7 +349,7 @@ class RoundMarkerTests(unittest.TestCase):
                 before=dict(baseline['descriptor']);after=dict(row['descriptor']);before.pop('id');after.pop('id')
                 self.assertEqual(after,before)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerTexture' and n['status']=='approximate' for n in row['compatibility']))
-        self.assertIn('non-neutral canvas transform',self.read({'Texture/Pattern/Enabled':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'Texture/Pattern/Enabled':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
         for key in ('Texture/Pattern/FutureOption','Texture/Strength/FutureOption'):
             with self.subTest(key=key):self.assertIn(key,self.read({key:'true'},fail=True))
 
@@ -334,7 +363,7 @@ class RoundMarkerTests(unittest.TestCase):
                     self.assertEqual(after,before)
                     self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerHSV' and n['status']=='approximate' for n in row['compatibility']))
         self.assertIn('hFuture',self.read({'hFuture':'true'},fail=True))
-        self.assertIn('non-neutral canvas transform',self.read({'Pressureh':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'Pressureh':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_darken_option_does_not_change_marker(self):
         baseline=self.read()
@@ -345,7 +374,7 @@ class RoundMarkerTests(unittest.TestCase):
                 self.assertEqual(after,before)
                 self.assertTrue(any(n['feature']=='nativeIgnored.roundMarkerDarken' and n['status']=='approximate' for n in row['compatibility']))
         self.assertIn('DarkenFuture',self.read({'DarkenFuture':'true'},fail=True))
-        self.assertIn('non-neutral canvas transform',self.read({'PressureDarken':'true','runtimeCanvasMirroredX':'true'},fail=True))
+        self.assertEqual(self.read({'PressureDarken':'true','runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
 
     def test_unused_texture_with_refresh_only_timer(self):
         from convert import validate_portable_profile,validate_portable_dynamics
@@ -377,8 +406,8 @@ class RoundMarkerTests(unittest.TestCase):
 
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
-                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
-                           ({'CompositeOp':'multiply'},'compositing'),
+                           ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),
+                           ({'CompositeOp':'not-a-composite'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
                            ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter')]:
             with self.subTest(params=params):self.assertIn(key,self.read(params,True))
