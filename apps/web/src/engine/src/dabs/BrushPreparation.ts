@@ -270,7 +270,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
       if(sides.some(side=>!Number.isInteger(side)||side<2||side>(usesNativePixelMaterials(b)||usesNativeSmudgeTexture(b)||usesNativeSmudgeFeatures(b)?2048:512)||(side&(side-1))!==0)||sides[sides.length-2]!==sides[sides.length-1])throw Error('Texture erase131 requires bounded paired CAS')
     }
     const newMask=(tip:BrushTip)=>tip.profile?.kind==='gaussian2D'||tip.profile?.kind==='curveRectangle'||tip.profile?.kind==='curveRectangleSoftness'
-    if(!mask190&&newMask(b.tip)&&(painter!=='stamp'||b.model!=='stamp'||b.tip.autoNoise&&(b.version<98||b.tip.autoShape||b.spray&&!hasSprayRectangleNoise155Scope(b))||b.behavior?.dual))throw Error('New rectangle profiles require an unpaired stamp without noise')
+    if(!mask190&&newMask(b.tip)&&(painter!=='stamp'||b.model!=='stamp'||b.tip.autoNoise&&(b.version<(b.tip.autoShape?296:98)||b.spray&&!hasSprayRectangleNoise155Scope(b))||b.behavior?.dual))throw Error('New rectangle profiles require an unpaired stamp without noise')
     if(!mask190&&b.behavior?.dual&&newMask(b.behavior.dual.brush.tip))throw Error('New rectangle child profiles are not supported')
     if(!mask190&&b.behavior?.dual?.brush.tip.autoNoise)throw Error('Child Auto-mask noise is not supported')
     if(b.tip.autoNoise&&painter!=='stamp'&&!usesNativeSmudgeFeatures(b))throw Error('Auto-mask noise requires the stamp renderer')

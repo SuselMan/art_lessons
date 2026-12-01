@@ -846,7 +846,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || (record(d.behavior.rendering) && d.behavior.rendering.wetEdges !== undefined && d.behavior.rendering.wetEdges !== 0)
         || typeof profile.antialias !== 'boolean') return false
       const rectangleProfile=['gaussian2D','curveRectangle','curveRectangleSoftness'].includes(String(profile.kind))
-      if(!mask190&&rectangleProfile&&(d.model!=='stamp'||d.tip.kind!=='procedural'||d.tip.autoNoise!==undefined&&(Number(d.version)<98||d.tip.autoShape!==undefined)||d.behavior.dual!==undefined||d.spray!==undefined&&!hasSprayRectangleNoise155Scope(d)||['sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
+      if(!mask190&&rectangleProfile&&(d.model!=='stamp'||d.tip.kind!=='procedural'||d.tip.autoNoise!==undefined&&(Number(d.version)<(d.tip.autoShape!==undefined?296:98))||d.behavior.dual!==undefined||d.spray!==undefined&&!hasSprayRectangleNoise155Scope(d)||['sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
       if(profile.kind==='gaussian2D'){
         if(Number(d.version)<78||!['ellipse','rectangle'].includes(String(profile.shape))||Object.keys(profile).some(k=>!['kind','shape','horizontalFade','verticalFade','antialias'].includes(k))||!numberIn(profile.horizontalFade,0,1)||!numberIn(profile.verticalFade,0,1))return false
       }else if(profile.kind==='curveRectangle'||profile.kind==='curveRectangleSoftness'){

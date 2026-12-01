@@ -1301,7 +1301,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!mask190&&brush.behavior?.dual&&usesPixelOriginalRgba(brush.behavior.dual.brush))throw Error('Pixel original RGBA child is not supported')
     const noise=brush.tip.autoNoise
     if(brush.tip.profile?.kind==='gaussian2D'||brush.tip.profile?.kind==='curveRectangle'||brush.tip.profile?.kind==='curveRectangleSoftness'){
-      if(!mask190&&(brush.tip.autoNoise&&(brush.version<98||brush.tip.autoShape||brush.spray&&!sprayRectangleNoise155)||brush.behavior?.dual||brush.model!=='stamp'))throw Error('New rectangle profiles require an unpaired stamp without noise')
+      if(!mask190&&(brush.tip.autoNoise&&(brush.version<(brush.tip.autoShape?296:98)||brush.spray&&!sprayRectangleNoise155)||brush.behavior?.dual||brush.model!=='stamp'))throw Error('New rectangle profiles require an unpaired stamp without noise')
     }
     const noiseSettings=noise&&!(usesNativeSketchSpray(brush)&&brush.sketch)&&(noise.density!==1||noise.randomness!==0)?prepareAutoMaskNoise(noise.density,noise.randomness):undefined
     const noiseConfig=noiseSettings?autoMaskNoiseUniforms(noiseSettings):undefined

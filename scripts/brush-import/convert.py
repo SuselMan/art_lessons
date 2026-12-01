@@ -899,7 +899,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if not isinstance(spray,dict) or not isinstance(spray.get('particle'),dict) or not isinstance(spray.get('color'),dict) or not isinstance(behavior,dict):raise ValueError('Invalid portable Spray Auto-mask noise records')
         particle=spray['particle'];color=spray['color']
         if descriptor.get('version',0)<96 or particle.get('shape')!='tip' or particle.get('image') or any(color.get(k) for k in ('sampleInput','mixBackground','fillBackground')) or 'dual'in behavior:raise ValueError('Invalid portable Spray Auto-mask noise combination')
-    if noise is not None and profile.get('kind')in('gaussian2D','curveRectangle','curveRectangleSoftness') and not mask190 and(descriptor['version']<98 or 'autoShape'in tip):raise ValueError('Rectangle Auto-mask noise requires revision98 without spikes')
+    if noise is not None and profile.get('kind')in('gaussian2D','curveRectangle','curveRectangleSoftness') and not mask190 and(descriptor['version']<(296 if 'autoShape'in tip else 98)):raise ValueError('Invalid rectangle Auto-mask noise revision')
     auto=tip.get('autoShape')
     if auto is not None and (not isinstance(auto,dict)or set(auto)!={'version','spikes'}or type(auto.get('version'))is not int or auto['version']!=1
             or type(auto.get('spikes'))is not int or not 3<=auto['spikes']<=20 or (not smudge193 and descriptor.get('model')!='stamp')or tip.get('kind')!='procedural'
