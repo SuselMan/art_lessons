@@ -394,6 +394,7 @@ export interface BrushDescriptor {
   particle?:BrushParticle
   tangentNormal?:BrushTangentNormal
   mypaint?:BrushMyPaint
+  cloneSourceOrigin?:{offsetX:number;offsetY:number;reset?:true}
   clone?:BrushClone
   filter?:BrushFilter
   deform?:BrushDeform
@@ -588,6 +589,10 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
     const d = b.descriptor
+    if(d.cloneSourceOrigin!==undefined){
+      const o=d.cloneSourceOrigin,c=d.clone
+      if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
+    }
     if(record(d.tip)&&d.tip.generatorRatio!==undefined&&d.version!==277)return false
     if(record(d.tip)&&d.tip.generatorSize!==undefined){
       const g=d.tip.generatorSize

@@ -523,6 +523,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         if parent is not None or descriptor.get('version') not in (55,156,177,195,244,255,256,257) or surface['inputPolicy'] not in ('krita-freehand-v1','krita-freehand-v2'):
             raise ValueError('Invalid MyPaint freehand input policy')
     descriptor=sampling_profile(descriptor,parent)
+    if 'cloneSourceOrigin' in descriptor:
+        origin=descriptor['cloneSourceOrigin'];clone=descriptor.get('clone')
+        if not isinstance(clone,dict) or not isinstance(origin,dict) or set(origin)-{'offsetX','offsetY','reset'} or any(type(origin.get(k)) not in (int,float) or not math.isfinite(origin[k]) or abs(origin[k])>1e7 for k in ('offsetX','offsetY')) or ('reset' in origin and (origin['reset'] is not True or clone.get('moveSourcePoint') is not True or 'resetSourcePoint' in clone)):
+            raise ValueError('Invalid native Clone preset offset')
     hair=descriptor.get('bristle')
     if isinstance(hair,dict) and (hair.get('version')==2 or 'maskExpansion' in hair):
         from bristle_soak139 import valid_ink_scale

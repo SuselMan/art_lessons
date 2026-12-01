@@ -1780,6 +1780,7 @@ export class PencilEngine implements PencilEngineAPI {
   // along the way as well as on the final op.
   private _strokeBrushRandom?: BrushRandomSeeds
   private _strokeBrushSource?:BrushSourceContext
+  private readonly _clonePresetSources=new Map<string,{picked:{x:number;y:number};offset?:{x:number;y:number}}>()
   private _clonePickArmed=false
   private _cloneSource?:{x:number;y:number}
   private _cloneOffset?:{x:number;y:number}
@@ -7696,11 +7697,13 @@ export class PencilEngine implements PencilEngineAPI {
     if((policy||brush?.version===265||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
     const projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
     const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
-    if(brush?.clone&&!this._cloneSource)return
+    if(brush?.clone&&!brush.cloneSourceOrigin&&!this._cloneSource)return
     let clone:BrushSourceContext['clone']
     if(brush?.clone){
-      const picked=this._cloneSource!,start=this._snapPoint(e.x,e.y)
-      const offset=brush.clone.resetSourcePoint||!this._cloneOffset?{x:picked.x-start.x,y:picked.y-start.y}:this._cloneOffset
+      const origin=brush.cloneSourceOrigin,selected=origin?this._clonePresetSources.get(this._opts.pencilType):undefined
+      const picked=origin?(selected?.picked??{x:0,y:0}):this._cloneSource!,start=this._snapPoint(e.x,e.y)
+      const saved=origin?(selected?selected.offset:{x:-origin.offsetX,y:-origin.offsetY}):this._cloneOffset
+      const offset=brush.clone.resetSourcePoint||origin?.reset||!saved?{x:picked.x-start.x,y:picked.y-start.y}:saved
       clone={...picked,offsetX:offset.x,offsetY:offset.y}
     }
     let dynaCanvas:BrushSourceContext['dynaCanvas']
@@ -7713,7 +7716,11 @@ export class PencilEngine implements PencilEngineAPI {
     const background=brush&&(brush.behavior?.colorMix||brush.hatching?.opaqueBackground||brush.grid?.fillBackground||brush.grid?.mixBackground||brush.spray?.color.mixBackground||brush.spray?.color.fillBackground)?captureHatchingBackground(this._hatchingBackground):undefined
     const pattern=brush&&hasExperimentCurrentPattern158Scope(brush)?this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const brushSource:BrushSourceContext|undefined=dynaCanvas||projection||gradient||clone||normalRotation!==undefined||background||pattern ? copyBrushSourceContext({version:1,...(dynaCanvas?{dynaCanvas}:{}),...(pattern?{pattern}:{}),...(background?{background}:{}),...(normalRotation===undefined?{}:{normalRotation}),...(projection?{projection}:{}),...(gradient?{gradient}:{}),...(clone?{clone}:{})}) : undefined
-    if(brush?.clone?.moveSourcePoint&&!brush.clone.resetSourcePoint&&!this._cloneOffset&&clone)this._cloneOffset={x:clone.offsetX,y:clone.offsetY}
+    if(brush?.clone?.moveSourcePoint&&!brush.clone.resetSourcePoint&&!brush.cloneSourceOrigin?.reset&&clone){
+      const offset={x:clone.offsetX,y:clone.offsetY}
+      if(brush.cloneSourceOrigin){const selected=this._clonePresetSources.get(this._opts.pencilType);if(selected&&!selected.offset)selected.offset=offset}
+      else this._cloneOffset??=offset
+    }
     return {brushSource,opts:{...this._opts,graphiteColor:[...this._opts.graphiteColor],deskColor:[...this._opts.deskColor]},layerId,
       initialDirection:sourceZoom===undefined?0:startCursorDirection(this._sourceCursorHistory,e,sourceZoom,e.pointerType==='touch'),sourceZoom,
       cameraAngle:this._authorCameraAngle,nibAngle:this._nibAngleRadians,nibAnchor:this._nibAnchor,tiltResponse:this._tiltResponse,
@@ -7724,7 +7731,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (this._generatorTransfer264) return
     this._cancelGridAuthorStart()
 
-    if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){this._cloneSource={x:e.x,y:e.y};this._cloneOffset=undefined;this._clonePickArmed=false;return}
+    if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){const brush=digitalBrushFromPreset(this._opts.pencilType),picked={x:e.x,y:e.y};if(brush.cloneSourceOrigin)this._clonePresetSources.set(this._opts.pencilType,{picked});else{this._cloneSource=picked;this._cloneOffset=undefined}this._clonePickArmed=false;return}
     const now=e.dispatchTime ?? performance.now(),snapshot=this._captureAuthorStart(e,now)
     if(!snapshot)return
     const input={...e,...this._snapPoint(e.x,e.y)}

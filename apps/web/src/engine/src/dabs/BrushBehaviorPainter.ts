@@ -71,7 +71,7 @@ import {isKritaSpatialFilter,planKritaSpatialFilter} from './kritaSpatialFilter'
 import{planGaussian153,planSoftBlur}from'./filterGaussian153Plan'
 import{hasSprayRectangleNoise155Scope}from'@grafetto/shared'
 import{planCloneHealing152}from'./cloneHealing152Math'
-import{cloneSourceOffset152}from'./cloneHealing152Request'
+import{cloneSourceOffset152,nativeCloneSourceOffset}from'./cloneHealing152Request'
 
 import{CanonicalBeginBlocked}from'./CanonicalBeginRuntime'
 import{CloneHealingPass152}from'./CloneHealingPass152'
@@ -1029,7 +1029,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    // Full logical mask allocation, NEVER tileclip or alpha nonzero ROI.
    const rect={minX:Math.floor(full.minX),minY:Math.floor(full.minY),maxX:Math.ceil(full.maxX),maxY:Math.ceil(full.maxY)},source=scratch.canonicalSource!
    try{if(!planCloneHealing152(rect)){scratch.brushBehavior=probe;accepted++;continue}}catch(error){if(error instanceof RangeError)throw new CanonicalBeginBlocked({kind:'notReady',reason:'resource',retryKey:source.binding.prefixKey+':healing-geometry',detail:'geometry'},accepted);throw error}
-   const offset=cloneSourceOffset152(rect,dab,execution!.brushSource!.clone!,brush.clone!.moveSourcePoint)
+   const offset=brush.cloneSourceOrigin?nativeCloneSourceOffset(full,execution!.brushSource!.clone!,brush.clone!.moveSourcePoint):cloneSourceOffset152(rect,dab,execution!.brushSource!.clone!,brush.clone!.moveSourcePoint)
    const tiles=target.resolveForPaint(rect);source.assertCurrent();if(scratch.brushBehavior!==prior)throw Error('Healing gesture changed during recovery')
    let staged=base
    const destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>=[]
@@ -1973,7 +1973,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(brush.clone){
         const source=execution?.brushSource?.clone
         if(!source)throw Error('Clone requires a recorded source')
-        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined)
+        const footprint=brush.cloneSourceOrigin&&stamps[0]?footprintFor(stamps[0],0):undefined
+        const offset=footprint?nativeCloneSourceOffset(footprint,source,brush.clone.moveSourcePoint):undefined
+        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset)
         continue
       }
       if(filter147){
