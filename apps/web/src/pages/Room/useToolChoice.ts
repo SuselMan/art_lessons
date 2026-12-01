@@ -4,7 +4,7 @@ import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
-import { hasExperimentCurrentPattern158Scope, makeBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
+import { brushUsesCanvasPattern, makeBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
 
 import { isFloatingPanelTool, TOOL_DISPLAY } from '../../components/FloatingToolPanel/tools'
 import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/slots'
@@ -164,7 +164,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
         size: group === 'eraser' || group === 'smudge' ? true : cfg.sizeFromPressure as boolean,
         opacity: group === 'eraser' || group === 'smudge' ? true : cfg.opacityFromPressure as boolean,
       })
-      const pattern = hasExperimentCurrentPattern158Scope(descriptor)
+      const pattern = brushUsesCanvasPattern(descriptor)
         ? state.canvasPatternSelection.room === board ? state.canvasPatternSelection.pattern : { version: 1 as const, kind: 'none' as const }
         : undefined
       const resources = prepareBrushPresets([preset], pattern ? [{ version: 1, pattern }] : [])

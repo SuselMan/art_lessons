@@ -238,6 +238,11 @@ export interface BrushTip {
 export interface BrushForegroundRate {rate:number;dynamics?:BrushDynamic[]}
 /** A gradient variant omits the outer rate, so older validators reject it. */
 export type BrushForeground=BrushForegroundRate|{gradient:BrushForegroundRate & {value:number;positionDynamics?:BrushDynamic[]}}
+export function brushUsesCanvasPattern(brush: BrushDescriptor): boolean {
+  return pixelUsesCanvasPattern(brush) || hasExperimentCurrentPattern158Scope(
+    brush, brush.version === 195 ? STATIONARY195_STRUCTURE : undefined,
+  )
+}
 export function brushForegroundRate(foreground:BrushForeground|undefined):BrushForegroundRate|undefined {
  return foreground && 'gradient' in foreground ? foreground.gradient : foreground
 }

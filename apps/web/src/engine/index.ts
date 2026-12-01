@@ -15,7 +15,7 @@ import{usesRecordedPen188Controls}from'@grafetto/shared'
 import{hasCurveHostTimer167Scope}from'@grafetto/shared'
 import{hasSketchTimer161Scope}from'@grafetto/shared'
 import{hasDeformTimer160Scope}from'@grafetto/shared'
-import{copyBrushPattern,isBrushPattern,type BrushPattern}from'@grafetto/shared'
+import{brushUsesCanvasPattern,copyBrushPattern,isBrushPattern,type BrushPattern}from'@grafetto/shared'
 import{hasParticleTimer157Scope}from'@grafetto/shared'
 
 import type{CanonicalBeginLayeredView}from'./src/dabs/CanonicalBeginSource'
@@ -4365,7 +4365,7 @@ export class PencilEngine implements PencilEngineAPI {
     const beginCapability=this._beginCapability(descriptor)
     const plan=brushPreparationPlan(descriptor),capabilities=plan.capabilities
     const gradient=descriptor.texture?.material?.kind==='gradient'||descriptor.tip.color && 'gradient' in descriptor.tip.color ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
-    const pattern=hasExperimentCurrentPattern158Scope(descriptor)?options.pattern??this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
+    const pattern=brushUsesCanvasPattern(descriptor)?options.pattern??this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const resources=streamingMaskResources(descriptor,streamingSmudgeResources(descriptor,bindBrushPattern(bindBrushGradient(plan.resources,gradient),pattern),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const preparationKey=(gradient ? preset+':gradient:'+gradient : preset)+(pattern?':pattern:'+JSON.stringify(pattern):'')
     if (resources.some(resource => resource.canvasPattern||resource.nativeImage || resource.lookup32 || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
@@ -7714,7 +7714,7 @@ export class PencilEngine implements PencilEngineAPI {
     }
     const normalRotation=brush?.tangentNormal ? Math.atan2(Math.sin(this._authorCameraAngle),Math.cos(this._authorCameraAngle)) : undefined
     const background=brush&&(brush.behavior?.colorMix||brush.hatching?.opaqueBackground||brush.grid?.fillBackground||brush.grid?.mixBackground||brush.spray?.color.mixBackground||brush.spray?.color.fillBackground)?captureHatchingBackground(this._hatchingBackground):undefined
-    const pattern=brush&&hasExperimentCurrentPattern158Scope(brush)?this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
+    const pattern=brush&&brushUsesCanvasPattern(brush)?this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const brushSource:BrushSourceContext|undefined=dynaCanvas||projection||gradient||clone||normalRotation!==undefined||background||pattern ? copyBrushSourceContext({version:1,...(dynaCanvas?{dynaCanvas}:{}),...(pattern?{pattern}:{}),...(background?{background}:{}),...(normalRotation===undefined?{}:{normalRotation}),...(projection?{projection}:{}),...(gradient?{gradient}:{}),...(clone?{clone}:{})}) : undefined
     if(brush?.clone?.moveSourcePoint&&!brush.clone.resetSourcePoint&&!brush.cloneSourceOrigin?.reset&&clone){
       const offset={x:clone.offsetX,y:clone.offsetY}

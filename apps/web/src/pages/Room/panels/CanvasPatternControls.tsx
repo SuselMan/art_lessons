@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {hasExperimentCurrentPattern158Scope} from '@grafetto/shared'
+import {brushUsesCanvasPattern} from '@grafetto/shared'
 import {digitalBrushFromPreset} from '../../../engine'
 import {useT, type TranslationKey} from '../../../i18n'
 import {CanvasPatternError,selectCanvasBrushPattern,clearCanvasBrushPattern} from './canvasBrushPattern'
@@ -12,7 +12,7 @@ export function CanvasPatternControls(){
  const room=useRoomStore(s=>s.boardId)
  const selected=useRoomStore(s=>s.canvasPatternSelection)
  const [error,setError]=useState<TranslationKey|null>(null),[busy,setBusy]=useState(false)
- let visible=false;try{visible=hasExperimentCurrentPattern158Scope(digitalBrushFromPreset(String(brush)))}catch{/* Unselected imported descriptor. */}
+ let visible=false;try{visible=brushUsesCanvasPattern(digitalBrushFromPreset(String(brush)))}catch{/* Unselected imported descriptor. */}
  if(!visible)return null
  return <fieldset className={styles.field}>
   <legend>{t('canvasPattern.title')}</legend>
