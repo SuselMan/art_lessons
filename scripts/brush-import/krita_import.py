@@ -3167,7 +3167,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if d['version']!=27:raise ValueError('Quadratic requires closed Pixel245 scope')
         d['version']=245
         if depth or not pixel_quadratic245_scope(d):raise ValueError('Quadratic outside closed Pixel245 scope')
-        notes.append(compatibility('quadratic245','Normalized SDR quadratic modes use the existing premultiplied shell; fuzzy endpoints, U8 rounding, alpha and ICC require comparison.'))
+        notes.append(compatibility('quadratic245','Quadratic modes use Krita RGB8 channel arithmetic in the premultiplied compositor.'))
     if behavior.get('rendering',{}).get('blendMode') in ('gammaDark','gammaLight','gammaIllumination'):
         from pixel_gamma243 import pixel_gamma243_scope
         if d['version']!=27:raise ValueError('Gamma requires closed Pixel243 scope')
