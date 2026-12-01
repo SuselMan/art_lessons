@@ -74,7 +74,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      ||!['creamy','hard'].includes(String(options.alphaDarken))||typeof options.alphaDarken!=='string'
      ||!n(value.flow,0,1)||!isBrushCurve(value.flowByPressure,1,256,true))return false
    const textured=value.texture!==undefined
-   if(textured&&(!isTangentScalarTexture(value.texture)||options.sharpnessChecked===true||tip.alphaThreshold!==undefined))return false
+   if(textured&&!isTangentScalarTexture(value.texture))return false
    const projected={...behavior}
    if(projected.erase!==undefined&&projected.erase!==true)return false
    delete projected.erase

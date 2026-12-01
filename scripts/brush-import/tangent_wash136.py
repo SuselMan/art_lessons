@@ -21,7 +21,7 @@ def tangent_wash136_scope(d):
         textured='texture' in d
         if textured:
             from krita_tangent_normal import is_tangent_scalar_texture
-            if not is_tangent_scalar_texture(d['texture']) or v.get('sharpnessChecked') is True or 'alphaThreshold' in t:return False
+            if not is_tangent_scalar_texture(d['texture']):return False
         projected=dict(b)
         if 'erase' in projected and projected.pop('erase') is not True:return False
         for key in ('modulations','dynamics'):

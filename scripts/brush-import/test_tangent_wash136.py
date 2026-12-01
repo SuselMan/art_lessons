@@ -20,6 +20,23 @@ class TangentWash136(unittest.TestCase):
    d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],273);self.assertTrue(tangent_wash136_scope(d));self.assertTrue(d['tangentNormal']['sharpnessChecked'])
    path=Path(tmp)/'portable.json';path.write_text(json.dumps({'library':c.write(),'assets':{}}));out=Catalog(Path(tmp)/'roundtrip');portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
    d=copy.deepcopy(d);d['version']=136;self.assertFalse(tangent_wash136_scope(d))
+ def test_point_sharpness_wash_retains_pattern_for_dab_path(self):
+  definition='<Brush type="auto_brush" spacing="0.1"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" spikes="2" diameter="1" id="default" antialiasEdges="0"/></Brush>'
+  pattern=Image.new('L',(2,2))
+  pattern.putdata([0,80,160,255])
+  data=io.BytesIO()
+  pattern.save(data,format='PNG')
+  extra={'brush_definition':definition,'PressureSize':'false','PressureSharpness':'true','SharpnessValue':'1','SharpnessUseCurve':'false','Sharpness/threshold':'1','Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':'pattern.png'}
+  with tempfile.TemporaryDirectory() as tmp:
+   path=Path(tmp)/'Own.kpp'
+   path.write_bytes(authored(extra=extra))
+   catalog=Catalog(Path(tmp)/'out')
+   convert_krita(path,catalog,{'pattern.png':data.getvalue()})
+   self.assertEqual(catalog.skipped,[])
+   d=catalog.brushes[0]['descriptor']
+   self.assertTrue(tangent_wash136_scope(d))
+   self.assertTrue(d['tangentNormal']['sharpnessChecked'])
+   self.assertIn('application',d['texture'])
  def test_bitmap_wash_preserves_sampling_and_original_mask(self):
   name=b'own\0';gbr=struct.pack('>7I',28+len(name),2,4,4,1,0x47494d50,25)+name+bytes(range(16))
   definition='<Brush type="gbr_brush" filename="own.gbr" ColorAsMask="1" scale="1"/>'

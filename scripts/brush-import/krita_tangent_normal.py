@@ -75,8 +75,8 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
             raise ValueError('Tangent requires a supported scalar alpha texture')
     if native_wash:
         from tangent_wash136 import tangent_wash136_scope
-        if textured and (enabled(params.get('PressureSharpness')) or any(n['status']=='unsupported' for n in result['compatibility'])):
-            raise ValueError('Tangent Wash texture requires scalar alpha without the sharpness line shortcut')
+        if textured and any(n['status']=='unsupported' for n in result['compatibility']):
+            raise ValueError('Tangent Wash texture requires supported scalar alpha')
         point=d['tip'].get('alphaThreshold')=={'value':1,'softness':0} and enabled(params.get('PressureSharpness'))
         d['version']=273
         d['tangentNormal']['alphaDarken']='creamy'
