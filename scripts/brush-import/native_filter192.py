@@ -139,11 +139,19 @@ def lower_filter192(data,root,params,name,catalog,external):
     elif params.get('Filter/id')=='hsvadjustment':
         config=_root_filter_config(root)
         if set(config)-{'h','s','v','type','colorize','compatibilityMode'}:raise ValueError('Unknown HSV adjustment setting')
-        if config.get('type','1')!='0' or config.get('h','0')!='0' or config.get('v','0')!='0' or config.get('colorize','false').lower() not in ('false','0') or config.get('compatibilityMode','true').lower() not in ('false','0'):raise ValueError('Unsupported HSV adjustment mode')
-        try:amount=_qt_int_strict(config.get('s','0'))
-        except (ValueError,TypeError):raise ValueError('Invalid HSV saturation')from None
-        if not -100<=amount<=100:raise ValueError('HSV saturation outside native range')
-        f={'version':3,'kind':'hsvSaturation','amount':amount/100}
+        model = _qt_int_strict(config.get('type', '1'))
+        hue = _qt_int_strict(config.get('h', '0'))
+        saturation = _qt_int_strict(config.get('s', '0'))
+        value = _qt_int_strict(config.get('v', '0'))
+        colorize = config.get('colorize', 'false').strip().lower() not in ('false', '0', '')
+        legacy = config.get('compatibilityMode', 'true').strip().lower() not in ('false', '0', '')
+        if not (0 <= model <= 4 and -100 <= value <= 100):
+            raise ValueError('HSV model or value outside supported range')
+        hue_range = (0, 360) if colorize and model != 4 else (0, 100) if colorize else (-100, 100) if model == 4 else (-180, 180)
+        if not (hue_range[0] <= hue <= hue_range[1] and (-100 if not colorize else 0) <= saturation <= 100):
+            raise ValueError('HSV hue or saturation outside supported range')
+        f = dict(version=3, kind='hsvAdjustment', model=model, hue=hue,
+                 saturation=saturation, value=value, colorize=colorize, legacy=legacy)
     elif params.get('Filter/id')=='colorbalance':
         config=_root_filter_config(root)
         keys=[axis+'_'+tone for tone in ('shadows','midtones','highlights') for axis in ('cyan_red','magenta_green','yellow_blue')]
@@ -222,6 +230,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
+    if f['kind']=='hsvAdjustment':
+        result['compatibility'].append(compatibility('hsvAdjustmentFilter','Krita HSV, HSL, HCI, HCY, YUV and Colorize on Grafetto RGBA8; profile coefficients and byte rounding may differ.'))
     if f['kind']=='nativeBlur':
         result['compatibility'].append(compatibility('nativeBlurFilter','Krita ellipse and rectangle mask kernels retained; RGBA8 convolution rounding and device-boundary pixels may differ.'))
     if f['kind']=='noise':

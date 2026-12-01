@@ -34,6 +34,13 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'hsvAdjustment') {
+    const hueLimit = v.model === 4 ? 100 : v.colorize ? 360 : 180
+    return v.version === 3 && keys(v,[...common,'model','hue','saturation','value','colorize','legacy'])
+      && integer(v.model,0,4) && typeof v.colorize === 'boolean' && typeof v.legacy === 'boolean'
+      && integer(v.hue,v.colorize ? 0 : -hueLimit,hueLimit) && integer(v.saturation,v.colorize ? 0 : -100,100)
+      && integer(v.value,-100,100)
+  }
   if (v.kind === 'hsvSaturation') return v.version === 3 && keys(v,[...common,'amount']) && number(v.amount,-1,1)
   if (v.kind === 'colorBalance') return v.version === 3 && keys(v,[...common,'shadows','midtones','highlights','preserveLuminosity']) && typeof v.preserveLuminosity==='boolean' && ['shadows','midtones','highlights'].every(k=>Array.isArray(v[k]) && (v[k] as unknown[]).length===3 && (v[k] as unknown[]).every(x=>number(x,-1,1)))
   if (v.kind === 'invert') return v.version === 2 && keys(v, common)

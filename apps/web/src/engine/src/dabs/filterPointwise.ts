@@ -1,3 +1,5 @@
+import {KRITA_HSV_ADJUSTMENT_GLSL} from './kritaHsvAdjustment'
+
 /** Canonical shared pointwise law for existing filters and carried147. */
 export const FILTER_POINTWISE_GLSL=`// Positive integer trial quotient corrected by exact residual; every product
 // is <=255*65535 <2^24, including captured PMA-byte unpremultiplication.
@@ -48,7 +50,9 @@ vec4 filterChannelExtrema(vec4 source,vec4 previous,float sourceOver,float kind)
  float alpha=p117nearest(numerator.a,255.)/255.;
  return vec4((kept/255.)*alpha,alpha);
 }
+${KRITA_HSV_ADJUSTMENT_GLSL}
 vec4 filterPointwise(vec4 original,vec4 settings){
+ if(settings.w==14.)return filterHsvAdjustment(original);
  if(settings.w>11.5){
   vec4 bytes=floor(clamp(original,0.0,1.0)*255.0+0.5);float a=bytes.a;
   vec3 rgb=a>0.0?min(vec3(255.0),vec3(p117nearest(bytes.r*255.0,a),p117nearest(bytes.g*255.0,a),p117nearest(bytes.b*255.0,a)))/255.0:vec3(0.0);

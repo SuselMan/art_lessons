@@ -254,13 +254,25 @@ class Filter192Tests(unittest.TestCase):
             f=records[0]['descriptor']['filter'];self.assertEqual(f['seeds'][1],42);self.assertTrue(scope192(records[0]['descriptor']))
             self.assertTrue(any(n['feature']=='noiseMissingSeeds' and n['status']=='approximate' for n in records[0]['compatibility']))
             self.assertEqual(f['seeds'],[None,42,None,None]);self.assertEqual(f['version'],280)
-    def test_hsv_saturation_native_mode_and_rejections(self):
-        config='<filterconfig><param name="type">0</param><param name="h">0</param><param name="s">50</param><param name="v">0</param><param name="colorize">false</param><param name="compatibilityMode">false</param></filterconfig>'
+    def test_hsv_defaults_and_authored_yuv_adjustment(self):
         with tempfile.TemporaryDirectory() as tmp:
-            def read(value):return preset(kpp(resources='<param name="Filter/id">hsvadjustment</param>'+value,engine='filter'),'hsv.kpp',Catalog(Path(tmp)/str(len(value))),{})
-            d=read(config)['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['amount'],.5)
-            for bad in (config.replace('50','101'),config.replace('false','true'),config.replace('name="type">0','name="type">1')):
-                with self.assertRaises(ValueError):read(bad)
+            def read(params):
+                config = '<filterconfig>' + params + '</filterconfig>' if params else ''
+                raw = kpp(resources='<param name="Filter/id">hsvadjustment</param>'+config, engine='filter')
+                return preset(raw, 'hsv.kpp', Catalog(Path(tmp)/str(len(params))), {})['descriptor']
+
+            default = read('')
+            self.assertTrue(scope192(default))
+            self.assertEqual((default['filter']['kind'], default['filter']['model'], default['filter']['legacy']),
+                             ('hsvAdjustment', 1, True))
+            authored = read('<param name="type">4</param><param name="h">-75</param><param name="s">50</param>'
+                            '<param name="v">25</param><param name="compatibilityMode">false</param>')
+            self.assertTrue(scope192(authored))
+            f = authored['filter']
+            self.assertEqual((f['model'], f['hue'], f['saturation'], f['value'], f['colorize'], f['legacy']),
+                             (4, -75, 50, 25, False, False))
+            with self.assertRaises(ValueError):
+                read('<param name="type">4</param><param name="h">-101</param>')
     def test_color_balance_preserves_native_channels_and_is_bounded(self):
         config='<filterconfig version="0"><param name="cyan_red_shadows">-60</param><param name="magenta_green_highlights">60</param><param name="preserve_luminosity">false</param></filterconfig>'
         extra='<param name="Filter/id">colorbalance</param>'+config
