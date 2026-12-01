@@ -921,7 +921,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     eraser=params.get('CompositeOp') in ('erase','destination-out') or enabled(params.get('Krita/erase'))
     # The source Pixel preset's EraserMode takes precedence over CompositeOp.
     # Synthetic bridges and masking children do not own that source flag.
-    if engine=='paintbrush' and depth==0 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
+    if engine=='paintbrush' and depth==0 and not _masking_painter and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush':
         eraser=eraser or _pixel_eraser_mode(root)
     pattern_external = _pattern_bundle_resources(external)
     archive_external = _archive_resource_keys(external)
@@ -3343,13 +3343,14 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
                         or not math.isfinite(float(coeff_text)) or not .000001<=float(coeff_text)<=100000):
                     raise ValueError('Native master size coefficient outside supported bound')
                 master260_candidate=not .01<=float(coeff_text)<=8
+    native_eraser_mask=needs_mask and _SOURCE_SCOPE.get()==('paintbrush','2') and _pixel_eraser_mode(root)
     del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
     if master260_candidate:
         if TIMING195.get():raise ValueError('Timed master size260 is not supported')
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
-    if TIMING195.get():
+    if TIMING195.get() or native_eraser_mask:
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
     class Needs190(ValueError):pass
@@ -3639,8 +3640,10 @@ def preset(data,name,catalog,external,depth=0,**options):
         timer_flag='PaintOpSettings/isAirbrushing'
         alias_flag='AirbrushOption/isAirbrushing'
         flags={key:_qt_guard_text(nodes[key]) for key in (mask_flag,timer_flag,alias_flag) if key in nodes}
-        if _native_bool(flags,mask_flag):
-            raise ValueError('Pixel EraserMode with masking is not supported')
+        if _native_bool(flags,mask_flag) and not (
+                _pixel_action_wash(root) and enabled(params.get(mask_flag))
+                and params.get('PaintOpAction')=='2'):
+            raise ValueError('Pixel EraserMode with masking requires native Wash')
         if any(_native_bool(flags,key) for key in (timer_flag,alias_flag)) and not (
                 not depth and enabled(flags.get(timer_flag))
                 and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY

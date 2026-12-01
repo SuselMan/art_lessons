@@ -47,6 +47,23 @@ class PixelEraserModeTest(unittest.TestCase):
                 self.assertEqual(descriptor['behavior']['timing']['rate'],31)
                 self.assertEqual(descriptor['behavior']['timing']['hostRate'],31)
 
+    def test_native_wash_eraser_combines_independent_mask_before_final_erase(self):
+        from test_independent_mask190 import native
+        for timer,version in (({},190),({'PaintOpSettings/isAirbrushing':'true'},195)):
+            with self.subTest(version=version),tempfile.TemporaryDirectory() as tmp:
+                _,catalog=native(tmp,{'EraserMode':'true','PaintOpAction':'2',
+                                      'MaskingBrush/Preset/EraserMode':'true',**timer})
+                self.assertEqual(catalog.skipped,[])
+                descriptor=catalog.brushes[0]['descriptor']
+                self.assertEqual(descriptor['version'],version)
+                root=descriptor['behavior']
+                self.assertTrue(root['erase'])
+                self.assertEqual(root['rendering']['accumulation'],'alphaDarken')
+                self.assertEqual(root['dual']['sampling'],'independent')
+                child=root['dual']['brush']['behavior']
+                self.assertFalse(child.get('erase',False))
+                self.assertEqual(child['rendering']['accumulation'],'alphaDarken')
+
     def test_native_qvariant_encodings_and_duplicate_flags(self):
         for kind,text,erases in [
             ('string','true',True), ('internal','true',True), ('bool','true',True),
