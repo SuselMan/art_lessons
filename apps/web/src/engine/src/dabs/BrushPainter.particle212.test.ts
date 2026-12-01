@@ -93,18 +93,21 @@ it('retains the Particle staging reservation through a quarantined rollback',()=
  }finally{detach.mockRestore();adopt.mockRestore();scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
 })
 
-it('opt-in public Painter stages Particle212 paint, continuation and finish',()=>{
+it.each([false,true])('public Particle212 stages paint, continuation and finish (erase=%s)',erase=>{
  const o=setup(),gl=o.gl as unknown as WebGLRenderingContext,pool=new RibbonScratchPool(gl),target=new TiledLayerBuffer(gl,64,64),scratch=new RibbonStrokeScratch(pool,false)
  let reserved=0
  o.painter['ctx'].particle212Staging=()=>({pool,authority:{gl,assertCurrent:()=>{}},maxBytes:32*64*64*4,reserve:(n:number)=>{reserved+=n;return()=>{reserved-=n}}})
  try{
   const brush=particle134();brush.version=212;brush.behavior!.dual={...structuredClone(realSpray194.behavior!.dual!),sizePolicy:{kind:'resource',diameter:20}}
+  if(erase)brush.behavior!.erase=true
+  const uniforms=vi.spyOn(o.gl,'uniform1f')
   const dab={...dab134(-1),y:-32,sourceSize:17,sourceScale:1,sourceAngle:0,sourceTwist:0,sourceTangentialPressure:.5},preset={sizeMultiplier:1}as PencilPreset,stamp={brush,pressure:{size:true,opacity:true}},color:[number,number,number]=[.8,.2,.1],execution=mask190RootExecution(brush,brushExecutionContext({version:1,sequentialSeed:0,strokeSeed:1}))
   o.painter.prepareRecordedStampResources(brush);o.painter.prepareParticleWash()
   o.acquire.mockImplementation((width,height)=>{const buffer=new AccumulationBuffer(gl,width,height);let released=false;return {buffer,assertCurrent(){if(released)throw Error('retired')},release(){if(!released){released=true;buffer.destroy()}}}})
   o.painter.paint(target,[dab],preset,stamp,color,scratch,undefined,execution);expect(scratch.brushBehavior?.particle?.ordinal).toBe(1);expect(reserved).toBe(0)
   o.painter.paint(target,[{...dab,x:1,t:1}],preset,stamp,color,scratch,undefined,execution);expect(scratch.brushBehavior?.particle?.ordinal).toBe(2);expect(reserved).toBe(0)
   o.painter.finish(scratch,{...dab,x:2,t:2,baseSize:17});expect(reserved).toBe(0)
+  expect(uniforms.mock.calls.some(([location,value])=>location.name==='u_erase'&&value===1)).toBe(erase)
  }finally{scratch.destroy();pool.destroy();target.destroy();o.painter.destroy()}
 })
 

@@ -34,6 +34,13 @@ class ParticleMask212Wip(unittest.TestCase):
    changes.append(lambda x:x['behavior']['dual']['brush']['behavior'].update(taper={'start':0,'end':.2,'size':1,'opacity':1,'pressure':False}))
    for change in changes:
     bad=copy.deepcopy(d);change(bad);self.assertFalse(particle_mask212_scope(bad))
+ def test_eraser_mode_keeps_the_native_mask_independent(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   data=raw('<param name="EraserMode">true</param>')
+   desc=candidate(data,Catalog(Path(tmp)))['descriptor']
+   self.assertTrue(particle_mask212_scope(desc))
+   self.assertIs(desc['behavior']['erase'],True)
+   self.assertNotIn('erase',desc['behavior']['dual']['brush']['behavior'])
  def test_rejects_build_up_timer_and_invalid_master(self):
   samples=['<param name="PaintOpAction">1</param>','<param name="PaintOpSettings/isAirbrushing">true</param>','<param name="MaskingBrush/MasterSizeCoeff">0</param>','<param name="MaskingBrush/MaskingCompositeOp">unsupported</param>']
   with tempfile.TemporaryDirectory()as tmp:

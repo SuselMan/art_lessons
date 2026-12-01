@@ -45,7 +45,7 @@ export function paintParticle212Staged(args:{
   if(finish)painter.particle212StageFinish(scratch,stage.target,stage.scratch,endpoint)
   else{
    if(continuation)painter.particle212CopyPreviewBounds(scratch,stage.scratch)
-   painter.paint(stage.target,dabs,preset,brush,pressure,color,stage.scratch,false,undefined,execution,false,undefined,undefined,undefined,undefined,true)
+   painter.paint(stage.target,dabs,preset,brush,pressure,color,stage.scratch,false,undefined,execution,brush.behavior?.erase===true,undefined,undefined,undefined,undefined,true)
   }
   const adoptBinding=finish?undefined:painter.particle212PrepareStageBinding(stage.scratch,scratch,target)
   stage.assertCurrent()

@@ -36,7 +36,9 @@ def particle_mask212_scope(d):
         or type(size['diameter']) not in (int,float) or not math.isfinite(size['diameter'])
         or not .01<=size['diameter']<=10000):return False
     # Do not relax the proven request/Wash grammar of the root.
-    root=copy.deepcopy(d);root['version']=134;del root['behavior']['dual']
+    root=copy.deepcopy(d)
+    root['version']=293 if behavior.get('erase') is True else 134
+    del root['behavior']['dual']
     return particle_wash134_scope(root)
 
 

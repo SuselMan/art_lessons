@@ -17,5 +17,5 @@ export function hasParticleMask212Candidate(value:unknown):boolean {
  const size=dual.sizePolicy
  if(Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false
  const {dual:_dual,...rootBehavior}=b
- return hasParticleWash134Scope({...value,version:134,behavior:rootBehavior})
+ return hasParticleWash134Scope({...value,version:rootBehavior.erase===true?293:134,behavior:rootBehavior})
 }
