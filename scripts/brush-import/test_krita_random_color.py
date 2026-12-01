@@ -307,6 +307,16 @@ class PixelPerspective872Tests(RandomOptionTests):
                 record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':'<params id="perspective"><curve>0,0;1,0.4;</curve></params>'})
                 self.assertFalse(any(n['status']=='unsupported' and option in n['feature'] and 'perspective' in n['detail'] for n in record['compatibility']))
 
+    def test_public_rotation_and_mirror_retain_perspective_curve(self):
+        sensor='<params id="perspective"><curve>0,0;1,0.8;</curve></params>'
+        for option in ('Rotation','Mirror'):
+            with self.subTest(option=option):
+                record=self.brush({'Pressure'+option:'true',option+'UseCurve':'true',option+'Sensor':sensor,'HorizontalMirrorEnabled':'true'})
+                self.assertFalse(any(n['status']=='unsupported' for n in record['compatibility']))
+                behavior=record['descriptor']['behavior']
+                controls=behavior['rotation']['composition']['scaling'] if option=='Rotation' else behavior['mirror']['dynamics']
+                self.assertEqual(controls[0]['control'],'perspective')
+
 class PixelPressureIn231Tests(RandomOptionTests):
     def test_public_pressurein_for_size_opacity_and_flow(self):
         for option in ('Size','Opacity','Flow'):
