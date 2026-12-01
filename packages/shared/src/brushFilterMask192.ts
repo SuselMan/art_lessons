@@ -39,6 +39,15 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'sharpen') return v.version === 3 && keys(v,common)
+  if (v.kind === 'edgeDetection') return v.version === 3
+    && keys(v,[...common,'radiusX','radiusY','operator','output','transparency','defaultHaloX','defaultHaloY'])
+    && number(v.radiusX,0,100) && number(v.radiusY,0,100)
+    && typeof v.transparency === 'boolean' && typeof v.defaultHaloX === 'boolean' && typeof v.defaultHaloY === 'boolean'
+    && ['sobel','prewitt','simple'].some(mode => mode === v.operator)
+    && ['pythagorean','radian','xGrowth','xFall','yGrowth','yFall'].some(mode => mode === v.output)
+  if (v.kind === 'gaussianHighPass') return v.version === 3 && keys(v,[...common,'blurAmount','defaultHalo'])
+    && number(v.blurAmount,0,250) && typeof v.defaultHalo === 'boolean'
   if (v.kind === 'channelCurves') {
     const {rows,drivers,relative} = v
     return v.version === 3 && keys(v,[...common,'rows','drivers','relative']) && typeof relative === 'boolean'

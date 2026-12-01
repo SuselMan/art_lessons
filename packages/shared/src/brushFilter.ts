@@ -22,6 +22,11 @@ export type KritaSpatialFilter =
  | {version:3;kind:'pixelize';pixelWidth:number;pixelHeight:number}
  | {version:3;kind:'smallTiles';numberOfTiles:number}
  | {version:3;kind:'randomPick';level:number;opacity:number;windowsize:number;seeds:[number|null,number|null,number|null]}
+export type NativeEdgeBrushFilter =
+ | {version:3;kind:'sharpen'}
+ | {version:3;kind:'edgeDetection';radiusX:number;radiusY:number;defaultHaloX:boolean;defaultHaloY:boolean;
+    operator:'sobel'|'prewitt'|'simple';output:'pythagorean'|'radian'|'xGrowth'|'xFall'|'yGrowth'|'yFall';transparency:boolean}
+ | {version:3;kind:'gaussianHighPass';blurAmount:number;defaultHalo:boolean}
 export type PaintedBlurBrushFilter =
  | {version:3;kind:'lensBlur';sides:number;radius:number;angle:number;halfWidth:number;halfHeight:number}
  | {version:3;kind:'motionBlur';length:number;angle:number}
@@ -31,7 +36,7 @@ export type GaussianSmudge153=SpatialBrushFilter&FilterSmudge147&{kind:'gaussian
 export type UnsharpSmudge159=SpatialBrushFilter&FilterSmudge147&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}
 export type BitmapFilterSmudge169={version:2;kind:'invert';smudgeMode:true;sourcePolicy:'canonical-begin-v1';maskPolicy:'bitmap-alpha-v1'}
 export type BitmapFilterSmudge179=((Exclude<PointwiseBrushFilter,{kind:'invert'}>&FilterSmudge147)|GaussianSmudge153|UnsharpSmudge159)&{maskPolicy:'bitmap-alpha-v1'}
-export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|KritaColorTransformFilter|HsvSaturationBrushFilter|HsvAdjustmentBrushFilter|NoiseBrushFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|NativeBlurBrushFilter|PaintedBlurBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
+export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|KritaColorTransformFilter|HsvSaturationBrushFilter|HsvAdjustmentBrushFilter|NoiseBrushFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|NativeBlurBrushFilter|PaintedBlurBrushFilter|NativeEdgeBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
 export type BrushFilter=NativeFilterMask192|BitmapFilterSmudge179|BitmapFilterSmudge169|UnsharpSmudge159|GaussianSmudge153|SpatialBrushFilter|PointwiseBrushFilter|(PointwiseBrushFilter&FilterSmudge147)
 export function isPosterizeBrushFilter(value:unknown):value is Extract<BrushFilter,{kind:'posterize'}>{
  if(isFilterMask192Payload(value)&&value&&typeof value==='object'&&'kind'in value&&value.kind==='posterize')return true

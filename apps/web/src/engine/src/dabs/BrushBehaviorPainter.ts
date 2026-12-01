@@ -1,3 +1,4 @@
+import {isEdgeFilter,planEdgeFilter} from './kritaEdgeFilters'
 import {smallTilesRepeatRect} from './kritaSmallTiles'
 import {noiseRequestSeeds} from './kritaFilterNoise'
 import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
@@ -550,6 +551,7 @@ export class BrushBehaviorPainter {
       const f=brush.filter,native192=usesNativeFilterMask(brush)
       let plan
       if(native192&&isKritaSpatialFilter(f))plan=planKritaSpatialFilter(f,bounds)
+      else if(native192&&isEdgeFilter(f))plan=planEdgeFilter(f,bounds)
       else if(native192&&isPaintedBlur(f))plan=planPaintedBlur(f,bounds)
       else if(f&&'radiusX' in f){
         if(f.kind==='unsharp'&&(native192||hasFilterUnsharp159Scope(brush)))plan=planUnsharp159(bounds,f.radiusX)

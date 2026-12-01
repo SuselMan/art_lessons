@@ -187,6 +187,22 @@ def lower_filter192(data,root,params,name,catalog,external):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+    elif params.get('Filter/id') == 'sharpen':
+        f = dict(version=3, kind='sharpen')
+    elif params.get('Filter/id') == 'edge detection':
+        config = _root_filter_config(root)
+        modes = ('sobel', 'prewitt', 'simple')
+        outputs = ('pythagorean', 'radian', 'xGrowth', 'xFall', 'yGrowth', 'yFall')
+        f = dict(version=3, kind='edgeDetection',
+                 radiusX=float(config.get('horizRadius', '0')), radiusY=float(config.get('vertRadius', '0')),
+                 defaultHaloX='horizRadius' not in config, defaultHaloY='vertRadius' not in config,
+                 operator=config['type'] if config.get('type') in modes else 'sobel',
+                 output=config['output'] if config.get('output') in outputs else 'pythagorean',
+                 transparency=config.get('transparency', 'false').lower() not in ('', '0', 'false'))
+    elif params.get('Filter/id') == 'gaussianhighpass':
+        config = _root_filter_config(root)
+        f = dict(version=3, kind='gaussianHighPass', blurAmount=float(config.get('blurAmount', '1')),
+                 defaultHalo='blurAmount' not in config)
     elif params.get('Filter/id') in ('perchannel', 'crosschannel', 'brightnesscontrast'):
         from krita_channel_curves import lower_channel_curves
         f = lower_channel_curves(params['Filter/id'], _root_filter_config(root))
@@ -347,6 +363,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
+    if f['kind'] in ('sharpen', 'edgeDetection', 'gaussianHighPass'):
+        result['compatibility'].append(compatibility('edgeFiltersRGBA8','Spatial filtering uses canonical full-resolution RGBA8 dabs. Native device extents, ICC and integer/FFT rounding can differ from Krita.'))
     if f['kind'] == 'channelCurves':
         result['compatibility'].append(compatibility('channelCurvesRGBA8','The Grafetto filter uses RGBA8 and the Krita curve order. Lab profile conversion, LCMS interpolation, low-alpha color and byte rounding can differ from Krita.'))
     if f['kind'] == 'levels':

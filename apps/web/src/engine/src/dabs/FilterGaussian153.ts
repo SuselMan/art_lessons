@@ -1,3 +1,4 @@
+import {isEdgeFilter,edgeHalfSize,EDGE_GLSL,SHARPEN_GLSL,HIGH_PASS_GLSL} from './kritaEdgeFilters'
 import {isPaintedBlur,PAINTED_BLUR_GLSL,rasterPaintedBlur} from './kritaPaintedBlur'
 import {smallTilesPixels} from './kritaSmallTiles'
 import {isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
@@ -31,6 +32,9 @@ export class FilterGaussian153Pass{
  private wideBlur?:WebGLProgram
  private paintedBlur?:WebGLProgram
  private paintedKernel?:{texture:WebGLTexture;key:string;width:number;height:number}
+ private edge?:WebGLProgram
+ private sharpen?:WebGLProgram
+ private highPass?:WebGLProgram
  private nativeBlur?:WebGLProgram
  private hardBlur?:WebGLProgram
  private copy?:WebGLProgram
@@ -39,19 +43,27 @@ export class FilterGaussian153Pass{
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.over??=createProgram(this.gl,VERT,OVER);this.blur??=createProgram(this.gl,VERT,FILTER_GAUSSIAN_BLUR_GLSL);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare()}
  prepareWideBlur():void{this.wideBlur??=createProgram(this.gl,VERT,WIDE_BLUR)}
+ prepareEdgeFilter(filter:Extract<NonNullable<BrushDescriptor['filter']>,{kind:'sharpen'|'edgeDetection'|'gaussianHighPass'}>):void{
+  if(filter.kind==='edgeDetection')this.edge??=createProgram(this.gl,VERT,EDGE_GLSL)
+  else if(filter.kind==='sharpen')this.sharpen??=createProgram(this.gl,VERT,SHARPEN_GLSL)
+  else{
+   this.highPass??=createProgram(this.gl,VERT,HIGH_PASS_GLSL)
+   if(filter.blurAmount>19)this.prepareWideBlur()
+  }
+ }
  preparePaintedBlur():void{this.paintedBlur??=createProgram(this.gl,VERT,PAINTED_BLUR_GLSL)}
  prepareNativeBlur():void{this.nativeBlur??=createProgram(this.gl,VERT,NATIVE_BLUR)}
  prepareHardBlur():void{this.hardBlur??=createProgram(this.gl,VERT,HARD_BLUR)}
  assertUnsharp159Prepared():void{if(!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared')}
  prepareUnsharp159():void{if(!this.geometry||!this.blur||!this.over||!this.copy)throw Error('Spatial programs must be prepared');(this.unsharp??=new FilterUnsharp159Stage(this.gl,(program,target,rect)=>this.draw(program,target,rect))).prepare()}
- forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.hardBlur=undefined;this.nativeBlur=undefined;this.paintedBlur=undefined;this.paintedKernel=undefined;this.copy=undefined;this.sampler.forget()}
- destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.hardBlur,this.nativeBlur,this.paintedBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.paintedKernel)this.gl.deleteTexture(this.paintedKernel.texture);this.sampler.destroy();this.forget()}
+ forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.edge=undefined;this.sharpen=undefined;this.highPass=undefined;this.hardBlur=undefined;this.nativeBlur=undefined;this.paintedBlur=undefined;this.paintedKernel=undefined;this.copy=undefined;this.sampler.forget()}
+ destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.edge,this.sharpen,this.highPass,this.hardBlur,this.nativeBlur,this.paintedBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.paintedKernel)this.gl.deleteTexture(this.paintedKernel.texture);this.sampler.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,r:WorldRect):void{const g=this.gl;g.useProgram(program);g.uniform2f(g.getUniformLocation(program,'u_resolution'),target.width,target.height);g.uniform4f(g.getUniformLocation(program,'u_rect'),r.minX,r.minY,r.maxX-r.minX,r.maxY-r.minY);g.bindBuffer(g.ARRAY_BUFFER,this.geometry!);const a=g.getAttribLocation(program,'a_position');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);try{g.drawArrays(g.TRIANGLES,0,6)}finally{g.disableVertexAttribArray(a)}}
  private bind(program:WebGLProgram,items:readonly(readonly[number,AccumulationBuffer,string])[]):void{for(const[unit,buffer,name]of items){this.gl.activeTexture(this.gl.TEXTURE0+unit);this.gl.bindTexture(this.gl.TEXTURE_2D,buffer.texture);this.gl.uniform1i(this.gl.getUniformLocation(program,name),unit)}}
  private store(source:AccumulationBuffer,origin:{x:number;y:number},tile:PaintTarget,r:WorldRect):void{const hit=intersection(extent(tile),r);if(!hit)return;source.copyRegionInto(tile.buffer,hit.minX-origin.x,source.height-(hit.maxY-origin.y),hit.minX-tile.originX,tile.buffer.height-(hit.maxY-tile.originY),hit.maxX-hit.minX,hit.maxY-hit.minY)}
  paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{
-  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?isKritaSpatialFilter(brush.filter)||isPaintedBlur(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'||brush.filter?.kind==='nativeBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
-  if(unsharp&&!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared');const f=brush.filter!;if(!isKritaSpatialFilter(f)&&!isPaintedBlur(f)&&!('radiusX'in f))throw Error('Gaussian153 radii missing');request.assertCurrent()
+  const native192=validated192&&usesNativeFilterMask(brush),unsharp=native192?brush.filter?.kind==='unsharp':hasFilterUnsharp159Scope(brush);if(!((native192?isEdgeFilter(brush.filter)||isKritaSpatialFilter(brush.filter)||isPaintedBlur(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'||brush.filter?.kind==='nativeBlur':hasFilterGaussian153Scope(brush))||unsharp)||!request.spatial||request.stages.length!==4||!this.over||!this.blur||!this.copy||!this.geometry)throw Error('Gaussian153 plan/program missing')
+  if(unsharp&&!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared');const f=brush.filter!;if(!isEdgeFilter(f)&&!isKritaSpatialFilter(f)&&!isPaintedBlur(f)&&!('radiusX'in f))throw Error('Gaussian153 radii missing');request.assertCurrent()
   const plan=request.spatial,[filtered,old,u,horizontal]=request.stages.map(x=>x.buffer),g=this.gl,side=plan.side,origin={x:plan.needed.minX,y:plan.needed.minY},world={minX:origin.x,minY:origin.y,maxX:origin.x+side,maxY:origin.y+side},full={minX:0,minY:0,maxX:side,maxY:side},temporary=request.temporaryTiles()
   const privateTextures=new Set([...request.stages.map(x=>x.buffer.texture),...temporary.map(x=>x.buffer.texture)])
   for(const{tile,mask}of plan.destinations)if(privateTextures.has(tile.buffer.texture)||privateTextures.has(mask.texture)||tile.buffer.texture===mask.texture||mask.width!==tile.buffer.width||mask.height!==tile.buffer.height)throw Error('Gaussian153 sampled destination/mask alias')
@@ -61,6 +73,7 @@ export class FilterGaussian153Pass{
   u.beginReplaceDraw();try{g.useProgram(this.over);this.bind(this.over,[[0,filtered,'u_source'],[1,old,'u_old']]);g.uniform1f(g.getUniformLocation(this.over,'u_sourceOver'),filterSourceOver192(brush));g.uniform4f(g.getUniformLocation(this.over,'u_needed'),(plan.update??plan.needed).minX-origin.x,(plan.update??plan.needed).minY-origin.y,(plan.update??plan.needed).maxX-origin.x,(plan.update??plan.needed).maxY-origin.y);this.draw(this.over,u,full)}finally{u.endDraw()}
   // S stage is dead after OVER, so vertical output reuses it; no fifth plane/bank.
   const chunks=f.kind==='smallTiles'?state.smallTilesChunks.clone():undefined
+  const dab={minX:plan.bounds.minX-origin.x,minY:plan.bounds.minY-origin.y,maxX:plan.bounds.maxX-origin.x,maxY:plan.bounds.maxY-origin.y}
   let repeats:WorldRect|undefined
   if(f.kind==='smallTiles' && chunks){
    const imageExtent=chunks.afterUpdate(plan.bounds,state.source.tiles,!!filterSourceOver192(brush))
@@ -72,6 +85,20 @@ export class FilterGaussian153Pass{
   }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
    const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
    filtered.writePixels(pixels)
+  }else if(f.kind==='edgeDetection'||f.kind==='sharpen'){
+   const program=f.kind==='edgeDetection'?this.edge:this.sharpen
+   if(!program)throw Error('Edge filter program not prepared')
+   filtered.beginReplaceDraw()
+   try{
+    g.useProgram(program);this.bind(program,[[0,u,'u_source']])
+    if(f.kind==='edgeDetection'){
+     g.uniform2i(g.getUniformLocation(program,'u_half'),edgeHalfSize(f.radiusX),edgeHalfSize(f.radiusY))
+     g.uniform1i(g.getUniformLocation(program,'u_operator'),['sobel','prewitt','simple'].indexOf(f.operator))
+     g.uniform1i(g.getUniformLocation(program,'u_output'),['pythagorean','radian','xGrowth','xFall','yGrowth','yFall'].indexOf(f.output))
+     g.uniform1i(g.getUniformLocation(program,'u_transparency'),Number(f.transparency))
+    }
+    this.draw(program,filtered,dab)
+   }finally{filtered.endDraw()}
   }else if(isPaintedBlur(f)){
    const program=this.paintedBlur
    if(!program)throw Error('Painted Blur program not prepared')
@@ -122,22 +149,34 @@ export class FilterGaussian153Pass{
     this.draw(program,filtered,roi)
    }finally{filtered.endDraw()}
   }else if(f.kind==='hardBlur'){if(!this.hardBlur)throw Error('Hard Blur program not prepared');filtered.beginReplaceDraw();try{g.useProgram(this.hardBlur);this.bind(this.hardBlur,[[0,u,'u_source']]);this.draw(this.hardBlur,filtered,full)}finally{filtered.endDraw()}}
-  else if('radiusX' in f) for(const[input,output,axis,radius]of[[u,horizontal,0,f.radiusX],[horizontal,filtered,1,f.radiusY]]as const){
-   const wide=f.kind!=='softBlur'&&radius>19,program=wide?this.wideBlur:this.blur
-   if(!program)throw Error('Gaussian blur program not prepared')
-   const sigma=.3*radius+.3,stride=f.kind==='softBlur'?radius/(Math.sqrt(6)*5.1):1
-   const pad=axis===0?3*Math.ceil(.3*f.radiusY+.3):0
-   const roi=f.kind==='softBlur'?full:{minX:plan.bounds.minX-origin.x,minY:plan.bounds.minY-origin.y-pad,maxX:plan.bounds.maxX-origin.x,maxY:plan.bounds.maxY-origin.y+pad}
-   output.beginReplaceDraw()
-   try{
-    g.useProgram(program);this.bind(program,[[0,input,'u_source']])
-    g.uniform2f(g.getUniformLocation(program,'u_step'),axis===0?stride/side:0,axis===1?stride/side:0)
-    if(wide)g.uniform2f(g.getUniformLocation(program,'u_kernel'),3*Math.ceil(sigma),Math.exp(-.5/(sigma*sigma)))
-    else g.uniform1fv(g.getUniformLocation(program,'u_weights[0]'),filterKernel(f.kind==='softBlur'?16:radius,true))
-    this.draw(program,output,roi)
-   }finally{output.endDraw()}
+  else if('radiusX' in f || f.kind==='gaussianHighPass'){
+   const radiusX=f.kind==='gaussianHighPass'?f.blurAmount:f.radiusX
+   const radiusY=f.kind==='gaussianHighPass'?f.blurAmount:f.radiusY
+   for(const[input,output,axis,radius]of[[u,horizontal,0,radiusX],[horizontal,filtered,1,radiusY]]as const){
+    const wide=f.kind!=='softBlur'&&radius>19,program=wide?this.wideBlur:this.blur
+    if(!program)throw Error('Gaussian blur program not prepared')
+    const sigma=.3*radius+.3,stride=f.kind==='softBlur'?radius/(Math.sqrt(6)*5.1):1
+    const pad=axis===0?3*Math.ceil(.3*radiusY+.3):0
+    const roi=f.kind==='softBlur'?full:{minX:plan.bounds.minX-origin.x,minY:plan.bounds.minY-origin.y-pad,maxX:plan.bounds.maxX-origin.x,maxY:plan.bounds.maxY-origin.y+pad}
+    output.beginReplaceDraw()
+    try{
+     g.useProgram(program);this.bind(program,[[0,input,'u_source']])
+     g.uniform2f(g.getUniformLocation(program,'u_step'),axis===0?stride/side:0,axis===1?stride/side:0)
+     if(wide)g.uniform2f(g.getUniformLocation(program,'u_kernel'),3*Math.ceil(sigma),Math.exp(-.5/(sigma*sigma)))
+     else g.uniform1fv(g.getUniformLocation(program,'u_weights[0]'),filterKernel(f.kind==='softBlur'?16:radius,true))
+     this.draw(program,output,roi)
+    }finally{output.endDraw()}
+   }
   }
-  const result=unsharp?horizontal:filtered
+  const result=unsharp||f.kind==='gaussianHighPass'?horizontal:filtered
+  if(f.kind==='gaussianHighPass'){
+   const program=this.highPass
+   if(!program)throw Error('Gaussian High Pass program not prepared')
+   result.beginReplaceDraw()
+   try{
+    g.useProgram(program);this.bind(program,[[0,u,'u_source'],[1,filtered,'u_blurred']]);this.draw(program,result,dab)
+   }finally{result.endDraw()}
+  }
   if(unsharp&&f.kind==='unsharp')this.unsharp!.paint(u,filtered,result,{minX:plan.bounds.minX-origin.x,minY:plan.bounds.minY-origin.y,maxX:plan.bounds.maxX-origin.x,maxY:plan.bounds.maxY-origin.y},f)
   request.assertCurrent()
   // Publish the native temporary device: U over neededRect, then F(U) over dabRect only.

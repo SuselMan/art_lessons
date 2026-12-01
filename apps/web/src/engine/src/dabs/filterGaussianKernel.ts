@@ -9,7 +9,7 @@ void main(){
  vec4 color=texture2D(u_source,uv);
  float total=1.,weight=1.,ratio=u_kernel.y;
  float ratioStep=ratio*ratio;
- for(int i=1;i<=93;i+=2){
+ for(int i=1;i<=229;i+=2){
   float x=float(i);
   if(x>u_kernel.x)break;
   float a=weight*ratio;
