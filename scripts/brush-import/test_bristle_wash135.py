@@ -28,7 +28,7 @@ class BristleWash135(unittest.TestCase):
    for row in rows:self.assertEqual(row,rows[1])
   for action in ('0','3','4','-1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
-    path=Path(tmp)/'ink.kpp';path.write_bytes(authored(action,{'HairyInk/enabled':'true','HairyInk/soak':'true'}));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    path=Path(tmp)/'ink.kpp';path.write_bytes(authored(action,{'HairyInk/enabled':'true','HairyInk/soak':'true'}));c=Catalog(Path(tmp)/'native');convert_krita(path,c,{'own.gbr':GBR});self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],281);self.assertEqual(c.brushes[0]['descriptor']['bristle']['soak']['sourcePolicy'],'canonical-begin-v1')
  def test_binary_action_standalone_bundle_and_host_timer(self):
   for raw,law in [(b'  +01\0\xff','directOver'),(b'\xa01','alphaDarken')]:
    for timed in (False,True):
@@ -100,8 +100,19 @@ class BristleWash135(unittest.TestCase):
     path.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(path,bad)
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
+ def test_extended_wash_requests(self):
+  for ink in (False,True):
+   for aa in (False,True):
+    for composite in (False,True):
+     if aa and not ink:continue
+     with self.subTest(ink=ink,aa=aa,composite=composite),tempfile.TemporaryDirectory() as tmp:
+      c,_=self.native(tmp,extra={'HairyInk/enabled':str(ink).lower(),'HairyInk/inkAmount':'4','HairyBristle/antialias':str(aa).lower(),'HairyBristle/useCompositing':str(composite).lower()})
+      d=c.brushes[0]['descriptor']
+      self.assertEqual(d['version'],281)
+      self.assertTrue(bristle_wash135_scope(d))
+      self.assertEqual((d['bristle']['version'],d['bristle']['antialias'],d['bristle']['compositing']),(2 if ink else 1,aa,composite))
  def test_native_wrong_branches_skip_without_published_source_assets(self):
-  for change in({'HairyInk/enabled':'true','HairyInk/inkAmount':'4'},{'HairyBristle/antialias':'false'},{'Krita/erase':'true'}):
+  for change in ({'Krita/erase':'true'},):
    with tempfile.TemporaryDirectory()as tmp:
     file=Path(tmp)/'Own.kpp';file.write_bytes(authored(extra=change));c=Catalog(Path(tmp)/'bad');convert_krita(file,c,{'own.gbr':GBR});self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(list(c.output.iterdir()),[])
  def test_composited_wash_uses_new_revision_and_roundtrips(self):

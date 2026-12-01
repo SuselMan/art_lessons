@@ -658,7 +658,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===206&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===205&&(maskRoot!==undefined||!hasBristleSoak139Scope(d)||!record(d.behavior)||!record(d.behavior.dynamics)||!record(d.behavior.dynamics.angle)||d.behavior.dynamics.angle.control!=='tiltDirection'))return false
     if(d.version===204&&(maskRoot!==undefined||d.model!=='stamp'||!record(d.hatching)||!record(d.tip)||d.tip.kind!=='procedural'||!record(d.tip.profile)||d.tip.profile.kind!=='standard'||!record(d.tip.autoNoise)||d.tip.autoShape!==undefined||d.tip.alphaThreshold!==undefined||['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)||!record(d.behavior)||d.behavior.dual!==undefined||d.behavior.timing!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.blendMode!=='normal'||d.behavior.rendering.accumulation!=='directOver'))return false
-    if(d.version===203&&(maskRoot!==undefined||!hasBristleWash135Scope(d)))return false
+    if((d.version===203||d.version===281)&&(maskRoot!==undefined||!hasBristleWash135Scope(d)))return false
     const particle212=hasParticleMask212Candidate(d)
     if(d.version===212&&(!particle212||maskRoot!==undefined))return false
     const particle212Child=hasParticleMask212Candidate(maskRoot)&&record(maskRoot)&&record(maskRoot.behavior)&&record(maskRoot.behavior.dual)&&maskRoot.behavior.dual.brush===d

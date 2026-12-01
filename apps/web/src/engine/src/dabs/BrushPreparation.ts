@@ -208,7 +208,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(brush.deform)capabilities.add('canvasEffect')
   if(brush.grid)capabilities.add('grid')
   if(brush.hatching)capabilities.add('hatching')
-  if(brush.sketch||brush.bristle&&!bristleWash||brush.curveTrace||(brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal?.sharpnessChecked)capabilities.add('sketchLines')
+  if(brush.sketch||brush.bristle&&(!bristleWash||brush.bristle.version===2||!brush.bristle.antialias&&!brush.bristle.compositing)||brush.curveTrace||(brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal?.sharpnessChecked)capabilities.add('sketchLines')
   if(sprayWash)capabilities.add('sprayWash')
   else if(brush.spray&&(brush.spray.color.sampleInput||brush.spray.color.mixBackground||brush.spray.color.fillBackground))capabilities.add('spraySources')
   else if(brush.spray?.particle.image)capabilities.add('sprayImages')

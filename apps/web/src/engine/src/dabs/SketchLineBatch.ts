@@ -145,9 +145,9 @@ export class SketchLineBatch{
  private particleWideActive=false
  constructor(gl:WebGLRenderingContext,staging=new Float32Array(2048*6*10)){if(staging.length!==2048*6*10)throw RangeError('Exact line staging required');this.gl=gl;this.data=staging}
  assertPrepared():void{if(!this.program||!this.composite||!this.buffer||!this.quad)throw Error('Line programs are not prepared')}
- paintRequest(stamps:readonly BehaviorPlaced[],request:AccumulationBuffer,originX:number,originY:number,aa=true,additive=true):void{
+ paintRequest(stamps:readonly BehaviorPlaced[],request:AccumulationBuffer,originX:number,originY:number,aa=true,additive=true,limit:4097|8192=4097):void{
   this.assertPrepared();if(!stamps.length)return
-  if(stamps.length>4097||stamps.some(s=>s.group!==stamps[0].group))throw Error('Bristle requires one bounded line request')
+  if(stamps.length>limit||stamps.some(s=>s.group!==stamps[0].group))throw Error('Bristle requires one bounded line request')
   this.paint(stamps,request,request,originX,originY,aa,additive,true)
  }
  reset():void{this.dynaProgram=undefined;this.program=undefined;this.composite=undefined;this.patternComposite=undefined;this.tangentWashProgram=undefined;this.buffer=undefined;this.quad=undefined}

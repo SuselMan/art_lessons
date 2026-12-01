@@ -63,16 +63,18 @@ export function isBristleInk(value:unknown):value is BrushBristleInk {
   &&typeof v.inkDepletionWeight==='number'&&Number.isFinite(v.inkDepletionWeight)&&v.inkDepletionWeight>=0&&v.inkDepletionWeight<=100
 }
 
-/** Native no-ink AA additive request, then common Wash. Whole-library validators
+/** Native per-hair request, then common Wash. Whole-library validators
  * still validate dynamics, captured source policies and every ordinary field. */
 export function hasBristleWash135Scope(value:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(value,policy)
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.behavior.rendering)||value.behavior.rendering.accumulation!=='alphaDarken'||!isBrushBristle(value.bristle))return false
  const t=value.tip,b=value.behavior,r=b.rendering,h=value.bristle
+ const extended=value.version===281||stationary
+ if(extended&&h.version===2&&h.soak)return hasBristleSoak139Scope(value,policy)
  const one=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=1&&p[1]===1)
  return Number.isInteger(value.version)&&Number(value.version)>=135&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)
- &&h.version===1&&h.hairs.length>0&&h.hairs.length<=4096&&h.scale>=0&&h.antialias===true&&(stationary?h.initialization===undefined:h.compositing===(value.version===203))
+ &&h.hairs.length>0&&(extended?(h.version===2?(!h.ink.useSaturation||!!h.saturationLookup):h.initialization===undefined):h.version===1&&h.hairs.length<=4096&&h.scale>=0&&h.antialias&&h.compositing===(value.version===203))
  &&['mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'].every(k=>value[k]===undefined)
  &&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0&&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))
  &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))
@@ -139,12 +141,12 @@ function hasBristleSoak139ScopeUncached(value:unknown,policy?:BrushStructurePoli
  return Number.isInteger(value.version)&&Number(value.version)>=139&&(h.soak?.resizePolicy===undefined||Number(value.version)>=140&&isResizeMask140(h))&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)
  &&['mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
- &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),...(value.version===205?['dynamics']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))
- &&(b.dynamics===undefined||value.version===205&&obj(b.dynamics)&&Object.keys(b.dynamics).length===1&&obj(b.dynamics.angle)&&b.dynamics.angle.control==='tiltDirection')
+ &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),...((value.version===205||value.version===281)?['dynamics']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))
+ &&(b.dynamics===undefined||(value.version===205||value.version===281)&&obj(b.dynamics)&&Object.keys(b.dynamics).length===1&&obj(b.dynamics.angle)&&b.dynamics.angle.control==='tiltDirection')
  &&(b.modulations===undefined||obj(b.modulations)&&Object.keys(b.modulations).every(k=>k==='size'||k==='rotation'))
  &&(b.strokeInput===undefined||obj(b.strokeInput)&&b.strokeInput.fanCorners===undefined)
  &&(b.speedInput===undefined||obj(b.speedInput)&&Object.keys(b.speedInput).length===4&&b.speedInput.version===1&&b.speedInput.space==='view'&&b.speedInput.maximum===30&&b.speedInput.estimator==='grafettoEMA30ms')
- &&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='directOver'&&(r.wetEdges===undefined||r.wetEdges===0)&&(r.burntEdges===undefined||r.burntEdges===0)&&(r.burntEdgesMode===undefined||r.burntEdgesMode==='multiply')&&(r.opacityCeiling===undefined||r.opacityCeiling==='uniform')
+ &&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&(r.accumulation==='directOver'||(value.version===281||stationary)&&r.accumulation==='alphaDarken')&&(r.wetEdges===undefined||r.wetEdges===0)&&(r.burntEdges===undefined||r.burntEdges===0)&&(r.burntEdgesMode===undefined||r.burntEdgesMode==='multiply')&&(r.opacityCeiling===undefined||r.opacityCeiling==='uniform')
  &&(!h.ink.useSaturation||isBristleSaturationLookup(h.saturationLookup))
 }
 /** Existing captured gesture identity. No new time, random or wire channel. */

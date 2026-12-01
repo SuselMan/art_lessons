@@ -1,5 +1,6 @@
-"""Closed no-ink AA additive Bristle request Wash. No source/GL reads."""
+"""Root Bristle request Wash, with historical AA scopes preserved. No source/GL reads."""
 import math
+from bristle_soak139 import valid_ink_fields, bristle_soak139_scope
 
 def bristle_wash135_scope(d, *, stationary=False):
     obj=lambda v:isinstance(v,dict)
@@ -12,11 +13,18 @@ def bristle_wash135_scope(d, *, stationary=False):
     if stationary and d.get('version')!=195:return False
     behavior_keys={'version','rendering','modulations','rotation','strokeInput','speedInput'}
     if stationary:behavior_keys.add('timing')
+    extended=d.get('version')==281 or stationary
+    ink=h.get('version')==2
+    if extended and ink:
+        if not valid_ink_fields(h):return False
+        if 'soak' in h and not stationary:return bristle_soak139_scope(d) and r.get('accumulation')=='alphaDarken'
+    else:
+        if set(h)!={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} or h.get('version')!=1:return False
+    if not extended and (not h.get('antialias') or h.get('compositing') is not (d.get('version')==203)):return False
     return(type(d.get('version'))is int and d['version']>=135 and d.get('model')=='stamp'and num(d.get('paperInteraction'),0,0)and num(d.get('flow'),1,1)and one(d.get('flowByPressure'))
-      and type(h.get('version'))is int and h['version']==1 and h.get('antialias')is True and type(h.get('compositing')) is bool and (stationary or h['compositing'] is (d.get('version')==203))
-      and set(h)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'}
-      and isinstance(h.get('hairs'),list)and 1<=len(h['hairs'])<=4096 and all(isinstance(v,list)and len(v)==3 and num(v[0],-.5,.5)and num(v[1],-.5,.5)and num(v[2],0,1)for v in h['hairs'])
-      and num(h.get('scale'),0,10)and num(h.get('shear'),-10,10)and num(h.get('random'),-100,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected'))
+      and type(h.get('version')) is int and type(h.get('antialias')) is bool and type(h.get('compositing')) is bool
+      and isinstance(h.get('hairs'),list)and 1<=len(h['hairs'])<=(8192 if extended and not ink else 4096) and all(isinstance(v,list)and len(v)==3 and num(v[0],-.5,.5)and num(v[1],-.5,.5)and num(v[2],0,1)for v in h['hairs'])
+      and num(h.get('scale'),-10 if extended else 0,10)and num(h.get('shear'),-10,10)and num(h.get('random'),-100,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected'))
       and not any(k in d for k in('mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'))
       and set(t)=={'kind','aspect','hardness','rotation','angle'}and t.get('kind')=='round'and num(t.get('aspect'),1,1)and num(t.get('hardness'),1,1)and t.get('rotation')=='fixed'and num(t.get('angle'),0,0)
       and b.get('version')==2 and not set(b)-behavior_keys
@@ -27,4 +35,4 @@ def bristle_wash135_scope(d, *, stationary=False):
 def validate_bristle_wash135(d,parent=None):
     if isinstance(d,dict)and 'bristle'in d:
         b=d.get('behavior');r=b.get('rendering')if isinstance(b,dict)else None
-        if isinstance(r,dict)and r.get('accumulation')=='alphaDarken'and(parent is not None or not bristle_wash135_scope(d)):raise ValueError('Bristle Wash135 requires closed root no-ink AA additive request')
+        if isinstance(r,dict)and r.get('accumulation')=='alphaDarken'and(parent is not None or not bristle_wash135_scope(d)):raise ValueError('Bristle Wash135 requires supported root hair geometry and request controls')

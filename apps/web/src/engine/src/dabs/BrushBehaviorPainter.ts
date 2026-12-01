@@ -143,7 +143,7 @@ import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
 import type { PencilPreset } from '../presets/pencilPresets'
-import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
+import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
 import { digitalBrushCeiling, brushDabRandom, curveAt, type BrushPressureSettings } from '../presets/digitalBrushPresets'
 import type { BrushTextureId, TipMaskId } from '../presets/tipMasks'
 import { BRUSH_COMPOSITE_FRAG, createBrushCompositeFragment, BRUSH_STAMP_FRAG, createBrushStampFragment } from '../raster/brushBehaviorShaders'
@@ -909,6 +909,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
   }
   /** Same shared request owner; one existing no-ink AA line, not one Wash per hair. */
+  private bristleInkMapper(brush:BrushDescriptor,state:BrushBehaviorState){
+    const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
+    const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
+    return (st:BehaviorStamp)=>{
+      if(brush.bristle?.version!==2)return st
+      const geometry=(st as typeof st&{bristleInk?:BristleInkGeometry}).bristleInk
+      if(!geometry)throw Error('Missing Bristle ink geometry')
+      const ink=state.bristle!.ink??=createBristleInkState(state.bristle!.initialization?.hairs.length??brush.bristle.hairs.length)
+      const span=saturationTable?advancePreparedBristleSaturationInk(saturationTable,bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias):advanceBristleInkBulk(bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias)
+      return {...st,flowScale:1,bristleInkSpan:geometry.sampleAlpha===undefined?span:{...span,sampleAlpha:geometry.sampleAlpha}}
+    }
+  }
   private paintBristleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,pressure:BrushPressureSettings,accepted:()=>void,sketchMask?:ReturnType<typeof prepareSketchMask>,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
     const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',kernel=direct194?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(!program194||program194!==this.nativeComposite194)throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
     batch.assertPrepared()
@@ -916,8 +928,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     for(const dab of dabs){
       const entries=Object.entries(state),keys=Object.keys(state),{execution,curveWashPending,...plain}=state
       const working:BrushBehaviorState={...structuredClone(plain),...(curveWashPending?{curveWashPending}:{}),...(execution===undefined?{}:{execution})}
-      const stamps=behaviorStampsForDab(brush,dab,working,color,sketchMask?{sketchMask}:undefined)
-      if(stamps.length>(brush.sketch?4097:4096))throw RangeError('Line Wash request exceeds bounded points')
+      const generated=behaviorStampsForDab(brush,dab,working,color,sketchMask?{sketchMask}:undefined)
+      const hairs=brush.bristle
+      const ink=hairs?.version===2
+      const nativeRequest=ink||!!hairs&&!hairs.antialias&&!hairs.compositing
+      const stamps=ink?generated.map(this.bristleInkMapper(brush,working)):generated
+      if(stamps.length>(brush.sketch?4097:hairs&&!ink?8192:4096))throw RangeError('Line Wash request exceeds bounded points')
       const commit=()=>{if(Object.keys(state).length!==keys.length||entries.some(([key,value])=>Reflect.get(state,key)!==value))throw Error('Bristle request state changed before commit');for(const key of keys)if(!Object.prototype.hasOwnProperty.call(working,key))Reflect.deleteProperty(state,key);Object.assign(state,working);accepted()}
       current()
       if(!stamps.some(s=>s.flowScale>0)){commit();continue}
@@ -941,6 +957,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         request=this.ctx.acquireSprayScratch(Math.min(512,dimensions.w),Math.min(512,dimensions.h));request.assertCurrent();current()
         if(request.buffer.width>512||request.buffer.height>512)throw Error('Bristle Wash lease exceeds512')
+        if(nativeRequest){
+          curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height)
+          curveRequest.assertCurrent()
+          this.bristleRequests!.prepareDimensions(request.buffer.width,request.buffer.height)
+        }
         if(brush.curveTrace){curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curvePath=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curveRequest.assertCurrent();curvePath.assertCurrent()}
         if(brush.curveTrace){
           for(const tile of tiles){
@@ -960,7 +981,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         for(const tile of tiles){
           const entry=scratch.getOrCreate(tile.buffer),previous=scratch.brushCeiling(tile.buffer)
           for(const region of sprayWashRegions(bounds,tile,request.buffer.width,request.buffer.height)){
-            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??true,brush.bristle?!brush.bristle.compositing:false)
+            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else if(nativeRequest){
+              curveRequest!.assertCurrent()
+              request.buffer.clear()
+              this.bristleRequests!.paint(placed,request.buffer,curveRequest!.buffer,region.originX,region.originY,ink?{antialias:hairs.antialias,compositing:hairs.compositing}:undefined)
+            }else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??hairs?.antialias??true,hairs?!hairs.compositing:false,hairs?8192:4097)
             const bottom=tile.buffer.height-region.y-region.height
             if(direct194){
               tile.buffer.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
@@ -969,7 +994,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,secondaryState,this.nativeComposite194,opacity*state.opacity)
             }else{
               entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
-              kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch?undefined:color)
+              kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch||ink?undefined:color)
             }
           }
           if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
@@ -1352,8 +1377,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       state.washColor??=[...color]
     }
     const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
-    const bristleInkProfile=brush.bristle?.version===2?this.bristleRequests!.preparedInkProfile(brush.bristle.ink):undefined
-    const saturationTable=brush.bristle?.version===2&&brush.bristle.ink.useSaturation?this.bristleRequests!.preparedSaturationTable(brush.bristle.ink):undefined
+    const inkMapper=this.bristleInkMapper(brush,state)
     const incoming = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the
       // generated coverage is suppressed for an empty auto-generator.
@@ -1405,14 +1429,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         emitted.length=count
         return emitted as BehaviorPlaced[]
       }
-      return emitted.map(st=>{
-        if(brush.bristle?.version!==2)return st
-        const geometry=(st as typeof st&{bristleInk?:BristleInkGeometry}).bristleInk
-        if(!geometry)throw Error('Missing Bristle ink geometry')
-        const ink=state.bristle!.ink??=createBristleInkState(brush.bristle.hairs.length)
-        const span=saturationTable?advancePreparedBristleSaturationInk(saturationTable,bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias):advanceBristleInkBulk(bristleInkProfile!,ink,geometry.hair,geometry.start,geometry.end,geometry.length,geometry.pressure,brush.bristle.antialias)
-        return {...st,flowScale:1,bristleInkSpan:geometry.sampleAlpha===undefined?span:{...span,sampleAlpha:geometry.sampleAlpha}}
-      }).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
+      return emitted.map(inkMapper).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
         let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
