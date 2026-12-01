@@ -1,6 +1,6 @@
 import { BRUSH_MANIFEST_MAX_BYTES } from './brushLibrary.js'
 import { brushContent, brushContentHash, canonicalBrushJson, type StoredBrushLibrary } from './contentAddressing.js'
-import {isBrushPattern,brushPatternAssetIds,hasExperimentCurrentPattern158Scope,type BrushPattern,type BrushAsset} from '@grafetto/shared'
+import {isBrushPattern,brushPatternAssetIds,brushUsesCanvasPattern,type BrushPattern,type BrushAsset} from '@grafetto/shared'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { mkdirSync, lstatSync, writeFileSync, renameSync, rmSync, constants, openSync, closeSync, fstatSync, readSync, readdirSync, fsyncSync, linkSync } from 'node:fs'
@@ -253,8 +253,8 @@ export class BrushStorage {
     if(brush.descriptor.tangentNormal&&op.brushSource?.normalRotation===undefined)return false
     if(brush.descriptor.clone&&op.brushSource?.clone===undefined)return false
     if(brushUsesGradient(brush.descriptor)&&op.brushSource?.gradient===undefined)return false
-    if(op.brushSource?.pattern!==undefined&&!hasExperimentCurrentPattern158Scope(brush.descriptor))return false
-    if(hasExperimentCurrentPattern158Scope(brush.descriptor)){
+    if(op.brushSource?.pattern!==undefined&&!brushUsesCanvasPattern(brush.descriptor))return false
+    if(brushUsesCanvasPattern(brush.descriptor)){
       const pattern=op.brushSource?.pattern;if(!pattern||!isBrushPattern(pattern))return false
       const assets=this.library('rooms',room).assets
       if(pattern.kind==='rgba'&&brushPatternAssetIds(pattern).some(id=>!assets.some(a=>a.id===id&&a.size===pattern.side)))return false

@@ -1,4 +1,4 @@
-import {hasExperimentCurrentPattern158Scope,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
+import {brushUsesCanvasPattern,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
 import { notifyError } from '../../stores/noticeStore'
@@ -107,7 +107,7 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   }, [canvasRef, engineEpoch])
   const pattern = useMemo(() => {
     try {
-      if (!hasExperimentCurrentPattern158Scope(digitalBrushFromPreset(digitalBrushPresetName ?? digitalBrushId))) return undefined
+      if (!brushUsesCanvasPattern(digitalBrushFromPreset(digitalBrushPresetName ?? digitalBrushId))) return undefined
       return selectedPattern.room === boardId
         ? selectedPattern.pattern
         : NO_CANVAS_PATTERN
