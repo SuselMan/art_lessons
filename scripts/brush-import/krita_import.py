@@ -1522,21 +1522,31 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
             if application==0 and adjustment_active:
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
+            pixel_gbr_material = (engine == 'paintbrush' and not depth and _allow_texture_material
+                                  and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush')
             if application == 1 and engine == 'colorsmudge':
                 stamp_images = [frame.convert('RGBA') for frame in pipe['frames']]
             elif application == 1 and engine == 'paintbrush' and not eraser:
                 if all(frame.mode == 'RGBA' for frame in pipe['frames']):
                     stamp_images = pipe['frames']
-                elif (_allow_texture_material and not depth and pipe['coloured']
-                      and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush'):
+                elif pixel_gbr_material and pipe['coloured']:
                     # IMAGESTAMP paints the native QImage. Its one-channel
                     # GBR image stores opaque gray, inverse to the file coverage.
                     stamp_images = [
                         frame if frame.mode == 'RGBA' else ImageChops.invert(frame).convert('RGBA')
                         for frame in pipe['frames']
                     ]
-            if (application==2 and engine in ('paintbrush','colorsmudge') and all(frame.mode=='RGBA' for frame in pipe['frames'])) or (application==3 and engine in('paintbrush','colorsmudge')):
-                planes=[lightness_planes(frame,definition) for frame in pipe['frames']]
+            lightness_supported = (all(frame.mode == 'RGBA' for frame in pipe['frames'])
+                                   or (pixel_gbr_material and pipe['coloured']))
+            if ((application == 2 and engine in ('paintbrush', 'colorsmudge') and lightness_supported)
+                    or (application == 3 and engine in ('paintbrush', 'colorsmudge'))):
+                planes = [
+                    # Krita's indexed MASK uses its native opaque gray and
+                    # skips KisColorfulBrush's image-only adjustment.
+                    (ImageChops.invert(frame), Image.new('L', frame.size, 255))
+                    if pixel_gbr_material and frame.mode == 'L' else lightness_planes(frame, definition)
+                    for frame in pipe['frames']
+                ]
                 if application==3:gradient_gray=[gray for gray,alpha in planes]
                 else:material_gray=[gray for gray,alpha in planes]
                 frames=[alpha for gray,alpha in planes]
@@ -1551,8 +1561,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 _native_sampling_candidate['animatedAlpha184']=bool(application==0 and not pipe['coloured'] and all(frame.mode=='L'for frame in pipe['frames']) and 2<=len(frames)<=1024 and len({frame.size for frame in frames})==1 and all(max(frame.size)<=512 for frame in frames))
             unequal=len({frame.size for frame in frames})!=1
             alignment_frames_equal=not unequal
-            unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            unequal_gradient_gih126=bool(unequal and len(frames)>=2 and gradient_gray and application==3 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            unequal_gradient_gih126=bool(unequal and len(frames)>=2 and gradient_gray and application==3 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             if unequal:
                 if not (COMPONENT193.get()or COMPONENT194.get())and(engine!='paintbrush' or material_gray and not unequal_lightness_gih124 or gradient_gray and not unequal_gradient_gih126 or (pipe['coloured'] and application!=0 and not stamp_images and not unequal_lightness_gih124 and not unequal_gradient_gih126)):
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
@@ -1568,8 +1578,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
             original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            equal_gradient_gih125=bool(not unequal and len(frames)>=2 and gradient_gray and application==3 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            equal_gradient_gih125=bool(not unequal and len(frames)>=2 and gradient_gray and application==3 and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             hatching_sensor=(_hatching_source_capture is not None and engine=='paintbrush' and not depth and application==0 and not pipe['coloured'])
             if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='angular' and not hatching_sensor and (not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH angular requires root equal alpha Pixel frames')
             if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']in('xtilt','ytilt')and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or((application!=0 or pipe['coloured'])and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH tilt requires root equal alpha Pixel frames')

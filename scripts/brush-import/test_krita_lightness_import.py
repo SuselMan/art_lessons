@@ -211,6 +211,24 @@ class LightnessImportTests(unittest.TestCase):
             self.assertEqual((c.output/c.assets[gray[1]]['file']).read_bytes(),bytes([213,0,0,0]))
             self.assertFalse(any(x['feature']=='gihColour' for x in c.brushes[0]['compatibility']))
 
+    def test_gih_lightness_mixed_gbr_uses_unadjusted_opaque_mask_gray(self):
+        gray = struct.pack('>7I', 29, 2, 1, 1, 1, 0x47494d50, 25) + b'\0' + bytes([64])
+        pipe = b'Authored\n2 ncells:2 dim:1 rank0:2 sel0:incremental\n' + gray + gbr(91, 128)
+        definition = ('<Brush type="gbr_brush" filename="tip.gih" brushApplication="2" '
+                      'AdjustmentVersion="2" BrightnessAdjustment=".5"/>')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'Authored.kpp'
+            path.write_bytes(kpp(definition))
+            catalog = convert.Catalog(Path(tmp) / 'out')
+            convert_krita(path, catalog, {'tip.gih': pipe})
+            self.assertEqual(catalog.skipped, [])
+            tip = catalog.brushes[0]['descriptor']['tip']
+            def first_pixel(asset):
+                return (catalog.output / catalog.assets[asset]['file']).read_bytes()[0]
+            self.assertEqual([first_pixel(asset) for asset in tip['animation']['frames']], [255, 128])
+            self.assertEqual(first_pixel(tip['material']['grayFrames'][0]), 191)
+            self.assertNotEqual(first_pixel(tip['material']['grayFrames'][1]), 91)
+
     def test_portable_material_missing_gray_is_rejected_atomically(self):
         with tempfile.TemporaryDirectory() as tmp:
             definition='<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>'
