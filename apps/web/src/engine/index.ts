@@ -8030,7 +8030,9 @@ export class PencilEngine implements PencilEngineAPI {
     // replayed path go through exactly one rule (see SmudgePainter.resumeGesture).
     this._strokeDabs    = []
     this._generatorLiveOffset264 = 0
-    this._generatorInput264 = this._dabs.captureGeneratorSize ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,initialSize:snapshot.opts.size,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
+    const inputBrush = snapshot.opts.tool === 'digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType) : null
+    const recordGeneratorOperations = !!inputBrush?.tip.generatorSize || !!inputBrush?.behavior?.dual?.brush.tip.generatorSize
+    this._generatorInput264 = recordGeneratorOperations ? new GeneratorAuthorCapture264({cameraAngle:snapshot.cameraAngle,nibAngle:snapshot.nibAngle,initialDirection:snapshot.initialDirection,opacity:snapshot.opts.opacity,initialSize:snapshot.opts.size,nibAnchor:snapshot.nibAnchor,tiltResponse:snapshot.tiltResponse}) : null
     this._generatorChildSampler264=this._generatorInput264?new DabSystem():null
     if(this._generatorChildSampler264)this._configureAuthorSampler(this._generatorChildSampler264,snapshot,brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource))
     this._strokeChunkTail = undefined
