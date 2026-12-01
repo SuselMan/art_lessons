@@ -527,9 +527,17 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 }
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
-    .replace('vec3 blend=brushBlend(b,pigment,u_blend);',
-      // CFSoftLight uses sqrt even below 0.25, unlike CFSoftLightSvg (brushSoft).
-      'vec3 blend=u_blend==93.0 ? mix(b-(1.0-2.0*pigment)*b*(1.0-b),b+(2.0*pigment-1.0)*(sqrt(b)-b),step(vec3(0.5),pigment)) : u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);')
+    .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // KoCompositeOpGenericSCAlpha adds to straight RGB, then uses union alpha.
+ if(u_blend==100.0){
+   float sourceAlpha=floor(alpha*255.0+0.5)/255.0;
+   float outAlpha=sourceAlpha+base.a*(1.0-sourceAlpha);
+   vec3 color=roundLightenU8(b+pigment*sourceAlpha);
+   gl_FragColor=vec4(color*outAlpha,outAlpha);
+   return;
+ }
+ // CFSoftLight uses sqrt even below 0.25, unlike CFSoftLightSvg.
+ vec3 blend=u_blend==93.0 ? mix(b-(1.0-2.0*pigment)*b*(1.0-b),b+(2.0*pigment-1.0)*(sqrt(b)-b),step(vec3(0.5),pigment)) : u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);`)
 }
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {

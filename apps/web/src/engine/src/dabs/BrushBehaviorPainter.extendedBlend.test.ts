@@ -272,7 +272,7 @@ it('rejects invalid Pixel248 before painter effects',()=>{
  expect(()=>f.paint([20])).toThrow('Invalid PixelPenumbra248 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
 })
 
-it.each([['softLightIFS',56],['softLightPegtop',57],['shadeIFS',94],['fogDarkenIFS',95],['flatLight',96],['superLight',97],['tintIFS',98],['fogLightenIFS',99]] as const)('routes Pixel249 %s through extended composite',async(mode,code)=>{
+it.each([['softLightIFS',56],['softLightPegtop',57],['shadeIFS',94],['fogDarkenIFS',95],['flatLight',96],['superLight',97],['tintIFS',98],['fogLightenIFS',99],['luminositySAI',100]] as const)('routes Pixel249 %s through extended composite',async(mode,code)=>{
  const {isBrushLibrary}=await import('@grafetto/shared')
  const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=249;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
  const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)

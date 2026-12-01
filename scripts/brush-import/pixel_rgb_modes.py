@@ -36,6 +36,7 @@ PIXEL_RGB_MODES = {
     'super_light': 'superLight',
     'tint_ifs_illusions': 'tintIFS',
     'fog_lighten_ifs_illusions': 'fogLightenIFS',
+    'luminosity_sai': 'luminositySAI',
     'soft_light_ifs_illusions': 'softLightIFS',
     'soft_light_pegtop_delphi': 'softLightPegtop',
     'pnorm_a': 'pNormA',

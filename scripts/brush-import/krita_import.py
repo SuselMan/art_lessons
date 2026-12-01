@@ -3153,7 +3153,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=247
         if depth or not pixel_pnorm247_scope(d):raise ValueError('P-Norm outside closed Pixel247 scope')
         notes.append(compatibility('pnorm247','Normalized SDR P-Norm uses the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS'):
+    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'):
         from pixel_soft_variants249 import pixel_soft_variants249_scope
         if d['version']!=27:raise ValueError('Extended IFS and Soft Light modes require closed Pixel249 scope')
         d['version']=249

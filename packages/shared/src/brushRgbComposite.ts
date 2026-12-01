@@ -10,6 +10,7 @@ const rgbCodes = {
   superLight: 97,
   tintIFS: 98,
   fogLightenIFS: 99,
+  luminositySAI: 100,
   grainMerge: 28,
   grainExtract: 29,
   negation: 30,
