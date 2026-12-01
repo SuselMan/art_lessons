@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { circleBandAlpha, circleDifferenceShouldSkip, prepareCircleDifference } from './roundCoverage';
+import { circleBandAlpha, circleDifferenceShouldSkip, markerCopyRegions, prepareCircleDifference } from './roundCoverage';
 
 const circle = (x: number, y: number, radius: number) => ({ x, y, radius });
 describe('squared-distance circle coverage reference (not renderer admission)', () => {
@@ -62,3 +62,14 @@ describe('squared-distance circle coverage reference (not renderer admission)', 
         expect(circleDifferenceShouldSkip(d, { x: 0, y: 0 })).toBe(true);
     });
 });
+
+it('merges precisely the native 64px storage reached by each independently clipped writable iterator',()=>{
+    const full=(x:number,y:number,r:number)=>markerCopyRegions(prepareCircleDifference(undefined,circle(x,y,r)))
+    expect(full(61.5,32.5,2)).toEqual([{minX:0,minY:0,maxX:64,maxY:64}])
+    expect(full(61.75,32.5,2)).toEqual([{minX:0,minY:0,maxX:128,maxY:64}])
+    expect(full(-2.5,-2.5,2)).toEqual([{minX:-64,minY:-64,maxX:0,maxY:0}])
+    const clipped=markerCopyRegions({current:circle(64.5,32.5,10),clips:[
+        [[{x:64.5,y:1},{x:64.5,y:0}],[{x:0,y:30},{x:1,y:30}]],
+    ]})
+    expect(clipped).toEqual([{minX:64,minY:0,maxX:128,maxY:64}])
+})

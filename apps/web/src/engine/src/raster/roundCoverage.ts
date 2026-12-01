@@ -73,3 +73,50 @@ export function circleDifferenceShouldSkip(difference: CircleDifference, point: 
     return difference.clips.length > 0 && !difference.clips.some(pair =>
         pair.every(([a, b]) => cross(a, b, point) >= 0));
 }
+
+type MarkerRect = {minX:number;minY:number;maxX:number;maxY:number}
+
+/** cutOffRect returns an AABB after each individual plane, before the next cut. */
+function cutMarkerRect(rect:MarkerRect, [a,b]:Plane):MarkerRect|undefined {
+    const corners=[
+        {x:rect.minX,y:rect.minY},{x:rect.maxX,y:rect.minY},
+        {x:rect.maxX,y:rect.maxY},{x:rect.minX,y:rect.maxY},
+    ]
+    const kept:CoveragePoint[]=[]
+    let previous=corners[3], previousValue=cross(a,b,previous)
+    for(const point of corners){
+        const value=cross(a,b,point)
+        if((previousValue>=0)!==(value>=0)){
+            const fraction=previousValue/(previousValue-value)
+            kept.push({x:previous.x+(point.x-previous.x)*fraction,y:previous.y+(point.y-previous.y)*fraction})
+        }
+        if(value>=0)kept.push(point)
+        previous=point
+        previousValue=value
+    }
+    if(!kept.length)return
+    return {minX:Math.min(...kept.map(p=>p.x)),minY:Math.min(...kept.map(p=>p.y)),
+            maxX:Math.max(...kept.map(p=>p.x)),maxY:Math.max(...kept.map(p=>p.y))}
+}
+
+/** KisMarkerPainter constructs writable horizontal iterators for the entire
+ * aligned rectangle, even where individual samples subsequently skip the copy.
+ * The temporary device's region consists of allocated 64x64 tiles. */
+export function markerCopyRegions(difference:CircleDifference):MarkerRect[] {
+    const {x,y,radius}=difference.current
+    const outer=radius+1
+    const disc={minX:x-outer,minY:y-outer,maxX:x+outer,maxY:y+outer}
+    const regions:MarkerRect[]=[]
+    for(const pair of difference.clips.length?difference.clips:[[]]){
+        let rect:MarkerRect|undefined=disc
+        for(const plane of pair)if(rect)rect=cutMarkerRect(rect,plane)
+        if(!rect)continue
+        // Native samples integers; GPU geometry is expressed at pixel centres.
+        const left=Math.floor(rect.minX-.5),top=Math.floor(rect.minY-.5)
+        const right=Math.ceil(rect.maxX-.5),bottom=Math.ceil(rect.maxY-.5)
+        if(right<=left||bottom<=top)continue
+        regions.push({minX:64*Math.floor(left/64),minY:64*Math.floor(top/64),
+            maxX:64*Math.ceil(right/64),maxY:64*Math.ceil(bottom/64)})
+    }
+    return regions
+}

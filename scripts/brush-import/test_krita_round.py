@@ -219,12 +219,11 @@ class RoundMarkerTests(unittest.TestCase):
             self.assertEqual(catalog.skipped,[]);self.assertTrue(catalog.brushes[0]['descriptor']['behavior']['erase'])
 
     def test_native_u8_composites_use_the_final_marker_coverage(self):
-        for raw,mode in [('grain_merge','grainMerge'),('grain_extract','grainExtract'),('negation','negation')]:
+        for raw,mode in [('grain_merge','grainMerge'),('grain_extract','grainExtract'),('negation','negation'),('copy','copy')]:
             descriptor=self.read({'CompositeOp':raw})['descriptor']
             self.assertEqual(descriptor['markerComposite'],mode)
             self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'maxAlpha')
             convert.validate_portable_profile(descriptor)
-        self.assertIn('temporary-device region',self.read({'CompositeOp':'copy'},fail=True))
 
     def test_eraser_overrides_stored_composite(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']
@@ -236,6 +235,8 @@ class RoundMarkerTests(unittest.TestCase):
                 if mode=='multiply':
                     rendering=self.read({'CompositeOp':mode})['descriptor']['behavior']['rendering']
                     self.assertEqual((rendering['blendMode'],rendering['accumulation']),('multiply','maxAlpha'))
+                elif mode=='copy':
+                    self.assertEqual(self.read({'CompositeOp':mode})['descriptor']['markerComposite'],'copy')
                 else:
                     self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':mode},fail=True))
 

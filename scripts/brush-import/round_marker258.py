@@ -57,7 +57,7 @@ def has_round_marker258_scope(d):
     if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
     if 'dynamics' in spacing and not marker_controls(spacing['dynamics']):return False
     rendering=behavior.get('rendering')
-    if 'markerComposite' in d and (d['markerComposite'] not in ('grainMerge','grainExtract','negation') or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
+    if 'markerComposite' in d and (d['markerComposite'] not in ('copy','grainMerge','grainExtract','negation') or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
             and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode') in MODES.values()
             and (not behavior.get('erase') or rendering.get('blendMode')=='normal')
