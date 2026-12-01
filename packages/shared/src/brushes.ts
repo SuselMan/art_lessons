@@ -89,7 +89,7 @@ export{hasImageStampErase262Scope}from'./brushImageStampErase262.js'
 export{hasPixelOriginalHsv150Scope}from'./brushPixelOriginalHsv150.js'
 import{hasPixelGradientWash138Scope}from'./brushPixelGradientWash138.js'
 export{hasPixelGradientWash138Scope}from'./brushPixelGradientWash138.js'
-export{hasTangentNormalWash136Scope}from'./brushTangentNormal.js'
+export{hasTangentNormalWash136Scope,hasTangentTexture295Scope}from'./brushTangentNormal.js'
 export {hasBristleWash135Scope,hasBristleSoak139Scope,hasBristleSoak140Scope,hasBristleResize141Scope,hasBristleSource143Scope,hasBristleNativePointCoverage,hasBristleInitializationScope,bristleInitializationSourceSide,hasBristleSoakBeginIdentity139}from'./brushBristle.js'
 export {hasParticleWash134Scope,isBrushParticle}from'./brushParticle.js'
 import{hasTimeControl132,isIndependentChildClock132Pair}from'./brushChildClock132.js'
@@ -102,7 +102,7 @@ import{isOriginalRgbaGih119,isEqualOriginalRgbaGih121,isEqualLightnessGih123,isE
 export{isOriginalRgbaGih119,hasOriginalRgbaGih119Scope,isEqualOriginalRgbaGih121,hasEqualOriginalRgbaGih121Scope,isEqualLightnessGih123,hasEqualLightnessGih123Scope,isEqualGradientGih125,hasEqualGradientGih125Scope,isUnequalGradientGih126,hasUnequalGradientGih126Scope,isUnequalLightnessGih124,hasUnequalLightnessGih124Scope}from'./gihOriginalRgba119.js'
 import{gihTiltIndex,validGihCellCount}from'./gihTilt.js'
 export{gihTiltIndex}from'./gihTilt.js'
-import{isTangentNormalDescriptor,hasTangentNormalWash136Scope,type BrushTangentNormal}from'./brushTangentNormal.js'
+import{isTangentNormalDescriptor,hasTangentNormalWash136Scope,hasTangentTexture295Scope,type BrushTangentNormal}from'./brushTangentNormal.js'
 export type{BrushTangentNormal}from'./brushTangentNormal.js'
 import{isMyPaintDescriptor,hasMyPaintTilt244Scope,type BrushMyPaint}from'./brushMyPaint.js'
 export type{BrushMyPaint}from'./brushMyPaint.js'
@@ -669,6 +669,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
     if((d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined)&&(maskRoot!==undefined||!hasPixelColorSource290Scope(d)))return false
     if(d.version===273&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
+    if(d.version===295&&(maskRoot!==undefined||!hasTangentTexture295Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===291&&(maskRoot!==undefined||d.grid===undefined))return false
     if(d.version===208&&(maskRoot!==undefined||!hasGridWash137Scope(d)))return false
@@ -1068,13 +1069,13 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if(record(t.application)&&['colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(t.application.mode))){
         const modern=Number(d.version)>=105&&d.model==='mixer'&&record(d.mixer)&&d.mixer.algorithm==='krita-mask'&&d.mixer.source==='previousCanvas'&&d.mixer.colorRateComposite===undefined&&d.mixer.paintThickness===undefined&&d.tip.kind==='bitmap'&&d.tip.animation===undefined&&d.tip.color===undefined&&d.tip.material===undefined&&record(d.behavior)&&d.behavior.dual===undefined&&d.behavior.erase!==true&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='normal'&&t.eraseId===undefined
         const pixel=Number(d.version)>=105&&d.model==='stamp'&&['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&record(d.behavior)&&(d.behavior.dual===undefined||mask190)
-        if(!texture191&&!pixel&&!modern&&!hasCloneTexture218Scope(d)&&!hasHatchingTexture222Scope(d)&&!hasHatchingTextureWash267Candidate(d)&&!hatching265)return false
+        if(!texture191&&!pixel&&!modern&&!hasCloneTexture218Scope(d)&&!hasTangentTexture295Scope(d)&&!hasHatchingTexture222Scope(d)&&!hasHatchingTextureWash267Candidate(d)&&!hatching265)return false
       }
       if(record(t.application)&&['darken','overlay','linearDodge','linearBurn'].includes(String(t.application.mode))){
         const modern=Number(d.version)>=103&&d.model==='mixer'&&record(d.mixer)&&d.mixer.algorithm==='krita-mask'&&d.mixer.source==='previousCanvas'&&d.mixer.colorRateComposite===undefined&&d.mixer.paintThickness===undefined&&d.tip.kind==='bitmap'&&d.tip.animation===undefined&&d.tip.color===undefined&&d.tip.material===undefined&&record(d.behavior)&&d.behavior.dual===undefined&&d.behavior.erase!==true&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='normal'
         if(!texture191&&!(d.model==='stamp'&&Number(d.version)>=75)&&!modern)return false
       }
-      if (t.application !== undefined && (!record(t.application) || !(texture191||hasCloneTexture218Scope(d)?['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop']:['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop']).includes(String(t.application.mode))
+      if (t.application !== undefined && (!record(t.application) || !(texture191||hasCloneTexture218Scope(d)||hasTangentTexture295Scope(d)?['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop']:['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop']).includes(String(t.application.mode))
         || typeof t.application.soft !== 'boolean' || Object.keys(t.application).some(key => !['mode','soft'].includes(key)))) return false
       if (t.patternSize !== undefined) {
         const p = t.patternSize, asset = value.assets.find(a => a.id === t.id)

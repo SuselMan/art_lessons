@@ -1,3 +1,4 @@
+import {TEXTURE191_APPLICATIONS} from './brushTextureCombinations191.js'
 import {isBrushCurve} from './brushCurves.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 /** RGB normal-vector encoding over the ordinary brush mask. */
@@ -17,14 +18,28 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const t=d.tangentNormal,b=d.behavior
   if(d.version===273||record(t)&&t.version===274)return hasTangentNormalWash136Scope(d,policy)
-  return isTangentNormalOptions(t,stationary||d.version===209,[216,217].includes(Number(d.version)))
-    &&([216,217].includes(Number(d.version)) ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation')    &&d.model==='stamp'&&d.paperInteraction===0
+  const rotation=d.version===216||d.version===217
+  const textured=d.version===295
+  return isTangentNormalOptions(t,stationary||d.version===209,rotation||textured)
+    &&(textured|| (rotation ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation'))
+    &&(!textured||hasTangentTexture295Scope(d))&&d.model==='stamp'&&d.paperInteraction===0
     &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet'].every(k=>d[k]===undefined)
     &&record(d.tip)&&d.tip.color===undefined&&d.tip.material===undefined
     &&record(b)&&b.version===2&&b.dual===undefined&&b.wetMix===undefined&&b.colorAdjustment===undefined
     &&['hue','saturation','brightness'].every(k=>!record(b.dynamics)||b.dynamics[k]===undefined)
     &&['hue','saturation','brightness'].every(k=>!record(b.modulations)||b.modulations[k]===undefined)
     &&record(b.rendering)&&(d.version===216 ? b.rendering.accumulation==='directOver' : d.version===217 ? hasTangentNormalWash136Scope(d,policy) : b.rendering.accumulation==='directOver'||hasTangentNormalWash136Scope(d,policy))
+}
+
+export function hasTangentTexture295Scope(value:unknown):boolean {
+ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(!record(value)||value.version!==295||value.model!=='stamp'||value.paperInteraction!==0
+   ||!isTangentNormalOptions(value.tangentNormal,false,true)||!record(value.texture)||!record(value.behavior))return false
+ const t=value.texture,b=value.behavior,app=t.application,r=b.rendering
+ return t.material===undefined&&record(app)&&Object.keys(app).length===2
+  &&TEXTURE191_APPLICATIONS.some(mode=>mode===app.mode)&&typeof app.soft==='boolean'
+  &&b.version===2&&['dual','timing','wetMix','colorAdjustment'].every(k=>b[k]===undefined)
+  &&record(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'
 }
 
 function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boolean {

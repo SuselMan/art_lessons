@@ -7,13 +7,14 @@ from brush_contract import finalize_identity,compatibility
 
 def tangent_normal_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,_qt_guard_text
-    erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
-    erase_text=_qt_guard_text(erase_node)
-    if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
-        raise ValueError('Unsupported Tangent EraserMode encoding')
-    erase_flag=enabled(erase_text)
-    if erase_flag and (params.get('PaintOpAction')!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Texture/Pattern/Enabled'))):
-        raise ValueError('Tangent EraserMode requires ordinary untextured Build-up root')
+    from native_timing195 import _native_bool
+    erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
+    erase_flag=_native_bool({'flag':_qt_guard_text(erase_node) or ''},'flag')
+    textured=_native_bool(params,'Texture/Pattern/Enabled')
+    if erase_flag and (params.get('PaintOpAction','1')!='1' or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+        raise ValueError('Tangent EraserMode requires ordinary Build-up root')
+    if textured and (params.get('PaintOpAction','1')!='1' or TIMING195.get()):
+        raise ValueError('Tangent scalar texture requires untimed Build-up')
     def number(key,default,low,high,integer=False):
         value=float(params.get('Tangent/'+key,default))
         if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
@@ -27,6 +28,20 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     # new closed Wash scope from original native flags before descriptor lowering.
     if native_wash and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Tangent Wash136 timed painting unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
+    height=False
+    if textured:
+        from brush_numeric import qt_text_int
+        for node in transformed.findall('param'):
+            key=node.get('name')
+            if key in ('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing',
+                       'Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase',
+                       'PressureTexture/Strength/','Texture/Strength/UseCurve'):
+                active=_native_bool({'flag':_qt_guard_text(node)},'flag')
+                node.attrib.pop('type',None);node.text='true' if active else 'false'
+            if key=='Texture/Pattern/TexturingMode':
+                mode=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+                height=mode in (12,13,14,15)
+                node.attrib.pop('type',None);node.text=str(1 if mode in (2,3) else mode)
     if erase_flag:
         composite=next((p for p in transformed.findall('param') if p.get('name')=='CompositeOp'),None)
         if composite is None:composite=ET.SubElement(transformed,'param',name='CompositeOp')
@@ -37,7 +52,13 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         if node.get('name')in('paintop','PaintOpAction'):transformed.remove(node)
     ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,timed_input=TIMING195.get());d=result['descriptor']
+    from texture_combinations191 import COMPONENT191
+    token=COMPONENT191.set(True) if height else None
+    try:
+        result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,timed_input=TIMING195.get())
+    finally:
+        if token is not None:COMPONENT191.reset(token)
+    d=result['descriptor']
     if d.get('mixer')or d.get('tip',{}).get('material')or d.get('tip',{}).get('color')or d['behavior'].get('dual'):raise ValueError('Tangent requires an alpha mask, without dual/mixer/material colour')
     if d['behavior'].get('colorAdjustment')or any(k in d['behavior'].get('dynamics',{})or k in d['behavior'].get('modulations',{})for k in ('hue','saturation','brightness')):raise ValueError('Tangent foreground colour dynamics unsupported')
     d.update(version=216 if direction==2 else 148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
@@ -47,6 +68,10 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     rendering.update(mode='buildUp',accumulation='directOver')
     note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
+    if textured:
+        d['version']=295
+        if not tangent_texture295_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):
+            raise ValueError('Tangent requires a supported scalar alpha texture')
     if native_wash:
         from tangent_wash136 import tangent_wash136_scope
         point=d['tip'].get('alphaThreshold')=={'value':1,'softness':0} and enabled(params.get('PressureSharpness'))
@@ -64,3 +89,21 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)
     return result
+
+
+def tangent_texture295_scope(d):
+    from texture_combinations191 import APPLICATIONS
+    t=d.get('texture');b=d.get('behavior');normal=d.get('tangentNormal')
+    if d.get('version')!=295 or d.get('model')!='stamp' or d.get('paperInteraction')!=0 or not all(isinstance(v,dict) for v in (t,b,normal)):
+        return False
+    if (set(normal)!={'version','direction','channels','elevationSensitivity','mix'} or normal['version']!=1
+        or normal['direction'] not in ('tilt','direction','mix','rotation')
+        or not isinstance(normal['channels'],list) or len(normal['channels'])!=3
+        or any(type(c) is not int or not 0<=c<=5 for c in normal['channels'])
+        or any(type(normal[k]) not in (int,float) or not 0<=normal[k]<=1 for k in ('elevationSensitivity','mix'))):
+        return False
+    app=t.get('application');r=b.get('rendering')
+    return (isinstance(app,dict) and set(app)=={'mode','soft'} and app.get('mode') in APPLICATIONS
+            and type(app.get('soft')) is bool and 'material' not in t
+            and b.get('version')==2 and not any(k in b for k in ('dual','timing','wetMix','colorAdjustment'))
+            and isinstance(r,dict) and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal')
