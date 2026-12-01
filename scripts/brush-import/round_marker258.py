@@ -26,8 +26,15 @@ def _curve(value, maximum=1):
 def marker_controls(controls):
     # These inputs are available at a marker request, including a pure host refresh.
     names={'pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'}
+    def valid_sensor(c):
+        if not isinstance(c,dict):return False
+        if c.get('control') in ('distance','dabProgress'):
+            maximum=2147483647 if c['control']=='distance' else 1000000
+            return (_keys(c,{'control','minimum','jitter','curve','period','periodic'}) and type(c.get('period')) is int
+                    and 1<=c['period']<=maximum and type(c.get('periodic')) is bool)
+        return _keys(c,{'control','minimum','jitter','curve'}) and c.get('control') in names
     return isinstance(controls,list) and 1<=len(controls)<=4 and all(
-        _keys(c,{'control','minimum','jitter','curve'}) and c.get('control') in names
+        valid_sensor(c)
         and _number(c.get('minimum'),0,0) and _number(c.get('jitter'),0,0)
         and _curve(c.get('curve')) for c in controls)
 

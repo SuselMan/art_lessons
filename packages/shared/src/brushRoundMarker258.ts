@@ -8,8 +8,9 @@ const unitCurve=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isA
 
 export function markerControls(controls:unknown):boolean {
  return Array.isArray(controls)&&controls.length>=1&&controls.length<=4&&controls.every(c=>
-   object(c)&&keys(c,['control','minimum','jitter','curve'])&&
-   ['pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'].includes(String(c.control))&&
+   object(c)&&(c.control==='distance'||c.control==='dabProgress'
+     ?keys(c,['control','minimum','jitter','curve','period','periodic'])&&Number.isInteger(c.period)&&within(c.period,1,c.control==='distance'?2147483647:1000000)&&typeof c.periodic==='boolean'
+     :keys(c,['control','minimum','jitter','curve'])&&['pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'].includes(String(c.control)))&&
    c.minimum===0&&c.jitter===0&&isBrushCurve(c.curve,1))
 }
 

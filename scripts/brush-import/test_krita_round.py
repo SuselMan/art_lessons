@@ -68,6 +68,16 @@ class RoundMarkerTests(unittest.TestCase):
                 validate_portable195(d,{},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={})
             else:convert.validate_portable_profile(d)
 
+    def test_marker_distance_and_fade_keep_their_own_periods(self):
+        d=self.read({'PressureSize':'true','SizeSensor':'<params id="fade" length="5" periodic="1"/>',
+                     'PressureSpacing':'true','SpacingSensor':'<params id="distance" length="30"/>'})['descriptor']
+        self.assertEqual(d['version'],258)
+        fade=d['tip']['profile']['sizeDynamics'][0]
+        self.assertEqual((fade['control'],fade['period'],fade['periodic']),('dabProgress',5,True))
+        distance=d['behavior']['spacing']['dynamics'][0]
+        self.assertEqual((distance['control'],distance['period'],distance['periodic']),('distance',30,False))
+        convert.validate_portable_profile(d)
+
     def test_neutral_saved_canvas_state_is_accepted(self):
         self.read({'runtimeCanvasMirroredX':'false','runtimeCanvasMirroredY':'false','runtimeCanvasRotation':'0'})
         self.assertEqual(self.read({'runtimeCanvasMirroredX':'true'})['descriptor']['tip']['profile']['kind'],'circleBand')
