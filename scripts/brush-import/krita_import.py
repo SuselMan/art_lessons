@@ -1522,7 +1522,19 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
             if application==0 and adjustment_active:
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or all(frame.mode=='RGBA'for frame in pipe['frames'])):stamp_images=[frame.convert('RGBA') for frame in pipe['frames']]
+            if application == 1 and engine == 'colorsmudge':
+                stamp_images = [frame.convert('RGBA') for frame in pipe['frames']]
+            elif application == 1 and engine == 'paintbrush' and not eraser:
+                if all(frame.mode == 'RGBA' for frame in pipe['frames']):
+                    stamp_images = pipe['frames']
+                elif (_allow_texture_material and not depth and pipe['coloured']
+                      and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush'):
+                    # IMAGESTAMP paints the native QImage. Its one-channel
+                    # GBR image stores opaque gray, inverse to the file coverage.
+                    stamp_images = [
+                        frame if frame.mode == 'RGBA' else ImageChops.invert(frame).convert('RGBA')
+                        for frame in pipe['frames']
+                    ]
             if (application==2 and engine in ('paintbrush','colorsmudge') and all(frame.mode=='RGBA' for frame in pipe['frames'])) or (application==3 and engine in('paintbrush','colorsmudge')):
                 planes=[lightness_planes(frame,definition) for frame in pipe['frames']]
                 if application==3:gradient_gray=[gray for gray,alpha in planes]
@@ -1554,8 +1566,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 _hatching_source_capture.update(width=mask.width,height=mask.height)
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
             # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
-            original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_gradient_gih125=bool(not unequal and len(frames)>=2 and gradient_gray and application==3 and all(v.mode=='RGBA'for v in pipe['frames'])and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             hatching_sensor=(_hatching_source_capture is not None and engine=='paintbrush' and not depth and application==0 and not pipe['coloured'])

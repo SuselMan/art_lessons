@@ -65,6 +65,23 @@ class AlphaMaskTests(unittest.TestCase):
             self.assertEqual(len(set(tip['color']['planes'])), 1)
             self.assertNotEqual(tip['color']['planes'][0], tip['mask'])
 
+    def test_gih_image_stamp_converts_gbr_coverage_to_opaque_gray(self):
+        gray = struct.pack('>7I', 29, 2, 1, 1, 1, 0x47494d50, 25) + b'\0' + bytes([64])
+        red = rgba_gbr(bytes([255, 0, 0, 99]))
+        pipe = b'Authored\n2 ncells:2 dim:1 rank0:2 sel0:incremental\n' + gray + red
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'QA.kpp'
+            path.write_bytes(kpp('<Brush type="gbr_brush" filename="tip.gih" brushApplication="1"/>'))
+            catalog = convert.Catalog(Path(tmp) / 'out')
+            convert_krita(path, catalog, {'tip.gih': pipe})
+            self.assertEqual(catalog.skipped, [])
+            tip = catalog.brushes[0]['descriptor']['tip']
+            def first_pixel(asset):
+                return (catalog.output / catalog.assets[asset]['file']).read_bytes()[0]
+            self.assertEqual([first_pixel(asset) for asset in tip['animation']['frames']], [255, 99])
+            self.assertEqual([[first_pixel(asset) for asset in frame]
+                              for frame in tip['color']['frames']], [[191, 191, 191], [255, 0, 0]])
+
     def test_legacy_lightness_emits_paired_planes_without_changing_source_name(self):
         image=Image.new('RGBA',(2,2),(255,255,255,128))
         with tempfile.TemporaryDirectory() as tmp:
