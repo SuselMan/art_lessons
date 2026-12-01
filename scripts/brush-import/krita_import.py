@@ -3633,11 +3633,19 @@ def preset(data,name,catalog,external,depth=0,**options):
                 if value is not None and value.lower() not in ('','0','false'):
                     raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
     if engine=='paintbrush' and _pixel_eraser_mode(root):
+        from native_timing195 import _native_bool
         nodes={p.get('name'):p for p in root.findall('param')}
-        for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
-            value=_qt_guard_text(nodes.get(flag))
-            if value is not None and value.lower() not in ('','0','false'):
-                raise ValueError('Pixel EraserMode with masking or airbrush is not supported')
+        mask_flag='MaskingBrush/Enabled'
+        timer_flag='PaintOpSettings/isAirbrushing'
+        alias_flag='AirbrushOption/isAirbrushing'
+        flags={key:_qt_guard_text(nodes[key]) for key in (mask_flag,timer_flag,alias_flag) if key in nodes}
+        if _native_bool(flags,mask_flag):
+            raise ValueError('Pixel EraserMode with masking is not supported')
+        if any(_native_bool(flags,key) for key in (timer_flag,alias_flag)) and not (
+                not depth and enabled(flags.get(timer_flag))
+                and options.get('_default_input_policy')==DEFAULT_NATIVE_INPUT_POLICY
+                and options.get('_allow_texture_material',True)):
+            raise ValueError('Pixel EraserMode requires the canonical native airbrush timer')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
     resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')

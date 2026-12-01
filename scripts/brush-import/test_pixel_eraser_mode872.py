@@ -27,12 +27,25 @@ class PixelEraserModeTest(unittest.TestCase):
                 self.assertTrue(a['behavior']['erase'])
                 self.assertFalse(any(n['feature']=='blendMode' and n['status']=='unsupported' for n in actual.brushes[0]['compatibility']))
 
-    def test_unimplemented_mask_and_timer_are_rejected(self):
+    def test_mask_and_noncanonical_timer_are_rejected(self):
         for extra in ('<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>',
-                      '<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
+                      '<param name="EraserMode">true</param><param name="AirbrushOption/isAirbrushing">true</param>'):
             with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
                 result=self.imported(tmp,'normal',extra)
                 self.assertEqual(result.brushes,[]);self.assertTrue(result.skipped)
+
+    def test_eraser_uses_native_pixel_airbrush_timer(self):
+        for flag in ('<param name="PaintOpSettings/isAirbrushing">true</param>',
+                     '<param name="PaintOpSettings/isAirbrushing" type="bytearray">dHJ1ZQ==</param>'):
+            with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
+                result=self.imported(tmp,'multiply','<param name="EraserMode">true</param>'+flag+
+                                     '<param name="PaintOpSettings/rate">31</param>')
+                self.assertEqual(result.skipped,[])
+                descriptor=result.brushes[0]['descriptor']
+                self.assertEqual(descriptor['version'],195)
+                self.assertTrue(descriptor['behavior']['erase'])
+                self.assertEqual(descriptor['behavior']['timing']['rate'],31)
+                self.assertEqual(descriptor['behavior']['timing']['hostRate'],31)
 
     def test_native_qvariant_encodings_and_duplicate_flags(self):
         for kind,text,erases in [
