@@ -45,3 +45,20 @@ it('captures a fresh offset on each textured Reset220 gesture',async()=>{
   expect(a.clone).toEqual({x:3,y:4,offsetX:-7,offsetY:-16});expect(z.clone).toEqual({x:3,y:4,offsetX:-17,offsetY:-26});expect(hasValidBrushSourceContext({tool:'digitalBrush',strokeId:createBrushSourceNonce('clone_012345',a),brushSource:a})).toBe(true)
  }finally{engine.destroy()}
 })
+
+it('uses the saved preset offset before picking, then keeps the selected offset for later gestures',async()=>{
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine);engine.initLayer('ink');engine.setActiveLayer('ink');engine.setTool('digitalBrush')
+  const b=filter147();delete b.filter;delete b.mixer
+  b.id='imported-054054054054054054054056';b.version=54;b.model='stamp'
+  b.clone={version:1,moveSourcePoint:true};b.cloneSourceOrigin={offsetX:1.75,offsetY:-.25}
+  installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'Clone',source:'own',warnings:[],descriptor:b}]})
+  engine.setPencil(`brush:${b.id}@54`)
+  const capture=(x:number,y:number)=>engine['_captureAuthorStart'](pointerSample(x,y),0)!.brushSource!.clone
+  expect(capture(10,20)).toEqual({x:0,y:0,offsetX:-1.75,offsetY:.25})
+  engine.requestCloneSourcePick();engine['_onStart'](pointerSample(3,4))
+  expect(capture(10,20)).toEqual({x:3,y:4,offsetX:-7,offsetY:-16})
+  expect(capture(20,30)).toEqual({x:3,y:4,offsetX:-7,offsetY:-16})
+ }finally{engine.destroy()}
+})

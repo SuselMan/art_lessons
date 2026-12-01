@@ -86,7 +86,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     finally:CLONE_RADIAL200.reset(token)
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
-    texture_candidate=allow_reset and bool(d.get('texture')) and not (reset and healing)
+    texture_candidate=allow_reset and bool(d.get('texture'))
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
@@ -103,20 +103,19 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         from clone_healing152 import clone_healing152_scope
         d['version']=221 if texture_candidate else 152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
         if not clone_healing152_scope(d):raise ValueError('Healing152 requires ordinary static root mask')
-    if reset:
-        if d['version']!=54 or d['clone']['moveSourcePoint'] is not True:
-            raise ValueError('Clone ResetSourcePoint requires ordinary moving-source scope')
+    ordinary_reset=reset and d['version']==54 and not TIMING195.get()
+    if ordinary_reset:
         d['version']=213;d['clone'].update(resetSourcePoint=True,localSourcePolicy='canonical-begin-v1')
     if texture_candidate:
         from clone_texture218 import clone_texture218_scope
-        d['version']=221 if healing else 220 if reset else 219 if projection else 218
+        d['version']=221 if healing else 220 if ordinary_reset else 219 if projection else 218
         if not clone_texture218_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Clone Texture218 requires supported scalar alpha texture')
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads frozen pre-stroke layer, NORMAL OVER per dab. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. NORMAL OVER and transparent source semantics unchanged; ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
-    if reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Source selection and subpixel sampling remain Grafetto policies.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
+    if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
@@ -132,5 +131,11 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     elif d['version'] in (149,152,200,213) and not TIMING195.get():
         from krita_tilt215 import upgrade_clone_versioned
         if upgrade_clone_versioned(d):result['compatibility'].append(compatibility('cloneTiltVersioned','Krita tilt normalization is retained with the existing Clone source/repair capability; native input and source sampling require comparison.'))
+    # KisDuplicateOpSettings::fromXML loads destination minus source, even
+    # when the attributes are absent. A newly loaded source position is (0,0).
+    from legacy_radius872 import dom_double
+    offsets=[dom_double(root.get(key),0) for key in ('OffsetX','OffsetY')]
+    if any(abs(value)>1e7 for value in offsets):raise ValueError('Clone preset offset exceeds recorded coordinate range')
+    d['cloneSourceOrigin']={'offsetX':offsets[0],'offsetY':offsets[1],**({'reset':True} if reset and not ordinary_reset else {})}
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
     return result

@@ -30,13 +30,13 @@ export class CloneBrushPass{
  }
  forget():void{this.prepared=false;this.program=undefined;this.geometry=undefined;this.patch=undefined;this.sampler.forget()}
  destroy():void{if(this.program)this.gl.deleteProgram(this.program);if(this.geometry)this.gl.deleteBuffer(this.geometry);this.patch?.destroy();this.sampler.destroy();this.forget()}
- paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false):void{
+ paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false,nativeOffset?:{x:number;y:number}):void{
   if(projection){projection.assertCurrent();this.assertPrepared()}else this.prepare();const gl=this.gl,left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
   if(right<=left||bottom<=top)return
   const size=2**Math.ceil(Math.log2(Math.max(8,right-left,bottom-top)))
   if(size>2048)throw Error('Clone patch exceeds bounded tile size')
   if(this.patch?.width!==size){this.patch?.destroy();this.patch=new AccumulationBuffer(gl,size,size)}
-  const dx=aligned?source.offsetX:source.x-dab.x,dy=aligned?source.offsetY:source.y-dab.y,x=tile.originX+left+dx,y=tile.originY+top+dy
+  const dx=nativeOffset?.x??(aligned?source.offsetX:source.x-dab.x),dy=nativeOffset?.y??(aligned?source.offsetY:source.y-dab.y),x=tile.originX+left+dx,y=tile.originY+top+dy
   const sourceX=roundSource?cloneSourceRound152(x):x,sourceY=roundSource?cloneSourceRound152(y):y
   this.sampler.gather(this.patch,{minX:sourceX,minY:sourceY,maxX:sourceX+size,maxY:sourceY+size},[{opacity:1,buffer:{resolveVisible:r=>{projection?.assertCurrent();return projection?[...projection.resolveForRead(r)]:(target.resolveVisible?.(r)??target.resolveForPaint(r)).map(t=>({...t,buffer:scratch.getOrCreate(t.buffer).original}))}}}])
   projection?.assertCurrent()
