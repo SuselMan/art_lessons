@@ -151,7 +151,7 @@ class SprayImageImportTest(unittest.TestCase):
         legacy=fixture['descriptor'];current=actual['descriptor']
         self.assertEqual(legacy['spray']['version'],1)
         self.assertEqual(finalize_identity(deepcopy(legacy),data)['id'],legacy['id'])
-        self.assertEqual(current['spray']['version'],2)
+        self.assertEqual(current['spray']['version'],3)
         self.assertEqual(finalize_identity(deepcopy(current),data)['id'],current['id'])
         self.assertNotEqual(current['id'],legacy['id'])
         comparable=deepcopy(current);comparable['spray']['version']=1;comparable['id']=legacy['id']

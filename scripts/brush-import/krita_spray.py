@@ -12,20 +12,44 @@ from PIL import Image, PngImagePlugin
 from brush_contract import finalize_identity, compatibility
 
 
-def inverse_cdf(pdf, upper=1):
-    # Bounded import-time integration; the client only interpolates inverse CDF.
-    samples=4096
-    xs=[upper*i/samples for i in range(samples+1)]
-    ys=[max(0,pdf(x)) for x in xs]
-    cdf=[0]
-    for i in range(samples):cdf.append(cdf[-1]+(ys[i]+ys[i+1])*(xs[i+1]-xs[i])/2)
-    if not math.isfinite(cdf[-1]) or cdf[-1]<=0:raise ValueError('Spray distribution has no probability mass')
-    total=cdf[-1];out=[]
-    for j in range(257):
-        value=j*total/256;i=max(1,min(samples,bisect.bisect_right(cdf,value)))
-        fraction=(value-cdf[i-1])/(cdf[i]-cdf[i-1]) if cdf[i]>cdf[i-1] else 0
+def inverse_cdf(pdf, upper=1, lower=0, sample_count=1000):
+    """Compile the native function sampler into portable uint16 quantiles."""
+    if sample_count==0:return None
+    if sample_count<3:
+        return [lower+(upper-lower)*i/256 for i in range(257)]
+    step=(upper-lower)/(sample_count-1)
+    first=next((i for i in range(sample_count) if pdf(lower+i*step)>0),None)
+    if first is None:return None
+    tail=next(i for i in range(sample_count) if pdf(upper-i*step)>0)
+    start=max(0,first-1)
+    origin=lower+start*step
+    last_x=origin;last_y=pdf(origin);last_sum=total=0
+    xs=[origin];cdf=[0];angle=None;skipped=False
+    for i in range(1,sample_count-start-max(0,tail-1)):
+        x=origin+i*step;y=pdf(x)
+        total+=(x-last_x)*(last_y+y)/2
+        if y==0 and last_y==0:
+            skipped=True;last_x=x;last_y=y;last_sum=total
+            continue
+        if last_y==0 or y==0:
+            if last_y==0 and skipped:
+                xs.append(last_x);cdf.append(last_sum)
+            angle=None
+        if angle is not None and abs(math.atan2(total-cdf[-2],x-xs[-2])-angle)<=math.pi/1000:
+            # The pinned reducer retains its last integration anchor on this branch.
+            xs[-1]=x;cdf[-1]=total
+            continue
+        xs.append(x);cdf.append(total)
+        angle=math.atan2(total-last_sum,x-last_x)
+        skipped=False;last_x=x;last_y=y;last_sum=total
+    if total<=0:return None
+    out=[]
+    for j in range(256):
+        target=j*total/256
+        i=min(len(xs)-1,bisect.bisect_right(cdf,target))
+        fraction=(target-cdf[i-1])/(cdf[i]-cdf[i-1])
         out.append(xs[i-1]+fraction*(xs[i]-xs[i-1]))
-    return out
+    return out+[xs[-1]]
 
 
 def spray_source146_scope(d):
@@ -57,9 +81,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     from sketch_spray194 import COMPONENT194
     from native_timing195 import _native_bool
     whole194=COMPONENT194.get()
-    # KisSprayOpOptionData reads these flags via QVariant::toBool. Limit
-    # normalization to ordinary root Build-up Spray without clock or mask;
-    # the original preset bytes still own the descriptor identity.
+    # The independent colour adapter retains its existing scoped Qt policy.
     ordinary=(params.get('PaintOpAction')=='1' and
               all(str(params.get(k,'')).lower() in ('','0','false') for k in
                   ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
@@ -80,6 +102,12 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         n=numeric(params.get(key),default)
         if not lo<=n<=hi:raise ValueError('Spray setting outside supported range: '+key)
         return n
+    def weight(key):
+        if key not in params:return 0
+        text=params[key].strip()
+        if re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text) is None or not 0<=float(text)<=1:
+            raise ValueError('Invalid active Spray interpolation weight: '+key)
+        return float(text)
     source_flags={key:True for source,key in (('sampleInputColor','sampleInput'),('mixBgColor','mixBackground'),('fillBackground','fillBackground'))if enabled(params.get('ColorOption/'+source))}
     diameter=integer('Spray/diameter') & 0xffff
     if diameter>10000:raise ValueError('Spray diameter exceeds portable limit')
@@ -87,7 +115,8 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     shape=enabled(params.get('SprayShape/enabled','true'))
     # Krita reads the saved ID but only switches on it when shape is enabled;
     # otherwise it paints the brush tip independently of this value.
-    shape_id=int(number('SprayShape/shape',0,0,4)) if shape else 0
+    shape_id=integer('SprayShape/shape') if shape else 0
+    if not 0<=shape_id<=4:raise ValueError('Unsupported Spray shape ID')
     image_shape=shape and shape_id==4
     image_size=None
     if not whole194 and image_shape and (params.get('CompositeOp','normal')!='normal' or enabled(params.get('Krita/erase'))):
@@ -181,24 +210,38 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
             raise ValueError('Unsupported Spray legacy gaussian boolean')
         radial='gaussian' if enabled(legacy) else 'uniform'
     def curve_pdf(prefix,polar):
-        repeat=int(number(prefix+'CurveRepeat',1,1,32));transfer=native_transfer(params.get(prefix+'Curve','0,0;1,1;'),4097)
+        repeat=integer(prefix+'CurveRepeat',1)
+        if not 0<=repeat<=32:raise ValueError('Spray curve repeat exceeds portable limit')
+        curve=params.get(prefix+'Curve','0,0;1,1;')
+        transfer=native_transfer(curve,4097)
         vals=[i/4096 for i in range(4097)] if isinstance(transfer,list) else transfer['samples']
         def f(x):
             u=(x*repeat)%1;at=min(len(vals)-2,int(u*(len(vals)-1)));v=vals[at]+(vals[at+1]-vals[at])*(u*(len(vals)-1)-at)
             return v*(2*x if polar else 1)
-        return f
-    upper=1
-    if radial=='uniform':pdf=lambda x:1 if biased else 2*x
+        return f,(sum(bool(record) for record in curve.split(';'))%4+1)*1000*repeat
+    upper=1;lower=0;sample_count=1000
+    if radial=='uniform':radial_values=[i/256 if biased else math.sqrt(i/256) for i in range(257)]
     elif radial=='gaussian':
-        sigma=number('Spray/radialDistributionStdDeviation',.5,.001,2);upper=5*sigma
-        pdf=lambda x:math.exp(-x*x/(2*sigma*sigma))*(1 if biased else 2*x)
+        sigma=number('Spray/radialDistributionStdDeviation',.5,0,2);upper=5*sigma if sigma>0 else 1
+        pdf=lambda x:math.exp(-x*x/(2*sigma*sigma))*(1 if biased else 2*x)/(sigma*math.sqrt(2*math.pi)) if sigma else 0
     elif radial=='clusterBased':
         amount=number('Spray/radialDistributionClusteringAmount',0,-100,100)
+        if amount>0:upper=min(1,4/amount)
+        if amount<0:lower=1-min(1,4/abs(amount))
         pdf=lambda x:2*x if amount==0 else 2*x*math.exp(-((x if amount>0 else 1-x)*abs(amount))**2/2)
-    elif radial=='curveBased':pdf=curve_pdf('Spray/radialDistribution',True)
+    elif radial=='curveBased':pdf,sample_count=curve_pdf('Spray/radialDistribution',True)
+    if radial!='uniform':radial_values=inverse_cdf(pdf,upper,lower,sample_count)
     angular=params.get('Spray/angularDistributionType','uniform')
     angular_fallback=angular not in ('uniform','curveBased')
     if angular_fallback:angular='uniform'
+    angular_values=[i/256 for i in range(257)]
+    if angular=='curveBased':
+        pdf,sample_count=curve_pdf('Spray/angularDistribution',False)
+        angular_values=inverse_cdf(pdf,sample_count=sample_count)
+    invalid_distribution=radial_values is None or angular_values is None
+    if invalid_distribution:
+        radial_values=angular_values=[0.0]*257
+        source_flags.clear()
     # Pinned Krita chooses the property namespace by the version value for
     # both timed and untimed imports, defaulting a missing version to 2.2.
     legacy=params.get('ShapeDynamicsVersion','2.2')=='2.2'
@@ -219,14 +262,16 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     color=enabled(params.get('ColorOption/useRandomHSV'))
     spray={'version':3,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',0,0,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
            'count':int(number('Spray/particleCount',0,0,1024)),'jitter':number('Spray/jitterMoveAmount',0,0,5) if enabled(params.get('Spray/jitterMovement')) else 0,
-           'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in inverse_cdf(pdf,upper))},'angular':''.join(format(round(v*65535),'04x') for v in inverse_cdf(curve_pdf('Spray/angularDistribution',False) if angular=='curveBased' else lambda x:1)),
+           'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in radial_values)},'angular':''.join(format(round(v*65535),'04x') for v in angular_values),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},
-           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':number(prefix+'randomRotationWeight',0,0,1) if flag('randomRotation') else 0,'radialAngle':number(prefix+'followCursorWeigth',0,0,1) if flag('followCursor') else 0,'pathAngle':number(prefix+'followDrawingAngleWeigth',0,0,1) if flag('followDrawingAngle') else 0},
+           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':weight(prefix+'randomRotationWeight') if flag('randomRotation') else 0,'radialAngle':weight(prefix+'followCursorWeigth') if flag('followCursor') else 0,'pathAngle':weight(prefix+'followDrawingAngleWeigth') if flag('followDrawingAngle') else 0},
            'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
     if not shape and params.get('SprayShape/shape','0')!='0':
         result['compatibility'].append(compatibility('nativeIgnored.sprayShapeId','Krita paints the brush tip when Spray Shape is disabled; the saved shape ID is retained only in source identity.','supported'))
     if enabled(params.get('Spray/useDensity')):spray['density']=number('Spray/coverage',0,0,100)/100
+    if invalid_distribution:
+        spray['count']=0; spray.pop('density',None)
     spray['color'].update(source_flags)
     if source_flags:
         if not whole194 and spray['particle']['shape']=='tip'and any(k in d['tip']for k in('profile','imageSampling','autoShape','autoNoise')):raise ValueError('Spray sampled source requires a round or bitmap particle tip')

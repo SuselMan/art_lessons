@@ -18,7 +18,7 @@ class SpraySpacingDefault872Tests(unittest.TestCase):
   node=next(p for p in root.findall('param') if p.get('name')=='Spray/spacing')
   with tempfile.TemporaryDirectory() as tmp:
    explicit=preset(raw,'explicit.kpp',Catalog(Path(tmp)/'explicit'),{})
-   self.assertEqual(explicit['descriptor']['behavior']['spacing']['coefficient'],.25)
+   self.assertEqual(explicit['descriptor']['behavior']['spacing']['coefficient'],.5)
    root.remove(node)
    missing=preset(png_preset(root),'missing.kpp',Catalog(Path(tmp)/'missing'),{})
    self.assertEqual(missing['descriptor']['behavior']['spacing']['coefficient'],0)

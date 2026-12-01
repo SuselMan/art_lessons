@@ -48,10 +48,10 @@ class SprayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:return preset(self.make(extra),'test.kpp',Catalog(Path(d)),{})
     def test_native_spray_scale_range(self):
         import convert
-        for value in ('4.1','10'):
+        for value in ('0','4.1','10'):
             brush=self.convert('<param name="Spray/scale">'+value+'</param>')
             self.assertEqual(brush['descriptor']['spray']['scale'],float(value))
-            self.assertEqual(brush['descriptor']['spray']['version'],2)
+            self.assertEqual(brush['descriptor']['spray']['version'],3)
             convert.validate_portable_profile(brush['descriptor'])
         with self.assertRaisesRegex(ValueError,'Spray/scale'):
             self.convert('<param name="Spray/scale">10.01</param>')
@@ -68,7 +68,7 @@ class SprayTest(unittest.TestCase):
         raw=self.make('<param name="Spray/scale">2</param>')
         with tempfile.TemporaryDirectory() as directory:
             descriptor=public_preset(raw,'public.kpp',Catalog(Path(directory)),{})['descriptor']
-        self.assertEqual(descriptor['spray']['version'],2)
+        self.assertEqual(descriptor['spray']['version'],3)
         old=copy.deepcopy(descriptor);old['spray']['version']=1
         self.assertNotEqual(finalize_identity(old,raw)['id'],descriptor['id'])
         self.assertEqual(finalize_identity(copy.deepcopy(descriptor),raw)['id'],descriptor['id'])
@@ -76,10 +76,10 @@ class SprayTest(unittest.TestCase):
         for value in (4.6, 5):
             brush=self.convert(f'<param name="Spray/spacing">{value}</param>')
             self.assertEqual(brush['descriptor']['spacing'],2)
-            self.assertAlmostEqual(brush['descriptor']['behavior']['spacing']['coefficient'],value/2)
+            self.assertAlmostEqual(brush['descriptor']['behavior']['spacing']['coefficient'],value)
             with tempfile.TemporaryDirectory() as directory:
                 actual=public_preset(self.make(f'<param name="Spray/spacing">{value}</param>'),'public.kpp',Catalog(Path(directory)),{})
-            self.assertAlmostEqual(actual['descriptor']['behavior']['spacing']['coefficient'],value/2)
+            self.assertAlmostEqual(actual['descriptor']['behavior']['spacing']['coefficient'],value)
         with self.assertRaisesRegex(ValueError,'Spray/spacing'):
             self.convert('<param name="Spray/spacing">10.01</param>')
     def test_separate_area_and_particle(self):
@@ -137,11 +137,25 @@ class SprayTest(unittest.TestCase):
     def test_distribution_encodings(self):
         b=self.convert();s=b['descriptor']['spray'];self.assertEqual(len(s['radial']['samples']),1028);self.assertEqual(len(s['angular']),1028)
     def test_area_uniform_pdf(self):
-        a=inverse_cdf(lambda x:2*x);self.assertAlmostEqual(a[64],.5,places=5)
+        s=self.convert('<param name="Spray/radialDistributionCenterBiased">false</param>')['descriptor']['spray']
+        self.assertEqual(int(s['radial']['samples'][256:260],16),32768)
     def test_curve_distributions_accept_identity_transfer(self):
         for axis in ['radial','angular']:
             b=self.convert('<param name="Spray/'+axis+'DistributionType">curveBased</param>')
             self.assertEqual(b['descriptor']['version'],43)
+    def test_repeated_distributions_and_empty_request(self):
+        for axis in ('angular','radial'):
+            key='Spray/'+axis+'Distribution'
+            def read(repeat):
+                raw=(f'<param name="{key}Type">curveBased</param>'
+                     f'<param name="{key}Curve">0,0;0.4,0;0.6,1;1,1;</param>'
+                     f'<param name="{key}CurveRepeat">{repeat}</param>'
+                     '<param name="ColorOption/fillBackground">true</param>')
+                return self.convert(raw)['descriptor']['spray']
+            self.assertNotEqual(read(1)[axis],read(2)[axis])
+            empty=read(0)
+            self.assertEqual(empty['count'],0)
+            self.assertNotIn('fillBackground',empty['color'])
     def test_canvas_strategy_keeps_explicit_source_timing_qualification(self):
         for key in ['sampleInputColor','mixBgColor','fillBackground']:
             b=self.convert('<param name="ColorOption/'+key+'">true</param>')
@@ -166,4 +180,4 @@ class SprayTest(unittest.TestCase):
                     self.assertEqual(actual['descriptor']['spray']['angular'],reference['descriptor']['spray']['angular'])
                     self.assertTrue(any(n['feature']=='sprayDistributionFallback' for n in actual['compatibility']))
     def test_no_probability_rejected(self):
-        with self.assertRaisesRegex(ValueError,'probability mass'):inverse_cdf(lambda x:0)
+        self.assertIsNone(inverse_cdf(lambda x:0))

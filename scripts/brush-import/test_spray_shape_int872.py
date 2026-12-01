@@ -15,5 +15,6 @@ class SprayShapeInt872Tests(unittest.TestCase):
    particle=record['descriptor']['spray']['particle']
    self.assertEqual((particle['width'],particle['height']),(12,7))
    values['SprayShape/width']='12.5'
-   with self.assertRaises(ValueError):
-    preset(native194('spraybrush',params=values),'fraction.kpp',Catalog(Path(tmp)/'fraction'),{})
+   record=preset(native194('spraybrush',params=values),'fraction.kpp',Catalog(Path(tmp)/'fraction'),{})
+
+   self.assertEqual(record['descriptor']['spray']['particle']['width'],0)

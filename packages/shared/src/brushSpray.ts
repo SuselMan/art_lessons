@@ -2,7 +2,7 @@ import{BRUSH_BLEND_MODES}from'./brushBehavior.js'
 import type{SketchSprayComposite194}from'./brushSketchSpray194.js'
 /** Spray population is distinct from Pixel scatter: area and particle size are independent. */
 export interface BrushSpray {
-  /** Version 1 retains historical scaled radius; version 2 follows Krita geometry. */
+  /** Version 3 captures the physical diameter and raw spacing. Versions 1 and 2 replay historical geometry. */
   version: 1 | 2 | 3
   composite?:SketchSprayComposite194
   diameter: number

@@ -14,6 +14,13 @@ export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:nu
   const cx=area.x,cy=area.y
   const areaAngle=s.angle-dab.angle,cos=Math.cos(areaAngle),sin=Math.sin(areaAngle)
   const result:BrushStamp[]=[]
+  const effective=(size:number):number=>{
+    if(!s.particle.proportional)return size
+    if(s.version===3)return Math.round(Math.round(size*dab.generatorDiameter!*s.scale)/100)
+    return size*(s.diameter*s.scale/100)
+  }
+  const baseWidth=effective(s.particle.width),baseHeight=effective(s.particle.height)
+  if(s.version===3&&s.particle.image&&(baseWidth===0||baseHeight===0))return result
   for(let i=0;i<count;i++){
     const r=(j:number):number=>random(16+i*16+j)
     const theta=lookup(angular,r(0))*2*Math.PI,dist=lookup(radial,r(1))*s.radial.maximum*radius*s.scale
@@ -22,9 +29,8 @@ export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:nu
     angle=angle*(1-s.dynamics.radialAngle)+theta*s.dynamics.radialAngle
     angle=angle*(1-s.dynamics.pathAngle)+direction*s.dynamics.pathAngle
     const particleScale=s.dynamics.randomSize?r(3):1
-    const proportional=s.particle.proportional?s.diameter*s.scale/100:1
     const nativeResource=usesNativeSketchSpray(brush)&&s.particle.shape==='tip'
-    const width=nativeResource?s.particle.width*proportional*particleScale:Math.max(1,s.particle.width*proportional*particleScale),height=nativeResource?s.particle.height*proportional*particleScale:Math.max(1,s.particle.height*proportional*particleScale)
+    const width=nativeResource?baseWidth*particleScale:Math.max(1,baseWidth*particleScale),height=nativeResource?baseHeight*particleScale:Math.max(1,baseHeight*particleScale)
     result.push({x:cx+cos*x-sin*y,y:cy+sin*x+cos*y,size:height,aspect:width/height,angle,flowScale:s.color.randomOpacity?Math.pow(random(16+(s.color.perParticle?i:0)*16+7),s.particle.image||usesNativeSketchSpray(brush)&&brush.tip.color&&'planes'in brush.tip.color?1:2):1})
   }
   return result
