@@ -69,6 +69,10 @@ def decode_rgb16(data):
     except zlib.error:raise ValueError('Invalid RGB16 PNG compression') from None
     if len(raw)!=expected or not inflater.eof or inflater.unused_data or inflater.unconsumed_tail:raise ValueError('Invalid RGB16 PNG data size')
     out=bytearray(width*height*4);at=0
+    # KisPngBrush classifies by qAlpha(pixel), then paints an opaque-gray
+    # tip over white in its original format before conversion to Grayscale8.
+    # An alpha rounding to 255 in QRgb can still affect that RGBA64 paint.
+    gray_over_white=bytearray(width*height) if color==4 else None
     for x0,y0,dx,dy,pw,ph in passes:
         row_size=pw*bpp;previous=bytearray(row_size)
         for py in range(ph):
@@ -82,8 +86,19 @@ def decode_rgb16(data):
             for px in range(pw):
                 samples=struct.unpack_from({2:'>2H',3:'>3H',4:'>4H'}[channels],row,px*bpp)
                 dst=((y0+py*dy)*width+x0+px*dx)*4
+                if gray_over_white is not None:
+                    gray,alpha=samples
+                    if (alpha+128)//257<255:
+                        gray_over_white=None
+                    else:
+                        product=gray*alpha
+                        premultiplied=(product+(product>>16)+0x8000)>>16
+                        over_white=premultiplied+(65535-alpha)
+                        gray_over_white[dst//4]=(over_white+128)//257
                 rgb=(samples[0],)*3 if channels==2 else samples[:3]
                 for v in rgb:out[dst]=(v+128)//257;dst+=1
                 out[dst]=(0 if key==samples else 255) if channels==3 else (samples[-1]+128)//257
             previous=row
+    if gray_over_white is not None:
+        return Image.frombytes('L',(width,height),bytes(gray_over_white)).convert('RGBA')
     return Image.frombytes('RGBA',(width,height),bytes(out))

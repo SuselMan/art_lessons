@@ -1620,19 +1620,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                        and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24]==16 and payload[25] in (2,4,6)
                        and engine in ('paintbrush','colorsmudge'))
             if rgb16_png:
-                # Bound dimensions before Pillow can
-                # allocate or decompress an otherwise unsupported source.
-                from png_rgb16 import preflight_rgb16
-                preflight_rgb16(payload)
-            image=abr_image if abr_image is not None else gbr(payload,preserve_color=True) if filename.lower().endswith('.gbr') else raster(payload,filename,svg_policy='krita-mask-v1'if kind=='svg_brush'else None)
-            # Pillow narrows RGB/RGBA16 PNG by discarding low bytes, whereas
-            # Qt's QImageReader and ARGB32 conversion round 16-bit channels.
-            # Decode only the bounded PNG subset we can validate ourselves;
-            # reject larger files and unverified combinations rather than silently misimport.
-            if rgb16_png:
+                # Decode the original samples once. Pillow discards their low
+                # bytes; the bounded decoder checks dimensions before inflation.
                 from png_rgb16 import decode_rgb16
                 image=decode_rgb16(payload)
                 notes.append(compatibility('rgb16PngSamples','Bounded gray-alpha/RGB/RGBA16 samples and transparency, including Adam7, are rounded to 8-bit using the checked Qt5 law. PNG color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
+            elif abr_image is not None:
+                image=abr_image
+            elif filename.lower().endswith('.gbr'):
+                image=gbr(payload,preserve_color=True)
+            else:
+                image=raster(payload,filename,svg_policy='krita-mask-v1' if kind=='svg_brush' else None)
             # Pillow's I;16 -> RGBA saturates grayscale samples and loses PNG
             # tRNS alpha. Krita keeps the original key until RGBA64 -> ARGB32.
             # For ALPHAMASK, opaque gray is also converted to the same 8-bit

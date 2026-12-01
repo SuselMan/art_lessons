@@ -12,11 +12,13 @@ from test_png_rgb16 import png,chunk
 
 class KritaRgb16Tests(unittest.TestCase):
     def test_grayalpha16_rounded_opaque_is_mask_and_ignores_adjustment(self):
-        pixels=[(129,65534),(128,65535)]
+        pixels=[(128,65534),(128,65535)]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'tip.kpp'
             definition='<Brush type="png_brush" filename="tip.png" brushApplication="2" AdjustmentVersion="2" BrightnessAdjustment="0.5"/>'
-            path.write_bytes(kpp(definition));c=Catalog(root/'out');convert_krita(path,c,{'tip.png':png([pixels,pixels],2,interlace=1)})
+            path.write_bytes(kpp(definition));c=Catalog(root/'out')
+            with patch.object(krita_import,'raster',side_effect=AssertionError('unexpected Pillow decode')):
+                convert_krita(path,c,{'tip.png':png([pixels,pixels],2,interlace=1)})
             self.assertEqual(c.skipped,[]);tip=c.brushes[0]['descriptor']['tip']
             self.assertEqual((c.output/c.assets[tip['material']['gray']]['file']).read_bytes(),bytes([1,0,1,0]))
             self.assertEqual((c.output/c.assets[tip['mask']]['file']).read_bytes(),bytes([255]*4))
