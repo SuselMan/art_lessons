@@ -1674,8 +1674,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 eraser_text=_qt_guard_text(eraser_node) if eraser_node is not None else 'false'
                 composite_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='CompositeOp'),None)
                 composite_text=_qt_guard_text(composite_node) if composite_node is not None else 'normal'
+                legacy_erase=enabled(params.get('Krita/erase'))
                 if (eraser_text.lower() not in ('','0','false','1','true') or composite_text not in ('normal','erase')
-                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase')
+                        or not (_native_bool({'value':eraser_text},'value') or composite_text=='erase' or legacy_erase)
                         or params.get('PaintOpAction')!='1'
                         or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
                     raise ValueError('Unsupported IMAGESTAMP erase source scope')

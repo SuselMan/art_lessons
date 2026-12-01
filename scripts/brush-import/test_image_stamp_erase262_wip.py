@@ -90,7 +90,7 @@ class ImageStampErase262Tests(unittest.TestCase):
                ('composite','',True),
                ('typed-erase','<param name="EraserMode" type="bytearray">dHJ1ZQ==</param>',True),
                ('qt-noncanonical','<param name="EraserMode">yes</param>',False),
-               ('legacy','<param name="Krita/erase">true</param>',False),
+               ('legacy','<param name="Krita/erase">true</param>',True),
                ('clock','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',False)]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
