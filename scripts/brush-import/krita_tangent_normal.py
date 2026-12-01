@@ -15,7 +15,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     if erase_flag and (params.get('PaintOpAction','1') not in ('1','2') or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Krita/erase'))
                        or not native_wash and any(_native_bool(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
         raise ValueError('Tangent EraserMode requires an ordinary root or native Wash')
-    if textured and (params.get('PaintOpAction','1')!='1' or TIMING195.get()):
+    if textured and not native_wash and (params.get('PaintOpAction','1')!='1' or TIMING195.get()):
         raise ValueError('Tangent scalar texture requires untimed Build-up')
     def number(key,default,low,high,integer=False):
         value=float(params.get('Tangent/'+key,default))
@@ -69,12 +69,14 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     rendering.update(mode='buildUp',accumulation='directOver')
     note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
-    if textured:
+    if textured and not native_wash:
         d['version']=295
         if not tangent_texture295_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):
             raise ValueError('Tangent requires a supported scalar alpha texture')
     if native_wash:
         from tangent_wash136 import tangent_wash136_scope
+        if textured and (enabled(params.get('PressureSharpness')) or any(n['status']=='unsupported' for n in result['compatibility'])):
+            raise ValueError('Tangent Wash texture requires scalar alpha without the sharpness line shortcut')
         point=d['tip'].get('alphaThreshold')=={'value':1,'softness':0} and enabled(params.get('PressureSharpness'))
         d['version']=273
         d['tangentNormal']['alphaDarken']='creamy'
@@ -93,8 +95,10 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
 
 
 def tangent_texture295_scope(d):
-    from texture_combinations191 import APPLICATIONS
     t=d.get('texture');b=d.get('behavior');normal=d.get('tangentNormal')
+    if isinstance(t,dict) and (d.get('version')==273 or d.get('version')==195 and isinstance(normal,dict) and normal.get('version')==274):
+        from tangent_wash136 import tangent_wash136_scope
+        return tangent_wash136_scope(d)
     if d.get('version')!=295 or d.get('model')!='stamp' or d.get('paperInteraction')!=0 or not all(isinstance(v,dict) for v in (t,b,normal)):
         return False
     if (set(normal)!={'version','direction','channels','elevationSensitivity','mix'} or normal['version']!=1
@@ -103,8 +107,14 @@ def tangent_texture295_scope(d):
         or any(type(c) is not int or not 0<=c<=5 for c in normal['channels'])
         or any(type(normal[k]) not in (int,float) or not 0<=normal[k]<=1 for k in ('elevationSensitivity','mix'))):
         return False
-    app=t.get('application');r=b.get('rendering')
-    return (isinstance(app,dict) and set(app)=={'mode','soft'} and app.get('mode') in APPLICATIONS
-            and type(app.get('soft')) is bool and 'material' not in t
-            and b.get('version')==2 and not any(k in b for k in ('dual','timing','wetMix','colorAdjustment'))
+    r=b.get('rendering')
+    return (is_tangent_scalar_texture(t) and b.get('version')==2 and not any(k in b for k in ('dual','timing','wetMix','colorAdjustment'))
             and isinstance(r,dict) and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal')
+
+
+def is_tangent_scalar_texture(texture):
+    from texture_combinations191 import APPLICATIONS
+    if not isinstance(texture,dict) or 'material' in texture:return False
+    app=texture.get('application')
+    return (isinstance(app,dict) and set(app)=={'mode','soft'} and app.get('mode') in APPLICATIONS
+            and type(app.get('soft')) is bool)

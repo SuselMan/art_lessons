@@ -18,12 +18,16 @@ def tangent_wash136_scope(d):
             validate_portable_dynamics([{'control':'pressure','minimum':0,'jitter':0,'curve':curve}])
         except ValueError:
             return False
+        textured='texture' in d
+        if textured:
+            from krita_tangent_normal import is_tangent_scalar_texture
+            if not is_tangent_scalar_texture(d['texture']) or v.get('sharpnessChecked') is True or 'alphaThreshold' in t:return False
         projected=dict(b)
         if 'erase' in projected and projected.pop('erase') is not True:return False
         for key in ('modulations','dynamics'):
             if key in b:
                 if not obj(b[key]):return False
-                projected[key]={k:x for k,x in b[key].items() if k!='flow'}
+                projected[key]={k:x for k,x in b[key].items() if k!='flow' and not(textured and k=='grainDepth')}
         if timed:projected.pop('timing',None)
         options={k:x for k,x in v.items() if k not in ('alphaDarken','sharpnessChecked')}
         options['version']=1
@@ -33,7 +37,9 @@ def tangent_wash136_scope(d):
         elif not timed and 'sharpnessChecked' in v:return False
         geometry=209 if point else 207 if t.get('kind')=='bitmap' else 206 if t.get('aspect')!=1 else 136
         if options.get('direction')=='rotation':options['direction']='tilt'
-        return tangent_wash136_scope({**d,'version':geometry,'behavior':projected,'tangentNormal':options,'flow':1,'flowByPressure':[[0,1],[1,1]]})
+        geometry_descriptor={**d,'version':geometry,'behavior':projected,'tangentNormal':options,'flow':1,'flowByPressure':[[0,1],[1,1]]}
+        geometry_descriptor.pop('texture',None)
+        return tangent_wash136_scope(geometry_descriptor)
     g=t.get('profile');r=b.get('rendering')
     bitmap=d.get('version')==207;point=d.get('version')==209
     mask_ok=(bitmap and not set(t)-{'kind','aspect','hardness','rotation','angle','mask','maskBounds','imageSampling'} and t.get('kind')=='bitmap' and isinstance(t.get('mask'),str) and isinstance(t.get('maskBounds'),dict) and isinstance(t.get('imageSampling'),dict) and t['imageSampling'].get('kind')=='integer-pyramid' and t['imageSampling'].get('signal') in ('inverse-gray','inverse-gray-qt')) or (not bitmap and not set(t)-({'kind','aspect','hardness','rotation','angle','profile','alphaThreshold'} if point else {'kind','aspect','hardness','rotation','angle','profile'}) and (not point or t.get('alphaThreshold')=={'value':1,'softness':0} and v.get('sharpnessChecked')is True) and t.get('kind')=='procedural' and obj(g) and not set(g)-{'kind','shape','horizontalFade','verticalFade','antialias'} and g.get('kind')=='standard' and g.get('shape')=='ellipse' and num(g.get('horizontalFade'),0,1) and num(g.get('verticalFade'),0,1) and type(g.get('antialias'))is bool)

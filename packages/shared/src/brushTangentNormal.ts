@@ -1,6 +1,6 @@
 import {TEXTURE191_APPLICATIONS} from './brushTextureCombinations191.js'
 import {isBrushCurve} from './brushCurves.js'
-import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
+import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 /** RGB normal-vector encoding over the ordinary brush mask. */
 export interface BrushTangentNormal {
   version:1|274
@@ -33,13 +33,23 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
 
 export function hasTangentTexture295Scope(value:unknown):boolean {
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- if(!record(value)||value.version!==295||value.model!=='stamp'||value.paperInteraction!==0
-   ||!isTangentNormalOptions(value.tangentNormal,false,true)||!record(value.texture)||!record(value.behavior))return false
- const t=value.texture,b=value.behavior,app=t.application,r=b.rendering
- return t.material===undefined&&record(app)&&Object.keys(app).length===2
-  &&TEXTURE191_APPLICATIONS.some(mode=>mode===app.mode)&&typeof app.soft==='boolean'
+ if(!record(value)||!record(value.texture))return false
+ if(value.version===273||value.version===195&&record(value.tangentNormal)&&value.tangentNormal.version===274)
+   return hasTangentNormalWash136Scope(value,STATIONARY195_STRUCTURE)
+ if(value.version!==295||value.model!=='stamp'||value.paperInteraction!==0
+   ||!isTangentNormalOptions(value.tangentNormal,false,true)||!record(value.behavior))return false
+ const b=value.behavior,r=b.rendering
+ return isTangentScalarTexture(value.texture)
   &&b.version===2&&['dual','timing','wetMix','colorAdjustment'].every(k=>b[k]===undefined)
   &&record(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'
+}
+
+function isTangentScalarTexture(value:unknown):boolean {
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const {material,application}=value as Record<string,unknown>
+ if(material!==undefined||!application||typeof application!=='object'||Array.isArray(application))return false
+ const {mode,soft}=application as Record<string,unknown>
+ return Object.keys(application).length===2&&TEXTURE191_APPLICATIONS.some(candidate=>candidate===mode)&&typeof soft==='boolean'
 }
 
 function isTangentNormalOptions(t:unknown,stationary=false,rotation=false):boolean {
@@ -61,6 +71,8 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
    if(!(timed||value.version===273&&options.version===1)||!obj(tip)||!obj(behavior)
      ||!['creamy','hard'].includes(String(options.alphaDarken))||typeof options.alphaDarken!=='string'
      ||!n(value.flow,0,1)||!isBrushCurve(value.flowByPressure,1,256,true))return false
+   const textured=value.texture!==undefined
+   if(textured&&(!isTangentScalarTexture(value.texture)||options.sharpnessChecked===true||tip.alphaThreshold!==undefined))return false
    const projected={...behavior}
    if(projected.erase!==undefined&&projected.erase!==true)return false
    delete projected.erase
@@ -68,7 +80,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      const controls=behavior[key]
      if(controls!==undefined){
        if(!obj(controls))return false
-       const copy={...controls};delete copy.flow;projected[key]=copy
+       const copy={...controls};delete copy.flow;if(textured)delete copy.grainDepth;projected[key]=copy
      }
    }
    if(timed){
@@ -80,7 +92,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
    delete options.alphaDarken
    options.version=1
    if(options.direction==='rotation')options.direction='tilt'
-   return hasTangentNormalWash136Scope({...value,version:geometry,behavior:projected,tangentNormal:options,flow:1,flowByPressure:[[0,1],[1,1]]})
+   return hasTangentNormalWash136Scope({...value,texture:undefined,version:geometry,behavior:projected,tangentNormal:options,flow:1,flowByPressure:[[0,1],[1,1]]})
  }
  if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.tangentNormal)||typeof value.tangentNormal.direction!=='string'||!isTangentNormalOptions(value.tangentNormal,stationary||value.version===209,value.version===217))return false
  const t=value.tip,b=value.behavior,g=t.profile,r=b.rendering

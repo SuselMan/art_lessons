@@ -48,6 +48,33 @@ class TangentNormalTests(unittest.TestCase):
             self.assertEqual(d['texture']['application']['mode'],'subtract')
             self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
 
+    def test_tangent_wash_scalar_texture_keeps_dab_alpha_and_erase_variant(self):
+        import io
+        from PIL import Image
+        from tangent_wash136 import tangent_wash136_scope
+        image=Image.new('L',(2,2))
+        image.putdata([0,80,160,255])
+        png=io.BytesIO()
+        image.save(png,format='PNG')
+        options=('<param name="PaintOpAction">2</param>'
+                 '<param name="Texture/Pattern/Enabled">true</param>'
+                 '<param name="Texture/Pattern/PatternFileName">pattern.png</param>'
+                 '<param name="Texture/Pattern/TexturingMode">3</param>'
+                 '<param name="Texture/Pattern/AutoInvertOnErase">true</param>'
+                 '<param name="EraserMode">true</param>')
+        for timed in (False,True):
+            with self.subTest(timed=timed),tempfile.TemporaryDirectory() as folder:
+                timer='<param name="PaintOpSettings/isAirbrushing">true</param>' if timed else ''
+                brush=kpp(engine='tangentnormal',resources=options+timer)
+                catalog=Catalog(Path(folder))
+                d=preset(brush,'normal.kpp',catalog,{'pattern.png':png.getvalue()})['descriptor']
+                self.assertEqual(d['version'],195 if timed else 273)
+                self.assertTrue(tangent_wash136_scope(d))
+                self.assertTrue(d['behavior']['erase'])
+                self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+                self.assertEqual(d['texture']['application']['mode'],'subtract')
+                self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+
 class TangentCompoundScatterTests(unittest.TestCase):
     def test_root_buildup_scatter_compound(self):
         from tempfile import TemporaryDirectory
