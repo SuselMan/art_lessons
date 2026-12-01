@@ -649,11 +649,27 @@ export function createBrushStampFragment(procedural = false, integerImages = fal
       else shape=mix(tipSample.r,tipSample.a,u_lightnessMaterial);`)
     replace(BRUSH_TEXTURE_APPLICATION_GLSL, TEXTURE_ALPHA_EXTENDED_GLSL+BRUSH_TEXTURE_APPLICATION_GLSL.replace(' if(application.x<1.5)',' if(application.x>2.5)return brushTextureAlphaExtended(a,t,s,application);\n if(application.x<1.5)'))
     replace('  void main() {',BRUSH_AUTO_MASK_NOISE_GLSL+`
+      uniform vec4 u_pixelSource,u_pixelRect,u_pixelKey;
       uniform vec4 u_autoNoiseConfig;
       uniform vec4 u_autoNoiseKey;
       uniform vec4 u_autoNoiseGridX;
       uniform vec4 u_autoNoiseGridY;
       void main() {`)
+    replace('    float amount = shape * v_opacity;',`
+      if(u_pixelSource.x>0.5){
+        vec2 local=floor(vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y))+u_pixelSource.yz;
+        if(u_pixelSource.x>2.5){
+          vec4 x=brushNoiseAddOffset(vec4(0.0),local.x),y=brushNoiseAddOffset(vec4(0.0),local.y);
+          vec4 h=brushNoiseMix(brushNoiseXor(u_pixelKey,brushNoiseXor(brushNoiseMultiply(x,vec4(177.0,121.0,55.0,158.0)),brushNoiseMultiply(y,vec4(119.0,202.0,235.0,133.0)))));
+          pigment=h.rgb/255.0;
+        }else if(u_pixelSource.x>1.5){
+          vec2 uv=(u_pixelRect.xy+mod(local,u_pixelRect.zw)+0.5)/u_pixelSource.w;
+          vec4 p=texture2D(u_texture,uv);
+          pigment=p.a>0.0?p.rgb/p.a:vec3(0.0);
+          shape*=p.a;
+        }else shape*=u_pixelSource.w;
+      }
+    float amount = shape * v_opacity;`)
     replace('    shape=brushAlphaThreshold(shape,u_alphaThreshold);',`
       vec4 noiseX=brushNoiseAddOffset(u_autoNoiseGridX,floor(gl_FragCoord.x)*u_autoNoiseConfig.z);
       vec4 noiseY=brushNoiseAddOffset(u_autoNoiseGridY,floor(gl_FragCoord.y)*u_autoNoiseConfig.w);

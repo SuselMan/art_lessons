@@ -150,7 +150,7 @@ import { BRUSH_COMPOSITE_FRAG, createBrushCompositeFragment, BRUSH_STAMP_FRAG, c
 import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
-const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
+const NOISE_UNIFORMS=['u_pixelSource','u_pixelRect','u_pixelKey','u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
 const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
@@ -1251,7 +1251,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Texture material maps the coloured dab, never the ordinary RGBA source.
     const tipGradientLut=originalRgba&&brush.tip.color&&'gradient' in brush.tip.color?gradientLut:undefined
     const imageResource=(id:TipMaskId,planes:readonly[string,string,string]|undefined)=>({id,grain:false,colorPlanes:planes,...(filteredGradient?{gradientSource:true as const}:tipGradientLut?{gradientMap:true as const,gradientLut:tipGradientLut}:{})})
-    const pattern=canvasPattern?execution?.brushSource?.pattern:undefined
+    const pattern=canvasPattern||behavior.pixelColorSource==='pattern'||behavior.pixelColorSource==='lockedpattern'?execution?.brushSource?.pattern:undefined
+    if(behavior.pixelColorSource)assertBrushExecutionContext(brush,execution)
     if(canvasPattern){assertBrushExecutionContext(brush,execution);this.sketchBatch?.assertPatternPrepared();if(!this.sketchBatch)throw Error('Pattern programs are not prepared')}
     const leaseGradientLut=mask190&&execution?.maskRole190?.needGradient?execution.brushSource?.gradient:gradientLut
     const releaseTextures = this.leaseTextures(maskResourceRoot190??brush,effectiveErase,leaseGradientLut,pattern)
@@ -1383,7 +1384,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.pixelColorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const inkMapper=this.bristleInkMapper(brush,state)
     const incoming = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the
@@ -1550,7 +1551,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
-    const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
+    const texture = !canvasPattern&&canvasPatternView ? canvasPatternView.texture : brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
     const dualView = !animated && brushTipSamplerId(secondary?.tip) ? this.tipView(brushTipSamplerId(secondary?.tip)!,secondary?.tip.material?.gray,secondary?.tip) : {texture:paper.texture,mode:0}
     const dualMask=dualView.texture
     const dualTexture = secondary?.texture ? this.grain(secondaryTextureId!,!!secondary.texture.application) : paper.texture
@@ -1583,7 +1584,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       coverage.beginDraw()
       gl.useProgram(selected.program)
       const u = selected.uniforms
-      if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
+      if(effects){gl.uniform4f(u.u_pixelSource,0,0,0,0);gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
       if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
         gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
         gl.uniform4f(u.u_autoNoiseKey,0,0,0,0)
@@ -1706,6 +1707,22 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const footprint=footprintFor(s,1)
           if(!footprint || footprint.maxX<tile.originX || footprint.maxY<tile.originY || footprint.minX>tile.originX+coverage.width || footprint.minY>tile.originY+coverage.height) continue
           beforeStamp?.(s)
+          if(behavior.pixelColorSource){
+            const r=footprintFor(s,0)
+            let x=tile.originX-r.minX,y=tile.originY-r.minY
+            if(s.pixelSourceKey!==undefined){
+              gl.uniform4f(u.u_pixelKey,...autoMaskNoiseCoordinateBytes(s.pixelSourceKey))
+              gl.uniform4f(u.u_pixelSource,3,x,y,1)
+            }else if(pattern?.kind==='rgba'){
+              const crop=pattern.sourceRect
+              if(behavior.pixelColorSource==='pattern'){
+                x+=Math.round(s.pixelSourcePosition![0])
+                y+=Math.round(s.pixelSourcePosition![1])
+              }
+              gl.uniform4f(u.u_pixelRect,crop.x,crop.y,crop.width,crop.height)
+              gl.uniform4f(u.u_pixelSource,2,x%crop.width,y%crop.height,pattern.side)
+            }else gl.uniform4f(u.u_pixelSource,1,0,0,s.pixelSourceAlpha??1)
+          }
           if(noiseGrids&&noiseConfig){
             const grid=noiseGrids.get(s)
             if(!grid||s.autoNoiseKey===undefined)throw Error('Auto-mask noise grid was not prepared')

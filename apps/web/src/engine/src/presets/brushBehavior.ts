@@ -1,4 +1,4 @@
-import {hasHatchingWashGihScope} from '@grafetto/shared'
+import {sampleBrushGradient,hasHatchingWashGihScope} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
 import {recordedAutoGeneratorDiameter} from './autoGeneratorSize'
@@ -119,7 +119,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   // New request probes are pure: spacing never consumes placement draws or
   // advances the gesture's previous-point/animation state.
   const native = !!brush.behavior?.sequentialRandom
-  const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native})[0]
+  const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native||!!brush.behavior?.pixelColorSource})[0]
   if (!stamp) return {x:.5,y:.5,angle:pathAngle}
   const diameter=native
     ? stamp.sourceDiameter!*(Math.abs(Math.cos(brush.tip.angle))+Math.abs(Math.sin(brush.tip.angle)))
@@ -240,6 +240,9 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
   return result
 }
 export interface BehaviorStamp extends BrushStamp {
+  pixelSourceAlpha?:number
+  pixelSourceKey?:number
+  pixelSourcePosition?:readonly[number,number]
   cosmeticPen?:boolean
   sprayImageHsv?:readonly[number,number,number]
   polygon?:PolygonGeometry
@@ -747,6 +750,22 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const opacityScale = dynamic('opacity', 15) * (t ? 1 - t.opacity * (1 - taper) : 1)
   const mix=behavior?.colorMix
   let sourceColor=color
+  const source=options.geometryOnly?undefined:behavior?.pixelColorSource
+  const pixel:Pick<BehaviorStamp,'pixelSourceAlpha'|'pixelSourceKey'|'pixelSourcePosition'>={}
+  if(source==='gradient'){
+    const stop=sampleBrushGradient(state.execution!.brushSource!,1)
+    sourceColor=stop.color
+    pixel.pixelSourceAlpha=stop.alpha
+  }else if(source==='uniform_random'){
+    const rng=state.sequentialRandom?KritaRandomSource.restore(state.sequentialRandom):new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed)
+    const blue=rng.generate(0,255),green=rng.generate(0,255),red=rng.generate(0,255)
+    sourceColor=[red/255,green/255,blue/255]
+    state.sequentialRandom=rng.snapshot()
+  }else if(source==='total_random'){
+    pixel.pixelSourceKey=autoMaskNoiseKey(state.execution!.brushRandom!.strokeSeed,state.dabSequence??0,0,1)
+  }else if(source==='pattern'||source==='lockedpattern'){
+    pixel.pixelSourcePosition=[dab.x,dab.y]
+  }
   if(mix&&!options.geometryOnly){
     const background=state.execution?.brushSource?.background
     if(!background||background[3]!==255)throw Error('Pixel Color Mix requires a captured opaque background')
@@ -836,7 +855,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const sprayColor=spray ? hsvAdjustColor(adjustedColor,spray.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray.value*brushDabRandom(spraySeed,16+colorIndex*16+6)) : adjustedColor
     const hasColor = behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness
     return {
-      ...stamp, ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
+      ...stamp, ...pixel, ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
       flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * dynamic('flow', 22 + i * 8) * Math.exp(-state.distance*(behavior?.falloff??0)*4),
       ...(brush.hatching?{hatching:hatchingPlacement(brush.hatching,Object.fromEntries((['angle','cross','separation','thickness']as const).map((key,j)=>[key,(brush.hatching!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(0xf6000+j*16+i)),1)]))as {angle:number;cross:number;separation:number;thickness:number})}:{}),
       ...(lightness===undefined?{}:{lightnessStrength:lightness}),

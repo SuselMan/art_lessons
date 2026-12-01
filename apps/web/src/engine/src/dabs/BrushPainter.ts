@@ -7,6 +7,7 @@ import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import{hasGihRandom234Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
 import{usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
+import{brushUsesCanvasPattern}from'@grafetto/shared'
 import{hasBristleInitializationScope,hasBristleSoak139Scope,hasBristleSource143Scope,hasBristleWash135Scope,hasExperimentCurrentPattern158Scope,hasFilterBitmapMaskScope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
 import{hasParticleMask212Candidate,hasStationary195Scope}from'@grafetto/shared'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'../presets/nativeBrushFeatures'
@@ -384,12 +385,12 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   preparePolygon():void{this.behavior.preparePolygon()}
   prepareExperimentPatternPrograms():void{this.behavior.prepareExperimentPattern()}
   prepareExperimentPattern(brush:BrushDescriptor,pattern:BrushPattern|undefined):void{
-    if(!hasExperimentCurrentPattern158Scope(brush)||!isBrushPattern(pattern))throw Error('Experiment158 requires a captured pattern or none')
+    if(!brushUsesCanvasPattern(brush)||!isBrushPattern(pattern))throw Error('Experiment158 requires a captured pattern or none')
     const resources=bindBrushPattern(brushPreparationResources(brush),pattern)
     assertNativeImageAdmission(resources,this.imageDimensionLimit())
     const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))
     let failed=false
-    try{this.behavior.prepareExperimentPattern();for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{if(failed){try{release()}catch{/* Preserve first error. */}}else release()}
+    try{if(hasExperimentCurrentPattern158Scope(brush))this.behavior.prepareExperimentPattern();for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{if(failed){try{release()}catch{/* Preserve first error. */}}else release()}
   }
   prepareHatching(noisy=false):void{this.behavior.prepareHatching(noisy)}
   prepareCloneHealing152():void{this.behavior.prepareCloneHealing152()}
