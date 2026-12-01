@@ -754,6 +754,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const weight=factor===1?255:Math.floor(factor*256)
     sourceColor=color.map((v,i)=>(v*weight+(background[i]/255)*(255-weight))/255) as [number,number,number]
   }
+  if(behavior?.colorSource?.kind==='uniformRandom'&&!options.geometryOnly){
+    // Krita KisUniformRandomColorSource: three integer draws in 0..255 per dab.
+    sourceColor=[0,1,2].map(i=>Math.floor(rand(0xc1000+i)*256)/255) as [number,number,number]
+  }
   const adjustment=behavior?.colorAdjustment
   const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
   const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)

@@ -516,6 +516,7 @@ export interface BrushLibrary {
 }
 
 import { hasRoundMarker258Scope,markerControls } from './brushRoundMarker258.js'
+import { hasPixelUniformRandom290Scope } from './brushUniformRandom290.js'
 
 /** These ordinary paintops apply an incremental alpha mask before their own compositing. */
 export function incrementalAlphaGeometryFamily(value: unknown): 'hatching' | 'clone' | 'tangentNormal' | undefined {
@@ -658,6 +659,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
+    if((d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined)&&(maskRoot!==undefined||!hasPixelUniformRandom290Scope(d)))return false
     if(d.version===273&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===208&&(maskRoot!==undefined||!hasGridWash137Scope(d)))return false

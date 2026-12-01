@@ -1383,7 +1383,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.colorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const inkMapper=this.bristleInkMapper(brush,state)
     const incoming = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the

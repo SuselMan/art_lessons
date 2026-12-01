@@ -1142,6 +1142,10 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==231:
             from pixel_pressurein231 import pixel_pressurein231_scope
             if depth or not pixel_pressurein231_scope(d):raise ValueError('Invalid Pixel PressureIn231 scope')
+        source290=d.get('behavior') if isinstance(d,dict) else None
+        if isinstance(d,dict) and (d.get('version')==290 or isinstance(source290,dict) and 'colorSource' in source290):
+            from pixel_uniform_random290 import pixel_uniform_random290_scope
+            if depth or not pixel_uniform_random290_scope(d):raise ValueError('Invalid Pixel UniformRandom290 scope')
         if isinstance(d,dict) and d.get('version')==230:
             from pixel_darken230 import pixel_darken230_scope
             if depth or not pixel_darken230_scope(d):raise ValueError('Invalid Pixel Darken230 scope')

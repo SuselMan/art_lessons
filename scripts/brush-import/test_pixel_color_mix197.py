@@ -21,6 +21,9 @@ class PixelColorMix197(unittest.TestCase):
                     notes=[n for n in row['compatibility'] if n['feature']=='colorSource']
                     if source in ('plain','future_source'):
                         self.assertEqual(notes,[])
+                    elif source=='uniform_random':
+                        self.assertEqual(notes,[])
+                        self.assertEqual(row['descriptor']['behavior']['colorSource'],{'version':1,'kind':'uniformRandom'})
                     else:
                         self.assertEqual(len(notes),1)
                         self.assertEqual(notes[0]['status'],'unsupported')

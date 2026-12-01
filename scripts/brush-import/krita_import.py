@@ -2637,7 +2637,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))
     # Krita's IMAGESTAMP takes its own pixels, not the selected color source.
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
-    color_source=source_type
+    color_source=source_type;uniform_random290=False
     if engine=='paintbrush' and application!=1 and not source_is_plain:
         # setupMaskingBrushPainter creates a separate white-on-black GrayA
         # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
@@ -2650,6 +2650,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         elif application==3:
             pattern_fallback=' If no canvas pattern is available, Krita falls back to plain color.' if color_source in ('pattern','lockedpattern') else ''
             notes.append(compatibility('colorSource', 'Krita GRADIENTMAP with nonuniform '+color_source+' uses source pixels when a canvas gradient and the selected source are available; this source is not retained.'+pattern_fallback+' Without a valid gradient Krita uses a red fallback. Canvas resources are selected at stroke time.', 'unsupported'))
+        elif color_source=='uniform_random' and application==0 and not depth and not _masking_painter:
+            uniform_random290=True
         else:
             notes.append(compatibility('colorSource', 'Krita color source '+color_source+' is not retained; the foreground-color approximation is used.', 'unsupported'))
     warnings.extend(n['feature']+': '+n['detail'] for n in notes if n['status']!='supported')
@@ -3003,6 +3005,19 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             d['version']=old_version;del behavior['dynamics']['brightness']
             if not behavior['dynamics']:del behavior['dynamics']
             note=compatibility('darken230','Pressure Darken outside the closed root230 scope is not implemented.','unsupported')
+            notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if uniform_random290:
+        behavior['colorSource']={'version':1,'kind':'uniformRandom'}
+        old_version=d['version'];d['version']=290
+        from pixel_uniform_random290 import pixel_uniform_random290_scope
+        if old_version<188 and not COMPONENT190.get() and pixel_uniform_random290_scope(d):
+            # Krita draws three generate(0,255) values per dab, but syncs resources twice per dab
+            # (queue and async job), so its own sequence is not reproducible; the distribution is.
+            note=compatibility('uniformRandom290','Krita uniform_random draws one random RGB per dab; Grafetto keeps the uniform 8-bit distribution with a deterministic per-dab seed. Krita resyncs color twice per dab, so its exact color sequence is not reproducible.')
+            notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+        else:
+            d['version']=old_version;del behavior['colorSource']
+            note=compatibility('colorSource','Krita color source uniform_random outside the closed root290 scope is not retained; the foreground-color approximation is used.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if thin_ratio:
         from pixel_thin233 import pixel_thin233_scope

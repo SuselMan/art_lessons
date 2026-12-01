@@ -11,7 +11,7 @@ from test_krita import kpp
 
 class RandomOptionTests(unittest.TestCase):
     def test_pixel_color_source_is_reported_only_when_used(self):
-        for source in ('gradient','uniform_random','total_random','pattern','lockedpattern'):
+        for source in ('gradient','total_random','pattern','lockedpattern'):
             with self.subTest(source=source):
                 result=self.brush({'ColorSource/Type':source})
                 notes=[n for n in result['compatibility'] if n['feature']=='colorSource']
@@ -23,6 +23,18 @@ class RandomOptionTests(unittest.TestCase):
             self.assertFalse(any(n['feature']=='colorSource' for n in self.brush(params)['compatibility']))
         combined=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixSensor':'<params id="pressure"/>','PaintOpAction':'2'})
         self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in combined['compatibility']))
+
+    def test_uniform_random_color_source_is_retained_in_closed_root_pixel290(self):
+        result=self.brush({'ColorSource/Type':'uniform_random'});d=result['descriptor']
+        self.assertEqual(d['version'],290)
+        self.assertEqual(d['behavior']['colorSource'],{'version':1,'kind':'uniformRandom'})
+        self.assertFalse(any(n['feature']=='colorSource' for n in result['compatibility']))
+        self.assertTrue(any(n['feature']=='uniformRandom290' and n['status']=='approximate' for n in result['compatibility']))
+        outside=self.brush({'ColorSource/Type':'uniform_random','CompositeOp':'multiply'})
+        self.assertNotEqual(outside['descriptor']['version'],290)
+        self.assertNotIn('colorSource',outside['descriptor']['behavior'])
+        self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in outside['compatibility']))
+        self.assertTrue(any(w.startswith('colorSource:') for w in outside['warnings']))
 
     def test_image_stamp_ignores_selected_color_source(self):
         image=Image.new('RGBA',(2,2),(40,80,160,255));raw=io.BytesIO();image.save(raw,format='PNG')
