@@ -1076,8 +1076,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    const proxy=new Proxy(scratch,{get:(target,key)=>key==='brushBehavior'?staged:typeof Reflect.get(target,key)==='function'?Reflect.get(target,key).bind(target):Reflect.get(target,key),set:(target,key,value)=>{if(key==='brushBehavior'){staged=value;return true}return Reflect.set(target,key,value)}})
    const result=this.healingPass.withHealedPatch(source,rect,offset,(w,h)=>this.ctx.acquireSprayScratch!(w,h),bytes=>this.ctx.reserveCanonicalBeginSource!(runtime.binding,bytes),(patch)=>{
     this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,undefined,{tiles,destinations})
-    // Normal directOver mask already contains captured global opacity ONCE.
-    this.healingPass!.compositePreparedPatch(source,patch,rect,destinations,1)
+    if(brush.cloneSourceOrigin){
+     for(const {tile,mask} of destinations){
+      source.assertCurrent()
+      const original=scratch.getOrCreate(tile.buffer).original
+      const temporary=scratch.brushCeiling(tile.buffer)
+      const previous=scratch.brushCeilingCopy(tile.buffer)
+      this.clonePass!.paintPreparedCopy(tile,rect,mask,patch,{x:rect.minX-tile.originX,y:rect.minY-tile.originY},
+       {original,temporary,previous},staged.opacity)
+     }
+    }else{
+     this.healingPass!.compositePreparedPatch(source,patch,rect,destinations,1)
+    }
    },new Set(tiles.map(t=>t.buffer.texture)))
    if(result.kind==='notReady')throw new CanonicalBeginBlocked(result,accepted)
    scratch.brushBehavior=staged;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase:false,runtime});target.markContentPainted(rect);accepted++
@@ -1180,6 +1190,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.particle&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='particle')&&!hasParticleTimer157Scope(brush)||effectiveErase)throw Error('Invalid Particle timer157 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(brush.deform&&brush.behavior?.timing)throw Error('Deform timer160 requires the ordinary SmudgePainter path')
     const healing=brush.clone?.healing!==undefined
+    const indirectClone=!!brush.cloneSourceOrigin
     if(healing){const source=scratch.canonicalSource;if(!hasCloneHealing152Scope(brush)||effectiveErase||runtime?.capability!=='cloneHealing152'||!source||source.capability!=='cloneHealing152'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Healing152 requires prepared canonical BEGIN');source.assertCurrent();if(!this.healingPass)throw Error('Healing152 not prepared');this.healingPass.assertPrepared();if(!healingRequest){this.paintHealing152Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}}
     const sprayRectangleNoise155=hasSprayRectangleNoise155Scope(brush)
     if(brush.spray&&brush.version===155&&(!sprayRectangleNoise155||effectiveErase))throw Error('Invalid Spray rectangle noise155 scope')
@@ -1477,7 +1488,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return emitted.map(inkMapper).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
-        let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' ? state.opacity : 1))
+        let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone ? state.opacity : 1))
         let placedFlow=flow*st.flowScale
         let wash
         if(brush.tangentNormal?.alphaDarken){
@@ -2048,7 +2059,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         if(!source)throw Error('Clone requires a recorded source')
         const footprint=brush.cloneSourceOrigin&&stamps[0]?footprintFor(stamps[0],0):undefined
         const offset=footprint?nativeCloneSourceOffset(footprint,source,brush.clone.moveSourcePoint):undefined
-        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset)
+        const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original}:undefined
+        ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset,indirect)
         continue
       }
       if(filter147){
