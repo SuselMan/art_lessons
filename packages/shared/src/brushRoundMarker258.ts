@@ -1,3 +1,4 @@
+import { BRUSH_BLEND_MODES } from './brushBehavior.js'
 import { isBrushCurve } from './brushCurves.js'
 
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v)
@@ -19,5 +20,5 @@ export function hasRoundMarker258Scope(value:unknown):boolean {
    if(!object(pressure)||!keys(pressure,['control','minimum','jitter','curve'])||pressure.control!=='pressure'||pressure.minimum!==0||pressure.jitter!==0||!isBrushCurve(pressure.curve,1))return false
  }
  const r=behavior.rendering
- return object(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'])&&r.mode==='buildUp'&&r.accumulation==='maxAlpha'&&r.blendMode==='normal'&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
+ return object(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'])&&r.mode==='buildUp'&&r.accumulation==='maxAlpha'&&BRUSH_BLEND_MODES.some(mode=>mode===r.blendMode&&mode!=='hardMix')&&(!behavior.erase||r.blendMode==='normal')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
 }

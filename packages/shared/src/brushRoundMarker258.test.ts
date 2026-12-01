@@ -7,10 +7,11 @@ it('accepts only the bounded untimed marker root',()=>{
  expect(hasRoundMarker258Scope(d)).toBe(true)
  const library=(descriptor:unknown)=>({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'marker',source:'test',warnings:[],descriptor}]})
  expect(isBrushLibrary(library(d))).toBe(true)
+ expect(isBrushLibrary(library({...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,blendMode:'multiply'}}}))).toBe(true)
  for(const bad of [
   {...d,version:true}, {...d,sizeByPressure:[[0,2],[1,2]]}, {...d,pressureSmoothingPx:1},
   {...d,behavior:{...d.behavior,dual:{brush:{}}}}, {...d,behavior:{...d.behavior,spacing:{...d.behavior.spacing,dynamics:[]}}},
-  {...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,blendMode:'multiply'}}},
+  {...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,blendMode:'unregistered'}}},
   {...d,tip:{...d.tip,profile:{...d.tip.profile,antialias:false}}},
  ]){expect(hasRoundMarker258Scope(bad)).toBe(false);expect(isBrushLibrary(library(bad))).toBe(false)}
 })

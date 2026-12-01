@@ -1,6 +1,7 @@
 """Bounded untimed root Round Marker 258 scope."""
 import math
 import re
+from filter_mask192 import MODES
 
 def _number(value, low, high):
     return type(value) in (int,float) and math.isfinite(value) and low <= value <= high
@@ -48,6 +49,7 @@ def has_round_marker258_scope(d):
             or not _curve(pressure.get('curve'))):return False
     rendering=behavior.get('rendering')
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
-            and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode')=='normal'
+            and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode') in MODES.values()
+            and (not behavior.get('erase') or rendering.get('blendMode')=='normal')
             and type(rendering.get('wetEdges')) in (int,float) and rendering['wetEdges']==0
             and type(rendering.get('burntEdges')) in (int,float) and rendering['burntEdges']==0 and rendering.get('burntEdgesMode')=='multiply')

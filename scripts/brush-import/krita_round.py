@@ -86,10 +86,12 @@ def roundmarker_preset(data, root, params, name):
     eraser_mode=_native_bool(params,'EraserMode')
     composite=params.get('CompositeOp','normal')
     eraser=eraser_mode or composite=='erase'
-    # Native effectivePaintOpCompositeOp selects ERASE when EraserMode is on,
-    # before consulting the stored CompositeOp. Other active composites stay closed.
-    if (not eraser and composite != 'normal') or _native_bool(params,'Krita/erase'):
-        raise ValueError('Round-marker supports only normal or erase compositing')
+    # The marker builds its max-alpha coverage before the painter composites
+    # the complete stroke onto the destination. Erase overrides the stored ID.
+    from filter_mask192 import MODES
+    blend_mode='normal' if eraser else MODES.get(composite)
+    if blend_mode is None or _native_bool(params,'Krita/erase'):
+        raise ValueError('Unsupported round-marker compositing: '+str(composite))
 
     def value(key, default, low, high):
         try:
@@ -142,7 +144,7 @@ def roundmarker_preset(data, root, params, name):
                 'hardness': 1, 'aspect': 1, 'angle': 0, 'rotation': 'fixed'}
     d['behavior'] = {'version': 2, 'spacing': profile,
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
-                                   'blendMode': 'normal', 'wetEdges': 0, 'burntEdges': 0,
+                                   'blendMode': blend_mode, 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
     if eraser:d['behavior']['erase']=True
     # The scoped marker profile records native size/scale in double precision.

@@ -200,7 +200,11 @@ class RoundMarkerTests(unittest.TestCase):
                 row=self.read({'EraserMode':'true','CompositeOp':mode});actual=dict(row['descriptor']);expected=dict(baseline)
                 actual.pop('id');expected.pop('id');self.assertEqual(actual,expected)
                 self.assertTrue(actual['behavior']['erase'])
-                self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':mode},fail=True))
+                if mode=='multiply':
+                    rendering=self.read({'CompositeOp':mode})['descriptor']['behavior']['rendering']
+                    self.assertEqual((rendering['blendMode'],rendering['accumulation']),('multiply','maxAlpha'))
+                else:
+                    self.assertIn('compositing',self.read({'EraserMode':'false','CompositeOp':mode},fail=True))
 
     def test_size_checked_and_curve_flags_use_qt_boolean(self):
         for checked in ('yes','no'):
@@ -378,7 +382,7 @@ class RoundMarkerTests(unittest.TestCase):
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
         for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),({'FlowValue':'.5'},'flow'),
-                           ({'CompositeOp':'multiply'},'compositing'),
+                           ({'CompositeOp':'not-a-composite'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),
                            ({'OpacityValue':'1.1'},'OpacityValue'),({'diameter':'0'},'diameter')]:
             with self.subTest(params=params):self.assertIn(key,self.read(params,True))
