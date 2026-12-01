@@ -113,8 +113,8 @@ def roundmarker_preset(data, root, params, name):
     from round_marker258 import marker_controls
     def request_controls(option,notes):
         from krita_import import size_like_controls
-        controls=size_like_controls(params,option,notes)
-        for c in controls:
+        controls=size_like_controls(params,option,notes,allow_time=True)
+        for c in [leaf for control in controls for leaf in [control,*control.get('combine',{}).get('scaling',[]),*control.get('combine',{}).get('additive',[])]]:
             c['control']={'tiltX':'kritaXTiltDegrees','tiltY':'kritaYTiltDegrees','tiltElevation':'kritaDeclination'}.get(c['control'],c['control'])
         return controls
     spacing_controls=[]
@@ -129,6 +129,8 @@ def roundmarker_preset(data, root, params, name):
             raise ValueError('Unsupported round-marker Spacing sensors')
         coefficient*=value('SpacingValue',1,0,1)
     if auto and 0 < coefficient < .001:
+        if any(c.get('combine',{}).get('constant',1)<1 for c in spacing_controls) and value('autoSpacingCoeff',1,0,100)>.5/math.sqrt(100000):
+            raise ValueError('Subminimum auto coefficient with amplified Round Marker spacing expression')
         # sqrt(maximum recorded diameter of 100000) * .001 is below
         # the distance sampler's .5px floor, even at full pressure.
         coefficient = 0

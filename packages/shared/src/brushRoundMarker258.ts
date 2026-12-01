@@ -1,4 +1,4 @@
-import { BRUSH_BLEND_MODES } from './brushBehavior.js'
+import { BRUSH_BLEND_MODES, isBrushBehavior } from './brushBehavior.js'
 import { isBrushCurve } from './brushCurves.js'
 
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v)
@@ -7,11 +7,15 @@ const within=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFi
 const unitCurve=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&within(p[0],0,1)&&p[1]===1)&&isBrushCurve(v,1)
 
 export function markerControls(controls:unknown):boolean {
- return Array.isArray(controls)&&controls.length>=1&&controls.length<=4&&controls.every(c=>
-   object(c)&&(c.control==='distance'||c.control==='dabProgress'
-     ?keys(c,['control','minimum','jitter','curve','period','periodic'])&&Number.isInteger(c.period)&&within(c.period,1,c.control==='distance'?2147483647:1000000)&&typeof c.periodic==='boolean'
-     :keys(c,['control','minimum','jitter','curve'])&&['pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'].includes(String(c.control)))&&
-   c.minimum===0&&c.jitter===0&&isBrushCurve(c.curve,1))
+ const leaf=(c:unknown):boolean=>object(c)&&keys(c,['control','minimum','jitter','curve','period','periodic','randomSource'])&&
+   ['pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','distance','dabProgress','time','random','strokeRandom','tiltDirection'].includes(String(c.control))&&
+   (c.control==='strokeRandom'?object(c.randomSource)&&c.randomSource.kind==='qt5Taus88':c.randomSource===undefined)&&
+   c.minimum===0&&c.jitter===0&&isBrushCurve(c.curve,1)
+ return Array.isArray(controls)&&controls.length>=1&&controls.length<=4&&controls.every(c=>{
+   if(!object(c)||!isBrushBehavior({version:2,dynamics:{size:c}}))return false
+   const expr=c.combine
+   return expr===undefined?leaf(c):object(expr)&&expr.policy===undefined&&expr.absolute===undefined&&Array.isArray(expr.scaling)&&Array.isArray(expr.additive)&&[...expr.scaling,...expr.additive].every(leaf)
+ })
 }
 
 /** Deliberately narrow, untimed root-only profile. */
