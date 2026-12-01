@@ -1077,10 +1077,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)
     }
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
-    if(brush.version===258&&(!hasRoundMarker258Scope(brush)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
+    if((brush.version===258||brush.markerComposite)&&(!hasRoundMarker258Scope(brush,brush.version===195)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
     const markerBinding=this.bindings.get(scratch)
     if(capturesThinPixelGeometry(brush))assertBrushSourceInputs(brush,dabs,endpoint,execution)
-    if((brush.version===258||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
+    if((brush.version===258||brush.markerComposite||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
     if ((brush.version === 268 || isPixelModuloMode(brush.behavior?.rendering?.blendMode)) &&
         (!hasPixelModuloScope(brush) || effectiveErase)) throw Error('Invalid Pixel Modulo scope')
     if((brush.version===254||['hsyTint','hsyLuminize','hsyIncreaseSaturation','hsyDecreaseSaturation','hsyIncreaseLuminosity','hsyDecreaseLuminosity'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsy254Scope(brush)||effectiveErase))throw Error('Invalid PixelHsy254 scope')
@@ -1206,7 +1206,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // random seed or direction from that request. Keep finish processing for
     // an already initialized stroke even when the entire batch is rejected.
     const timedMarker = brush.version===195 && brush.tip.profile?.kind==='circleBand'
-    if(timedMarker && brush.tip.profile?.kind==='circleBand' && brush.tip.profile.sizeDynamics && dabs.some(dab=>dab.markerSourceSize===undefined))throw Error('Missing authored Round Marker size')
+    if(timedMarker && brush.tip.profile?.kind==='circleBand' && (brush.markerComposite||brush.tip.profile.sizeDynamics) && dabs.some(dab=>dab.markerSourceSize===undefined))throw Error('Missing authored Round Marker size')
     if(brush.version===258 || timedMarker)dabs=dabs
       .filter(dab=>timedMarker && dab.markerSourceSize===undefined || roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!))
       .map(dab=>dab.markerSourceSize===undefined?dab:{...dab,size:dab.markerSourceSize*dab.markerSourceScale!})
@@ -1268,7 +1268,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!view)throw Error('Pixel original RGBA frame was not prepared')
       view.assertCurrent();return view
     }
-    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
+    if(!filter147&&!sprayWash&&!particleWash&&!bristleWash)this.bindings.set(scratch, { target, preset, brush, pressure, color, execution, effectiveErase, runtime, maskResourceRoot190, ...(brush.version===258||brush.markerComposite?{markerSignature:marker258Signature(brush)}:{}),...(imageEraseSignature?{imageEraseSignature}:{}) })
     if(brush.mypaint){(this.mypaintPass??=new MyPaintStrokePainter()).paint(target,dabs,brush,color,pressure,scratch,execution,finish,endpoint);return}
     if(!dabs.length&&!scratch.brushBehavior&&brush.tip.generatorSize){
       if(autoGeneratorSignature!==undefined)scratch.autoGeneratorSignature=autoGeneratorSignature

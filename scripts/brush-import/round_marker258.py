@@ -38,9 +38,9 @@ def marker_controls(controls):
         and _number(c.get('minimum'),0,0) and _number(c.get('jitter'),0,0)
         and _curve(c.get('curve')) for c in controls)
 
-def has_round_marker258_scope(d):
+def has_round_marker258_scope(d, *, timed=False):
     if not _keys(d,{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior','markerComposite'}):return False
-    if (type(d.get('version')) is not int or d['version']!=258 or not isinstance(d.get('id'),str) or not re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id'])
+    if (type(d.get('version')) is not int or d['version']!=(195 if timed else 258) or not isinstance(d.get('id'),str) or not re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id'])
         or d.get('model')!='stamp' or d.get('category')!='paint' or type(d.get('paperInteraction')) not in (int,float) or d['paperInteraction']!=0
         or type(d.get('flow')) not in (int,float) or d['flow']!=1 or d.get('flowPer')!='stamp' or not _number(d.get('opacity'),0,1)
         or type(d.get('pressureSmoothingPx')) not in (int,float) or d['pressureSmoothingPx']!=0 or not _number(d.get('spacing'),.000001,2) or not _curve(d.get('sizeByPressure'))):return False
@@ -52,7 +52,7 @@ def has_round_marker258_scope(d):
     profile=tip.get('profile')
     if not _keys(profile,{'kind','antialias','sizeDynamics'}) or profile.get('kind')!='circleBand' or profile.get('antialias') is not True or 'sizeDynamics' in profile and not marker_controls(profile['sizeDynamics']):return False
     behavior=d.get('behavior')
-    if not _keys(behavior,{'version','spacing','rendering','erase'}) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
+    if not _keys(behavior,{'version','spacing','rendering','erase'} | ({'timing'} if timed else set())) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
     spacing=behavior.get('spacing')
     if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
     if 'dynamics' in spacing and not marker_controls(spacing['dynamics']):return False

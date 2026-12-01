@@ -224,6 +224,10 @@ class RoundMarkerTests(unittest.TestCase):
             self.assertEqual(descriptor['markerComposite'],mode)
             self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'maxAlpha')
             convert.validate_portable_profile(descriptor)
+            from stationary195 import validate_portable195
+            timed=self.read({'CompositeOp':raw,'PaintOpSettings/isAirbrushing':'true'})['descriptor']
+            self.assertEqual((timed['version'],timed['markerComposite']),(195,mode))
+            validate_portable195(timed,{},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={})
 
     def test_eraser_overrides_stored_composite(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']

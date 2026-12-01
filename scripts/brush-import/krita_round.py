@@ -89,9 +89,9 @@ def roundmarker_preset(data, root, params, name):
     # the complete stroke onto the destination. Erase overrides the stored ID.
     from filter_mask192 import MODES
     from color_smudge193 import NATIVE_MODES
-    special=NATIVE_MODES.get(composite) if not eraser and not TIMING195.get() else None
+    special=NATIVE_MODES.get(composite) if not eraser else None
     if special not in ('grainMerge','grainExtract','negation'):special=None
-    if composite=='copy' and not eraser and not TIMING195.get():special='copy'
+    if composite=='copy' and not eraser:special='copy'
     blend_mode='normal' if eraser or special else MODES.get(composite)
     if blend_mode is None or _native_bool(params,'Krita/erase'):
         raise ValueError('Unsupported round-marker compositing: '+str(composite))
