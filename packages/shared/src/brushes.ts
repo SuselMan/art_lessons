@@ -115,7 +115,7 @@ export type{BrushFilter,NativeFilterMask192,KritaSpatialFilter}from'./brushFilte
 export{hasFilterHostInitial186Scope,hasFilterBitmap169Scope,hasFilterBitmap179Scope,hasFilterBitmapMaskScope,hasFilterSmudge147Scope,isFilterDescriptor,isPosterizeBrushFilter}from'./brushFilter.js'
 import{hasWideStationaryDeformSpacing,hasDeformTimer160Scope,hasDeformOldData145Scope,hasDeformWide214Scope,isDeformDescriptor,type BrushDeform}from'./brushDeform.js'
 export type{BrushDeform}from'./brushDeform.js'
-export{hasDeformTimer160Scope,hasDeformOldData145Scope,hasDeformWide214Scope}from'./brushDeform.js'
+export{hasDeformTimer160Scope,hasDeformOldData145Scope,hasDeformWide214Scope,usesDeformErase}from'./brushDeform.js'
 import{hasExperimentCurrentPattern158Scope,isExperimentDescriptor,type BrushExperiment}from'./brushExperiment.js'
 import{hasPixelAlignment211Scope}from'./brushPixelAlignment.js'
 export{hasPixelAlignment211Scope}from'./brushPixelAlignment.js'

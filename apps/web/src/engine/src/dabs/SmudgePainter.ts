@@ -2,7 +2,7 @@ import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Sc
 import{usesNativeSmudgeTexture}from'../presets/nativeBrushFeatures'
 import{hasGridWash137Scope}from'../presets/stationary195Scopes'
 import{hasDeformOldData145Scope}from'../presets/stationary195Scopes'
-import{hasStationary195Scope}from'@grafetto/shared'
+import{hasStationary195Scope,usesDeformErase}from'@grafetto/shared'
 import{usesNativeSmudgeFeatures}from'../presets/nativeBrushFeatures'
 import {COLOR_SMUDGE193_UNIFORMS,colorSmudge193Fragment,colorSmudge193CompositeCode} from '../raster/colorSmudge193Shader'
 import {prepareVariableGih,usesVariableGih,variableGihStamp} from '../presets/gihFramePreparation'
@@ -760,10 +760,7 @@ export class SmudgePainter {
    * Source dependencies/replay ordering are the common canvas mixer contract. */
   private paintDeformDab(target:SmudgeLayer,dab:Dab,paint:MixerPaint,state:BrushBehaviorState,frozen?:CanonicalBeginSource):void{
     const brush=paint.brush!,g=brush.deform!,motion=state.deform??={counter:1}
-    // Older Deform descriptors replay with their original COPY/OVER selection.
-    const spacing=brush.behavior?.spacing?.coefficient??0
-    const erase=brush.behavior?.erase===true && spacing>100 && spacing<=500
-      && (brush.version===214||brush.version===195||brush.version===270)
+    const erase=usesDeformErase(brush)
     const composite=erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
     for(const stamp of behaviorStampsForDab(brush,dab,state,paint.color)){
       const request=deformRequest(g,dab,stamp,paint.sizeMultiplier,motion,state.seed)

@@ -18,12 +18,13 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     spacing=number('Brush/spacing',.3,.001,10)/(2*scale)
     wide_spacing=spacing>100
     composite=params.get('CompositeOp','normal' if wide_spacing else 'copy')
-    erase=wide_spacing and (_native_bool(params,'EraserMode') or composite=='erase')
+    erase=(_native_bool(params,'EraserMode') or composite=='erase')
     if wide_spacing and (spacing>500 or not root_brush or _native_bool(params,'MaskingBrush/Enabled')):
         raise ValueError('Deform wide spacing requires a root brush without an independent mask')
     if wide_spacing and _native_bool(params,'Krita/erase') and not erase:
         raise ValueError('Legacy Krita/erase alone does not establish native Deform erase')
-    if not wide_spacing and enabled(params.get('EraserMode')):raise ValueError('Deform eraser is unsupported')
+    if erase and (not root_brush or _native_bool(params,'MaskingBrush/Enabled')):
+        raise ValueError('Deform erase requires a root brush without an independent mask')
     if not erase and composite not in ('copy','normal'):raise ValueError('Unsupported Deform composition')
     old_data=_native_bool(params,'Deform/useOldData') if wide_spacing else enabled(params.get('Deform/useOldData'))
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
@@ -102,7 +103,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         from deform_timer160 import deform_timer160_scope
         d['version']=270 if wide_spacing else 165 if 'rateDynamics'in timing else 160;b['timing']=timing
         if not deform_timer160_scope(d):raise ValueError('Deform160 outside closed root scope')
-    if not old_data and not timer and not wide_spacing and not TIMING195.get():
+    if not old_data and not timer and not wide_spacing and not erase and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):
             result['compatibility'].append(compatibility('deformTilt215','Krita axis tilt normalization is retained for size, opacity and rotation scaling; native device input and rendered strokes require comparison.'))

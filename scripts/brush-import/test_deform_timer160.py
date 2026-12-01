@@ -28,16 +28,19 @@ class DeformTimer160Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make(wide+'<param name="Krita/erase">no</param>',default=True)
 
-    def test_wide_effective_erase_retains_source_and_clock(self):
+    def test_effective_erase_retains_source_and_clock(self):
         wide='<param name="Brush/scale">.01</param><param name="Brush/spacing">5</param>'
         old='<param name="Deform/useOldData">true</param>'
         timer='<param name="PaintOpSettings/isAirbrushing">true</param>'
         for mode,flags in [('erase',''),('multiply','<param name="EraserMode">no</param>')]:
-            for options,source,version in [({'default':True},'',214),({'default':True},old,214),
-                                          ({'default':True},timer,195),({'default':True},old+timer,195),
-                                          ({'timed':True},old+timer,270)]:
+            for spacing,options,source,version in [(wide,{'default':True},'',214),(wide,{'default':True},old,214),
+                                                  (wide,{'default':True},timer,195),(wide,{'default':True},old+timer,195),
+                                                  (wide,{'timed':True},old+timer,270),
+                                                  ('',{'default':True},'',51),('',{'default':True},old,145),
+                                                  ('',{'default':True},timer,195),('',{'default':True},old+timer,195),
+                                                  ('',{'timed':True},old+timer,160)]:
                 with self.subTest(mode=mode,version=version,source=source):
-                    record=self.make(wide+flags+source,mode=mode,**options)
+                    record=self.make(spacing+flags+source,mode=mode,**options)
                     d=record['descriptor']
                     self.assertEqual(d['version'],version)
                     self.assertIs(d['behavior']['erase'],True)
@@ -67,9 +70,9 @@ class DeformTimer160Tests(unittest.TestCase):
     def test_false_true_untimed_preserve_complete_historical51_145_records(self):
         for p,v in [('',51),('<param name="Deform/useOldData">true</param>',145)]:
             a=self.make(p);self.assertEqual(a,self.make(p,timed=True));self.assertEqual(a,self.make(p,default=True));self.assertEqual(a['descriptor']['version'],v)
-    def test_alias_no_old_rate_dynamic_ignore_and_erase_rejected(self):
+    def test_alias_no_old_rate_dynamic_and_ignore_rejected(self):
         old='<param name="Deform/useOldData">true</param>';timer='<param name="PaintOpSettings/isAirbrushing">true</param>'
-        for p in [old+'<param name="AirbrushOption/isAirbrushing">true</param>',timer,old+timer+'<param name="PressureRate">true</param><param name="RateSensor">&lt;params id="fuzzy"/&gt;</param>',old+timer+'<param name="PaintOpSettings/rate">0</param>',old+timer+'<param name="PaintOpSettings/ignoreSpacing">true</param>',old+timer+'<param name="EraserMode">true</param>']:
+        for p in [old+'<param name="AirbrushOption/isAirbrushing">true</param>',timer,old+timer+'<param name="PressureRate">true</param><param name="RateSensor">&lt;params id="fuzzy"/&gt;</param>',old+timer+'<param name="PaintOpSettings/rate">0</param>',old+timer+'<param name="PaintOpSettings/ignoreSpacing">true</param>']:
             with self.assertRaises(ValueError):self.make(p,timed=True)
         # Native settings legacy fallback alone is NOT checked AirbrushOptionData.
         legacy=old+'<param name="Deform/useMovementPaint">true</param>';self.assertEqual(self.make(legacy),self.make(legacy,timed=True));self.assertEqual(self.make(legacy)['descriptor']['version'],145)

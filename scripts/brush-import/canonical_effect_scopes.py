@@ -45,7 +45,13 @@ def validate_canonical_effect_scopes(d,depth=0):
     if _record(deform)and 'sourcePolicy'in deform:
         b=d.get('behavior');m=d.get('mixer');r=b.get('rendering')if _record(b)else None
         from deform_wide214 import deform_wide214_scope
-        allow_erase = d.get('version') == 214 and deform_wide214_scope(d)
+        spacing = b.get('spacing') if _record(b) else None
+        ordinary_erase = (d.get('version') == 145 and _record(b) and b.get('erase') is True
+                          and _record(m) and m.get('smearAlpha') is False
+                          and _record(spacing) and spacing.get('mode') == 'diameter'
+                          and spacing.get('isotropic') is True and _number(spacing.get('coefficient'),0,100)
+                          and spacing['coefficient'] > 0)
+        allow_erase = ordinary_erase or (d.get('version') == 214 and deform_wide214_scope(d))
         if(depth or type(d.get('version'))is not int or d['version'] not in (145,214) or deform.get('sourcePolicy')!='canonical-begin-v1'
            or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'}or type(deform.get('version'))is not int or deform['version']!=1
            or 'nativeAspect'in deform and not _number(deform['nativeAspect'],.01,2) or 'rotationBase'in deform and not _number(deform['rotationBase'],-2*math.pi,2*math.pi) or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
