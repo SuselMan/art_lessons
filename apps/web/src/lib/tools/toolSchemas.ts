@@ -1758,9 +1758,10 @@ export function loadToolSettings(storage: KeyValueStorage, roomId: string): Tool
       values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
     }
     const raw=stored?.[toolId]
-    if(raw?.curveCosmeticWidth===true && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
+    if((raw?.curveCosmeticWidth===true || raw?.sprayZeroDiameter===true) && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
       values.size=0
-      values.curveCosmeticWidth=true
+      if(raw.sprayZeroDiameter===true)values.sprayZeroDiameter=true
+      else values.curveCosmeticWidth=true
     }
     map[toolId] = clampToolSize140(toolId,values)
   }
@@ -1801,6 +1802,7 @@ export function saveToolSettings(storage: KeyValueStorage, roomId: string, setti
       if (descriptor.transient) continue
       values[key] = settings[toolId][key]
     }
+    if(settings[toolId].sprayZeroDiameter===true && values.size===0)values.sprayZeroDiameter=true
     if(settings[toolId].curveCosmeticWidth===true && values.size===0)values.curveCosmeticWidth=true
     persisted[toolId] = values
   }

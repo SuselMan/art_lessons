@@ -585,7 +585,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (b.archived !== undefined && typeof b.archived !== 'boolean') return false
     if (b.sourceDefaults !== undefined && (!record(b.sourceDefaults)
       || Object.keys(b.sourceDefaults).some(key => !['sizePx','opacity','flow'].includes(key))
-      || !numberIn(b.sourceDefaults.sizePx, (record(b.descriptor.curveTrace)&&b.descriptor.curveTrace.version===3)||(record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1)?0:0.01, 10000)
+      || !numberIn(b.sourceDefaults.sizePx, (record(b.descriptor.spray)&&b.descriptor.spray.version===3)||(record(b.descriptor.curveTrace)&&b.descriptor.curveTrace.version===3)||(record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1)?0:0.01, 10000)
       || !numberIn(b.sourceDefaults.opacity, 0, 1) || !numberIn(b.sourceDefaults.flow, 0, 1))) return false
     if (b.preview !== undefined && !isBrushPreview(b.preview)) return false
     if (b.strokePreview !== undefined && !isBrushSampleUrl(b.strokePreview)) return false
@@ -1353,14 +1353,14 @@ export function brushAnimationUsesMode(animation:unknown,mode:string):boolean {
 }
 /** Shared fast-path predicate for client and server packet admission. */
 export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
- return !!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize||brush.version===258||capturesThinPixelGeometry(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
+ return brush.spray?.version===3||!!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize||brush.version===258||capturesThinPixelGeometry(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
   ||brush.tip.animation?.mode==='velocity'||brush.behavior?.dual?.brush.tip.animation?.mode==='velocity'
 }
 
 /** Recorded source channels are mandatory for each opted-in logical request.
  * Empty final chunks have no new request to validate; endpoint-only input does. */
 export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly import('./stroke.js').Dab[], endpoint?: import('./stroke.js').Dab): boolean {
-  const generator=!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize
+  const generator=brush.spray?.version===3||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize
   if(!generator&&(dabs.some(d=>(d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined))||endpoint?.generatorDiameter!==undefined||endpoint?.generatorSourceScale!==undefined))return false
   const stationaryRole=resolveStationary195Role(brush)
   const stationaryMask=stationaryRole!==null&&['pixel','smudge','filter','sketch','spray'].includes(stationaryRole.family)
