@@ -600,11 +600,14 @@ export function createBrushStampFragment(procedural = false, integerImages = fal
       if(profile.x<0.5)return (255.0-brushGaussianTransparency(vec2(p.x,p.y*radii.x/radii.y),radii.x,vec2(profile.y,profile.w)))/255.0;
       if(profile.x<2.5)return (255.0-brushStandardTransparency(p,radii,profile))/255.0;
       vec2 u=p/radii;float q=dot(u,u);
-      if(profile.x>3.5)return brushRadialSoftnessMask(lookup,q,basis,softness);
+      if(profile.x>3.5){
+        if(profile.w>0.5)return brushRadialSoftnessMaskAA(lookup,q,basis,softness,radii);
+        return brushRadialSoftnessMask(lookup,q,basis,softness);
+      }
       return brushRadialCurveMask(lookup,q,profile,radii);
     }
     float brushProceduralMaskWithSpikes(vec2 pixel,mat2 frame,vec4 geometry,vec4 profile,sampler2D lookup,vec4 basis,float softness,float spikes) {
-      if(spikes<2.5)return brushProceduralMaskWithSoftness(pixel,frame,geometry,profile,lookup,basis,softness);
+      if(spikes<2.5&&(profile.x<3.5||profile.w<0.5))return brushProceduralMaskWithSoftness(pixel,frame,geometry,profile,lookup,basis,softness);
       float n=geometry.z;
       if(n<1.5)return brushAutoSpikeAlpha(frame*pixel,geometry.xy,profile,lookup,basis,softness,spikes);
       float sum=0.0;

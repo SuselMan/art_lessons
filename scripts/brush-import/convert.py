@@ -645,6 +645,17 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or not isinstance(behavior,dict) or any(k in behavior for k in ('dual','timing','wetMix','erase','softness'))
                 or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation')!='directOver'):
             raise ValueError('Clone radial AA200 requires an ordinary root Clone brush')
+    radial_aa297=descriptor.get('version')==297
+    if radial_aa297:
+        tip=descriptor.get('tip',{});behavior=descriptor.get('behavior',{});render=behavior.get('rendering',{}) if isinstance(behavior,dict) else {}
+        profile=tip.get('profile') if isinstance(tip,dict) else None
+        if (parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0
+                or not isinstance(profile,dict) or profile.get('antialias') is not True
+                or not (profile.get('kind')=='radialCurveSoftness' or profile.get('kind')=='radialCurve' and isinstance(tip.get('autoShape'),dict) and isinstance(tip.get('autoNoise'),dict))
+                or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
+                or not isinstance(behavior,dict) or any(k in behavior for k in ('dual','timing','wetMix','colorMix'))
+                or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation') not in ('directOver','alphaDarken')):
+            raise ValueError('Radial AA297 requires an ordinary root Pixel brush')
     radial_aa199=descriptor.get('version')==199
     if radial_aa199:
         tip=descriptor.get('tip',{});behavior=descriptor.get('behavior',{});render=behavior.get('rendering',{}) if isinstance(behavior,dict) else {}
@@ -951,7 +962,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
             raise ValueError('Invalid portable standard profile')
     elif profile.get('kind')=='radialCurveSoftness':
         if (set(profile)!={'kind','lookup','resolution','encoding','minimum','span','antialias'}
-                or (not smudge193 and descriptor.get('model')!='stamp') or tip.get('kind')!='procedural'or profile.get('antialias')is not False
+                or (not smudge193 and descriptor.get('model')!='stamp') or tip.get('kind')!='procedural'or (not radial_aa297 and profile.get('antialias')is not False)
                 or profile.get('encoding')!='softness-affine-unorm32be-v1'
                 or not isinstance(profile.get('lookup'),str)or not re.fullmatch(r'asset:[a-f0-9]{64}',profile['lookup'])
                 or type(profile.get('resolution'))is not int or not 1<=profile['resolution']<=40000
@@ -959,7 +970,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or any(key in tip for key in ('imageSampling','alphaThreshold'))):raise ValueError('Invalid portable radial softness profile')
     elif profile.get('kind')=='radialCurve':
         if (set(profile)!={'kind','lookup','resolution','encoding','antialias'}
-                or tip.get('kind')!='procedural' or (type(profile['antialias'])is not bool if filter192 is not None or smudge193 or sketchSpray194 or radial_aa196 or radial_aa199 or clone_radial_aa200 or (mask190 and descriptor.get('version')==190) else profile['antialias']is not False)
+                or tip.get('kind')!='procedural' or (type(profile['antialias'])is not bool if filter192 is not None or smudge193 or sketchSpray194 or radial_aa196 or radial_aa199 or radial_aa297 or clone_radial_aa200 or (mask190 and descriptor.get('version')==190) else profile['antialias']is not False)
                 or profile.get('encoding')!='unorm32be'
                 or not isinstance(profile.get('lookup'),str) or not re.fullmatch(r'asset:[a-f0-9]{64}',profile['lookup'])
                 or type(profile.get('resolution')) is not int or not 1<=profile['resolution']<=40000

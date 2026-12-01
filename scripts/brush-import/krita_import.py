@@ -1280,6 +1280,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     softness_controls=[]
     lightness_controls=[]
     gaussian_softness_noop=False
+    radial_aa297=False
     radial_aa196=False
     radial_aa199=False
     kind = definition.get('type')
@@ -1358,8 +1359,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and params.get('CompositeOp','normal') in ('normal','erase')
             and not enabled(params.get('Texture/Pattern/Enabled'))
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
+        radial_aa297=(engine=='paintbrush' and depth==0 and _allow_texture_material and not COMPONENT190.get()
+            and generator.get('id')=='soft' and shape=='circle' and (spikes==2 or spikes_supported)
+            and enabled(generator.get('antialiasEdges'))
+            and (enabled(params.get('PressureSoftness')) or (spikes_supported and noise_active))
+            and not any(enabled(params.get(key)) for key in ('MaskingBrush/Enabled','PressureSharpness','Texture/Pattern/Enabled'))
+            and params.get('CompositeOp','normal') in ('normal','erase')
+            and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
         soft=(generator.get('id')=='soft' and shape=='circle' and(spikes==2 or spikes_supported)
-              and ((FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()))or radial_aa196 or radial_aa199 or not enabled(generator.get('antialiasEdges'))) and noise_representable)
+              and ((FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()))or radial_aa196 or radial_aa199 or radial_aa297 or not enabled(generator.get('antialiasEdges'))) and noise_representable)
         if soft:
             curve=generator.get('softness_curve','0,0;1,1')
             # Missing checkable Softness means unchecked in native Krita.
@@ -1381,14 +1389,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 while side*side<len(payload):side*=2
                 lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
                 d['tip']['kind']='procedural';d['tip']['hardness']=1
-                d['tip']['profile']={'kind':'radialCurveSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':False}
+                d['tip']['profile']={'kind':'radialCurveSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':radial_aa297}
                 d['version']=max(d['version'],68)
                 notes.append(compatibility('radialCurveSoftness','Native interior-knot softness retained in a bounded affine basis; mix and clamp precede radial interpolation. GPU rounding remains approximate.','supported'))
             elif procedural_soft:
                 d['tip']['kind']='procedural';d['tip']['hardness']=1
                 authored_long_axis=max(source_size,source_size*numeric(generator.get('ratio'),1))
                 d['tip']['profile']=radial_curve_lookup(curve,authored_long_axis,catalog,warnings)
-                if (FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()) or radial_aa196 or radial_aa199):d['tip']['profile']['antialias']=enabled(generator.get('antialiasEdges'))
+                if (FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()) or radial_aa196 or radial_aa199 or radial_aa297):d['tip']['profile']['antialias']=enabled(generator.get('antialiasEdges'))
                 d['version']=196 if radial_aa196 else 199 if radial_aa199 else 31
                 notes.append(compatibility('radialCurveProfile','Native authored-diameter4x R+2 squared-radius LUT retained as packed UNORM32BE before mask quantization; physical geometry remains independent. GPU precision/subpixel and scalar/SIMD rounding require native comparison.'))
             else:
@@ -2509,7 +2517,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     source_type=params.get('ColorSource/Type','plain')
     source_known=source_type in ('plain','gradient','uniform_random','total_random','pattern','lockedpattern')
     source_is_plain=source_type=='plain' or not source_known
-    if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and enabled(params.get('PressureMix'))
+    if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and not radial_aa297 and enabled(params.get('PressureMix'))
             and source_is_plain
             and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
@@ -3009,6 +3017,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if behavior.get('colorMix'):
         if d['version']>=188:raise ValueError('Pixel Color Mix197 does not admit other whole-brush policies')
         d['version']=197
+    elif radial_aa297 and d['tip'].get('profile',{}).get('kind') in ('radialCurve','radialCurveSoftness'):
+        if d['version']>=188:raise ValueError('Radial AA297 does not admit other whole-brush policies')
+        d['version']=297
     elif radial_aa199 and d['tip'].get('profile',{}).get('kind')=='radialCurve':
         if d['version']>=188 and d['version']!=199:raise ValueError('Radial AA199 does not admit other whole-brush policies')
         d['version']=199

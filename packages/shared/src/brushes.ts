@@ -205,7 +205,7 @@ export interface BrushTip {
     | { kind: 'circleBand'; antialias: true; sizeDynamics?:BrushDynamic[] }
     /** Native radial response table, UNORM32 big-endian words in CAS bytes. */
     | { kind: 'radialCurve'; lookup: AssetId; resolution: number; encoding: 'unorm32be'; antialias: boolean }
-    | { kind:'radialCurveSoftness';lookup:AssetId;resolution:number;encoding:'softness-affine-unorm32be-v1';minimum:number;span:number;antialias:false }
+    | { kind:'radialCurveSoftness';lookup:AssetId;resolution:number;encoding:'softness-affine-unorm32be-v1';minimum:number;span:number;antialias:boolean }
   /** Native angular folding; source axes retain their independent ratio. */
   autoShape?:{version:1;spikes:number}
   /** Functional D16/R8 stochastic mask law, versioned independently of native RNG. */
@@ -712,6 +712,15 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','mypaint','tangentNormal'].some(k=>d[k]!==undefined)
         ||!record(behavior200)||['dual','timing','wetMix','erase','softness'].some(k=>behavior200[k]!==undefined)||!record(behavior200.rendering)||behavior200.rendering.blendMode!=='normal'||behavior200.rendering.accumulation!=='directOver')return false
     }
+    const radialAA297=d.version===297
+    if(radialAA297){
+      const tip=d.tip, behavior=d.behavior
+      if(maskRoot!==undefined||d.model!=='stamp'||d.paperInteraction!==0||!record(tip)||!record(tip.profile)||tip.profile.antialias!==true
+        ||!(tip.profile.kind==='radialCurveSoftness'||tip.profile.kind==='radialCurve'&&record(tip.autoShape)&&record(tip.autoNoise))
+        ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)
+        ||!record(behavior)||['dual','timing','wetMix','colorMix'].some(k=>behavior[k]!==undefined)
+        ||!record(behavior.rendering)||behavior.rendering.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(behavior.rendering.accumulation)))return false
+    }
     const radialAA199=d.version===199
     if(radialAA199){
       const behavior199=d.behavior
@@ -861,14 +870,14 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
           || Object.keys(profile).some(key=>!['kind','shape','horizontalFade','verticalFade','antialias'].includes(key))
           || !numberIn(profile.horizontalFade,0,1) || !numberIn(profile.verticalFade,0,1)) return false
       } else if (profile.kind === 'radialCurve') {
-        if (d.tip.kind !== 'procedural' || !filter192&&!smudge193&&!native194&&!radialAA196&&!radialAA199&&!cloneRadialAA200&&!(mask190&&d.version===190)&&profile.antialias!==false || profile.encoding!=='unorm32be'
+        if (d.tip.kind !== 'procedural' || !filter192&&!smudge193&&!native194&&!radialAA196&&!radialAA199&&!radialAA297&&!cloneRadialAA200&&!(mask190&&d.version===190)&&profile.antialias!==false || profile.encoding!=='unorm32be'
           || Object.keys(profile).some(key=>!['kind','lookup','resolution','encoding','antialias'].includes(key))
           || !ref(profile.lookup) || !numberIn(profile.resolution,1,40000) || !Number.isInteger(profile.resolution)
           || (assetSizes.get(profile.lookup as string) ?? 0)<4
           || ((assetSizes.get(profile.lookup as string) ?? 0)**2)<4*(profile.resolution+2)
           || d.tip.imageSampling!==undefined || d.tip.alphaThreshold!==undefined) return false
       } else if(profile.kind==='radialCurveSoftness') {
-        if(d.model!=='stamp'||d.tip.kind!=='procedural'||profile.antialias!==false||profile.encoding!=='softness-affine-unorm32be-v1'
+        if(d.model!=='stamp'||d.tip.kind!=='procedural'||(!radialAA297&&profile.antialias!==false)||profile.encoding!=='softness-affine-unorm32be-v1'
           ||Object.keys(profile).some(key=>!['kind','lookup','resolution','encoding','minimum','span','antialias'].includes(key))
           ||!ref(profile.lookup)||!numberIn(profile.resolution,1,40000)||!Number.isInteger(profile.resolution)
           ||!numberIn(profile.minimum,-65536,65536)||!numberIn(profile.span,1,131072)
