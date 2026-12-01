@@ -698,6 +698,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     target.markContentPainted(bounds)
   }
+  /** #872 Color Smudge Wash merge. Only the merge composite of the preset is kept;
+   * the scratch already holds the alpha-darkened smudge result (physical ink). */
+  presentColorSmudgeWash(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,source:BrushDescriptor,opacity:number):void{
+    const blendMode=source.behavior?.rendering?.blendMode??'normal'
+    const brush:BrushDescriptor={...source,markerComposite:undefined,wet:undefined,screentonePx:undefined,tangentNormal:undefined,sketch:undefined,spray:undefined,behavior:{...source.behavior!,dual:undefined,erase:false,rendering:{mode:'buildUp',accumulation:'alphaDarken',blendMode,wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+    let extended:{program:WebGLProgram;uniforms:Uniforms;position:number}|undefined
+    if(blendMode==='hardMixPhotoshop'||blendMode==='kritaHardMix'){this.prepareCompositeEffects();extended=this.extendedComposite}
+    this.protectTextures(['g:cloud','g:grit'])
+    this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,false)
+  }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase):void{

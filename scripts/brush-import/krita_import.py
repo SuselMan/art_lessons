@@ -2310,6 +2310,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('textureApplication','Unsupported native texturing mode '+str(texture_mode)+'; previous grain approximation retained.','unsupported'))
     gradient_decoded=False
     if engine=='colorsmudge':
+        # KisBrushBasedPaintOpSettings::paintIncremental(): a present non-BUILDUP
+        # PaintOpAction makes the stroke indirect even though the Color Smudge UI has no switch.
+        action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+        if depth==0 and action_node is not None:
+            from brush_numeric import qt_paintop_action
+            if qt_paintop_action(_qt_guard_text(action_node) or '',bytearray=action_node.get('type')=='bytearray')=='2':
+                notes.append(compatibility('colorSmudgePaintingMode','Saved Wash needs the whole native Color Smudge193 stroke-scratch lowering; this direct path smudges the layer.','unsupported'))
         # Krita's checkable rate options default unchecked. A disabled colour
         # rate contributes no foreground paint; disabled smudge means full pickup.
         # Source semantics (independent mapping, no vendor implementation copied):

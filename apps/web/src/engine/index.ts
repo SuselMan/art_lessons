@@ -13,6 +13,7 @@ import{usesRecordedPen188Controls}from'@grafetto/shared'
 
 
 import{hasCurveHostTimer167Scope}from'@grafetto/shared'
+import{isColorSmudge193Wash}from'@grafetto/shared'
 import{hasSketchTimer161Scope}from'@grafetto/shared'
 import{hasDeformTimer160Scope}from'@grafetto/shared'
 import{copyBrushPattern,isBrushPattern,type BrushPattern}from'@grafetto/shared'
@@ -3256,6 +3257,7 @@ export class PencilEngine implements PencilEngineAPI {
       gridResourcesReleased:()=>this._wakeGridResources(),
       assertGridWashPrepared:()=>this._brush.assertGridWashPrepared(),
       borrowRequestWash:()=>this._brush.borrowRequestWash(),
+      presentColorSmudgeWash:(...args)=>this._brush.presentColorSmudgeWash(...args),
 
       quadBuf: () => this._quadBuf,
       screenBuf: () => this._screenBuf,
@@ -8991,6 +8993,17 @@ export class PencilEngine implements PencilEngineAPI {
     return dabWorldHalfExtents(d, erasing, preset, wicking)
   }
 
+  /** #872 Color Smudge saved Wash keeps a stroke scratch: the live author's own,
+   *  the replay chunk cache's (keyed like ribbon washes), or a one-call throwaway. */
+  private _paintColorSmudge(target:ILayerBuffer|AccumulationBuffer,dabs:Dab[],userId:string,prevDab:Dab|undefined,ribbonScratch:RibbonStrokeScratch|undefined,strokeId:string|undefined,washId:string|undefined,tool:ToolType,presetName:string,wetProfile:string|undefined,paint:NonNullable<Parameters<SmudgePainter['paint']>[5]>,execution:BrushExecutionContext|undefined):void{
+    let scratch=ribbonScratch,throwaway:RibbonStrokeScratch|undefined
+    if(!scratch&&paint.brush&&isColorSmudge193Wash(paint.brush)){
+      // Tip/prediction previews paint a cleared AccumulationBuffer: a throwaway scratch suffices.
+      if(!(target instanceof AccumulationBuffer))scratch=this._replayChunkScratch(target,strokeId,washId,dabs,ribbonProfileFor(tool,presetName,wetAt(wetProfile,0)))?.scratch
+      if(!scratch)scratch=throwaway=new RibbonStrokeScratch(this._ribbonScratchPool,false)
+    }
+    try{this._smudge.paint(target,dabs,userId,prevDab,strokeId,paint,execution,undefined,scratch)}finally{throwaway?.destroy()}
+  }
   /** `target` is usually a real layer's `ILayerBuffer`, but a few callers
    *  (the stroke-scoped live-tip/pointer-prediction scratch buffers, and a
    *  peer's live-stroke reveal buffer) paint into a plain, single, always-
@@ -9102,7 +9115,7 @@ export class PencilEngine implements PencilEngineAPI {
         return undefined
       }
       if(paint?.brush&&this._beginCapability(paint.brush)){if(!(target instanceof TiledLayerBuffer))throw Error('Grid137 requires a tiled layer target');const result=this._paintGrid137(target,dabs,userId,strokeId??this._strokeId??undefined,paint,execution,prevDab,strokeEnd);if(result.kind==='notReady')throw new GridHostNotReady(result,this._gridLayer(target));return undefined}
-      if (paint) { if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)){if(paint.brush?.mixer?.colorRateComposite==='dodge'||paint.brush?.mixer?.colorRateComposite==='burn'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeDodgeBurn176Scope(paint.brush))throw Error('Invalid legacy foreground DodgeBurn176 scope');this._smudge.prepareColorSmudgeLegacyFamily('dodgeBurn176');} if(paint.brush?.mixer?.colorRateComposite==='add'||paint.brush?.mixer?.colorRateComposite==='subtract'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeArithmetic175Scope(paint.brush))throw Error('Invalid legacy foreground Arithmetic175 scope');this._smudge.prepareColorSmudgeLegacy(false,false,true);} if(paint.brush?.mixer?.colorRateComposite==='darken'||paint.brush?.mixer?.colorRateComposite==='lighten'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeMinMax172Scope(paint.brush))throw Error('Invalid legacy foreground MinMax172 scope');this._smudge.prepareColorSmudgeLegacy(false,true);} if(paint.brush?.mixer?.colorRateComposite==='overlay'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeOverlay154Scope(paint.brush))throw Error('Invalid legacy foreground Overlay154 scope');this._smudge.prepareColorSmudgeLegacy(true);} }if(paint.brush&&!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&usesColorSmudgeTexture(paint.brush))this._smudge.prepareColorSmudgeTexture(paint.brush); this._smudge.paint(target, dabs, userId, prevDab, strokeId, paint,execution); if(strokeEnd)this._smudge.finishGesture(userId,strokeId ?? null); return undefined }
+      if (paint) { if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)){if(paint.brush?.mixer?.colorRateComposite==='dodge'||paint.brush?.mixer?.colorRateComposite==='burn'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeDodgeBurn176Scope(paint.brush))throw Error('Invalid legacy foreground DodgeBurn176 scope');this._smudge.prepareColorSmudgeLegacyFamily('dodgeBurn176');} if(paint.brush?.mixer?.colorRateComposite==='add'||paint.brush?.mixer?.colorRateComposite==='subtract'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeArithmetic175Scope(paint.brush))throw Error('Invalid legacy foreground Arithmetic175 scope');this._smudge.prepareColorSmudgeLegacy(false,false,true);} if(paint.brush?.mixer?.colorRateComposite==='darken'||paint.brush?.mixer?.colorRateComposite==='lighten'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeMinMax172Scope(paint.brush))throw Error('Invalid legacy foreground MinMax172 scope');this._smudge.prepareColorSmudgeLegacy(false,true);} if(paint.brush?.mixer?.colorRateComposite==='overlay'){if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&!hasLegacyColorSmudgeOverlay154Scope(paint.brush))throw Error('Invalid legacy foreground Overlay154 scope');this._smudge.prepareColorSmudgeLegacy(true);} }if(paint.brush&&!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&usesColorSmudgeTexture(paint.brush))this._smudge.prepareColorSmudgeTexture(paint.brush); this._paintColorSmudge(target,dabs,userId,prevDab,ribbonScratch,strokeId,washId,tool,presetName,wetProfile,paint,execution); if(strokeEnd)this._smudge.finishGesture(userId,strokeId ?? null); return undefined }
     }
     // Marker (#250, ADR 004 §3; distance-normalized deposit added in
     // "Ревизия v1.5"): each dab needs its own coverage/inkLoad/composite

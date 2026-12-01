@@ -9,7 +9,7 @@ import {prepareVariableGih,usesVariableGih,variableGihStamp} from '../presets/gi
 import {autoSpikeAllocation} from '../raster/autoSpikes'
 import {prepareGaussianRectangle,gaussianRectangleUniforms} from '../raster/autoRectangle'
 import {prepareAutoMaskNoise,autoMaskNoiseUniforms,autoMaskNoiseCoordinateBytes,prepareAutoMaskNoiseGrid,autoMaskNoiseGridUniforms} from '../raster/autoMaskNoise'
-import{hasColorSmudge193Scope,isTextureCombinations191Scope}from'@grafetto/shared'
+import{hasColorSmudge193Scope,isColorSmudge193Wash,isTextureCombinations191Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
 type LegacyColorSmudgeFamily='base83'|'overlay154'|'minmax172'|'arithmetic175'|'dodgeBurn176'
 
@@ -155,6 +155,8 @@ export interface SmudgeContext {
 
   readonly brushMipCache?: BrushMipCache
   createBrushScratch(): RibbonStrokeScratch
+  /** #872 Color Smudge Wash: merge the stroke scratch over the frozen original. */
+  presentColorSmudgeWash?(tile:PaintTarget,bounds:WorldRect,original:AccumulationBuffer,coverage:AccumulationBuffer,brush:BrushDescriptor,opacity:number):void
   paintBrushMask(target:Pick<ILayerBuffer,'resolveForPaint'|'markContentPainted'>,dabs:Dab[],brush:BrushDescriptor,pressure:boolean,scratch:RibbonStrokeScratch,sizeMultiplier:number,execution?:BrushExecutionContext):void
   readonly gl: WebGLRenderingContext
   /** DAB_VERT's -0.5..0.5 dab quad. */
@@ -533,6 +535,8 @@ export class SmudgePainter {
     paint?: MixerPaint,
     execution?: BrushExecutionContext,
     gridRuntime?:CanonicalBeginRuntime,
+    /** #872 Krita saved Wash: the stroke's scratch (frozen original + temp device). */
+    washScratch?:RibbonStrokeScratch,
   ): GridWashPaintResult|void {
     if(paint?.brush&&(usesNativeSmudgeTexture(paint.brush)||paint.brush.version===195||usesNativeSmudgeFeatures(paint.brush))){execution=mask190RootExecution(paint.brush,execution);assertBrushExecutionContext(paint.brush,execution)}
     if(paint?.brush?.behavior?.dual?.blendMode==='hardMixPhotoshopAlpha')throw Error('Pixel alpha dual170 requires ordinary BrushPainter path')
@@ -574,7 +578,19 @@ export class SmudgePainter {
     if(paint?.brush?.mixer?.source==='projectionCanvas' && !projection)throw Error('Projection source reader unavailable')
     const materialOwners=new WeakMap<AccumulationBuffer,PaintTarget>()
     const material=!!paint?.brush?.mixer?.paintThickness
-    const layer:SmudgeLayer=material ? {
+    // Krita indirect painting: dabs read and write an empty stroke device; the
+    // device is merged once over the pre-stroke layer with the preset composite/opacity.
+    const wash=!!paint?.brush&&isColorSmudge193Wash(paint.brush)
+    if(wash&&(!washScratch||!this.ctx.presentColorSmudgeWash))throw Error('Color Smudge Wash requires its stroke scratch')
+    const washOpacity=wash&&dabs.length?Math.max(0,Math.min(1,dabs[0].opacity)):1
+    if(wash){dabs=dabs.map(dab=>({...dab,opacity:1}));if(prevDab)prevDab={...prevDab,opacity:1}}
+    let washDirty:WorldRect|undefined
+    const washTiles=(rect:WorldRect)=>target.resolveForPaint(rect).map(tile=>({...tile,buffer:washScratch!.getOrCreate(tile.buffer).coverage}))
+    const layer:SmudgeLayer=wash ? {
+      resolveForPaint:washTiles,
+      resolveForRead:washTiles,
+      markContentPainted:rect=>{washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
+    } : material ? {
       resolveForPaint:rect=>target.resolveForPaint(rect).map(tile=>{
         const color=tile.buffer.ensureColorSmudge().color;materialOwners.set(color,tile)
         return {...tile,buffer:color}
@@ -603,6 +619,13 @@ export class SmudgePainter {
       if (prev) this.paintOneDab(layer, prev, dab, userId, paint)
       else this.applyDab(layer, dab, 0, userId, paint)
       prev = dab
+    }
+    if(wash&&washDirty){
+      for(const tile of target.resolveForPaint(washDirty)){
+        const entry=washScratch!.peek(tile.buffer)
+        if(entry)this.ctx.presentColorSmudgeWash!(tile,washDirty,entry.original,entry.coverage,paint!.brush!,washOpacity)
+      }
+      target.markContentPainted(washDirty)
     }
     } catch(error) { failed=true;throw error }
     finally {

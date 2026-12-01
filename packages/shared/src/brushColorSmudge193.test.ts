@@ -1,5 +1,6 @@
 import {describe,it,expect}from'vitest'
-import{hasColorSmudge193Scope,COLOR_SMUDGE193_COMPOSITES,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
+import{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
+import{BRUSH_BLEND_MODES,type BrushBlendMode}from'./brushBehavior.js'
 import{filter147}from'./filterSmudge147.testFixture.js'
 import{library192,FILTER192_MASK,FILTER192_FRAME}from'./filterMask192.testFixture.js'
 function smudge(modern=false):BrushDescriptor{
@@ -50,3 +51,23 @@ it('admits compound native Scatter only at the matching root target',()=>{
  expect(isBrushLibrary(library192(d))).toBe(true)
  d.scatter.radius=4;expect(isBrushLibrary(library192(d))).toBe(false)
 })
+describe('#872 saved Color Smudge Wash',()=>{
+ const wash=(blendMode:BrushBlendMode='normal')=>{const d=smudge(true);d.mixer!.colorRateComposite='alphaDarken';d.behavior!.rendering={...d.behavior!.rendering!,mode:'buildUp',accumulation:'alphaDarken',blendMode};return d}
+ it('admits the indirect stroke with every Grafetto merge composite',()=>{
+  for(const mode of BRUSH_BLEND_MODES){const d=wash(mode);expect(isColorSmudge193Wash(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
+  const legacy=wash();delete legacy.mixer!.algorithm;expect(isBrushLibrary(library192(legacy))).toBe(true)
+  const plain=smudge(true);expect(isColorSmudge193Wash(plain)).toBe(false)
+ })
+ it('rejects overlay source, stamp colour, Lightness, erase and mismatched colour-rate ops',()=>{
+  const edits:Array<(d:BrushDescriptor)=>void>=[
+   d=>{d.mixer!.source='projectionCanvas'},
+   d=>{d.mixer!.algorithm='krita-stamp'},
+   d=>{d.mixer!.paintThickness={value:.5,mode:'overlay'}},
+   d=>{d.behavior!.erase=true},
+   d=>{d.mixer!.colorRateComposite='normal'},
+   d=>{d.behavior!.rendering!.accumulation='directOver'},
+  ]
+  for(const[i,edit]of edits.entries()){const d=wash();edit(d);expect(isBrushLibrary(library192(d)),String(i)).toBe(false)}
+ })
+})
+

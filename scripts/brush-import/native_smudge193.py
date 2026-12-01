@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
-from color_smudge193 import COMPONENT193,NATIVE_MODES,validate_smudge193
+from color_smudge193 import BLENDS,COMPONENT193,NATIVE_MODES,validate_smudge193
 
 def lower_smudge193(data,name,catalog,external,impl,options):
     from krita_import import xml,enabled,numeric,preset_preview,_qt_guard_text
@@ -22,12 +22,18 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):raise ValueError('Unsupported Color Smudge EraserMode encoding')
     if enabled(erase_text)or enabled(params.get('Krita/erase')):composite='erase'
     if composite is None:raise ValueError('Unknown native Color Smudge composite: '+raw_mode)
+    # KisBrushBasedPaintOpSettings::paintIncremental(): any present non-BUILDUP action is Wash.
+    action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
+    from brush_numeric import qt_paintop_action
+    wash=action_node is not None and qt_paintop_action(_qt_guard_text(action_node) or '',bytearray=action_node.get('type')=='bytearray')=='2'
+    if wash and composite not in BLENDS:raise ValueError('Saved Color Smudge Wash has no Grafetto merge for composite '+composite)
     # Only the private bridge substitutes foreground composite with normal. It
     # is restored as FOREGROUND ONLY after the existing native strategy parser.
     values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','FlowValue':'1','PressureFlow':'false','PressureSoftness':'false','PressureSharpness':'false','SoftnessValue':'1'}
     curve_node=next((p for p in root.findall('param') if p.get('name')=='SizeUseCurve'),None)
     size_curve=_qt_guard_text(curve_node)
     if size_curve is not None and size_curve.lower() in ('yes','no'):values['SizeUseCurve']='true'
+    values.pop('PaintOpAction',None)
     resources=ChainMap({},external);definition=xml(values.get('brush_definition',''));text_warning=None
     if definition.get('type')=='kis_text_brush':
         definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -51,6 +57,12 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     d=result['descriptor'];d['version']=193;m=d.get('mixer',{});b=d['behavior']
     if m.get('source')not in('previousCanvas','projectionCanvas'):raise ValueError('Smudge193 missing actual canvas strategy')
     m['colorRateComposite']=composite;b['rendering']['blendMode']='normal';b['rendering']['accumulation']='directOver'
+    if wash:
+        # Overlay mode samples the image projection, not the stroke device; Lightness and
+        # stamp keep their own layer-coupled transfers.
+        if m.get('source')!='previousCanvas':raise ValueError('Saved Color Smudge Wash with overlay smudge mode is unsupported')
+        if m.get('algorithm')=='krita-stamp'or'material'in d['tip']or'paintThickness'in m:raise ValueError('Saved Color Smudge Wash with stamp colour or Lightness is unsupported')
+        m['colorRateComposite']='alphaDarken';b['rendering']['blendMode']=composite;b['rendering']['accumulation']='alphaDarken'
     if composite=='erase':b['erase']=True
     b.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
     d['flow']=1;d['flowPer']='stamp';d['flowByPressure']=[[0,1],[1,1]]
@@ -67,6 +79,8 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
     if bad:raise ValueError('Unlowered native Smudge193 settings: '+', '.join(bad))
     result['compatibility'].append(compatibility('colorSmudge193','Whole native Color Smudge keeps existing legacy/modern/unshaded-height feedback. Captured composite applies only to foreground Color Rate; final transfer is unchanged. Native Pixel Flow/Softness/Sharpness are ignored. Original tip geometry, per-request selectors and captured source inputs remain independent. Qt/ICC/U8/native RNG identity is not claimed.','supported'))
+    if wash:
+        result['compatibility'].append(compatibility('colorSmudgePaintingMode','Saved Wash: dabs smudge an empty stroke-local scratch with alpha-darken colour rate and unit dab opacity; the scratch is merged once with the preset composite and opacity, as Krita does.','supported'))
     if composite=='parallel':
         result['compatibility'].append(compatibility('smudgeParallel','Parallel foreground uses the harmonic-mean blend in the existing shader; native integer rounding and colour-space identity are not claimed.'))
     if 'sourceGeometry'in d['tip']:

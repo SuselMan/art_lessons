@@ -14,8 +14,11 @@ def scope193(d,*,clock195=False):
     if any(k in d for k in('wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
     t=d['tip'];m=d['mixer'];b=d['behavior'];r=b.get('rendering')
     if t.get('kind')not in('round','procedural','bitmap')or'alphaThreshold'in t or any(k in b for k in('dual','wetMix','taper','edgeBleed','grain','softness'))or not clock195 and 'timing'in b:return False
-    if not obj(r)or r.get('mode')!='buildUp'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('accumulation')!='directOver'or r.get('gammaCorrect')is True or r.get('luminance')is True:return False
-    if set(m)-{'load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness'}or m.get('load')!=0 or m.get('initialLoad')!=0 or not unit(m.get('pickup'))or m.get('strength')!=1 or m.get('source')not in('previousCanvas','projectionCanvas')or type(m.get('smearAlpha'))is not bool or m.get('colorRateComposite')not in COMPOSITES:return False
+    # Saved Wash: alpha-darken stroke scratch merged with the preset composite.
+    wash=obj(r)and r.get('accumulation')=='alphaDarken'
+    if not obj(r)or r.get('mode')!='buildUp'or r.get('blendMode')not in(BLENDS if wash else('normal',))or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('accumulation')not in('directOver','alphaDarken')or r.get('gammaCorrect')is True or r.get('luminance')is True:return False
+    if set(m)-{'load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness'}or m.get('load')!=0 or m.get('initialLoad')!=0 or not unit(m.get('pickup'))or m.get('strength')!=1 or m.get('source')not in('previousCanvas','projectionCanvas')or type(m.get('smearAlpha'))is not bool or m.get('colorRateComposite')not in(('alphaDarken',)if wash else COMPOSITES):return False
+    if wash and(m.get('source')!='previousCanvas'or m.get('algorithm')=='krita-stamp'or'material'in t or'paintThickness'in m or b.get('erase')is True):return False
     if 'algorithm'in m and m['algorithm']not in('krita-mask','krita-stamp'):return False
     if m.get('algorithm')=='krita-stamp'and'color'not in t or'color'in t and m.get('algorithm')!='krita-stamp':return False
     if 'material'in t and(not obj(t['material'])or t['material'].get('kind')!='lightness'or t['material'].get('strength')!=1 or m.get('algorithm')!='krita-mask'or m.get('source')!='previousCanvas'or'paintThickness'not in m):return False

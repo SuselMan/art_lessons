@@ -423,6 +423,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     try{this.behavior.prepareGridWash();for(const resource of resources)if(!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{try{release()}catch(error){if(!failed)throw error}}
   }
   assertGridWashPrepared():void{this.behavior.assertGridWashPrepared()}
+  presentColorSmudgeWash(...args:Parameters<BrushBehaviorPainter['presentColorSmudgeWash']>):void{this.behavior.presentColorSmudgeWash(...args)}
   borrowRequestWash():BorrowedGridWash{
     const resources:BrushPreparationResource[]=[{id:'cloud',grain:true,painter:'stamp'},{id:'grit',grain:true,painter:'stamp'}]
     const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))
