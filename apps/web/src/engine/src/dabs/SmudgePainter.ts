@@ -970,7 +970,8 @@ export class SmudgePainter {
   }
 
   private paintGridDab(target:SmudgeLayer,dab:Dab,paint:MixerPaint,state:BrushBehaviorState):void{
-    const g=paint.brush!.grid!,cells=gridCells(g,dab,state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))
+    const brush=paint.brush!,g=brush.grid!,cells=gridCells(g,dab,state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))
+    const erase=brush.version===291&&brush.behavior?.erase===true
     if(!cells.length)return
     const pad=g.shape===4?6:1,bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
     for(const c of cells){bounds.minX=Math.min(bounds.minX,c.x-c.width/2-pad);bounds.maxX=Math.max(bounds.maxX,c.x+c.width/2+pad);bounds.minY=Math.min(bounds.minY,c.y-c.height/2-pad);bounds.maxY=Math.max(bounds.maxY,c.y+c.height/2+pad)}
@@ -985,13 +986,13 @@ export class SmudgePainter {
       const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity,0,1)
       const batch=this.gridBatch??=new GridCellBatch(this.gl)
       for(const tile of target.resolveForPaint(bounds)){
-        if(g.shape!==1&&!g.fillBackground&&!g.mixBackground&&!g.hsv){batch.paint(cells,tile.buffer,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,opacity);continue}
+        if(!erase&&g.shape!==1&&!g.fillBackground&&!g.mixBackground&&!g.hsv){batch.paint(cells,tile.buffer,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,opacity);continue}
         const request=this.acquireScratch(tile.buffer.width,tile.buffer.height)
         try{
           request.clear()
           if(bgRect){const cell={x:(bgRect.minX+bgRect.maxX)/2,y:(bgRect.minY+bgRect.maxY)/2,width:bgRect.maxX-bgRect.minX,height:bgRect.maxY-bgRect.minY,sampleX:0,sampleY:0,alpha:1};batch.paint([cell],request,tile.originX,tile.originY,source,rect,span,bg!,1,false,false,1)}
           batch.paint(cells,request,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,1,bg,g.mixBackground?Math.max(0,Math.min(1,dab.pressure)):-1,g.shape===1)
-          batch.transfer(request,tile.buffer,opacity)
+          batch.transfer(request,tile.buffer,opacity,erase)
         }finally{this.releaseScratch(request)}
       }
       target.markContentPainted(bounds)

@@ -46,9 +46,19 @@ class GridWash137(unittest.TestCase):
    for key in ('pressureDivision','randomBorder','colorPerCell','randomOpacity'):
     self.assertIs(d['grid'][key],True)
  def test_action2_outside_scope_is_rejected_before_outputs_not_fallback(self):
-  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'AirbrushOption/isAirbrushing':'true'},{'EraserMode':'true'},{'Krita/erase':'true'}]:
+  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Own.kpp';p.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(p,c);self.assertTrue(c.skipped);self.assertFalse(c.brushes);self.assertFalse(c.assets);self.assertEqual(list(c.output.iterdir()),[])
+ def test_native_eraser_keeps_sampled_and_foreground_wash(self):
+  for foreground in (False,True):
+   with self.subTest(foreground=foreground),tempfile.TemporaryDirectory() as tmp:
+    extra={'EraserMode':'true'}
+    if foreground:extra.update({'GridShape/shape':'0','ColorOption/sampleInputColor':'false'})
+    c,_=self.native(tmp,extra=extra);d=c.brushes[0]['descriptor']
+    self.assertEqual(d['version'],291)
+    self.assertIs(d['behavior']['erase'],True)
+    self.assertTrue(grid_wash137_scope(d))
+    self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
  def test_stationary_host_timer_uses_expanded195_scope(self):
   with tempfile.TemporaryDirectory() as tmp:
    c,_=self.native(tmp,extra={'PaintOpSettings/isAirbrushing':'true'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['behavior']['timing'],{'version':2,'rate':20,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})

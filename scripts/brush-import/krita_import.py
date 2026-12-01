@@ -1235,7 +1235,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(result)
     if engine == 'gridbrush':
         from krita_grid import grid_preset
-        return with_resource_notes(grid_preset(data,root,params,name,catalog,external))
+        result=grid_preset(data,root,params,name,catalog,external)
+        if depth and result['descriptor']['version']==291:raise ValueError('Grid erase requires a root preset')
+        return with_resource_notes(result)
     if engine == 'hatchingbrush':
         from krita_hatching import hatching_preset
         return with_resource_notes(hatching_preset(data,root,params,name,catalog,external))

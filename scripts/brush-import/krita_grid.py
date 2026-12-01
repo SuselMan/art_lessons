@@ -10,10 +10,12 @@ def grid_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,numeric,preset_preview
     native_wash=params.get('PaintOpAction','2')=='2'
     if native_wash and any(clock_enabled(params, k)for k in('Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Grid Wash137 eraser/timed input unsupported')
-    # QVariant QString/QByteArray boolean conversion treats e.g. yes/no as
-    # true; reject every enabled native eraser until Grid erase is lowered.
-    if _native_bool(params,'EraserMode'):raise ValueError('Grid eraser composition is not implemented')
-    if params.get('CompositeOp','normal')!='normal':raise ValueError('Grid supports normal compositing only')
+    # EraserMode overrides the configured composite in KisPaintOpSettings.
+    composite=params.get('CompositeOp','normal')
+    erase=_native_bool(params,'EraserMode') or composite=='erase'
+    if not erase and composite!='normal':raise ValueError('Grid supports normal or erase compositing only')
+    if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','AirbrushOption/isAirbrushing')):
+        raise ValueError('Grid erase with mask or timed input is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Grid timed input is not implemented')
     # Native getInt() reads these serialized QString/QByteArray values as
     # decimal integers. Python float() also accepts 4.0 and 1e0, but Qt's
@@ -84,14 +86,21 @@ def grid_preset(data,root,params,name,catalog,external):
             hsv[key]=raw/divisor
         d['grid']['hsv']=hsv
     if any(key in d['grid']for key in ('fillBackground','mixBackground','hsv')):d['version']=70
-    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and explicit rejection above4096 cells per request. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer/eraser remain rejected.')
+    if erase:
+        d['version']=291
+        d['behavior']['erase']=True
+    note=compatibility('grid','Fixed world grid, pressure subdivision, borders, five shapes and per-cell/per-request point colour retained. Source is gathered once before each request, with512px bounded sampling and explicit rejection above4096 cells per request. Uses current pre-request canvas rather than a native transaction-old image. GPU edge/line rounding and random streams differ. Captured brush background fill/mix and per-request/cell HSV use deterministic Grafetto streams. Timer input requires its own admission.')
     if native_wash:
         from grid_wash137 import grid_wash137_scope
-        d['version']=208 if not sample and int(shape)==0 else 137;d['grid']['sourcePolicy']='canonical-begin-v1'
+        if not erase:d['version']=208 if not sample and int(shape)==0 else 137
+        d['grid']['sourcePolicy']='canonical-begin-v1'
         d['behavior']['rendering']['accumulation']='alphaDarken'
         # Native Grid has no Flow/Opacity option application. Keep its unit
         # response; captured operation opacity belongs to the final Wash only.
         if not grid_wash137_scope(d):raise ValueError('Grid Wash137 requires closed root sampled rectangle canonical-BEGIN scope')
-        note=compatibility('gridWash',('Foreground colour with canonical-BEGIN gesture identity; ' if d['version']==208 else 'Canonical-BEGIN source policy with one captured gesture identity; point sampling and ' )+'per-request RGBA accumulation uses native Grid geometry with unit Flow/Opacity response. External captured operation opacity is applied once. Canonical concurrency ordering, GPU cell-edge/point sampling and native pixel identity are qualified; runtime host/source readiness is required before enabling this staged capability.')
+        note=compatibility('gridWash',('Foreground colour with canonical-BEGIN gesture identity; ' if not sample else 'Canonical-BEGIN source policy with one captured gesture identity; point sampling and ' )+'per-request RGBA accumulation uses native Grid geometry with unit Flow/Opacity response. External captured operation opacity is applied once. Canonical concurrency ordering, GPU cell-edge/point sampling and native pixel identity are qualified; runtime host/source readiness is required before enabling this staged capability.')
+    notes=[note]
+    if erase:
+        notes.append(compatibility('gridErase','The completed Grid request erases by source alpha during Build-up; Wash applies accumulated coverage to the stroke baseline. GPU geometry and alpha rounding may differ.','supported'))
     im=Image.open(io.BytesIO(data));im.load()
-    return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':diameter if scale == 0 else diameter*scale,'opacity':1,'flow':1},'compatibility':[note],'warnings':[note['feature']+': '+note['detail']]}
+    return {'descriptor':finalize_identity(d,data),'name':root.get('name')or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'preview':preset_preview(im),'sourceDefaults':{'sizePx':diameter if scale == 0 else diameter*scale,'opacity':1,'flow':1},'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes]}

@@ -62,10 +62,12 @@ export class GridCellBatch{
  }
  /** A request is composited once, after background and all ordered cells.
   * Target-sized scratch has the same top-down origin; no readback or feedback. */
- transfer(source:AccumulationBuffer,target:AccumulationBuffer,opacity:number):void{
+ transfer(source:AccumulationBuffer,target:AccumulationBuffer,opacity:number,erase=false):void{
   const gl=this.gl
   this.transferProgram??=createProgram(gl,`attribute vec2 a_position;varying vec2 v_uv;void main(){v_uv=a_position*.5+.5;gl_Position=vec4(a_position,0.,1.);}`,`precision highp float;varying vec2 v_uv;uniform sampler2D u_source;uniform float u_opacity;void main(){gl_FragColor=texture2D(u_source,v_uv)*u_opacity;}`)
-  this.prepare();const p=this.transferProgram;target.beginDraw();let loc=-1
+  this.prepare();const p=this.transferProgram;
+  if(erase)target.beginErase();else target.beginDraw()
+  let loc=-1
   try{gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer!);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STREAM_DRAW);loc=gl.getAttribLocation(p,'a_position');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,source.texture);gl.uniform1i(gl.getUniformLocation(p,'u_source'),0);gl.uniform1f(gl.getUniformLocation(p,'u_opacity'),opacity);gl.drawArrays(gl.TRIANGLES,0,6)}finally{if(loc>=0)gl.disableVertexAttribArray(loc);target.endDraw()}
  }
 
