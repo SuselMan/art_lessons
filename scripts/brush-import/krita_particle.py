@@ -1,5 +1,5 @@
 """Fixed-step particle spring population, independent of stamp shapes."""
-from native_timing195 import clock_enabled, _native_bool
+from native_timing195 import clock_enabled, _native_bool, TIMING195
 import io,math
 from pathlib import PurePosixPath
 from PIL import Image
@@ -14,8 +14,8 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
     action=params.get('PaintOpAction','2')
     if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
-    if erase and any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','Krita/erase')):
-        raise ValueError('Particle erasing requires unmasked untimed input')
+    if erase and (_native_bool(params,'Krita/erase') or any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+        raise ValueError('Timed Particle erase requires the native host clock')
     flag=params.get('MaskingBrush/Enabled','').strip().lower()
     if flag not in ('','false','0','true','1'):raise ValueError('Unknown Particle masking brush flag')
     # Krita's freehand renderer only instantiates the mask under indirect
@@ -35,7 +35,7 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     p={'version':1,'count':number('count',50,1,500,True),'iterations':number('iterations',10,1,300,True),'gravity':number('gravity',.989,-1,1),'weight':number('weight',.2,0,1),'scaleX':number('scaleX',.3,-10,10),'scaleY':number('scaleY',.3,-10,10)}
     signed=min(p['gravity'],p['scaleX'],p['scaleY'])<0
     wide=signed or p['count']*p['iterations']>16384
-    if wide and timer:raise ValueError('Wide Particle timer requires native timed scope')
+    if wide and (timer or TIMING195.get()):raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p

@@ -1195,7 +1195,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       assertBrushSourceInputs(brush,dabs,endpoint,execution)
       assertBrushExecutionContext(brush,execution)
     }
-    if(brush.particle&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='particle')&&!hasParticleTimer157Scope(brush)||effectiveErase)throw Error('Invalid Particle timer157 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
+    if(brush.particle&&brush.behavior?.timing){
+      const nativeClock=mask190&&execution?.maskRole190?.stationary195?.family==='particle'
+      if(!nativeClock&&!hasParticleTimer157Scope(brush)||effectiveErase&&(!nativeClock||brush.behavior.erase!==true))throw Error('Invalid Particle timer157 scope')
+      assertBrushSourceInputs(brush,dabs,endpoint,execution)
+      assertBrushExecutionContext(brush,execution)
+    }
     if(brush.deform&&brush.behavior?.timing)throw Error('Deform timer160 requires the ordinary SmudgePainter path')
     const healing=brush.clone?.healing!==undefined
     const indirectClone=!!brush.cloneSourceOrigin

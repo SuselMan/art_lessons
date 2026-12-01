@@ -16,6 +16,22 @@ class ParticleTimer157Tests(unittest.TestCase):
         d=a['descriptor'];self.assertEqual(d['version'],157);self.assertTrue(particle_timer157_scope(d));self.assertEqual(d['behavior']['timing']['rate'],100.13);validate_particle_timer157(d)
         current=b['descriptor'];self.assertEqual(current['version'],195);self.assertEqual(current['particle'],d['particle']);self.assertEqual(current['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
         with self.assertRaisesRegex(ValueError,'timed'):self.make(params,timed=False)
+    def test_native_host_erases_in_both_painting_modes(self):
+        timer='<param name="PaintOpSettings/isAirbrushing">true</param>'
+        erase='<param name="EraserMode">yes</param>'
+        for action,accumulation in ((1,'directOver'),(2,'alphaDarken')):
+            with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
+                record=self.make(timer+erase+f'<param name="PaintOpAction">{action}</param>',default=True)
+                d=record['descriptor']
+                self.assertEqual(d['version'],195)
+                self.assertIs(d['behavior']['erase'],True)
+                self.assertEqual(d['behavior']['timing']['version'],2)
+                self.assertEqual(d['behavior']['rendering']['accumulation'],accumulation)
+                root=Path(tmp);source=Catalog(root/'source');source.brushes.append(record)
+                bundle=root/'particle.grafetto-brushes.json'
+                bundle.write_text(json.dumps({'library':source.write(),'assets':{}}))
+                restored=Catalog(root/'restored');portable_bundle(bundle,restored)
+                self.assertEqual(restored.brushes,[record])
     def test_false_and_untimed_true_preserve_full_49_134_records(self):
         for p in ['', '<param name="PaintOpAction">2</param>']:
             a=self.make(p,timed=False);self.assertEqual(a,self.make(p,timed=True));self.assertEqual(a,self.make(p,default=True));self.assertEqual(a['descriptor']['version'],134 if p else 49)

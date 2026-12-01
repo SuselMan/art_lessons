@@ -44,8 +44,8 @@ export function hasParticleWash134Scope(value:unknown,policy?:BrushStructurePoli
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!isBrushParticle(value.particle,maximum,signed))return false
  const t=value.tip,b=value.behavior,r=b.rendering
- const erase=value.version===293
- if(erase&&(b.erase!==true||b.timing!==undefined))return false
+ const erase=value.version===293||stationary&&b.erase===true
+ if(value.version===293&&(b.erase!==true||b.timing!==undefined))return false
  if(!stationary&&b.timing!==undefined)return Number(value.version)>=166&&r!==null&&typeof r==='object'&&Reflect.get(r,'accumulation')==='alphaDarken'&&hasParticleTimer157Scope(value,policy)
  const one=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[0]>=0&&p[0]<=1&&p[1]===1)
  return Number.isInteger(value.version)&&Number(value.version)>=134&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)&&one(value.opacityByPressure)
