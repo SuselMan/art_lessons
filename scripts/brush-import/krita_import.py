@@ -643,7 +643,7 @@ def raster(data, name, brush=False, svg_policy=None):
     return image
 
 
-def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False):
+def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False, native_angle_fields=False):
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
     allow_recorded_pen=allow_recorded_pen or COMPONENT190.get()
     if not enabled(params.get(option+'UseCurve','true')):
@@ -725,7 +725,16 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
             control=controls[source_ids.index('drawingangle')];node=next(n for n in sensors if n.get('id')=='drawingangle')
             offset=numeric(node.get('angleOffset'),0)
             if not -360<=offset<=360:raise ValueError('Invalid size-like DrawingAngle offset')
-            combine['absolute']={'locked':enabled(node.get('lockedAngleMode')),'angleOffset':offset,'curve':control['curve']}
+            locked=enabled(node.get('lockedAngleMode'))
+            if native_angle_fields:
+                # KisDrawingAngleSensorData::read uses QString::toInt / toFloat.
+                import struct
+                raw=node.get('lockedAngleMode','0').strip()
+                digits=raw.lstrip('+-').lstrip('0')
+                integer=int(('-' if raw.startswith('-') else '')+(digits or '0')) if len(digits)<=10 and re.fullmatch(r'[+-]?[0-9]+',raw) else 0
+                locked=-2147483648<=integer<=2147483647 and integer!=0
+                offset=struct.unpack('f',struct.pack('f',offset))[0]
+            combine['absolute']={'locked':locked,'angleOffset':offset,'curve':control['curve']}
         return [{'control':'off','minimum':0,'jitter':0,'combine':combine}]
     return controls
 

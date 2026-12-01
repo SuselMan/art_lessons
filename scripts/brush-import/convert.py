@@ -1289,7 +1289,7 @@ def portable_bundle(path,catalog):
         validate_sequential_xy_policy(d,depth)
         validate_stroke_input_policy(d,depth,parent)
         from recorded_pen188 import validate_recorded_pen188
-        if d.get('version')!=273:validate_recorded_pen188(d,depth)
+        if d.get('version') not in (258,273):validate_recorded_pen188(d,depth)
         validate_independent_pair_assets(d,asset_sizes)
         profile=tip.get('profile',{})
         if depth and tip.get('autoNoise') is not None and profile.get('kind')in('gaussian2D','curveRectangle','curveRectangleSoftness'):raise ValueError('Rectangle Auto-mask noise is root-only')
@@ -1514,7 +1514,7 @@ def portable_bundle(path,catalog):
             if (not isinstance(spacing,dict) or set(spacing)-{'mode','coefficient','dynamics','isotropic','axisScale','angleOffset'}
                     or spacing.get('mode') not in ('diameter','kritaAuto')
                     or type(spacing.get('coefficient')) not in (int,float) or not math.isfinite(spacing['coefficient'])
-                    or not (0 if spacing['mode']=='diameter' else .001)<=spacing['coefficient']<=(500 if d.get('version') in (214,270) else 100)
+                    or not (0 if spacing['mode']=='diameter' or d.get('version') in (195,258) and d.get('tip',{}).get('profile',{}).get('kind')=='circleBand' else .001)<=spacing['coefficient']<=(500 if d.get('version') in (214,270) else 100)
                     or ('isotropic' in spacing and type(spacing['isotropic']) is not bool)):
                 raise ValueError('Invalid portable spacing profile')
             if 'axisScale' in spacing:

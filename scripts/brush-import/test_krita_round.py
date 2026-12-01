@@ -155,7 +155,7 @@ class RoundMarkerTests(unittest.TestCase):
         zero=self.read({'useAutoSpacing':'true','autoSpacingCoeff':'0'})['descriptor']['behavior']['spacing']
         self.assertEqual((zero['mode'],zero['coefficient']),('diameter',0))
         tiny=self.read({'useAutoSpacing':'true','autoSpacingCoeff':'.0001'})['descriptor']['behavior']['spacing']
-        self.assertEqual(tiny, zero)
+        self.assertEqual((tiny['mode'],tiny['coefficient']),('kritaAuto',.0001))
         stale=self.read({'SizeValue':'.2','SizeSensor':'not XML','SpacingValue':'.3'})['descriptor']
         self.assertEqual(stale['sizeByPressure'],[[0,1],[1,1]])
         self.assertEqual(stale['behavior']['spacing']['coefficient'],.1)
@@ -432,8 +432,22 @@ class RoundMarkerTests(unittest.TestCase):
                 validate_portable195(row['descriptor'],{},validate_portable_profile,validate_portable_dynamics,raw_assets={})
         self.assertIn('hFuture',self.read({**base,'hFuture':'true'},fail=True))
 
+    def test_marker_request_input_contracts(self):
+        row=self.read({'PressureSize':'true','SizeSensor':'<params id="drawingangle" lockedAngleMode="-2" angleOffset="90"/>',
+                       'PressureSpacing':'true','SpacingSensor':'<params id="speed"/>'})['descriptor']
+        self.assertEqual(row['version'],258)
+        self.assertEqual(row['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'})
+        self.assertEqual(row['behavior']['speedInput']['maximum'],30)
+        absolute=row['tip']['profile']['sizeDynamics'][0]['combine']['absolute']
+        self.assertTrue(absolute['locked'])
+        self.assertEqual(absolute['angleOffset'],90)
+        row=self.read({'PressureSize':'true','SizeSensor':'<params id="pressurein"/>',
+                       'PressureSpacing':'true','SpacingSensor':'<params id="rotation"/>'})['descriptor']
+        self.assertEqual(row['tip']['profile']['sizeDynamics'][0]['control'],'pressureIn')
+        self.assertEqual(row['behavior']['spacing']['dynamics'][0]['combine']['additive'][0]['control'],'barrelRotation')
+
     def test_active_unsupported_settings_and_nonfinite_values_fail_explicitly(self):
-        for params,key in [({'PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="fuzzy"/>'},'Spacing sensors'),
+        for params,key in [({'PressureSize':'true','SizeSensor':'<params id="unknown"/>'},'Size sensors'),({'PressureSpacing':'true','SpacingSensor':'<params id="unknown"/>'},'Spacing sensors'),
                            ({'MaskingBrush/Enabled':'true'},'MaskingBrush/Enabled'),
                            ({'CompositeOp':'not-a-composite'},'compositing'),
                            ({'diameter':'NaN'},'diameter'),({'spacing':'Infinity'},'spacing'),

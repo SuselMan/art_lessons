@@ -32,7 +32,7 @@ def marker_controls(controls):
     except ValueError:return False
     if not controls:return False
     def leaf(c):
-        return (c['control'] in {'pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','time','distance','dabProgress','random','strokeRandom','tiltDirection'}
+        return (c['control'] in {'speed','pressure','pressureIn','barrelRotation','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','time','distance','dabProgress','random','strokeRandom','tiltDirection'}
                 and c['minimum']==0 and c['jitter']==0 and _curve(c.get('curve'))
                 and set(c)<= {'control','minimum','jitter','curve','period','periodic','randomSource'}
                 and (c.get('randomSource',{}).get('kind')=='qt5Taus88' if c['control']=='strokeRandom' else 'randomSource' not in c))
@@ -40,7 +40,7 @@ def marker_controls(controls):
         expr=control.get('combine')
         if expr is None:
             if not leaf(control):return False
-        elif ('policy' in expr or 'absolute' in expr or
+        elif ('policy' in expr or
               not all(leaf(c) for c in expr['scaling']+expr['additive'])):return False
     return True
 
@@ -58,10 +58,15 @@ def has_round_marker258_scope(d, *, timed=False):
     profile=tip.get('profile')
     if not _keys(profile,{'kind','antialias','sizeDynamics'}) or profile.get('kind')!='circleBand' or profile.get('antialias') is not True or 'sizeDynamics' in profile and not marker_controls(profile['sizeDynamics']):return False
     behavior=d.get('behavior')
-    if not _keys(behavior,{'version','spacing','rendering','erase'} | ({'timing'} if timed else set())) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
+    if not _keys(behavior,{'version','spacing','rendering','erase','strokeInput','speedInput'} | ({'timing'} if timed else set())) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
     spacing=behavior.get('spacing')
     if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
     if 'dynamics' in spacing and not marker_controls(spacing['dynamics']):return False
+    controls=profile.get('sizeDynamics',[])+spacing.get('dynamics',[])
+    angle=any(c.get('combine',{}).get('absolute') for c in controls)
+    speed=any(leaf['control']=='speed' for c in controls for leaf in [c,*c.get('combine',{}).get('scaling',[])])
+    if angle!=('strokeInput' in behavior) or angle and behavior['strokeInput']!={'version':1,'initialDirection':'cursorHistory'}:return False
+    if speed!=('speedInput' in behavior) or speed and behavior['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
     rendering=behavior.get('rendering')
     if 'markerComposite' in d and (not isinstance(d['markerComposite'],str) or d['markerComposite'] not in MARKER_COMPOSITES or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'

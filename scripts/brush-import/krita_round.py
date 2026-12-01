@@ -114,8 +114,8 @@ def roundmarker_preset(data, root, params, name):
     coefficient = value('autoSpacingCoeff', 1, 0, 100) if auto else spacing
     from round_marker258 import marker_controls
     def request_controls(option,notes):
-        from krita_import import size_like_controls
-        controls=size_like_controls(params,option,notes,allow_time=True)
+        from krita_import import sensor_controls
+        controls=sensor_controls(params,option,notes,allow_time=True,allow_pressure_in=True,allow_recorded_pen=True,native_angle_fields=True)
         for c in [leaf for control in controls for leaf in [control,*control.get('combine',{}).get('scaling',[]),*control.get('combine',{}).get('additive',[])]]:
             c['control']={'tiltX':'kritaXTiltDegrees','tiltY':'kritaYTiltDegrees','tiltElevation':'kritaDeclination'}.get(c['control'],c['control'])
         return controls
@@ -130,12 +130,6 @@ def roundmarker_preset(data, root, params, name):
         if is_enabled(params.get('SpacingUseCurve','true')) and (not marker_controls(spacing_controls) or any(n['status']=='unsupported' for n in notes)):
             raise ValueError('Unsupported round-marker Spacing sensors')
         coefficient*=value('SpacingValue',1,0,1)
-    if auto and 0 < coefficient < .001:
-        if any(c.get('combine',{}).get('constant',1)<1 for c in spacing_controls) and value('autoSpacingCoeff',1,0,100)>.5/math.sqrt(100000):
-            raise ValueError('Subminimum auto coefficient with amplified Round Marker spacing expression')
-        # sqrt(maximum recorded diameter of 100000) * .001 is below
-        # the distance sampler's .5px floor, even at full pressure.
-        coefficient = 0
     # Native effectiveSpacing forces isotropic axes; a zero auto law is
     # equivalent to zero diameter law before its common .5px minimum step.
     profile = {'mode': 'kritaAuto' if auto and coefficient else 'diameter',
@@ -160,6 +154,11 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': blend_mode, 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
+    controls=size_controls+spacing_controls
+    if any(c.get('combine',{}).get('absolute') for c in controls):
+        d['behavior']['strokeInput']={'version':1,'initialDirection':'cursorHistory'}
+    if any(leaf['control']=='speed' for c in controls for leaf in [c,*c.get('combine',{}).get('scaling',[])]):
+        d['behavior']['speedInput']={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}
     if special:d['markerComposite']=special
     if eraser:d['behavior']['erase']=True
     # The scoped marker profile records native size/scale in double precision.
@@ -171,6 +170,7 @@ def roundmarker_preset(data, root, params, name):
         elif size_controls or spacing_controls:raise ValueError("Unsupported Round Marker request dynamics")
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
     if special=='dissolve':notes.append(compatibility('roundMarkerDissolve','Binary opacity uses the recorded stroke seed and world coordinates. Krita uses a thread-local generator, so the exact speckle pattern differs.','approximate'))
+    if 'speedInput' in d['behavior']:notes.append(compatibility('roundMarkerSpeed','Captured view-space speed uses the Grafetto 30 ms EMA and the Krita default maximum of 30. The native speed estimator uses different history.','approximate'))
     if special=='copy':notes.append(compatibility('roundMarkerCopy','Copies premultiplied stroke RGBA over the allocated 64px temporary-device tiles, including transparent source pixels. The write region follows each aligned native marker iterator.'))
     if d['version']==258:notes.append(compatibility('roundMarkerSmallSize','Captured double source size and response control small-diameter admission before marker state changes. The next request uses the native minimum spacing after rejection; pressure-curve sampling, full spacing cadence, host LOD and native/GPU pixels remain unverified.','approximate'))
     if eraser:notes.append(compatibility('roundMarkerEraser','EraserMode or CompositeOp=erase uses max-alpha marker coverage with the existing erase composite; EraserMode overrides the stored CompositeOp. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))

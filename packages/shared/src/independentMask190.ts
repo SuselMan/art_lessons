@@ -26,7 +26,7 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  // Tip Lightness/Gradient resources below remain ordinary mask resources.
  if((revision===190||revision===260)&&root&&record(value.texture)&&value.texture.material!==undefined)return false
  if(typeof tip.kind!=='string'||!['round','procedural','bitmap'].includes(tip.kind)||!stationary&&record(tip.profile)&&tip.profile.kind==='circleBand')return false
- if(!isBrushBehavior(b))return false
+ if(!isBrushBehavior(b,false,stationary&&record(tip.profile)&&tip.profile.kind==='circleBand'))return false
  if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
  else {
   if(value.texture!==undefined||value.wet!==undefined||value.paperInteraction!==0)return false

@@ -737,8 +737,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===191&&!texture191)return false
     const hatching265Child=hasHatchingMaskWash265Candidate(maskRoot)&&record(maskRoot)&&record(maskRoot.behavior)&&record(maskRoot.behavior.dual)&&maskRoot.behavior.dual.brush===d
     const mask190=particle212||particle212Child||hatching265||hatching265Child||native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
-    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
-    if(!mask190&&!stationary195&&d.version!==273&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
+    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&d.version!==258&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
+    if(!mask190&&!stationary195&&d.version!==273&&d.version!==258&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false
     if(d.version===189&&!hasLockedChildAbsoluteSize189Scope(d))return false
     if(d.version===184||d.version===185){
@@ -1085,7 +1085,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (d.behavior !== undefined) {
       const wideDeform = hasDeformWide214Scope(d) || d.version===270 && hasDeformTimer160Scope(d)
         || stationary195 && hasWideStationaryDeformSpacing(d)
-      if (!isBrushBehavior(d.behavior,wideDeform)) return false
+      if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
       if(d.behavior.clockRead!==undefined&&!mask190)return false
       if(!mask190&&d.behavior.dual&&(d.behavior.dual.brush.behavior?.clockRead!==undefined||d.behavior.dual.brush.version>=132&&hasTimeControl132(d.behavior.dual.brush.behavior))&&!isIndependentChildClock132Pair(d))return false
       if(!mask190&&d.behavior.rendering?.blendMode==='hardMixPhotoshop'&&(Number(d.version)<102||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
@@ -1372,7 +1372,9 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   const mask190=hasHatchingMaskWash265Candidate(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||stationaryMask||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||hasIndependentMask190Scope(brush)||isTextureCombinations191Scope(brush),resize140=hasBristleInitializationScope(brush,stationaryRole?STATIONARY195_STRUCTURE:undefined),allocation=mask190||!!brush.hatching?.nativeGeometry||!!brush.behavior?.sequentialRandom||resize140, direction=mask190||!!brush.behavior?.strokeInput||!!brush.tangentNormal||rateInputs?.sourceAngle===true, time=brushRequiresSourceTime(brush)
   if(!stationaryRole&&brush.model==='mixer'&&brush.version>=129&&time&&!hasColorSmudge193Scope(brush)&&!hasFilterMask192Scope(brush)&&!isTextureCombinations191Scope(brush)&&!hasLegacySmudgeTiming129Scope(brush)&&!hasDeformTimer160Scope(brush))return false
   const animations=[brush.tip.animation,brush.behavior?.dual?.brush.tip.animation].filter((a):a is NonNullable<typeof a>=>a!==undefined)
-  const velocity=rateInputs?.normalizedSpeed===true||animations.some(a=>brushAnimationUsesMode(a,'velocity'))
+  const marker=brush.tip.profile?.kind==='circleBand'?brush.tip.profile:undefined
+  const markerPen=!!marker&&(usesRecordedPen188Controls(marker.sizeDynamics)||usesRecordedPen188Controls(brush.behavior?.spacing?.dynamics))
+  const velocity=!!marker&&!!brush.behavior?.speedInput||rateInputs?.normalizedSpeed===true||animations.some(a=>brushAnimationUsesMode(a,'velocity'))
   if(!brushRequiresSourceInputs(brush))return true
   const pressure=animations.some(a=>a.mode==='dimensions'&&brushAnimationUsesMode(a,'pressure'))
   const validTilt=(d:import('./stroke.js').Dab):boolean=>animations.every(animation=>{
@@ -1397,7 +1399,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
     &&(!time||isDabSourceTime(d.sourceTime))
     &&(!velocity||(typeof d.normalizedSpeed==='number'&&Number.isFinite(d.normalizedSpeed)&&d.normalizedSpeed>=0&&d.normalizedSpeed<=1))
     &&(!direction||(typeof d.sourceAngle==='number'&&Number.isFinite(d.sourceAngle)))
-    &&(brush.version!==216&&brush.version!==217&&brush.version!==273||(typeof d.sourceTwist==='number'&&Number.isFinite(d.sourceTwist)&&d.sourceTwist>=0&&d.sourceTwist<360&&Math.fround(d.sourceTwist)===d.sourceTwist&&typeof d.sourceTangentialPressure==='number'&&Number.isFinite(d.sourceTangentialPressure)&&d.sourceTangentialPressure>=0&&d.sourceTangentialPressure<=1&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure))
+    &&(!markerPen&&brush.version!==216&&brush.version!==217&&brush.version!==273||(typeof d.sourceTwist==='number'&&Number.isFinite(d.sourceTwist)&&d.sourceTwist>=0&&d.sourceTwist<360&&Math.fround(d.sourceTwist)===d.sourceTwist&&typeof d.sourceTangentialPressure==='number'&&Number.isFinite(d.sourceTangentialPressure)&&d.sourceTangentialPressure>=0&&d.sourceTangentialPressure<=1&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure))
     &&(!allocation||((mask190?typeof d.sourceSize==='number'&&Number.isFinite(d.sourceSize)&&d.sourceSize>0&&d.sourceSize<=100000&&Math.fround(d.sourceSize)===d.sourceSize:Number.isInteger(d.sourceSize)&&d.sourceSize!>=1&&d.sourceSize!<=100000)
       &&typeof d.sourceScale==='number'&&Number.isFinite(d.sourceScale)&&d.sourceScale>=0&&d.sourceScale<=1&&(!mask190||Math.fround(d.sourceScale)===d.sourceScale)))
   return dabs.every(valid)&&(!endpoint||valid(endpoint))

@@ -992,13 +992,14 @@ export class DabSystem {
   private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number, refresh = false): number {
     const marker=this.autoSpacing?.brush.tip.profile
     const historyMarker=this.captureMarker258 && marker?.kind==='circleBand' &&
-      [marker.sizeDynamics,this.autoSpacing?.dynamics].some(controls=>controls?.some(c=>[c,...(c.combine?.scaling??[])].some(leaf=>leaf.control==='dabProgress'||leaf.control==='distance')))
+      [marker.sizeDynamics,this.autoSpacing?.dynamics].some(controls=>controls?.some(c=>!!c.combine?.absolute||[c,...(c.combine?.scaling??[])].some(leaf=>leaf.control==='dabProgress'||leaf.control==='distance'||leaf.control==='pressureIn')))
     const step=this._requestSpacing(dab,baseSize,maxSpacing,refresh)
     if(historyMarker && !refresh){
       // KisPaintInformation snapshots distance and sequence before paintAt.
       // registerPaintedDab runs afterwards, including for a too-small request.
       const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
       const previous=state.previous
+      state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
       state.worldDistance=(state.worldDistance??0)+(previous?Math.hypot(dab.x-previous.x,dab.y-previous.y):0)
       state.dabSequence=(state.dabSequence??0)+1
       state.previous={...dab}
@@ -1286,7 +1287,7 @@ export class DabSystem {
     if(marker&&marker.kind==='circleBand'&&marker.sizeDynamics){
       const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
       state.markerRandom=true
-      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0),dab.markerSourceScale!)
+      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0,'native-size-absolute187-v1'),dab.markerSourceScale!)
       dab.markerSourceScale=Math.min(1,Math.max(0,scale))
     }
     return dab
