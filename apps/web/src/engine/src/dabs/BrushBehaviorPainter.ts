@@ -129,7 +129,7 @@ import { SprayShapeBatch } from './SprayShapeBatch'
 import { assertBrushSourceInputs, assertBrushExecutionContext, assertSameBrushExecutionContext, type BrushExecutionContext } from '../presets/brushExecutionContext'
 import { brushAlphaThresholdValue } from '../presets/brushAlphaThreshold'
 import { CIRCLE_BAND_STAMP_FRAG } from '../raster/circleBandShaders'
-import { prepareCircleDifference, type CircleDifference } from '../raster/roundCoverage'
+import { markerCopyRegions, prepareCircleDifference, type CircleDifference } from '../raster/roundCoverage'
 import { nativeImageResource, nativeImageDomain, nativeImageDomainUniform, nativeImageUVShift, type NativeImageResource } from './NativeImageBank'
 import { proceduralProfileUniforms, standardSoftnessProfile, proceduralSampleCount } from '../raster/brushProcedural'
 import { gaussianSampleCount } from '../raster/gaussianTip'
@@ -140,7 +140,7 @@ import { brushTextureApplication } from './brushTextureApplication'
 import { brushFootprintBounds, brushFootprintCopyRect } from './brushFootprint'
 import{ BRUSH_BLEND_MODES, type BrushBristle, type BrushDescriptor, type BrushTip, type Dab }from'@grafetto/shared'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
-import type { ILayerBuffer } from '../buffers/ILayerBuffer'
+import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
 import type { PencilPreset } from '../presets/pencilPresets'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
@@ -1551,7 +1551,23 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const g = behavior.grain
     const period = Math.max(0.5, (brush.texture?.periodPx ?? 1) * (g ? 0.1 + g.zoom * 1.9 : 1))
     const wrap = (v: number): number => ((v % period) + period) % period
-    for (const tile of healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)) {
+    // Resolve sparse native regions independently: a distant cursor jump must
+    // neither snapshot nor replace destination pixels between the two circles.
+    let markerRegions:Map<AccumulationBuffer,{tile:PaintTarget;regions:Map<string,BrushBounds>}>|undefined
+    if(brush.markerComposite==='copy'){
+      markerRegions=new Map()
+      for(const difference of circleClips.values())for(const rect of markerCopyRegions(difference)){
+        for(const tile of target.resolveForPaint(rect)){
+          let entry=markerRegions.get(tile.buffer)
+          if(!entry){entry={tile,regions:new Map()};markerRegions.set(tile.buffer,entry)}
+          const patch={minX:Math.max(rect.minX,tile.originX),minY:Math.max(rect.minY,tile.originY),
+            maxX:Math.min(rect.maxX,tile.originX+tile.buffer.width),maxY:Math.min(rect.maxY,tile.originY+tile.buffer.height)}
+          if(patch.minX<patch.maxX&&patch.minY<patch.maxY)entry.regions.set([patch.minX,patch.minY,patch.maxX,patch.maxY].join(','),patch)
+        }
+      }
+    }
+    const tiles=markerRegions?Array.from(markerRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
+    for (const tile of tiles) {
       let original = scratch.getOrCreate(tile.buffer).original
       let coverage = scratch.getOrCreate(tile.buffer).coverage
       let ceiling = scratch.brushCeiling(tile.buffer)
@@ -1984,10 +2000,19 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
+      if(markerRegions){
+        // Coverage and original are stroke-lifetime buffers. Recomposition of an
+        // overlapping region therefore always starts from the same BEGIN pixels.
+        for(const patch of markerRegions.get(tile.buffer)!.regions.values()){
+          this.presentStrokeTile(tile,patch,original,coverage,ceiling,brush,state.opacity)
+          target.markContentPainted(patch)
+        }
+        continue
+      }
       this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
-    if(!healingRequest)target.markContentPainted(bounds)
+    if(!healingRequest&&!markerRegions)target.markContentPainted(bounds)
     } finally { releaseTextures() }
   }
 }

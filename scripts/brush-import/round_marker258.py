@@ -48,7 +48,7 @@ def has_round_marker258_scope(d):
             or not _number(pressure.get('minimum'),0,0) or not _number(pressure.get('jitter'),0,0)
             or not _curve(pressure.get('curve'))):return False
     rendering=behavior.get('rendering')
-    if 'markerComposite' in d and (d['markerComposite'] not in ('grainMerge','grainExtract','negation') or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
+    if 'markerComposite' in d and (d['markerComposite'] not in ('copy','grainMerge','grainExtract','negation') or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
             and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode') in MODES.values()
             and (not behavior.get('erase') or rendering.get('blendMode')=='normal')

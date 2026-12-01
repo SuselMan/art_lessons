@@ -21,7 +21,7 @@ it('does not advance the previous native circle for a rejected small dab',()=>{
  const target={resolveForPaint:()=>[],markContentPainted:()=>{}}
  const dab=(x:number,size:number,scale:number):Dab=>({x,y:20,size:size*scale,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0,markerSourceSize:size,markerSourceScale:scale})
  const paint=(d:Dab)=>painter.paint(target,[d],{sizeMultiplier:1}as PencilPreset,brush,{size:true,opacity:true},[1,0,0],scratch)
- const forged=structuredClone(brush);forged.behavior!.rendering!.blendMode='multiply'
+ const forged=structuredClone(brush);forged.markerComposite='copy';forged.behavior!.rendering!.blendMode='multiply'
  expect(()=>painter.paint(target,[dab(1,.1,1)],{sizeMultiplier:1}as PencilPreset,forged,{size:true,opacity:true},[1,0,0],scratch)).toThrow(/Invalid Round Marker258 scope/)
  expect(scratch.brushBehavior).toBeUndefined()
  const missing=dab(5,.1,1);delete missing.markerSourceSize
