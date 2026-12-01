@@ -23,6 +23,10 @@ export type KritaSpatialFilter =
  | {version:3;kind:'smallTiles';numberOfTiles:number}
  | {version:3;kind:'randomPick';level:number;opacity:number;windowsize:number;seeds:[number|null,number|null,number|null]}
 export type NativeEdgeBrushFilter =
+ | {version:3;kind:'heightToNormal';radiusX:number;radiusY:number;defaultHaloX:boolean;defaultHaloY:boolean;
+    operator:'sobel'|'prewitt'|'simple';channel:number;swizzle:[number,number,number]}
+ | {version:3;kind:'phongBumpmap';channel:number|null;normalMap:boolean;ambient:number;diffuse:number;specular:number;shininess:number;
+    lights:Array<{azimuth:number;inclination:number;color:[number,number,number]}>}
  | {version:3;kind:'sharpen'}
  | {version:3;kind:'edgeDetection';radiusX:number;radiusY:number;defaultHaloX:boolean;defaultHaloY:boolean;
     operator:'sobel'|'prewitt'|'simple';output:'pythagorean'|'radian'|'xGrowth'|'xFall'|'yGrowth'|'yFall';transparency:boolean}

@@ -1,3 +1,5 @@
+import {PHONG_GLSL} from './kritaPhongFilter'
+import type {EdgeFilter} from './kritaEdgeFilters'
 import {isEdgeFilter,edgeHalfSize,EDGE_GLSL,SHARPEN_GLSL,HIGH_PASS_GLSL} from './kritaEdgeFilters'
 import {isPaintedBlur,PAINTED_BLUR_GLSL,rasterPaintedBlur} from './kritaPaintedBlur'
 import {smallTilesPixels} from './kritaSmallTiles'
@@ -33,6 +35,7 @@ export class FilterGaussian153Pass{
  private paintedBlur?:WebGLProgram
  private paintedKernel?:{texture:WebGLTexture;key:string;width:number;height:number}
  private edge?:WebGLProgram
+ private phong?:WebGLProgram
  private sharpen?:WebGLProgram
  private highPass?:WebGLProgram
  private nativeBlur?:WebGLProgram
@@ -43,8 +46,9 @@ export class FilterGaussian153Pass{
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.over??=createProgram(this.gl,VERT,OVER);this.blur??=createProgram(this.gl,VERT,FILTER_GAUSSIAN_BLUR_GLSL);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare()}
  prepareWideBlur():void{this.wideBlur??=createProgram(this.gl,VERT,WIDE_BLUR)}
- prepareEdgeFilter(filter:Extract<NonNullable<BrushDescriptor['filter']>,{kind:'sharpen'|'edgeDetection'|'gaussianHighPass'}>):void{
-  if(filter.kind==='edgeDetection')this.edge??=createProgram(this.gl,VERT,EDGE_GLSL)
+ prepareEdgeFilter(filter:EdgeFilter):void{
+  if(filter.kind==='edgeDetection'||filter.kind==='heightToNormal')this.edge??=createProgram(this.gl,VERT,EDGE_GLSL)
+  else if(filter.kind==='phongBumpmap')this.phong??=createProgram(this.gl,VERT,PHONG_GLSL)
   else if(filter.kind==='sharpen')this.sharpen??=createProgram(this.gl,VERT,SHARPEN_GLSL)
   else{
    this.highPass??=createProgram(this.gl,VERT,HIGH_PASS_GLSL)
@@ -56,8 +60,8 @@ export class FilterGaussian153Pass{
  prepareHardBlur():void{this.hardBlur??=createProgram(this.gl,VERT,HARD_BLUR)}
  assertUnsharp159Prepared():void{if(!this.unsharp?.prepared())throw Error('Unsharp159 program not prepared')}
  prepareUnsharp159():void{if(!this.geometry||!this.blur||!this.over||!this.copy)throw Error('Spatial programs must be prepared');(this.unsharp??=new FilterUnsharp159Stage(this.gl,(program,target,rect)=>this.draw(program,target,rect))).prepare()}
- forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.edge=undefined;this.sharpen=undefined;this.highPass=undefined;this.hardBlur=undefined;this.nativeBlur=undefined;this.paintedBlur=undefined;this.paintedKernel=undefined;this.copy=undefined;this.sampler.forget()}
- destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.edge,this.sharpen,this.highPass,this.hardBlur,this.nativeBlur,this.paintedBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.paintedKernel)this.gl.deleteTexture(this.paintedKernel.texture);this.sampler.destroy();this.forget()}
+ forget():void{this.unsharp?.forget();this.geometry=undefined;this.over=undefined;this.blur=undefined;this.wideBlur=undefined;this.edge=undefined;this.phong=undefined;this.sharpen=undefined;this.highPass=undefined;this.hardBlur=undefined;this.nativeBlur=undefined;this.paintedBlur=undefined;this.paintedKernel=undefined;this.copy=undefined;this.sampler.forget()}
+ destroy():void{this.unsharp?.destroy();for(const p of[this.over,this.blur,this.wideBlur,this.edge,this.phong,this.sharpen,this.highPass,this.hardBlur,this.nativeBlur,this.paintedBlur,this.copy])if(p)this.gl.deleteProgram(p);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.paintedKernel)this.gl.deleteTexture(this.paintedKernel.texture);this.sampler.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,r:WorldRect):void{const g=this.gl;g.useProgram(program);g.uniform2f(g.getUniformLocation(program,'u_resolution'),target.width,target.height);g.uniform4f(g.getUniformLocation(program,'u_rect'),r.minX,r.minY,r.maxX-r.minX,r.maxY-r.minY);g.bindBuffer(g.ARRAY_BUFFER,this.geometry!);const a=g.getAttribLocation(program,'a_position');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);try{g.drawArrays(g.TRIANGLES,0,6)}finally{g.disableVertexAttribArray(a)}}
  private bind(program:WebGLProgram,items:readonly(readonly[number,AccumulationBuffer,string])[]):void{for(const[unit,buffer,name]of items){this.gl.activeTexture(this.gl.TEXTURE0+unit);this.gl.bindTexture(this.gl.TEXTURE_2D,buffer.texture);this.gl.uniform1i(this.gl.getUniformLocation(program,name),unit)}}
  private store(source:AccumulationBuffer,origin:{x:number;y:number},tile:PaintTarget,r:WorldRect):void{const hit=intersection(extent(tile),r);if(!hit)return;source.copyRegionInto(tile.buffer,hit.minX-origin.x,source.height-(hit.maxY-origin.y),hit.minX-tile.originX,tile.buffer.height-(hit.maxY-tile.originY),hit.maxX-hit.minX,hit.maxY-hit.minY)}
@@ -85,17 +89,36 @@ export class FilterGaussian153Pass{
   }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
    const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
    filtered.writePixels(pixels)
-  }else if(f.kind==='edgeDetection'||f.kind==='sharpen'){
-   const program=f.kind==='edgeDetection'?this.edge:this.sharpen
+  }else if(f.kind==='edgeDetection'||f.kind==='heightToNormal'||f.kind==='sharpen'||f.kind==='phongBumpmap'){
+   const program=f.kind==='sharpen'?this.sharpen:f.kind==='phongBumpmap'?this.phong:this.edge
    if(!program)throw Error('Edge filter program not prepared')
    filtered.beginReplaceDraw()
    try{
     g.useProgram(program);this.bind(program,[[0,u,'u_source']])
-    if(f.kind==='edgeDetection'){
-     g.uniform2i(g.getUniformLocation(program,'u_half'),edgeHalfSize(f.radiusX),edgeHalfSize(f.radiusY))
+    if(f.kind==='edgeDetection'||f.kind==='heightToNormal'){
+     const normal=f.kind==='heightToNormal'
+     const halfX=edgeHalfSize(f.radiusX),halfY=edgeHalfSize(f.radiusY)
+     g.uniform2i(g.getUniformLocation(program,'u_half'),normal?halfY:halfX,normal?halfX:halfY)
      g.uniform1i(g.getUniformLocation(program,'u_operator'),['sobel','prewitt','simple'].indexOf(f.operator))
-     g.uniform1i(g.getUniformLocation(program,'u_output'),['pythagorean','radian','xGrowth','xFall','yGrowth','yFall'].indexOf(f.output))
-     g.uniform1i(g.getUniformLocation(program,'u_transparency'),Number(f.transparency))
+     g.uniform1i(g.getUniformLocation(program,'u_output'),normal?6:['pythagorean','radian','xGrowth','xFall','yGrowth','yFall'].indexOf(f.output))
+     g.uniform1i(g.getUniformLocation(program,'u_transparency'),Number(!normal&&f.transparency))
+     if(normal){
+      g.uniform1i(g.getUniformLocation(program,'u_heightChannel'),f.channel)
+      g.uniform3i(g.getUniformLocation(program,'u_swizzle'),...f.swizzle)
+     }
+    }else if(f.kind==='phongBumpmap'){
+     g.uniform1i(g.getUniformLocation(program,'u_channel'),f.channel??-1)
+     g.uniform1i(g.getUniformLocation(program,'u_normalMap'),Number(f.normalMap))
+     g.uniform1i(g.getUniformLocation(program,'u_lightCount'),f.lights.length)
+     g.uniform4f(g.getUniformLocation(program,'u_material'),f.ambient,f.diffuse,f.specular,f.shininess)
+     if(f.lights.length){
+      const directions=f.lights.flatMap(({azimuth,inclination})=>{
+       const a=(azimuth-90)*Math.PI/180, i=inclination*Math.PI/180
+       return [Math.cos(a)*Math.cos(i),Math.sin(a)*Math.cos(i),Math.sin(i)]
+      })
+      g.uniform3fv(g.getUniformLocation(program,'u_directions[0]'),directions)
+      g.uniform3fv(g.getUniformLocation(program,'u_colors[0]'),f.lights.flatMap(light=>light.color.map(value=>value/255)))
+     }
     }
     this.draw(program,filtered,dab)
    }finally{filtered.endDraw()}

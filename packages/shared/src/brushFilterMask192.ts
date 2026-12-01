@@ -39,6 +39,19 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'heightToNormal') return v.version === 3
+    && keys(v,[...common,'radiusX','radiusY','operator','defaultHaloX','defaultHaloY','channel','swizzle'])
+    && number(v.radiusX,0,100) && number(v.radiusY,0,100) && integer(v.channel,0,3)
+    && typeof v.defaultHaloX === 'boolean' && typeof v.defaultHaloY === 'boolean'
+    && ['sobel','prewitt','simple'].some(mode=>mode===v.operator)
+    && Array.isArray(v.swizzle) && v.swizzle.length===3 && v.swizzle.every(value=>integer(value,0,5))
+  if (v.kind === 'phongBumpmap') return v.version === 3
+    && keys(v,[...common,'channel','normalMap','ambient','diffuse','specular','shininess','lights'])
+    && (v.channel===null||integer(v.channel,0,3)) && typeof v.normalMap==='boolean'
+    && [v.ambient,v.diffuse,v.specular].every(value=>number(value,0,1)) && integer(v.shininess,0,10000)
+    && Array.isArray(v.lights) && v.lights.length<=4 && v.lights.every(light=>
+      obj(light) && keys(light,['azimuth','inclination','color']) && integer(light.azimuth,-360,360)
+      && integer(light.inclination,-360,360) && Array.isArray(light.color) && light.color.length===3 && light.color.every(value=>integer(value,0,255)))
   if (v.kind === 'sharpen') return v.version === 3 && keys(v,common)
   if (v.kind === 'edgeDetection') return v.version === 3
     && keys(v,[...common,'radiusX','radiusY','operator','output','transparency','defaultHaloX','defaultHaloY'])

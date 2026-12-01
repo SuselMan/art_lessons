@@ -187,6 +187,46 @@ def lower_filter192(data,root,params,name,catalog,external):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+    elif params.get('Filter/id') == 'height to normal':
+        config = _root_filter_config(root)
+        operator = config.get('type', '')
+        f = dict(version=3, kind='heightToNormal',
+                 radiusX=float(config.get('horizRadius', '1')), radiusY=float(config.get('vertRadius', '1')),
+                 defaultHaloX='horizRadius' not in config, defaultHaloY='vertRadius' not in config,
+                 operator=operator if operator in ('prewitt', 'simple') else 'sobel',
+                 channel=_qt_int_strict(config.get('channelToConvert', '0')),
+                 swizzle=[_qt_int_strict(config.get(key, fallback)) for key, fallback in
+                          (('redSwizzle', '0'), ('greenSwizzle', '2'), ('blueSwizzle', '4'))])
+    elif params.get('Filter/id') == 'phongbumpmap':
+        config = _root_filter_config(root)
+
+        def enabled(key):
+            return config.get(key, '').lower() not in ('', '0', 'false')
+
+        def angle(key):
+            try:
+                return _qt_int_strict(config.get(key, '0')) % 360
+            except ValueError:
+                # The serialized QString uses QVariant::toInt, including
+                # its zero fallback for fractional or invalid angles.
+                return 0
+
+        lights = []
+        for index in range(4):
+            color = config.get(f'illuminantColor{index}')
+            if enabled(f'illuminantIsEnabled{index}') and color is not None:
+                rgb, _ = _qcolor_rgb(color) or ([0, 0, 0], False)
+                lights.append(dict(color=rgb,
+                                   azimuth=angle(f'Azimuth{index}'), inclination=angle(f'Inclination{index}')))
+        channel = config.get('heightChannel', 'FAIL')
+        # A missing height channel is a processing no-op. Unknown localized
+        # channel names fall back to the first channel of the RGBA8 device (blue).
+        channel_index = {'Red': 0, 'Green': 1, 'Blue': 2, 'Alpha': 3}.get(channel, 2)
+        f = dict(version=3, kind='phongBumpmap', channel=None if channel == 'FAIL' else channel_index,
+                 normalMap=enabled('useNormalMapIsEnabled'), ambient=float(config.get('ambientReflectivity', '0')),
+                 diffuse=float(config.get('diffuseReflectivity', '0')) if enabled('diffuseReflectivityIsEnabled') else 0,
+                 specular=float(config.get('specularReflectivity', '0')) if enabled('specularReflectivityIsEnabled') else 0,
+                 shininess=_qt_int_strict(config.get('shinynessExponent', '0')), lights=lights)
     elif params.get('Filter/id') == 'sharpen':
         f = dict(version=3, kind='sharpen')
     elif params.get('Filter/id') == 'edge detection':
@@ -365,6 +405,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
     if f['kind'] in ('sharpen', 'edgeDetection', 'gaussianHighPass'):
         result['compatibility'].append(compatibility('edgeFiltersRGBA8','Spatial filtering uses canonical full-resolution RGBA8 dabs. Native device extents, ICC and integer/FFT rounding can differ from Krita.'))
+    if f['kind'] in ('heightToNormal', 'phongBumpmap'):
+        result['compatibility'].append(compatibility('normalMapFilterRGBA8','Normal maps and Phong lighting use full-resolution RGBA8. Native ICC, hidden RGB and byte rounding can differ from Krita.'))
     if f['kind'] == 'channelCurves':
         result['compatibility'].append(compatibility('channelCurvesRGBA8','The Grafetto filter uses RGBA8 and the Krita curve order. Lab profile conversion, LCMS interpolation, low-alpha color and byte rounding can differ from Krita.'))
     if f['kind'] == 'levels':

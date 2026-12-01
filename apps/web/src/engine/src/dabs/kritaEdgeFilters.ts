@@ -1,9 +1,9 @@
 import type {BrushFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
 
-type EdgeFilter = Extract<BrushFilter, {kind: 'sharpen' | 'edgeDetection' | 'gaussianHighPass'}>
+export type EdgeFilter = Extract<BrushFilter, {kind: 'sharpen' | 'edgeDetection' | 'gaussianHighPass' | 'heightToNormal' | 'phongBumpmap'}>
 export function isEdgeFilter(filter: BrushFilter | undefined): filter is EdgeFilter {
-  return filter?.kind === 'sharpen' || filter?.kind === 'edgeDetection' || filter?.kind === 'gaussianHighPass'
+  return filter?.kind === 'sharpen' || filter?.kind === 'edgeDetection' || filter?.kind === 'gaussianHighPass' || filter?.kind === 'heightToNormal' || filter?.kind === 'phongBumpmap'
 }
 
 export const edgeHalfSize = (radius: number) => Math.max(1, Math.ceil(.3 * radius + .3))
@@ -11,7 +11,7 @@ export function planEdgeFilter(filter: EdgeFilter, bounds: WorldRect) {
   const dab = {minX: Math.floor(bounds.minX), minY: Math.floor(bounds.minY), maxX: Math.ceil(bounds.maxX), maxY: Math.ceil(bounds.maxY)}
   const expand = (x: number, y: number) => ({minX: dab.minX - x, minY: dab.minY - y, maxX: dab.maxX + x, maxY: dab.maxY + y})
   let x = 3, y = 3, reach = 1
-  if (filter.kind === 'edgeDetection') {
+  if (filter.kind === 'edgeDetection' || filter.kind === 'heightToNormal') {
     const halfX = edgeHalfSize(filter.radiusX), halfY = edgeHalfSize(filter.radiusY)
     x = filter.defaultHaloX ? 10 : 2 * halfX
     y = filter.defaultHaloY ? 10 : 2 * halfY
@@ -19,6 +19,8 @@ export function planEdgeFilter(filter: EdgeFilter, bounds: WorldRect) {
   } else if (filter.kind === 'gaussianHighPass') {
     reach = 3 * edgeHalfSize(filter.blurAmount)
     x = y = filter.defaultHalo ? 10 : 2 * reach
+  } else if (filter.kind === 'phongBumpmap') {
+    x = y = 1
   }
   const update = expand(x, y)
   const needed = expand(Math.max(x, reach), Math.max(y, reach))
@@ -43,21 +45,32 @@ uniform vec2 u_resolution;
 uniform ivec2 u_half;
 uniform int u_operator, u_output;
 uniform bool u_transparency;
+uniform int u_heightChannel;
+uniform ivec3 u_swizzle;
 float coefficient(float d,float crossAxis){
   if(d==0.)return 0.;
   if(u_operator==2)return crossAxis==0.?1./d:0.;
   if(u_operator==1)return d;
   return d/(d*d+crossAxis*crossAxis);
 }
-vec3 unpackEdge(vec4 sum,float offset){
+vec4 unpackEdge(vec4 sum,float offset){
   float alpha=clamp(sum.a+offset,0.,1.);
   vec3 color=alpha>0.?sum.rgb/alpha+offset:vec3(0.);
-  return floor(clamp(color,0.,1.)*255.+.5)/255.;
+  return floor(vec4(clamp(color,0.,1.),alpha)*255.+.5)/255.;
 }
+float height(vec4 color) {
+  // Native indexes normalized RGBA8 convolution in BGRA storage order.
+  if(u_heightChannel==0)return color.b;
+  if(u_heightChannel==1)return color.g;
+  if(u_heightChannel==2)return color.r;
+  return color.a;
+}
+bool flipped(int swizzle){return swizzle==1||swizzle==2||swizzle==5;}
+bool keepsAxis(int axis){return u_swizzle.x/2==axis||u_swizzle.y/2==axis||u_swizzle.z/2==axis;}
 float angle(float x,float y){return abs(x)+abs(y)>0.?atan(x,y):0.;}
 void main(){
   vec2 uv=gl_FragCoord.xy/u_resolution;
-  bool useX=u_output<4, useY=u_output<2||u_output>=4;
+  bool useX=u_output<4||u_output==6, useY=u_output<2||u_output>=4;
   int halfX=useX?u_half.x:0, halfY=useY?u_half.y:0;
   int halfSize=halfX>halfY?halfX:halfY;
   vec4 xSum=vec4(0.), ySum=vec4(0.);
@@ -73,13 +86,22 @@ void main(){
       if(useY&&abs(float(x))<=float(u_half.y)&&abs(float(y))<=float(u_half.y))ySum+=sampleColor*coefficient(float(x),float(y));
     }
   }
+  if(u_output==6){
+    // Native uses reversed kernels for unflipped X/Y. For duplicate swizzles
+    // it writes the selected axis again and leaves unselected channels white.
+    float nx=height(unpackEdge(ySum*(flipped(u_swizzle.x)?1.:-1.),.5));
+    float ny=height(unpackEdge(xSum*(flipped(u_swizzle.y)?1.:-1.),.5));
+    vec3 n=normalize(vec3(2.*nx-1.,2.*ny-1.,flipped(u_swizzle.z)?-1.:1.))*.5+.5;
+    gl_FragColor=vec4(keepsAxis(0)?n.x:1.,keepsAxis(1)?n.y:1.,keepsAxis(2)?n.z:1.,1.);
+    return;
+  }
   vec3 effect;
   if(u_output<2){
-    vec3 x=unpackEdge(xSum,.5)-.5, y=unpackEdge(ySum,.5)-.5;
+    vec3 x=unpackEdge(xSum,.5).rgb-.5, y=unpackEdge(ySum,.5).rgb-.5;
     effect=u_output==0?2.*sqrt(x*x+y*y):vec3(angle(x.r,y.r),angle(x.g,y.g),angle(x.b,y.b));
   }else{
     vec4 sum=useX?xSum:ySum;
-    effect=unpackEdge(u_output==3||u_output==5?-sum:sum,u_transparency?0.:.5);
+    effect=unpackEdge(u_output==3||u_output==5?-sum:sum,u_transparency?0.:.5).rgb;
   }
   vec4 original=texture2D(u_source,uv);
   float alpha=clamp(dot(effect,vec3(1./3.)),0.,original.a);
