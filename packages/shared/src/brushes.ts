@@ -1220,6 +1220,7 @@ export function brushAssetIds(brush: BrushDescriptor): AssetId[] {
 function brushDynamicInputs(b: BrushDescriptor): BrushDynamic[] {
   const v=b.behavior, groups=[v?.modulations,v?.wetMix?.dynamics]
   const controls:BrushDynamic[] = [
+    ...(b.tip.profile?.kind==='circleBand'?b.tip.profile.sizeDynamics??[]:[]),
     ...Object.values(b.sketch?.dynamics??{}).flat(),
     ...Object.values(b.curveTrace?.dynamics??{}).flat(),
     ...Object.values(b.hatching?.dynamics??{}).flat(),
@@ -1315,7 +1316,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
     if((b.filter?.kind==='randomPick'||b.filter?.kind==='noise'&&b.filter.version===280)&&b.filter.seeds.some(seed=>seed===null))return true
     if(b.mypaint||v?.sequentialRandom||b.tip?.autoNoise||b.tip?.animation?.mode==='dimensions'&&brushAnimationUsesMode(b.tip.animation,'random'))return true
     const controls = brushDynamicInputs(b)
-    return controls.some(native) || !!(v?.dual && visit(v.dual.brush))
+    return (b.tip.profile?.kind==='circleBand'&&controls.some(c=>c.control==='random')) || controls.some(native) || !!(v?.dual && visit(v.dual.brush))
   }
   return visit(brush)
 }

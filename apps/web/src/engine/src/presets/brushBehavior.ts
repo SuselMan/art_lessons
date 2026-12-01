@@ -53,6 +53,7 @@ export interface BrushBehaviorState {
   sketch?:SketchState
   execution?: BrushExecutionContext
   /** Mutable source represented only by a cloneable value snapshot. */
+  markerRandom?: boolean
   sequentialRandom?: KritaRandomSnapshot
   /** Plain bounded cache, copied with preview/savepoints; never a native RNG instance. */
   strokeRandomCache?: {seed:number;values:[string,number][]}
@@ -343,6 +344,11 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
 export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1', tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
   if (!d)
     return 1
+  if(state.markerRandom && d.control==='random'){
+    const source=state.sequentialRandom?KritaRandomSource.restore(state.sequentialRandom):new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed)
+    random=source.generateNormalized()
+    state.sequentialRandom=source.snapshot()
+  }
   if(d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')random=sourceTimeRandomValue(d.randomSource,state.execution?.brushRandom?.strokeSeed,dab.sourceTime)
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){

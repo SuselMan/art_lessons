@@ -24,19 +24,22 @@ def _curve(value, maximum=1):
             and ('preserveInputSign' not in value or type(value['preserveInputSign']) is bool))
 
 def marker_controls(controls):
-    # These inputs are available at a marker request, including a pure host refresh.
-    names={'pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'}
-    def valid_sensor(c):
-        if not isinstance(c,dict):return False
-        if c.get('control') in ('distance','dabProgress'):
-            maximum=2147483647 if c['control']=='distance' else 1000000
-            return (_keys(c,{'control','minimum','jitter','curve','period','periodic'}) and type(c.get('period')) is int
-                    and 1<=c['period']<=maximum and type(c.get('periodic')) is bool)
-        return _keys(c,{'control','minimum','jitter','curve'}) and c.get('control') in names
-    return isinstance(controls,list) and 1<=len(controls)<=4 and all(
-        valid_sensor(c)
-        and _number(c.get('minimum'),0,0) and _number(c.get('jitter'),0,0)
-        and _curve(c.get('curve')) for c in controls)
+    from portable_dynamics import validate_portable_dynamics
+    try:validate_portable_dynamics(controls)
+    except ValueError:return False
+    if not controls:return False
+    def leaf(c):
+        return (c['control'] in {'pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','time','distance','dabProgress','random','strokeRandom','tiltDirection'}
+                and c['minimum']==0 and c['jitter']==0 and _curve(c.get('curve'))
+                and set(c)<= {'control','minimum','jitter','curve','period','periodic','randomSource'}
+                and (c.get('randomSource',{}).get('kind')=='qt5Taus88' if c['control']=='strokeRandom' else 'randomSource' not in c))
+    for control in controls:
+        expr=control.get('combine')
+        if expr is None:
+            if not leaf(control):return False
+        elif ('policy' in expr or 'absolute' in expr or
+              not all(leaf(c) for c in expr['scaling']+expr['additive'])):return False
+    return True
 
 def has_round_marker258_scope(d):
     if not _keys(d,{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior'}):return False

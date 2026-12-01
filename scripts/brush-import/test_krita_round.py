@@ -43,7 +43,8 @@ class RoundMarkerTests(unittest.TestCase):
     def test_inactive_curves_and_lod_metadata_do_not_reject_marker(self):
         brush=self.read({'SizecommonCurve':'0,0;1,1;','SpacingcommonCurve':'0,0;1,1;','lodUserAllowed':'true'})
         self.assertEqual(brush['descriptor']['tip']['profile']['kind'],'circleBand')
-        self.assertIn('Unsupported round-marker Size sensors',self.read({'SizecommonCurve':'0,0;1,1;','PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'},fail=True))
+        fuzzy=self.read({'SizecommonCurve':'0,0;1,1;','PressureSize':'true','SizeSensor':'<params id="fuzzy"/>'})['descriptor']
+        self.assertEqual(fuzzy['tip']['profile']['sizeDynamics'][0]['control'],'random')
     def test_pressure_size_is_retained_with_constant_and_sensor_curve(self):
         brush=self.read({'PressureSize':'true','SizeValue':'.5','SizeUseCurve':'true',
                          'SizeUseSameCurve':'false','SizeSensor':'<params id="pressure"><curve>0,.2;1,1;</curve></params>'})
@@ -52,7 +53,10 @@ class RoundMarkerTests(unittest.TestCase):
         convert.validate_portable_profile(brush['descriptor'])
         fixed=self.read({'PressureSize':'true','SizeValue':'.4','SizeUseCurve':'false'})
         self.assertEqual(fixed['descriptor']['sizeByPressure'],[[0,.4],[1,.4]])
-        self.assertIn('Size sensors',self.read({'PressureSize':'true','SizeSensor':'<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="time"/></params>'},fail=True))
+        combined=self.read({'PressureSize':'true','SizecurveMode':'1','SizeSensor':'<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="time"/></params>'})['descriptor']
+        expr=combined['tip']['profile']['sizeDynamics'][0]['combine']
+        self.assertEqual(expr['mode'],'sum')
+        self.assertEqual([leaf['control'] for leaf in expr['scaling']],['pressure','time'])
     def test_marker_author_captures_tilt_size_and_spacing(self):
         for timed in (False,True):
             params={'PressureSize':'true','SizeSensor':'<params id="xtilt"/>',
