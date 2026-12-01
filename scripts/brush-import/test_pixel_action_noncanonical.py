@@ -6,7 +6,7 @@ from brush_contract import Catalog
 from krita_import import convert_krita
 
 class PixelActionNoncanonical(unittest.TestCase):
-    def test_public_kpp_and_bundle_reject_noncanonical_values(self):
+    def test_public_kpp_and_bundle_classify_noncanonical_values_as_wash(self):
         cases=[('zero','0',None),('three','3',None),('invalid','nonsense',None),('fraction','1.5',None),('byte-three',base64.b64encode(b'3').decode(),'bytearray')]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
@@ -20,8 +20,11 @@ class PixelActionNoncanonical(unittest.TestCase):
                             with zipfile.ZipFile(path,'w') as z:z.writestr('paintoppresets/own.kpp',raw)
                         else:path.write_bytes(raw)
                         catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
-                        self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
-                        self.assertIn('PaintOpAction',str(catalog.skipped[0]))
+                        self.assertEqual(catalog.skipped,[])
+                        self.assertEqual(len(catalog.brushes),1)
+                        behavior=catalog.brushes[0]['descriptor']['behavior']
+                        self.assertEqual(behavior['rendering']['accumulation'],'alphaDarken')
+                        if timed:self.assertIn('timing',behavior)
     def test_canonical_and_missing_actions_keep_their_existing_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
