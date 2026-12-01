@@ -13,10 +13,10 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     textured=_native_bool(params,'Texture/Pattern/Enabled')
     native_wash=params.get('PaintOpAction','1')=='2'
     if erase_flag and (params.get('PaintOpAction','1') not in ('1','2') or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Krita/erase'))
-                       or not native_wash and any(_native_bool(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+                       or not native_wash and any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
         raise ValueError('Tangent EraserMode requires an ordinary root or native Wash')
-    if textured and not native_wash and (params.get('PaintOpAction','1')!='1' or TIMING195.get()):
-        raise ValueError('Tangent scalar texture requires untimed Build-up')
+    if textured and not native_wash and params.get('PaintOpAction','1')!='1':
+        raise ValueError('Tangent scalar texture requires Build-up or Wash')
     def number(key,default,low,high,integer=False):
         value=float(params.get('Tangent/'+key,default))
         if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
@@ -99,16 +99,22 @@ def tangent_texture295_scope(d):
     if isinstance(t,dict) and (d.get('version')==273 or d.get('version')==195 and isinstance(normal,dict) and normal.get('version')==274):
         from tangent_wash136 import tangent_wash136_scope
         return tangent_wash136_scope(d)
-    if d.get('version')!=295 or d.get('model')!='stamp' or d.get('paperInteraction')!=0 or not all(isinstance(v,dict) for v in (t,b,normal)):
+    timed=d.get('version')==195
+    if d.get('version') not in (195,295) or d.get('model')!='stamp' or d.get('paperInteraction')!=0 or not all(isinstance(v,dict) for v in (t,b,normal)):
         return False
-    if (set(normal)!={'version','direction','channels','elevationSensitivity','mix'} or normal['version']!=1
+    timing=b.get('timing')
+    if timed and (not isinstance(timing,dict) or timing.get('version')!=2 or type(normal.get('sharpnessChecked')) is not bool):return False
+    if not timed and 'timing' in b:return False
+    fields={'version','direction','channels','elevationSensitivity','mix'}
+    if timed:fields.add('sharpnessChecked')
+    if (set(normal)!=fields or normal['version']!=1
         or normal['direction'] not in ('tilt','direction','mix','rotation')
         or not isinstance(normal['channels'],list) or len(normal['channels'])!=3
         or any(type(c) is not int or not 0<=c<=5 for c in normal['channels'])
         or any(type(normal[k]) not in (int,float) or not 0<=normal[k]<=1 for k in ('elevationSensitivity','mix'))):
         return False
     r=b.get('rendering')
-    return (is_tangent_scalar_texture(t) and b.get('version')==2 and not any(k in b for k in ('dual','timing','wetMix','colorAdjustment'))
+    return (is_tangent_scalar_texture(t) and b.get('version')==2 and not any(k in b for k in ('dual','wetMix','colorAdjustment'))
             and isinstance(r,dict) and r.get('accumulation')=='directOver' and r.get('blendMode')=='normal')
 
 

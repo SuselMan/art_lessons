@@ -19,7 +19,7 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   const t=d.tangentNormal,b=d.behavior
   if(d.version===273||record(t)&&t.version===274)return hasTangentNormalWash136Scope(d,policy)
   const rotation=d.version===216||d.version===217
-  const textured=d.version===295
+  const textured=d.version===295||stationary&&d.texture!==undefined
   return isTangentNormalOptions(t,stationary||d.version===209,rotation||textured)
     &&(textured|| (rotation ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation'))
     &&(!textured||hasTangentTexture295Scope(d))&&d.model==='stamp'&&d.paperInteraction===0
@@ -36,11 +36,13 @@ export function hasTangentTexture295Scope(value:unknown):boolean {
  if(!record(value)||!record(value.texture))return false
  if(value.version===273||value.version===195&&record(value.tangentNormal)&&value.tangentNormal.version===274)
    return hasTangentNormalWash136Scope(value,STATIONARY195_STRUCTURE)
- if(value.version!==295||value.model!=='stamp'||value.paperInteraction!==0
-   ||!isTangentNormalOptions(value.tangentNormal,false,true)||!record(value.behavior))return false
+ const timed=value.version===195
+ if(value.version!==295&&!timed||value.model!=='stamp'||value.paperInteraction!==0
+   ||!isTangentNormalOptions(value.tangentNormal,timed,true)||!record(value.behavior))return false
  const b=value.behavior,r=b.rendering
+ if(timed ? !record(b.timing)||b.timing.version!==2 : b.timing!==undefined)return false
  return isTangentScalarTexture(value.texture)
-  &&b.version===2&&['dual','timing','wetMix','colorAdjustment'].every(k=>b[k]===undefined)
+  &&b.version===2&&['dual','wetMix','colorAdjustment'].every(k=>b[k]===undefined)
   &&record(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'
 }
 

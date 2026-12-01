@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile,unittest
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import DEFAULT_NATIVE_INPUT_POLICY,preset
 
 class TangentNormalTests(unittest.TestCase):
     def convert(self,extra=''):
@@ -47,6 +47,13 @@ class TangentNormalTests(unittest.TestCase):
             self.assertTrue(d['behavior']['erase'])
             self.assertEqual(d['texture']['application']['mode'],'subtract')
             self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+            timed=options+'<param name="PaintOpSettings/isAirbrushing">true</param>'
+            d=preset(kpp(engine='tangentnormal',resources=timed),'timed.kpp',catalog,{'pattern.png':png.getvalue()},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)['descriptor']
+            self.assertEqual(d['version'],195)
+            self.assertEqual(d['behavior']['timing']['version'],2)
+            self.assertEqual(d['behavior']['rendering']['accumulation'],'directOver')
+            self.assertTrue(d['behavior']['erase'])
+            self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
 
     def test_tangent_wash_scalar_texture_keeps_dab_alpha_and_erase_variant(self):
         import io
@@ -67,7 +74,7 @@ class TangentNormalTests(unittest.TestCase):
                 timer='<param name="PaintOpSettings/isAirbrushing">true</param>' if timed else ''
                 brush=kpp(engine='tangentnormal',resources=options+timer)
                 catalog=Catalog(Path(folder))
-                d=preset(brush,'normal.kpp',catalog,{'pattern.png':png.getvalue()})['descriptor']
+                d=preset(brush,'normal.kpp',catalog,{'pattern.png':png.getvalue()},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)['descriptor']
                 self.assertEqual(d['version'],195 if timed else 273)
                 self.assertTrue(tangent_wash136_scope(d))
                 self.assertTrue(d['behavior']['erase'])

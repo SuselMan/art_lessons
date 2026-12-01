@@ -101,7 +101,11 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         elif family=='tangentNormal' and v.get('version')==274:
             from tangent_wash136 import tangent_wash136_scope
             if not tangent_wash136_scope(d):raise ValueError('Invalid timed Tangent Flow Wash')
-        elif family=='tangentNormal':obj(v,{'version':exact(1),'direction':enum('tilt','direction','mix'),'channels':sequence(3,integer(0,5)),'elevationSensitivity':number(0,1),'mix':number(),'sharpnessChecked':boolean})
+        elif family=='tangentNormal':
+            if 'texture'in d:
+                from krita_tangent_normal import tangent_texture295_scope
+                if not tangent_texture295_scope(d):raise ValueError('Invalid native195 Tangent scalar texture')
+            else:obj(v,{'version':exact(1),'direction':enum('tilt','direction','mix'),'channels':sequence(3,integer(0,5)),'elevationSensitivity':number(0,1),'mix':number(),'sharpnessChecked':boolean})
         elif family=='mypaint':validate_mypaint195(v)
         elif family=='bristle':validate_bristle195(d,sizes,raw_assets)
     if family in('mypaint',)or family=='pixel'and t.get('profile',{}).get('kind')=='circleBand':

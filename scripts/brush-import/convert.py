@@ -1222,7 +1222,7 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and d.get('version')==295:
             from krita_tangent_normal import tangent_texture295_scope
             if depth or not tangent_texture295_scope(d):raise ValueError('Invalid Tangent Texture295 scope')
-        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation' and d.get('version') not in (273,295) and d['tangentNormal'].get('version')!=274):
+        if isinstance(d,dict) and (d.get('version') in (216,217) or isinstance(d.get('tangentNormal'),dict) and d['tangentNormal'].get('direction')=='rotation' and d.get('version') not in (273,295) and d['tangentNormal'].get('version')!=274 and not (d.get('version')==195 and 'texture' in d)):
             t=d.get('tangentNormal');b=d.get('behavior')
             if depth or d.get('version') not in (216,217) or not isinstance(t,dict) or t.get('direction')!='rotation' or d.get('model')!='stamp' or not isinstance(b,dict) or b.get('dual') or not isinstance(b.get('rendering'),dict) or b['rendering'].get('accumulation')!=('alphaDarken' if d.get('version')==217 else 'directOver'):raise ValueError('Tangent Rotation requires root matching version and rendering')
         if isinstance(d,dict) and d.get('version') in (271,272):
