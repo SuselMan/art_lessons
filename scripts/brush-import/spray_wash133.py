@@ -6,14 +6,14 @@ def _spray133_metadata(s):
     n=lambda v,lo,hi:type(v)in(int,float)and math.isfinite(v)and lo<=v<=hi
     def cdf(v):
         return isinstance(v,str)and re.fullmatch(r'[0-9a-f]{1028}',v)is not None and all(int(v[i:i+4],16)<=int(v[i+4:i+8],16)for i in range(0,1024,4))
-    if not obj(s)or set(s)-{'version','diameter','scale','aspect','angle','count','density','jitter','radial','angular','particle','dynamics','color'}or type(s.get('version'))is not int or s.get('version') not in(1,2):return False
-    for k,lo,hi in(('diameter',.01,10000),('scale',.01,10),('aspect',0,4),('angle',-math.pi*2,math.pi*2),('jitter',0,5)):
+    if not obj(s)or set(s)-{'version','diameter','scale','aspect','angle','count','density','jitter','radial','angular','particle','dynamics','color'}or type(s.get('version'))is not int or s.get('version') not in(1,2,3):return False
+    for k,lo,hi in(('diameter',0 if s['version']==3 else .01,10000),('scale',0 if s['version']==3 else .01,10),('aspect',0,4),('angle',-math.pi*2,math.pi*2),('jitter',0,5)):
         if not n(s.get(k),lo,hi):return False
     if type(s.get('count'))is not int or not 0<=s['count']<=1024 or 'density'in s and not n(s['density'],0,1):return False
     r=s.get('radial')
     if not obj(r)or set(r)-{'maximum','samples'}or not n(r.get('maximum'),.001,10)or not cdf(r.get('samples'))or not cdf(s.get('angular')):return False
     p=s.get('particle');c=s.get('color');d=s.get('dynamics')
-    if not obj(p)or set(p)-{'shape','width','height','proportional'}or p.get('shape')not in('ellipse','rectangle','pixel','bilinear','tip')or not n(p.get('width'),.01,10000)or not n(p.get('height'),.01,10000)or type(p.get('proportional'))is not bool:return False
+    if not obj(p)or set(p)-{'shape','width','height','proportional'}or p.get('shape')not in('ellipse','rectangle','pixel','bilinear','tip')or not n(p.get('width'),0 if s['version']==3 else .01,10000)or not n(p.get('height'),0 if s['version']==3 else .01,10000)or type(p.get('proportional'))is not bool:return False
     if not obj(d)or set(d)-{'randomSize','fixedAngle','randomAngle','radialAngle','pathAngle'}or type(d.get('randomSize'))is not bool or not n(d.get('fixedAngle'),-math.pi*2,math.pi*2)or any(not n(d.get(k),0,1)for k in('randomAngle','radialAngle','pathAngle')):return False
     return obj(c)and not set(c)-{'perParticle','hue','saturation','value','randomOpacity'}and all(type(c.get(k))is bool for k in('perParticle','randomOpacity'))and all(n(c.get(k),-1,1)for k in('hue','saturation','value'))
 

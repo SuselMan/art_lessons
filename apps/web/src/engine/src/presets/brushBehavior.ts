@@ -101,6 +101,11 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
       ? 1 : Math.max(.5, diameter * profile.coefficient)
     return {x: step, y: step, angle: 0}
   }
+  if(brush.spray?.version===3){
+    const diameter=Math.trunc(baseDiameter??input.generatorDiameter!)
+    const step=diameter<=2?1:Math.max(.5,diameter*.5*profile.coefficient)
+    return {x:step,y:step,angle:0}
+  }
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
@@ -800,8 +805,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
     return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }
-  if(brush.spray&&options.sprayRequest)options.sprayRequest.spray={geometry:sprayRequestGeometry(brush,{...dab,size:dab.size*sizeScale},state.seed,state.dabSequence??0),opacityScale,foreground:adjustedColor}
-  const bases = brush.spray ? sprayStamps(brush,{...dab,angle,size:dab.size*sizeScale},state.seed,state.dabSequence??0,direction) : brushStampsForDab(configured, { ...dab, angle, size: dab.size * sizeScale })
+  if(brush.spray&&options.sprayRequest)options.sprayRequest.spray={geometry:sprayRequestGeometry(brush,{...dab,size:dab.size*sizeScale},state.seed,state.dabSequence??0,sizeScale),opacityScale,foreground:adjustedColor}
+  const bases = brush.spray ? sprayStamps(brush,{...dab,angle,size:dab.size*sizeScale},state.seed,state.dabSequence??0,direction,sizeScale) : brushStampsForDab(configured, { ...dab, angle, size: dab.size * sizeScale })
   const out = bases.map((stamp, i): BehaviorStamp => {
     let x = stamp.x, y = stamp.y
     const placement=behavior?.scatter?.placement

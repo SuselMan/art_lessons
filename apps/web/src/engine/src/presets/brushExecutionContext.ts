@@ -69,7 +69,7 @@ export function assertSameBrushExecutionContext(previous: BrushExecutionContext 
 /** Validate the entire logical batch before state, queue, log or GL effects. */
 export function assertBrushSourceInputs(brush: BrushDescriptor, dabs: readonly Dab[], endpoint?: Dab, execution?:BrushExecutionContext): void {
   {
-    const enabled=execution?.maskRole190?.needGenerator??(!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize)
+    const enabled=execution?.maskRole190?.needGenerator??(brush.spray?.version===3||!!brush.tip.generatorSize||!!brush.behavior?.dual?.brush.tip.generatorSize)
     const valid=(d:Dab)=>enabled?typeof d.generatorDiameter==='number'&&Number.isFinite(d.generatorDiameter)&&d.generatorDiameter>=0&&d.generatorDiameter<=100000&&typeof d.generatorSourceScale==='number'&&Number.isFinite(d.generatorSourceScale)&&d.generatorSourceScale>=0&&d.generatorSourceScale<=1:d.generatorDiameter===undefined&&d.generatorSourceScale===undefined
     if(!dabs.every(valid)||endpoint&&!valid(endpoint))throw Error('Invalid generator diameter for brush')
   }
