@@ -3,6 +3,14 @@ import {isStationary195Structure,type BrushStructurePolicy} from './brushStructu
 /** Clone reads the frozen pre-stroke layer. External source coordinates live
  * in the immutable gesture context, never in the reusable preset. */
 export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projectionCanvas';sourcePolicy?:'canonical-begin-v1';healing?:'lab-ratio-v1';resetSourcePoint?:true;localSourcePolicy?:'canonical-begin-v1'}
+export function usesNativeCloneErase(value:unknown):boolean {
+ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ if(!record(value)||!(value.version===149||value.version===152||value.version===213||value.version===294))return false
+ const {behavior,tip}=value
+ return record(value.clone)&&record(value.cloneSourceOrigin)&&record(behavior)&&behavior.erase===true
+  &&behavior.timing===undefined&&behavior.dual===undefined&&value.texture===undefined&&record(tip)
+  &&['color','material','imageSampling','animation','autoNoise'].every(k=>tip[k]===undefined)
+}
 export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.clone===undefined)return true
@@ -11,10 +19,10 @@ export function isCloneDescriptor(d:Record<string,unknown>,policy?:BrushStructur
  const projection=record(c)&&(c.source!==undefined||c.sourcePolicy!==undefined)
  const reset=record(c)&&c.resetSourcePoint!==undefined
  const local=record(c)&&c.localSourcePolicy!==undefined
- if(local&&(!reset||c.localSourcePolicy!=='canonical-begin-v1'||!record(b)||b.erase===true))return false
+ if(local&&(!reset||c.localSourcePolicy!=='canonical-begin-v1'||!record(b)||b.erase===true&&!usesNativeCloneErase(d)))return false
  return record(c)&&Object.keys(c).length===(projection?4:2)+(reset?1:0)+(local?1:0)&&Object.keys(c).every(k=>['version','moveSourcePoint',...(projection?['source','sourcePolicy']:[]),...(reset?['resetSourcePoint']:[]),...(local?['localSourcePolicy']:[])].includes(k))&&c.version===1&&typeof c.moveSourcePoint==='boolean'
   &&(reset ? (d.version===213||d.version===220)&&c.resetSourcePoint===true&&c.moveSourcePoint===true&&!projection : d.version!==213&&d.version!==220)
-  &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&b.erase!==true&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
+  &&(!projection||typeof d.version==='number'&&Number.isInteger(d.version)&&d.version>=149&&c.source==='projectionCanvas'&&c.sourcePolicy==='canonical-begin-v1'&&record(b)&&(b.erase!==true||usesNativeCloneErase(d))&&record(d.tip)&&['color','material','imageSampling','animation','autoNoise'].every(k=>(d.tip as Record<string,unknown>)[k]===undefined)&&['mypaint','tangentNormal'].every(k=>d[k]===undefined))
   &&d.model==='stamp'&&d.paperInteraction===0&&d.mixer===undefined
   &&['filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined||k==='texture'&&hasCloneTexture218Scope(d))
   &&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined
@@ -43,7 +51,7 @@ export function hasCloneHealing152Scope(v:unknown,policy?:BrushStructurePolicy):
  if(Object.keys(c).length!==(c.source===undefined?4:5)||Object.keys(c).some(k=>!['version','moveSourcePoint','sourcePolicy','healing','source'].includes(k))||c.version!==1||typeof c.moveSourcePoint!=='boolean'||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas')return false
  if(!Number.isInteger(v.version)||Number(v.version)<152||v.model!=='stamp'||v.paperInteraction!==0||['mixer','scatter','texture','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>v[k]!==undefined&&!(k==='texture'&&v.version===221&&hasCloneTexture218Scope(v))))return false
  if(!['round','bitmap','procedural'].includes(String(t.kind))||['color','material','imageSampling','animation','autoNoise','autoShape'].some(k=>t[k]!==undefined))return false
- if(b.version!==2||Object.keys(b).some(k=>!['version',...(stationary?['timing']:[]),'rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'].includes(k)))return false
+ if(b.version!==2||Object.keys(b).some(k=>!['version',...(stationary?['timing']:[]),...(usesNativeCloneErase(v)?['erase']:[]),'rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'].includes(k)))return false
  if(['dynamics','modulations'].some(k=>{const x=b[k];return obj(x)&&['hue','saturation','brightness','lightnessStrength'].some(h=>x[h]!==undefined)}))return false
  return obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.luminance&&!r.gammaCorrect
 }

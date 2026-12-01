@@ -9,7 +9,10 @@ def clone_healing152_scope(d):
         from clone_texture218 import clone_texture218_scope
         if not clone_texture218_scope(d):return False
     if t.get('kind')not in('round','bitmap','procedural')or any(k in t for k in('color','material','imageSampling','animation','autoNoise','autoShape')):return False
-    if b.get('version')!=2 or set(b)-{'version','rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'}:return False
+    from clone_projection149 import uses_native_clone_erase
+    allowed={'version','rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'}
+    if uses_native_clone_erase(d):allowed.add('erase')
+    if b.get('version')!=2 or set(b)-allowed:return False
     if any(isinstance(b.get(k),dict)and any(h in b[k]for h in('hue','saturation','brightness','lightnessStrength'))for k in('dynamics','modulations')):return False
     return isinstance(r,dict)and r.get('mode')=='buildUp'and r.get('accumulation')=='directOver'and r.get('blendMode')=='normal'and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0 and not r.get('luminance')and not r.get('gammaCorrect')
 

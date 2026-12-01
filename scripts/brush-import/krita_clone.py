@@ -26,8 +26,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     composite=params.get('CompositeOp','normal')
     erase=_native_bool(params,'EraserMode') or composite=='erase'
     if not erase and composite!='normal':raise ValueError('Clone requires normal OVER or erase')
-    if erase and (reset or healing or projection or TIMING195.get() or _native_bool(params,'MaskingBrush/Enabled')):
-        raise ValueError('Clone erase requires the ordinary untimed layer source')
+    if erase and (TIMING195.get() or _native_bool(params,'MaskingBrush/Enabled')):
+        raise ValueError('Clone erase requires an untimed unmasked source')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Clone timers unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     # DuplicateOp::paintAt constructs and applies Size, Opacity and Rotation;
@@ -102,25 +102,29 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
     d['clone']={'version':1,'moveSourcePoint':move}
-    if erase:
-        if radial_aa or d['behavior'].get('erase') or any(k in d['tip'] for k in ('color','material','imageSampling','animation','autoNoise')):
-            raise ValueError('Clone erase requires the ordinary mask path')
-        d['version']=294
-        d['behavior']['erase']=True
+    if erase and (radial_aa or d['behavior'].get('erase') or any(k in d['tip'] for k in ('color','material','imageSampling','animation','autoNoise'))):
+        raise ValueError('Clone erase requires the ordinary mask path')
     if projection:
         d['version']=149;d['clone'].update(source='projectionCanvas',sourcePolicy='canonical-begin-v1')
-        if behavior:=d.get('behavior'):
-            if behavior.get('erase')is True or any(k in d['tip']for k in('color','material','imageSampling','animation','autoNoise')):raise ValueError('Merged Clone149 requires ordinary static mask')
+        if any(k in d['tip']for k in('color','material','imageSampling','animation','autoNoise')):raise ValueError('Merged Clone149 requires ordinary static mask')
     d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     if d['behavior'].get('taper'):raise ValueError('Clone tail taper unsupported')
     if radial_aa:d['version']=200
+    # Source metadata authorizes the final erase on the native COPY path.
+    if erase:d['behavior']['erase']=True
+    # The native XML stores destination minus source, defaulting to (0, 0).
+    from legacy_radius872 import dom_double
+    offsets=[dom_double(root.get(key),0) for key in ('OffsetX','OffsetY')]
+    if any(abs(value)>1e7 for value in offsets):raise ValueError('Clone preset offset exceeds recorded coordinate range')
+    ordinary_reset=reset and d['version']==54 and not healing and not TIMING195.get()
+    d['cloneSourceOrigin']={'offsetX':offsets[0],'offsetY':offsets[1],**({'reset':True} if reset and not ordinary_reset else {})}
     if healing:
         from clone_healing152 import clone_healing152_scope
         d['version']=221 if texture_candidate else 152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
         if not clone_healing152_scope(d):raise ValueError('Healing152 requires ordinary static root mask')
-    ordinary_reset=reset and d['version']==54 and not TIMING195.get()
     if ordinary_reset:
         d['version']=213;d['clone'].update(resetSourcePoint=True,localSourcePolicy='canonical-begin-v1')
+    if erase and d['version']==54:d['version']=294
     if texture_candidate:
         from clone_texture218 import clone_texture218_scope
         d['version']=221 if healing else 220 if ordinary_reset else 219 if projection else 218
@@ -128,8 +132,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads the frozen pre-stroke layer. Masked COPY accumulates the stroke; NORMAL OVER applies stroke opacity once. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
     if erase:note=compatibility('cloneErase','Native Clone composes the sampled alpha with masked COPY in the temporary stroke. Final ERASE uses the temporary alpha times stroke opacity against the original destination. Source rounding and ICC identity remain qualified.')
-    if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. Masked COPY retains transparent source pixels when replacing a prior dab in the temporary stroke. Final NORMAL OVER applies the stroke once. ICC/subpixel/native concurrent projection identity are qualified.')
-    if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke with final NORMAL OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
+    if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. Masked COPY retains transparent source pixels when replacing a prior dab in the temporary stroke. Final composite applies the stroke once. ICC/subpixel/native concurrent projection identity are qualified.')
+    if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke before the final layer composite. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
@@ -147,11 +151,5 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     elif d['version'] in (149,152,200,213,218,219,220,221) and not TIMING195.get():
         from krita_tilt215 import upgrade_clone_versioned
         if upgrade_clone_versioned(d):result['compatibility'].append(compatibility('cloneTiltVersioned','Krita tilt normalization is retained with the existing Clone source/repair capability; native input and source sampling require comparison.'))
-    # KisDuplicateOpSettings::fromXML loads destination minus source, even
-    # when the attributes are absent. A newly loaded source position is (0,0).
-    from legacy_radius872 import dom_double
-    offsets=[dom_double(root.get(key),0) for key in ('OffsetX','OffsetY')]
-    if any(abs(value)>1e7 for value in offsets):raise ValueError('Clone preset offset exceeds recorded coordinate range')
-    d['cloneSourceOrigin']={'offsetX':offsets[0],'offsetY':offsets[1],**({'reset':True} if reset and not ordinary_reset else {})}
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];result['descriptor']=finalize_identity(d,data)
     return result
