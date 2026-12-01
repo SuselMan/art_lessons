@@ -667,6 +667,8 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
     compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v','Darken','Mix') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
+    # Native Rate applies strength and clamps only after composing all sensor responses.
+    compound = compound or (option == 'Rate' and COMPONENT190.get() and len(sensors) > 1)
     compound = compound or (allow_pressure_in and option in ('Size','Opacity','Flow') and 'pressurein' in ids and len(ids)>1)
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))

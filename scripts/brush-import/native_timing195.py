@@ -85,7 +85,7 @@ def _native_bool(params,key):
 
 
 def native_timing(params,engine,*,host_only=False):
-    from krita_import import enabled,size_like_controls
+    from krita_import import enabled,sensor_controls
     from independent_mask190 import COMPONENT190
     timing={'version':2,'rate':0 if host_only else _number(params,'PaintOpSettings/rate',20),
             'hostRate':_number(params,'PaintOpSettings/rate',1),
@@ -104,7 +104,7 @@ def native_timing(params,engine,*,host_only=False):
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
     if not host_only and engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
-        try:controls=size_like_controls(params,'Rate',notes,allow_time=True)
+        try:controls=sensor_controls(params,'Rate',notes,allow_time=True,native_angle_fields=True)
         finally:COMPONENT190.reset(token)
         try:strength=float(params.get('RateValue','1'))
         except(ValueError,TypeError):raise ValueError('Invalid native195 Rate strength')from None

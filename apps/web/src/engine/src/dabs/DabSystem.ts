@@ -681,10 +681,10 @@ export class DabSystem {
     this._pendingSpacing = this._spacingAfter(first, baseSize, nominalDabSpacing(baseSize, this.spacingFactor))
     if(this.timing){
       first.t=time;first.sourceTime=time
-      this._acceptStationaryRequest195(first)
       this._timingPoint={...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,t:time,angle:initialAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
       this._sourcePrevious={...this._timingPoint}
       this._timingInterval=this._timingAfter(first)
+      this._acceptStationaryRequest195(first)
     }
     return [first]
   }
@@ -1133,8 +1133,8 @@ export class DabSystem {
       dab.t=request.t
       if(this.captureSourceTime)dab.sourceTime=request.t
       this._sourcePrevious={...request}
-      this._acceptStationaryRequest195(dab,requestKind)
       yield dab
+      this._acceptStationaryRequest195(dab,requestKind)
     }
   }
 
@@ -1143,14 +1143,27 @@ export class DabSystem {
     const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution),previous=state.previous
     if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)
     const registered=kind==='point'||this.stationary195.family==='bristle'
-    if(registered){state.maxPressure=Math.max(state.maxPressure??0,dab.pressure);state.dabSequence=(state.dabSequence??0)+1}
+    if(registered){
+      // KisPaintInformation evaluates timing on the history before registration.
+      const lastPainted=state.worldDistancePoint
+      state.worldDistance=(state.worldDistance??0)+(lastPainted?Math.hypot(dab.x-lastPainted.x,dab.y-lastPainted.y):0)
+      state.worldDistancePoint={x:dab.x,y:dab.y}
+      state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
+      state.dabSequence=(state.dabSequence??0)+1
+    }
     state.previous={...dab}
   }
 
   private _timingAfter(dab:Dab):number|undefined {
     if(this.stationary195&&(this.stationary195.callback==='refreshOnly'||this.stationary195.callback==='lineCallback'))return undefined
     const state=this._spacingBehavior ?? beginBrushBehavior(dab,this.brushExecution)
-    const factor=this.stationary195?.ignoreRate?1:this.timing?.rateDynamics?.reduce((value,control)=>value*brushDynamicValue(control,dab,state,0),1)??1
+    const native=this.timing?.version===2
+    // Distance reads the registered stroke length, excluding this request or refresh.
+    const history=native&&state.worldDistancePoint?{...state,worldDistancePoint:undefined}:state
+    const factor=this.stationary195?.ignoreRate?1:this.timing?.rateDynamics?.reduce((value,control)=>{
+      const strength=native?(control.combine?.constant??1):1
+      return value*strength*brushDynamicValue(control,dab,history,0,native?'native-size-absolute187-v1':undefined)
+    },1)??1
     return sourceTimingInterval(this.timing!.rate,this.stationary195&&this.timing!.rate===0?0:factor)
   }
 
