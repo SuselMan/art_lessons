@@ -27,6 +27,38 @@ def _qt_int_strict(value):
     if not -2147483648<=number<=2147483647:raise ValueError('Filter integer outside int32')
     return number
 
+def _levels_filter(root):
+    config = _root_filter_config(root)
+    node = root.find('filterconfig')
+    version = node.get('version') if node is not None else None
+    identity = [0, 1, 1, 0, 1]
+    curves = [identity] * 8
+
+    def parse_curve(text):
+        try:
+            values = [float(value) for value in text.split(';')]
+        except ValueError:
+            return identity
+        return values if len(values) == 5 else identity
+
+    channels = version == '2' and config.get('mode') == 'channels'
+    if version == '1':
+        names = ('blackvalue', 'whitevalue', 'gammavalue', 'outblackvalue', 'outwhitevalue')
+        curves[7] = [float(config[name]) / (1 if index == 2 else 255) if name in config else identity[index]
+                     for index, name in enumerate(names)]
+    elif channels:
+        count = _qt_int_strict(config.get('number_of_channels', '0'))
+        layout = (1, 2, 3, 4) if count == 4 else (0, 1, 2, 3, 4, 7) if count == 6 else range(8)
+        for index, channel in enumerate(layout):
+            if index < count:
+                curves[channel] = parse_curve(config.get(f'channel_{index}', ''))
+    elif version == '2':
+        curves[7] = parse_curve(config.get('lightness', ''))
+
+    return dict(version=3, kind='levels', curves=curves,
+                logarithmic=version == '2' and config.get('histogram_mode') == 'logarithmic')
+
+
 def _qcolor_rgb(value):
     name = value.strip().lower()
     if name == 'transparent':
@@ -155,6 +187,16 @@ def lower_filter192(data,root,params,name,catalog,external):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+    elif params.get('Filter/id') == 'levels':
+        f = _levels_filter(root)
+    elif params.get('Filter/id') in ('dodge', 'burn'):
+        config = _root_filter_config(root)
+        if set(config) - {'exposure', 'type'}:
+            raise ValueError('Unknown Dodge/Burn setting')
+        exposure = float(config.get('exposure', '0.5'))
+        tone = _qt_int_strict(config.get('type', '1'))
+        f = dict(version=3, kind='dodgeBurn', burn=params['Filter/id'] == 'burn',
+                 exposure=exposure, tone=tone if tone in (0, 2) else 1)
     elif params.get('Filter/id') == 'asc-cdl':
         config = _root_filter_config(root)
         defaults = {'slope': 0, 'offset': 255, 'power': 0}
@@ -302,6 +344,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
+    if f['kind'] == 'levels':
+        result['compatibility'].append(compatibility('levelsRGBA8','Levels uses RGB and alpha curves, HSV hue and saturation, and a D50 Lab approximation for lightness. Profile conversion, LUT interpolation and byte rounding can differ from Krita.'))
     if f['kind'] in ('ascCDL', 'colorToAlpha'):
         result['compatibility'].append(compatibility('colorTransformRGBA8','The Grafetto filter uses sRGB RGBA8. Color to Alpha approximates Krita LittleCMS Lab conversion; the premultiplied device cannot recover hidden RGB.'))
     if f['kind']=='hsvAdjustment':

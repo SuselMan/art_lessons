@@ -48,6 +48,20 @@ def scope192(d,*,clock195=False):
         if kind=='randomPick' and (not _number(f['windowsize'],0,100) or not isinstance(f['seeds'],list) or len(f['seeds'])!=3 or any(seed is not None and (type(seed) is not int or not -2147483648<=seed<=2147483647) for seed in f['seeds'])):return False
     elif kind=='noise':
         if type(f.get('version'))is not int or f['version'] not in (3,280) or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(not (f['version']==280 and x is None) and (type(x)is not int or not (-2147483648 if f['version']==280 else 0)<=x<=2147483647) for x in f['seeds']):return False
+    elif kind == 'levels':
+        if (set(f) != common | {'curves', 'logarithmic'} or type(f.get('version')) is not int
+                or f['version'] != 3 or type(f['logarithmic']) is not bool
+                or not isinstance(f['curves'], list) or len(f['curves']) != 8):
+            return False
+        for curve in f['curves']:
+            if not isinstance(curve, list) or len(curve) != 5 or any(not _number(value, 0, 1) for value in (*curve[:2], *curve[3:])) or not _number(curve[2], 0, 100):
+                return False
+    elif kind == 'dodgeBurn':
+        if (set(f) != common | {'burn', 'exposure', 'tone'} or type(f.get('version')) is not int
+                or f['version'] != 3 or type(f['burn']) is not bool
+                or not _number(f['exposure'], 0, 1)
+                or type(f['tone']) is not int or f['tone'] not in (0, 1, 2)):
+            return False
     elif kind in ('ascCDL', 'colorToAlpha'):
         colors = ('slope', 'offset', 'power') if kind == 'ascCDL' else ('target',)
         extra = set() if kind == 'ascCDL' else {'threshold', 'targetVisible'}

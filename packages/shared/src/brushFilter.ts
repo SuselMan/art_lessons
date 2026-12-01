@@ -5,7 +5,10 @@ export interface FilterSmudge147 {smudgeMode:true;sourcePolicy:'canonical-begin-
 type PointwiseBrushFilter={version:2;kind:'invert'}|{version:2;kind:'desaturate';type:0|1|2|3|4|5}|{version:2;kind:'posterize';steps:number}
 export type ColorBalanceBrushFilter={version:3;kind:'colorBalance';shadows:[number,number,number];midtones:[number,number,number];highlights:[number,number,number];preserveLuminosity:boolean}
 type RGBBytes = [number, number, number]
+type LevelCurve = [number, number, number, number, number]
 type KritaColorTransformFilter =
+ | {version:3;kind:'levels';curves:LevelCurve[];logarithmic:boolean}
+ | {version:3;kind:'dodgeBurn';burn:boolean;exposure:number;tone:0|1|2}
  | {version:3;kind:'ascCDL';slope:RGBBytes;offset:RGBBytes;power:RGBBytes}
  | {version:3;kind:'colorToAlpha';target:RGBBytes;targetVisible:boolean;threshold:number}
 type HsvAdjustmentBrushFilter={version:3;kind:'hsvAdjustment';model:number;hue:number;saturation:number;value:number;colorize:boolean;legacy:boolean}

@@ -39,6 +39,12 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'levels') return v.version === 3 && keys(v,[...common,'curves','logarithmic'])
+    && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
+    && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
+      && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
+  if (v.kind === 'dodgeBurn') return v.version === 3 && keys(v,[...common,'burn','exposure','tone'])
+    && typeof v.burn === 'boolean' && number(v.exposure,0,1) && integer(v.tone,0,2)
   if (v.kind === 'ascCDL' || v.kind === 'colorToAlpha') {
     const colors = v.kind === 'ascCDL' ? ['slope','offset','power'] : ['target']
     const extra = v.kind === 'ascCDL' ? [] : ['threshold','targetVisible']
