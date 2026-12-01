@@ -37,7 +37,7 @@ import { createCursorHistory, pushCursorHistory, startCursorDirection } from './
 import { brushExecutionContext, assertBrushSourceInputs, assertBrushExecutionContext, type BrushExecutionContext } from './src/presets/brushExecutionContext'
 import { createBrushRandomContext, brushRandomMetadata, assertBrushRandomContext } from './src/oplog/brushRandomContext'
 import { BrushMipCache } from './src/dabs/BrushMipCache'
-import{ copyBrushSourceContext,strokeMayHaveGeneratorDiameter,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
+import{ copyBrushSourceContext,brushRequiresGeneratorDiameter,strokeMayHaveGeneratorDiameter,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
 import { BrushPreparation, assertNativeImageAdmission,bindBrushPattern, bindBrushGradient,brushUsesStampEffects,brushPreparationPlan, brushPreparationBytes,brushPreparationTransientBytes, BRUSH_PREPARATION_BYTES,streamingSmudgeResources,streamingMaskResources, type BrushPreparationOptions, type BrushPreparationResult } from './src/dabs/BrushPreparation'
 import { importedAssetPixels } from './src/presets/importedBrushes'
 import { assertWideRandomMask190 } from './src/dabs/wideRandomMask190'
@@ -2781,7 +2781,7 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.captureSourceAngle=(spacingBrush?.version===265||spacingBrush?.version===260||spacingBrush?.version===190||spacingBrush?.version===191||spacingBrush?.version===192||spacingBrush?.version===193||spacingBrush?.version===194||spacingBrush?.version===195||spacingBrush?.version===202)||!!spacingBrush?.tangentNormal
     sampler.captureThinPixelSize = !!spacingBrush && capturesThinPixelGeometry(spacingBrush)
     sampler.captureMarker258 = spacingBrush?.version===258 || (spacingBrush?.version===195 && stationary195?.variant==='roundMarker')
-    sampler.captureGeneratorSize = spacingBrush?.spray?.version===3 || spacingBrush?.tip.generatorSize?.version===1||spacingBrush?.behavior?.dual?.brush.tip.generatorSize?.version===1
+    sampler.captureGeneratorSize = !!spacingBrush && brushRequiresGeneratorDiameter(spacingBrush)
     sampler.captureSourceSize = sampler.captureGeneratorSize || !!spacingBrush && (!!spacingBrush.hatching?.nativeGeometry||(spacingBrush.version===265||spacingBrush.version===260||spacingBrush.version===190||spacingBrush.version===191||spacingBrush.version===192||spacingBrush.version===193||spacingBrush.version===194||spacingBrush.version===195||spacingBrush.version===202)||!!spacingBrush.behavior?.sequentialRandom || hasBristleInitializationScope(spacingBrush))
     const sourceSpacing:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>|undefined = spacingBrush?.grid&&spacingBrush.grid.scale>0?{mode:'diameter',coefficient:spacingBrush.grid.width*spacingBrush.grid.scale/Math.max(.01,snapshot.opts.size),isotropic:true}:spacingBrush?.behavior?.spacing ?? (spacingBrush && (spacingBrush.behavior?.sequentialRandom || sampler.captureThinPixelSize || sampler.recordedPen188) ? {mode:'diameter' as const,coefficient:spacingBrush.spacing} : undefined)
     sampler.autoSpacing = spacingBrush && sourceSpacing
@@ -3582,7 +3582,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brush.spray?.version===3||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(!op.generatorInput264 && (strokeMayHaveGeneratorDiameter(op)||brushRequiresGeneratorDiameter(brush)||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior))) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     if(!hasValidStrokeEndSample(op)) throw new Error('Invalid stroke endpoint sample')
     // (#536, §17.58) A peer's watercolour operation arriving while a settle is
@@ -4827,7 +4827,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(strokeMayHaveGeneratorDiameter(op)||brush.spray?.version===3||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brushRequiresGeneratorDiameter(brush)||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     }
     // Generator input has its own ordered sampler; commit it directly instead
     // of sending empty dabs through the peer preview queue.
@@ -7328,7 +7328,7 @@ export class PencilEngine implements PencilEngineAPI {
     for (const op of pageOps) { assertBrushRandomContext(op); if(op.type==='stroke' && op.tool==='digitalBrush') {
       const brush=digitalBrushFromPreset(op.preset)
       assertBrushExecutionContext(brush,brushExecutionContext(op.brushRandom,op.brushSource))
-      if(strokeMayHaveGeneratorDiameter(op)||brush.spray?.version===3||brush.tip.generatorSize||brush.behavior?.dual?.brush.tip.generatorSize||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
+      if(strokeMayHaveGeneratorDiameter(op)||brushRequiresGeneratorDiameter(brush)||(brush.version===265||brush.version===260||brush.version===258||capturesThinPixelGeometry(brush)||brush.version===190||brush.version===191||brush.version===192||brush.version===193||usesNativeSketchSpray(brush)||brush.version===195||brush.version===212) || brush.behavior?.sequentialRandom || brush.behavior?.strokeInput || brushRequiresSourceTime(brush) || hasBristleInitializationScope(brush) || usesRecordedPen188Controls(brush.behavior)) assertBrushSourceInputs(brush,strokeDabs(op),readStrokeEndSample(op))
     } }
     const changed = this._snapshotIO.absorbHistorical(pageOps)
     for (const op of changed) {

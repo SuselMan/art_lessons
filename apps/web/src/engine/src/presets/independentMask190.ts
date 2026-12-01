@@ -1,4 +1,4 @@
-import { hasParticleMask212Candidate,hasNativePixel202Scope,hasStationary195Scope,resolveStationary195Role,type Stationary195Role,hasSketchSpray194Scope,hasColorSmudge193Scope,hasFilterMask192Scope, hasIndependentMask190Scope, isTextureCombinations191Scope, brushRequiresSourceTime, brushRequiresRandomContext, brushUsesGradient, brushAnimationUsesMode, type BrushDescriptor } from '@grafetto/shared'
+import { hasParticleMask212Candidate,hasNativePixel202Scope,hasStationary195Scope,resolveStationary195Role,type Stationary195Role,hasSketchSpray194Scope,hasColorSmudge193Scope,hasFilterMask192Scope, hasIndependentMask190Scope, isTextureCombinations191Scope, brushRequiresSourceTime, brushRequiresGeneratorDiameter,brushRequiresRandomContext, brushUsesGradient, brushAnimationUsesMode, type BrushDescriptor } from '@grafetto/shared'
 import type { BrushExecutionContext } from './brushExecutionContext'
 import {prepareLoadedHatchingMask265,hatchingMask265Binding} from './hatchingMask265'
 
@@ -56,7 +56,7 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   const stationary195=brush.version===195?resolveStationary195Role(brush):null
   if(brush.version===195&&!stationary195)throw Error('Missing stationary195 execution role')
   const needSpeed=[brush,...(child?[child]:[])].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speedControl(b.behavior)||brush.version===195&&speedControl(b)||brush.version===193&&speedControl(b.mixer)||brush.version===194&&speedControl(b.sketch))
-  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),...(brush.version===260?{master260Snapshot:master260Signature(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush),needGenerator:brush.spray?.version===3||!!brush.tip.generatorSize||!!child?.tip.generatorSize } }
+  return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),...(brush.version===260?{master260Snapshot:master260Signature(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush),needGenerator:brushRequiresGeneratorDiameter(brush) } }
 }
 function master260Signature(brush:BrushDescriptor):string{return JSON.stringify(brush,(_key,value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value)}
 /** Reject a detached or mutated child before it can allocate or draw. */
