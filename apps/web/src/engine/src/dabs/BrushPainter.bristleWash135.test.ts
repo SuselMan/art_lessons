@@ -1,6 +1,7 @@
 import{it,expect,vi}from'vitest'
 import{bristle135,dab135}from'../../../../../../packages/shared/src/bristleWash135.testFixture'
 import{BrushPainter,type BrushContext}from'./BrushPainter'
+import{createBristleInkProfile}from'../presets/brushBristleInk'
 import{BristleRequestBatch}from'./BristleRequestBatch'
 import{RequestWashBatch}from'./RequestWashBatch'
 import{SketchLineBatch}from'./SketchLineBatch'
@@ -37,6 +38,9 @@ it('actual scratch snapshot keeps original/coverage/feedback and cloned solver h
 
 it('Wash281 advances ink once per hair and transfers the completed request pigment',()=>{
  const o=setup(),raster=vi.spyOn(BristleRequestBatch.prototype,'paint').mockImplementation(()=>{}),dimensions=vi.spyOn(BristleRequestBatch.prototype,'prepareDimensions').mockImplementation(()=>{}),wash=vi.spyOn(RequestWashBatch.prototype,'transfer').mockImplementation(()=>{})
+ const prepare=vi.spyOn(BristleRequestBatch.prototype,'prepareInkProfile').mockImplementation(()=>{})
+ const assert=vi.spyOn(BristleRequestBatch.prototype,'assertInkPrepared').mockImplementation(()=>{})
+ const profile=vi.spyOn(BristleRequestBatch.prototype,'preparedInkProfile').mockImplementation(createBristleInkProfile)
  try{
   const b=bristle135(),ink={depletion:[0,1],useOpacity:true,useWeights:false,useSaturation:false,pressureWeight:0,bristleLengthWeight:0,bristleInkAmountWeight:0,inkDepletionWeight:0}
   b.version=281
@@ -51,5 +55,5 @@ it('Wash281 advances ink once per hair and transfers the completed request pigme
   expect(wash).toHaveBeenCalled()
   expect(wash.mock.calls.every(call=>call[6]===undefined)).toBe(true)
   expect(o.leases.every(lease=>lease.released)).toBe(true)
- }finally{raster.mockRestore();dimensions.mockRestore();wash.mockRestore();o.painter.destroy()}
+ }finally{profile.mockRestore();assert.mockRestore();prepare.mockRestore();raster.mockRestore();dimensions.mockRestore();wash.mockRestore();o.painter.destroy()}
 })
