@@ -16,3 +16,10 @@ it('admits ordinary alpha texture only when its strength uses PressureIn',()=>{
  expect(isBrushLibrary(l)).toBe(true)
  d.texture.application!.mode='darken';expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits pressure-in inside a native HSV combination only',()=>{
+ const l=make(),d=l.brushes[0].descriptor,b=d.behavior!;delete b.modulations
+ b.colorAdjustment={value:{control:'off',minimum:0,jitter:0,combine:{mode:'product',scaling:[{control:'pressureIn',minimum:0,jitter:0}],additive:[],constant:.5,policy:'native-hsv-strength-v1'}}}
+ expect(isBrushLibrary(l)).toBe(true)
+ b.colorAdjustment.value!.combine!.policy='native-hue-v1';expect(isBrushLibrary(l)).toBe(false)
+})

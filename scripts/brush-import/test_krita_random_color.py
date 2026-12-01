@@ -174,7 +174,14 @@ class RandomOptionTests(unittest.TestCase):
             self.assertIn(target,result['descriptor']['behavior']['colorAdjustment'])
             convert.validate_portable_profile(result['descriptor'])
         pressure_in=self.brush({'Pressurev':'true','vValue':'.5','vUseCurve':'true','vSensor':'<params id="pressurein"/>'})
-        self.assertNotIn('colorAdjustment',pressure_in['descriptor']['behavior'])
+        self.assertEqual(pressure_in['descriptor']['version'],231)
+        self.assertEqual(pressure_in['descriptor']['behavior']['colorAdjustment']['value']['combine']['scaling'][0]['control'],'pressureIn')
+        convert.validate_portable_profile(pressure_in['descriptor'])
+        pen=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hSensor':listed('pressure','rotation')})
+        group=pen['descriptor']['behavior']['colorAdjustment']['hue']['combine']
+        self.assertEqual(pen['descriptor']['version'],188)
+        self.assertEqual(([c['control'] for c in group['scaling']],[c['control'] for c in group['additive']]),(['pressure'],['barrelRotation']))
+        convert.validate_portable_profile(pen['descriptor'])
 
     def test_saturation_speed_preserves_strength_and_input(self):
         result=self.brush({'Pressures':'true','sValue':'.42','sSensor':'<params id="speed"/>','sUseCurve':'true'})

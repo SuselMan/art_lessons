@@ -8,13 +8,17 @@ def recorded_pen188_scope(d):
  tip=d['tip'];b=d['behavior'];r=b.get('rendering')
  if tip.get('kind')not in('round','procedural','bitmap')or any(k in tip for k in('animation','color','material','autoNoise','autoShape','alphaThreshold')):return False
  if 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'or tip['profile'].get('shape')!='ellipse'):return False
- if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
+ if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
  def leaf(v,additive):return isinstance(v,dict)and not set(v)-{'control','minimum','jitter','curve'}and type(v.get('minimum'))in(int,float)and v['minimum']==0 and type(v.get('jitter'))in(int,float)and v['jitter']==0 and v.get('control')in(('barrelRotation',)if additive else('pressure','off','tangentialPressure'))
  def response(v):
   if not isinstance(v,dict):return False
   if 'combine'not in v:return leaf(v,False)
   c=v['combine'];return set(v)=={'control','minimum','jitter','combine'}and v['control']=='off'and v['minimum']==0 and v['jitter']==0 and isinstance(c,dict)and not set(c)-{'mode','scaling','additive','constant'}and c.get('mode')in('product','sum','max','min','difference')and isinstance(c.get('scaling'),list)and isinstance(c.get('additive'),list)and 1<=len(c['scaling'])+len(c['additive'])<=3 and all(leaf(x,False)for x in c['scaling'])and all(leaf(x,True)for x in c['additive'])and('constant'not in c or type(c['constant'])in(int,float)and 0<=c['constant']<=1)
+ def hsv(k,v):
+  c=v.get('combine')if isinstance(v,dict)else None
+  return isinstance(c,dict)and set(v)=={'control','minimum','jitter','combine'}and v['control']=='off'and v['minimum']==0 and v['jitter']==0 and not set(c)-{'mode','scaling','additive','constant','policy'}and c.get('policy')==('native-hue-v1'if k=='hue'else'native-hsv-strength-v1')and c.get('mode')in('product','sum','max','min','difference')and isinstance(c.get('scaling'),list)and isinstance(c.get('additive'),list)and 1<=len(c['scaling'])+len(c['additive'])<=3 and all(leaf(x,False)for x in c['scaling'])and all(leaf(x,True)for x in c['additive'])and type(c.get('constant'))in(int,float)and 0<=c['constant']<=1
+ if 'colorAdjustment'in b and(not isinstance(b['colorAdjustment'],dict)or not all(hsv(k,v)for k,v in b['colorAdjustment'].items())):return False
  if 'spacing'in b and(not isinstance(b['spacing'],dict)or'dynamics'in b['spacing']):return False
  if 'modulations'in b and(not isinstance(b['modulations'],dict)or set(b['modulations'])-{'size','opacity','flow'}or not all(isinstance(v,list)and 1<=len(v)<=3 and all(response(x)for x in v)for v in b['modulations'].values())):return False
  if 'rotation'in b:

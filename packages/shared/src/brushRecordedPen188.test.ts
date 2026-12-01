@@ -14,3 +14,10 @@ it('admits recorded pen with bounded static inverse-gray bitmap pyramid',()=>{
  const l=recordedPen188Library(),d=l.brushes[0].descriptor;d.tip.imageSampling={kind:'integer-pyramid',signal:'inverse-gray',sourceRect:{x:0,y:0,width:4,height:4}}
  expect(isBrushLibrary(l)).toBe(true);d.tip.imageSampling.sourceRect.width=5;expect(isBrushLibrary(l)).toBe(false)
 })
+
+it('admits recorded pen controls inside native HSV combinations',()=>{
+ const l=recordedPen188Library(),b=l.brushes[0].descriptor.behavior!
+ b.colorAdjustment={hue:{control:'off',minimum:0,jitter:0,combine:{mode:'product',scaling:[{control:'pressure',minimum:0,jitter:0}],additive:[{control:'barrelRotation',minimum:0,jitter:0}],constant:.5,policy:'native-hue-v1'}}}
+ expect(isBrushLibrary(l)).toBe(true)
+ b.colorAdjustment.hue!.combine!.scaling[0].control='fade';expect(isBrushLibrary(l)).toBe(false)
+})

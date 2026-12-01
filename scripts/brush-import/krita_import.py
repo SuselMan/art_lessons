@@ -832,7 +832,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             pen_value='<params id="pressure"/>'
         pen_nodes=sensor_nodes(pen_value,xml)
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
-        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
+        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
@@ -1994,9 +1994,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         strength=numeric(params.get(option+'Value'),1)
         pixel_root=engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
         if (pixel_root and not has_tilt and enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1 and sensors
-                and any(node.get('id') in ('fade','drawingangle','ascension','perspective') or node.get('id')=='time' and option=='h' and strength!=1 for node in sensors)):
+                and any(node.get('id') in ('pressurein','fade','drawingangle','ascension','perspective','rotation','tangentialpressure') or node.get('id')=='time' and option=='h' and strength!=1 for node in sensors)):
             # KisHSVOption: hue is rotation-like, saturation/value size-like.
-            local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
+            local=[];controls=sensor_controls(params,option,local,allow_time=timed_input,allow_pressure_in=True,allow_recorded_pen=True)
             if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
                 control=controls[0]
                 if 'combine' not in control:
@@ -3007,7 +3007,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if upgrade_tilt215(d):
             notes.append(compatibility('tilt215','Krita axis tilt normalization is retained for size, opacity, flow, ratio, scatter, softness, sharpness, spacing, mirror and rotation scaling; native device input and rendered strokes require comparison.'))
     pressurein_controls=[(key,c) for key,items in behavior.get('modulations',{}).items() for c in items if c.get('control')=='pressureIn']
-    if pressurein_controls and not COMPONENT190.get():
+    pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
+    if (pressurein_controls or pressurein_colors) and not COMPONENT190.get():
         old_version=d['version'];d['version']=231
         from pixel_pressurein231 import pixel_pressurein231_scope
         if old_version<188 and pixel_pressurein231_scope(d):
@@ -3018,7 +3019,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             for key,c in pressurein_controls:
                 behavior['modulations'][key].remove(c)
                 if not behavior['modulations'][key]:del behavior['modulations'][key]
-            if not behavior['modulations']:del behavior['modulations']
+            if pressurein_controls and not behavior['modulations']:del behavior['modulations']
+            for key in pressurein_colors:del behavior['colorAdjustment'][key]
+            if pressurein_colors and not behavior['colorAdjustment']:del behavior['colorAdjustment']
             note=compatibility('pressureIn231','PressureIn outside closed root231 scope is unsupported.','unsupported');notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if darken230:
         control,strength,local=darken230

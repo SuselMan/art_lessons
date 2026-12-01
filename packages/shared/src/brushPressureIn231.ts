@@ -5,11 +5,15 @@ export function hasPixelPressureIn231Scope(value:unknown):boolean {
  const t=value.tip,b=value.behavior,r=b.rendering,m=b.modulations
  if(!['round','procedural','bitmap'].includes(String(t.kind))||['color','material','animation','autoNoise','autoShape','alphaThreshold'].some(k=>t[k]!==undefined))return false
  if(['mixer','wet','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>value[k]!==undefined))return false
- if(Object.keys(b).some(k=>!['version','rendering','modulations','spacing','rotation','speedInput'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation))||!obj(m)||Object.keys(m).some(k=>!['size','opacity','flow','grainDepth'].includes(k)))return false
+ const color=b.colorAdjustment??{},modulations=m??{}
+ if(Object.keys(b).some(k=>!['version','rendering','modulations','spacing','rotation','speedInput','colorAdjustment'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation))||!obj(modulations)||Object.keys(modulations).some(k=>!['size','opacity','flow','grainDepth'].includes(k)))return false
+ // HSV options compose pressure-in inside their native combination.
+ if(!obj(color)||!Object.entries(color).every(([k,c])=>obj(c)&&obj(c.combine)&&c.combine.policy===(k==='hue'?'native-hue-v1':'native-hsv-strength-v1')))return false
  let found=0
- for(const list of Object.values(m)){if(!Array.isArray(list))return false;for(const c of list){if(!obj(c)||c.combine!==undefined)return false;if(c.control==='pressureIn')found++}}
- if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(m.grainDepth)||!m.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
- else if(m.grainDepth!==undefined)return false
+ for(const c of Object.values(color))for(const x of (c as {combine:{scaling:unknown[]}}).combine.scaling)if(obj(x)&&x.control==='pressureIn')found++
+ for(const list of Object.values(modulations)){if(!Array.isArray(list))return false;for(const c of list){if(!obj(c)||c.combine!==undefined)return false;if(c.control==='pressureIn')found++}}
+ if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(modulations.grainDepth)||!modulations.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
+ else if(modulations.grainDepth!==undefined)return false
  const count=(x:unknown):number=>Array.isArray(x)?x.reduce((n,v)=>n+count(v),0):obj(x)?(x.control==='pressureIn'?1:0)+Object.values(x).reduce<number>((n,v)=>n+count(v),0):0
  return found>0&&found===count(b)
 }
