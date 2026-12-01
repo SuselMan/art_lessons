@@ -155,7 +155,7 @@ import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
 const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle',
+const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle','u_hatchDabRect','u_hatchInteger',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
   'u_wickCap', 'u_tipPacking', 'u_dualTipPacking', 'u_lightnessMaterial',
@@ -1788,6 +1788,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           if(brush.hatching&&s.hatching){
             gl.uniform4f(u.u_hatchBackground,...hatchingBackgroundUniform(brush.hatching,execution?.brushSource))
             const geometry=brush.hatching.nativeGeometry
+            const stampBounds=footprintFor(s,0) ?? footprint
+            let left=Math.floor(stampBounds.minX),top=Math.floor(stampBounds.minY)
+            let right=Math.ceil(stampBounds.maxX),bottom=Math.ceil(stampBounds.maxY)
             if(geometry){
               if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
               // The pipe's nominal scale is based on its first frame, while
@@ -1798,9 +1801,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               const rect=hatchingNativeBackgroundRect(width,height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
               gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
               gl.uniform1f(u.u_hatchBackgroundClipped,1)
+              left=rect.x
+              top=rect.y
+              right=left+rect.width+1
+              bottom=top+rect.height+1
             }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
             const h=s.hatching
             gl.uniform2f(u.u_hatchStyle,h.thickness,brush.hatching.antialias?1:0)
+            gl.uniform1f(u.u_hatchInteger,brush.hatching.subpixel?0:1)
+            gl.uniform4f(u.u_hatchDabRect,left-tile.originX,top-tile.originY,right-left,bottom-top)
             for(let i=0;i<3;i++)gl.uniform4f(u['u_hatch'+i],...(i<h.angles.length?hatchingPlane(h.angles[i],h.separation,brush.hatching.origin,tile.originX,tile.originY,brush.hatching.subpixel):[0,0,0,0])as [number,number,number,number])
           }
           if((brush.tip.profile?.kind==='radialCurveSoftness'||brush.tip.profile?.kind==='curveRectangleSoftness') && s.softnessScale!==undefined)gl.uniform1f(u.u_tipSoftness,s.softnessScale)

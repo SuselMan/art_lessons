@@ -258,7 +258,7 @@ def hatching_preset(data,root,params,name,catalog,external):
         d['version']=275 if erase_texture else 222
         if not hatching_texture222_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching Texture222 requires supported root alpha texture')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
-    result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Procedural infinite lines clipped by the common tip replace native clipped DDA strokes. Pixel rounding/joins and non-subpixel endpoint rounding differ; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
+    result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Integer Hatching clips and rounds endpoints inside the dab before rasterizing. Subpixel Hatching retains analytical lines; dense patterns and antialias coverage can differ from native DDA; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
     if 'texture' in d:
         # 'approximate', not 'supported': the clip semantics are implemented, but no
         # native Krita dab and no GPU-side comparison was run, so the native phase,

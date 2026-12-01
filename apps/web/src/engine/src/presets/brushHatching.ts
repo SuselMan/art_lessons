@@ -16,5 +16,9 @@ export function hatchingPlane(angle:number,separation:number,origin:readonly[num
  // Native fmod(offset, 0) yields no intersections in either line iterator.
  // A disabled plane keeps the background pass and avoids a NaN on the GPU.
  if(separation===0)return[0,0,0,0]
- const nx=-Math.sin(angle),ny=Math.cos(angle),period=subpixel||Math.abs(ny)<1e-8?separation:Math.max(.1,Math.floor(separation/Math.abs(ny))*Math.abs(ny)),v=nx*(tileX-origin[0])+ny*(tileY-origin[1]);return[nx,ny,((v%period)+period)%period,period]
+ const nx=-Math.sin(angle),ny=Math.cos(angle)
+ const period=subpixel||Math.abs(ny)<1e-8?separation:Math.floor(separation/Math.abs(ny))*Math.abs(ny)
+ if(period===0)return[0,0,0,0]
+ const phase=nx*(tileX-origin[0])+ny*(tileY-origin[1])
+ return[nx,ny,((phase%period)+period)%period,period]
 }
