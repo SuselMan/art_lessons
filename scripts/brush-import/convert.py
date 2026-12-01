@@ -953,7 +953,9 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         modulations=behavior.get('modulations',{})
         rotation=behavior.get('rotation',{})
         scatter=behavior.get('scatter',{})
-        if (set(profile)!={'kind','antialias'} or profile['antialias'] is not True
+        from round_marker258 import marker_controls
+        if (set(profile)-{'kind','antialias','sizeDynamics'} or profile['antialias'] is not True
+                or 'sizeDynamics' in profile and (descriptor.get('version') not in (195,258) or not marker_controls(profile['sizeDynamics']))
                 or tip.get('kind')!='procedural' or type(tip.get('aspect')) not in (int,float) or tip.get('aspect')!=1
                 or (not smudge193 and descriptor.get('model')!='stamp') or type(descriptor.get('paperInteraction')) not in (int,float) or descriptor.get('paperInteraction')!=0
                 or any(key in tip for key in ('imageSampling','alphaThreshold'))

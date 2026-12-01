@@ -201,7 +201,7 @@ export interface BrushTip {
     | {kind:'curveRectangleSoftness';lookup:AssetId;resolution:number;encoding:'softness-affine-unorm32be-v1';minimum:number;span:number;antialias:boolean}
     | { kind: 'standard'; shape: 'ellipse' | 'rectangle'; horizontalFade: number; verticalFade: number; antialias: boolean }
     /** Opaque core plus a one-pixel outward band linear in squared distance. */
-    | { kind: 'circleBand'; antialias: true }
+    | { kind: 'circleBand'; antialias: true; sizeDynamics?:BrushDynamic[] }
     /** Native radial response table, UNORM32 big-endian words in CAS bytes. */
     | { kind: 'radialCurve'; lookup: AssetId; resolution: number; encoding: 'unorm32be'; antialias: boolean }
     | { kind:'radialCurveSoftness';lookup:AssetId;resolution:number;encoding:'softness-affine-unorm32be-v1';minimum:number;span:number;antialias:false }
@@ -513,7 +513,7 @@ export interface BrushLibrary {
   skipped: { name: string; reasons: string[] }[]
 }
 
-import { hasRoundMarker258Scope } from './brushRoundMarker258.js'
+import { hasRoundMarker258Scope,markerControls } from './brushRoundMarker258.js'
 
 /** These ordinary paintops apply an incremental alpha mask before their own compositing. */
 export function incrementalAlphaGeometryFamily(value: unknown): 'hatching' | 'clone' | 'tangentNormal' | undefined {
@@ -856,7 +856,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
           ||(assetSizes.get(profile.lookup as string)??0)<4||((assetSizes.get(profile.lookup as string)??0)**2)<8*(profile.resolution+2)
           ||d.tip.imageSampling!==undefined||d.tip.alphaThreshold!==undefined)return false
       } else if (profile.kind === 'circleBand') {
-        if (d.tip.kind !== 'procedural' || profile.antialias!==true || Object.keys(profile).some(key=>!['kind','antialias'].includes(key))) return false
+        if (d.tip.kind !== 'procedural' || profile.antialias!==true || Object.keys(profile).some(key=>!['kind','antialias','sizeDynamics'].includes(key)) || profile.sizeDynamics!==undefined&&(!(d.version===258||d.version===195)||!markerControls(profile.sizeDynamics))) return false
       } else return false
     }
     // Initial max-alpha primitive has a circular, untextured source. Its

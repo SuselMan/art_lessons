@@ -23,6 +23,14 @@ def _curve(value, maximum=1):
             and ('endpointEpsilon' not in value or _number(value['endpointEpsilon'],0,.001))
             and ('preserveInputSign' not in value or type(value['preserveInputSign']) is bool))
 
+def marker_controls(controls):
+    # These inputs are available at a marker request, including a pure host refresh.
+    names={'pressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination'}
+    return isinstance(controls,list) and 1<=len(controls)<=4 and all(
+        _keys(c,{'control','minimum','jitter','curve'}) and c.get('control') in names
+        and _number(c.get('minimum'),0,0) and _number(c.get('jitter'),0,0)
+        and _curve(c.get('curve')) for c in controls)
+
 def has_round_marker258_scope(d):
     if not _keys(d,{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior'}):return False
     if (type(d.get('version')) is not int or d['version']!=258 or not isinstance(d.get('id'),str) or not re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id'])
@@ -35,18 +43,12 @@ def has_round_marker258_scope(d):
     tip=d.get('tip')
     if not _keys(tip,{'kind','profile','hardness','aspect','angle','rotation'}) or tip.get('kind')!='procedural' or type(tip.get('hardness')) not in (int,float) or tip['hardness']!=1 or type(tip.get('aspect')) not in (int,float) or tip['aspect']!=1 or type(tip.get('angle')) not in (int,float) or tip['angle']!=0 or tip.get('rotation')!='fixed':return False
     profile=tip.get('profile')
-    if not _keys(profile,{'kind','antialias'}) or profile.get('kind')!='circleBand' or profile.get('antialias') is not True:return False
+    if not _keys(profile,{'kind','antialias','sizeDynamics'}) or profile.get('kind')!='circleBand' or profile.get('antialias') is not True or 'sizeDynamics' in profile and not marker_controls(profile['sizeDynamics']):return False
     behavior=d.get('behavior')
     if not _keys(behavior,{'version','spacing','rendering','erase'}) or type(behavior.get('version')) is not int or behavior['version']!=2 or ('erase' in behavior and behavior['erase'] is not True):return False
     spacing=behavior.get('spacing')
     if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
-    if 'dynamics' in spacing:
-        controls=spacing['dynamics']
-        if not isinstance(controls,list) or len(controls)!=1:return False
-        pressure=controls[0]
-        if (not _keys(pressure,{'control','minimum','jitter','curve'}) or pressure.get('control')!='pressure'
-            or not _number(pressure.get('minimum'),0,0) or not _number(pressure.get('jitter'),0,0)
-            or not _curve(pressure.get('curve'))):return False
+    if 'dynamics' in spacing and not marker_controls(spacing['dynamics']):return False
     rendering=behavior.get('rendering')
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
             and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode') in MODES.values()
