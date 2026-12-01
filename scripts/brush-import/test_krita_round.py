@@ -218,6 +218,14 @@ class RoundMarkerTests(unittest.TestCase):
             path=Path(tmp)/'typed.kpp';path.write_bytes(out.getvalue());catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
             self.assertEqual(catalog.skipped,[]);self.assertTrue(catalog.brushes[0]['descriptor']['behavior']['erase'])
 
+    def test_native_u8_composites_use_the_final_marker_coverage(self):
+        for raw,mode in [('grain_merge','grainMerge'),('grain_extract','grainExtract'),('negation','negation')]:
+            descriptor=self.read({'CompositeOp':raw})['descriptor']
+            self.assertEqual(descriptor['markerComposite'],mode)
+            self.assertEqual(descriptor['behavior']['rendering']['accumulation'],'maxAlpha')
+            convert.validate_portable_profile(descriptor)
+        self.assertIn('temporary-device region',self.read({'CompositeOp':'copy'},fail=True))
+
     def test_eraser_overrides_stored_composite(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']
         for mode in ('multiply','copy','unknown-mode'):

@@ -9453,6 +9453,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._brush.preparePixelModulo(stamp.brush.behavior?.rendering?.blendMode)
     this._brush.prepareRecordedStampResources(stamp.brush)
     if(usesNativeSketchSpray(stamp.brush)?brushUsesGradient(stamp.brush):stamp.brush.model==='stamp'&&!stamp.brush.spray&&(stamp.brush.tip.color&&'gradient'in stamp.brush.tip.color||(stamp.brush.version===190||stamp.brush.version===191)&&brushUsesGradient(stamp.brush)))this._brush.preparePixelGradient(stamp.brush,execution)
+    if(stamp.brush.markerComposite)this._brush.prepareCompositeEffects(true)
     if((stamp.brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||stamp.brush.behavior?.rendering?.blendMode==='kritaHardMix'))this._brush.prepareCompositeEffects()
     if(stamp.brush.behavior?.rendering?.pixelComposite==='greater')this._brush.prepareGreaterComposite198()
     if(brushUsesStampEffects(stamp.brush))this._brush.prepareStampEffects(usesFilteredPixelGradient(stamp.brush),textureMaterialVariant(stamp.brush))

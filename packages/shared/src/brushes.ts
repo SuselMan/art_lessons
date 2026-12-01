@@ -308,6 +308,7 @@ export type BrushCategory = 'line' | 'paint' | 'wet' | 'soft' | 'texture' | 'sca
 export type BrushModel = 'ribbon' | 'stamp' | 'mixer'
 
 export interface BrushDescriptor {
+  markerComposite?: 'grainMerge' | 'grainExtract' | 'negation'
   behavior?: BrushBehavior
   /** Stable across versions — it is half of the recorded preset token. */
   id: string
@@ -605,6 +606,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       || !record(d.tip) || d.tip.aspect!==1))return false
     if(d.version===262&&(maskRoot!==undefined||!hasImageStampErase262Scope(d)))return false
     if(d.version===260&&!hasIndependentMask190Scope(maskRoot??d))return false
+    if(d.markerComposite!==undefined&&d.version!==258)return false
     if(d.version===258&&(maskRoot!==undefined||!hasRoundMarker258Scope(d)))return false
     if(d.version===227&&(maskRoot!==undefined||!hasCurveWash227Scope(d)))return false
     if(d.version===226&&(maskRoot!==undefined||!hasBristleErase226Scope(d)))return false

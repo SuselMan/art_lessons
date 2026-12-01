@@ -16,7 +16,7 @@ export function markerControls(controls:unknown):boolean {
 
 /** Deliberately narrow, untimed root-only profile. */
 export function hasRoundMarker258Scope(value:unknown):boolean {
- if(!object(value)||value.version!==258||!keys(value,['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior']))return false
+ if(!object(value)||value.version!==258||!keys(value,['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior','markerComposite']))return false
  if(typeof value.id!=='string'||!/^imported-[a-f0-9]{16,64}$/.test(value.id)||value.model!=='stamp'||value.category!=='paint'||value.paperInteraction!==0||value.flow!==1||value.flowPer!=='stamp'||!within(value.opacity,0,1)||value.pressureSmoothingPx!==0||!within(value.spacing,.000001,2)||!isBrushCurve(value.sizeByPressure,1)||!unitCurve(value.flowByPressure)||!unitCurve(value.opacityByPressure))return false
  const tip=value.tip, behavior=value.behavior
  if(!object(tip)||!keys(tip,['kind','profile','hardness','aspect','angle','rotation'])||tip.kind!=='procedural'||tip.hardness!==1||tip.aspect!==1||tip.angle!==0||tip.rotation!=='fixed'||!object(tip.profile)||!keys(tip.profile,['kind','antialias','sizeDynamics'])||tip.profile.sizeDynamics!==undefined&&!markerControls(tip.profile.sizeDynamics)||tip.profile.kind!=='circleBand'||tip.profile.antialias!==true)return false
@@ -24,5 +24,6 @@ export function hasRoundMarker258Scope(value:unknown):boolean {
  const controls=behavior.spacing.dynamics
  if(controls!==undefined&&!markerControls(controls))return false
  const r=behavior.rendering
+ if(value.markerComposite!==undefined&&(!['grainMerge','grainExtract','negation'].includes(String(value.markerComposite))||behavior.erase||!object(r)||r.blendMode!=='normal'))return false
  return object(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'])&&r.mode==='buildUp'&&r.accumulation==='maxAlpha'&&BRUSH_BLEND_MODES.some(mode=>mode===r.blendMode&&mode!=='hardMix')&&(!behavior.erase||r.blendMode==='normal')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
 }

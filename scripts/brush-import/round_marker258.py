@@ -39,7 +39,7 @@ def marker_controls(controls):
         and _curve(c.get('curve')) for c in controls)
 
 def has_round_marker258_scope(d):
-    if not _keys(d,{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior'}):return False
+    if not _keys(d,{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','opacity','pressureSmoothingPx','sizeByPressure','flowByPressure','opacityByPressure','behavior','markerComposite'}):return False
     if (type(d.get('version')) is not int or d['version']!=258 or not isinstance(d.get('id'),str) or not re.fullmatch(r'imported-[a-f0-9]{16,64}',d['id'])
         or d.get('model')!='stamp' or d.get('category')!='paint' or type(d.get('paperInteraction')) not in (int,float) or d['paperInteraction']!=0
         or type(d.get('flow')) not in (int,float) or d['flow']!=1 or d.get('flowPer')!='stamp' or not _number(d.get('opacity'),0,1)
@@ -57,6 +57,7 @@ def has_round_marker258_scope(d):
     if not _keys(spacing,{'mode','coefficient','isotropic','dynamics'}) or spacing.get('mode') not in ('kritaAuto','diameter') or not _number(spacing.get('coefficient'),0,100) or spacing.get('isotropic') is not True:return False
     if 'dynamics' in spacing and not marker_controls(spacing['dynamics']):return False
     rendering=behavior.get('rendering')
+    if 'markerComposite' in d and (d['markerComposite'] not in ('grainMerge','grainExtract','negation') or behavior.get('erase') or not isinstance(rendering,dict) or rendering.get('blendMode')!='normal'):return False
     return (_keys(rendering,{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'}) and rendering.get('mode')=='buildUp'
             and rendering.get('accumulation')=='maxAlpha' and rendering.get('blendMode') in MODES.values()
             and (not behavior.get('erase') or rendering.get('blendMode')=='normal')
