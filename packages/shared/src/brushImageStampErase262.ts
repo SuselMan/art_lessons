@@ -1,6 +1,6 @@
 import {isBrushBehavior} from './brushBehavior.js'
 import {isBrushCurve} from './brushCurves.js'
-/** Private admission sketch; public 262 remains closed until runtime review. */
+/** Static root Pixel IMAGESTAMP erasers with a native accumulation mode. */
 export function hasImageStampErase262Scope(v:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  const keys=(x:Record<string,unknown>,allowed:string[])=>Object.keys(x).every(k=>allowed.includes(k))
@@ -11,5 +11,5 @@ export function hasImageStampErase262Scope(v:unknown):boolean {
  if(!number(t.hardness,0,1)||!number(t.aspect,1,16)||!number(t.angle,-2*Math.PI,2*Math.PI)||!['fixed','path','travel'].includes(String(t.rotation)))return false
  if(t.maskBounds!==undefined){const m=t.maskBounds;if(!obj(m)||!keys(m,['x','y','width','height'])||!number(m.x,0,1)||!number(m.y,0,1)||!number(m.width,1/2048,1)||!number(m.height,1/2048,1)||(m.x as number)+(m.width as number)>1||(m.y as number)+(m.height as number)>1)return false}
  return t.kind==='bitmap'&&asset(t.mask)&&keys(t,['kind','mask','maskBounds','hardness','aspect','rotation','angle','color'])&&obj(c)&&keys(c,['planes'])&&Array.isArray(c.planes)&&c.planes.length===3&&c.planes.every(asset)
-  &&b.version===2&&b.erase===true&&keys(b,['version','rendering','spacing','speedInput','erase'])&&obj(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])&&r.burntEdgesMode==='multiply'&&(r.opacityCeiling===undefined||r.opacityCeiling==='uniform')&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
+  &&b.version===2&&b.erase===true&&keys(b,['version','rendering','spacing','speedInput','erase'])&&obj(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])&&r.burntEdgesMode==='multiply'&&(r.opacityCeiling===undefined||r.opacityCeiling==='uniform')&&r.mode==='buildUp'&&(r.accumulation==='directOver'||r.accumulation==='alphaDarken')&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
 }

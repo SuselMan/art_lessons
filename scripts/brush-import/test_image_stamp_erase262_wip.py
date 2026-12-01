@@ -91,16 +91,23 @@ class ImageStampErase262Tests(unittest.TestCase):
                ('typed-erase','<param name="EraserMode" type="bytearray">dHJ1ZQ==</param>',True),
                ('qt-noncanonical','<param name="EraserMode">yes</param>',False),
                ('legacy','<param name="Krita/erase">true</param>',True),
+               ('wash','<param name="EraserMode">true</param>',True),
                ('clock','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',False)]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for name,extra,accepted in cases:
                 with self.subTest(name=name):
-                    raw=kpp('<Brush type="png_brush" filename="tip.png" brushApplication="1"/>',resources='<param name="PaintOpAction">1</param>'+extra,mode='erase' if name=='composite' else 'normal')
+                    raw=kpp('<Brush type="png_brush" filename="tip.png" brushApplication="1"/>',resources=f'<param name="PaintOpAction">{2 if name=="wash" else 1}</param>'+extra,mode='erase' if name=='composite' else 'normal')
                     path=root/(name+'.kpp');path.write_bytes(raw);c=Catalog(root/('out-'+name))
                     convert_krita(path,c,{'tip.png':buf.getvalue()})
-                    if accepted:self.assertFalse(c.skipped,c.skipped);self.assertEqual(c.brushes[0]['descriptor']['version'],262)
-                    else:self.assertTrue(c.skipped)
+                    if not accepted:
+                        self.assertTrue(c.skipped)
+                        continue
+                    self.assertFalse(c.skipped,c.skipped)
+                    descriptor=c.brushes[0]['descriptor']
+                    self.assertEqual(descriptor['version'],262)
+                    self.assertEqual(descriptor['behavior']['rendering']['accumulation'],
+                                     'alphaDarken' if name=='wash' else 'directOver')
 
     def test_gray_mask_and_non_erasing_color_keep_existing_paths(self):
         from test_krita import kpp
