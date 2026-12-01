@@ -60,7 +60,6 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     enabled_node=nodes.get('Texture/Pattern/Enabled')
     raw_enabled=_qt_guard_text(enabled_node)
     texture_enabled=isinstance(raw_enabled,str) and raw_enabled.lower() not in ('','0','false')
-    if erase and texture_enabled:raise ValueError('Clone erase with texture requires native pattern inversion support')
     fallback_mode=None;ignored_auto_invert=False;texture_height=False
     if texture_enabled:
         bool_keys=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing',
@@ -70,9 +69,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
             node=nodes.get(key)
             if node is None:continue
             value=_qt_guard_text(node);active=value.lower() not in ('','0','false')
-            if key=='Texture/Pattern/AutoInvertOnErase':
-                # This Clone family only admits normal OVER, so the native
-                # effective composite never selects the inverted pattern.
+            if key=='Texture/Pattern/AutoInvertOnErase' and not erase:
                 ignored_auto_invert=active;active=False
             node.attrib.pop('type',None);node.text='true' if active else 'false'
         for key in ('Texture/Pattern/OffsetX','Texture/Pattern/OffsetY','Texture/Pattern/CutoffPolicy',
@@ -98,6 +95,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
     texture_candidate=allow_reset and bool(d.get('texture'))
+    if erase and texture_enabled and not texture_candidate:raise ValueError('Clone erase requires the authored scalar pattern')
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
@@ -137,7 +135,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
-    if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
+    if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this preset uses normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))
     if ignored_mask_options:ignored.append(compatibility('nativeIgnored.clonePixelMaskOptions','Native DuplicateOp does not consume Pixel Ratio, Softness, Sharpness or dynamic Spacing; original settings remain in source identity.','supported'))
     if ignored_scatter:ignored.append(compatibility('nativeIgnored.cloneScatter','Native DuplicateOp does not construct or apply a Scatter option; original setting remains in source identity.','supported'))

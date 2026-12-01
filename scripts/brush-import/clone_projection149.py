@@ -1,10 +1,11 @@
 """Closed portable merged Clone opt-in. Historical Clone54 is untouched."""
 def uses_native_clone_erase(d):
     b=d.get('behavior');t=d.get('tip')
-    return (d.get('version') in (149,152,213,294) and isinstance(d.get('clone'),dict)
+    textured=d.get('version') in (218,219,220,221)
+    return ((textured or d.get('version') in (149,152,213,294)) and isinstance(d.get('clone'),dict)
             and isinstance(d.get('cloneSourceOrigin'),dict) and isinstance(b,dict) and b.get('erase') is True
             and isinstance(t,dict) and not any(k in t for k in ('color','material','imageSampling','animation','autoNoise'))
-            and 'texture' not in d and 'timing' not in b and 'dual' not in b)
+            and ('texture' in d)==textured and 'timing' not in b and 'dual' not in b)
 
 def validate_clone_projection149(d,depth=0):
     c=d.get('clone')if isinstance(d,dict)else None

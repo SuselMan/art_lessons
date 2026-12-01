@@ -10,7 +10,7 @@ class CloneTests(unittest.TestCase):
         a=self.convert()['descriptor'];self.assertEqual(a['clone'],{'version':1,'moveSourcePoint':True});self.assertEqual(a['model'],'stamp');self.assertNotIn('mixer',a);self.assertEqual(a['version'],54)
         b=self.convert('<param name="Duplicateop/MoveSourcePoint">false</param>')['descriptor'];self.assertFalse(b['clone']['moveSourcePoint'])
     def test_rejections(self):
-        for key in ('EraserMode','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+        for key in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
             with self.assertRaises(ValueError):self.convert('<param name="'+key+'">true</param>')
         with self.assertRaisesRegex(ValueError,'OVER'):self.convert(mode='multiply')
 
@@ -162,6 +162,22 @@ class CloneTests(unittest.TestCase):
             r=preset(kpp(engine='duplicate',resources=base+'<param name="Texture/Pattern/AutoInvertOnErase">true</param>'),'clone.kpp',Catalog(Path(folder)/'b'),{'pattern.png':png.getvalue()});b=r['descriptor']
             self.assertEqual({k:v for k,v in a.items() if k!='id'},{k:v for k,v in b.items() if k!='id'});self.assertNotIn('eraseId',b['texture'])
             self.assertTrue(any(n['feature']=='nativeIgnored.cloneTextureAutoInvert' for n in r['compatibility']))
+
+    def test_auto_inversion_selects_authored_clone_erase_pattern(self):
+        import io
+        from PIL import Image
+        image=Image.new('L',(2,2));image.putdata([0,80,160,255])
+        png=io.BytesIO();image.save(png,format='PNG')
+        base=('<param name="Texture/Pattern/Enabled">true</param>'
+              '<param name="Texture/Pattern/PatternFileName">pattern.png</param>'
+              '<param name="Texture/Pattern/AutoInvertOnErase">true</param>'
+              '<param name="EraserMode">true</param>')
+        with tempfile.TemporaryDirectory() as folder:
+            catalog=Catalog(Path(folder))
+            d=preset(kpp(engine='duplicate',resources=base),'clone.kpp',catalog,{'pattern.png':png.getvalue()})['descriptor']
+            self.assertEqual(d['version'],218)
+            self.assertTrue(d['behavior']['erase'])
+            self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
 
     def test_native_clone_ignores_foreign_mask_dynamics(self):
         cases=['','<param name="Duplicateop/CloneFromProjection">true</param>','<param name="Duplicateop/Healing">true</param>','<param name="Duplicateop/ResetSourcePoint">true</param>']
