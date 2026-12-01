@@ -123,7 +123,7 @@ class CanonicalNotCheckable(unittest.TestCase):
             root=Path(tmp)
             d=direct_spray(raw,'test.kpp',Catalog(root/'direct'),{})['descriptor']
             # Spray geometry revision 2 changes the descriptor and its identity.
-            self.assertEqual(d['spray']['version'],2)
+            self.assertEqual(d['spray']['version'],3)
             self.assertNotEqual(d['id'],'imported-1f4c03b9504ed623ff6b1724')
             self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id'])
             self.assertEqual(d['flowByPressure'],[[0,1],[1,1]])

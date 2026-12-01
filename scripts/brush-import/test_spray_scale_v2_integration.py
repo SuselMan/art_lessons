@@ -43,7 +43,7 @@ class SprayScaleV2Integration(unittest.TestCase):
                 record = catalog.brushes[0]
                 descriptor = record['descriptor']
                 self.assertEqual(descriptor['version'], root_version)
-                self.assertEqual(descriptor['spray']['version'], 2)
+                self.assertEqual(descriptor['spray']['version'], 3)
                 self.assertEqual(descriptor['spray']['scale'], 2)
                 self.assertEqual(finalize_identity(copy.deepcopy(descriptor), raw)['id'], descriptor['id'])
                 historical = copy.deepcopy(descriptor)
@@ -72,7 +72,7 @@ class SprayScaleV2Integration(unittest.TestCase):
                 convert.portable_bundle(portable, reopened)
                 self.assertEqual(reopened.brushes, catalog.brushes)
                 self.assertEqual(reopened.assets, catalog.assets)
-                self.assertEqual(reopened.brushes[0]['descriptor']['spray']['version'], 2)
+                self.assertEqual(reopened.brushes[0]['descriptor']['spray']['version'], 3)
 
     def test_legacy_wash_adapter_v2_roundtrips_without_losing_its_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,7 +82,7 @@ class SprayScaleV2Integration(unittest.TestCase):
             record = legacy_spray_preset(raw, 'own.kpp', catalog, resources)
             descriptor = record['descriptor']
             self.assertEqual(descriptor['version'], 133)
-            self.assertEqual(descriptor['spray']['version'], 2)
+            self.assertEqual(descriptor['spray']['version'], 3)
             self.assertEqual(descriptor['spray']['scale'], 2)
             self.assertTrue(spray_wash133_scope(descriptor))
             self.assertEqual(finalize_identity(copy.deepcopy(descriptor), raw)['id'], descriptor['id'])

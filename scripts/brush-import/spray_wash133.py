@@ -9,6 +9,7 @@ def _spray133_metadata(s):
     if not obj(s)or set(s)-{'version','diameter','scale','aspect','angle','count','density','jitter','radial','angular','particle','dynamics','color'}or type(s.get('version'))is not int or s.get('version') not in(1,2,3):return False
     for k,lo,hi in(('diameter',0 if s['version']==3 else .01,10000),('scale',0 if s['version']==3 else .01,10),('aspect',0,4),('angle',-math.pi*2,math.pi*2),('jitter',0,5)):
         if not n(s.get(k),lo,hi):return False
+    if s['version']==3 and not float(s['diameter']).is_integer():return False
     if type(s.get('count'))is not int or not 0<=s['count']<=1024 or 'density'in s and not n(s['density'],0,1):return False
     r=s.get('radial')
     if not obj(r)or set(r)-{'maximum','samples'}or not n(r.get('maximum'),.001,10)or not cdf(r.get('samples'))or not cdf(s.get('angular')):return False
