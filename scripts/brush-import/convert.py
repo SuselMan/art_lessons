@@ -600,6 +600,15 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
                 or any(k in mix_behavior for k in ('dual','timing','wetMix','erase','colorAdjustment','colorMix'))):
             raise ValueError('Greater198 requires an ordinary root Pixel wash')
+    if isinstance(mix_behavior,dict) and 'pixelColorSource' in mix_behavior:
+        tip=descriptor.get('tip',{});render=mix_behavior.get('rendering',{})
+        if (mix_behavior['pixelColorSource'] not in ('gradient','uniform_random','total_random','pattern','lockedpattern')
+                or parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0
+                or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation')!='alphaDarken' or 'pixelComposite' in render
+                or not isinstance(tip,dict) or any(k in tip for k in ('color','material','animation'))
+                or any(k in mix_behavior for k in ('dual','timing','erase','colorMix','wetMix'))
+                or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','dyna','tangentNormal'))):
+            raise ValueError('Pixel color source requires an ordinary root alpha-mask Wash')
     mix=mix_behavior.get('colorMix') if isinstance(mix_behavior,dict) else None
     if mix is not None and descriptor.get('version')!=197:raise ValueError('Color Mix requires Pixel197')
     if descriptor.get('version')==197:

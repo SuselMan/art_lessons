@@ -2645,6 +2645,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('colorSource', 'Krita masking painter has no pattern; '+color_source+' resolves to its plain white foreground / black background source.', 'supported'))
         elif (depth or _masking_painter) and color_source=='gradient':
             notes.append(compatibility('colorSource', 'Krita masking painter supplies no gradient to the gradient color source. Its constructor asserts in debug builds and selectColor skips the lookup without a gradient; this source is not retained.', 'unsupported'))
+        elif (application==0 and not depth and not _masking_painter and params.get('PaintOpAction')=='2'
+                and not enabled(params.get('PressureMix')) and not eraser and params.get('CompositeOp','normal')=='normal'
+                and d.get('model')=='stamp' and d.get('paperInteraction')==0
+                and not any(k in behavior for k in ('dual','timing','erase','colorMix','wetMix'))
+                and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','dyna','tangentNormal'))
+                and not any(k in d['tip'] for k in ('material','color','animation'))):
+            behavior['pixelColorSource']=color_source
+            detail={
+                'gradient':'Disabled Mix samples the final captured canvas gradient stop.',
+                'uniform_random':'One opaque random RGB color per request, replayed from the recorded gesture seed.',
+                'total_random':'Opaque random RGB per source pixel and request, using the recorded gesture seed and portable random field.',
+                'pattern':'Canvas-aligned current pattern uses the captured RGBA assets; absent pattern falls back to foreground.',
+                'lockedpattern':'Dab-aligned current pattern uses the captured RGBA assets; absent pattern falls back to foreground.',
+            }[color_source]
+            notes.append(compatibility('pixelColorSource',detail,'approximate' if color_source=='total_random' else 'supported'))
         elif application==3 and color_source in ('gradient','uniform_random'):
             notes.append(compatibility('colorSource', 'With a valid canvas gradient Krita GRADIENTMAP ignores the uniform '+color_source+' source; without one Krita uses a red fallback. The canvas gradient is selected at stroke time, so this condition cannot be resolved at import.'))
         elif application==3:

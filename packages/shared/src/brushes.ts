@@ -241,8 +241,11 @@ export type BrushForeground=BrushForegroundRate|{gradient:BrushForegroundRate & 
 export function brushForegroundRate(foreground:BrushForeground|undefined):BrushForegroundRate|undefined {
  return foreground && 'gradient' in foreground ? foreground.gradient : foreground
 }
+export function pixelUsesCanvasPattern(brush:BrushDescriptor):boolean {
+ return brush.behavior?.pixelColorSource==='pattern'||brush.behavior?.pixelColorSource==='lockedpattern'
+}
 export function brushUsesGradient(brush:BrushDescriptor):boolean {
- const own=(b:BrushDescriptor):boolean=>b.texture?.material?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
+ const own=(b:BrushDescriptor):boolean=>b.behavior?.pixelColorSource==='gradient'||b.texture?.material?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
  return own(brush) || (brush.version===190||brush.version===194||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
 }
 export function brushTipColorPlanes(tip:BrushTip,index=0):readonly [AssetId,AssetId,AssetId]|undefined {
@@ -682,6 +685,12 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         ||['color','material','animation','imageSampling'].some(k=>t[k]!==undefined)
         ||['dual','timing','wetMix','erase','colorAdjustment','colorMix'].some(k=>greaterBehavior[k]!==undefined)
         ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined))return false
+    }
+    if(record(d.behavior)&&d.behavior.pixelColorSource!==undefined){
+      const b=d.behavior,r=b.rendering,t=d.tip
+      if(maskRoot!==undefined||d.model!=='stamp'||d.paperInteraction!==0||!record(t)||!record(r)||r.blendMode!=='normal'||r.accumulation!=='alphaDarken'||r.pixelComposite!==undefined
+        ||['material','color','animation'].some(k=>t[k]!==undefined)||['dual','timing','erase','colorMix','wetMix'].some(k=>b[k]!==undefined)
+        ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','dyna','tangentNormal'].some(k=>d[k]!==undefined))return false
     }
     const mix197=d.version===197
     if(record(d.behavior)&&d.behavior.colorMix!==undefined&&!mix197)return false
@@ -1321,6 +1330,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
     seen.add(b)
     const v = b.behavior
     if((b.filter?.kind==='randomPick'||b.filter?.kind==='noise'&&b.filter.version===280)&&b.filter.seeds.some(seed=>seed===null))return true
+    if(v?.pixelColorSource==='uniform_random'||v?.pixelColorSource==='total_random')return true
     if(b.mypaint||v?.sequentialRandom||b.tip?.autoNoise||b.tip?.animation?.mode==='dimensions'&&brushAnimationUsesMode(b.tip.animation,'random'))return true
     const controls = brushDynamicInputs(b)
     return (b.tip.profile?.kind==='circleBand'&&controls.some(c=>c.control==='random')) || controls.some(native) || !!(v?.dual && visit(v.dual.brush))
