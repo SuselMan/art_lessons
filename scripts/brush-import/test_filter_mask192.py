@@ -205,6 +205,24 @@ class Filter192Tests(unittest.TestCase):
                              ('nativeBlur', 'rectangle', 13, 3, 40, 160))
             f['radiusX'] = 101
             self.assertFalse(scope192(descriptor))
+    def test_painted_blur_geometry_from_krita_config(self):
+        cases = (
+            ('lens blur', {'irisShape': 'Triangle', 'irisRadius': 14, 'irisRotation': 37,
+                           'halfWidth': 13, 'halfHeight': 10},
+             dict(version=3, kind='lensBlur', sides=3, radius=14, angle=37, halfWidth=13, halfHeight=10)),
+            ('motion blur', {'blurLength': 19, 'blurAngle': -25},
+             dict(version=3, kind='motionBlur', length=19, angle=155)),
+            ('motion blur', {}, dict(version=3, kind='motionBlur', length=5, angle=0)),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, (filter_id, params, expected) in enumerate(cases):
+                values = ''.join(f'<param name="{name}">{value}</param>' for name, value in params.items())
+                resources = f'<param name="Filter/id">{filter_id}</param><filterconfig>{values}</filterconfig>'
+                result = preset(kpp(resources=resources, engine='filter'), 'blur.kpp',
+                                Catalog(Path(tmp)/str(index)), {})
+                self.assertTrue(scope192(result['descriptor']))
+                self.assertEqual(result['descriptor']['filter'], expected)
+
     def test_default_gray_law(self):
         image=Image.new('RGBA',(4,1));image.putdata([(255,0,0,255),(0,255,0,255),(0,0,255,255),(255,255,255,128)])
         self.assertEqual(image_coverage192(image).tobytes(),bytes([127,220,76,128]))

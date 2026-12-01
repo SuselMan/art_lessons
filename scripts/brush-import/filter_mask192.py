@@ -24,7 +24,13 @@ def scope192(d,*,clock195=False):
     common={'version','kind','maskPolicy','sourcePolicy','smudgeMode','composite'}
     if f.get('maskPolicy')!='native-dab-v1'or f.get('sourcePolicy')!='canonical-begin-v1'or type(f.get('smudgeMode'))is not bool or f.get('composite')not in COMPOSITES:return False
     kind=f.get('kind')
-    if kind == 'nativeBlur':
+    if kind in ('lensBlur', 'motionBlur'):
+        limits = {'angle': 359, 'sides': 8, 'radius': 100, 'halfWidth': 100, 'halfHeight': 100} if kind == 'lensBlur' else {'angle': 179, 'length': 200}
+        if set(f) != common | limits.keys() or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        if any(type(f[key]) is not int or not 0 <= f[key] <= maximum for key, maximum in limits.items()) or f.get('sides') in (1, 2):
+            return False
+    elif kind == 'nativeBlur':
         ranges = {'radiusX': 100, 'radiusY': 100, 'strength': 100, 'angle': 179}
         if set(f) != common | ranges.keys() | {'shape'} or type(f.get('version')) is not int or f['version'] != 3 or f.get('shape') not in ('ellipse', 'rectangle'):
             return False

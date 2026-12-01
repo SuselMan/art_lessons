@@ -98,6 +98,28 @@ def lower_filter192(data,root,params,name,catalog,external):
             raise ValueError('Blur radius or strength exceeds the supported range')
         f = dict(version=3, kind='nativeBlur', radiusX=radius_x, radiusY=radius_y,
                  strength=strength, angle=angle, shape=shape)
+    elif params.get('Filter/id') in ('lens blur', 'motion blur'):
+        config = _root_filter_config(root)
+        if params['Filter/id'] == 'motion blur':
+            if set(config) - {'blurLength', 'blurAngle'}:
+                raise ValueError('Unknown Motion Blur setting')
+            length = _qt_int_strict(config.get('blurLength', '5'))
+            if not 0 <= length <= 200:
+                raise ValueError('Motion Blur length outside supported range')
+            f = dict(version=3, kind='motionBlur', length=length, angle=_qt_int_strict(config.get('blurAngle', '0')) % 180)
+        else:
+            if set(config) - {'irisShape', 'irisRadius', 'irisRotation', 'halfWidth', 'halfHeight'}:
+                raise ValueError('Unknown Lens Blur setting')
+            shapes = ('Triangle', 'Quadrilateral (4)', 'Pentagon (5)', 'Hexagon (6)', 'Heptagon (7)', 'Octagon (8)')
+            shape = config.get('irisShape')
+            sides = shapes.index(shape) + 3 if shape in shapes else 0
+            radius = _qt_int_strict(config.get('irisRadius', '0'))
+            half_width = _qt_int_strict(config.get('halfWidth', '5'))
+            half_height = _qt_int_strict(config.get('halfHeight', '5'))
+            if not all(0 <= size <= 100 for size in (radius, half_width, half_height)):
+                raise ValueError('Lens Blur radius or halo outside supported range')
+            f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
+                     angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
     elif params.get('Filter/id')=='threshold':
         config=_root_filter_config(root)
         if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
@@ -232,6 +254,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
     if f['kind']=='hsvAdjustment':
         result['compatibility'].append(compatibility('hsvAdjustmentFilter','Krita HSV, HSL, HCI, HCY, YUV and Colorize on Grafetto RGBA8; profile coefficients and byte rounding may differ.'))
+    if f['kind'] in ('lensBlur', 'motionBlur'):
+        result['compatibility'].append(compatibility('paintedBlurKernel','Krita iris polygon and motion line geometry retained at full canvas resolution. Rasterization approximates Qt antialiasing and uses the Grafetto RGBA8 convolution.'))
     if f['kind']=='nativeBlur':
         result['compatibility'].append(compatibility('nativeBlurFilter','Krita ellipse and rectangle mask kernels retained; RGBA8 convolution rounding and device-boundary pixels may differ.'))
     if f['kind']=='noise':

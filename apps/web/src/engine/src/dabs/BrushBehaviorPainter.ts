@@ -68,6 +68,7 @@ import{hasParticleTimer157Scope}from'@grafetto/shared'
 
 import{planUnsharp159}from'./filterUnsharp159Plan'
 import {isKritaSpatialFilter,planKritaSpatialFilter} from './kritaSpatialFilter'
+import {isPaintedBlur,planPaintedBlur} from './kritaPaintedBlur'
 import{planGaussian153,planNativeBlur,planSoftBlur}from'./filterGaussian153Plan'
 import{hasSprayRectangleNoise155Scope}from'@grafetto/shared'
 import{planCloneHealing152}from'./cloneHealing152Math'
@@ -549,6 +550,7 @@ export class BrushBehaviorPainter {
       const f=brush.filter,native192=usesNativeFilterMask(brush)
       let plan
       if(native192&&isKritaSpatialFilter(f))plan=planKritaSpatialFilter(f,bounds)
+      else if(native192&&isPaintedBlur(f))plan=planPaintedBlur(f,bounds)
       else if(f&&'radiusX' in f){
         if(f.kind==='unsharp'&&(native192||hasFilterUnsharp159Scope(brush)))plan=planUnsharp159(bounds,f.radiusX)
         else if(f.kind==='gaussian'&&(native192||hasFilterGaussian153Scope(brush)))plan=planGaussian153(bounds,f.radiusX,f.radiusY)
