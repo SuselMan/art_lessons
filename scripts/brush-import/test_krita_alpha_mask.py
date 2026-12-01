@@ -50,6 +50,21 @@ class AlphaMaskTests(unittest.TestCase):
             self.assertEqual((catalog.output/catalog.assets[frames[0]]['file']).read_bytes(),bytes(4))
             self.assertEqual((catalog.output/catalog.assets[frames[1]]['file']).read_bytes(),bytes([255,0,0,0]))
             self.assertFalse(any(note['feature']=='gihColour' for note in brush['compatibility']))
+    def test_gih_legacy_stamp_considers_color_in_unreachable_frame(self):
+        # Stride 2 modulo 2 makes both ordinals select the gray RGBA frame.
+        pipe = (b'Authored\n2 ncells:4 dim:1 rank0:2 sel0:incremental\n'
+                + rgba_gbr(bytes([64, 64, 64, 255]))
+                + rgba_gbr(bytes([255, 0, 0, 255])))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'QA.kpp'
+            path.write_bytes(kpp('<Brush type="gbr_brush" filename="tip.gih" ColorAsMask="0"/>'))
+            catalog = convert.Catalog(Path(tmp) / 'out')
+            convert_krita(path, catalog, {'tip.gih': pipe})
+            self.assertEqual(catalog.skipped, [])
+            tip = catalog.brushes[0]['descriptor']['tip']
+            self.assertEqual(len(set(tip['color']['planes'])), 1)
+            self.assertNotEqual(tip['color']['planes'][0], tip['mask'])
+
     def test_legacy_lightness_emits_paired_planes_without_changing_source_name(self):
         image=Image.new('RGBA',(2,2),(255,255,255,128))
         with tempfile.TemporaryDirectory() as tmp:

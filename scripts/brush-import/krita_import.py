@@ -484,15 +484,21 @@ def gih(data, preserve_color=False):
     # Draw once over the original random/incremental selector range. Repeating
     # image references retains nonuniform EOF modulo without expanding pixels
     # while decoding. Sensor modes instead carry the signed native stride.
+    resource_has_color = None
     if mode in ('random','incremental') and decoded_count>1 and (
             rank!=decoded_count or cells//rank!=1):
         stride=cells//rank
         if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
+        # Legacy application is chosen for the whole loaded pipe, before
+        # selecting a frame. The selector can make colored frames unreachable.
+        resource_has_color = any(has_color(frame) for frame in frames if frame.mode == 'RGBA')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
     if mode=='constant':native_cells=None
     result={'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,
             'decodedCount':decoded_count,'cells':cells}
+    if resource_has_color is not None:
+        result['resourceHasColor'] = resource_has_color
     if dimensions is not None:
         result['dimensions']=dimensions
     elif mode!='constant' and (rank!=count or sensor_stride):
@@ -554,9 +560,9 @@ def integer_image_sampling(image, application, asset_size):
                           'width':width, 'height':height}}
 
 
-def brush_application(definition, images):
+def brush_application(definition, images, *, resource_has_color=None):
     """KisPredefinedBrushFactory legacy precedence, independent format reader."""
-    colorful=any(has_color(image) for image in images)
+    colorful = resource_has_color if resource_has_color is not None else any(has_color(image) for image in images)
     legacy=lambda: 0 if numeric(definition.get('ColorAsMask','1'))!=0 or not colorful else 1
     if definition.get('preserveLightness') is not None:
         return 2 if numeric(definition.get('preserveLightness'))!=0 else legacy()
@@ -1507,13 +1513,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
-                native_application=brush_application(definition,pipe['frames'])
+                native_application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 if native_application not in(0,1):raise ValueError('Filter UI excludes HSL brush applications')
                 if native_application==1:
                     pipe['frames']=[image_coverage192(frame)for frame in pipe['frames']];pipe['coloured']=False
                     definition.set('brushApplication','0');definition.set('ColorAsMask','1')
             adjustment_active=any(frame.mode=='RGBA' for frame in pipe['frames'])
-            application=brush_application(definition,pipe['frames'])
+            application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
             if application==0 and adjustment_active:
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
             if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge') and(engine=='colorsmudge'or all(frame.mode=='RGBA'for frame in pipe['frames'])):stamp_images=[frame.convert('RGBA') for frame in pipe['frames']]
