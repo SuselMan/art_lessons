@@ -1862,6 +1862,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if engine=='paintbrush': modes.update(PIXEL_RGB_MODES)
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
+    if engine=='paintbrush' and mode in ('dodge_hdr', 'vivid_light_hdr'):
+        # Krita registers these operators only for floating-point color spaces.
+        notes.append(compatibility('blendMode', f'Krita RGB8 uses Normal for {mode}; the HDR operator requires a floating-point canvas.'))
+        mode='normal'
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
