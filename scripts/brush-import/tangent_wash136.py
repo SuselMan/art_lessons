@@ -19,6 +19,7 @@ def tangent_wash136_scope(d):
         except ValueError:
             return False
         projected=dict(b)
+        if 'erase' in projected and projected.pop('erase') is not True:return False
         for key in ('modulations','dynamics'):
             if key in b:
                 if not obj(b[key]):return False

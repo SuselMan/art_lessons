@@ -47,6 +47,21 @@ class TangentWash136(unittest.TestCase):
     self.assertEqual(any(n['feature']=='ignoredNativeFlow'and n['status']=='supported'for n in c.brushes[0]['compatibility']),False)
   for k in('tip','sizeByPressure','opacityByPressure'):self.assertEqual(rows[0][k],rows[1][k])
   self.assertEqual(rows[0]['tangentNormal']['alphaDarken'],'creamy');self.assertEqual(rows[0]['flowByPressure'],[[0,0],[1,1]]);self.assertEqual(rows[1]['flowByPressure'],[[0,0],[1,1]])
+ def test_native_eraser_mode_keeps_wash_accumulation(self):
+  for timed in (False,True):
+   with self.subTest(timed=timed),tempfile.TemporaryDirectory() as tmp:
+    extra={'EraserMode':'true'}
+    if timed:extra['PaintOpSettings/isAirbrushing']='true'
+    catalog,_=self.native(tmp,extra=extra)
+    d=catalog.brushes[0]['descriptor']
+    self.assertEqual(d['version'],195 if timed else 273)
+    self.assertTrue(d['behavior']['erase'])
+    self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+    path=Path(tmp)/'erase.json'
+    path.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
+    restored=Catalog(Path(tmp)/'portable')
+    portable_bundle(path,restored)
+    self.assertEqual(restored.brushes,catalog.brushes)
  def test_new_wash_rejects_malformed_flow_sensor(self):
   with tempfile.TemporaryDirectory()as tmp:
    path=Path(tmp)/'bad.kpp';path.write_bytes(authored(extra={'FlowSensor':'bad XML'}));c=Catalog(Path(tmp)/'bad');convert_krita(path,c);self.assertTrue(c.skipped);self.assertFalse(c.brushes)
@@ -69,7 +84,7 @@ class TangentWash136(unittest.TestCase):
     elif case=='bitmap':d['tip']['kind']='bitmap'
     elif case=='shape':d['tip']['profile']['shape']='rectangle'
     elif case=='wet':b['rendering']['wetEdges']=.1
-    elif case=='erase':b['erase']=True
+    elif case=='erase':b['erase']=False
     else:d['tip']['alphaThreshold']={'value':.5,'softness':0}
     file.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)

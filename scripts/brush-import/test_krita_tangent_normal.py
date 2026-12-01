@@ -27,7 +27,7 @@ class TangentNormalTests(unittest.TestCase):
                 actual.pop('id');reference.pop('id');self.assertEqual(actual,reference)
     def test_eraser_mode_rejects_unimplemented_scopes(self):
         flag='<param name="EraserMode">true</param>'
-        for extra in ('<param name="PaintOpAction">2</param>','<param name="PaintOpAction">1</param><param name="MaskingBrush/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
+        for extra in ('<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="MaskingBrush/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="Texture/Pattern/Enabled">true</param>','<param name="PaintOpAction">1</param><param name="PaintOpSettings/isAirbrushing">true</param>'):
             with self.subTest(extra=extra),self.assertRaises(ValueError):self.convert(flag+extra)
 
     def test_tangent_scalar_texture_auto_inverts_for_erase(self):

@@ -11,8 +11,10 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
     erase_flag=_native_bool({'flag':_qt_guard_text(erase_node) or ''},'flag')
     textured=_native_bool(params,'Texture/Pattern/Enabled')
-    if erase_flag and (params.get('PaintOpAction','1')!='1' or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
-        raise ValueError('Tangent EraserMode requires ordinary Build-up root')
+    native_wash=params.get('PaintOpAction','1')=='2'
+    if erase_flag and (params.get('PaintOpAction','1') not in ('1','2') or any(_native_bool(params,k) for k in ('MaskingBrush/Enabled','Krita/erase'))
+                       or not native_wash and any(_native_bool(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):
+        raise ValueError('Tangent EraserMode requires an ordinary root or native Wash')
     if textured and (params.get('PaintOpAction','1')!='1' or TIMING195.get()):
         raise ValueError('Tangent scalar texture requires untimed Build-up')
     def number(key,default,low,high,integer=False):
@@ -23,7 +25,6 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     channels=[number('swizzle'+key,default,0,5,True)for key,default in [('Red',0),('Green',2),('Blue',4)]]
     elevation=number('elevationSensitivity',100,0,100)/100
     mix=number('mixValue',50,0,100)/100
-    native_wash=params.get('PaintOpAction','1')=='2'
     # Private Pixel conversion can retain timing only as a warning, so reject the
     # new closed Wash scope from original native flags before descriptor lowering.
     if native_wash and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Tangent Wash136 timed painting unsupported')
@@ -79,7 +80,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         d['tangentNormal']['alphaDarken']='creamy'
         if point:d['tangentNormal']['sharpnessChecked']=True
         rendering['accumulation']='alphaDarken'
-        if erase_flag or enabled(params.get('Krita/erase')) or not tangent_wash136_scope(d):
+        if enabled(params.get('Krita/erase')) or not tangent_wash136_scope(d):
             raise ValueError('Tangent Wash requires a supported root alpha mask')
         if any(n['status']=='unsupported' and 'flow' in (n['feature']+' '+n['detail']).lower() for n in result['compatibility']):
             raise ValueError('Unsupported Tangent Wash Flow expression')
