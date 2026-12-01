@@ -248,12 +248,12 @@ export const createToolSlice: StateCreator<ToolSlice> = set => ({
     const resource = brushChange ? importedBrushes().find(b => b.descriptor.id === next) : undefined
     const source = resource?.sourceDefaults
     const remembered = memory[`${toolId}:${next}`]
-    const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
+    const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 && resource?.descriptor.spray?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
     return { brushPreferences: memory, toolSettings: {
       ...state.toolSettings,
       [toolId]: clampToolSize140(toolId,{ ...cfg, [key]: next, ...preference,
-        ...(brushChange ? { curveCosmeticWidth: resource?.descriptor.curveTrace?.version===3 && preference?.size===0 }
-          : key==='size' && cfg.curveCosmeticWidth===true ? { curveCosmeticWidth: false } : {}), }),
+        ...(brushChange ? { sprayZeroDiameter: resource?.descriptor.spray?.version===3 && preference?.size===0, curveCosmeticWidth: resource?.descriptor.curveTrace?.version===3 && preference?.size===0 }
+          : key==='size' && (cfg.curveCosmeticWidth===true || cfg.sprayZeroDiameter===true) ? { curveCosmeticWidth: false, sprayZeroDiameter: false } : {}), }),
     } }
   }),
   setAllToolSettings: settings => set({ toolSettings: Object.fromEntries(Object.entries(settings).map(([id,values])=>[id,clampToolSize140(id as UiToolId,values)]))as ToolSettingsMap, brushPreferences: {} }),

@@ -4,12 +4,12 @@ import { brushDabRandom, type BrushStamp } from './digitalBrushPresets'
 /** Bounded expansion of one recorded spray centre. Independent of frame/chunk/tile. */
 const lookups=new Map<string,Float64Array>()
 function decode(samples:string):Float64Array{const known=lookups.get(samples);if(known)return known;const result=Float64Array.from({length:257},(_,i)=>parseInt(samples.slice(i*4,i*4+4),16)/65535);if(lookups.size>=32)lookups.delete(lookups.keys().next().value!);lookups.set(samples,result);return result}
-export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:number,direction:number):BrushStamp[] {
+export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:number,direction:number,sizeScale=1):BrushStamp[] {
   const s=brush.spray!
   const random=(i:number):number=>brushDabRandom((seed^Math.imul(ordinal+1,0x9e3779b9))>>>0,i)
   const lookup=(lut:Float64Array,u:number):number=>{const x=u*256,i=Math.min(255,Math.floor(x));return lut[i]+(lut[i+1]-lut[i])*(x-i)}
   const radial=decode(s.radial.samples),angular=decode(s.angular)
-  const area=sprayRequestGeometry(brush,dab,seed,ordinal),radius=area.radius
+  const area=sprayRequestGeometry(brush,dab,seed,ordinal,sizeScale),radius=area.radius
   const count=Math.min(4096,s.density===undefined?s.count:Math.floor(s.density*Math.PI*radius*radius))
   const cx=area.x,cy=area.y
   const areaAngle=s.angle-dab.angle,cos=Math.cos(areaAngle),sin=Math.sin(areaAngle)
@@ -32,7 +32,10 @@ export function sprayStamps(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:nu
 
 /** Same area/jitter computation for particles and the real pre-particle background,
  * including requests whose population is zero. */
-export function sprayRequestGeometry(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:number){
- const s=brush.spray!,random=(i:number)=>brushDabRandom((seed^Math.imul(ordinal+1,0x9e3779b9))>>>0,i),radius=dab.size*.5*(s.version===1?s.scale:1)
+export function sprayRequestGeometry(brush:BrushDescriptor,dab:Dab,seed:number,ordinal:number,sizeScale=1){
+ const s=brush.spray!
+ const random=(i:number)=>brushDabRandom((seed^Math.imul(ordinal+1,0x9e3779b9))>>>0,i)
+ // Native Spray divides the unsigned diameter before applying the Size response.
+ const radius=s.version===3 ? Math.floor(dab.generatorDiameter!/2)*dab.generatorSourceScale!*sizeScale : dab.size*.5*(s.version===1?s.scale:1)
  return{x:dab.x+(random(0)*2-1)*radius*s.jitter,y:dab.y+(random(1)*2-1)*radius*s.jitter,radius}
 }
