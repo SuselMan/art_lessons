@@ -75,15 +75,15 @@ export class FilterSmudge147State{
  * Geometry/recovery/mask acceptance belongs to the existing BBP owner. */
 export class FilterSmudge147Pass{
  private gaussian?:FilterGaussian153Pass
- private nativeNoise?:WebGLTexture
+ private filterLookup?:WebGLTexture
  private next?:WebGLProgram;private copy?:WebGLProgram;private geometry?:WebGLBuffer
  private readonly sampler:CanvasProjectionSampler
  private readonly gl:WebGLRenderingContext
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare(brush?:BrushDescriptor,validated192=false):void{this.geometry??=createFullscreenQuad(this.gl);this.next??=createProgram(this.gl,VERT,NEXT);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare();(this.gaussian??=new FilterGaussian153Pass(this.gl)).prepare();if((brush?.filter?.kind==='gaussian'||brush?.filter?.kind==='unsharp')&&Math.max(brush.filter.radiusX,brush.filter.radiusY)>19)this.gaussian!.prepareWideBlur();if(isPaintedBlur(brush?.filter))this.gaussian!.preparePaintedBlur();if(brush?.filter?.kind==='nativeBlur')this.gaussian!.prepareNativeBlur();if(brush?.filter?.kind==='hardBlur')this.gaussian!.prepareHardBlur();if(unsharpFilter(brush,validated192))this.gaussian!.prepareUnsharp159()}
  assertPrepared(brush?:BrushDescriptor,validated192=false):void{if(!this.geometry||!this.next||!this.copy)throw Error('Filter147 programs are not prepared');if(unsharpFilter(brush,validated192)){if(!this.gaussian)throw Error('Spatial programs missing');this.gaussian.assertUnsharp159Prepared()}}
- forget():void{this.nativeNoise=undefined;this.geometry=undefined;this.next=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
- destroy():void{if(this.nativeNoise)this.gl.deleteTexture(this.nativeNoise);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
+ forget():void{this.filterLookup=undefined;this.geometry=undefined;this.next=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
+ destroy():void{if(this.filterLookup)this.gl.deleteTexture(this.filterLookup);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,rect:WorldRect):void{const gl=this.gl;gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(program,'u_rect'),rect.minX,rect.minY,rect.maxX-rect.minX,rect.maxY-rect.minY);gl.bindBuffer(gl.ARRAY_BUFFER,this.geometry!);const at=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(at)}}
  paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,opacity:number,validated192=false,noiseSeeds?:readonly number[]):void{
   if(!(validated192&&usesNativeFilterMask(brush))&&!hasFilterSmudge147Scope(brush))throw Error('Invalid Filter147 scope');this.assertPrepared(brush,validated192);request.assertCurrent();if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error('Invalid Filter147 opacity')
@@ -98,9 +98,9 @@ export class FilterSmudge147Pass{
     if(!noiseSeeds)throw Error('Missing Noise request seeds')
     const w=right-left,h=bottom-top
     const pixels=noiseRectangle(noiseSeeds,filter.level,filter.grayscale,tile.originX+left,tile.originY+top,w,h)
-    this.nativeNoise??=gl.createTexture()??undefined
-    if(!this.nativeNoise)throw Error('Noise texture allocation failed')
-    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.nativeNoise)
+    this.filterLookup??=gl.createTexture()??undefined
+    if(!this.filterLookup)throw Error('Noise texture allocation failed')
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.filterLookup)
     for(const pname of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,pname,gl.NEAREST)
     for(const pname of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,pname,gl.CLAMP_TO_EDGE)
     const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT) as number,flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
@@ -132,6 +132,27 @@ export class FilterSmudge147Pass{
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvAdjust'),filter.hue,filter.saturation/100,filter.value/100)
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvMode'),filter.model,filter.colorize?1:0,filter.legacy?1:0)
   }
+  if (filter.kind === 'channelCurves') {
+   const bytes = new Uint8Array(256 * 8 * 4)
+   filter.rows.forEach((row,channel) => row?.forEach((value,index) => {
+    const offset = (channel * 256 + index) * 4
+    bytes[offset] = value >> 8
+    bytes[offset + 1] = value & 255
+    bytes[offset + 2] = filter.drivers[channel]
+    bytes[offset + 3] = 255
+   }))
+   this.filterLookup ??= gl.createTexture() ?? undefined
+   if (!this.filterLookup) throw Error('Channel curves texture allocation failed')
+   gl.activeTexture(gl.TEXTURE2)
+   gl.bindTexture(gl.TEXTURE_2D,this.filterLookup)
+   for (const setting of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.NEAREST)
+   for (const setting of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.CLAMP_TO_EDGE)
+   const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0)
+   try { gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,8,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes) }
+   finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,Number(flip)) }
+   gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),2)
+  }
   if (filter.kind === 'levels') {
    const points = filter.curves.flatMap(([black,white,,outputBlack,outputWhite]) => [black,white,outputBlack,outputWhite])
    const gamma = filter.curves.map(curve => curve[2])
@@ -141,7 +162,7 @@ export class FilterSmudge147Pass{
   if (filter.kind === 'dodgeBurn') {
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_dodgeBurn'),filter.exposure,filter.tone,filter.burn?1:0)
   }
-  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),(filter.kind==='threshold'||filter.kind==='colorToAlpha')?filter.threshold:filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='levels'?18:filter.kind==='dodgeBurn'?17:filter.kind==='ascCDL'?15:filter.kind==='colorToAlpha'?16:filter.kind==='hsvAdjustment'?14:filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
+  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),(filter.kind==='threshold'||filter.kind==='colorToAlpha')?filter.threshold:filter.kind==='channelCurves'?(filter.relative?1:0):filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='channelCurves'?19:filter.kind==='levels'?18:filter.kind==='dodgeBurn'?17:filter.kind==='ascCDL'?15:filter.kind==='colorToAlpha'?16:filter.kind==='hsvAdjustment'?14:filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
   request.assertCurrent();tile.buffer.copyRegionInto(working,0,0,0,working.height-tile.buffer.height,tile.buffer.width,tile.buffer.height)
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
   tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}

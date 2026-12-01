@@ -48,6 +48,20 @@ def scope192(d,*,clock195=False):
         if kind=='randomPick' and (not _number(f['windowsize'],0,100) or not isinstance(f['seeds'],list) or len(f['seeds'])!=3 or any(seed is not None and (type(seed) is not int or not -2147483648<=seed<=2147483647) for seed in f['seeds'])):return False
     elif kind=='noise':
         if type(f.get('version'))is not int or f['version'] not in (3,280) or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(not (f['version']==280 and x is None) and (type(x)is not int or not (-2147483648 if f['version']==280 else 0)<=x<=2147483647) for x in f['seeds']):return False
+    elif kind == 'channelCurves':
+        if (set(f) != common | {'relative', 'rows', 'drivers'} or type(f.get('version')) is not int
+                or f['version'] != 3 or type(f['relative']) is not bool
+                or not isinstance(f['rows'], list) or len(f['rows']) != 8
+                or not isinstance(f['drivers'], list) or len(f['drivers']) != 8):
+            return False
+        for row, driver in zip(f['rows'], f['drivers']):
+            if type(driver) is not int or not 0 <= driver <= 7:
+                return False
+            if row is not None and (not isinstance(row, list) or len(row) != 256
+                                    or any(type(value) is not int or not 0 <= value <= 65535 for value in row)):
+                return False
+            if f['relative'] and row is not None and driver == 0:
+                return False
     elif kind == 'levels':
         if (set(f) != common | {'curves', 'logarithmic'} or type(f.get('version')) is not int
                 or f['version'] != 3 or type(f['logarithmic']) is not bool

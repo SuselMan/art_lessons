@@ -187,6 +187,9 @@ def lower_filter192(data,root,params,name,catalog,external):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+    elif params.get('Filter/id') in ('perchannel', 'crosschannel', 'brightnesscontrast'):
+        from krita_channel_curves import lower_channel_curves
+        f = lower_channel_curves(params['Filter/id'], _root_filter_config(root))
     elif params.get('Filter/id') == 'levels':
         f = _levels_filter(root)
     elif params.get('Filter/id') in ('dodge', 'burn'):
@@ -344,6 +347,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
+    if f['kind'] == 'channelCurves':
+        result['compatibility'].append(compatibility('channelCurvesRGBA8','The Grafetto filter uses RGBA8 and the Krita curve order. Lab profile conversion, LCMS interpolation, low-alpha color and byte rounding can differ from Krita.'))
     if f['kind'] == 'levels':
         result['compatibility'].append(compatibility('levelsRGBA8','Levels uses RGB and alpha curves, HSV hue and saturation, and a D50 Lab approximation for lightness. Profile conversion, LUT interpolation and byte rounding can differ from Krita.'))
     if f['kind'] in ('ascCDL', 'colorToAlpha'):

@@ -55,21 +55,31 @@ vec3 labToSrgb(vec3 lab) {
   return mix(12.92 * rgb, 1.055 * pow(max(rgb, 0.), vec3(1. / 2.4)) - .055, step(vec3(.0031308), rgb));
 }
 
-vec3 levelHueSaturation(vec3 rgb, vec4 points, float gamma, bool hueChannel) {
-  if (identityLevel(points, gamma)) return rgb;
+vec3 curveRgbToHsv(vec3 rgb) {
   float v = max(max(rgb.r, rgb.g), rgb.b);
   float chroma = v - min(min(rgb.r, rgb.g), rgb.b);
   float saturation = v == 0. ? 0. : chroma / v;
-  float hue = 0.;
+  float hue = -1. / 360.;
   if (chroma > 0.) {
     if (v == rgb.r) hue = (rgb.g - rgb.b) / chroma;
     else if (v == rgb.g) hue = 2. + (rgb.b - rgb.r) / chroma;
     else hue = 4. + (rgb.r - rgb.g) / chroma;
     hue = fract(hue / 6.);
   }
-  if (hueChannel) hue = levelValue(hue, points, gamma);
-  else saturation = levelValue(saturation, points, gamma);
-  return roundColorByte(v * mix(vec3(1.), hueRamp(360. * fract(hue)), saturation));
+  return vec3(hue, saturation, v);
+}
+
+vec3 curveHsvToRgb(vec3 hsv) {
+  if (hsv.y < .000001) return roundColorByte(vec3(hsv.z));
+  return roundColorByte(hsv.z * mix(vec3(1.), hueRamp(360. * fract(hsv.x)), hsv.y));
+}
+
+vec3 levelHueSaturation(vec3 rgb, vec4 points, float gamma, bool hueChannel) {
+  if (identityLevel(points, gamma)) return rgb;
+  vec3 hsv = curveRgbToHsv(rgb);
+  if (hueChannel) hsv.x = levelValue(hsv.x, points, gamma);
+  else hsv.y = levelValue(hsv.y, points, gamma);
+  return curveHsvToRgb(hsv);
 }
 
 vec4 applyLevels(vec4 pixel, vec3 rgb, float alpha) {
@@ -98,11 +108,91 @@ vec4 applyLevels(vec4 pixel, vec3 rgb, float alpha) {
   return vec4(rgb * alpha, alpha);
 }
 
+vec4 curveTexel(float channel, float index) {
+  return texture2D(u_nativeNoise, vec2((index + .5) / 256., (channel + .5) / 8.));
+}
+
+float unpackCurveValue(vec4 texel) {
+  return dot(texel.rg, vec2(256., 1.)) / 257.;
+}
+
+float channelCurve(float channel, float value) {
+  float position = clamp(value, 0., 1.) * 255.;
+  float lower = floor(position);
+  vec4 a = curveTexel(channel, lower);
+  if (a.a == 0.) return value;
+  vec4 b = curveTexel(channel, min(255., lower + 1.));
+  return mix(unpackCurveValue(a), unpackCurveValue(b), fract(position));
+}
+
+float crossDriver(float driver, vec4 rgba, vec3 hsv) {
+  if (driver == 1.) return rgba.r;
+  if (driver == 2.) return rgba.g;
+  if (driver == 3.) return rgba.b;
+  if (driver == 4.) return rgba.a;
+  if (driver == 5.) return hsv.x;
+  if (driver == 6.) return hsv.y;
+  return hsv.z;
+}
+
+vec4 relativeChannelCurves(vec4 rgba) {
+  // Reverse order allows saturation to colorize grays before hue adjustment.
+  for (int channel = 7; channel >= 0; channel--) {
+    vec4 meta = curveTexel(float(channel), 0.);
+    if (meta.a == 0.) continue;
+    vec3 hsv = curveRgbToHsv(rgba.rgb);
+    float driver = floor(meta.b * 255. + .5);
+    float delta = 2. * channelCurve(float(channel), crossDriver(driver, rgba, hsv)) - 1.;
+    if (channel >= 5) {
+      if (channel == 5) hsv.x += delta;
+      else if (channel == 6) hsv.y += delta;
+      else hsv.z += delta;
+      rgba.rgb = curveHsvToRgb(hsv);
+    } else {
+      if (channel == 0) rgba.rgb += delta;
+      else if (channel == 1) rgba.r += delta;
+      else if (channel == 2) rgba.g += delta;
+      else if (channel == 3) rgba.b += delta;
+      else rgba.a += delta;
+      rgba = floor(clamp(rgba, 0., 1.) * 255. + .5) / 255.;
+    }
+  }
+  return rgba;
+}
+
+vec4 directChannelCurves(vec4 rgba) {
+  vec3 rgb = roundColorByte(vec3(channelCurve(1., rgba.r), channelCurve(2., rgba.g), channelCurve(3., rgba.b)));
+  float alpha = floor(channelCurve(4., rgba.a) * 255. + .5) / 255.;
+  rgb = roundColorByte(vec3(channelCurve(0., rgb.r), channelCurve(0., rgb.g), channelCurve(0., rgb.b)));
+  if (curveTexel(5., 0.).a != 0.) {
+    vec3 hsv = curveRgbToHsv(rgb);
+    hsv.x = channelCurve(5., hsv.x);
+    rgb = curveHsvToRgb(hsv);
+  }
+  if (curveTexel(6., 0.).a != 0.) {
+    vec3 hsv = curveRgbToHsv(rgb);
+    hsv.y = channelCurve(6., hsv.y);
+    rgb = curveHsvToRgb(hsv);
+  }
+  if (curveTexel(7., 0.).a != 0.) {
+    vec3 lab = alphaFilterLab(rgb);
+    lab.x = 100. * channelCurve(7., lab.x / 100.);
+    rgb = roundColorByte(labToSrgb(lab));
+  }
+  return vec4(rgb, alpha);
+}
+
 vec4 kritaColorTransform(vec4 pixel, float code, float threshold) {
   float alpha = floor(clamp(pixel.a, 0., 1.) * 255. + .5) / 255.;
-  if (alpha == 0.) return code == 18. ? applyLevels(pixel, vec3(0.), 0.) : vec4(0.);
-  vec3 rgb = floor(clamp(pixel.rgb / pixel.a, 0., 1.) * 255. + .5) / 255.;
+  vec3 rgb = alpha == 0. ? vec3(0.) : roundColorByte(pixel.rgb / pixel.a);
+  if (code == 19.) {
+    vec4 rgba = vec4(rgb, alpha);
+    vec4 changed = threshold == 1. ? relativeChannelCurves(rgba) : directChannelCurves(rgba);
+    if (all(equal(rgba, changed))) return pixel;
+    return vec4(changed.rgb * changed.a, changed.a);
+  }
   if (code == 18.) return applyLevels(pixel, rgb, alpha);
+  if (alpha == 0.) return vec4(0.);
   if (code == 17.) {
     vec3 changed = floor(clamp(dodgeBurnColor(rgb), 0., 1.) * 255. + .5) / 255.;
     return vec4(changed * alpha, alpha);

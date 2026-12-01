@@ -39,6 +39,14 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'channelCurves') {
+    const {rows,drivers,relative} = v
+    return v.version === 3 && keys(v,[...common,'rows','drivers','relative']) && typeof relative === 'boolean'
+      && Array.isArray(rows) && rows.length === 8 && Array.isArray(drivers) && drivers.length === 8
+      && drivers.every(driver => integer(driver,0,7))
+      && rows.every((row,index) => row === null || (!relative || drivers[index] > 0)
+        && Array.isArray(row) && row.length === 256 && row.every(value => integer(value,0,65535)))
+  }
   if (v.kind === 'levels') return v.version === 3 && keys(v,[...common,'curves','logarithmic'])
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
