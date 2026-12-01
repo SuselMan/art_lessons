@@ -70,6 +70,25 @@ class CapturedSvgTests(unittest.TestCase):
  def test_local_gradient_clip_and_style(self):
   data=b'<svg width="4" height="2"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><linearGradient id="b" href="#a"/><clipPath id="c"><rect width="2" height="2"/></clipPath></defs><rect width="4" height="2" style="fill:url(#b);clip-path:url(#c)"/></svg>'
   im=captured_svg(data,'captured-image-v1');self.assertEqual(im.getpixel((3,0))[3],0);self.assertEqual(im.getpixel((0,0))[3],255)
+ def test_local_use_renders_referenced_geometry_in_both_policies(self):
+  data=b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2"><defs><g id="a"><rect width="1" height="2" fill="black"/></g></defs><use href="#a" x="1"/><use xlink:href="#a" x="3"/></svg>'
+  im=captured_svg(data,'captured-image-v1')
+  self.assertEqual([im.getpixel((x,0))[3]for x in range(4)],[0,255,0,255])
+  mask=captured_svg(data,'krita-mask-v1')
+  self.assertEqual([mask.getpixel((x,50))[0]for x in (125,375,625,875)],[255,0,255,0])
+ def test_simple_local_text_and_tspan_render(self):
+  data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
+  sanitized,size=sanitize_svg(data,'captured-image-v1')
+  self.assertEqual(size,(48,24));self.assertIn(b'<tspan>Graf</tspan>etto',sanitized)
+  im=captured_svg(data,'captured-image-v1')
+  self.assertIsNotNone(im.getchannel('A').getbbox())
+ def test_use_expansion_is_bounded_before_rasterization(self):
+  defs=[b'<rect id="s0" width="1" height="1"/>']
+  for index in range(1,16):
+   defs.append(f'<g id="s{index}"><use href="#s{index-1}"/><use href="#s{index-1}"/></g>'.encode())
+  data=b'<svg width="2" height="2"><defs>'+b''.join(defs)+b'</defs><use href="#s15"/></svg>'
+  with mock.patch('captured_svg.subprocess.run',side_effect=AssertionError('unexpected decoder')):
+   with self.assertRaisesRegex(ValueError,'expansion limit'):captured_svg(data,'captured-image-v1')
  def test_xml_declaration(self):self.assertEqual(sanitize_svg(b'<?xml version="1.0"?>'+SVG,'captured-image-v1')[1],(4,2))
  def test_dangerous_inputs_never_spawn_decoder(self):
   bad=[b'<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///etc/passwd">]>'+SVG,SVG.replace(b'<rect',b'<script'),SVG.replace(b'<rect',b'<image href="file:///etc/passwd"'),SVG.replace(b'<rect',b'<text'),SVG.replace(b'<rect',b'<foreignObject'),SVG.replace(b'<rect',b'<use href="#a"'),SVG.replace(b'fill="#ff0000"',b'fill="url(https://x)"'),SVG.replace(b'fill="#ff0000"',b'style="font-family:serif"'),SVG.replace(b'fill="#ff0000"',b'fill="u\\72l(file:///x)"'),SVG.replace(b'<rect',b'<filter'),SVG.decode().encode('utf-16')]

@@ -13,9 +13,20 @@ from PIL import Image
 
 MAX_INPUT=1024*1024
 MAX_ELEMENTS=4096
+MAX_EXPANDED_ELEMENTS=16384
+MAX_EXPANDED_BYTES=4*MAX_INPUT
+MAX_TEXT_CHARS=8192
 MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
-TAGS={'svg','g','defs','path','rect','circle','ellipse','line','polyline','polygon','linearGradient','radialGradient','stop','clipPath'}
+SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
+TEXT_TAGS={'text','tspan'}
+USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use'}
+TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
+GRADIENT_TAGS={'linearGradient','radialGradient'}
+REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'clip':{'clipPath'}}
+TEXT_ATTRS={'font-family','font-size','font-weight','font-style','text-anchor'}
+FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
+XLINK_HREF='{http://www.w3.org/1999/xlink}href'
 ATTRS={'id','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','fx','fy','width','height','viewBox','preserveAspectRatio','d','points','transform','fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-miterlimit','stroke-dasharray','stroke-dashoffset','opacity','clip-path','clip-rule','clipPathUnits','gradientUnits','gradientTransform','spreadMethod','offset','stop-color','stop-opacity','color','href'}
 STYLE={'fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-miterlimit','stroke-dasharray','stroke-dashoffset','opacity','clip-path','clip-rule','stop-color','stop-opacity','color'}
 REF=re.compile(r'url\(\s*#([A-Za-z_][A-Za-z0-9_.:-]*)\s*\)',re.I)
@@ -55,33 +66,53 @@ def sanitize_svg(data,policy):
             if child.tag in {'title','desc','metadata','{'+SVG+'}title','{'+SVG+'}desc','{'+SVG+'}metadata'}:
                 parent.remove(child)
     nodes=list(root.iter())
-    ids={};refs=[]
+    ids={};refs=[];text_chars=0
+    parents={child:parent for parent in nodes for child in parent}
     for node in nodes:
         tag=node.tag
         if tag.startswith('{'+SVG+'}'):tag=tag[len(SVG)+2:]
         if tag not in TAGS:raise ValueError('Unsupported SVG element: '+tag)
         node.tag=tag
-        if node.text and node.text.strip()or node.tail and node.tail.strip():raise ValueError('SVG text unsupported')
+        parent=parents.get(node)
+        parent_is_text=parent is not None and parent.tag in TEXT_TAGS
+        if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
+            raise ValueError('Unsupported SVG text structure')
+        if (tag not in TEXT_TAGS and (node.text or '').strip()) or (not parent_is_text and (node.tail or '').strip()):
+            raise ValueError('SVG text outside text elements')
+        text_chars+=(len(node.text or '') if tag in TEXT_TAGS else 0)+(len(node.tail or '') if parent_is_text else 0)
+        if text_chars>MAX_TEXT_CHARS:raise ValueError('SVG text limit')
+        if tag=='use' and len(node):raise ValueError('Unsupported SVG use children')
         if len(node.attrib)>64:raise ValueError('SVG attribute limit')
         raw=dict(node.attrib);node.attrib.clear()
+        if XLINK_HREF in raw:
+            if 'href' in raw:raise ValueError('Duplicate SVG href')
+            raw['href']=raw.pop(XLINK_HREF)
+        if tag=='use' and 'href' not in raw:raise ValueError('Missing SVG use href')
         style=raw.pop('style',None)
         if style:
             for declaration in style.split(';'):
                 if not declaration.strip():continue
                 key,sep,value=declaration.partition(':');key=key.strip()
-                if not sep or key not in STYLE or key in raw:raise ValueError('Unsupported SVG style')
+                if not sep or (key not in STYLE and not (tag in TEXT_TAGS and key in TEXT_ATTRS)) or key in raw:raise ValueError('Unsupported SVG style')
                 raw[key]=value.strip()
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
-            if key=='{http://www.w3.org/1999/xlink}href':key='href'
-            if key not in ATTRS or len(value)>512*1024:raise ValueError('Unsupported SVG attribute')
+            if key in TEXT_ATTRS and tag in TEXT_TAGS:
+                if key=='font-family' and not FONT_NAME.fullmatch(value):raise ValueError('Unsupported SVG font family')
+                if key=='font-size':_length(value)
+                if key=='font-weight' and value not in ('normal','bold','100','200','300','400','500','600','700','800','900'):raise ValueError('Unsupported SVG font weight')
+                if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
+                if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
+            elif key not in ATTRS:raise ValueError('Unsupported SVG attribute')
+            if len(value)>512*1024:raise ValueError('Unsupported SVG attribute')
             if any(ch in value for ch in ('\\','\x00'))or any(ord(ch)<32 and ch not in '\t\r\n'for ch in value):raise ValueError('Unsafe SVG attribute')
             if key=='id':
                 if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids:raise ValueError('Invalid SVG id')
                 ids[value]=node
             if key=='href':
-                if tag not in ('linearGradient','radialGradient')or not re.fullmatch(r'#[A-Za-z_][A-Za-z0-9_.:-]*',value):raise ValueError('External SVG href forbidden')
-                refs.append((node,value[1:],'gradient'))
+                if (tag not in GRADIENT_TAGS and tag!='use') or not re.fullmatch(r'#[A-Za-z_][A-Za-z0-9_.:-]*',value):
+                    raise ValueError('External SVG href forbidden')
+                refs.append((node,value[1:],'use' if tag=='use' else 'gradient'))
             elif re.search(r'url\s*\(',value,re.I):
                 match=REF.fullmatch(value.strip())
                 if not match or key not in ('fill','stroke','clip-path'):raise ValueError('External SVG reference forbidden')
@@ -90,24 +121,33 @@ def sanitize_svg(data,policy):
             # Reject nonfinite/huge numeric coordinates before native parser.
             if key in NUMERIC_ATTRS and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
             node.set(key,value)
-    graph={id(n):[]for n in nodes}
+    graph={node:list(node) for node in nodes}
     for node,ref,kind in refs:
         target=ids.get(ref)
-        if target is None or target.tag not in ({'clipPath'}if kind=='clip'else{'linearGradient','radialGradient'}):raise ValueError('Invalid SVG local reference')
-        graph[id(node)].append(id(target))
-    for n in nodes:
-        graph[id(n)].extend(id(child)for child in n)
-    visiting=set();heights={}
-    def height(k,depth):
-        if depth>64 or k in visiting:raise ValueError('Cyclic/deep SVG references')
-        if k in heights:return heights[k]
-        visiting.add(k)
-        h=0
-        for child in graph[k]:h=max(h,1+height(child,depth+1))
-        visiting.remove(k);heights[k]=h
-        if h>64:raise ValueError('Cyclic/deep SVG references')
-        return h
-    height(id(root),0)
+        if target is None or target.tag not in REFERENCE_TARGETS[kind]:raise ValueError('Invalid SVG local reference')
+        graph[node].append(target)
+    # A short tree can reference the same subtree many times. Count its cost
+    # at every reference while memoizing each subtree's own expansion.
+    visiting=set();costs={}
+    def render_cost(node,depth):
+        if depth>64 or node in visiting:raise ValueError('Cyclic/deep SVG references')
+        if node in costs:return costs[node]
+        visiting.add(node)
+        height=0
+        count=1
+        size=sum(len(value.encode('utf-8')) for value in node.attrib.values())
+        size+=len((node.text or '').encode('utf-8'))+len((node.tail or '').encode('utf-8'))
+        for child in graph[node]:
+            child_height,child_count,child_size=render_cost(child,depth+1)
+            height=max(height,1+child_height)
+            count+=child_count
+            size+=child_size
+            if count>MAX_EXPANDED_ELEMENTS or size>MAX_EXPANDED_BYTES:raise ValueError('SVG reference expansion limit')
+        visiting.remove(node)
+        if height>64:raise ValueError('Cyclic/deep SVG references')
+        costs[node]=(height,count,size)
+        return costs[node]
+    render_cost(root,0)
     view=root.get('viewBox')
     if view:
         parts=re.split(r'[\s,]+',view.strip())
