@@ -5,8 +5,8 @@ The historical Dyna engine of Krita 3.x can serialise a second circle
 from the source of Krita v3.1.0 (`plugins/paintops/dynadraw/dyna_brush.cpp`,
 `DynaBrush::drawSegment`): the circle is drawn at the previous filtered
 position and, with the flag, a second circle of the same radius at the current
-filtered position. The descriptor therefore grows a `dyna.version 2` shape with
-an explicit `twoCircles` boolean; every other shape stays rejected.
+filtered position. Saved v2 descriptors retain the old circle path. Fresh presets use
+the canvas-aware v3 descriptor and record both circle centers.
 """
 import json,tempfile,unittest
 from pathlib import Path

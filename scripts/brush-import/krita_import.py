@@ -86,7 +86,7 @@ _PAINTOP_FLAGS = {
     'experimentbrush': {'Experiment/windingFill'},
     'filter': {'Filter/smudgeMode'}, 'mypaintbrush': {'EraserMode'},
     'gridbrush': {'Grid/pressureDivision'}, 'roundmarker': {'useAutoSpacing'},
-    'duplicate': {'Duplicateop/MoveSourcePoint'}, 'dynabrush': {'Dyna/useTwoCirles'},
+    'duplicate': {'Duplicateop/MoveSourcePoint'}, 'dynabrush': {'Dyna/useTwoCirles','Dyna/enableLine','Dyna/useFixedAngle'},
 }
 
 
@@ -124,7 +124,9 @@ def xml(data):
         boolean_keys=boolean_keys | {child_prefix+key for key in _COMMON_FLAGS}
         curve_text=_CURVE_TEXT | {child_prefix+key for key in _CURVE_TEXT}
         slots.update(boolean_keys | curve_text)
-        if engine=='paintbrush':slots.add('PaintOpAction')
+        if engine=='dynabrush':
+            slots.update(p.get('name') for p in root.findall('param') if (p.get('name') or '').startswith('Dyna/'))
+        if engine in ('paintbrush','dynabrush'):slots.add('PaintOpAction')
         definitions={p.get('name'):p for p in root.findall('param') if p.get('name') in slots}
         root[:]=[p for p in root if p.tag!='param' or p.get('name') not in slots or definitions[p.get('name')] is p]
         # Convert once before any engine wrapper reserializes a QString as a

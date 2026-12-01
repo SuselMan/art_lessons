@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
 from native_timing195 import clock_enabled, _native_bool
-from brush_numeric import qt_text_int
+from brush_numeric import qt_text_int,qt_paintop_action
 
 def dyna_preset(data,root,params,name,catalog,external):
     from krita_import import enabled,preset_preview
@@ -19,9 +19,7 @@ def dyna_preset(data,root,params,name,catalog,external):
     action_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='PaintOpAction'),None)
     bytearray=action_node is not None and action_node.get('type')=='bytearray'
     raw=params.get('PaintOpAction','2')
-    if bytearray:raw=raw.split('\x00',1)[0]
-    # Python strips these four ASCII separators; QChar::isSpace does not.
-    wash=any(c in raw for c in '\x1c\x1d\x1e\x1f') or qt_text_int(raw,bytearray=bytearray)!=1
+    wash=qt_paintop_action(raw,bytearray=bytearray)!='1'
     # Krita 3 reads a double into quint8: finite values in [0, 1) truncate
     # to the circle action. Actions 1..3 use the same truncation.
     action=number('Dyna/action',0)
@@ -29,9 +27,12 @@ def dyna_preset(data,root,params,name,catalog,external):
     action=int(action)
     def uint16(key):
         node=next((n for n in reversed(root.findall('param')) if n.get('name')==key),None)
-        if node is not None and node.get('type') not in (None,'bytearray'):
+        if node is not None and node.get('type') not in (None,'string','internal','bytearray'):
             raise ValueError('Unsupported DynaDraw integer encoding')
-        return qt_text_int(params.get(key,'0'),bytearray=node is not None and node.get('type')=='bytearray') & 0xffff
+        bytearray=node is not None and node.get('type')=='bytearray'
+        text=params.get(key,'0')
+        if bytearray:text=text.partition('\x00')[0]
+        return qt_text_int(text,bytearray=bytearray) & 0xffff
     def bounded(key,lo,hi):
         value=number(key,0)
         if not math.isfinite(value) or not lo<=value<=hi:raise ValueError('DynaDraw value outside bounds: '+key)
