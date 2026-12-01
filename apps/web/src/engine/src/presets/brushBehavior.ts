@@ -362,22 +362,21 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
     const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),absolutePolicy)-1,0)):1
     if(c.policy==='native-darken-v1')return 1-clamp((c.constant??1)*scaling*additive)
-    if(c.policy==='native-hsv-strength-v1'){
-      const strength=c.constant??1
-      return (1-strength)/2+strength*clamp(strength*scaling*additive)
-    }
-    if(c.policy==='native-hue-v1'){
-      const native=(c.constant??1)*((values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0))
-      const wrapped=((native+1)%2+2)%2-1
-      return (wrapped+1)*.5
-    }
-    // Callers already multiply the option constant. Return its normalized
-    // factor, allowing >1 when needed: .5 * (clamp(.5 * 1.5)/.5) = .75.
     const constant=c.constant??1,a=c.absolute
     const direction=(a?.locked?state.firstAngle:dab.sourceAngle??dab.angle)/(2*Math.PI)+(a?.angleOffset??0)/360
     const identity187=absolutePolicy==='native-size-absolute187-v1'&&a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
     const rawAbsolute=.5+direction
     const absolute=identity187?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
+    // KisHSVOption: saturation/value use sizeLikeValue, hue rotationLikeValue.
+    if(c.policy==='native-hsv-strength-v1')
+      return (1-constant)/2+constant*clamp(constant*absolute*scaling*additive)
+    if(c.policy==='native-hue-v1'){
+      const native=(a?2*absolute:0)+constant*((values.length ? 2*scaling-1 : 0)+(c.additive.length ? 2*additive-1 : 0))
+      const wrapped=((native+1)%2+2)%2-1
+      return (wrapped+1)*.5
+    }
+    // Callers already multiply the option constant. Return its normalized
+    // factor, allowing >1 when needed: .5 * (clamp(.5 * 1.5)/.5) = .75.
     return constant===0?0:(c.policy==='native-scatter-v1'?Math.max(0,Math.min(5,constant*absolute*scaling*additive)):clamp(constant*absolute*scaling*additive))/constant
   }
   if(d.control==='kritaXTiltDegrees'||d.control==='kritaYTiltDegrees'||d.control==='kritaDeclination'){

@@ -1992,6 +1992,22 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         single_tilt=has_tilt and len(sensors)==1
         supported_color_sensors=('fuzzy','fuzzystroke','pressure','distance')+(('speed',) if option in ('s','v') or option=='h' and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false') else ())+(('time',) if timed_input else ())
         strength=numeric(params.get(option+'Value'),1)
+        pixel_root=engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false')
+        if (pixel_root and not has_tilt and enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1 and sensors
+                and any(node.get('id') in ('fade','drawingangle','ascension','perspective') or node.get('id')=='time' and option=='h' and strength!=1 for node in sensors)):
+            # KisHSVOption: hue is rotation-like, saturation/value size-like.
+            local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
+            if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
+                control=controls[0]
+                if 'combine' not in control:
+                    additive=control['control'] in ('random','strokeRandom')
+                    control={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','scaling':[] if additive else [control],'additive':[control] if additive else []}}
+                control['combine'].update(policy='native-hue-v1' if option=='h' else 'native-hsv-strength-v1',constant=strength)
+                notes.extend(local)
+                behavior.setdefault('colorAdjustment',{})[target]=control
+                color_decoded.append('Pressure'+option)
+                notes.append(compatibility('hsvAdjustment.'+option,'Native '+('rotation' if option=='h' else 'size')+'-like HSV sensor composition retained; U8 colorspace quantization and vendor random sequence remain approximate.'))
+            continue
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
                 and (strength==1 or has_tilt or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id') in ('pressure','speed','distance') and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
                 and (has_tilt or numeric(params.get(option+'curveMode'),0)==0) and sensors

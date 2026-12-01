@@ -156,6 +156,26 @@ class RandomOptionTests(unittest.TestCase):
                 self.assertFalse(any(n['status']=='unsupported' and 'Pressureh' in n['detail'] for n in result['compatibility']))
                 convert.validate_portable_profile(result['descriptor'])
 
+    def test_pixel_hsv_keeps_krita_sensor_composition(self):
+        listed=lambda *ids:'<params id="sensorslist">'+''.join('<ChildSensor id="'+i+'"/>' for i in ids)+'</params>'
+        result=self.brush({'Pressures':'true','sValue':'.6','sUseCurve':'true','sSensor':listed('pressure','fade','fuzzy')})
+        group=result['descriptor']['behavior']['colorAdjustment']['saturation']['combine']
+        self.assertEqual((group['policy'],group['constant']),('native-hsv-strength-v1',.6))
+        self.assertEqual([c['control'] for c in group['scaling']],['pressure','dabProgress'])
+        self.assertEqual([c['control'] for c in group['additive']],['random'])
+        convert.validate_portable_profile(result['descriptor'])
+        hue=self.brush({'Pressureh':'true','hValue':'.5','hUseCurve':'true','hSensor':'<params id="drawingangle" angleOffset="30"/>'})
+        group=hue['descriptor']['behavior']['colorAdjustment']['hue']['combine']
+        self.assertEqual((group['policy'],group['constant'],group['absolute']['angleOffset']),('native-hue-v1',.5,30))
+        convert.validate_portable_profile(hue['descriptor'])
+        for option,sensor in (('v','ascension'),('h','perspective')):
+            target={'h':'hue','v':'value'}[option]
+            result=self.brush({'Pressure'+option:'true',option+'Value':'.5',option+'UseCurve':'true',option+'Sensor':'<params id="'+sensor+'"/>'})
+            self.assertIn(target,result['descriptor']['behavior']['colorAdjustment'])
+            convert.validate_portable_profile(result['descriptor'])
+        pressure_in=self.brush({'Pressurev':'true','vValue':'.5','vUseCurve':'true','vSensor':'<params id="pressurein"/>'})
+        self.assertNotIn('colorAdjustment',pressure_in['descriptor']['behavior'])
+
     def test_saturation_speed_preserves_strength_and_input(self):
         result=self.brush({'Pressures':'true','sValue':'.42','sSensor':'<params id="speed"/>','sUseCurve':'true'})
         control=result['descriptor']['behavior']['colorAdjustment']['saturation']

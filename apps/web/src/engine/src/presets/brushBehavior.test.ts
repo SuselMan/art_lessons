@@ -40,6 +40,18 @@ it('applies half-strength pressure hue around neutral',()=>{
  }
 })
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
+it('follows Krita HSV composition: size-like saturation, rotation-like hue with drawing angle',()=>{
+ const identity:[number,number][]=[[0,0],[1,1]]
+ const value={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,scaling:[{control:'pressure' as const,minimum:0,jitter:0,curve:identity}],additive:[],constant:.6,policy:'native-hsv-strength-v1' as const}}
+ const hue={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,scaling:[],additive:[],constant:.6,absolute:{locked:false,angleOffset:0,curve:identity},policy:'native-hue-v1' as const}}
+ expect(isBrushBehavior({version:2,colorAdjustment:{value,hue}})).toBe(true)
+ const dab={...dabs[0],pressure:.5,angle:Math.PI/2}
+ const state=beginBrushBehavior(dab)
+ // (1-s)/2 + s*clamp(s*scaling)
+ expect(brushDynamicValue(value,dab,state,0,undefined,'value')).toBeCloseTo(.2+.6*.3,12)
+ // wrap(2*offset) with offset .75 -> -.5 -> normalized .25
+ expect(brushDynamicValue(hue,dab,state,0,undefined,'hue')).toBeCloseTo(.25,12)
+})
 describe('v2 logical brush state', () => {
   it('retains native single-sensor scatter strength five and replays its placement',()=>{
     const input={...dabs[0],pressure:1},source={...DIGITAL_BRUSHES[0],scatter:{count:1,radius:4,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2 as const,scatter:{countJitter:0,bothAxes:true,placement:'xyUniform' as const},modulations:{scatter:[{control:'pressure' as const,minimum:0,jitter:0}]}}}

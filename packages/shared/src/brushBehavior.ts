@@ -219,14 +219,8 @@ function isCombinedBrushDynamic(value:unknown,allowHue=false,allowHSVStrength=fa
   const c=value.combine
   if(!keys(c,['mode','scaling','additive','constant','absolute','policy'])||!['product','sum','max','min','difference'].includes(String(c.mode))||!Array.isArray(c.scaling)||!Array.isArray(c.additive))return false
   if(c.policy!==undefined&&c.policy!=='native-scatter-v1'&&!(allowHue&&c.policy==='native-hue-v1')&&!(allowHSVStrength&&c.policy==='native-hsv-strength-v1')&&!(allowDarken&&c.policy==='native-darken-v1'))return false
-  const tiltNames=['kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination']
-  const tiltHSV=(c.policy==='native-hue-v1'||c.policy==='native-hsv-strength-v1')&&c.absolute===undefined
-    &&typeof c.constant==='number'&&c.scaling.some(v=>obj(v)&&tiltNames.includes(String(v.control)))
-    &&c.scaling.every(v=>obj(v)&&[...tiltNames,'pressure','speed','time','distance'].includes(String(v.control)))
-    &&c.additive.every(v=>obj(v)&&['random','strokeRandom'].includes(String(v.control)))
-  if(c.policy==='native-hue-v1'&&!tiltHSV&&(c.mode!=='product'||c.constant!==undefined||c.absolute!==undefined||c.scaling.length>1||c.additive.length<1||c.additive.length>2||!c.scaling.every(v=>obj(v)&&['pressure','time','distance'].includes(String(v.control)))||!c.additive.every(v=>obj(v)&&['random','strokeRandom'].includes(String(v.control)))))return false
   if(c.policy==='native-darken-v1'&&(c.mode!=='product'||typeof c.constant!=='number'||!Number.isFinite(c.constant)||c.constant<0||c.constant>1||c.absolute!==undefined||c.scaling.length!==1||c.additive.length!==1||!c.scaling.every(v=>obj(v)&&v.control==='pressure')||!c.additive.every(v=>obj(v)&&v.control==='random')))return false
-  if(c.policy==='native-hsv-strength-v1'&&!tiltHSV&&(c.mode!=='product'||typeof c.constant!=='number'||!Number.isFinite(c.constant)||c.constant<0||c.constant>1||c.absolute!==undefined||c.scaling.length!==1||c.additive.length!==1||!c.scaling.every(v=>obj(v)&&['pressure','speed','time','distance'].includes(String(v.control)))||!c.additive.every(v=>obj(v)&&['random','strokeRandom'].includes(String(v.control)))))return false
+  if(c.policy==='native-hsv-strength-v1'&&typeof c.constant!=='number')return false
   if(c.constant!==undefined&&(typeof c.constant!=='number'||!Number.isFinite(c.constant)||c.constant<0||c.constant>(c.policy==='native-scatter-v1'?5:1)))return false
   const absolute=c.absolute
   if(absolute!==undefined&&(!obj(absolute)||!keys(absolute,['locked','angleOffset','curve'])||typeof absolute.locked!=='boolean'||typeof absolute.angleOffset!=='number'||!Number.isFinite(absolute.angleOffset)||Math.abs(absolute.angleOffset)>360||!isBrushCurve(absolute.curve,1,256,true)))return false
