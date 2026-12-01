@@ -110,7 +110,7 @@ class CloneTests(unittest.TestCase):
         import io
         from PIL import Image
         image=Image.new('L',(8,8),128);data=io.BytesIO();image.save(data,format='PNG')
-        for raw,mode in [(4,'darken'),(5,'overlay'),(6,'colorDodge'),(7,'colorBurn'),(8,'linearDodge'),(9,'linearBurn'),(10,'hardMixPhotoshop'),(11,'hardMixSofterPhotoshop')]:
+        for raw,mode in [(4,'darken'),(5,'overlay'),(6,'colorDodge'),(7,'colorBurn'),(8,'linearDodge'),(9,'linearBurn'),(10,'hardMixPhotoshop'),(11,'hardMixSofterPhotoshop'),(12,'height'),(13,'linearHeight'),(14,'heightPhotoshop'),(15,'linearHeightPhotoshop')]:
             for healing in (False,True):
                 params='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">'+str(raw)+'</param>'+('<param name="Duplicateop/Healing">true</param>' if healing else '')
                 with self.subTest(mode=mode,healing=healing),tempfile.TemporaryDirectory() as folder:

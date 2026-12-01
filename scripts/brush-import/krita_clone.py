@@ -55,7 +55,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     enabled_node=nodes.get('Texture/Pattern/Enabled')
     raw_enabled=_qt_guard_text(enabled_node)
     texture_enabled=isinstance(raw_enabled,str) and raw_enabled.lower() not in ('','0','false')
-    fallback_mode=None;ignored_auto_invert=False
+    fallback_mode=None;ignored_auto_invert=False;texture_height=False
     if texture_enabled:
         bool_keys=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing',
                    'Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY',
@@ -75,15 +75,20 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
             if node is None:continue
             value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
             if key=='Texture/Pattern/TexturingMode' and value in (2,3):fallback_mode=value;value=1
+            if key=='Texture/Pattern/TexturingMode':texture_height=value in (12,13,14,15)
             node.attrib.pop('type',None);node.text=str(value)
     for node in list(transformed):
         if node.get('name')in('CompositeOp','PaintOpAction','paintop'):transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     from independent_mask190 import CLONE_RADIAL200
+    from texture_combinations191 import COMPONENT191
+    height_token=COMPONENT191.set(True) if texture_height else None
     token=CLONE_RADIAL200.set(not healing)
     try:result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True)
-    finally:CLONE_RADIAL200.reset(token)
+    finally:
+        CLONE_RADIAL200.reset(token)
+        if height_token is not None:COMPONENT191.reset(height_token)
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
     texture_candidate=allow_reset and bool(d.get('texture'))

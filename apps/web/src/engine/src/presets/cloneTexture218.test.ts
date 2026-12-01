@@ -14,7 +14,8 @@ it('accepts a root Clone with scalar texture and prepares its real pattern resou
  b.behavior!.modulations={grainDepth:[{control:'off',minimum:0,jitter:0,combine:{mode:'sum',constant:.7,scaling:[{control:'pressure',minimum:0,jitter:0},{control:'tiltElevation',minimum:0,jitter:0}],additive:[]}}]};expect(isBrushLibrary(l)).toBe(true)
  b.behavior!.modulations.grainDepth=[{control:'kritaTiltY',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(true)
  b.texture.application!.mode='subtract';expect(isBrushLibrary(l)).toBe(true)
- Reflect.set(b.texture.application!,'mode','height');expect(isBrushLibrary(l)).toBe(false)
+ b.texture.application!.mode='height';expect(isBrushLibrary(l)).toBe(true)
+ Reflect.set(b.texture.application!,'mode','unknown');expect(isBrushLibrary(l)).toBe(false)
 })
 import{vi}from'vitest'
 import{BrushPainter,type BrushContext}from'../dabs/BrushPainter'
