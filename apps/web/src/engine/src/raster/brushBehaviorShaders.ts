@@ -39,6 +39,13 @@ float brushSoft(float b,float s) {
  return s<=0.5 ? b-(1.0-2.0*s)*b*(1.0-b) : b+(2.0*s-1.0)*(d-b);
 }
 
+
+// Krita checks a black destination first, including the 0/0 case.
+float brushDivide(float dst, float src) {
+ if (dst <= 0.0) return 0.0;
+ if (src <= dst) return 1.0;
+ return dst / src;
+}
 vec3 brushBlend(vec3 b, vec3 s, float mode) {
   if (mode < 0.5) return s;
   if (mode < 1.5) return b*s;
@@ -55,7 +62,7 @@ vec3 brushBlend(vec3 b, vec3 s, float mode) {
   if (mode < 12.5) return b+s-2.0*b*s;
   if (mode < 13.5) return vec3(brushSoft(b.r,s.r),brushSoft(b.g,s.g),brushSoft(b.b,s.b));
   if (mode < 14.5) return mix(2.0*b*s,1.0-2.0*(1.0-b)*(1.0-s),step(vec3(0.5),s));
-  if (mode < 15.5) return min(vec3(1.0),b/max(s,vec3(0.00392157)));
+  if (mode < 15.5) return vec3(brushDivide(b.r,s.r),brushDivide(b.g,s.g),brushDivide(b.b,s.b));
   if (mode < 16.5) return clamp(b+2.0*s-1.0,0.0,1.0);
   vec3 vivid=mix(1.0-min(vec3(1.0),(1.0-b)/max(2.0*s,vec3(0.00392157))),min(vec3(1.0),b/max(2.0*(1.0-s),vec3(0.00392157))),step(vec3(0.5),s));
   if (mode < 17.5) return vivid;
