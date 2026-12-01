@@ -120,6 +120,16 @@ describe('v2 logical brush state', () => {
     expect(brushDynamicValue(control,dab,state,.31)).toBe(first)
     expect(brushDynamicValue(control,dab,state,.72)).not.toBe(first)
   })
+  it('follows the Krita size-like composition for darkening', () => {
+    const p=(curve:[number,number][])=>({control:'pressure' as const,minimum:0,jitter:0,curve})
+    const max={control:'off' as const,minimum:0,jitter:0,combine:{mode:'max' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[p([[0,0],[1,1]]),p([[0,1],[1,1]])],additive:[]}}
+    const angle={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[],additive:[],absolute:{locked:false,angleOffset:0,curve:[[0,0],[1,1]] as [number,number][]}}}
+    const dab={...dabs[0],pressure:.5},state=beginBrushBehavior(dab)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:max}})).toBe(true)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:angle}})).toBe(true)
+    expect(brushDynamicValue(max,dab,state,.3)).toBeCloseTo(.2,10)
+    expect(brushDynamicValue(angle,{...dab,angle:Math.PI/2},state,.3)).toBeCloseTo(1-.8*.75,10)
+  })
   it('maps raw-axis tilt to a common clockwise flat-tip angle', () => {
     const b:BrushDescriptor={...brush,scatter:undefined,tip:{...brush.tip,angle:-Math.PI/2,rotation:'fixed'},behavior:{version:2,dynamics:{angle:{control:'tiltDirection',minimum:0,jitter:0,curve:[[0,0],[1,1]]}}}}
     // PointerInput's fixed-tip shaping already records the base tip angle.

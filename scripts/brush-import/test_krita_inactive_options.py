@@ -11,7 +11,7 @@ class InactiveOptionsTests(unittest.TestCase):
             options='<param name="PressureColorRate">true</param><param name="PressureRotation_previous">true</param><param name="PressureMix">true</param>'
             result=preset(kpp(resources=options),'pixel.kpp',Catalog(Path(directory)),{})
             active=[n['detail'] for n in result['compatibility'] if n['feature']=='activeDynamics']
-            self.assertEqual(active,['PressureMix'])
+            self.assertEqual(active,[]);self.assertEqual(result['descriptor']['behavior']['colorMix']['version'],1)
 
     def test_pixel_legacy_airbrush_flag_is_not_native_timer(self):
         with tempfile.TemporaryDirectory() as directory:

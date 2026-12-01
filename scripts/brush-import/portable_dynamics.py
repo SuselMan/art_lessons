@@ -17,7 +17,7 @@ def validate_portable_dynamics(controls):
                     or not isinstance(c.get('scaling'),list) or not isinstance(c.get('additive'),list)):
                 raise ValueError('Invalid portable combined dynamic')
             if 'policy'in c and c['policy'] not in ('native-scatter-v1','native-hue-v1','native-hsv-strength-v1','native-darken-v1'):raise ValueError('Invalid combined dynamic policy')
-            if c.get('policy')=='native-darken-v1' and (c['mode']!='product' or not finite(c.get('constant')) or 'absolute'in c or len(c['scaling'])!=1 or len(c['additive'])!=1 or not isinstance(c['scaling'][0],dict) or c['scaling'][0].get('control')!='pressure' or not isinstance(c['additive'][0],dict) or c['additive'][0].get('control')!='random'):raise ValueError('Invalid native darken combination')
+            if c.get('policy')=='native-darken-v1' and not finite(c.get('constant')):raise ValueError('Invalid native darken combination')
             if c.get('policy')=='native-hsv-strength-v1' and not finite(c.get('constant')):raise ValueError('Invalid native HSV strength combination')
             if 'constant'in c and not finite(c['constant'],0,5 if c.get('policy')=='native-scatter-v1'else 1):raise ValueError('Invalid combined dynamic constant')
             children=c['scaling']+c['additive']

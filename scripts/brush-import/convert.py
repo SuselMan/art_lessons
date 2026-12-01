@@ -605,14 +605,14 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==197:
         tip=descriptor.get('tip',{});render=mix_behavior.get('rendering',{}) if isinstance(mix_behavior,dict) else {}
         if (parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or not isinstance(tip,dict)
-                or not isinstance(mix,dict) or set(mix)!={'version','value','pressure'} or mix.get('version')!=1
+                or not isinstance(mix,dict) or not (set(mix)=={'version','value','pressure'} and mix.get('version')==1 or set(mix)=={'version','value','dynamic'} and mix.get('version')==2 and isinstance(mix['dynamic'],dict) and 'policy' not in (mix['dynamic'].get('combine') or {}))
                 or type(mix.get('value')) not in (int,float) or not math.isfinite(mix['value']) or not 0<=mix['value']<=1
                 or any(k in tip for k in ('color','material','animation','imageSampling'))
                 or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
                 or any(k in mix_behavior for k in ('dual','timing','wetMix','erase','colorAdjustment'))
-                or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation')!='alphaDarken'):
-            raise ValueError('Color Mix197 requires an ordinary root Pixel wash')
-        validate_portable_dynamics([{'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
+                or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation') not in ('alphaDarken','directOver')):
+            raise ValueError('Color Mix197 requires an ordinary root Pixel stamp')
+        validate_portable_dynamics([mix['dynamic'] if mix['version']==2 else {'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
     from clone_texture218 import reset_source_fields
     c=descriptor.get('clone')
     if descriptor.get('version')==213 or isinstance(c,dict) and ('resetSourcePoint' in c or 'localSourcePolicy' in c):

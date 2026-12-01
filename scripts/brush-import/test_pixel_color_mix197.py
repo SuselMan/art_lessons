@@ -37,12 +37,23 @@ class PixelColorMix197(unittest.TestCase):
             for change in (lambda x:x.update(version=74),lambda x:x.update(texture={}),lambda x:x['behavior'].update(dual={}),lambda x:x['behavior']['colorMix'].update(value=2)):
                 bad=copy.deepcopy(d);change(bad)
                 with self.assertRaises(ValueError):validate_portable_profile(bad)
-    def test_non_pressure_sensor_remains_unsupported(self):
-        xml='<param name="PaintOpAction">2</param><param name="PressureMix">true</param><param name="MixSensor"><![CDATA[<params id="fuzzy"/>]]></param>'
-        with tempfile.TemporaryDirectory() as tmp:
-            row=preset(kpp(resources=xml),'authored.kpp',Catalog(Path(tmp)),{})
-            self.assertNotIn('colorMix',row['descriptor']['behavior'])
-            self.assertTrue(any(n['feature']=='activeDynamics' and 'PressureMix' in n['detail'] for n in row['compatibility']))
+    def test_build_up_and_krita_sensor_composition(self):
+        cases=(('2','<params id="fuzzy"/>',('additive','random')),
+               ('1','<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fade" length="100"/></params>',('scaling','dabProgress')),
+               ('1','<params id="sensorslist"><ChildSensor id="drawingangle" angleOffset="30"/></params>',None))
+        for action,sensor,leaf in cases:
+            with self.subTest(sensor=sensor),tempfile.TemporaryDirectory() as tmp:
+                xml='<param name="PaintOpAction">'+action+'</param><param name="PressureMix">true</param><param name="MixValue">.6</param><param name="MixSensor"><![CDATA['+sensor+']]></param>'
+                row=preset(kpp(resources=xml),'authored.kpp',Catalog(Path(tmp)),{})
+                d=row['descriptor'];mix=d['behavior']['colorMix']
+                self.assertEqual((d['version'],mix['version'],mix['value']),(197,2,.6))
+                c=mix['dynamic']['combine'];self.assertEqual(c['constant'],.6)
+                if leaf:self.assertIn(leaf[1],[x['control'] for x in c[leaf[0]]])
+                else:self.assertEqual(c['absolute']['angleOffset'],30)
+                self.assertFalse(any(n['status']=='unsupported' for n in row['compatibility']))
+                validate_portable_profile(d)
+                bad=copy.deepcopy(d);bad['behavior']['colorMix']['dynamic']['combine']['policy']='native-darken-v1'
+                with self.assertRaises(ValueError):validate_portable_profile(bad)
     def test_unknown_source_uses_krita_plain_fallback_without_admitting_known_sources(self):
         sensor='<param name="PaintOpAction">2</param><param name="PressureMix">true</param><param name="MixValue">.8</param><param name="MixUseCurve">true</param><param name="MixSensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'
         with tempfile.TemporaryDirectory() as tmp:

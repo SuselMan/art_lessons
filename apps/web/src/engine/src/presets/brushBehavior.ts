@@ -361,12 +361,13 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
     const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy,'scaling'))
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
     const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),absolutePolicy)-1,0)):1
-    if(c.policy==='native-darken-v1')return 1-clamp((c.constant??1)*scaling*additive)
     const constant=c.constant??1,a=c.absolute
     const direction=(a?.locked?state.firstAngle:dab.sourceAngle??dab.angle)/(2*Math.PI)+(a?.angleOffset??0)/360
     const identity187=absolutePolicy==='native-size-absolute187-v1'&&a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
     const rawAbsolute=.5+direction
     const absolute=identity187?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
+    // KisDarkenOption: darken amount is 1 - computeSizeLikeValue().
+    if(c.policy==='native-darken-v1')return 1-clamp(constant*absolute*scaling*additive)
     // KisHSVOption: saturation/value use sizeLikeValue, hue rotationLikeValue.
     if(c.policy==='native-hsv-strength-v1')
       return (1-constant)/2+constant*clamp(constant*absolute*scaling*additive)
@@ -749,7 +750,8 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(mix&&!options.geometryOnly){
     const background=state.execution?.brushSource?.background
     if(!background||background[3]!==255)throw Error('Pixel Color Mix requires a captured opaque background')
-    const factor=clamp(mix.value*curveAt(mix.pressure,dab.pressure))
+    // KisMixOption: computeSizeLikeValue(); v1 keeps the pressure-only form.
+    const factor=clamp(mix.version===2?mix.value*brushDynamicValue(mix.dynamic,directionalDab,state,rand(0xc2000)):mix.value*curveAt(mix.pressure,dab.pressure))
     const weight=factor===1?255:Math.floor(factor*256)
     sourceColor=color.map((v,i)=>(v*weight+(background[i]/255)*(255-weight))/255) as [number,number,number]
   }

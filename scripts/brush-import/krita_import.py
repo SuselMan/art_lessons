@@ -666,7 +666,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     mode=numeric(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
-    compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
+    compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v','Darken','Mix') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
     if mode not in (0,1,2,3,4):
         notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
         return []
@@ -2435,14 +2435,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if engine=='paintbrush' and enabled(params.get('PressureDarken')) and enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1);local=[]
         controls=size_like_controls(params,'Darken',local,allow_time=timed_input)
-        # Native darkening multiplies RGB by 1 - computeSizeLikeValue().
-        # Admit pressure+fuzzy explicitly; other compound and color-image
-        # cases retain their unsupported diagnostics.
-        if (0<=strength<=1 and len(controls)==2 and {c.get('control') for c in controls}=={'pressure','random'} and not any(n['status']=='unsupported' for n in local) and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
-            combined={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','policy':'native-darken-v1','constant':strength,'scaling':[next(c for c in controls if c['control']=='pressure')],'additive':[next(c for c in controls if c['control']=='random')]}}
-            behavior.setdefault('dynamics',{})['brightness']=combined
+        # Native darkening multiplies RGB by 1 - computeSizeLikeValue() with
+        # the full sensor composition; single plain curves keep root230.
+        simple=(len(controls)==1 and controls[0].get('control') in ('pressure','speed','distance') and controls[0].get('jitter')==0 and 'combine' not in controls[0] and 'strength' not in controls[0])
+        if (0<=strength<=1 and len(controls)==1 and (('combine' in controls[0]) if COMPONENT190.get() else not (simple and depth==0)) and not any(n['status']=='unsupported' for n in local) and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
+            control=controls[0]
+            if 'combine' not in control:
+                leaf='additive' if control.get('control') in ('random','strokeRandom') else 'scaling'
+                control={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','scaling':[],'additive':[],leaf:[control]}}
+            control['combine'].update(policy='native-darken-v1',constant=strength)
+            behavior.setdefault('dynamics',{})['brightness']=control
             notes.extend(local);darken_decoded=True
-            notes.append(compatibility('darken','Pressure and fuzzy responses combine before native darkening; random stream, color space and byte rounding remain approximate.'))
+            notes.append(compatibility('darken','Krita sensor composition drives native darkening; random stream, color space and byte rounding remain approximate.'))
         elif (depth==0 and not COMPONENT190.get() and 0<=strength<=1 and len(controls)==1 and controls[0].get('control') in ('pressure','speed','distance') and controls[0].get('jitter')==0 and not any(n['status']=='unsupported' for n in local) and 'combine' not in controls[0] and 'strength' not in controls[0] and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
             darken230=(controls[0],strength,local)
             darken_decoded=True
@@ -2483,7 +2487,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     source_known=source_type in ('plain','gradient','uniform_random','total_random','pattern','lockedpattern')
     source_is_plain=source_type=='plain' or not source_known
     if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and enabled(params.get('PressureMix'))
-            and source_is_plain and params.get('PaintOpAction')=='2'
+            and source_is_plain
             and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
@@ -2492,10 +2496,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         mix_notes=[];controls=size_like_controls(params,'Mix',mix_notes)
         try:mix_value=float(params.get('MixValue','1'))
         except(ValueError,TypeError):mix_value=float('nan')
-        if (len(controls)==1 and set(controls[0])=={'control','minimum','jitter','curve'}
-                and controls[0]['control']=='pressure' and math.isfinite(mix_value) and 0<=mix_value<=1
+        if (len(controls)==1 and math.isfinite(mix_value) and 0<=mix_value<=1
                 and not any(n['status']=='unsupported' for n in mix_notes)):
-            behavior['colorMix']={'version':1,'value':mix_value,'pressure':controls[0]['curve']}
+            control=controls[0]
+            if set(control)=={'control','minimum','jitter','curve'} and control['control']=='pressure':
+                behavior['colorMix']={'version':1,'value':mix_value,'pressure':control['curve']}
+            else:
+                if 'combine' not in control and control.get('control') in ('random','strokeRandom'):
+                    control={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','scaling':[],'additive':[control]}}
+                if 'combine' in control:control['combine']['constant']=mix_value
+                behavior['colorMix']={'version':2,'value':mix_value,'dynamic':control}
             active=[k for k in active if k!='PressureMix']
             notes.extend(mix_notes)
             notes.append(compatibility('pixelColorMix197','Foreground/background pressure mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))

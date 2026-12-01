@@ -60,7 +60,7 @@ export interface BrushBehavior {
   /** Normalized per-dab HSV adjustment; .5 is neutral, decoded signed [-1,1]. */
   colorAdjustment?: { hue?: BrushDynamic; saturation?: BrushDynamic; value?: BrushDynamic }
   /** Root Pixel foreground/background mixing, with the author's background captured per gesture. */
-  colorMix?: { version: 1; value: number; pressure: BrushCurve }
+  colorMix?: { version: 1; value: number; pressure: BrushCurve } | { version: 2; value: number; dynamic: BrushDynamic }
   /** Krita uniform_random color source: one deterministic random RGB per dab. */
   colorSource?: BrushColorSource
   /** Source step axes use actual diameter (or sqrt, linear below 1px).
@@ -173,7 +173,8 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false, 
   const color=value.colorAdjustment
   if(color!==undefined && (!obj(color) || !keys(color,['hue','saturation','value']) || !Object.entries(color).every(([key,v])=>key==='hue'&&obj(v)&&obj(v.combine)&&v.combine.policy==='native-hue-v1'?isCombinedBrushDynamic(v,true):key!=='hue'&&obj(v)&&obj(v.combine)&&v.combine.policy==='native-hsv-strength-v1'?isCombinedBrushDynamic(v,false,true):isBrushBehavior({version:2,dynamics:{size:v}})))) return false
   const mix=value.colorMix
-  if(mix!==undefined&&(!obj(mix)||!keys(mix,['version','value','pressure'])||mix.version!==1||!n(mix.value)||!isBrushCurve(mix.pressure,1,256,true)))return false
+  if(mix!==undefined&&(!obj(mix)||!n(mix.value)||!(mix.version===1&&keys(mix,['version','value','pressure'])&&isBrushCurve(mix.pressure,1,256,true)
+    ||mix.version===2&&keys(mix,['version','value','dynamic'])&&obj(mix.dynamic)&&(obj(mix.dynamic.combine)?mix.dynamic.combine.policy===undefined&&isCombinedBrushDynamic(mix.dynamic):isBrushBehavior({version:2,dynamics:{size:mix.dynamic}})))))return false
   if(value.colorSource!==undefined&&!isBrushColorSource(value.colorSource))return false
   const mirror=value.mirror
   if(mirror!==undefined&&(!obj(mirror)||!keys(mirror,['horizontal','vertical','value','dynamics'])||typeof mirror.horizontal!=='boolean'||typeof mirror.vertical!=='boolean'||!mirror.horizontal&&!mirror.vertical||!n(mirror.value)||(mirror.dynamics!==undefined&&(!Array.isArray(mirror.dynamics)||mirror.dynamics.length>4||!mirror.dynamics.every(d=>isBrushBehavior({version:2,dynamics:{size:d}}))))))return false
@@ -219,8 +220,7 @@ function isCombinedBrushDynamic(value:unknown,allowHue=false,allowHSVStrength=fa
   const c=value.combine
   if(!keys(c,['mode','scaling','additive','constant','absolute','policy'])||!['product','sum','max','min','difference'].includes(String(c.mode))||!Array.isArray(c.scaling)||!Array.isArray(c.additive))return false
   if(c.policy!==undefined&&c.policy!=='native-scatter-v1'&&!(allowHue&&c.policy==='native-hue-v1')&&!(allowHSVStrength&&c.policy==='native-hsv-strength-v1')&&!(allowDarken&&c.policy==='native-darken-v1'))return false
-  if(c.policy==='native-darken-v1'&&(c.mode!=='product'||typeof c.constant!=='number'||!Number.isFinite(c.constant)||c.constant<0||c.constant>1||c.absolute!==undefined||c.scaling.length!==1||c.additive.length!==1||!c.scaling.every(v=>obj(v)&&v.control==='pressure')||!c.additive.every(v=>obj(v)&&v.control==='random')))return false
-  if(c.policy==='native-hsv-strength-v1'&&typeof c.constant!=='number')return false
+  if((c.policy==='native-hsv-strength-v1'||c.policy==='native-darken-v1')&&typeof c.constant!=='number')return false
   if(c.constant!==undefined&&(typeof c.constant!=='number'||!Number.isFinite(c.constant)||c.constant<0||c.constant>(c.policy==='native-scatter-v1'?5:1)))return false
   const absolute=c.absolute
   if(absolute!==undefined&&(!obj(absolute)||!keys(absolute,['locked','angleOffset','curve'])||typeof absolute.locked!=='boolean'||typeof absolute.angleOffset!=='number'||!Number.isFinite(absolute.angleOffset)||Math.abs(absolute.angleOffset)>360||!isBrushCurve(absolute.curve,1,256,true)))return false

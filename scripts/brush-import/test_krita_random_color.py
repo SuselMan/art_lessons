@@ -94,6 +94,18 @@ class RandomOptionTests(unittest.TestCase):
         forged=copy.deepcopy(descriptor);dynamics=forged['behavior']['dynamics'];dynamics['size']=dynamics.pop('brightness')
         with self.assertRaisesRegex(ValueError,'Native darken'):convert.validate_portable_profile(forged)
 
+    def test_darken_keeps_krita_sensor_composition(self):
+        def darken(sensor,value='.5'):
+            result=self.brush({'PressureDarken':'true','DarkenValue':value,'DarkenUseCurve':'true','DarkenSensor':sensor})
+            self.assertFalse(any(n['status']=='unsupported' for n in result['compatibility']))
+            convert.validate_portable_profile(result['descriptor']);return result['descriptor']['behavior']['dynamics']['brightness']
+        c=darken('<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fade" length="100"/></params>')['combine']
+        self.assertEqual((c['policy'],c['constant'],[x['control'] for x in c['scaling']]),('native-darken-v1',.5,['pressure','dabProgress']))
+        c=darken('<params id="sensorslist"><ChildSensor id="drawingangle" angleOffset="30"/></params>',value='1')['combine']
+        self.assertEqual((c['policy'],c['absolute']['angleOffset']),('native-darken-v1',30))
+        c=darken('<params id="fuzzy"/>')['combine'];self.assertEqual([x['control'] for x in c['additive']],['random'])
+        self.assertEqual(darken('<params id="pressure"/>')['strength'],-.5)
+
     def test_pressure_and_fuzzy_responses_are_not_collapsed_into_pressure(self):
         sensor='<params id="sensorslist"><ChildSensor id="fuzzy"><curve>0,.2;1,1;</curve></ChildSensor><ChildSensor id="pressure"><curve>0,.2;1,1;</curve></ChildSensor></params>'
         b=self.brush({'PressureSize':'true','SizeUseCurve':'true','SizeSensor':sensor,'SizeUseSameCurve':'false'})['descriptor']
