@@ -37,7 +37,7 @@ class MaskRatioGuard872Tests(unittest.TestCase):
                 ids.append(catalog.brushes[0]['descriptor']['id'])
             self.assertNotEqual(*ids)
 
-    def test_qt_true_noncanonical_master_flags_fail_closed(self):
+    def test_qt_true_noncanonical_master_flags_follow_qvariant(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for typed in (False, True):
@@ -54,8 +54,12 @@ class MaskRatioGuard872Tests(unittest.TestCase):
                                 buf=io.BytesIO();image.save(buf,format='PNG',pnginfo=meta);data=buf.getvalue()
                             path=root/f'{typed}-{value}-{ratio}.kpp';path.write_bytes(data)
                             catalog=Catalog(root/f'out-{typed}-{value}-{ratio}');convert_krita(path,catalog)
-                            self.assertEqual(catalog.brushes,[])
-                            self.assertIn('master size boolean',catalog.skipped[0]['reasons'][0])
+                            # QVariant::toBool: any text except "", "0", "false" is true.
+                            self.assertEqual(catalog.skipped,[])
+                            reference=imported(root,f'ref-{typed}-{value}-{ratio}',{'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':ratio})
+                            got=catalog.brushes[0]['descriptor'];want=reference.brushes[0]['descriptor']
+                            self.assertEqual(got['version'],want['version'])
+                            self.assertEqual(got['behavior']['dual'].get('sizePolicy'),want['behavior']['dual'].get('sizePolicy'))
 
     def test_invalid_coefficient_never_falls_back_to_one(self):
         with tempfile.TemporaryDirectory() as tmp:

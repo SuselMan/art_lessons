@@ -56,7 +56,7 @@ class MasterSize260WipTests(unittest.TestCase):
                 catalog=Catalog(root/('out-'+name));convert_krita(path,catalog)
                 self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
 
-    def test_public_refuses_ambiguous_master_flag_and_nonfinite_coefficient(self):
+    def test_public_qvariant_master_flag_and_nonfinite_coefficient(self):
         from krita_import import convert_krita
         from brush_contract import Catalog
         from test_krita_size_strength import authored
@@ -65,11 +65,16 @@ class MasterSize260WipTests(unittest.TestCase):
                   '<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="20"/></Brush>'}
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            for i,extra in enumerate(({'MaskingBrush/UseMasterSize':'yes'},
-                                      {'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'1e309'})):
-                path=root/(str(i)+'.kpp');path.write_bytes(authored({**settings,**extra}))
-                catalog=Catalog(root/('public'+str(i)));convert_krita(path,catalog)
-                self.assertEqual(catalog.brushes,[]);self.assertTrue(catalog.skipped)
+            # KisPropertiesConfiguration::getBool is QVariant::toBool: "yes" is true.
+            imported=[]
+            for i,flag in enumerate(('yes','true')):
+                path=root/('flag'+str(i)+'.kpp');path.write_bytes(authored({**settings,'MaskingBrush/UseMasterSize':flag,'MaskingBrush/MasterSizeCoeff':'10'}))
+                catalog=Catalog(root/('flag'+str(i)));convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);imported.append(catalog.brushes[0]['descriptor']['behavior']['dual']['sizePolicy'])
+            self.assertEqual(imported[0],imported[1]);self.assertEqual(imported[0]['coefficient'],10)
+            path=root/'inf.kpp';path.write_bytes(authored({**settings,'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'1e309'}))
+            catalog=Catalog(root/'inf');convert_krita(path,catalog)
+            self.assertEqual(catalog.brushes,[]);self.assertTrue(catalog.skipped)
 
     def test_real_lowered_pixel_pair_reaches_closed_prototype_scope(self):
         from native_mask190 import lower_pair

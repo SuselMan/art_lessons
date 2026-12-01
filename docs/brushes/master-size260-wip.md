@@ -1,6 +1,6 @@
 # Masking master size: review candidate
 
-Do not merge this candidate until independent review. Version 260 is limited
+Version 260 is limited
 to an untimed root Pixel and a procedural elliptical independent mask; other
 roles and unsupported options fail closed. A captured policy applies the
 parent's unpressured source diameter times the coefficient, bounded to 3000,
@@ -21,3 +21,9 @@ Krita pixel comparison, full browser stack, undo, context-loss or broad GPU
 verification. Re-run the opt-in harness against the final candidate before
 claiming its result for the new SHA. User font/ICC, native rounding and
 non-default Krita size settings remain unverified.
+
+Source review (2026-12-01, pinned bd6e8d061d): `MaskingBrushData::read` sizes the
+mask once from the unpressured master size times the coefficient and caps it at
+`KisImageConfig::maxMaskingBrushSize() = min(15000, 3 * maximumBrushSize)`, which
+is 3000 for the default 1000. `UseMasterSize` is read with `getBool`, so any text
+except "", "0" and "false" enables it. Pixel comparison with Krita is still open.

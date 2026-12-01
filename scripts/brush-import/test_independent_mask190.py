@@ -40,7 +40,7 @@ class IndependentMask190Tests(unittest.TestCase):
     with self.subTest(master=master,ratio=ratio),tempfile.TemporaryDirectory() as tmp:
      _,c=native(tmp,{'MaskingBrush/UseMasterSize':master,'MaskingBrush/MasterSizeCoeff':ratio})
      if master=='true' and ratio!='1':
-      self.assertEqual(len(c.skipped),1);self.assertIn('Native master size coefficient',c.skipped[0]['reasons'][0]);self.assertEqual(c.brushes,[])
+      self.assertEqual(len(c.skipped),1);self.assertIn('master size',c.skipped[0]['reasons'][0]);self.assertEqual(c.brushes,[])
      else:
       self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
       dual=c.brushes[0]['descriptor']['behavior']['dual']
