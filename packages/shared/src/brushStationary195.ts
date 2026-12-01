@@ -1,6 +1,7 @@
 import type { BrushDescriptor } from './brushes.js'
 import { isBrushBehavior } from './brushBehavior.js'
 import { STATIONARY195_STRUCTURE, type BrushStructurePolicy } from './brushStructurePolicy.js'
+import { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 import { nativeMaskComponentStructure, INDEPENDENT_MASK190_MODES } from './independentMask190.js'
 import { nativeTexture191Structure, texture191SmudgeCore } from './brushTextureCombinations191.js'
 import { colorSmudge193Structure } from './brushColorSmudge193.js'
@@ -61,6 +62,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
     || !isBrushBehavior(value.behavior,hasWideStationaryDeformSpacing(value))) return null
   const b = value.behavior, tip = value.tip
   if (b.clockRead !== undefined || !obj(b.timing) || b.timing.version !== 2) return null
+  if (value.markerComposite !== undefined && !hasRoundMarker258Scope(value,true)) return null
   const present = payloads.filter(key => value[key] !== undefined)
   if (present.length > 1) return null
 

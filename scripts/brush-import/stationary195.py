@@ -25,6 +25,9 @@ def validate_timing195(t,dynamics):
 
 def role195(d,parent=None):
     if parent is not None or not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=195 or not isinstance(d.get('behavior'),dict)or not isinstance(d.get('tip'),dict):raise ValueError('Native195 requires literal root195')
+    if 'markerComposite' in d:
+        from round_marker258 import has_round_marker258_scope
+        if not has_round_marker258_scope(d,timed=True):raise ValueError('Invalid timed Round Marker composite')
     b=d['behavior'];keys=[k for k in FAMILIES if k in d]
     if len(keys)>1 or 'clockRead'in b:raise ValueError('Conflicting native195 consumers')
     family=keys[0]if keys else'smudge'if d.get('model')=='mixer'else'pixel'

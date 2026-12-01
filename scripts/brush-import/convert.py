@@ -517,7 +517,7 @@ def validate_portable_mixer(descriptor,*,texture191=False,smudge193=False,native
 
 
 def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter192=None,smudge193=False,sketchSpray194=False,native195=False,native195Root=None,native194Root=None,native265Root=None):
-    if isinstance(descriptor,dict) and 'markerComposite' in descriptor and descriptor.get('version')!=258:raise ValueError('Marker composite requires Round Marker258')
+    if isinstance(descriptor,dict) and 'markerComposite' in descriptor and descriptor.get('version') not in (195,258):raise ValueError('Marker composite requires a Round Marker profile')
     from mypaint_sampling257 import sampling_profile
     surface=descriptor.get('mypaint')
     if isinstance(surface,dict) and 'inputPolicy' in surface:
