@@ -531,6 +531,18 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         origin=descriptor['cloneSourceOrigin'];clone=descriptor.get('clone')
         if not isinstance(clone,dict) or not isinstance(origin,dict) or set(origin)-{'offsetX','offsetY','reset'} or any(type(origin.get(k)) not in (int,float) or not math.isfinite(origin[k]) or abs(origin[k])>1e7 for k in ('offsetX','offsetY')) or ('reset' in origin and (origin['reset'] is not True or clone.get('moveSourcePoint') is not True or 'resetSourcePoint' in clone)):
             raise ValueError('Invalid native Clone preset offset')
+    if descriptor.get('version')==294:
+        clone=descriptor.get('clone');behavior=descriptor.get('behavior');tip=descriptor.get('tip')
+        origin=descriptor.get('cloneSourceOrigin')
+        if (parent is not None or not isinstance(origin,dict) or 'reset' in origin
+                or not isinstance(clone,dict) or set(clone)!={'version','moveSourcePoint'}
+                or type(clone['version']) is not int or clone['version']!=1 or type(clone['moveSourcePoint']) is not bool
+                or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0
+                or any(k in descriptor for k in ('texture','mixer','wet','scatter','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'))
+                or not isinstance(behavior,dict) or behavior.get('erase') is not True
+                or any(k in behavior for k in ('dual','timing','wetMix','taper'))
+                or not isinstance(tip,dict) or any(k in tip for k in ('color','material','imageSampling','animation','autoNoise'))):
+            raise ValueError('Clone erase requires the ordinary untimed layer source')
     hair=descriptor.get('bristle')
     if isinstance(hair,dict) and (hair.get('version')==2 or 'maskExpansion' in hair):
         from bristle_soak139 import valid_ink_scale

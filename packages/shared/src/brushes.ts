@@ -596,6 +596,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const o=d.cloneSourceOrigin,c=d.clone
       if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
     }
+    if(d.version===294&&(maskRoot!==undefined||!record(d.cloneSourceOrigin)||d.cloneSourceOrigin.reset!==undefined
+      ||!record(d.clone)||Object.keys(d.clone).length!==2||!record(d.behavior)||d.behavior.erase!==true
+      ||!record(d.tip)||['color','material','imageSampling','animation','autoNoise'].some(k=>(d.tip as Record<string,unknown>)[k]!==undefined)))return false
     if(record(d.tip)&&d.tip.generatorRatio!==undefined&&d.version!==277)return false
     if(record(d.tip)&&d.tip.generatorSize!==undefined){
       const g=d.tip.generatorSize

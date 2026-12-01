@@ -29,10 +29,11 @@ uniform sampler2D u_original;
 uniform sampler2D u_temporary;
 uniform vec2 u_resolution;
 uniform float u_opacity;
+uniform bool u_erase;
 void main(){
  vec2 uv=gl_FragCoord.xy/u_resolution;
  vec4 stroke=texture2D(u_temporary,uv)*u_opacity;
- gl_FragColor=stroke+texture2D(u_original,uv)*(1.-stroke.a);
+ gl_FragColor=(u_erase?vec4(0.):stroke)+texture2D(u_original,uv)*(1.-stroke.a);
 }`
 
 /** Samples a bounded pre-stroke patch and composites it into the Clone stroke. */
@@ -55,7 +56,7 @@ export class CloneBrushPass{
  }
  forget():void{this.prepared=false;this.program=undefined;this.copyProgram=undefined;this.presentProgram=undefined;this.geometry=undefined;this.patch=undefined;this.sampler.forget()}
  destroy():void{for(const program of [this.program,this.copyProgram,this.presentProgram])if(program)this.gl.deleteProgram(program);if(this.geometry)this.gl.deleteBuffer(this.geometry);this.patch?.destroy();this.sampler.destroy();this.forget()}
- paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false,nativeOffset?:{x:number;y:number},indirect?:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer}):void{
+ paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false,nativeOffset?:{x:number;y:number},indirect?:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer;erase?:boolean}):void{
   if(projection){projection.assertCurrent();this.assertPrepared()}else this.prepare();const gl=this.gl,left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
   if(right<=left||bottom<=top)return
   const size=2**Math.ceil(Math.log2(Math.max(8,right-left,bottom-top)))
@@ -66,7 +67,7 @@ export class CloneBrushPass{
   this.sampler.gather(this.patch,{minX:sourceX,minY:sourceY,maxX:sourceX+size,maxY:sourceY+size},[{opacity:1,buffer:{resolveVisible:r=>{projection?.assertCurrent();return projection?[...projection.resolveForRead(r)]:(target.resolveVisible?.(r)??target.resolveForPaint(r)).map(t=>({...t,buffer:scratch.getOrCreate(t.buffer).original}))}}}])
   projection?.assertCurrent()
   if(indirect){
-   this.paintPreparedCopy(tile,bounds,mask,this.patch,{x:left,y:top},indirect,opacity)
+   this.paintPreparedCopy(tile,bounds,mask,this.patch,{x:left,y:top},indirect,opacity,indirect.erase)
    return
   }
   const program=this.program!
@@ -78,8 +79,8 @@ export class CloneBrushPass{
    this.draw(program,tile.buffer,left,top,right-left,bottom-top,[['u_source',this.patch.texture],['u_mask',mask.texture]])
   }finally{tile.buffer.endDraw()}
  }
- /** Accumulates masked COPY in the temporary stroke, then shows the final OVER. */
- paintPreparedCopy(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,patch:AccumulationBuffer,patchOffset:{x:number;y:number},state:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer},opacity:number):void{
+ /** Accumulates masked COPY in the temporary stroke, then composites the stroke against the original. */
+ paintPreparedCopy(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,patch:AccumulationBuffer,patchOffset:{x:number;y:number},state:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer},opacity:number,erase=false):void{
   this.assertPrepared()
   const {buffer,originX,originY}=tile,{temporary,previous,original}=state,gl=this.gl
   const left=Math.max(0,Math.floor(bounds.minX-originX)),top=Math.max(0,Math.floor(bounds.minY-originY))
@@ -99,6 +100,7 @@ export class CloneBrushPass{
   try{
    gl.useProgram(present)
    gl.uniform1f(gl.getUniformLocation(present,'u_opacity'),opacity)
+   gl.uniform1i(gl.getUniformLocation(present,'u_erase'),erase?1:0)
    this.draw(present,buffer,left,top,width,height,[['u_original',original.texture],['u_temporary',temporary.texture]])
   }finally{buffer.endDraw()}
  }

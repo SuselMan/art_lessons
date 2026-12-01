@@ -1,5 +1,5 @@
 """Clone uses the ordinary mask and records its source in each gesture."""
-from native_timing195 import clock_enabled,TIMING195
+from native_timing195 import clock_enabled,TIMING195,_native_bool
 import io
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
@@ -22,7 +22,12 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if reset and not allow_reset:raise ValueError('Clone ResetSourcePoint requires public root')
     healing=source_flag('Healing')
     ignored_perspective=source_flag('CorrectPerspective')
-    if enabled(params.get('EraserMode'))or params.get('CompositeOp','normal')!='normal':raise ValueError('Clone requires normal OVER')
+    projection=source_flag('CloneFromProjection')
+    composite=params.get('CompositeOp','normal')
+    erase=_native_bool(params,'EraserMode') or composite=='erase'
+    if not erase and composite!='normal':raise ValueError('Clone requires normal OVER or erase')
+    if erase and (reset or healing or projection or TIMING195.get() or _native_bool(params,'MaskingBrush/Enabled')):
+        raise ValueError('Clone erase requires the ordinary untimed layer source')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Clone timers unsupported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     # DuplicateOp::paintAt constructs and applies Size, Opacity and Rotation;
@@ -55,6 +60,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     enabled_node=nodes.get('Texture/Pattern/Enabled')
     raw_enabled=_qt_guard_text(enabled_node)
     texture_enabled=isinstance(raw_enabled,str) and raw_enabled.lower() not in ('','0','false')
+    if erase and texture_enabled:raise ValueError('Clone erase with texture requires native pattern inversion support')
     fallback_mode=None;ignored_auto_invert=False;texture_height=False
     if texture_enabled:
         bool_keys=('Texture/Pattern/Enabled','Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing',
@@ -78,7 +84,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
             if key=='Texture/Pattern/TexturingMode':texture_height=value in (12,13,14,15)
             node.attrib.pop('type',None);node.text=str(value)
     for node in list(transformed):
-        if node.get('name')in('CompositeOp','PaintOpAction','paintop'):transformed.remove(node)
+        if node.get('name')in('CompositeOp','PaintOpAction','paintop','EraserMode') or erase and node.get('name')=='Krita/erase':transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     from independent_mask190 import CLONE_RADIAL200
@@ -96,7 +102,11 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     for key in ('mixer','scatter','wet'):d.pop(key,None)
     if not texture_candidate:d.pop('texture',None)
     d['clone']={'version':1,'moveSourcePoint':move}
-    projection=source_flag('CloneFromProjection')
+    if erase:
+        if radial_aa or d['behavior'].get('erase') or any(k in d['tip'] for k in ('color','material','imageSampling','animation','autoNoise')):
+            raise ValueError('Clone erase requires the ordinary mask path')
+        d['version']=294
+        d['behavior']['erase']=True
     if projection:
         d['version']=149;d['clone'].update(source='projectionCanvas',sourcePolicy='canonical-begin-v1')
         if behavior:=d.get('behavior'):
@@ -117,6 +127,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
         if not clone_texture218_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Clone Texture218 requires supported scalar alpha texture')
     timer_note=('Canonical host timer provides nonpainting refresh only; native timing and pixel identity are not claimed.' if TIMING195.get() else 'No timer.')
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads the frozen pre-stroke layer. Masked COPY accumulates the stroke; NORMAL OVER applies stroke opacity once. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
+    if erase:note=compatibility('cloneErase','Native Clone composes the sampled alpha with masked COPY in the temporary stroke. Final ERASE uses the temporary alpha times stroke opacity against the original destination. Source rounding and ICC identity remain qualified.')
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. Masked COPY retains transparent source pixels when replacing a prior dab in the temporary stroke. Final NORMAL OVER applies the stroke once. ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke with final NORMAL OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
