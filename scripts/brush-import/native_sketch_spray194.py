@@ -79,40 +79,6 @@ def lower194(data,root,params,name,catalog,external,resource):
   for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in params and enabled(params[key]) != _native_bool(params,key):
     raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
- # Native getInt/getDouble return zero when these properties are absent.
- # The positive-geometry descriptor cannot represent that case yet: do not
- # silently substitute the synthetic bridge defaults 100, 1 and 1.
- if spray_opacity_qt:
-  missing_geometry=[key for key in ('Spray/diameter','Spray/scale','Spray/aspect') if key not in params]
-  if missing_geometry:raise ValueError('Unsupported zero native Spray geometry: missing '+', '.join(missing_geometry))
- # KisSprayOpOptionData::read uses getDouble without a fallback; a missing
- # particle count is zero, not the synthetic importer's historical default.
- if spray_opacity_qt and 'Spray/particleCount' not in params:
-  values['Spray/particleCount']='0'
- # Krita's getDouble(SPRAY_COVERAGE) likewise defaults to zero.  It is
- # relevant to the resulting descriptor only when useDensity is active.
- if spray_opacity_qt and 'Spray/coverage' not in params:
-  values['Spray/coverage']='0'
- # The native reader also uses getDouble without fallback for jitter amount.
- if spray_opacity_qt and 'Spray/jitterMoveAmount' not in params:
-  values['Spray/jitterMoveAmount']='0'
- # Native getDouble(SPRAY_SPACING) has no fallback and returns zero when absent.
- if spray_opacity_qt and 'Spray/spacing' not in params:
-  values['Spray/spacing']='0'
- # Krita stores getInt(SPRAY_DIAMETER) in a quint16.  Preserve its integer
- # conversion and narrowing for explicit values; zero remains unsupported.
- if spray_opacity_qt and 'Spray/diameter' in params:
-  from brush_numeric import qt_text_int
-  original=next((p for p in root.findall('param') if p.get('name')=='Spray/diameter'),None)
-  values['Spray/diameter']=str(qt_text_int(params['Spray/diameter'],bytearray=original is not None and original.get('type')=='bytearray') & 0xffff)
- # Shape geometry is read with QVariant::toInt, not floating-point parsing.
- # Missing dimensions and native zero-size handling remain separate work.
- if spray_opacity_qt and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
-  from brush_numeric import qt_text_int
-  for key in ('SprayShape/width','SprayShape/height'):
-   if key in params:
-    original=next((p for p in root.findall('param') if p.get('name')==key),None)
-    values[key]=str(qt_text_int(params[key],bytearray=original is not None and original.get('type')=='bytearray'))
  if spray_opacity_qt:
   for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
    if key in values:
@@ -127,104 +93,6 @@ def lower194(data,root,params,name,catalog,external,resource):
    if key in values:
     original=next((p for p in root.findall('param') if p.get('name')==key),None)
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
- # Modern native read() defaults missing ShapeDynamics/enabled to false;
- # do not inherit the unrelated SprayShape/enabled field in this scope.
- modern_shape_dynamics=params.get('ShapeDynamicsVersion','2.2')!='2.2'
- if spray_opacity_qt and modern_shape_dynamics and 'ShapeDynamics/enabled' not in params:
-  values['ShapeDynamics/enabled']='false'
- # ShapeDynamics 2.3 uses getBool for enabled and its individual switches.
- # New typed/noncanonical enabled admits bounded size, rotation and follow controls.
- shape_enabled_node=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'),None)
- shape_value=params.get('ShapeDynamics/enabled','')
- shape_enabled_new=bool(spray_opacity_qt and modern_shape_dynamics and shape_enabled_node is not None and isinstance(shape_value,str) and (shape_enabled_node.get('type')=='bytearray' or shape_value.lower() not in ('','0','1','true','false')))
- if shape_enabled_new:
-  values['ShapeDynamics/enabled']='false' if shape_value.lower() in ('','0','false') else 'true'
- random_size_qt=(spray_opacity_qt and modern_shape_dynamics and values.get('ShapeDynamics/enabled','').lower() in ('true','1') and shape_enabled_node is not None and (shape_enabled_new or shape_enabled_node.get('type')!='bytearray'))
- # Native getDouble(key) has a zero default; the legacy adapter's historical
- # .5/1 defaults must not be used for missing active rotation weights. Keep
- # the newly admitted noncanonical/typed flags under their existing guard.
- if random_size_qt and not shape_enabled_new:
-  for flag,weight in (('randomRotation','randomRotationWeight'),('followCursor','followCursorWeigth'),('followDrawingAngle','followDrawingAngleWeigth')):
-   flag_key='ShapeDynamics/'+flag;weight_key='ShapeDynamics/'+weight
-   node=next((p for p in root.findall('param') if p.get('name')==flag_key),None)
-   value=params.get(flag_key,'')
-   if node is not None and node.get('type')!='bytearray' and isinstance(value,str) and value.lower() in ('true','1') and weight_key not in values:
-    values[weight_key]='0'
- if random_size_qt and 'ShapeDynamics/randomSize' in values:
-  value=values['ShapeDynamics/randomSize']
-  if not isinstance(value,str):raise ValueError('Unsupported Spray random size boolean type')
-  values['ShapeDynamics/randomSize']='false' if value.lower() in ('','0','false') else 'true'
- fixed_angle_folded=False
- # ShapeDynamics fixedRotation is also Qt bool; its active angle is getInt.
- if random_size_qt and 'ShapeDynamics/fixedRotation' in values:
-  value=values['ShapeDynamics/fixedRotation']
-  if not isinstance(value,str):raise ValueError('Unsupported Spray fixed rotation boolean type')
-  values['ShapeDynamics/fixedRotation']='false' if value.lower() in ('','0','false') else 'true'
- if random_size_qt and values.get('ShapeDynamics/fixedRotation')=='true' and 'ShapeDynamics/fixedAngle' in values:
-  from brush_numeric import qt_text_int
-  original=next((p for p in root.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle'),None)
-  native_angle=qt_text_int(values['ShapeDynamics/fixedAngle'],bytearray=original is not None and original.get('type')=='bytearray') & 0xffff
-  # Only reduce turns when Krita does not interpolate this angle with
-  # another angle; otherwise modulo reduction changes the interpolation.
-  if native_angle>360:
-   for flag in ('randomRotation','followCursor','followDrawingAngle'):
-    v=params.get('ShapeDynamics/'+flag,'')
-    if not isinstance(v,str) or v.lower() not in ('','0','false'):
-     raise ValueError('Spray quint16 fixed angle with interpolation is unsupported')
-   native_angle%=360;fixed_angle_folded=True
-  values['ShapeDynamics/fixedAngle']=str(native_angle)
- # A newly admitted randomRotation boolean must not pick our legacy .5
- # default: native getDouble returns 0 for a missing/invalid weight.
- random_rotation_changed=False
- if random_size_qt and 'ShapeDynamics/randomRotation' in values:
-  key='ShapeDynamics/randomRotation';value=values[key]
-  if not isinstance(value,str):raise ValueError('Unsupported Spray random rotation boolean type')
-  original=next((p for p in root.findall('param') if p.get('name')==key),None)
-  random_rotation_changed=shape_enabled_new or value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
-  if random_rotation_changed:
-   values[key]='false' if value.lower() in ('','0','false') else 'true'
-   if values[key]=='true':
-    weight=values.get('ShapeDynamics/randomRotationWeight','0')
-    if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray random rotation requires finite weight')
-    n=float(weight)
-    if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray random rotation weight outside0..1')
-    values['ShapeDynamics/randomRotationWeight']=str(n)
- # Krita uses getBool/getDouble for cursor-follow. Require a finite
- # weight for newly admitted spellings: native absent weight is zero whereas
- # the historical adapter's missing-weight default is one.
- follow_cursor_changed=False
- if random_size_qt and 'ShapeDynamics/followCursor' in values:
-  key='ShapeDynamics/followCursor';value=values[key]
-  if not isinstance(value,str):raise ValueError('Unsupported Spray follow cursor boolean type')
-  original=next((p for p in root.findall('param') if p.get('name')==key),None)
-  follow_cursor_changed=shape_enabled_new or value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
-  if follow_cursor_changed:
-   values[key]='false' if value.lower() in ('','0','false') else 'true'
-   if values[key]=='true':
-    weight=values.get('ShapeDynamics/followCursorWeigth','0')
-    if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray follow cursor requires finite weight')
-    n=float(weight)
-    if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow cursor weight outside0..1')
-    values['ShapeDynamics/followCursorWeigth']=str(n)
- # The native drawing-angle follower is also getBool/getDouble. As with
- # followCursor, use native zero for a missing weight in newly admitted Qt spellings.
- follow_angle_changed=False
- if random_size_qt and 'ShapeDynamics/followDrawingAngle' in values:
-  key='ShapeDynamics/followDrawingAngle';value=values[key]
-  if not isinstance(value,str):raise ValueError('Unsupported Spray follow drawing angle boolean type')
-  original=next((p for p in root.findall('param') if p.get('name')==key),None)
-  follow_angle_changed=shape_enabled_new or value.lower() not in ('','0','false','1','true') or original is not None and original.get('type')=='bytearray'
-  if follow_angle_changed:
-   values[key]='false' if value.lower() in ('','0','false') else 'true'
-   if values[key]=='true':
-    weight=values.get('ShapeDynamics/followDrawingAngleWeigth','0')
-    if not isinstance(weight,str) or re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',weight.strip()) is None:
-     raise ValueError('Noncanonical Spray follow drawing angle requires finite weight')
-    n=float(weight)
-    if not math.isfinite(n) or not 0<=n<=1:raise ValueError('Noncanonical Spray follow drawing angle weight outside0..1')
-    values['ShapeDynamics/followDrawingAngleWeigth']=str(n)
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
  unused={'Flow','Softness','Sharpness','Scatter','Ratio','Mirror','Texture/Strength/','LightnessStrength','PaintThickness','Gradient','Hue','Saturation','Value','h','s','v','SmudgeRate','ColorRate','SmudgeRadius'}|({'Line width','Offset scale','Density'}if engine=='spraybrush'else set())
@@ -241,7 +109,7 @@ def lower194(data,root,params,name,catalog,external,resource):
   if p.tag=='param':node.remove(p)
  for k,v in values.items():
   if k.startswith('MaskingBrush/') and k!='MaskingBrush/Enabled':continue
-  original=next((p for p in root.findall('param') if p.get('name')==k),None)
+  original=next((p for p in reversed(root.findall('param')) if p.get('name')==k),None)
   attrs=dict(original.attrib) if original is not None else {'name':k}
   if k=='brush_definition' and text_warning:attrs.pop('type',None)
   if k in ('MaskingBrush/Enabled','PaintOpAction','PaintOpSettings/isAirbrushing'):
@@ -256,22 +124,6 @@ def lower194(data,root,params,name,catalog,external,resource):
   if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if spray_opacity_qt and k in ('SprayShape/width','SprayShape/height') and attrs.get('type')=='bytearray' and str(params.get('SprayShape/enabled','true')).lower() not in ('','0','false'):
-   attrs.pop('type')
-  if spray_opacity_qt and k=='Spray/diameter' and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if shape_enabled_new and k=='ShapeDynamics/enabled' and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if random_size_qt and k=='ShapeDynamics/randomSize' and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if random_size_qt and (k=='ShapeDynamics/fixedRotation' or k=='ShapeDynamics/fixedAngle' and values.get('ShapeDynamics/fixedRotation')=='true') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if random_rotation_changed and k in ('ShapeDynamics/randomRotation','ShapeDynamics/randomRotationWeight') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if follow_cursor_changed and k in ('ShapeDynamics/followCursor','ShapeDynamics/followCursorWeigth') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if follow_angle_changed and k in ('ShapeDynamics/followDrawingAngle','ShapeDynamics/followDrawingAngleWeigth') and attrs.get('type')=='bytearray':
    attrs.pop('type')
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
@@ -345,6 +197,5 @@ def lower194(data,root,params,name,catalog,external,resource):
  if ignored:result['compatibility'].append(compatibility('ignoredNative194','Native consumer does not instantiate these copied Pixel options: '+', '.join(sorted(set(ignored))), 'supported'))
  result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch','spraySourceTiming','sprayCurveAA')]
  result['compatibility'].append(compatibility('sketchSpray194','Whole native masks, per-request source inputs, selected composite and PaintingMode retained. Original mask/particle geometry and native selector call boundary remain independent; Qt/ICC/U8/native RNG/line pixel identity is not claimed.'))
- if fixed_angle_folded:result['compatibility'].append(compatibility('sprayFixedAngleTurns','Krita quint16 angle reduced modulo a full turn only when random/follow interpolation is disabled. Native floating-point and rasterization identity are not claimed.'))
  if text_warning:result['compatibility'].append(compatibility('nativeText194',text_warning))
  image=Image.open(io.BytesIO(data));image.load();result.update(name=root.get('name')or name,preview=preset_preview(image));result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported'];finalize_identity(d,data);return result
