@@ -1,3 +1,4 @@
+import { markerCompositeProgram, type MarkerComposite } from '@grafetto/shared'
 import {hasParticleWideScope} from '@grafetto/shared'
 import {assertWideRandomMask190} from './wideRandomMask190'
 import {hatchingWash263Binding} from '../presets/hatchingWash263'
@@ -182,7 +183,7 @@ export class BrushPainter {
     try{
       if(prepare){
         if((brush?.version===195||brush?.version===209||brush?.version===273)&&brush.tangentNormal?.sharpnessChecked){if(brush.tangentNormal.alphaDarken)this.prepareTangentWashLines();else this.prepareSketchLines()}
-        if(brush?.markerComposite)this.prepareCompositeEffects(true)
+        if(brush?.markerComposite)this.prepareMarkerComposite(brush.markerComposite)
         if(brush&&usesNativeSketchSpray(brush)){this.prepareCompositeEffects(true);if(brush.sketch){this.prepareSketchLines();if(brush.behavior?.rendering?.accumulation==='alphaDarken')this.prepareBristleWash()}if(brush.spray){this.prepareSprayShapes();this.prepareSprayImages();this.prepareSpraySources(false,true);this.prepareSpraySources(true,true)}}
         if(brush&&usesNativePixelMaterials(brush)){
           this.prepareStampEffects(usesFilteredPixelGradient(brush),textureMaterialVariant(brush,true))
@@ -428,6 +429,12 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   prepareProcedural(): void { this.behavior.prepareProcedural() }
   private imageDimensionLimit(): number { return this.maximumImageSide ??= this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number }
   prepareStampEffects(filteredGradient=false,textureLightness:TextureMaterialVariant=false):void{this.imageDimensionLimit();this.behavior.prepareStampEffects(filteredGradient,textureLightness)}
+  prepareMarkerComposite(mode:MarkerComposite):void{
+    const program=markerCompositeProgram(mode)
+    if(program==='greater198')this.prepareGreaterComposite198()
+    else this.prepareCompositeEffects(program==='native194')
+    this.preparePixelModulo(mode)
+  }
   preparePixelModulo(mode:unknown):void{this.behavior.preparePixelModulo(mode)}
   prepareCompositeEffects(native194=false):void{this.behavior.prepareCompositeEffects(native194)}
   prepareGreaterComposite198():void{this.behavior.prepareGreaterComposite198()}

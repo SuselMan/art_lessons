@@ -507,7 +507,7 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
   }
   if(native194){
     const bank=createBrushBlendGLSL().replace('vec3 brushBlend(','vec3 nativeBlendBase194(')+`\nvec3 brushBlend(vec3 d,vec3 s,float mode){if(mode<27.5)return nativeBlendBase194(d,s,mode);vec3 du=floor(clamp(d,0.0,1.0)*255.0+0.5),su=floor(clamp(s,0.0,1.0)*255.0+0.5);return mode<28.5?clamp(du+su-127.0,0.0,255.0)/255.0:mode<29.5?clamp(du-su+127.0,0.0,255.0)/255.0:(255.0-abs(255.0-su-du))/255.0;}\n`;
-    return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
+    return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>31.5){gl_FragColor=base+vec4(pigment*alpha,alpha)*(1.0-base.a);return;}\n if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
   const modulo = `uniform highp sampler2D u_moduloTable;
@@ -521,7 +521,8 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);',
-      'vec3 blend=u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);')
+      // CFSoftLight uses sqrt even below 0.25, unlike CFSoftLightSvg (brushSoft).
+      'vec3 blend=u_blend==93.0 ? mix(b-(1.0-2.0*pigment)*b*(1.0-b),b+(2.0*pigment-1.0)*(sqrt(b)-b),step(vec3(0.5),pigment)) : u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);')
 }
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {

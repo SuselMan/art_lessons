@@ -138,7 +138,7 @@ import type { MaterialTextureGroup } from '../presets/brushMaterialPacking'
 import { advanceWashOpacity } from '../presets/brushWash'
 import { brushTextureApplication } from './brushTextureApplication'
 import { brushFootprintBounds, brushFootprintCopyRect } from './brushFootprint'
-import{ BRUSH_BLEND_MODES, type BrushBristle, type BrushDescriptor, type BrushTip, type Dab }from'@grafetto/shared'
+import{ rgbBlendCode as blend, markerCompositeProgram, type BrushBristle, type BrushDescriptor, type BrushTip, type Dab }from'@grafetto/shared'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
@@ -190,7 +190,7 @@ export interface BehaviorScratch extends BrushScratch {
 }
 const modes = ['lightGlaze', 'uniformGlaze', 'intenseGlaze', 'heavyGlaze', 'uniformBlend', 'intenseBlend', 'buildUp']
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
-const blend = (name: string | undefined): number => isPixelModuloMode(name)?92:name==='hsyTint'?86:name==='hsyLuminize'?87:name==='hsyIncreaseSaturation'?88:name==='hsyDecreaseSaturation'?89:name==='hsyIncreaseLuminosity'?90:name==='hsyDecreaseLuminosity'?91:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hslColor'?78:name==='hslHue'?79:name==='hslSaturation'?80:name==='hslIncreaseSaturation'?81:name==='hslDecreaseSaturation'?82:name==='hslLightness'?83:name==='hslIncreaseLightness'?84:name==='hslDecreaseLightness'?85:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hsvColor'?62:name==='hsvHue'?63:name==='hsvSaturation'?64:name==='hsvIncreaseSaturation'?65:name==='hsvDecreaseSaturation'?66:name==='hsvValue'?67:name==='hsvIncreaseValue'?68:name==='hsvDecreaseValue'?69:name==='hsiColor'?70:name==='hsiHue'?71:name==='hsiSaturation'?72:name==='hsiIncreaseSaturation'?73:name==='hsiDecreaseSaturation'?74:name==='hsiIntensity'?75:name==='hsiIncreaseIntensity'?76:name==='hsiDecreaseIntensity'?77:name==='allanon'?31:name==='grainMerge'?28:name==='grainExtract'?29:name==='negation'?30:name==='additiveSubtractive'?34:name==='arcTangent'?35:name==='geometricMean'?36:name==='parallel'?37:name==='gammaDark'?38:name==='gammaLight'?39:name==='gammaIllumination'?40:name==='glow'?41:name==='reflect'?42:name==='heat'?43:name==='freeze'?44:name==='glowHeat'?45:name==='heatGlow'?46:name==='reflectFreeze'?47:name==='freezeReflect'?48:name==='heatGlowFreezeReflectHybrid'?49:name==='interpolation'?50:name==='interpolation2x'?51:name==='penumbraA'?52:name==='penumbraB'?53:name==='penumbraC'?54:name==='penumbraD'?55:name==='softLightIFS'?56:name==='softLightPegtop'?57:name==='pNormA'?58:name==='pNormB'?59:name==='easyDodge'?60:name==='easyBurn'?61:Math.max(0, BRUSH_BLEND_MODES.indexOf(name as typeof BRUSH_BLEND_MODES[number]))
+
 type Uniforms = Record<string, WebGLUniformLocation | null>
 type BrushBounds = { minX: number; minY: number; maxX: number; maxY: number }
 const unionBounds = (a: BrushBounds | undefined, b: BrushBounds): BrushBounds => a ? ({
@@ -678,12 +678,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
-    if(brush.markerComposite||usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
+    if(brush.markerComposite){
+      const program=markerCompositeProgram(brush.markerComposite)
+      extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
+      if(!extendedComposite)throw Error('Round Marker composite not prepared')
+    }else if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
       if (extendedComposite && extendedComposite === this.extendedComposite) {
-        const mode = render?.blendMode
+        const mode = brush.markerComposite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
           const table = this.moduloTextures.get(mode)
           if (!table) throw Error('Pixel Modulo table is not prepared')
@@ -704,8 +708,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      gl.uniform1f(c.u_blend,render?.pixelComposite==='dissolve'?33:render?.pixelComposite==='greater'?32:nativeMode==='copy'?31:nativeMode==='grainMerge'?28:nativeMode==='grainExtract'?29:nativeMode==='negation'?30:blend(nativeMode??render?.blendMode))
-      if(render?.pixelComposite==='dissolve'){gl.uniform2f(c.u_dissolveOrigin,tile.originX,tile.originY);gl.uniform1f(c.u_dissolveSeed,((dissolveSeed%4093)+4093)%4093)}
+      const finalMode=nativeMode??render?.pixelComposite??render?.blendMode
+      const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
+      gl.uniform1f(c.u_blend,code)
+      if(finalMode==='dissolve'){gl.uniform2f(c.u_dissolveOrigin,tile.originX,tile.originY);gl.uniform1f(c.u_dissolveSeed,((dissolveSeed%4093)+4093)%4093)}
       gl.uniform1f(c.u_burntEdge, render?.burntEdges ?? 0)
       gl.uniform1f(c.u_burntBlend, blend(render?.burntEdgesMode))
       gl.uniform1f(c.u_edgePx, edge)

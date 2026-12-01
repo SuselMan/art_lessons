@@ -9,7 +9,7 @@ it('accepts only the bounded untimed marker root',()=>{
  expect(isBrushLibrary(library(d))).toBe(true)
  expect(isBrushLibrary(library({...d,behavior:{...d.behavior,rendering:{...d.behavior.rendering,blendMode:'multiply'}}}))).toBe(true)
  const timing={version:2,rate:20,hostRate:1,updateSpacingBetweenDabs:false,ignoreDistanceSpacing:false}
- for(const markerComposite of ['copy','grainMerge','grainExtract','negation']){
+ for(const markerComposite of ['copy','grainMerge','grainExtract','negation','allanon','behind','greater','dissolve','hslColor','modulo_shift','softLightPhotoshop']){
   const timed={...d,version:195,markerComposite,behavior:{...d.behavior,timing}}
   expect(resolveStationary195Role(timed)).toEqual({family:'pixel',variant:'roundMarker',callback:'refreshOnly'})
   expect(isBrushLibrary(library(timed))).toBe(true)

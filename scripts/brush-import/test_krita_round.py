@@ -233,6 +233,17 @@ class RoundMarkerTests(unittest.TestCase):
             self.assertEqual((timed['version'],timed['markerComposite']),(195,mode))
             validate_portable195(timed,{},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={})
 
+    def test_final_marker_composites_use_shared_rgb_registry(self):
+        for raw,mode in [('interpolation 2x','interpolation2x'),('modulo_shift','modulo_shift'),
+                         ('color_hsl','hslColor'),('allanon','allanon'),('behind','behind'),
+                         ('greater','greater'),('dissolve','dissolve'),('soft_light','softLightPhotoshop')]:
+            with self.subTest(raw=raw):
+                d=self.read({'CompositeOp':raw})['descriptor']
+                self.assertEqual((d['version'],d['markerComposite'],d['behavior']['rendering']['blendMode']),(258,mode,'normal'))
+                convert.validate_portable_profile(d)
+        for raw,mode in [('inverse_subtract','linearBurn'),('equivalence','difference'),('soft_light_svg','softLight')]:
+            self.assertEqual(self.read({'CompositeOp':raw})['descriptor']['behavior']['rendering']['blendMode'],mode)
+
     def test_eraser_overrides_stored_composite(self):
         baseline=self.read({'EraserMode':'true'})['descriptor']
         for mode in ('multiply','copy','unknown-mode'):

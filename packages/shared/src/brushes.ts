@@ -308,7 +308,7 @@ export type BrushCategory = 'line' | 'paint' | 'wet' | 'soft' | 'texture' | 'sca
 export type BrushModel = 'ribbon' | 'stamp' | 'mixer'
 
 export interface BrushDescriptor {
-  markerComposite?: 'copy' | 'grainMerge' | 'grainExtract' | 'negation'
+  markerComposite?: import('./brushRgbComposite.js').MarkerComposite
   behavior?: BrushBehavior
   /** Stable across versions — it is half of the recorded preset token. */
   id: string

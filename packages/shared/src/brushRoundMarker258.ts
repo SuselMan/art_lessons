@@ -1,3 +1,4 @@
+import { isMarkerComposite } from './brushRgbComposite.js'
 import { BRUSH_BLEND_MODES, isBrushBehavior } from './brushBehavior.js'
 import { isBrushCurve } from './brushCurves.js'
 
@@ -28,6 +29,6 @@ export function hasRoundMarker258Scope(value:unknown,timed=false):boolean {
  const controls=behavior.spacing.dynamics
  if(controls!==undefined&&!markerControls(controls))return false
  const r=behavior.rendering
- if(value.markerComposite!==undefined&&(!['copy','grainMerge','grainExtract','negation'].includes(String(value.markerComposite))||behavior.erase||!object(r)||r.blendMode!=='normal'))return false
+ if(value.markerComposite!==undefined&&(!isMarkerComposite(value.markerComposite)||behavior.erase||!object(r)||r.blendMode!=='normal'))return false
  return object(r)&&keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode'])&&r.mode==='buildUp'&&r.accumulation==='maxAlpha'&&BRUSH_BLEND_MODES.some(mode=>mode===r.blendMode&&mode!=='hardMix')&&(!behavior.erase||r.blendMode==='normal')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
 }

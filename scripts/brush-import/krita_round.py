@@ -88,11 +88,13 @@ def roundmarker_preset(data, root, params, name):
     # The marker builds its max-alpha coverage before the painter composites
     # the complete stroke onto the destination. Erase overrides the stored ID.
     from filter_mask192 import MODES
-    from color_smudge193 import NATIVE_MODES
-    special=NATIVE_MODES.get(composite) if not eraser else None
-    if special not in ('grainMerge','grainExtract','negation'):special=None
-    if composite=='copy' and not eraser:special='copy'
-    blend_mode='normal' if eraser or special else MODES.get(composite)
+    from pixel_rgb_modes import PIXEL_RGB_MODES
+    extended=PIXEL_RGB_MODES.get(composite)
+    special=composite if composite in ('copy','behind','greater','dissolve') else extended
+    if composite=='soft_light':special='softLightPhotoshop'
+    if eraser or special in MODES.values():special=None
+    blend_mode='normal' if eraser or special else MODES.get(composite,extended)
+    if composite=='soft_light_svg' and not eraser:blend_mode='softLight'
     if blend_mode is None or _native_bool(params,'Krita/erase'):
         raise ValueError('Unsupported round-marker compositing: '+str(composite))
 
@@ -168,6 +170,7 @@ def roundmarker_preset(data, root, params, name):
         if has_round_marker258_scope(candidate):d=candidate
         elif size_controls or spacing_controls:raise ValueError("Unsupported Round Marker request dynamics")
     notes = [compatibility('roundMarker', 'Native circular band and max-alpha stroke primitive selected; diameter, base spacing and OpacityValue retained in the descriptor. Host opacity, direct fallback and device/source pixel equivalence still require comparison.')]
+    if special=='dissolve':notes.append(compatibility('roundMarkerDissolve','Binary opacity uses the recorded stroke seed and world coordinates. Krita uses a thread-local generator, so the exact speckle pattern differs.','approximate'))
     if special=='copy':notes.append(compatibility('roundMarkerCopy','Copies premultiplied stroke RGBA over the allocated 64px temporary-device tiles, including transparent source pixels. The write region follows each aligned native marker iterator.'))
     if d['version']==258:notes.append(compatibility('roundMarkerSmallSize','Captured double source size and response control small-diameter admission before marker state changes. The next request uses the native minimum spacing after rejection; pressure-curve sampling, full spacing cadence, host LOD and native/GPU pixels remain unverified.','approximate'))
     if eraser:notes.append(compatibility('roundMarkerEraser','EraserMode or CompositeOp=erase uses max-alpha marker coverage with the existing erase composite; EraserMode overrides the stored CompositeOp. Host opacity, canvas symmetry, direct fallback and native result remain unverified.','approximate'))

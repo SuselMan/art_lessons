@@ -48,6 +48,7 @@ export * from './brushes.js'
 export {bristleSaturationProfileBytes} from './bristleSaturationProfile.js'
 export * from './brushDefinition.js'
 export * from './brushBehavior.js'
+export * from './brushRgbComposite.js'
 
 export * from './brushCurves.js'
 export { hasRoundMarker258Scope } from './brushRoundMarker258.js'

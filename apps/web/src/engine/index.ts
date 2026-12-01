@@ -4379,7 +4379,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'nativeSpray194'){this._brush.prepareSpraySources(false,true);this._brush.prepareSpraySources(true,true)}
       else if(painter === 'compositeEffects'){
         this._brush.prepareCompositeEffects()
-        this._brush.preparePixelModulo(descriptor.behavior?.rendering?.blendMode)
+        this._brush.preparePixelModulo(descriptor.markerComposite??descriptor.behavior?.rendering?.blendMode)
       }
       else if(painter === 'greater198')this._brush.prepareGreaterComposite198()
       else if(painter === 'cloneBrush')this._brush.prepareClone()
@@ -9453,7 +9453,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._brush.preparePixelModulo(stamp.brush.behavior?.rendering?.blendMode)
     this._brush.prepareRecordedStampResources(stamp.brush)
     if(usesNativeSketchSpray(stamp.brush)?brushUsesGradient(stamp.brush):stamp.brush.model==='stamp'&&!stamp.brush.spray&&(stamp.brush.tip.color&&'gradient'in stamp.brush.tip.color||(stamp.brush.version===190||stamp.brush.version===191)&&brushUsesGradient(stamp.brush)))this._brush.preparePixelGradient(stamp.brush,execution)
-    if(stamp.brush.markerComposite)this._brush.prepareCompositeEffects(true)
+    if(stamp.brush.markerComposite)this._brush.prepareMarkerComposite(stamp.brush.markerComposite)
     if((stamp.brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||stamp.brush.behavior?.rendering?.blendMode==='kritaHardMix'))this._brush.prepareCompositeEffects()
     if(stamp.brush.behavior?.rendering?.pixelComposite==='greater')this._brush.prepareGreaterComposite198()
     if(brushUsesStampEffects(stamp.brush))this._brush.prepareStampEffects(usesFilteredPixelGradient(stamp.brush),textureMaterialVariant(stamp.brush))
