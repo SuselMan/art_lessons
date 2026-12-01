@@ -45,8 +45,7 @@ class ParticleImplicitWash(unittest.TestCase):
 
     def test_existing_limits_are_not_bypassed_by_missing_action(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for i,extra in enumerate(('<param name="EraserMode">true</param>',
-                                      '<param name="Krita/erase">true</param>',
+            for i,extra in enumerate(('<param name="Krita/erase">true</param>',
                                       '<param name="CompositeOp">multiply</param>',
                                       '<param name="Particle/count">500</param><param name="Particle/iterations">200</param>',
                                       TIMER+'<param name="PaintOpSettings/ignoreSpacing">true</param>')):

@@ -1233,7 +1233,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             return with_resource_notes(lower_particle_mask212(data,root,params,name,catalog,external))
         from krita_particle import particle_preset
         result=particle_preset(data,root,params,name,catalog,external,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY))
-        if depth and result['descriptor']['version'] in (271,272):raise ValueError('Wide Particle requires a root preset')
+        if depth and result['descriptor']['version'] in (271,272,293):raise ValueError('Wide Particle and Particle Wash erase require a root preset')
         return with_resource_notes(result)
     if engine == 'gridbrush':
         from krita_grid import grid_preset

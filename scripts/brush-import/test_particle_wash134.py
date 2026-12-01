@@ -19,6 +19,21 @@ class ParticleWash134(unittest.TestCase):
   for action,version,law in[('2',134,'alphaDarken'),('1',49,'directOver')]:
    with tempfile.TemporaryDirectory()as tmp:
     c,raw=self.native(tmp,action);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['behavior']['rendering']['accumulation'],law);self.assertEqual(d['particle'],{'version':1,'count':65,'iterations':15,'gravity':.906,'weight':.06,'scaleX':1,'scaleY':1});self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);self.assertEqual(c.assets,{});self.assertEqual(particle_wash134_scope(d),action=='2')
+ def test_native_erase_keeps_full_request_wash(self):
+  for count,iterations,version in [('65','15',293),('500','200',271)]:
+   with tempfile.TemporaryDirectory() as tmp:
+    extra={'EraserMode':'TRUE','CompositeOp':'multiply',
+           'Particle/count':count,'Particle/iterations':iterations}
+    catalog,_=self.native(tmp,extra=extra)
+    brush=catalog.brushes[0]['descriptor']
+    self.assertEqual(brush['version'],version)
+    self.assertIs(brush['behavior']['erase'],True)
+    self.assertEqual(brush['behavior']['rendering']['accumulation'],'alphaDarken')
+    path=Path(tmp)/'erase.grafetto-brushes.json'
+    path.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
+    restored=Catalog(Path(tmp)/'restored')
+    portable_bundle(path,restored)
+    self.assertEqual(restored.brushes,catalog.brushes)
  def test_portable134_closed_parent_and_population_reject_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp);env={'library':c.write(),'assets':{}};path=Path(tmp)/'Own.grafetto-brushes.json';path.write_text(json.dumps(env));good=Catalog(Path(tmp)/'positive');portable_bundle(path,good);self.assertEqual(good.brushes,c.brushes)

@@ -21,7 +21,7 @@ import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
 import {hasGihRandom234Scope} from './brushGihRandom234.js'
 import {capturesThinPixelGeometry,hasPixelThin233Scope} from './brushPixelThin233.js'
 import {hasBristleErase226Scope} from './brushBristle.js'
-import {hasParticleWideScope,hasParticleErase232Scope} from './brushParticle.js'
+import {hasParticleWideScope,hasParticleErase232Scope,hasParticleWash134Scope} from './brushParticle.js'
 import {hasPixelPressureIn231Scope} from './brushPressureIn231.js'
 import {hasPixelDarken230Scope} from './brushDarken230.js'
 import {hasKritaTilt215Controls,hasKritaTilt215Scope,hasSketchTilt194Scope,hasSmudgeTilt193Scope,hasFilterTilt192Scope,hasCloneTiltScope,hasTangentTiltScope,hasStationaryRateTiltScope} from './brushKritaTilt215.js'
@@ -660,6 +660,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===237||record(d.behavior)&&record(d.behavior.rendering)&&['grainMerge','grainExtract'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGrain237Scope(d)))return false
     if((d.version===236||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='allanon')&&(maskRoot!==undefined||!hasPixelAllanon236Scope(d)))return false
     if((d.version===233||d.version===277)&&(maskRoot!==undefined||!hasPixelThin233Scope(d)))return false
+    if(d.version===293&&(maskRoot!==undefined||!hasParticleWash134Scope(d)))return false
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
