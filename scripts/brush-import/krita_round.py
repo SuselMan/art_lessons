@@ -89,7 +89,12 @@ def roundmarker_preset(data, root, params, name):
     # The marker builds its max-alpha coverage before the painter composites
     # the complete stroke onto the destination. Erase overrides the stored ID.
     from filter_mask192 import MODES
-    blend_mode='normal' if eraser else MODES.get(composite)
+    from color_smudge193 import NATIVE_MODES
+    special=NATIVE_MODES.get(composite) if not eraser and not TIMING195.get() else None
+    if special not in ('grainMerge','grainExtract','negation'):special=None
+    if composite=='copy' and not eraser:
+        raise ValueError('Unsupported round-marker compositing: COPY requires the allocated native temporary-device region, including transparent pixels')
+    blend_mode='normal' if eraser or special else MODES.get(composite)
     if blend_mode is None or _native_bool(params,'Krita/erase'):
         raise ValueError('Unsupported round-marker compositing: '+str(composite))
 
@@ -146,6 +151,7 @@ def roundmarker_preset(data, root, params, name):
                      'rendering': {'mode': 'buildUp', 'accumulation': 'maxAlpha',
                                    'blendMode': blend_mode, 'wetEdges': 0, 'burntEdges': 0,
                                    'burntEdgesMode': 'multiply'}}
+    if special:d['markerComposite']=special
     if eraser:d['behavior']['erase']=True
     # The scoped marker profile records native size/scale in double precision.
     # Keep every unhandled/timed marker on its previous rendering version.
