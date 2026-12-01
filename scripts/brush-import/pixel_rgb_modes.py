@@ -30,6 +30,8 @@ PIXEL_RGB_MODES = {
     'penumbra b': 'penumbraB',
     'penumbra c': 'penumbraC',
     'penumbra d': 'penumbraD',
+    'shade_ifs_illusions': 'shadeIFS',
+    'fog_darken_ifs_illusions': 'fogDarkenIFS',
     'soft_light_ifs_illusions': 'softLightIFS',
     'soft_light_pegtop_delphi': 'softLightPegtop',
     'pnorm_a': 'pNormA',

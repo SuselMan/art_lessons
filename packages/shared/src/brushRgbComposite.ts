@@ -4,6 +4,8 @@ import { isPixelModuloMode, type PixelModuloMode } from './brushPixelModulo.js'
 /** Numeric ABI of createBrushBlendGLSL, shared by final layer composites. */
 const rgbCodes = {
   softLightPhotoshop: 93,
+  shadeIFS: 94,
+  fogDarkenIFS: 95,
   grainMerge: 28,
   grainExtract: 29,
   negation: 30,

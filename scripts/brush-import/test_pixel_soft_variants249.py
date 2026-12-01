@@ -23,7 +23,7 @@ class PixelSoftVariants249(unittest.TestCase):
     f.write_text(json.dumps(bad))
     with self.assertRaises(ValueError):portable_bundle(f,Catalog(root/('bad-'+change)))
  def test_all_public_modes(self):
-  for native,mode in (('soft_light_ifs_illusions','softLightIFS'),('soft_light_pegtop_delphi','softLightPegtop')):
+  for native,mode in (('soft_light_ifs_illusions','softLightIFS'),('soft_light_pegtop_delphi','softLightPegtop'),('shade_ifs_illusions','shadeIFS'),('fog_darken_ifs_illusions','fogDarkenIFS')):
    with self.subTest(native=native),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode=native));c=Catalog(root/'out');convert_krita(p,c)
     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],249);self.assertEqual(d['behavior']['rendering']['blendMode'],mode)
@@ -31,12 +31,12 @@ class PixelSoftVariants249(unittest.TestCase):
   from convert import validate_portable_mixer,validate_portable_profile
   from test_krita_color_smudge import ColorSmudgeImportTests
   smudge=ColorSmudgeImportTests().brush({'SmudgeRateUseNewEngine':'true'}).brushes[0]['descriptor']
-  for mode in ('softLightIFS','softLightPegtop'):
+  for mode in ('softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS'):
    d=copy.deepcopy(smudge);d['mixer']['colorRateComposite']=mode
    with self.assertRaises(ValueError):validate_portable_mixer(d)
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode='soft_light_ifs_illusions'));c=Catalog(root/'out');convert_krita(p,c);base=c.brushes[0]['descriptor']
-   for mode in ('softLightIFS','softLightPegtop'):
+   for mode in ('softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS'):
     with self.subTest(burnt=mode):
      d=copy.deepcopy(base);d['version']=27;d['behavior']['rendering']['blendMode']='normal';d['behavior']['rendering']['burntEdgesMode']=mode
      with self.assertRaisesRegex(ValueError,'Extended composite is rendering-only'):validate_portable_profile(d)
