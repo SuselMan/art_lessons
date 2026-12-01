@@ -6,7 +6,7 @@ export interface BrushClone {version:1;moveSourcePoint:boolean;source?:'projecti
 export function usesNativeCloneErase(value:unknown):boolean {
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!record(value))return false
- const textured=value.version===218||value.version===219||value.version===220||value.version===221
+ const textured=value.version===218||value.version===219||value.version===220||value.version===221||(value.version===195&&value.texture!==undefined)
  if(!textured&&value.version!==149&&value.version!==152&&value.version!==195&&value.version!==213&&value.version!==294)return false
  const {behavior,tip}=value
  return record(value.clone)&&record(value.cloneSourceOrigin)&&record(behavior)&&behavior.erase===true
@@ -52,22 +52,26 @@ export function hasCloneHealing152Scope(v:unknown,policy?:BrushStructurePolicy):
  if(!obj(v)||!obj(v.clone)||!obj(v.behavior)||!obj(v.tip))return false
  const c=v.clone,b=v.behavior,t=v.tip,r=b.rendering
  if(Object.keys(c).length!==(c.source===undefined?4:5)||Object.keys(c).some(k=>!['version','moveSourcePoint','sourcePolicy','healing','source'].includes(k))||c.version!==1||typeof c.moveSourcePoint!=='boolean'||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas')return false
- if(!Number.isInteger(v.version)||Number(v.version)<152||v.model!=='stamp'||v.paperInteraction!==0||['mixer','scatter','texture','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>v[k]!==undefined&&!(k==='texture'&&v.version===221&&hasCloneTexture218Scope(v))))return false
+ if(!Number.isInteger(v.version)||Number(v.version)<152||v.model!=='stamp'||v.paperInteraction!==0||['mixer','scatter','texture','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>v[k]!==undefined&&!(k==='texture'&&(v.version===221||stationary)&&hasCloneTexture218Scope(v))))return false
  if(!['round','bitmap','procedural'].includes(String(t.kind))||['color','material','imageSampling','animation','autoNoise','autoShape'].some(k=>t[k]!==undefined))return false
  if(b.version!==2||Object.keys(b).some(k=>!['version',...(stationary?['timing']:[]),...(usesNativeCloneErase(v)?['erase']:[]),'rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'].includes(k)))return false
  if(['dynamics','modulations'].some(k=>{const x=b[k];return obj(x)&&['hue','saturation','brightness','lightnessStrength'].some(h=>x[h]!==undefined)}))return false
  return obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.luminance&&!r.gammaCorrect
 }
 
-/** Root non-healing Clone whose static scalar pattern modifies dab coverage. */
+/** Root Clone whose static scalar pattern modifies dab coverage. */
 export function hasCloneTexture218Scope(value:unknown):boolean {
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- if(!obj(value)||value.version!==218&&value.version!==219&&value.version!==220&&value.version!==221||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
+ if(!obj(value)||value.version!==195&&value.version!==218&&value.version!==219&&value.version!==220&&value.version!==221||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.clone)||!obj(value.texture)||!obj(value.behavior)||!obj(value.tip))return false
  const c=value.clone,t=value.texture,b=value.behavior,tip=value.tip,app=t.application,r=b.rendering
+ const timed=value.version===195
+ if(timed ? !obj(b.timing)||b.timing.version!==2||b.timing.rateDynamics!==undefined||b.timing.hostOnly!==undefined : b.timing!==undefined)return false
+ let variant=value.version
+ if(timed)variant=c.healing!==undefined?221:c.source!==undefined?219:218
  const erase=usesNativeCloneErase(value)
- if((value.version===218 ? Object.keys(c).length!==2 : value.version===220 ? Object.keys(c).length!==(c.localSourcePolicy===undefined?3:4)||c.localSourcePolicy!==undefined&&c.localSourcePolicy!=='canonical-begin-v1'||c.moveSourcePoint!==true||c.resetSourcePoint!==true : value.version===221 ? (Object.keys(c).length!==(c.source===undefined?4:5)||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas') : Object.keys(c).length!==4||c.source!=='projectionCanvas'||c.sourcePolicy!=='canonical-begin-v1')||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!TEXTURE191_APPLICATIONS.some(mode=>mode===app.mode)||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined&&!erase)return false
+ if((variant===218 ? Object.keys(c).length!==2 : variant===220 ? Object.keys(c).length!==(c.localSourcePolicy===undefined?3:4)||c.localSourcePolicy!==undefined&&c.localSourcePolicy!=='canonical-begin-v1'||c.moveSourcePoint!==true||c.resetSourcePoint!==true : variant===221 ? (Object.keys(c).length!==(c.source===undefined?4:5)||c.healing!=='lab-ratio-v1'||c.sourcePolicy!=='canonical-begin-v1'||c.source!==undefined&&c.source!=='projectionCanvas') : Object.keys(c).length!==4||c.source!=='projectionCanvas'||c.sourcePolicy!=='canonical-begin-v1')||c.version!==1||typeof c.moveSourcePoint!=='boolean'||!obj(app)||Object.keys(app).length!==2||!TEXTURE191_APPLICATIONS.some(mode=>mode===app.mode)||typeof app.soft!=='boolean'||t.material!==undefined||t.eraseId!==undefined&&!erase)return false
  if(!['round','bitmap','procedural'].includes(String(tip.kind))||obj(tip.profile)&&tip.profile.kind!=='standard')return false
  if(['mixer','scatter','wet','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mypaint','tangentNormal'].some(k=>value[k]!==undefined)||['color','material','animation','autoNoise','autoShape','imageSampling'].some(k=>tip[k]!==undefined))return false
- if(['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true&&!erase)return false
+ if(['dual','wetMix','taper','grain'].some(k=>b[k]!==undefined)||b.erase===true&&!erase)return false
  return obj(r)&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

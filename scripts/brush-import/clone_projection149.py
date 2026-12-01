@@ -1,7 +1,7 @@
 """Closed portable merged Clone opt-in. Historical Clone54 is untouched."""
 def uses_native_clone_erase(d):
     b=d.get('behavior');t=d.get('tip')
-    textured=d.get('version') in (218,219,220,221)
+    textured=d.get('version') in (218,219,220,221) or (d.get('version')==195 and 'texture' in d)
     return ((textured or d.get('version') in (149,152,195,213,294)) and isinstance(d.get('clone'),dict)
             and isinstance(d.get('cloneSourceOrigin'),dict) and isinstance(b,dict) and b.get('erase') is True
             and isinstance(t,dict) and not any(k in t for k in ('color','material','imageSampling','animation','autoNoise'))

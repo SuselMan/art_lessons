@@ -60,7 +60,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if d.get('paperInteraction')!=0 or b.get('version')!=2 or any(k in b for k in('dual','wetMix','taper')):raise ValueError('Invalid native195 family behavior')
         if family in('particle','curveTrace','bristle','hatching','experiment','mypaint','clone','tangentNormal')and d.get('model')!='stamp':raise ValueError('Native195 family requires stamp')
         if family in('deform','grid')and d.get('model')!='mixer':raise ValueError('Native195 family requires mixer')
-        if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','texture','scatter'))and family!='tangentNormal':raise ValueError('Invalid native195 family tip/material')
+        if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','scatter'))and family!='tangentNormal' or 'texture'in d and family not in ('clone','tangentNormal'):raise ValueError('Invalid native195 family tip/material')
         if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching','curveTrace')else('directOver',)):raise ValueError('Invalid native195 family composite')
         if family=='hatching' and r.get('accumulation')=='alphaDarken':
             from hatching_wash223 import hatching_timed_wash195_scope
@@ -90,10 +90,14 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         elif family=='clone':
             obj(v,{'version':exact(1),'moveSourcePoint':boolean},{'source':exact('projectionCanvas'),'sourcePolicy':exact('canonical-begin-v1'),'healing':exact('lab-ratio-v1')})
             if ('source'in v or'healing'in v)!=('sourcePolicy'in v):raise ValueError('Invalid native195 Clone source pair')
+            from clone_texture218 import clone_texture218_scope
+            if 'texture'in d and not clone_texture218_scope(d):raise ValueError('Invalid native195 Clone scalar texture')
             from clone_projection149 import uses_native_clone_erase
             if b.get('erase') is True and not uses_native_clone_erase(d):raise ValueError('Invalid native195 Clone erase')
             if ('source'in v or'healing'in v) and any(k in t for k in('color','material','imageSampling','animation','autoNoise')):raise ValueError('Invalid native195 Clone captured source role')
-            if 'healing'in v and'autoShape'in t:raise ValueError('Invalid native195 Clone healing tip')
+            if 'healing'in v:
+                from clone_healing152 import validate_clone_healing152
+                validate_clone_healing152(d)
         elif family=='tangentNormal' and v.get('version')==274:
             from tangent_wash136 import tangent_wash136_scope
             if not tangent_wash136_scope(d):raise ValueError('Invalid timed Tangent Flow Wash')

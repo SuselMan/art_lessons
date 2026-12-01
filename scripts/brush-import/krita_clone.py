@@ -95,7 +95,6 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     d=result['descriptor'];radial_aa=d.get('version')==199
     d.update(version=54,model='stamp',category='paint',paperInteraction=0)
     texture_candidate=allow_reset and bool(d.get('texture'))
-    if erase and texture_enabled and TIMING195.get():raise ValueError('Native195 Clone erase requires an untextured source')
     if erase and texture_enabled and not texture_candidate:raise ValueError('Clone erase requires the authored scalar pattern')
     if healing and any(k in d and not (k=='texture' and texture_candidate) for k in('mixer','scatter','texture','wet')):raise ValueError('Healing152 does not discard active source modifiers')
     for key in ('mixer','scatter','wet'):d.pop(key,None)
@@ -133,7 +132,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if erase:note=compatibility('cloneErase','Native Clone composes the sampled alpha with masked COPY in the temporary stroke. Final ERASE uses the temporary alpha times stroke opacity against the original destination. Source rounding and ICC identity remain qualified. '+timer_note)
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. Masked COPY retains transparent source pixels when replacing a prior dab in the temporary stroke. Final composite applies the stroke once. ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke before the final layer composite. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
-    if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
+    if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. '+timer_note+' Native U8/ICC/sampling identity is not claimed.','supported')
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this preset uses normal OVER.','supported'))

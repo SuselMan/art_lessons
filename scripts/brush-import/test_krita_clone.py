@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile,unittest
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import DEFAULT_NATIVE_INPUT_POLICY,preset
 class CloneTests(unittest.TestCase):
     def convert(self,extra='',mode='normal'):
         with tempfile.TemporaryDirectory()as d:return preset(kpp(engine='duplicate',mode=mode,resources=extra),'clone.kpp',Catalog(Path(d)),{})
@@ -176,6 +176,12 @@ class CloneTests(unittest.TestCase):
             catalog=Catalog(Path(folder))
             d=preset(kpp(engine='duplicate',resources=base),'clone.kpp',catalog,{'pattern.png':png.getvalue()})['descriptor']
             self.assertEqual(d['version'],218)
+            self.assertTrue(d['behavior']['erase'])
+            self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+            timed=base+'<param name="PaintOpSettings/isAirbrushing">true</param>'
+            d=preset(kpp(engine='duplicate',resources=timed),'timed.kpp',catalog,{'pattern.png':png.getvalue()},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)['descriptor']
+            self.assertEqual(d['version'],195)
+            self.assertEqual(d['behavior']['timing']['version'],2)
             self.assertTrue(d['behavior']['erase'])
             self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
 
