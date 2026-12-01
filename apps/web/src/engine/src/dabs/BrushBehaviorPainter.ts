@@ -146,7 +146,8 @@ import type { PencilPreset } from '../presets/pencilPresets'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
 import { digitalBrushCeiling, brushDabRandom, curveAt, type BrushPressureSettings } from '../presets/digitalBrushPresets'
 import type { BrushTextureId, TipMaskId } from '../presets/tipMasks'
-import { BRUSH_COMPOSITE_FRAG, createBrushCompositeFragment, BRUSH_STAMP_FRAG, createBrushStampFragment } from '../raster/brushBehaviorShaders'
+import { BRUSH_COMPOSITE_FRAG, createBrushCompositeFragment, BRUSH_STAMP_FRAG, createBrushStampFragment, colorSourceStampFragment } from '../raster/brushBehaviorShaders'
+import { brushCapturesColorSourcePattern, brushPixelColorSource, colorSourceNoisePixels, colorSourceOrigin, COLOR_SOURCE_NOISE_SIDE } from '../presets/brushColorSource'
 import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
@@ -278,6 +279,8 @@ export class BrushBehaviorPainter {
   private textureGradientStamp?:{program:WebGLProgram;uniforms:Uniforms;position:number}
   private lightnessStamp?:{program:WebGLProgram;uniforms:Uniforms;position:number}
   private gradientStamp?:{program:WebGLProgram;uniforms:Uniforms;position:number}
+  private readonly colorSourceStamps=new Map<string,{program:WebGLProgram;uniforms:Uniforms;position:number}>()
+  private colorSourceNoise?:WebGLTexture
   private effectsStamp?: {program:WebGLProgram;uniforms:Uniforms;position:number}
   private curveStamp?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private imageStamp?: { program: WebGLProgram; uniforms: Uniforms; position: number }
@@ -421,6 +424,27 @@ export class BrushBehaviorPainter {
     return this.circleStamp
   }
 
+  private colorSourceStamp(procedural:boolean,integerImages:boolean,radialCurves:boolean,autoNoise:boolean):{program:WebGLProgram;uniforms:Uniforms;position:number}{
+    const key=[procedural,integerImages,radialCurves,autoNoise].join()
+    let binding=this.colorSourceStamps.get(key)
+    if(!binding){
+      const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,colorSourceStampFragment(createBrushStampFragment(procedural,integerImages,radialCurves,autoNoise)))
+      binding={program,uniforms:getUniforms(gl,program,[...STAMP_UNIFORMS,...(autoNoise?NOISE_UNIFORMS:[]),'u_colorSource','u_colorSourceRect','u_colorSourceOrigin']),position:gl.getAttribLocation(program,'a_position')}
+      this.colorSourceStamps.set(key,binding)
+    }
+    return binding
+  }
+  private colorSourceNoiseTexture():WebGLTexture{
+    if(this.colorSourceNoise)return this.colorSourceNoise
+    const gl=this.ctx.gl,texture=gl.createTexture()
+    if(!texture)throw Error('Colour source noise texture allocation failed')
+    const previous=gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture|null
+    gl.bindTexture(gl.TEXTURE_2D,texture)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,COLOR_SOURCE_NOISE_SIDE,COLOR_SOURCE_NOISE_SIDE,0,gl.RGBA,gl.UNSIGNED_BYTE,colorSourceNoisePixels())
+    for(const [name,value] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,name,value)
+    gl.bindTexture(gl.TEXTURE_2D,previous)
+    return this.colorSourceNoise=texture
+  }
   prepareStampEffects(filteredGradient=false,textureLightness:TextureMaterialVariant=false):void{this.stampFor(true,true,true,true,filteredGradient,textureLightness)}
   prepareAutoNoise():void{this.prepareStampEffects()}
   prepareRadialCurves(): void { this.stampFor(true,true,true) }
@@ -1251,7 +1275,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Texture material maps the coloured dab, never the ordinary RGBA source.
     const tipGradientLut=originalRgba&&brush.tip.color&&'gradient' in brush.tip.color?gradientLut:undefined
     const imageResource=(id:TipMaskId,planes:readonly[string,string,string]|undefined)=>({id,grain:false,colorPlanes:planes,...(filteredGradient?{gradientSource:true as const}:tipGradientLut?{gradientMap:true as const,gradientLut:tipGradientLut}:{})})
-    const pattern=canvasPattern?execution?.brushSource?.pattern:undefined
+    const sourcePattern=brushCapturesColorSourcePattern(brush)
+    if(sourcePattern)assertBrushExecutionContext(brush,execution)
+    const pattern=canvasPattern||sourcePattern?execution?.brushSource?.pattern:undefined
+    const pixelSource=brushPixelColorSource(brush,pattern)
+    if(pixelSource&&(brush.hatching||mask190))throw Error('Pixel colour source is outside its closed scope')
     if(canvasPattern){assertBrushExecutionContext(brush,execution);this.sketchBatch?.assertPatternPrepared();if(!this.sketchBatch)throw Error('Pattern programs are not prepared')}
     const leaseGradientLut=mask190&&execution?.maskRole190?.needGradient?execution.brushSource?.gradient:gradientLut
     const releaseTextures = this.leaseTextures(maskResourceRoot190??brush,effectiveErase,leaseGradientLut,pattern)
@@ -1547,7 +1575,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const primaryTextureId=textureEraseId(brush.texture,effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
-    const selected = brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    if(pixelSource&&circleBand)throw Error('Pixel colour source is outside its closed scope')
+    const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
@@ -1639,6 +1668,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(u.u_paper, brush.paperInteraction)
       gl.uniform1f(u.u_texPeriod, period)
       gl.uniform2f(u.u_texOrigin, wrap(tile.originX), wrap(tile.originY))
+      if(pixelSource){
+        const view=pixelSource==='totalRandom'?undefined:canvasPatternView
+        if(pixelSource!=='totalRandom'&&(!view||pattern?.kind!=='rgba'))throw Error('Pattern colour source view is missing')
+        view?.assertCurrent()
+        const sourceTexture=view?view.texture:this.colorSourceNoiseTexture()
+        if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(sourceTexture))throw Error('Colour source sampler aliases its paint target')
+        gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,sourceTexture);gl.uniform1i(u.u_colorSource,7)
+        const rect=pattern?.kind==='rgba'&&view?pattern.sourceRect:{x:0,y:0,width:COLOR_SOURCE_NOISE_SIDE,height:COLOR_SOURCE_NOISE_SIDE}
+        gl.uniform4f(u.u_colorSourceRect,rect.x,rect.y,rect.width,rect.height)
+      }
       gl.uniform2f(u.u_grainTone, g?.brightness ?? 0, g?.contrast ?? 0)
       gl.uniform1f(u.u_grainBlend, g ? blend(g.blendMode) : 1)
       gl.uniform1f(u.u_dualHardness, secondary?.tip.hardness ?? 0.7)
@@ -1706,6 +1745,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const footprint=footprintFor(s,1)
           if(!footprint || footprint.maxX<tile.originX || footprint.maxY<tile.originY || footprint.minX>tile.originX+coverage.width || footprint.minY>tile.originY+coverage.height) continue
           beforeStamp?.(s)
+          if(pixelSource)gl.uniform3f(u.u_colorSourceOrigin,...colorSourceOrigin(pixelSource,s,tile.originX,tile.originY),pixelSource==='totalRandom'?COLOR_SOURCE_NOISE_SIDE:(pattern as {side:number}).side)
           if(noiseGrids&&noiseConfig){
             const grid=noiseGrids.get(s)
             if(!grid||s.autoNoiseKey===undefined)throw Error('Auto-mask noise grid was not prepared')

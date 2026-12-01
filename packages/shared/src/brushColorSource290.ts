@@ -1,5 +1,6 @@
-/** Closed ordinary Pixel brush whose color comes from Krita uniform_random. */
-export function hasPixelUniformRandom290Scope(value:unknown):boolean {
+import{isBrushColorSource}from'./brushBehavior.js'
+/** Closed ordinary Pixel brush whose color comes from a non-plain Krita ColorSource. */
+export function hasPixelColorSource290Scope(value:unknown):boolean {
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  if(!obj(value)||value.version!==290||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.tip)||!obj(value.behavior))return false
  const t=value.tip,b=value.behavior,r=b.rendering,s=b.colorSource
@@ -8,5 +9,5 @@ export function hasPixelUniformRandom290Scope(value:unknown):boolean {
  if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation)))return false
  // Krita applies Darken and HSV after selectColor; those combinations are not admitted here.
  if([b.dynamics,b.modulations].some(m=>m!==undefined&&(!obj(m)||['hue','saturation','brightness'].some(k=>m[k]!==undefined))))return false
- return obj(s)&&s.version===1&&s.kind==='uniformRandom'
+ return isBrushColorSource(s)
 }

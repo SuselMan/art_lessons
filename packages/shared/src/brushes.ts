@@ -242,7 +242,7 @@ export function brushForegroundRate(foreground:BrushForeground|undefined):BrushF
  return foreground && 'gradient' in foreground ? foreground.gradient : foreground
 }
 export function brushUsesGradient(brush:BrushDescriptor):boolean {
- const own=(b:BrushDescriptor):boolean=>b.texture?.material?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
+ const own=(b:BrushDescriptor):boolean=>b.texture?.material?.kind==='gradient' || b.behavior?.colorSource?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
  return own(brush) || (brush.version===190||brush.version===194||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
 }
 export function brushTipColorPlanes(tip:BrushTip,index=0):readonly [AssetId,AssetId,AssetId]|undefined {
@@ -516,7 +516,7 @@ export interface BrushLibrary {
 }
 
 import { hasRoundMarker258Scope,markerControls } from './brushRoundMarker258.js'
-import { hasPixelUniformRandom290Scope } from './brushUniformRandom290.js'
+import { hasPixelColorSource290Scope } from './brushColorSource290.js'
 
 /** These ordinary paintops apply an incremental alpha mask before their own compositing. */
 export function incrementalAlphaGeometryFamily(value: unknown): 'hatching' | 'clone' | 'tangentNormal' | undefined {
@@ -659,7 +659,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
-    if((d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined)&&(maskRoot!==undefined||!hasPixelUniformRandom290Scope(d)))return false
+    if((d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined)&&(maskRoot!==undefined||!hasPixelColorSource290Scope(d)))return false
     if(d.version===273&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===208&&(maskRoot!==undefined||!hasGridWash137Scope(d)))return false

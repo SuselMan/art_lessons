@@ -1,4 +1,5 @@
 import{hasExperimentCurrentPattern158Scope}from'./stationary195Scopes'
+import{brushCapturesColorSourcePattern}from'./brushColorSource'
 import { mask190RootExecution, mask190Role, type MaskRole190 } from './independentMask190'
 import{assertRecordedPen188Inputs}from './recordedPen188'
 import{hasTimeControl132,isPrimaryClockRead132Marker,isIndependentChildClock132Pair,isIndependentDrawingAnglePair,brushUsesGradient,isBrushSourceContext,copyBrushSourceContext,brushSourceKey,type BrushSourceContext, isBrushRandomSeeds, brushRequiresGeneratorDiameter,brushRequiresRandomContext, hasBrushSourceInputs, type BrushDescriptor, type BrushRandomSeeds, type Dab }from'@grafetto/shared'
@@ -19,7 +20,7 @@ const requiresContext = new WeakMap<BrushDescriptor, boolean>()
 export function requiresBrushExecutionContext(brush: BrushDescriptor): boolean {
   const known = requiresContext.get(brush)
   if(known !== undefined) return known
-  const result = (brush.version===278&&!!brush.dyna)||brushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)
+  const result = (brush.version===278&&!!brush.dyna)||brushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)||brushCapturesColorSourcePattern(brush)
   requiresContext.set(brush, result)
   return result
 }
@@ -49,7 +50,8 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
   if(brush.tangentNormal&&context?.brushSource?.normalRotation===undefined)throw Error('Normal brush requires recorded viewport rotation')
   if(brush.clone&&!context?.brushSource?.clone)throw Error('Clone requires a recorded source')
   if(brush.clone?.source==='projectionCanvas'&&!context?.brushSource?.projection)throw Error('Merged Clone149 requires recorded projection sources')
-  if(context?.brushSource?.pattern!==undefined&&!hasExperimentCurrentPattern158Scope(brush))throw Error('Captured pattern requires Experiment158')
+  if(context?.brushSource?.pattern!==undefined&&!hasExperimentCurrentPattern158Scope(brush)&&!brushCapturesColorSourcePattern(brush))throw Error('Captured pattern requires Experiment158 or a pattern colour source')
+  if(brushCapturesColorSourcePattern(brush)&&context?.brushSource?.pattern===undefined)throw Error('Pattern colour source requires captured canvas pattern or explicit none')
   if(hasExperimentCurrentPattern158Scope(brush)&&context?.brushSource?.pattern===undefined)throw Error('Experiment158 requires captured canvas pattern or explicit none')
   if(brushUsesGradient(brush)&&!context?.brushSource?.gradient)throw Error('Brush requires a captured canvas gradient')
   if(brush.behavior?.colorMix&&context?.brushSource?.background?.[3]!==255)throw Error('Pixel Color Mix requires a captured opaque background')

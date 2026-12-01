@@ -62,7 +62,7 @@ export interface BrushBehavior {
   /** Root Pixel foreground/background mixing, with the author's background captured per gesture. */
   colorMix?: { version: 1; value: number; pressure: BrushCurve }
   /** Krita uniform_random color source: one deterministic random RGB per dab. */
-  colorSource?: { version: 1; kind: 'uniformRandom' }
+  colorSource?: BrushColorSource
   /** Source step axes use actual diameter (or sqrt, linear below 1px).
    * Input responses scale the result before the per-axis .5px floor. */
   /** Axis scale affects source spacing only, independently of padded mask UVs.
@@ -174,8 +174,7 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false, 
   if(color!==undefined && (!obj(color) || !keys(color,['hue','saturation','value']) || !Object.entries(color).every(([key,v])=>key==='hue'&&obj(v)&&obj(v.combine)&&v.combine.policy==='native-hue-v1'?isCombinedBrushDynamic(v,true):key!=='hue'&&obj(v)&&obj(v.combine)&&v.combine.policy==='native-hsv-strength-v1'?isCombinedBrushDynamic(v,false,true):isBrushBehavior({version:2,dynamics:{size:v}})))) return false
   const mix=value.colorMix
   if(mix!==undefined&&(!obj(mix)||!keys(mix,['version','value','pressure'])||mix.version!==1||!n(mix.value)||!isBrushCurve(mix.pressure,1,256,true)))return false
-  const source=value.colorSource
-  if(source!==undefined&&(!obj(source)||!keys(source,['version','kind'])||source.version!==1||source.kind!=='uniformRandom'))return false
+  if(value.colorSource!==undefined&&!isBrushColorSource(value.colorSource))return false
   const mirror=value.mirror
   if(mirror!==undefined&&(!obj(mirror)||!keys(mirror,['horizontal','vertical','value','dynamics'])||typeof mirror.horizontal!=='boolean'||typeof mirror.vertical!=='boolean'||!mirror.horizontal&&!mirror.vertical||!n(mirror.value)||(mirror.dynamics!==undefined&&(!Array.isArray(mirror.dynamics)||mirror.dynamics.length>4||!mirror.dynamics.every(d=>isBrushBehavior({version:2,dynamics:{size:d}}))))))return false
   const r=value.rotation
@@ -243,4 +242,21 @@ export function isNativePressureRateTiming(value:unknown,allowFactors=false):val
  if(!('rateDynamics'in value))return true
  const controls=value.rateDynamics
  return allowFactors&&Array.isArray(controls)&&controls.length>=1&&controls.length<=4&&controls.every(control=>obj(control)&&['pressure','off'].includes(String(control.control))&&control.jitter===0&&control.combine===undefined)&&isBrushBehavior({version:2,timing:value})
+}
+
+/** Krita ColorSource kinds other than plain; gradient Mix 1.0 is the end colour. */
+export type BrushColorSource=
+  | { version: 1; kind: 'uniformRandom' | 'totalRandom' | 'pattern' | 'lockedPattern' }
+  | { version: 1; kind: 'gradient'; mix?: { value: number; pressure: BrushCurve } }
+export function isBrushColorSource(value:unknown):value is BrushColorSource {
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  const v=value as Record<string,unknown>
+  if(v.version!==1)return false
+  if(['uniformRandom','totalRandom','pattern','lockedPattern'].includes(String(v.kind)))return Object.keys(v).length===2
+  if(v.kind!=='gradient'||Object.keys(v).some(k=>!['version','kind','mix'].includes(k)))return false
+  const m=v.mix
+  if(m===undefined)return true
+  if(!m||typeof m!=='object'||Array.isArray(m))return false
+  const mix=m as Record<string,unknown>
+  return Object.keys(mix).every(k=>k==='value'||k==='pressure')&&typeof mix.value==='number'&&mix.value>=0&&mix.value<=1&&isBrushCurve(mix.pressure,1,256,true)
 }

@@ -1,4 +1,4 @@
-import {hasHatchingWashGihScope} from '@grafetto/shared'
+import {hasHatchingWashGihScope,sampleBrushGradient} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
 import {recordedAutoGeneratorDiameter} from './autoGeneratorSize'
@@ -744,7 +744,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       }
     }
   }
-  const opacityScale = dynamic('opacity', 15) * (t ? 1 - t.opacity * (1 - taper) : 1)
+  let opacityScale = dynamic('opacity', 15) * (t ? 1 - t.opacity * (1 - taper) : 1)
   const mix=behavior?.colorMix
   let sourceColor=color
   if(mix&&!options.geometryOnly){
@@ -757,6 +757,13 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   if(behavior?.colorSource?.kind==='uniformRandom'&&!options.geometryOnly){
     // Krita KisUniformRandomColorSource: three integer draws in 0..255 per dab.
     sourceColor=[0,1,2].map(i=>Math.floor(rand(0xc1000+i)*256)/255) as [number,number,number]
+  }
+  if(behavior?.colorSource?.kind==='gradient'&&!options.geometryOnly){
+    // Krita KisGradientColorSource: colorAt(mix); a disabled Mix option reads 1.0.
+    const source=state.execution?.brushSource
+    if(!source?.gradient)throw Error('Pixel gradient color source requires a captured gradient')
+    const m=behavior.colorSource.mix,sample=sampleBrushGradient(source,m?clamp(m.value*curveAt(m.pressure,dab.pressure)):1)
+    sourceColor=sample.color;opacityScale*=sample.alpha
   }
   const adjustment=behavior?.colorAdjustment
   const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor

@@ -2485,6 +2485,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('pixelColorMix197','Foreground/background pressure mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
             if not source_known:
                 notes.append(compatibility('nativeColorSourceFallback','The unrecognized ColorSource/Type resolves to PLAIN in Krita; the captured foreground/background mix uses this native fallback.','supported'))
+    # KisGradientColorSource reads KisMixOption: unchecked means position 1.0.
+    gradient_mix290=None;gradient_mix290_ok=True
+    if source_type=='gradient' and 'PressureMix' in active:
+        mix_notes=[];controls=size_like_controls(params,'Mix',mix_notes)
+        try:mix_value=float(params.get('MixValue','1'))
+        except(ValueError,TypeError):mix_value=float('nan')
+        if (enabled(params.get('MixUseCurve','true')) and len(controls)==1 and set(controls[0])=={'control','minimum','jitter','curve'}
+                and controls[0]['control']=='pressure' and math.isfinite(mix_value) and 0<=mix_value<=1
+                and not any(n['status']=='unsupported' for n in mix_notes)):
+            gradient_mix290={'value':mix_value,'pressure':controls[0]['curve']}
+            active=[k for k in active if k!='PressureMix'];notes.extend(mix_notes)
+        else:gradient_mix290_ok=False
     if active:
         notes.append(compatibility('activeDynamics',', '.join(sorted(active)),'unsupported'))
     if enabled(params.get('MaskingBrush/Enabled')):
@@ -2637,7 +2649,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))
     # Krita's IMAGESTAMP takes its own pixels, not the selected color source.
     # Unknown IDs fall back to plain in KisColorSourceOptionData.
-    color_source=source_type;uniform_random290=False
+    color_source=source_type;color_source290=None
     if engine=='paintbrush' and application!=1 and not source_is_plain:
         # setupMaskingBrushPainter creates a separate white-on-black GrayA
         # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
@@ -2650,8 +2662,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         elif application==3:
             pattern_fallback=' If no canvas pattern is available, Krita falls back to plain color.' if color_source in ('pattern','lockedpattern') else ''
             notes.append(compatibility('colorSource', 'Krita GRADIENTMAP with nonuniform '+color_source+' uses source pixels when a canvas gradient and the selected source are available; this source is not retained.'+pattern_fallback+' Without a valid gradient Krita uses a red fallback. Canvas resources are selected at stroke time.', 'unsupported'))
-        elif color_source=='uniform_random' and application==0 and not depth and not _masking_painter:
-            uniform_random290=True
+        elif (color_source in ('uniform_random','total_random','pattern','lockedpattern') or color_source=='gradient' and gradient_mix290_ok) and application==0 and not depth and not _masking_painter:
+            color_source290={'version':1,'kind':{'uniform_random':'uniformRandom','total_random':'totalRandom','pattern':'pattern','lockedpattern':'lockedPattern','gradient':'gradient'}[color_source]}
+            if gradient_mix290:color_source290['mix']=gradient_mix290
         else:
             notes.append(compatibility('colorSource', 'Krita color source '+color_source+' is not retained; the foreground-color approximation is used.', 'unsupported'))
     warnings.extend(n['feature']+': '+n['detail'] for n in notes if n['status']!='supported')
@@ -3006,18 +3019,24 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if not behavior['dynamics']:del behavior['dynamics']
             note=compatibility('darken230','Pressure Darken outside the closed root230 scope is not implemented.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
-    if uniform_random290:
-        behavior['colorSource']={'version':1,'kind':'uniformRandom'}
+    if color_source290:
+        behavior['colorSource']=color_source290
         old_version=d['version'];d['version']=290
-        from pixel_uniform_random290 import pixel_uniform_random290_scope
-        if old_version<188 and not COMPONENT190.get() and pixel_uniform_random290_scope(d):
+        from pixel_color_source290 import pixel_color_source290_scope
+        if old_version<188 and not COMPONENT190.get() and pixel_color_source290_scope(d):
             # Krita draws three generate(0,255) values per dab, but syncs resources twice per dab
             # (queue and async job), so its own sequence is not reproducible; the distribution is.
-            note=compatibility('uniformRandom290','Krita uniform_random draws one random RGB per dab; Grafetto keeps the uniform 8-bit distribution with a deterministic per-dab seed. Krita resyncs color twice per dab, so its exact color sequence is not reproducible.')
+            note=compatibility(*{
+                'uniform_random':('uniformRandom290','Krita uniform_random draws one random RGB per dab; Grafetto keeps the uniform 8-bit distribution with a deterministic per-dab seed. Krita resyncs color twice per dab, so its exact color sequence is not reproducible.'),
+                'total_random':('totalRandom290','Krita total_random fills every dab pixel with an independent random RGB; Grafetto samples a fixed deterministic noise tile at a per-dab offset so replay is identical.'),
+                'pattern':('pattern290','Krita pattern colors the dab from the canvas pattern captured with the stroke, shifted by the rounded dab position; without a pattern the plain color is used.'),
+                'lockedpattern':('lockedPattern290','Krita locked pattern colors the dab from the captured canvas pattern anchored at the dab rect; without a pattern the plain color is used.'),
+                'gradient':('gradient290','Krita gradient takes one color per dab from the canvas gradient captured with the stroke at the Mix position (1.0 when Mix is off).'),
+            }[color_source])
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del behavior['colorSource']
-            note=compatibility('colorSource','Krita color source uniform_random outside the closed root290 scope is not retained; the foreground-color approximation is used.','unsupported')
+            note=compatibility('colorSource','Krita color source '+color_source+' outside the closed root290 scope is not retained; the foreground-color approximation is used.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if thin_ratio:
         from pixel_thin233 import pixel_thin233_scope

@@ -21,13 +21,11 @@ class PixelColorMix197(unittest.TestCase):
                     notes=[n for n in row['compatibility'] if n['feature']=='colorSource']
                     if source in ('plain','future_source'):
                         self.assertEqual(notes,[])
-                    elif source=='uniform_random':
-                        self.assertEqual(notes,[])
-                        self.assertEqual(row['descriptor']['behavior']['colorSource'],{'version':1,'kind':'uniformRandom'})
                     else:
-                        self.assertEqual(len(notes),1)
-                        self.assertEqual(notes[0]['status'],'unsupported')
-                        self.assertIn('not retained',notes[0]['detail'])
+                        # Every known non-plain source is retained; Mix off reads gradient position 1.0.
+                        self.assertEqual(notes,[])
+                        kind={'uniform_random':'uniformRandom','total_random':'totalRandom','lockedpattern':'lockedPattern'}.get(source,source)
+                        self.assertEqual(row['descriptor']['behavior']['colorSource'],{'version':1,'kind':kind})
 
     def test_plain_wash_pressure_captures_mix_and_rejects_other_roles(self):
         xml='<param name="PaintOpAction">2</param><param name="ColorSource/Type">plain</param><param name="PressureMix">true</param><param name="MixValue">.8</param><param name="MixUseCurve">true</param><param name="MixSensor"><![CDATA[<params id="pressure"><curve>0,0;1,1;</curve></params>]]></param>'

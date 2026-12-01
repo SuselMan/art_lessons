@@ -11,18 +11,30 @@ from test_krita import kpp
 
 class RandomOptionTests(unittest.TestCase):
     def test_pixel_color_source_is_reported_only_when_used(self):
-        for source in ('gradient','total_random','pattern','lockedpattern'):
+        kinds={'gradient':('gradient','gradient290'),'total_random':('totalRandom','totalRandom290'),'pattern':('pattern','pattern290'),'lockedpattern':('lockedPattern','lockedPattern290')}
+        for source,(kind,feature) in kinds.items():
             with self.subTest(source=source):
-                result=self.brush({'ColorSource/Type':source})
-                notes=[n for n in result['compatibility'] if n['feature']=='colorSource']
-                self.assertEqual(len(notes),1)
-                self.assertEqual(notes[0]['status'],'unsupported')
-                self.assertIn(source,notes[0]['detail'])
-                self.assertTrue(any('colorSource:' in w for w in result['warnings']))
+                result=self.brush({'ColorSource/Type':source});d=result['descriptor']
+                self.assertEqual(d['version'],290)
+                self.assertEqual(d['behavior']['colorSource'],{'version':1,'kind':kind})
+                self.assertFalse(any(n['feature']=='colorSource' for n in result['compatibility']))
+                self.assertTrue(any(n['feature']==feature and n['status']=='approximate' for n in result['compatibility']))
+                outside=self.brush({'ColorSource/Type':source,'CompositeOp':'multiply'})
+                self.assertNotIn('colorSource',outside['descriptor']['behavior'])
+                notes=[n for n in outside['compatibility'] if n['feature']=='colorSource']
+                self.assertEqual(len(notes),1);self.assertEqual(notes[0]['status'],'unsupported');self.assertIn(source,notes[0]['detail'])
+                self.assertTrue(any('colorSource:' in w for w in outside['warnings']))
         for params in ({},{'ColorSource/Type':'plain'},{'ColorSource/Type':'unknown'}):
             self.assertFalse(any(n['feature']=='colorSource' for n in self.brush(params)['compatibility']))
-        combined=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixSensor':'<params id="pressure"/>','PaintOpAction':'2'})
-        self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in combined['compatibility']))
+
+    def test_gradient_color_source_keeps_pressure_mix_position(self):
+        mixed=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixValue':'0.5','MixSensor':'<params id="pressure"/>'})
+        source=mixed['descriptor']['behavior']['colorSource']
+        self.assertEqual((source['kind'],source['mix']['value']),('gradient',0.5))
+        self.assertFalse(any(n['feature']=='activeDynamics' and 'PressureMix' in n['detail'] for n in mixed['compatibility']))
+        speed=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixSensor':'<params id="speed"/>'})
+        self.assertNotIn('colorSource',speed['descriptor']['behavior'])
+        self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in speed['compatibility']))
 
     def test_uniform_random_color_source_is_retained_in_closed_root_pixel290(self):
         result=self.brush({'ColorSource/Type':'uniform_random'});d=result['descriptor']

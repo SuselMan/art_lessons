@@ -1,6 +1,6 @@
-"""Closed Pixel uniform_random color source: one deterministic random RGB per dab."""
+"""Closed Pixel non-plain Krita ColorSource: uniform/total random, gradient, pattern."""
 
-def pixel_uniform_random290_scope(d):
+def pixel_color_source290_scope(d):
     if not isinstance(d,dict) or d.get('version')!=290 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
     if not isinstance(t,dict) or t.get('kind') not in ('round','procedural','bitmap') or any(k in t for k in ('color','material','animation','autoNoise','autoShape','alphaThreshold')) or not isinstance(b,dict):return False
@@ -10,4 +10,9 @@ def pixel_uniform_random290_scope(d):
     for key in ('dynamics','modulations'):
         m=b.get(key)
         if key in b and (not isinstance(m,dict) or any(k in m for k in ('hue','saturation','brightness'))):return False
-    return b.get('colorSource')=={'version':1,'kind':'uniformRandom'}
+    s=b.get('colorSource')
+    if not isinstance(s,dict) or s.get('version')!=1:return False
+    if s.get('kind') in ('uniformRandom','totalRandom','pattern','lockedPattern'):return set(s)=={'version','kind'}
+    if s.get('kind')!='gradient' or set(s)-{'version','kind','mix'}:return False
+    m=s.get('mix')
+    return m is None or isinstance(m,dict) and set(m)=={'value','pressure'} and isinstance(m['value'],(int,float)) and 0<=m['value']<=1

@@ -51,6 +51,7 @@ import { materialGroupMips, type MaterialTextureGroup } from '../presets/brushMa
 import { BrushMipCache } from './BrushMipCache'
 import { lightnessMaterialMips } from '../presets/lightnessMaterial'
 import { importedAssetPixels } from '../presets/importedBrushes'
+import {brushCapturesColorSourcePattern} from '../presets/brushColorSource'
 import {bindBrushPattern, bindBrushGradient,assertNativeImageAdmission,brushUsesStampEffects,brushPreparationBytes,brushPreparationTransientBytes,streamingMaskResources,isStreamingMaskBrush,BRUSH_PREPARATION_BYTES, brushPreparationResources, brushTextureLeasePlan, brushTextureResourceKey, type BrushPreparationResource } from './BrushPreparation'
 /** One digital-stamp renderer for built-in, imported and historical presets.
  * BrushBehaviorPainter owns deposition/composition; this facade owns texture LRU. */
@@ -390,6 +391,14 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))
     let failed=false
     try{this.behavior.prepareExperimentPattern();for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{if(failed){try{release()}catch{/* Preserve first error. */}}else release()}
+  }
+  prepareColorSourcePattern(brush:BrushDescriptor,pattern:BrushPattern|undefined):void{
+    if(!brushCapturesColorSourcePattern(brush)||!isBrushPattern(pattern))throw Error('Pattern colour source requires a captured pattern or none')
+    const resources=bindBrushPattern(brushPreparationResources(brush),pattern)
+    assertNativeImageAdmission(resources,this.imageDimensionLimit())
+    const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))
+    let failed=false
+    try{for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{if(failed){try{release()}catch{/* Preserve first error. */}}else release()}
   }
   prepareHatching(noisy=false):void{this.behavior.prepareHatching(noisy)}
   prepareCloneHealing152():void{this.behavior.prepareCloneHealing152()}
