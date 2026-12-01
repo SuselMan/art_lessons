@@ -125,6 +125,16 @@ class KritaTilt215(unittest.TestCase):
    d=preset(kpp(resources=options),'tilt.kpp',Catalog(Path(tmp)),{'grain.png':out.getvalue()})['descriptor']
    self.assertEqual(d['version'],215);self.assertTrue(scope(d))
    self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'kritaYTiltDegrees')
+ def test_clone_alpha_texture_strength_kpp(self):
+  from krita_tilt215 import clone_versioned_scope,validate_tilt215
+  import io
+  from PIL import Image
+  out=io.BytesIO();Image.new('L',(2,2),128).save(out,format='PNG')
+  options='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">grain.png</param><param name="PressureTexture/Strength/">true</param><param name="Texture/Strength/Sensor"><![CDATA[<params id="ytilt"/>]]></param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   d=preset(kpp(engine='duplicate',resources=options),'tilt.kpp',Catalog(Path(tmp)),{'grain.png':out.getvalue()})['descriptor']
+   self.assertEqual(d['version'],218);self.assertTrue(clone_versioned_scope(d));validate_tilt215(d,0)
+   self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'kritaYTiltDegrees')
  def test_alpha_texture_other_modes_kpp(self):
   import io
   from PIL import Image

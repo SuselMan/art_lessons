@@ -12,6 +12,7 @@ it('accepts a root Clone with scalar texture and prepares its real pattern resou
  expect(brushPreparationPlan(b).capabilities).toContain('cloneBrush');expect(brushPreparationResources(b)).toEqual(expect.arrayContaining([expect.objectContaining({id,grain:true})]))
  installBrushPixels(id,new Uint8Array(64).fill(128));const actual=brushTextureApplication(b.texture,1,0,0),none=brushTextureApplication(undefined,1,0,0);expect(actual).not.toEqual(none)
  b.behavior!.modulations={grainDepth:[{control:'off',minimum:0,jitter:0,combine:{mode:'sum',constant:.7,scaling:[{control:'pressure',minimum:0,jitter:0},{control:'tiltElevation',minimum:0,jitter:0}],additive:[]}}]};expect(isBrushLibrary(l)).toBe(true)
+ b.behavior!.modulations.grainDepth=[{control:'kritaTiltY',minimum:0,jitter:0}];expect(isBrushLibrary(l)).toBe(true)
  b.texture.application!.mode='subtract';expect(isBrushLibrary(l)).toBe(true)
  Reflect.set(b.texture.application!,'mode','height');expect(isBrushLibrary(l)).toBe(false)
 })

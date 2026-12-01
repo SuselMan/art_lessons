@@ -114,7 +114,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     note=compatibility('clone','Ordinary mask and sensors; source is a captured world position/offset per gesture. Reads frozen pre-stroke layer, NORMAL OVER per dab. No merged projection, healing or perspective. '+timer_note+' Source subpixel rounding and colour-space quantization may differ.')
     if projection:note=compatibility('cloneProjection','Ordinary Clone mask/offset with immutable merged RGBA from verified canonical stroke-BEGIN layers, captured order/opacity and existing source nonce. NORMAL OVER and transparent source semantics unchanged; ICC/subpixel/native concurrent projection identity are qualified.')
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then ordinary mask/opacity OVER. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
-    if texture_candidate:note=compatibility('cloneTexture218','Native scalar Multiply/Subtract pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
+    if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before source OVER; pattern phase and alpha strength use the existing Pixel texture path. Native U8/ICC/sampling identity is not claimed.','supported')
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this Clone family admits normal OVER.','supported'))
@@ -128,7 +128,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     if d['version']==54 and not TIMING195.get():
         from krita_tilt215 import upgrade_tilt215
         if upgrade_tilt215(d):result['compatibility'].append(compatibility('cloneTilt215','Krita tilt normalization is retained for Size, Opacity and Rotation in ordinary Clone; native input and source sampling require comparison.'))
-    elif d['version'] in (149,152,200,213) and not TIMING195.get():
+    elif d['version'] in (149,152,200,213,218,219,220,221) and not TIMING195.get():
         from krita_tilt215 import upgrade_clone_versioned
         if upgrade_clone_versioned(d):result['compatibility'].append(compatibility('cloneTiltVersioned','Krita tilt normalization is retained with the existing Clone source/repair capability; native input and source sampling require comparison.'))
     # KisDuplicateOpSettings::fromXML loads destination minus source, even
