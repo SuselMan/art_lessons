@@ -2,6 +2,8 @@
 import math
 from bristle_soak139 import valid_ink_fields, bristle_soak139_scope
 
+from bristle_soak139 import geometry_keys
+
 def bristle_wash135_scope(d, *, stationary=False):
     obj=lambda v:isinstance(v,dict)
     num=lambda v,a,z:type(v)in(int,float)and math.isfinite(v)and a<=v<=z
@@ -19,7 +21,7 @@ def bristle_wash135_scope(d, *, stationary=False):
         if not valid_ink_fields(h):return False
         if 'soak' in h and not stationary:return bristle_soak139_scope(d) and r.get('accumulation')=='alphaDarken'
     else:
-        if set(h)!={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} or h.get('version')!=1:return False
+        if geometry_keys(h)!={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} or h.get('version')!=1:return False
     if not extended and (not h.get('antialias') or h.get('compositing') is not (d.get('version')==203)):return False
     return(type(d.get('version'))is int and d['version']>=135 and d.get('model')=='stamp'and num(d.get('paperInteraction'),0,0)and num(d.get('flow'),1,1)and one(d.get('flowByPressure'))
       and type(h.get('version')) is int and type(h.get('antialias')) is bool and type(h.get('compositing')) is bool

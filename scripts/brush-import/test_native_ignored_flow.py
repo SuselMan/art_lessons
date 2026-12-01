@@ -33,6 +33,7 @@ class NativeIgnoredFlowTests(unittest.TestCase):
                     expected=copy.deepcopy(historical[family])
                     if family=='bristle':
                         self.assertEqual(expected['version'],66);expected['version']=143
+                        expected['bristle']['geometryPolicy']='native-jitter-v1'
                         expected['bristle']['hairs']=[[-.5+x/8,-.5+y/8,1.0]for y in range(8)for x in range(8)]
                         expected['bristle']['initialization']={'resizePolicy':'source-area143-v1','sourceSide':4,'sourceMask':'asset:5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b','sourceBounds':{'x':0,'y':0,'width':4,'height':4},'rotation':[65536,0]}
                     elif family=='hatching':

@@ -794,7 +794,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   if(brush.bristle){
     const bristle=state.bristle??={ordinal:0,oldPressure:1,ends:[]}
-    const stamps=(brush.bristle.version===2?bristleGeometryStamps:bristleStamps)(brush,{...dab,angle,size:dab.size*sizeScale},bristle,adjustedColor,state.seed)
+    const stamps=(brush.bristle.version===2?bristleGeometryStamps:bristleStamps)(brush,{...dab,angle,size:dab.size*sizeScale},bristle,adjustedColor,brush.bristle.geometryPolicy?(state.execution?.brushRandom?.sequentialSeed??state.seed):state.seed,sizeScale)
     state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
     return stamps.map(stamp=>({...stamp,wetGrade:0,edgeSoftness:0,bleed:0,opacityScale,grainDepth:1,flipX:1,flipY:1,distance:state.distance}))
   }

@@ -157,8 +157,8 @@ class BristleTests(unittest.TestCase):
                 ink=self.convert(base+options)['descriptor']['bristle']['ink']
                 self.assertEqual([ink[k] for k in ('pressureWeight','bristleLengthWeight','bristleInkAmountWeight')],[expected]*3)
                 self.assertEqual(ink['inkDepletionWeight'],int(value))
-        with self.assertRaisesRegex(ValueError,'Noncanonical active Bristle integer weight'):
-            self.convert(base+'<param name="HairyInk/pressureWeights">50.5</param>')
+        ink=self.convert(base+'<param name="HairyInk/inkDepletionWeight">50.5</param>')['descriptor']['bristle']['ink']
+        self.assertEqual(ink['inkDepletionWeight'],0)
 
     def test_invalid_amount_remains_explicit(self):
         for key,value in [('inkAmount','1'),('inkAmount','65537')]:

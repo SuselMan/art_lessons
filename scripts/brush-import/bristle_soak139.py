@@ -11,9 +11,17 @@ def valid_ink_scale(h):
     factor=h['maskExpansion']
     return h.get('version')==2 and _num(factor,1,2) and abs(scale*factor)>10
 
+def geometry_keys(h):
+    optional=set()
+    if h.get('geometryPolicy')=='native-jitter-v1':optional.add('geometryPolicy')
+    colors=h.get('hairRgb')
+    if isinstance(colors,list) and isinstance(h.get('hairs'),list) and len(colors)==len(h['hairs']) and not ('initialization' in h or 'soak' in h) and all(isinstance(rgb,list) and len(rgb)==3 and all(type(c) is int and 0<=c<=255 for c in rgb) for rgb in colors):
+        optional.add('hairRgb')
+    return set(h)-optional
+
 def valid_ink_fields(h):
     ink=h.get("ink")
-    if set(h)-{'version','hairs','scale','maskExpansion','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak'}or not _int(h.get('version'),2,2)or not isinstance(ink,dict):return False
+    if geometry_keys(h)-{'version','hairs','scale','maskExpansion','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak'}or not _int(h.get('version'),2,2)or not isinstance(ink,dict):return False
     if not all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))or not valid_ink_scale(h)or not _num(h.get('shear'),-10,10)or not _num(h.get('random'),-100,100):return False
     if set(ink)!={'depletion','useOpacity','useSaturation','useWeights','pressureWeight','bristleLengthWeight','bristleInkAmountWeight','inkDepletionWeight'}or not isinstance(ink.get('depletion'),list)or not 1<=len(ink['depletion'])<=65536 or not all(_num(v,0,1)for v in ink['depletion'])or not all(type(ink.get(k))is bool for k in('useOpacity','useSaturation','useWeights'))or not all(_num(ink.get(k),0,1)for k in('pressureWeight','bristleLengthWeight','bristleInkAmountWeight'))or not _num(ink.get('inkDepletionWeight'),0,100):return False
     if ink['useSaturation']:
@@ -71,7 +79,7 @@ def bristle_resize141_scope(d):
 def _ordinary_initialization_scope(d,minimum):
     h,b,t=d['bristle'],d['behavior'],d['tip'];r=b.get('rendering')
     return(_int(d.get('version'),minimum,float('inf'))and d.get('model')=='stamp'and _num(d.get('paperInteraction'),0,0)
-      and set(h)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','initialization'}and _int(h.get('version'),1,1)
+      and geometry_keys(h)=={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing','initialization'}and _int(h.get('version'),1,1)
       and _num(h.get('scale'),-10,10)and _num(h.get('shear'),-10,10)and _num(h.get('random'),-100,100)and all(type(h.get(k))is bool for k in('mousePressure','threshold','connected','antialias','compositing'))
       and not any(k in d for k in('mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'))
       and not set(t)-{'kind','hardness','aspect','rotation','angle'}and t.get('kind')=='round'and _num(t.get('hardness'),1,1)and _num(t.get('aspect'),1,1)and t.get('rotation')=='fixed'and _num(t.get('angle'),0,0)
