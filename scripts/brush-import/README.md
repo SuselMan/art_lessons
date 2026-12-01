@@ -33,6 +33,11 @@ the complete Python suite passes; existing failures are tracked separately.
 
 Pass all source packs in one invocation: `manifest.json` is replaced, not appended. Output belongs outside Git. The converter does not delete files from an existing output folder. Asset binaries absent from the new manifest are unreferenced; use a new output folder when changing source packs. Do not redistribute commercial brush assets or commit them.
 
+For Krita ASC CDL, named KoColor profiles must be available to the importer.
+Set `GRAFETTO_KRITA_ICC_PATH` to an OS-path-separated list of trusted ICC files
+or directories if the profiles are outside the standard Krita and system
+directories. The importer converts the controls to sRGB for the RGBA8 canvas.
+
 ## Manifest v1
 
 - `schemaVersion: 1`

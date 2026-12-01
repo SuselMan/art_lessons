@@ -57,15 +57,8 @@ def _cdl_rgb(value, fallback):
         return rgb[0] if rgb is not None else [fallback] * 3
     if color.tag != 'color' or len(color) != 1:
         return [fallback] * 3
-    model = color[0]
-    profile = model.get('space', '')
-    if model.tag not in ('RGB', 'sRGB') or (model.tag == 'RGB' and profile not in (
-            '', 'sRGB IEC61966-2.1', 'sRGB-elle-V2-srgbtrc.icc')):
-        raise ValueError(f'ASC CDL color profile requires conversion: {model.tag} {profile}')
-    channels = [float(model.get(key, '0')) for key in ('r', 'g', 'b')]
-    if not all(0 <= channel <= 1 for channel in channels):
-        raise ValueError('ASC CDL color outside RGBA8 range')
-    return [int(channel * 255 + .5) for channel in channels]
+    from krita_cdl_color import cdl_channels_to_srgb
+    return cdl_channels_to_srgb(color[0])
 
 
 def _spatial_filter_config(root,filter_id):

@@ -230,6 +230,9 @@ class Filter192Tests(unittest.TestCase):
             ('asc-cdl', f'<param name="slope" type="color">{slope}</param>'
              '<param name="offset">#000000</param><param name="power">#ffffff</param>',
              dict(kind='ascCDL', slope=[128,64,255], offset=[0]*3, power=[255]*3)),
+            ('asc-cdl', '<param name="slope" type="color">'
+             '&lt;color&gt;&lt;Lab L="100" a="0" b="0"/&gt;&lt;/color&gt;</param>',
+             dict(kind='ascCDL', slope=[255]*3, offset=[255]*3, power=[0]*3)),
             ('colortoalpha', '', dict(kind='colorToAlpha', target=[255]*3, threshold=1, targetVisible=True)),
             ('colortoalpha', '<param name="targetcolor">#176cab</param><param name="threshold">100</param>',
              dict(kind='colorToAlpha', target=[23,108,171], threshold=100, targetVisible=True)),

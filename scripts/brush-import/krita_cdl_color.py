@@ -1,0 +1,92 @@
+"""Convert serialized Krita KoColor controls for the RGBA8 Filter canvas."""
+
+from functools import lru_cache
+import os
+from pathlib import Path
+
+from PIL import Image, ImageCms
+
+
+@lru_cache(maxsize=32)
+def _profile_by_name(name, search_path):
+    locations = [Path(p).expanduser() for p in search_path.split(os.pathsep) if p]
+    locations.extend((Path.home() / '.local/share/krita/profiles',
+                      Path('/usr/share/krita/profiles'), Path('/usr/share/color/icc')))
+    for location in locations:
+        files = [location] if location.is_file() else location.rglob('*')
+        for path in files:
+            if path.suffix.lower() not in ('.icc', '.icm') or not path.is_file():
+                continue
+            try:
+                profile = ImageCms.getOpenProfile(str(path))
+                description = ImageCms.getProfileDescription(profile).strip()
+            except (OSError, ValueError, ImageCms.PyCMSError):
+                continue
+            if name in (description, path.name):
+                return profile
+    raise ValueError(f'ASC CDL color profile unavailable: {name}')
+
+
+def _values(model, channels, bounds):
+    values = [float(model.get(channel, '0')) for channel in channels]
+    if not all(lo <= value <= hi for value, (lo, hi) in zip(values, bounds)):
+        raise ValueError('ASC CDL color outside supported channel range')
+    return values
+
+
+def _byte(normalized):
+    return int(255 * min(1., max(0., normalized)) + .5)
+
+
+def _xyz_to_srgb(x, y, z):
+    # Inverse of the D50-adapted sRGB matrix used by Color to Alpha.
+    linear = (3.1338561*x - 1.6168667*y - .4906146*z,
+              -.9787684*x + 1.9161415*y + .0334540*z,
+              .0719453*x - .2289914*y + 1.4052427*z)
+    return [_byte(12.92*c if c <= .0031308 else 1.055*c**(1/2.4) - .055) for c in linear]
+
+
+def cdl_channels_to_srgb(model):
+    name = model.get('space', '')
+    unit = (0, 1)
+    if model.tag == 'sRGB' or model.tag == 'RGB' and name in (
+            '', 'sRGB IEC61966-2.1', 'sRGB-elle-V2-srgbtrc.icc', 'sRGB-elle-V4-srgbtrc.icc'):
+        return [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]
+    if model.tag == 'XYZ':
+        if name and not name.startswith('XYZ-D50-Identity-elle-'):
+            raise ValueError(f'ASC CDL XYZ profile unavailable: {name}')
+        return _xyz_to_srgb(*_values(model, 'xyz', (unit,)*3))
+    if model.tag == 'Lab':
+        lightness, a, b = _values(model, 'Lab', ((0, 100), (-128, 127), (-128, 127)))
+        if not name or name.startswith('Lab-D50-Identity-elle-'):
+            fy = (lightness + 16) / 116
+            fx, fz = fy + a / 500, fy - b / 200
+
+            def inverse(t):
+                return t**3 if t > 6/29 else 3*(6/29)**2 * (t - 4/29)
+
+            return _xyz_to_srgb(.96422 * inverse(fx), inverse(fy), .82521 * inverse(fz))
+        mode, values = 'LAB', [_byte(lightness/100), _byte((a+128)/255), _byte((b+128)/255)]
+    elif model.tag == 'Gray':
+        gray, = _values(model, 'g', (unit,))
+        if not name or name.startswith('Gray-D50-elle-') and name.endswith('-g10.icc'):
+            return _xyz_to_srgb(.96422 * gray, gray, .82521 * gray)
+        mode, values = 'L', [_byte(gray)]
+    elif model.tag == 'CMYK':
+        mode, values = 'CMYK', [_byte(c) for c in _values(model, 'cmyk', (unit,)*4)]
+        name = name or 'Chemical proof'
+    elif model.tag == 'YCbCr':
+        mode = 'YCbCr'
+        values = [_byte(c) for c in _values(model, ('Y', 'Cb', 'Cr'), (unit,)*3)]
+        name = name or 'ITU-R BT.709-6 YCbCr ICC V4 profile'
+    elif model.tag == 'RGB':
+        mode, values = 'RGB', [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]
+    else:
+        raise ValueError(f'ASC CDL color model is unavailable on RGBA8: {model.tag}')
+    profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
+    control = Image.frombytes(mode, (1, 1), bytes(values))
+    try:
+        converted = ImageCms.profileToProfile(control, profile, ImageCms.createProfile('sRGB'), renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC, outputMode='RGB')
+    except ImageCms.PyCMSError as exc:
+        raise ValueError(f'ASC CDL color profile incompatible with {model.tag}: {name}') from exc
+    return list(converted.getpixel((0, 0)))
