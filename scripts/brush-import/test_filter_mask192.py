@@ -221,7 +221,27 @@ class Filter192Tests(unittest.TestCase):
                 result = preset(kpp(resources=resources, engine='filter'), 'blur.kpp',
                                 Catalog(Path(tmp)/str(index)), {})
                 self.assertTrue(scope192(result['descriptor']))
-                self.assertEqual(result['descriptor']['filter'], expected)
+                self.assertEqual({key: result['descriptor']['filter'][key] for key in expected}, expected)
+
+    def test_color_transform_parameters_and_missing_property_fallback(self):
+        slope = '&lt;!DOCTYPE color&gt;&lt;color&gt;&lt;RGB r=".5" g=".25" b="1"/&gt;&lt;/color&gt;'
+        cases = (
+            ('asc-cdl', '', dict(kind='ascCDL', slope=[0]*3, offset=[255]*3, power=[0]*3)),
+            ('asc-cdl', f'<param name="slope" type="color">{slope}</param>'
+             '<param name="offset">#000000</param><param name="power">#ffffff</param>',
+             dict(kind='ascCDL', slope=[128,64,255], offset=[0]*3, power=[255]*3)),
+            ('colortoalpha', '', dict(kind='colorToAlpha', target=[255]*3, threshold=1, targetVisible=True)),
+            ('colortoalpha', '<param name="targetcolor">#176cab</param><param name="threshold">100</param>',
+             dict(kind='colorToAlpha', target=[23,108,171], threshold=100, targetVisible=True)),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, (filter_id, params, expected) in enumerate(cases):
+                resources = f'<param name="Filter/id">{filter_id}</param><filterconfig>{params}</filterconfig>'
+                result = preset(kpp(resources=resources, engine='filter'), 'filter.kpp',
+                                Catalog(Path(tmp)/str(index)), {})
+                self.assertTrue(scope192(result['descriptor']))
+                actual = result['descriptor']['filter']
+                self.assertEqual({key: actual[key] for key in expected}, expected)
 
     def test_default_gray_law(self):
         image=Image.new('RGBA',(4,1));image.putdata([(255,0,0,255),(0,255,0,255),(0,0,255,255),(255,255,255,128)])

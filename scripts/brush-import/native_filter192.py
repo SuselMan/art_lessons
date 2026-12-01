@@ -1,6 +1,7 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
 import copy
+from PIL import ImageColor
 import re
 import xml.etree.ElementTree as ET
 from collections import ChainMap
@@ -25,6 +26,47 @@ def _qt_int_strict(value):
     number=int(text)
     if not -2147483648<=number<=2147483647:raise ValueError('Filter integer outside int32')
     return number
+
+def _qcolor_rgb(value):
+    name = value.strip().lower()
+    if name == 'transparent':
+        return [0, 0, 0], False
+    if re.fullmatch(r'#[0-9a-f]{8}', name):
+        return list(bytes.fromhex(name[3:])), name[1:3] != '00'
+    if re.fullmatch(r'#[0-9a-f]{9}|#[0-9a-f]{12}', name):
+        digits = (len(name) - 1) // 3
+        return [round(255 * int(name[i:i+digits], 16) / (16**digits - 1))
+                for i in range(1, len(name), digits)], True
+    if re.fullmatch(r'#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+', name):
+        try:
+            return list(ImageColor.getrgb(name)), True
+        except ValueError:
+            pass
+    return None
+
+
+def _cdl_rgb(value, fallback):
+    if value is None:
+        return [fallback] * 3
+    if len(value) > 4096 or re.search(r'<!ENTITY|<!DOCTYPE[^>]*\[', value, re.I):
+        raise ValueError('Unsupported KoColor declaration')
+    try:
+        color = ET.fromstring(value)
+    except ET.ParseError:
+        rgb = _qcolor_rgb(value)
+        return rgb[0] if rgb is not None else [fallback] * 3
+    if color.tag != 'color' or len(color) != 1:
+        return [fallback] * 3
+    model = color[0]
+    profile = model.get('space', '')
+    if model.tag not in ('RGB', 'sRGB') or (model.tag == 'RGB' and profile not in (
+            '', 'sRGB IEC61966-2.1', 'sRGB-elle-V2-srgbtrc.icc')):
+        raise ValueError(f'ASC CDL color profile requires conversion: {model.tag} {profile}')
+    channels = [float(model.get(key, '0')) for key in ('r', 'g', 'b')]
+    if not all(0 <= channel <= 1 for channel in channels):
+        raise ValueError('ASC CDL color outside RGBA8 range')
+    return [int(channel * 255 + .5) for channel in channels]
+
 
 def _spatial_filter_config(root,filter_id):
     import base64
@@ -120,6 +162,21 @@ def lower_filter192(data,root,params,name,catalog,external):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+    elif params.get('Filter/id') == 'asc-cdl':
+        config = _root_filter_config(root)
+        defaults = {'slope': 0, 'offset': 255, 'power': 0}
+        if set(config) - defaults.keys():
+            raise ValueError('Unknown ASC CDL setting')
+        f = dict(version=3, kind='ascCDL',
+                 **{key: _cdl_rgb(config.get(key), fallback) for key, fallback in defaults.items()})
+    elif params.get('Filter/id') == 'colortoalpha':
+        config = _root_filter_config(root)
+        if set(config) - {'targetcolor', 'threshold'}:
+            raise ValueError('Unknown Color to Alpha setting')
+        target, opaque = _qcolor_rgb(config.get('targetcolor', '#fff')) or ([0, 0, 0], False)
+        threshold = _qt_int_strict(config.get('threshold', '1'))
+        f = dict(version=3, kind='colorToAlpha', target=target, targetVisible=opaque,
+                 threshold=threshold)
     elif params.get('Filter/id')=='threshold':
         config=_root_filter_config(root)
         if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
@@ -252,6 +309,8 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
+    if f['kind'] in ('ascCDL', 'colorToAlpha'):
+        result['compatibility'].append(compatibility('colorTransformRGBA8','The Grafetto filter uses sRGB RGBA8. Color to Alpha approximates Krita LittleCMS Lab conversion; the premultiplied device cannot recover hidden RGB.'))
     if f['kind']=='hsvAdjustment':
         result['compatibility'].append(compatibility('hsvAdjustmentFilter','Krita HSV, HSL, HCI, HCY, YUV and Colorize on Grafetto RGBA8; profile coefficients and byte rounding may differ.'))
     if f['kind'] in ('lensBlur', 'motionBlur'):

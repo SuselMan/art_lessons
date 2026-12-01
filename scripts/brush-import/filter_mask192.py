@@ -48,6 +48,17 @@ def scope192(d,*,clock195=False):
         if kind=='randomPick' and (not _number(f['windowsize'],0,100) or not isinstance(f['seeds'],list) or len(f['seeds'])!=3 or any(seed is not None and (type(seed) is not int or not -2147483648<=seed<=2147483647) for seed in f['seeds'])):return False
     elif kind=='noise':
         if type(f.get('version'))is not int or f['version'] not in (3,280) or set(f)!=common|{'level','opacity','grayscale','seeds'} or type(f.get('grayscale'))is not bool or any(type(f.get(k))is not int or not 0<=f[k]<=100 for k in ('level','opacity')) or not isinstance(f.get('seeds'),list) or len(f['seeds'])!=4 or any(not (f['version']==280 and x is None) and (type(x)is not int or not (-2147483648 if f['version']==280 else 0)<=x<=2147483647) for x in f['seeds']):return False
+    elif kind in ('ascCDL', 'colorToAlpha'):
+        colors = ('slope', 'offset', 'power') if kind == 'ascCDL' else ('target',)
+        extra = set() if kind == 'ascCDL' else {'threshold', 'targetVisible'}
+        if set(f) != common | set(colors) | extra or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        if any(not isinstance(f[key], list) or len(f[key]) != 3
+               or any(type(c) is not int or not 0 <= c <= 255 for c in f[key]) for key in colors):
+            return False
+        if kind == 'colorToAlpha' and (type(f['targetVisible']) is not bool
+                                      or type(f['threshold']) is not int or not -2147483648 <= f['threshold'] <= 2147483647):
+            return False
     elif kind == 'hsvAdjustment':
         if set(f) != common | {'model','hue','saturation','value','colorize','legacy'} or type(f.get('version')) is not int or f['version'] != 3:
             return False

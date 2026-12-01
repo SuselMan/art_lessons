@@ -39,6 +39,16 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))
+  if (v.kind === 'ascCDL' || v.kind === 'colorToAlpha') {
+    const colors = v.kind === 'ascCDL' ? ['slope','offset','power'] : ['target']
+    const extra = v.kind === 'ascCDL' ? [] : ['threshold','targetVisible']
+    return v.version === 3 && keys(v,[...common,...colors,...extra])
+      && colors.every(key => {
+        const color = v[key]
+        return Array.isArray(color) && color.length === 3 && color.every(channel => integer(channel,0,255))
+      })
+      && (v.kind === 'ascCDL' || integer(v.threshold,-2147483648,2147483647) && typeof v.targetVisible === 'boolean')
+  }
   if (v.kind === 'hsvAdjustment') {
     const hueLimit = v.model === 4 ? 100 : v.colorize ? 360 : 180
     return v.version === 3 && keys(v,[...common,'model','hue','saturation','value','colorize','legacy'])
