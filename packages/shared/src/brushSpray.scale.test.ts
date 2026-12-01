@@ -8,7 +8,7 @@ describe('Krita Spray scale', () => {
     expect(isBrushSpray(spray)).toBe(true)
     spray.version = 2
     expect(isBrushSpray(spray)).toBe(true)
-    expect(isBrushSpray({ ...spray, version: 3 })).toBe(false)
+    expect(isBrushSpray({ ...spray, version: 4 })).toBe(false)
     expect(isBrushSpray({ ...spray, version: true })).toBe(false)
   })
   it('accepts zero area aspect and rejects negative aspect', () => {
@@ -26,5 +26,8 @@ describe('Krita Spray scale', () => {
     }
     spray.scale = 10.01
     expect(isBrushSpray(spray)).toBe(false)
+    // Native integer-diameter revision 3 admits the UI zero; legacy revisions keep their floor.
+    expect(isBrushSpray({ ...spray, version: 3, diameter: 100, scale: 0 })).toBe(true)
+    expect(isBrushSpray({ ...spray, scale: 0 })).toBe(false)
   })
 })

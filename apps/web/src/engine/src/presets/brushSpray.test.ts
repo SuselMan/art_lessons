@@ -109,3 +109,15 @@ describe('Spray population',()=>{
  })
  it('does not mutate lookup tables or descriptor during expansion',()=>{const before=structuredClone(brush);sprayStamps(brush,dab,4,5,2);expect(brush).toEqual(before)})
 })
+describe('Spray native zero geometry',()=>{
+ it('collapses the area like Krita QTransform scale(0) and aspect 0',()=>{
+  const a=sprayStamps({...brush,spray:{...spray,count:16,scale:0}},dab,7,0,0)
+  expect(a).toHaveLength(16);expect(a.every(s=>Math.abs(s.x)<1e-9&&Math.abs(s.y)<1e-9)).toBe(true)
+  const b=sprayStamps({...brush,spray:{...spray,count:16,aspect:0}},dab,7,0,0)
+  expect(b.every(s=>Math.abs(s.y)<1e-9)).toBe(true);expect(new Set(b.map(s=>s.x.toFixed(6))).size).toBeGreaterThan(1)
+ })
+ it('keeps Krita qMax(1) particles and drops zero-sized images',()=>{
+  const shape={...spray,count:4,scale:0,particle:{...spray.particle,proportional:true}}
+  expect(sprayStamps({...brush,spray:shape},dab,7,0,0).every(s=>s.size===1)).toBe(true)
+ })
+})
