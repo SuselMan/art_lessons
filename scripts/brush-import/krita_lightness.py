@@ -1,4 +1,4 @@
-"""Independent offline lightness planes; not yet connected to the importer.
+"""Compile Krita lightness and source alpha planes at import time.
 
 Behavior references, Krita bd6e8d061d2f0388c5b10278786cf0fe62e3135f:
 https://invent.kde.org/graphics/krita/-/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/libs/brush/KisColorfulBrush.cpp
@@ -23,7 +23,7 @@ def adjustment_settings(*, midpoint=127, brightness=0.0, contrast=0.0,
     """Resolve native migration. None means AutoAdjustMidPoint attr ABSENT.
 
     Explicit false suppresses legacy migration, just like explicit true.
-    Unsupported singular/out-of-range settings are rejected, never guessed.
+    Modern settings may contain values already doubled by native migration.
     """
     if type(midpoint) is not int or not 0<=midpoint<=255:
         raise ValueError('Midpoint must be an unsigned8-bit integer')
@@ -31,20 +31,16 @@ def adjustment_settings(*, midpoint=127, brightness=0.0, contrast=0.0,
         raise ValueError('Unknown lightness adjustment version')
     if auto_midpoint is not None and type(auto_midpoint) is not bool:
         raise ValueError('Auto midpoint must be absent or boolean')
-    for value in (brightness,contrast):
-        if not isinstance(value,(int,float)) or not math.isfinite(value) or not -1<=value<=1:
+    migrate=adjustment_version<2 and auto_midpoint is None
+    for value,lower in ((brightness,-2),(contrast,-1)):
+        minimum,maximum=(-1,1) if migrate else (lower,2)
+        if not isinstance(value,(int,float)) or not minimum<=value<=maximum:
             raise ValueError('Invalid lightness adjustment')
-    if adjustment_version<2 and auto_midpoint is None:
+    if migrate:
         midpoint=min(255,max(0,127+2*(midpoint-127)))
         brightness*=2;contrast*=2
         if contrast<0:
             contrast=1/(1-contrast)-1
-    # Native legacy migration can double brightness beyond one.  Its channel
-    # packing wraps out-of-range values; only admit the bounded, finite
-    # no-contrast, neutral-midpoint case until the other branches are checked.
-    extended_brightness=1<abs(brightness)<=2 and contrast==0 and midpoint==127 and auto_midpoint is None
-    if not (-1<=brightness<=1 or extended_brightness) or not -1<=contrast<=1:
-        raise ValueError('Migrated adjustment outside supported bounded range')
     return dict(midpoint=midpoint,brightness=brightness,contrast=contrast,
                 auto_midpoint=bool(auto_midpoint))
 
@@ -52,7 +48,7 @@ def adjustment_settings(*, midpoint=127, brightness=0.0, contrast=0.0,
 def compile_lightness_planes(image, *, max_pixels=MAX_PIXELS, **settings):
     """Return (adjustedGray:L, sourceAlpha:L), both native dimensions.
 
-    Auto midpoint uses alpha-weighted, per-pixel rounded Qt gray. Completely
+    Auto midpoint uses alpha-weighted, per-pixel rounded Qt gray.
     A zero midpoint uses only the finite upper branch for all pixels. A 255
     midpoint with active nonsaturated transfer still reaches an undefined native
     division, so it remains rejected. Contrast1 has a defined step.
@@ -72,22 +68,28 @@ def compile_lightness_planes(image, *, max_pixels=MAX_PIXELS, **settings):
         total_alpha=sum(alphas)
         midpoint=255*sum(_round(gray*alpha/255) for gray,alpha in zip(grays,alphas))/total_alpha if total_alpha else 0
     active=abs(midpoint-127)>.1 or abs(brightness)>1e-12 or abs(contrast)>1e-12
-    if active and contrast!=1 and midpoint==255:
+    step=abs(contrast-1)*1e12<=min(abs(contrast),1)
+    if active and not step and midpoint==255:
         raise ValueError('Singular native lightness midpoint transfer')
     if active:
         mid_y=127+(128*brightness if brightness>0 else 127*brightness)
-        if contrast==1:
+        if step:
             grays=bytes(255 if gray>=midpoint else 0 for gray in grays)
         else:
-            factor=1/(1-contrast) if contrast>0 else 1+contrast
-            low=mid_y*factor/midpoint if midpoint else 0
-            high=(255-mid_y)*factor/(255-midpoint)
+            if contrast>0:
+                low=mid_y/(1-contrast)/midpoint if midpoint else 0
+                high=(255-mid_y)/(1-contrast)/(255-midpoint)
+            else:
+                low=mid_y*(1+contrast)/midpoint if midpoint else 0
+                high=(255-mid_y)*(1+contrast)/(255-midpoint)
             low_intercept=mid_y-midpoint*low
             high_intercept=mid_y-midpoint*high
-            if abs(brightness)>1:
-                # qMin/qMax are applied on only one side before qRgba masks
-                # channel values to eight bits; avoid changing old profiles.
-                grays=bytes((min(255,math.floor(high*gray+high_intercept+.5)) if gray>=midpoint else max(0,math.floor(low*gray+low_intercept+.5)))&255 for gray in grays)
-            else:
-                grays=bytes(min(255,max(0,_round(high*gray+high_intercept if gray>=midpoint else low*gray+low_intercept))) for gray in grays)
+            # Krita clamps only one side of each branch before qRgba packs
+            # the low eight bits. Migration can produce an inverted slope.
+            gray_lookup=bytes(
+                (min(255,math.floor(high*gray+high_intercept+.5)) if gray>=midpoint
+                 else max(0,math.floor(low*gray+low_intercept+.5)))&255
+                for gray in range(256)
+            )
+            grays=bytes(grays).translate(gray_lookup)
     return Image.frombytes('L',image.size,bytes(grays)),alpha_plane

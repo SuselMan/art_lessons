@@ -61,7 +61,12 @@ class LightnessTests(unittest.TestCase):
         image=gray([0,64,126,127,255])
         self.assertEqual(compile_lightness_planes(image,brightness=.75)[0].tobytes(),bytes([0,161,60,255,255]))
         self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,193,255]))
-        with self.assertRaises(ValueError):compile_lightness_planes(image,brightness=.75,contrast=.1)
+        adjusted,_=compile_lightness_planes(image,brightness=.75,contrast=.1)
+        self.assertEqual(adjusted.tobytes(),bytes([0,201,140,255,239]))
+        saved,_=compile_lightness_planes(image,brightness=1.5,contrast=.2,adjustment_version=2)
+        self.assertEqual(saved.tobytes(),adjusted.tobytes())
+        inverted,_=compile_lightness_planes(gray([0,64,127,192,255]),contrast=.75)
+        self.assertEqual(inverted.tobytes(),bytes([125,253,127,253,127]))
     def test_auto_midpoint_alpha_weighting_rounds_before_sum(self):
         source=Image.new('RGBA',(3,1));source.putdata([(64,64,64,255),(192,192,192,255),(255,255,255,0)])
         g,a=compile_lightness_planes(source,auto_midpoint=True)
