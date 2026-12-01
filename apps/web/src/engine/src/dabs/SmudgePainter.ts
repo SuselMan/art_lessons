@@ -880,7 +880,7 @@ export class SmudgePainter {
     this.ctx.assertGridWashPrepared() // CHECKONLY: no strict texture lease across recovery.
     const ownerKey=gridGestureKey137(binding),current=this.wetGestures.get(ownerKey)
     if(current?.gridWash?.matches(target,binding)){assertSameBrushExecutionContext(current.behavior.execution,execution);current.gridWash.assertCurrent();return{kind:'ready'}}
-    const state=beginBrushBehavior(firstDab,execution),request=this.gridRequest(brush,firstDab,state.seed)
+    const state=beginBrushBehavior(firstDab,execution),request=this.gridRequest(brush,firstDab,state.seed^0x9e3779b9)
     if(!request)return gridGeometryNotReady(binding)
     const plan=gridDestinationPlan(request.bounds,target.coarseWorldSize(1));if(!plan)return gridGeometryNotReady(binding)
     const opened=this.ctx.openGridBegin(target,binding);if(opened.kind==='notReady')return opened
@@ -912,11 +912,13 @@ export class SmudgePainter {
     const prepared=this.prepareGridGesture(target,firstDab,userId,paint,execution,runtime)
     if(prepared.kind==='notReady')return{...prepared,acceptedDabs:dabs.indexOf(firstDab)}
     const state=this.wetGestures.get(gridGestureKey137(runtime.binding))!,owner=state.gridWash!,brush=paint.brush!,batch=this.gridBatch!
+    const grid=brush.grid!
     let acceptedDabs=0
       for(const dab of dabs){
         if(!isGridRenderableDab137(dab)){acceptedDabs++;continue}
         owner.assertCurrent();assertSameBrushExecutionContext(state.behavior.execution,execution)
-        const request=this.gridRequest(brush,dab,state.behavior.seed)
+        const sequence=state.behavior.dabSequence??0
+        const request=this.gridRequest(brush,dab,state.behavior.seed^Math.imul(sequence+1,0x9e3779b9))
         if(!request)return{...gridGeometryNotReady(runtime.binding),acceptedDabs}
         const plan=gridDestinationPlan(request.bounds,(target as TiledLayerBuffer).coarseWorldSize(1))
         if(!plan)return{...gridGeometryNotReady(runtime.binding),acceptedDabs}
@@ -926,22 +928,40 @@ export class SmudgePainter {
         if(!owner.matches(target,runtime.binding))return{...gridNotReady(runtime.binding,'prefix'),acceptedDabs}
         const admitted=owner.admitDestinations(tiles,fresh=>this.ctx.pinGridDestinations!(target,runtime.binding,fresh))
         if(admitted.kind==='notReady')return{...admitted,acceptedDabs}
-        let source:AccumulationBuffer|undefined,patch:AccumulationBuffer|undefined,borrowed:BorrowedGridWash|undefined,requestFailed=false
+        let source:AccumulationBuffer|undefined,patch:AccumulationBuffer|undefined,atlas:AccumulationBuffer|undefined
+        let borrowed:BorrowedGridWash|undefined,requestFailed=false
         try{
           borrowed=this.ctx.borrowRequestWash!();const current=borrowed.kernel.captureCurrent();current();batch.assertPrepared();source=this.acquireScratch(512);patch=this.acquireScratch(512)
-          const first=request.cells[0],rect={minX:Math.floor(first.sampleX),minY:Math.floor(first.sampleY)}
-          owner.sampleTexel(first.sampleX,first.sampleY,source)
+          const first=request.cells[0]
+          let sampleRect={minX:Math.floor(first.sampleX),minY:Math.floor(first.sampleY)}
+          let cells=request.cells
+          if(grid.sampleInput&&grid.colorPerCell){
+            atlas=this.acquireScratch(512)
+            atlas.clear()
+            const sampleAtlas=atlas
+            sampleRect={minX:0,minY:0}
+            cells=cells.map((cell,index)=>{
+              const sampleX=index%sampleAtlas.width,sampleY=Math.floor(index/sampleAtlas.width)
+              owner.copySourceTexel(cell.sampleX,cell.sampleY,sampleAtlas,sampleX,sampleY)
+              return {...cell,sampleX,sampleY}
+            })
+          }else if(grid.sampleInput){
+            owner.sampleTexel(first.sampleX,first.sampleY,source)
+          }
           for(const tile of tiles)owner.destinationEntry(tile)
           // All finite admission/pins/source/program/temporary resources precede acceptance.
           state.behavior.previous={...dab};state.behavior.dabSequence=(state.behavior.dabSequence??0)+1;owner.acceptedDabs++;acceptedDabs++
           for(const tile of tiles){const entry=owner.entry(tile);for(const region of sprayWashRegions(request.bounds,tile,512,512)){
-            current();owner.assertCurrent();owner.sampleTexel(first.sampleX,first.sampleY,source);patch.clear();batch.paintRequest(request.cells,patch,region.originX,region.originY,source,rect,512,paint.color,brush.grid!.shape,brush.grid!.sampleInput)
+            current();owner.assertCurrent()
+            if(grid.sampleInput&&!atlas)owner.sampleTexel(first.sampleX,first.sampleY,source)
+            patch.clear()
+            batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid.shape,grid.sampleInput,grid.randomOpacity)
             const bottom=tile.buffer.height-region.y-region.height;source.clear();entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
             borrowed.kernel.transfer(patch,source,entry.coverage,region,1,1,undefined,true)
           }borrowed.present(tile,request.bounds,entry,brush,owner.opacity)}
           target.markContentPainted(request.bounds)
         }catch(error){requestFailed=true;throw error}finally{
-          let cleanupFailed=false,first:unknown;for(const buffer of[patch,source])if(buffer)try{this.releaseScratch(buffer)}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}
+          let cleanupFailed=false,first:unknown;for(const buffer of[atlas,patch,source])if(buffer)try{this.releaseScratch(buffer)}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}
           if(borrowed)try{borrowed.release()}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}
           if(!requestFailed&&cleanupFailed)throw first
         }

@@ -125,9 +125,18 @@ export class GridWashOwner{
  entry(tile:PaintTarget):RibbonTileScratch{this.assertCurrent();const stored=this.entries.get(tileKey(tile));if(!stored)throw Error('Grid destination was not admitted');return stored.entry}
  /** Fixed world membership: later B/new destination tiles NEVER enter BEGIN. */
  sampleTexel(x:number,y:number,dest:AccumulationBuffer):void{
-  this.assertCurrent();if(this.source.some(s=>s.entry.original.texture===dest.texture))throw Error('Grid source aliases destination');dest.clear();const px=Math.floor(x),py=Math.floor(y)
-  for(const{tile,entry}of this.source){if(px<tile.originX||py<tile.originY||px>=tile.originX+tile.buffer.width||py>=tile.originY+tile.buffer.height)continue
-   entry.original.copyRegionInto(dest,px-tile.originX,tile.buffer.height-1-(py-tile.originY),0,dest.height-1,1,1);return}
+  this.copySourceTexel(x,y,dest,0,0,true)
+ }
+ copySourceTexel(x:number,y:number,dest:AccumulationBuffer,destX:number,destY:number,clear=false):void{
+  this.assertCurrent()
+  if(this.source.some(s=>s.entry.original.texture===dest.texture))throw Error('Grid source aliases destination')
+  if(clear)dest.clear()
+  const px=Math.floor(x),py=Math.floor(y)
+  for(const{tile,entry}of this.source){
+   if(px<tile.originX||py<tile.originY||px>=tile.originX+tile.buffer.width||py>=tile.originY+tile.buffer.height)continue
+   entry.original.copyRegionInto(dest,px-tile.originX,tile.buffer.height-1-(py-tile.originY),destX,dest.height-1-destY,1,1)
+   return
+  }
  }
  retire(lost=false):void{
   if(!this.live)return;this.live=false;let failed=false,first:unknown

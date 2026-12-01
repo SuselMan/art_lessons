@@ -37,8 +37,16 @@ class GridWash137(unittest.TestCase):
  def test_native_grid_has_no_flow_or_opacity_controls_and_fixed_borders_are_general(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp,extra={'FlowSensor':'not used XML','FlowUseCurve':'true','OpacitySensor':'not used XML','OpacityUseCurve':'true','Grid/gridWidth':'37','Grid/gridHeight':'12','Grid/verticalBorder':'2','Grid/horizontalBorder':'3'});d=c.brushes[0]['descriptor'];self.assertTrue(grid_wash137_scope(d));self.assertEqual(d['grid']['border'],[2,3]);self.assertEqual(d['flowByPressure'],[[0,1],[1,1]]);self.assertEqual(d['opacityByPressure'],[[0,1],[1,1]])
+ def test_action2_preserves_dynamic_grid_options(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true'}
+   catalog,_=self.native(tmp,extra=extra)
+   d=catalog.brushes[0]['descriptor']
+   self.assertTrue(grid_wash137_scope(d))
+   for key in ('pressureDivision','randomBorder','colorPerCell','randomOpacity'):
+    self.assertIs(d['grid'][key],True)
  def test_action2_outside_scope_is_rejected_before_outputs_not_fallback(self):
-  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/colorPerParticle':'true'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'Grid/randomBorder':'true'},{'ColorOption/useRandomOpacity':'true'},{'Grid/pressureDivision':'true'},{'AirbrushOption/isAirbrushing':'true'},{'EraserMode':'true'},{'Krita/erase':'true'}]:
+  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'AirbrushOption/isAirbrushing':'true'},{'EraserMode':'true'},{'Krita/erase':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Own.kpp';p.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(p,c);self.assertTrue(c.skipped);self.assertFalse(c.brushes);self.assertFalse(c.assets);self.assertEqual(list(c.output.iterdir()),[])
  def test_stationary_host_timer_uses_expanded195_scope(self):
@@ -56,11 +64,11 @@ class GridWash137(unittest.TestCase):
     elif case=='nullGrid':d['grid']=None
     elif case=='shape':g['shape']=0
     elif case=='sample':g['sampleInput']=False
-    elif case=='color':g['colorPerCell']=True
+    elif case=='color':g['colorPerCell']=1
     elif case=='HSV':g['hsv']={'hue':.1,'saturation':0,'value':0}
     elif case=='fill':g['fillBackground']=True
     elif case=='mix':g['mixBackground']=True
-    elif case in ('randomBorder','randomOpacity','pressureDivision'):g[case]=True
+    elif case in ('randomBorder','randomOpacity','pressureDivision'):g[case]=1
     elif case=='timer':b['timing']={'version':1,'rate':20,'ignoreDistanceSpacing':False}
     elif case=='erase':b['erase']=True
     elif case=='dual':b['dual']={}

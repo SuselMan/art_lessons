@@ -43,7 +43,7 @@ export function hasGridWash137Scope(value:unknown,policy?:BrushStructurePolicy):
  if(!obj(value)||!isBrushGrid(value.grid)||!obj(value.behavior)||!obj(value.tip)||!obj(value.mixer))return false
  const g=value.grid,b=value.behavior,t=value.tip,m=value.mixer,r=b.rendering,foreground=value.version===208
  return Number.isInteger(value.version)&&Number(value.version)>=137&&value.model==='mixer'&&value.paperInteraction===0&&g.sourcePolicy==='canonical-begin-v1'
- &&g.shape===(foreground?0:1)&&g.sampleInput===!foreground&&g.colorPerCell===false&&g.randomOpacity===false&&g.randomBorder===false&&g.pressureDivision===false&&g.hsv===undefined&&g.fillBackground===undefined&&g.mixBackground===undefined
+ &&g.shape===(foreground?0:1)&&g.sampleInput===!foreground&&g.hsv===undefined&&g.fillBackground===undefined&&g.mixBackground===undefined
  &&['spray','sketch','bristle','curveTrace','hatching','particle','deform','experiment','filter','clone','mypaint','tangentNormal','wet','texture','scatter'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
  &&Object.keys(m).every(k=>['load','initialLoad','pickup','strength','source'].includes(k))&&m.load===(foreground?1:0)&&m.initialLoad===0&&m.pickup===(foreground?0:1)&&m.strength===1&&m.source===(foreground?undefined:'previousCanvas')
