@@ -64,13 +64,17 @@ import { radialCurveTextureSide } from '../raster/radialCurve'
 import { proceduralProfileUniforms } from '../raster/brushProcedural'
 import { nativeImageBank, type NativeImageResource } from './NativeImageBank'
 import { materialPackingPlan, materialGroupBytes, type MaterialTextureGroup } from '../presets/brushMaterialPacking'
+import { assertPackedTipPlane, packedTipTextureSize, type PackedTipImage } from './PackedTipImage'
 import { importedAssetPixels } from '../presets/importedBrushes'
 import{brushTipColorPlanes,isBrushGradient,type BrushBristle,type BrushDescriptor,type BrushTip,type BrushTextureId,type TipMaskId}from'@grafetto/shared'
 
-export interface BrushPreparationResource { painter: 'stamp' | 'wet';canvasPattern?:true; bristleSaturation?:BrushBristle; gradientMap?:true;gradientLut?:string;gradientSource?:true;gradientPalette?:true;colorPlanes?: readonly [string,string,string]; id: TipMaskId | BrushTextureId; grain: boolean; patternAlpha?:string;patternSize?:{width:number;height:number}; gray?: string; discrete?: true; materialGroup?: MaterialTextureGroup; materialChannels?: 'ra' | 'rg' | 'ba'; nativeImage?: NativeImageResource; lookup32?: true }
+export interface BrushPreparationResource { painter: 'stamp' | 'wet';canvasPattern?:true; bristleSaturation?:BrushBristle; gradientMap?:true;gradientLut?:string;gradientSource?:true;gradientPalette?:true;colorPlanes?: readonly [string,string,string]; id: TipMaskId | BrushTextureId; grain: boolean; packedImage?: PackedTipImage; patternAlpha?:string;patternSize?:{width:number;height:number}; gray?: string; discrete?: true; materialGroup?: MaterialTextureGroup; materialChannels?: 'ra' | 'rg' | 'ba'; nativeImage?: NativeImageResource; lookup32?: true }
 export interface BrushPreparationOptions { pattern?:BrushPattern;gradient?:string;signal?: AbortSignal; onProgress?: (done: number, total: number) => void }
 export interface BrushPreparationResult { status: 'ready' | 'skipped' | 'cancelled' }
-export const brushTextureResourceKey = (resource: Pick<BrushPreparationResource,'id'|'grain'|'discrete'|'patternAlpha'|'patternSize'|'gray'|'materialGroup'|'nativeImage'|'lookup32'|'colorPlanes'|'gradientMap'|'gradientLut'|'gradientSource'|'gradientPalette'|'bristleSaturation'>): string => resource.patternAlpha ? `g:lightness108:${resource.id}:${resource.patternAlpha}:${resource.patternSize?.width}x${resource.patternSize?.height}` : (resource.bristleSaturation ? bristleSaturationResourceKey(resource.bristleSaturation) : undefined) ?? (resource.gradientSource ? `t:gradient-source:filteredGray-v1:${resource.id}:${resource.colorPlanes?.[0]}` : undefined) ?? (resource.gradientPalette ? `t:gradient-palette:filteredGray-v1:${resource.gradientLut ?? 'unbound'}` : undefined) ?? (resource.gradientMap ? `t:gradient:${resource.id}:${resource.colorPlanes?.[0]}:${resource.gradientLut ?? 'unbound'}` : undefined) ?? (resource.colorPlanes ? `t:rgba:${resource.id}:${resource.colorPlanes.join(':')}` : undefined) ?? (resource.lookup32 ? `t:lookup32:${resource.id}` : undefined) ?? resource.nativeImage?.key ?? resource.materialGroup?.key ?? (resource.gray ? `t:lightness:${resource.id}:${resource.gray}` : `${resource.grain ? resource.discrete ? 'g:grid' : 'g' : 't'}:${resource.id}`)
+export const brushTextureResourceKey = (resource: Pick<BrushPreparationResource,'id'|'grain'|'discrete'|'packedImage'|'patternAlpha'|'patternSize'|'gray'|'materialGroup'|'nativeImage'|'lookup32'|'colorPlanes'|'gradientMap'|'gradientLut'|'gradientSource'|'gradientPalette'|'bristleSaturation'>): string => {
+  const key = resource.patternAlpha ? `g:lightness108:${resource.id}:${resource.patternAlpha}:${resource.patternSize?.width}x${resource.patternSize?.height}` : (resource.bristleSaturation ? bristleSaturationResourceKey(resource.bristleSaturation) : undefined) ?? (resource.gradientSource ? `t:gradient-source:filteredGray-v1:${resource.id}:${resource.colorPlanes?.[0]}` : undefined) ?? (resource.gradientPalette ? `t:gradient-palette:filteredGray-v1:${resource.gradientLut ?? 'unbound'}` : undefined) ?? (resource.gradientMap ? `t:gradient:${resource.id}:${resource.colorPlanes?.[0]}:${resource.gradientLut ?? 'unbound'}` : undefined) ?? (resource.colorPlanes ? `t:rgba:${resource.id}:${resource.colorPlanes.join(':')}` : undefined) ?? (resource.lookup32 ? `t:lookup32:${resource.id}` : undefined) ?? resource.nativeImage?.key ?? resource.materialGroup?.key ?? (resource.gray ? `t:lightness:${resource.id}:${resource.gray}` : `${resource.grain ? resource.discrete ? 'g:grid' : 'g' : 't'}:${resource.id}`)
+  return resource.packedImage ? `t:packed:${resource.packedImage.width}x${resource.packedImage.height}:${key}` : key
+}
 export function bindBrushGradient(resources:readonly BrushPreparationResource[],lut:string|undefined):BrushPreparationResource[] {
  return resources.map(resource=>{
   if(!resource.gradientMap&&!resource.gradientPalette)return resource
@@ -122,6 +126,7 @@ export function brushTipResource(id: TipMaskId, gray?: string, tip?: BrushTip): 
     radialCurveTextureSide(importedAssetPixels(tip.profile.lookup),tip.profile.resolution)
     return {id:tip.profile.lookup,grain:false,lookup32:true}
   }
+  if (tip?.packedImage) return { id, grain: false, gray, packedImage: tip.packedImage }
   if (!gray || !tip?.material || !tip.animation) return {id,grain:false,...(gray ? {gray} : {})}
   let plan=materialPlans.get(tip)
   if(!plan){
@@ -240,10 +245,10 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
         return
       }
       if(colorPlanes&&tip?.color&&'gradient'in tip.color&&tip.color.gradient.sampling==='filteredGray-v1'){
-        const source:BrushPreparationResource={painter,id,grain:false,colorPlanes,gradientSource:true},palette:BrushPreparationResource={painter,id,grain:false,gradientPalette:true}
+        const source:BrushPreparationResource={painter,id,grain:false,colorPlanes,packedImage:tip.packedImage,gradientSource:true},palette:BrushPreparationResource={painter,id,grain:false,gradientPalette:true}
         resources.set(`${painter}:${brushTextureResourceKey(source)}`,source);resources.set(`${painter}:${brushTextureResourceKey(palette)}`,palette);return
       }
-      const resource:BrushPreparationResource=colorPlanes ? {painter,id,grain:false,colorPlanes,...(tip?.color&&'gradient' in tip.color?{gradientMap:true as const}:{})} : {painter,...(grain ? {id,grain,...(discrete ? {discrete:true as const} : {})} : brushTipResource(id as TipMaskId,gray,tip))}
+      const resource:BrushPreparationResource=colorPlanes ? {painter,id,grain:false,colorPlanes,packedImage:tip?.packedImage,...(tip?.color&&'gradient' in tip.color?{gradientMap:true as const}:{})} : {painter,...(grain ? {id,grain,...(discrete ? {discrete:true as const} : {})} : brushTipResource(id as TipMaskId,gray,tip))}
       resources.set(`${painter}:${brushTextureResourceKey(resource)}`,resource)
     }
   }
@@ -345,6 +350,10 @@ export function brushPreparationBytes(resources: readonly BrushPreparationResour
   return resources.reduce((total, resource) => {
     if (resource.bristleSaturation) return total+BRISTLE_SATURATION_GPU_BYTES
     if(resource.gradientPalette)return total+1024
+    if (resource.packedImage) {
+      const { width, height } = packedTipTextureSize(resource.packedImage)
+      return total + width * height * 4
+    }
     if (resource.colorPlanes) return total + size(resource.id) ** 2 * 4
     if (resource.lookup32) return total + size(resource.id) ** 2
     if (resource.nativeImage) return total + resource.nativeImage.width * resource.nativeImage.height * 4
@@ -397,13 +406,23 @@ export function streamingMaskResources(brush:BrushDescriptor,resources:readonly 
 /** Native policy promises a complete finite working bank, never a legacy
  * lazy-upload fallback after readiness reported an oversized skip. */
 export function assertNativeImageAdmission(resources: readonly BrushPreparationResource[], maximumTextureSide: number): void {
-  if (!resources.some(resource => resource.canvasPattern||resource.nativeImage || resource.lookup32 || resource.bristleSaturation || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) return
+  if (!resources.some(resource => resource.canvasPattern||resource.packedImage||resource.nativeImage || resource.lookup32 || resource.bristleSaturation || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) return
   const bytes = brushPreparationBytes(resources, id => id.startsWith('asset:') ? Math.sqrt(importedAssetPixels(id).length) : 256)
   if (bytes+brushPreparationTransientBytes(resources) > BRUSH_PREPARATION_BYTES) throw Error('Native image bank exceeds the brush texture budget')
   for (const resource of resources) {
+    if (resource.packedImage) {
+      const ids = [resource.id, resource.gray, ...(resource.colorPlanes ?? [])]
+      for (const id of ids) {
+        if (id !== undefined) assertPackedTipPlane(resource.packedImage, importedAssetPixels(id).length)
+      }
+      const { width, height } = packedTipTextureSize(resource.packedImage)
+      if (!Number.isFinite(maximumTextureSide) || width > maximumTextureSide || height > maximumTextureSide) {
+        throw new Error(`Packed tip texture ${width}×${height} exceeds GPU limit ${maximumTextureSide}`)
+      }
+    }
     if(resource.canvasPattern&&(!Number.isFinite(maximumTextureSide)||Math.sqrt(importedAssetPixels(resource.id).length)>maximumTextureSide))throw Error('Canvas pattern exceeds GPU dimension limit')
     if(resource.patternAlpha&&Math.sqrt(importedAssetPixels(resource.id).length)>maximumTextureSide)throw Error('Lightness pattern exceeds GPU dimension limit')
-    if(resource.gradientPalette&&maximumTextureSide<256||resource.gradientSource&&Math.sqrt(importedAssetPixels(resource.id).length)>maximumTextureSide)throw Error('Filtered-gradient resources exceed GPU dimension limit')
+    if(resource.gradientPalette&&maximumTextureSide<256||resource.gradientSource&&!resource.packedImage&&Math.sqrt(importedAssetPixels(resource.id).length)>maximumTextureSide)throw Error('Filtered-gradient resources exceed GPU dimension limit')
     if(resource.bristleSaturation&&(!Number.isFinite(maximumTextureSide)||maximumTextureSide<1024))throw Error('Bristle saturation exceeds GPU texture dimension limit')
     if (resource.lookup32 && (!Number.isFinite(maximumTextureSide) || Math.sqrt(importedAssetPixels(resource.id).length)/2 > maximumTextureSide)) throw Error('Radial curve exceeds GPU texture dimension limit')
     const image = resource.nativeImage
@@ -519,7 +538,17 @@ export class BrushPreparation {
 /** At most one selected page is repacked at once. This is CPU upload staging,
  * separate from both GPU residency and the room-owned raw CAS byte plane. */
 export function brushPreparationTransientBytes(resources:readonly BrushPreparationResource[]):number {
- return Math.max(resources.some(r=>r.bristleSaturation)?BRISTLE_SATURATION_UPLOAD_BYTES:0,...resources.map(r=>r.patternAlpha?importedAssetPixels(r.id).length*4:r.gradientSource?importedAssetPixels(r.id).length*4:r.gradientPalette?1024:0))
+  return Math.max(
+    resources.some(r => r.bristleSaturation) ? BRISTLE_SATURATION_UPLOAD_BYTES : 0,
+    ...resources.map(resource => {
+      if (resource.packedImage) {
+        const { width, height } = packedTipTextureSize(resource.packedImage)
+        return width * height * (resource.colorPlanes ? 8 : resource.gray ? 4 : 1)
+      }
+      if (resource.patternAlpha || resource.gradientSource) return importedAssetPixels(resource.id).length * 4
+      return resource.gradientPalette ? 1024 : 0
+    }),
+  )
 }
 
 /** Bound execution resource joins the same existing stamp texture inventory. */

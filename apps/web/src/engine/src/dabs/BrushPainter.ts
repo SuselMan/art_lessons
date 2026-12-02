@@ -49,7 +49,8 @@ import {assertSameBrushExecutionContext,assertBrushSourceInputs,assertBrushExecu
 import { nativeImagePixels, type NativeImageResource } from './NativeImageBank'
 import { materialGroupMips, type MaterialTextureGroup } from '../presets/brushMaterialPacking'
 import { BrushMipCache } from './BrushMipCache'
-import { lightnessMaterialMips } from '../presets/lightnessMaterial'
+import { lightnessMaterialMips, lightnessMaterialPixels } from '../presets/lightnessMaterial'
+import { packedTipPixels, packedTipTextureSize, type PackedTipImage } from './PackedTipImage'
 import { importedAssetPixels } from '../presets/importedBrushes'
 import {brushCapturesColorSourcePattern} from '../presets/brushColorSource'
 import {bindBrushPattern, bindBrushGradient,assertNativeImageAdmission,brushUsesStampEffects,brushPreparationBytes,brushPreparationTransientBytes,streamingMaskResources,isStreamingMaskBrush,BRUSH_PREPARATION_BYTES, brushPreparationResources, brushTextureLeasePlan, brushTextureResourceKey, type BrushPreparationResource } from './BrushPreparation'
@@ -111,21 +112,21 @@ export class BrushPainter {
     this.ownsMipCache = !ctx.brushMipCache
     this.textures=new BrushTextureCache(ctx.gl)
     this.saturationResources=new BristleSaturationResource(ctx.gl,this.textures)
-    this.behavior=new BrushBehaviorPainter(ctx,(id,gray,group,native,lookup32)=>this.tipTexture(id,gray,group,native,lookup32),(id,discrete)=>this.brushTexture(id,discrete),keys=>this.textures.protect(keys),(brush,effectiveErase,gradientLut,pattern) => {
+    this.behavior=new BrushBehaviorPainter(ctx,(id,gray,group,native,lookup32,packedImage)=>this.tipTexture(id,gray,group,native,lookup32,packedImage),(id,discrete)=>this.brushTexture(id,discrete),keys=>this.textures.protect(keys),(brush,effectiveErase,gradientLut,pattern) => {
       const unbound = brushPreparationResources(brush.model === 'mixer' && brush.version!==195 && !usesNativeFilterMask(brush) && !usesNativeSmudgeFeatures(brush) ? { ...brush, model: 'stamp' } : brush,effectiveErase)
       const resources = bindBrushPattern(gradientLut===undefined ? unbound : bindBrushGradient(unbound,gradientLut),pattern)
       const required=this.recordedStampResources(brush,resources,gradientLut!==undefined)
       if(required)return this.acquireRecordedStampResources(required,false,undefined,false,required.length<resources.length)
-      if (resources.some(resource => resource.nativeImage || resource.lookup32 || resource.bristleSaturation || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.imageDimensionLimit())
-      const plan=brushTextureLeasePlan(resources,'stamp'),release=pattern!==undefined||usesFilteredPixelGradient(brush)||!!textureMaterialKind(brush)?this.textures.leaseRequired(plan):this.textures.lease(plan)
+      if (resources.some(resource => resource.packedImage || resource.nativeImage || resource.lookup32 || resource.bristleSaturation || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.imageDimensionLimit())
+      const plan=brushTextureLeasePlan(resources,'stamp'),release=resources.some(resource=>resource.packedImage)||pattern!==undefined||usesFilteredPixelGradient(brush)||!!textureMaterialKind(brush)?this.textures.leaseRequired(plan):this.textures.lease(plan)
       if(pattern!==undefined){try{if(resources.some(r=>r.painter==='stamp'&&!this.hasPreparedTexture(r)))throw Error('Canvas pattern resource was not prepared');return release}catch(error){try{release()}catch{/* Preserve preparation error. */}throw error}}
       if(textureMaterialKind(brush)){try{if(resources.some(resource=>resource.painter==='stamp'&&!this.hasPreparedTexture(resource)))throw Error('Texture Lightness108 resource was not prepared');return release}catch(error){release();throw error}}
-      if(!usesPixelOriginalRgba(brush)&&!(brush.spray&&(brush.spray.particle.image||brush.spray.color.sampleInput||brush.spray.color.mixBackground||brush.spray.color.fillBackground)))return release
+      if(!brush.tip.packedImage&&!usesPixelOriginalRgba(brush)&&!(brush.spray&&(brush.spray.particle.image||brush.spray.color.sampleInput||brush.spray.color.mixBackground||brush.spray.color.fillBackground)))return release
       if(gradientLut){try{if(resources.some(resource=>resource.painter==='stamp'&&!this.hasPreparedTexture(resource)))throw Error('Pixel gradient resource was not prepared');return release}catch(error){release();throw error}}
       // Peer/cold use the same admitted cache/lease; selection is not readiness.
       try{for(const resource of resources)if(resource.painter==='stamp')this.prepareTexture(resources,resource);return release}
       catch(error){try{release()}catch{/* Preserve the original preparation failure. */}throw error}
-    },(id,planes,bounds,gradientLut,sampling)=>this.preparedImage(id,planes,bounds,gradientLut,sampling),(id,bounds)=>this.preparedSprayMask(id,bounds),bristle=>this.saturationResources.acquire(bristle),(brush,lut,effectiveErase,root)=>this.preparedTextureLightness(brush,lut,effectiveErase,root))
+    },(id,planes,bounds,gradientLut,sampling,packedImage)=>this.preparedImage(id,planes,bounds,gradientLut,sampling,packedImage),(id,bounds)=>this.preparedSprayMask(id,bounds),bristle=>this.saturationResources.acquire(bristle),(brush,lut,effectiveErase,root)=>this.preparedTextureLightness(brush,lut,effectiveErase,root))
   }
   /** One capability owner for selected readiness, recorded dispatch and paint. */
   private recordedStampResources(brush:BrushDescriptor,existing?:readonly BrushPreparationResource[],paletteBound=false):readonly BrushPreparationResource[]|undefined {
@@ -491,7 +492,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   prepareRadialCurves(): void { this.imageDimensionLimit(); this.behavior.prepareRadialCurves() }
   prepareIntegerImages(): void { this.imageDimensionLimit(); this.behavior.prepareIntegerImages() }
   prepareTexture(group: readonly BrushPreparationResource[], resource: BrushPreparationResource): void {
-    if(group.some(r=>r.canvasPattern||r.gradientSource||r.gradientPalette||r.patternAlpha)){
+    if(group.some(r=>r.canvasPattern||r.packedImage||r.gradientSource||r.gradientPalette||r.patternAlpha)){
       const release=this.textures.leaseRequired(brushTextureLeasePlan(group,'stamp'))
       let failed=false
       try{this.prepareTextureOwned(group,resource)}catch(error){failed=true;throw error}finally{if(failed){try{release()}catch{/* Preserve primary, including undefined. */}}else release()}
@@ -516,13 +517,23 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     if(resource.colorPlanes){
       if(resource.gradientMap&&!resource.gradientLut)throw Error('Gradient image requires a captured palette')
       const key=brushTextureResourceKey(resource);if(this.textures.get(key))return
-      const alpha=importedAssetPixels(resource.id),side=Math.sqrt(alpha.length)
-      if(resource.gradientMap&&side>512)throw Error('Pixel gradient side exceeds512')
-      const pixels=resource.gradientSource ? pixelGradientSourcePixels(alpha,importedAssetPixels(resource.colorPlanes[0])) : resource.gradientMap ? colorSmudgeGradientTipPixels(alpha,importedAssetPixels(resource.colorPlanes[0]),resource.gradientLut!) : colorSmudgeTipPixels(alpha,resource.colorPlanes.map(importedAssetPixels))
-      const entry=uploadBrushTexture(this.gl,[pixels],this.gl.RGBA,this.gl.CLAMP_TO_EDGE,false,{width:side,height:side,...(resource.gradientSource?{straight:true as const}:{})})
-      if(resource.gradientSource){try{this.textures.put(key,entry.texture,entry.bytes)}catch(error){this.gl.deleteTexture(entry.texture);throw error}}else this.textures.put(key,entry.texture,entry.bytes)
+      const packedImage = resource.packedImage
+      const plane = (id: string) => {
+        const pixels = importedAssetPixels(id)
+        return packedImage ? packedTipPixels(packedImage, pixels) : pixels
+      }
+      const alpha = plane(resource.id), side = Math.sqrt(alpha.length)
+      if(resource.gradientMap && !packedImage && side>512)throw Error('Pixel gradient side exceeds512')
+      const pixels = resource.gradientSource
+        ? pixelGradientSourcePixels(alpha, plane(resource.colorPlanes[0]), packedImage !== undefined)
+        : resource.gradientMap
+          ? colorSmudgeGradientTipPixels(alpha, plane(resource.colorPlanes[0]), resource.gradientLut!)
+          : colorSmudgeTipPixels(alpha, resource.colorPlanes.map(plane))
+      const size = packedImage ? packedTipTextureSize(packedImage) : { width: side, height: side }
+      const entry = uploadBrushTexture(this.gl, [pixels], this.gl.RGBA, this.gl.CLAMP_TO_EDGE, false, {...size, checkUpload: packedImage !== undefined, ...(resource.gradientSource ? { straight: true as const } : {})})
+      if(resource.gradientSource||packedImage){try{this.textures.put(key,entry.texture,entry.bytes)}catch(error){this.gl.deleteTexture(entry.texture);throw error}}else this.textures.put(key,entry.texture,entry.bytes)
     }else if(resource.grain) this.brushTexture(resource.id as BrushTextureId,resource.discrete)
-    else this.tipTexture(resource.id as TipMaskId,resource.gray,resource.materialGroup,resource.nativeImage,resource.lookup32)
+    else this.tipTexture(resource.id as TipMaskId,resource.gray,resource.materialGroup,resource.nativeImage,resource.lookup32,resource.packedImage)
   }
 
   /** Texture material preflight owns no persistent lease; paint acquires its exact required union. */
@@ -596,15 +607,16 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     const side=Math.sqrt(importedAssetPixels(id).length)
     return{texture,width:side,height:side,crop:{x:(bounds?.x??0)*side,y:(bounds?.y??0)*side,width:(bounds?.width??1)*side,height:(bounds?.height??1)*side},assertCurrent:()=>{if(epoch!==this.colorEpoch||this.textures.get(key)!==texture)throw Error('Spray mask owner was retired')}}
   }
-  private preparedImage(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushDescriptor["tip"]["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1'){
-    const key=brushTextureResourceKey({id,grain:false,colorPlanes:planes,...(sampling?{gradientSource:true as const}:gradientLut?{gradientMap:true as const,gradientLut}:{})}),texture=this.textures.get(key),epoch=this.colorEpoch
+  private preparedImage(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushDescriptor["tip"]["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage){
+    const key=brushTextureResourceKey({id,grain:false,colorPlanes:planes,packedImage,...(sampling?{gradientSource:true as const}:gradientLut?{gradientMap:true as const,gradientLut}:{})}),texture=this.textures.get(key),epoch=this.colorEpoch
     if(!texture)throw Error('Spray RGBA image was not prepared')
     const paletteKey=sampling?brushTextureResourceKey({id,grain:false,gradientPalette:true,gradientLut}):undefined,paletteTexture=paletteKey?this.textures.get(paletteKey):undefined
     if(sampling&&!paletteTexture)throw Error('Filtered gradient palette was not prepared')
     const assertPalette=()=>{if(epoch!==this.colorEpoch||!paletteKey||this.textures.get(paletteKey)!==paletteTexture)throw Error('Filtered gradient palette owner was retired')}
     const palette=paletteTexture?Object.freeze({texture:paletteTexture,assertCurrent:assertPalette}):undefined
     const side=Math.sqrt(importedAssetPixels(id).length)
-    return{texture,...(palette?{palette}:{}),width:side,height:side,crop:{x:(bounds?.x??0)*side,y:(bounds?.y??0)*side,width:(bounds?.width??1)*side,height:(bounds?.height??1)*side},assertCurrent:()=>{if(epoch!==this.colorEpoch||this.textures.get(key)!==texture)throw Error('Spray RGBA image owner was retired');if(sampling)assertPalette()}}
+    const { width, height } = packedImage ? packedTipTextureSize(packedImage) : { width: side, height: side }
+    return{texture,...(palette?{palette}:{}),width,height,crop:{x:(bounds?.x??0)*width,y:(bounds?.y??0)*height,width:(bounds?.width??1)*width,height:(bounds?.height??1)*height},assertCurrent:()=>{if(epoch!==this.colorEpoch||this.textures.get(key)!==texture)throw Error('Spray RGBA image owner was retired');if(sampling)assertPalette()}}
   }
 
   private brushTexture(id: BrushTextureId, discrete = false): WebGLTexture {
@@ -615,9 +627,23 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     return entry.texture
   }
 
-  private tipTexture(id: TipMaskId, gray?: string, materialGroup?: MaterialTextureGroup, nativeImage?: NativeImageResource, lookup32?: true): WebGLTexture {
-    const key=brushTextureResourceKey({id,grain:false,gray,materialGroup,nativeImage,lookup32}), cached=this.textures.get(key)
+  private tipTexture(id: TipMaskId, gray?: string, materialGroup?: MaterialTextureGroup, nativeImage?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage): WebGLTexture {
+    const key=brushTextureResourceKey({id,grain:false,gray,materialGroup,nativeImage,lookup32,packedImage}), cached=this.textures.get(key)
     if(cached)return cached
+    if (packedImage) {
+      const size = packedTipTextureSize(packedImage)
+      const alpha = packedTipPixels(packedImage, importedAssetPixels(id))
+      const pixels = gray ? lightnessMaterialPixels(alpha, packedTipPixels(packedImage, importedAssetPixels(gray))) : alpha
+      const format = gray ? this.gl.LUMINANCE_ALPHA : this.gl.LUMINANCE
+      const entry = uploadBrushTexture(this.gl, [pixels], format, this.gl.CLAMP_TO_EDGE, false, {...size, checkUpload: true})
+      try {
+        this.textures.put(key, entry.texture, entry.bytes)
+      } catch (error) {
+        this.gl.deleteTexture(entry.texture)
+        throw error
+      }
+      return entry.texture
+    }
     if (lookup32) {
       const entry=uploadBrushTexture(this.gl,[importedAssetPixels(id)],this.gl.RGBA,this.gl.CLAMP_TO_EDGE,true)
       this.textures.put(key,entry.texture,entry.bytes)

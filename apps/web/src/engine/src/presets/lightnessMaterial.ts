@@ -19,9 +19,7 @@ export const lightnessMaterialCoverage=(tipAlpha:number,foregroundAlpha=1):numbe
 export function lightnessMaterialMips(alpha:Uint8Array,gray:Uint8Array):Uint8Array[] {
   const side=Math.sqrt(alpha.length)
   if(gray.length!==alpha.length || !Number.isInteger(side) || side<2 || (side&(side-1))!==0) throw Error('Lightness material planes must have equal POT dimensions')
-  const base=new Uint8Array(alpha.length*2)
-  for(let i=0;i<alpha.length;i++) {base[i*2]=Math.round(gray[i]*alpha[i]/255);base[i*2+1]=alpha[i]}
-  const levels=[base]
+  const levels=[lightnessMaterialPixels(alpha,gray)]
   for(let size=side;size>1;size>>=1) {
     const source=levels[levels.length-1],half=size>>1,next=new Uint8Array(half*half*2)
     for(let y=0;y<half;y++) for(let x=0;x<half;x++) for(let c=0;c<2;c++) {
@@ -31,4 +29,14 @@ export function lightnessMaterialMips(alpha:Uint8Array,gray:Uint8Array):Uint8Arr
     levels.push(next)
   }
   return levels
+}
+
+export function lightnessMaterialPixels(alpha: Uint8Array, gray: Uint8Array): Uint8Array {
+  if (alpha.length !== gray.length) throw Error('Lightness material planes have different lengths')
+  const pixels = new Uint8Array(alpha.length * 2)
+  for (let i = 0; i < alpha.length; i++) {
+    pixels[i * 2] = Math.round(gray[i] * alpha[i] / 255)
+    pixels[i * 2 + 1] = alpha[i]
+  }
+  return pixels
 }

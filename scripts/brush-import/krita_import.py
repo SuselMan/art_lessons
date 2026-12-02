@@ -1857,7 +1857,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     elif kind in ('gbr_brush', 'png_brush', 'svg_brush', 'abr_brush'):
         filename = definition.get('filename','')
         image_erase262=False
-        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
+        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False;packed_image=False
         resolved_tip = None
         abr_image = None
         abr_pool = {}
@@ -2134,6 +2134,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if abr_image is not None:
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
+            if kind == 'png_brush' and filename.lower().endswith('.png') and payload.startswith(b'\x89PNG\r\n\x1a\n') and len(payload) >= 24 and payload[12:16] == b'IHDR':
+                width, height = struct.unpack_from('>II', payload, 16)
+                if max(width, height) > 2048 and (max(width, height) > 10000 or width * height > 2048**2):
+                    raise ValueError(f'Native tip {width}×{height} exceeds packed plane limits')
             rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26
                        and payload.startswith(b'\x89PNG\r\n\x1a\n') and payload[24]==16 and payload[25] in (2,4,6)
                        and engine in ('paintbrush','colorsmudge'))
@@ -2228,12 +2232,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 mask=stamp_images[0].getchannel('A')
             else:
                 mask=image if filename.lower().endswith('.gbr') and image.mode=='L' or FILTER192.get()and native_application==1 else image_coverage(image,application)
-            d['tip']['mask'],d['tip']['maskBounds']=tip_asset(mask,catalog,warnings)
+            packed_image = kind == 'png_brush' and filename.lower().endswith('.png') and max(mask.size) > 2048
+            if packed_image:
+                if engine != 'paintbrush' or depth or not _allow_texture_material or COMPONENT190.get():
+                    raise ValueError('Large PNG tips require a standalone Pixel brush')
+                d['tip']['mask'] = catalog.packed_tip_plane(mask)
+                d['tip']['packedImage'] = {'width': mask.width, 'height': mask.height}
+                notes.append(compatibility('packedPngTip',
+                    'Original PNG dimensions and converted plane samples retained. GPU admission checks the physical rectangle; native filtering requires comparison.'))
+            else:
+                d['tip']['mask'],d['tip']['maskBounds']=tip_asset(mask,catalog,warnings)
             if _hatching_source_capture is not None and kind in ('png_brush','gbr_brush','svg_brush','abr_brush') and all(1<=v<=10000 for v in mask.size):
                 _hatching_source_capture.update(width=mask.width,height=mask.height)
             if _bristle_source_capture is not None and kind in('png_brush','gbr_brush') and max(mask.size)<=1024:
                 _bristle_source_capture.update(width=mask.width,height=mask.height,angle=numeric(definition.get('angle'),0))
-            if not (COMPONENT193.get()or COMPONENT194.get())and kind in ('png_brush','gbr_brush') and filename.lower().endswith(('.png','.gbr')) and not material_gray and not gradient_gray and not stamp_images:
+            if not packed_image and not (COMPONENT193.get()or COMPONENT194.get())and kind in ('png_brush','gbr_brush') and filename.lower().endswith(('.png','.gbr')) and not material_gray and not gradient_gray and not stamp_images:
                 sampling=integer_image_sampling(original_sampling_image,application,catalog.assets[d['tip']['mask']]['size'])
                 if sampling:
                     d['tip']['imageSampling']=sampling
@@ -2252,28 +2265,35 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if any(type(v)is not int or not 1<=v<=2048 for v in source_metric):raise ValueError('Smudge193 static source geometry exceeds existing2048 bound')
             d['tip']['sourceGeometry']={'version':1,'width':source_metric[0],'height':source_metric[1]}
         d['tip']['aspect']=1/clamp(numeric(definition.get('ratio'),1),0.0625,1)
+        def predefined_plane(plane):
+            if packed_image:
+                if plane.size != mask.size:
+                    raise ValueError('Packed tip planes have different dimensions')
+                return catalog.packed_tip_plane(plane), None
+            return tip_asset(plane, catalog, warnings)
+
         if stamp_images:
             channels=[]
             for frame in stamp_images:
-                planes=[tip_asset(frame.getchannel(channel),catalog,warnings) for channel in 'RGB']
-                if any(bounds!=(variable_gih_bounds[len(channels)] if variable_gih_bounds is not None else d['tip']['maskBounds']) for asset,bounds in planes):raise ValueError('Colour/alpha bounds differ')
+                planes=[predefined_plane(frame.getchannel(channel)) for channel in 'RGB']
+                if any(bounds!=(variable_gih_bounds[len(channels)] if variable_gih_bounds is not None else d['tip'].get('maskBounds')) for asset,bounds in planes):raise ValueError('Colour/alpha bounds differ')
                 channels.append([asset for asset,bounds in planes])
             d['tip']['color']={'planes':channels[0]}
             if len(channels)>1:d['tip']['color']['frames']=channels
             notes.append(compatibility('pixelOriginalRgba'if engine=='paintbrush'else'colorSmudgeStamp','Original RGB/alpha planes retained; one premultiplied RGBA texture per frame. Bounded source texture filtering differs from native.'))
         elif gradient_gray:
-            gray_assets=[tip_asset(gray,catalog,warnings) for gray in gradient_gray]
-            if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip']['maskBounds'])for index,(asset,bounds)in enumerate(gray_assets)):raise ValueError('Gradient/alpha plane bounds mismatch')
+            gray_assets=[predefined_plane(gray) for gray in gradient_gray]
+            if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip'].get('maskBounds'))for index,(asset,bounds)in enumerate(gray_assets)):raise ValueError('Gradient/alpha plane bounds mismatch')
             d['tip']['color']={'gradient':{'gray':gray_assets[0][0]}}
-            if not COMPONENT194.get()and engine=='paintbrush' and (len(gray_assets)!=1 and not(equal_gradient_gih125 or unequal_gradient_gih126) or any(catalog.assets[asset]['size']>512 for asset,bounds in gray_assets)):raise ValueError('Pixel gradient requires one bitmap frame with side<=512')
+            if not COMPONENT194.get()and engine=='paintbrush' and (len(gray_assets)!=1 and not(equal_gradient_gih125 or unequal_gradient_gih126) or not packed_image and any(catalog.assets[asset]['size']>512 for asset,bounds in gray_assets)):raise ValueError('Pixel gradient requires one bitmap frame with side<=512')
             if engine=='paintbrush':d['tip']['color']['gradient']['sampling']='filteredGray-v1'
             if len(gray_assets)>1:d['tip']['color']['gradient']['grayFrames']=[asset for asset,bounds in gray_assets]
             gradient_note='Independent adjusted gray and alpha are filtered before lookup in the captured 256-sample canvas palette; palette alpha is multiplied once by filtered source alpha. Native QImage filtering kernel, ICC and colour-space rounding may differ.' if engine=='paintbrush' else 'Adjusted gray and alpha retained;256-sample captured canvas palette is packed once per frame into premultiplied RGBA. Native maps the filtered gray dab, whereas Grafetto filters the mapped resource; nonlinear gradients and colour-space rounding may differ.'
             if gray_png_mask:gradient_note=gradient_note.replace('adjusted gray','unadjusted gray').replace('Adjusted gray','Unadjusted gray')
             notes.append(compatibility('gradientTip',gradient_note))
         elif material_gray:
-            gray_assets=[tip_asset(gray,catalog,warnings) for gray in material_gray]
-            if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip']['maskBounds'])for index,(asset,bounds)in enumerate(gray_assets)):
+            gray_assets=[predefined_plane(gray) for gray in material_gray]
+            if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip'].get('maskBounds'))for index,(asset,bounds)in enumerate(gray_assets)):
                 raise ValueError('Lightness/alpha plane bounds mismatch')
             strength=clamp(numeric(params.get('LightnessStrengthValue'),1)) if engine!='colorsmudge' and enabled(params.get('PressureLightnessStrength')) else 1
             d['tip']['material']={'kind':'lightness','gray':gray_assets[0][0],'strength':strength}

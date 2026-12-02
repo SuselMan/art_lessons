@@ -924,9 +924,10 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     }
     if (d.tip.packedImage !== undefined) {
       const image = d.tip.packedImage
-      if (d.tip.kind !== 'bitmap' || d.tip.animation !== undefined ||
+      if (d.model !== 'stamp' || maskRoot !== undefined || d.tip.kind !== 'bitmap' || d.tip.animation !== undefined ||
+          ['spray','sketch','bristle','curveTrace','hatching','grid','particle','deform','filter','clone','mypaint','tangentNormal'].some(key => d[key] !== undefined) ||
           d.tip.maskBounds !== undefined || d.tip.imageSampling !== undefined ||
-          d.tip.sourceGeometry !== undefined || !record(image) ||
+          d.tip.profile !== undefined || d.tip.autoShape !== undefined || d.tip.sourceGeometry !== undefined || !record(image) ||
           Object.keys(image).some(key => key !== 'width' && key !== 'height') ||
           !numberIn(image.width, 1, 10000) || !Number.isInteger(image.width) ||
           !numberIn(image.height, 1, 10000) || !Number.isInteger(image.height)) return false
@@ -1025,7 +1026,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       }
     }
     const pixelGradient=d.model==='stamp'&&d.spray===undefined&&record(d.tip.color)&&record(d.tip.color.gradient)
-    if(!mask190&&pixelGradient&&(Number(d.version)<97||d.tip.animation!==undefined&&!equalSensorGradient125&&!unequalSensorGradient126||Number(assetSizes.get(String(d.tip.mask)))>512||!record(d.behavior)||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasPixelGradientWash138Scope(d)&&!hasTangentNormalWash136Scope(d))||d.behavior.rendering.blendMode!=='normal'))return false
+    if(!mask190&&pixelGradient&&(Number(d.version)<97||d.tip.animation!==undefined&&!equalSensorGradient125&&!unequalSensorGradient126||d.tip.packedImage===undefined&&Number(assetSizes.get(String(d.tip.mask)))>512||!record(d.behavior)||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasPixelGradientWash138Scope(d)&&!hasTangentNormalWash136Scope(d))||d.behavior.rendering.blendMode!=='normal'))return false
     if((equalSensorGradient125||unequalSensorGradient126)&&(d.tip.animation as {frames:string[]}).frames.some(id=>Number(assetSizes.get(id))>512))return false
     const pixelImage=d.model==='stamp'&&d.spray===undefined&&record(d.tip.color)&&(Array.isArray(d.tip.color.planes)||pixelGradient)
     if(hasPixelOriginalDual151Scope(d)){const b=d.behavior;if(!record(b)||!record(b.dual)||!record(b.dual.brush)||!record(b.dual.brush.tip))return false;const childTip=b.dual.brush.tip,main=assetSizes.get(String(d.tip.mask)),secondary=childTip.kind==='bitmap'?assetSizes.get(String(childTip.mask)):undefined;if(!main||main>512||childTip.kind==='bitmap'&&(!secondary||secondary>512))return false}

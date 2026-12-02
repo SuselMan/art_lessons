@@ -1,3 +1,4 @@
+import { packedTipBounds, type PackedTipImage } from './PackedTipImage'
 import type {BristleGeometryStamp} from '../presets/brushBristle'
 import {isExperimentCellComposite} from '@grafetto/shared'
 import {isEdgeFilter,planEdgeFilter} from './kritaEdgeFilters'
@@ -346,18 +347,18 @@ export class BrushBehaviorPainter {
   private cp = -1;
   private readonly saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource
   private readonly ctx: BrushContext
-  private readonly tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true) => WebGLTexture
+  private readonly tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage) => WebGLTexture
   private readonly grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture
   private readonly protectTextures: (keys: readonly string[]) => void
   private readonly leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void
-  private readonly preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1')=>PreparedBrushImageView
+  private readonly preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage)=>PreparedBrushImageView
   private readonly preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView
   private readonly preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView
-  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1')=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
+  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage)=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
   private tipView(id: TipMaskId, gray?: string, tip?: BrushTip, native?: NativeImageResource): {texture:WebGLTexture; mode:number} {
     if (tip?.imageSampling && !native) throw Error('Native image lookup requires an explicit selected level')
     const resource=brushTipResource(id,gray,tip)
-    return {texture:this.tip(resource.id as TipMaskId,gray,resource.materialGroup,native,resource.lookup32),mode:resource.materialChannels==='rg' ? 1 : resource.materialChannels==='ba' ? 2 : 0}
+    return {texture:this.tip(resource.id as TipMaskId,gray,resource.materialGroup,native,resource.lookup32,resource.packedImage),mode:resource.materialChannels==='rg' ? 1 : resource.materialChannels==='ba' ? 2 : 0}
   }
   private mypaintPass?:MyPaintStrokePainter
   private healingPass?:CloneHealingPass152
@@ -1501,7 +1502,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(originalRgba&&brush.tip.color&&'gradient' in brush.tip.color&&!gradientLut)throw Error('Pixel gradient map requires a captured palette')
     // Texture material maps the coloured dab, never the ordinary RGBA source.
     const tipGradientLut=originalRgba&&brush.tip.color&&'gradient' in brush.tip.color?gradientLut:undefined
-    const imageResource=(id:TipMaskId,planes:readonly[string,string,string]|undefined)=>({id,grain:false,colorPlanes:planes,...(filteredGradient?{gradientSource:true as const}:tipGradientLut?{gradientMap:true as const,gradientLut:tipGradientLut}:{})})
+    const imageResource=(id:TipMaskId,planes:readonly[string,string,string]|undefined)=>({id,grain:false,colorPlanes:planes,packedImage:brush.tip.packedImage,...(filteredGradient?{gradientSource:true as const}:tipGradientLut?{gradientMap:true as const,gradientLut:tipGradientLut}:{})})
     const sourcePattern=brushCapturesColorSourcePattern(brush)
     if(sourcePattern)assertBrushExecutionContext(brush,execution)
     const pattern=canvasPattern||sourcePattern?execution?.brushSource?.pattern:undefined
@@ -1522,7 +1523,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const originalViews=originalFrames?new Map<string,PixelOriginalRgbaView>():undefined
     if(originalFrames&&originalViews)for(const [frameIndex,frame] of originalFrames.entries()){
       const key=(gihFrames?frameIndex+':':'')+brushTextureResourceKey(imageResource(frame.id,frame.planes))
-      if(!originalViews.has(key))originalViews.set(key,capturePixelOriginalRgbaView(this.preparedImage(frame.id,frame.planes,gihFrames?.[frameIndex].maskBounds??brush.tip.maskBounds,tipGradientLut,filteredGradient?'filteredGray-v1':undefined)))
+      if(!originalViews.has(key))originalViews.set(key,capturePixelOriginalRgbaView(this.preparedImage(frame.id,frame.planes,gihFrames?.[frameIndex].maskBounds??brush.tip.maskBounds,tipGradientLut,filteredGradient?'filteredGray-v1':undefined,brush.tip.packedImage),brush.tip.packedImage))
     }
     if(filteredGradient)for(const image of originalViews?.values()??[]){if(!image.palette)throw Error('Filtered gradient palette view is missing');image.palette.assertCurrent()}
     const originalView=(id:TipMaskId|undefined,planes:readonly[string,string,string]|undefined,frameIndex?:number):PixelOriginalRgbaView=>{
@@ -1998,7 +1999,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
         gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
         gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
-        const tipBounds=brush.tip.maskBounds, dualBounds=secondary?.tip.maskBounds
+        const tipBounds = brush.tip.packedImage ? packedTipBounds(brush.tip.packedImage) : brush.tip.maskBounds
+        const dualBounds = secondary?.tip.packedImage ? packedTipBounds(secondary.tip.packedImage) : secondary?.tip.maskBounds
         gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
         gl.uniform4f(u.u_dualBounds,dualBounds?.x ?? 0,dualBounds?.y ?? 0,dualBounds?.width ?? 1,dualBounds?.height ?? 1)
         gl.uniform1f(u.u_tipPacking,mainView.mode);gl.uniform1f(u.u_dualTipPacking,dualView.mode)
@@ -2084,8 +2086,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mainTexture)
             gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,secondTexture)
             if (integerImages) {
-              const mainBounds = (gihFrames&&s.frameIndex!==undefined?gihFrames[s.frameIndex].maskBounds:undefined)??mainImage?.bounds ?? brush.tip.maskBounds
-              const childBounds = dualImage?.bounds ?? secondary?.tip.maskBounds
+              const mainBounds = (gihFrames&&s.frameIndex!==undefined?gihFrames[s.frameIndex].maskBounds:undefined)??mainImage?.bounds ?? tipBounds
+              const childBounds = dualImage?.bounds ?? dualBounds
               gl.uniform4f(u.u_tipBounds, mainBounds?.x ?? 0, mainBounds?.y ?? 0, mainBounds?.width ?? 1, mainBounds?.height ?? 1)
               gl.uniform4f(u.u_dualBounds, childBounds?.x ?? 0, childBounds?.y ?? 0, childBounds?.width ?? 1, childBounds?.height ?? 1)
               gl.uniform1f(u.u_tipImageEnabled, mainImage ? 1 : 0)

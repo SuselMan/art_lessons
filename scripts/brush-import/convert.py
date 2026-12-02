@@ -1503,7 +1503,7 @@ def portable_bundle(path,catalog):
             def tuple_ids(value):return isinstance(value,list) and len(value)==3 and all(isinstance(a,str) and a in ids for a in value)
             spray_image=d.get('model')=='stamp'and d.get('version',0)>=76 and d.get('spray',{}).get('particle',{}).get('image')is True
             pixel_gradient=d.get('model')=='stamp'and 'spray'not in d and isinstance(color,dict)and 'gradient'in color
-            if pixel_gradient and(depth or d['version']<97 or 'animation'in tip and not(is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)) or asset_sizes.get(tip.get('mask'),100000)>512 or (behavior.get('rendering',{}).get('accumulation')!='directOver'and not pixel_gradient_wash138_scope(d) and not tangent_wash136_scope(d))or behavior.get('rendering',{}).get('blendMode')!='normal'):raise ValueError('Invalid portable Pixel gradient combination')
+            if pixel_gradient and(depth or d['version']<97 or 'animation'in tip and not(is_equal_gradient_gih125(d)or is_unequal_gradient_gih126(d)) or 'packedImage' not in tip and asset_sizes.get(tip.get('mask'),100000)>512 or (behavior.get('rendering',{}).get('accumulation')!='directOver'and not pixel_gradient_wash138_scope(d) and not tangent_wash136_scope(d))or behavior.get('rendering',{}).get('blendMode')!='normal'):raise ValueError('Invalid portable Pixel gradient combination')
             pixel_image=d.get('model')=='stamp'and 'spray'not in d and d.get('version',0)>=84 and isinstance(color,dict)and ('planes'in color or pixel_gradient)
             if pixel_original_dual151_scope(d):
                 child=d['behavior']['dual']['brush'];ct=child['tip']
@@ -1547,8 +1547,10 @@ def portable_bundle(path,catalog):
             elif len({asset_sizes[frame] for frame in alpha_frames+gray_frames})!=1: raise ValueError('Portable lightness plane dimensions differ')
         if 'packedImage' in tip:
             image = tip['packedImage']
-            if (tip.get('kind') != 'bitmap' or any(key in tip for key in
-                    ('animation', 'maskBounds', 'imageSampling', 'sourceGeometry'))
+            if (d.get('model') != 'stamp' or depth or tip.get('kind') != 'bitmap'
+                    or any(key in d for key in ('spray', 'sketch', 'bristle', 'curveTrace', 'hatching',
+                        'grid', 'particle', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal'))
+                    or any(key in tip for key in ('animation', 'maskBounds', 'imageSampling', 'profile', 'autoShape', 'sourceGeometry'))
                     or not isinstance(image, dict) or set(image) != {'width', 'height'}
                     or any(type(value) is not int or not 1 <= value <= 10000 for value in image.values())):
                 raise ValueError('Invalid packed tip image dimensions')

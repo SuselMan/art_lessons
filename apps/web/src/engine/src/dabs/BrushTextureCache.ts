@@ -99,7 +99,7 @@ export class BrushTextureCache {
 
 /** Upload does not bind an FBO or leave a different sampler/packing state.
  * Resolve the entire protected group before the caller binds it for drawing. */
-export function uploadBrushTexture(gl: WebGLRenderingContext, levels: readonly Uint8Array[], format: number, wrapMode: number, discrete = false, plane?: { width: number; height: number; nearest?:true; straight?:true }): { texture: WebGLTexture; bytes: number } {
+export function uploadBrushTexture(gl: WebGLRenderingContext, levels: readonly Uint8Array[], format: number, wrapMode: number, discrete = false, plane?: { width: number; height: number; nearest?:true; straight?:true; checkUpload?: boolean }): { texture: WebGLTexture; bytes: number } {
   const channels = format === gl.RGBA ? 4 : format === gl.LUMINANCE_ALPHA ? 2 : 1
   const side = Math.sqrt((levels[0]?.length ?? 0) / channels)
   const baseWidth = plane?.width ?? side
@@ -131,6 +131,7 @@ export function uploadBrushTexture(gl: WebGLRenderingContext, levels: readonly U
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, plane?.nearest || discrete ? gl.NEAREST : gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode)
+    if (plane?.checkUpload && gl.getError() !== gl.NO_ERROR) throw Error('Packed brush texture upload failed')
     return { texture, bytes }
   } catch (error) {
     gl.deleteTexture(texture)

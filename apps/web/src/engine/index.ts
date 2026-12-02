@@ -4382,7 +4382,7 @@ export class PencilEngine implements PencilEngineAPI {
     const pattern=hasExperimentCurrentPattern158Scope(descriptor)||brushCapturesColorSourcePattern(descriptor)?options.pattern??this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const resources=streamingMaskResources(descriptor,streamingSmudgeResources(descriptor,bindBrushPattern(bindBrushGradient(plan.resources,gradient),pattern),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const preparationKey=(gradient ? preset+':gradient:'+gradient : preset)+(pattern?':pattern:'+JSON.stringify(pattern):'')
-    if (resources.some(resource => resource.canvasPattern||resource.nativeImage || resource.lookup32 || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
+    if (resources.some(resource => resource.canvasPattern||resource.packedImage||resource.nativeImage || resource.lookup32 || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const bytes = brushPreparationBytes(resources,id => id.startsWith('asset:') ? Math.sqrt(importedAssetPixels(id).length) : 256)
     if (bytes+brushPreparationTransientBytes(resources) > BRUSH_PREPARATION_BYTES) return { status: 'skipped' }
     const stamp = resources.filter(r => r.painter === 'stamp'), wet = resources.filter(r => r.painter === 'wet')
