@@ -777,7 +777,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const finalMode=nativeMode??brush.particle?.composite??render?.pixelComposite??render?.blendMode
       const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       gl.uniform1f(c.u_blend,code)
-      if(rawAlphaControl)gl.uniform3f(c.u_rawAlphaControl,...rawAlphaControl)
+      if (brush.particle && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker')) {
+        // Particle has no flow or pressure-opacity option. Wash projects the
+        // stroke opacity at merge time, while Build-up applies it per request.
+        gl.uniform3f(c.u_rawAlphaControl, opacity, 1, opacity)
+      } else if (rawAlphaControl) {
+        gl.uniform3f(c.u_rawAlphaControl, ...rawAlphaControl)
+      }
       if(finalMode==='dissolve'){gl.uniform2f(c.u_dissolveOrigin,tile.originX,tile.originY);gl.uniform1f(c.u_dissolveSeed,((dissolveSeed%4093)+4093)%4093)}
       gl.uniform1f(c.u_burntEdge, render?.burntEdges ?? 0)
       gl.uniform1f(c.u_burntBlend, blend(render?.burntEdgesMode))

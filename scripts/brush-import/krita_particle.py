@@ -26,6 +26,8 @@ PARTICLE_COMPOSITE_MODES.update({
     'hard_mix_photoshop': 'hardMixPhotoshop',
     'behind': 'pixelBehind',
     'greater': 'pixelGreater',
+    'alphadarken': 'pixelAlphaDarken',
+    'marker': 'pixelMarker',
     'copy_red': 'pixelCopyRed',
     'copy_green': 'pixelCopyGreen',
     'copy_blue': 'pixelCopyBlue',

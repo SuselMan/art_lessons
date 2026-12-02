@@ -5,7 +5,7 @@ const particleBlendModes: ReadonlySet<unknown> = new Set(
   BRUSH_BLEND_MODES.filter(mode => mode !== 'hardMix' && mode !== 'hardMixPhotoshop' && mode !== 'kritaHardMix'),
 )
 const particleRequestOperators = [
- 'hardMixPhotoshop', 'kritaHardMix', 'pixelBehind', 'pixelGreater',
+ 'hardMixPhotoshop', 'kritaHardMix', 'pixelBehind', 'pixelGreater', 'pixelAlphaDarken', 'pixelMarker',
  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
 type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'|'dissolve'> | typeof particleRequestOperators[number]
