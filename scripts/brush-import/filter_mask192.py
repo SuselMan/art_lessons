@@ -301,6 +301,14 @@ def scope192(d,*,clock195=False):
             return False
     elif kind=='hsvSaturation':
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'amount'} or not _number(f.get('amount'),-1,1):return False
+    elif kind == 'fastColorOverlay':
+        color = f.get('color')
+        if (set(f) != common | {'color','opacity','blend'} or type(f.get('version')) is not int or f['version'] != 3
+                or not isinstance(color,list) or len(color) != 4
+                or any(type(channel) is not int or not 0 <= channel <= 255 for channel in color)
+                or type(f.get('opacity')) is not int or not 0 <= f['opacity'] <= 100
+                or f.get('blend') not in (*MODES.values(),'hsyTint')):
+            return False
     elif kind=='threshold':
         if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common|{'threshold'} or type(f.get('threshold')) is not int or not -1<=f['threshold']<=255:return False
     elif kind in ('maximize','minimize','resetTransparent','normalize'):

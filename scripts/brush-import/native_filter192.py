@@ -1066,6 +1066,23 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     elif params.get('Filter/id')=='normalize':
         # Native Normalize ignores its filter configuration.
         f={'version':3,'kind':'normalize'}
+    elif params.get('Filter/id') == 'fastcoloroverlay':
+        from filter_mask192 import MODES
+        config = read_root_filter_config(root)
+        raw = config.get('color', '#3e8cec').strip()
+        parsed = _qcolor_rgb(raw)
+        if parsed is None:
+            raise ValueError('Unsupported Fast Color Overlay QColor')
+        rgb, visible = parsed
+        alpha = int(raw[1:3],16) if re.fullmatch(r'#[0-9a-fA-F]{8}',raw) else 255 if visible else 0
+        mode = config.get('compositeop','normal')
+        blend = 'hsyTint' if mode == 'tint' else MODES.get(mode)
+        if blend is None:
+            raise ValueError('Unsupported Fast Color Overlay composite: ' + mode)
+        opacity = _qt_int_strict(config.get('opacity','100'))
+        if not 0 <= opacity <= 100:
+            raise ValueError('Invalid Fast Color Overlay opacity')
+        f = dict(version=3,kind='fastColorOverlay',color=[*rgb,alpha],opacity=opacity,blend=blend)
     elif params.get('Filter/id')=='resettransparent':
         # Krita ignores this filter's configuration.
         f={'version':3,'kind':'resetTransparent'}

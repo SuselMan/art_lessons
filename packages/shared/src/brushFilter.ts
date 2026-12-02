@@ -1,3 +1,4 @@
+import type {BrushBlendMode} from './brushBehavior.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {filterMask192Structure,hasFilterMask192Scope,isFilterMask192Payload,type FilterMask192Policy}from'./brushFilterMask192.js'
 export interface SpatialBrushFilter{version:1;kind:'gaussian'|'unsharp';radiusX:number;radiusY:number;amount:number;threshold:number;lightnessOnly:boolean}
@@ -73,6 +74,7 @@ type KritaColorTransformFilter =
 type HsvAdjustmentBrushFilter={version:3;kind:'hsvAdjustment';model:number;hue:number;saturation:number;value:number;colorize:boolean;legacy:boolean}
 export type HsvSaturationBrushFilter={version:3;kind:'hsvSaturation';amount:number}
 export type MinMaxBrushFilter={version:3;kind:'maximize'|'minimize'|'resetTransparent'|'normalize'}
+type FastColorOverlayFilter = {version:3;kind:'fastColorOverlay';color:[number,number,number,number];opacity:number;blend:BrushBlendMode}
 export type ThresholdBrushFilter={version:3;kind:'threshold';threshold:number}
 export type NoiseBrushFilter={version:3;kind:'noise';level:number;opacity:number;grayscale:boolean;seeds:[number,number,number,number]}|{version:280;kind:'noise';level:number;opacity:number;grayscale:boolean;seeds:[number|null,number|null,number|null,number|null]}
 export type KritaWaveAxis = {wavelength:number;shift:number;amplitude:number;shape:number}
@@ -102,7 +104,7 @@ export type GaussianSmudge153=SpatialBrushFilter&FilterSmudge147&{kind:'gaussian
 export type UnsharpSmudge159=SpatialBrushFilter&FilterSmudge147&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}
 export type BitmapFilterSmudge169={version:2;kind:'invert';smudgeMode:true;sourcePolicy:'canonical-begin-v1';maskPolicy:'bitmap-alpha-v1'}
 export type BitmapFilterSmudge179=((Exclude<PointwiseBrushFilter,{kind:'invert'}>&FilterSmudge147)|GaussianSmudge153|UnsharpSmudge159)&{maskPolicy:'bitmap-alpha-v1'}
-export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|KritaColorTransformFilter|HsvSaturationBrushFilter|HsvAdjustmentBrushFilter|NoiseBrushFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|NativeBlurBrushFilter|PaintedBlurBrushFilter|NativeEdgeBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
+export type NativeFilterMask192=(PointwiseBrushFilter|KritaSpatialFilter|ColorBalanceBrushFilter|KritaColorTransformFilter|HsvSaturationBrushFilter|HsvAdjustmentBrushFilter|NoiseBrushFilter|FastColorOverlayFilter|MinMaxBrushFilter|ThresholdBrushFilter|SoftBlurBrushFilter|NativeBlurBrushFilter|PaintedBlurBrushFilter|NativeEdgeBrushFilter|(SpatialBrushFilter&{kind:'gaussian';spatialPolicy:'gaussian-halo-v1'})|(SpatialBrushFilter&{kind:'unsharp';spatialPolicy:'unsharp-lab-halo-v1'}))&FilterMask192Policy
 export type BrushFilter=NativeFilterMask192|BitmapFilterSmudge179|BitmapFilterSmudge169|UnsharpSmudge159|GaussianSmudge153|SpatialBrushFilter|PointwiseBrushFilter|(PointwiseBrushFilter&FilterSmudge147)
 export function isPosterizeBrushFilter(value:unknown):value is Extract<BrushFilter,{kind:'posterize'}>{
  if(isFilterMask192Payload(value)&&value&&typeof value==='object'&&'kind'in value&&value.kind==='posterize')return true
