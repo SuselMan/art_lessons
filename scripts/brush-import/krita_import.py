@@ -257,18 +257,20 @@ def gaussian_circle(hfade, vfade, diameter, antialias=False, size=256):
 
 def radial_curve_samples(curve, diameter, rectangle=False):
     """Source-authored resolution is immutable when physical dab axes change."""
-    if type(diameter) not in (int,float) or not math.isfinite(diameter) or not 0<diameter<=10000:
+    if type(diameter) not in (int,float) or not math.isfinite(diameter) or not 0<=diameter<=10000:
         raise ValueError('Invalid soft curve native diameter')
     resolution=math.floor(diameter*4+.5)
-    if not 1<=resolution<=40000: raise ValueError('Singular soft curve native resolution')
     # Native circle: floatTransfer(R+2), R+1 intervals. Native rectangle:
     # floatTransfer(R+1), R intervals; index R+1 is padding it never reads.
-    intervals=resolution if rectangle else resolution+1
+    intervals=max(1,resolution) if rectangle else resolution+1
     transfer=native_transfer(curve,intervals+1)
     # native_transfer's identity bypass belongs to sensors only; masks keep
     # plain sampling without sensor epsilon/sign.
     samples=([j/intervals for j in range(intervals+1)]
              if isinstance(transfer,list) else list(transfer['samples']))
+    if resolution==0:
+        # Both masks address only entry zero at native resolution zero.
+        return 1,[samples[0]]*3
     if rectangle: samples.append(samples[-1])
     return resolution,samples
 

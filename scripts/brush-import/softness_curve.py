@@ -79,10 +79,14 @@ def raw_softness_basis(curve, resolution, rectangle=False):
 
 
 def compile_softness_basis(curve, diameter, rectangle=False):
-    if not _number(diameter) or not 0 < diameter <= 10000:
+    if not _number(diameter) or not 0 <= diameter <= 10000:
         raise ValueError('Invalid softness authored diameter')
     resolution = math.floor(diameter * 4 + .5)
-    zero, one = raw_softness_basis(curve, resolution, rectangle)
+    zero, one = raw_softness_basis(curve, max(1, resolution), rectangle)
+    if resolution == 0:
+        # Encode the native single addressed sample as a constant table.
+        resolution = 1
+        zero, one = (zero[0],) * 3, (one[0],) * 3
     minimum = min(0.0, min(zero), min(one))
     maximum = max(1.0, max(zero), max(one))
     span = maximum - minimum

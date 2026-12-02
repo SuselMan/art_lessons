@@ -135,8 +135,12 @@ class RadialTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 c=self.imported(tmp,{'brush_definition':definition(),**params});d=c.brushes[0]['descriptor']
                 self.assertNotEqual(d['version'],31);self.assertNotIn('profile',d['tip']);self.assertEqual(d['tip']['kind'],'bitmap')
-        for curve,diameter in [('0,0;0,1',1),('0,nan;1,0',1),('0,0;1,1',.001),('0,0;1,1',10001)]:
+        for curve,diameter in [('0,0;0,1',1),('0,nan;1,0',1),('0,0;1,1',-.001),('0,0;1,1',10001)]:
             with self.assertRaises(ValueError):radial_curve_samples(curve,diameter)
+    def test_zero_resolution_uses_first_sample_for_both_shapes(self):
+        for diameter in (0, .001):
+            for rectangle in (False, True):
+                self.assertEqual(radial_curve_samples('0,.25;1,1',diameter,rectangle),(1,[.25]*3))
     def test_dynamic_softness_preserves_basis_and_controls(self):
         for extra in [{'SoftnessUseCurve':'false','SoftnessValue':'.2'},{'SoftnessUseCurve':'true','SoftnessValue':'.5'}]:
             with tempfile.TemporaryDirectory()as tmp:
