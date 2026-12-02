@@ -73,7 +73,7 @@ function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,
   }else if(!integerRank(a.rank)||a.nativePipeCells===undefined&&frames.length>Number(a.rank))return false
  }
  const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=a.mode==='dimensions'&&uses('random')
- if(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)return false
+ if(angular?a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1':a.cursorPolicy!==undefined)return false
  if(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)return false
  if(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined)return false
  if(angular){const input=b.strokeInput as Record<string,unknown>|undefined;if(!input||input.version!==1||input.initialDirection!=='cursorHistory')return false}

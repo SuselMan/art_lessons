@@ -20,3 +20,4 @@ it('bounds rank-one RGBA inventories by actual EOF frames independently of tenso
  animation.dimensions.reverse()
  expect(isBrushLibrary(library(brush))).toBe(false)
 })
+it('admits121 angular with the stroke-origin cursor and rejects unknown cursors',()=>{for(const [policy,ok] of [['first-request-v1',true],['stroke-origin-v1',true],['other-v1',false]]as const){const b=brush121('angular');(b.tip.animation as {cursorPolicy?:string}).cursorPolicy=policy;expect(isEqualOriginalRgbaGih121(b)).toBe(ok);expect(isBrushLibrary(library(b))).toBe(ok)}})
