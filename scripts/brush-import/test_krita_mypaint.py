@@ -60,8 +60,8 @@ class MyPaintTests(unittest.TestCase):
                 self.assertEqual(any(n['feature'] == 'mypaintDefaults' for n in out['compatibility']), expected_radius == 2)
 
     def test_native_json_comments_and_trailing_commas(self):
-        raw = (b'/* preset */ {"comment":"literal /* text */ // text", // settings' + b'\n'
-               b'"version":3,"settings":{"radius_logarithmic":{"base_value":1,'
+        raw = (b'''/* preset */ {'comment':'literal /* text */ // "text"', // settings''' + b'\n'
+               b"'version':3,'settings':{'radius_logarithmic':{'base_value':1,"
                b'"inputs":{"pressure":[[0,0],[1,1],],},},},} ignored')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

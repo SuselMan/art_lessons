@@ -33,13 +33,14 @@ def _krita_myb_curve_round_trip(points):
 
 
 _JSON_C_TOKEN = re.compile(
-    r'"(?:[^"\\]|\\[\s\S])*"|//[^\n]*'
-    r'|[ \t\r\n]+|[^"\/{}\[\], \t\r\n]+|[{}\[\],]'
+    r'"(?:[^"\\]|\\[\s\S])*"|\'(?:[^\'\\]|\\[\s\S])*\'|//[^\n]*'
+    r'|[ \t\r\n]+|[^"\'\/{}\[\], \t\r\n]+|[{}\[\],]'
 )
+_JSON_C_SINGLE_QUOTED_PART = re.compile(r'\\[\s\S]|"')
 
 
 def _normalize_native_json(source):
-    """Translate json-c comments and trailing commas outside strings."""
+    """Translate json-c comments, trailing commas and single-quoted strings."""
     parts = []
     previous = ''
     removable_comma = None
@@ -64,6 +65,13 @@ def _normalize_native_json(source):
         if value in ('}', ']') and removable_comma is not None:
             parts[removable_comma] = ''
         removable_comma = len(parts) if value == ',' and previous not in ('', '{', '[', ',', ':') else None
+        if value.startswith("'"):
+            # Existing escape sequences stay intact. Only unescaped double
+            # quotes become escapes when switching to JSON's delimiter.
+            inner = _JSON_C_SINGLE_QUOTED_PART.sub(
+                lambda part: r'\"' if part[0] == '"' else part[0], value[1:-1]
+            )
+            value = '"' + inner + '"'
         parts.append(value)
         previous = value
         if value in ('{', '['):
@@ -79,7 +87,7 @@ def _native_myb_document(payload):
     # json-c reads the first value in a NUL-terminated string and ignores
     # trailing bytes. Keep standard JSON parsing for non-Krita MyPaint.
     source = payload.decode('utf-8', errors='surrogateescape')
-    decoder = json.JSONDecoder()
+    decoder = json.JSONDecoder(strict=False)
     try:
         document, _ = decoder.raw_decode(source)
     except json.JSONDecodeError:
