@@ -100,6 +100,14 @@ export class BrushTextureCache {
 /** Upload does not bind an FBO or leave a different sampler/packing state.
  * Resolve the entire protected group before the caller binds it for drawing. */
 export function uploadBrushTexture(gl: WebGLRenderingContext, levels: readonly Uint8Array[], format: number, wrapMode: number, discrete = false, plane?: { width: number; height: number; nearest?:true; straight?:true }): { texture: WebGLTexture; bytes: number } {
+  const channels = format === gl.RGBA ? 4 : format === gl.LUMINANCE_ALPHA ? 2 : 1
+  const side = Math.sqrt((levels[0]?.length ?? 0) / channels)
+  const baseWidth = plane?.width ?? side
+  const baseHeight = plane?.height ?? side
+  const maximumSide = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+  if (baseWidth > maximumSide || baseHeight > maximumSide) {
+    throw new Error(`Brush texture ${baseWidth}×${baseHeight} exceeds GPU limit ${maximumSide}`)
+  }
   const active = gl.getParameter(gl.ACTIVE_TEXTURE) as number
   const previous = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
   const unpack = gl.getParameter(gl.UNPACK_ALIGNMENT) as number
@@ -112,7 +120,6 @@ export function uploadBrushTexture(gl: WebGLRenderingContext, levels: readonly U
     if(stores){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,0);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)}
     let bytes = 0
     for (const [level, pixels] of (discrete ? levels.slice(0,1) : levels).entries()) {
-      const channels=format===gl.RGBA ? 4 : format===gl.LUMINANCE_ALPHA ? 2 : 1
       const size = Math.sqrt(pixels.length/channels)
       const width = plane?.width ?? size, height = plane?.height ?? size
       if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1

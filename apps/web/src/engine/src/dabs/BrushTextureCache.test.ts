@@ -170,3 +170,21 @@ it('uploads packed premultiplied LA with explicit dimensions, old byte budget an
   expect(gl.getParameter(gl.TEXTURE_BINDING_2D)).toBe(previous)
   expect(gl.getParameter(gl.UNPACK_ALIGNMENT)).toBe(4)
 })
+
+it('rejects a plane that exceeds the GPU dimension limit before allocation', () => {
+  const gl = new MockGL()
+  const getParameter = gl.getParameter.bind(gl)
+  vi.spyOn(gl, 'getParameter').mockImplementation(name => name === gl.MAX_TEXTURE_SIZE ? 2048 : getParameter(name))
+  const allocate = vi.spyOn(gl, 'createTexture')
+  const upload = vi.spyOn(gl, 'texImage2D')
+  expect(() => uploadBrushTexture(
+    gl as unknown as WebGLRenderingContext,
+    [new Uint8Array(2049 * 2)],
+    gl.LUMINANCE,
+    gl.CLAMP_TO_EDGE,
+    false,
+    { width: 2049, height: 2 },
+  )).toThrow('Brush texture 2049×2 exceeds GPU limit 2048')
+  expect(allocate).not.toHaveBeenCalled()
+  expect(upload).not.toHaveBeenCalled()
+})
