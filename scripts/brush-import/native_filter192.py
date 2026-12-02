@@ -567,18 +567,24 @@ def _palettize_config(root, resources, resolve_pattern):
                 continue
             if name in (palette_name, path.stem):
                 matches[checksum] = swatches
-    if candidate is None and len(matches) == 1:
-        candidate = next(iter(matches.values()))
-    if candidate is None and not matches and name == 'Default':
+    if candidate is None and (digest or name == 'Default'):
         # Krita's stock Default palette at the revision in krita-stock-sources.json.
         stock = Path(__file__).with_name('resources') / 'krita-default.gpl'
         installed = (Path(root) / 'krita/palettes/default.gpl' for root in ('/usr/share', '/usr/local/share'))
+        stock_fallback = None
         for file in (stock, *installed):
-            if file.is_file() and file.stat().st_size <= 1024 * 1024:
-                raw = file.read_bytes()
-                if not digest or hashlib.md5(raw).hexdigest() == digest:
-                    _, candidate = _gpl_swatches(raw)
-                    break
+            if not file.is_file() or file.stat().st_size > 1024 * 1024:
+                continue
+            raw = file.read_bytes()
+            if hashlib.md5(raw).hexdigest() == digest:
+                _, candidate = _gpl_swatches(raw)
+                break
+            if stock_fallback is None and not matches and name == 'Default':
+                stock_fallback = raw
+        if candidate is None and stock_fallback is not None:
+            _, candidate = _gpl_swatches(stock_fallback)
+    if candidate is None and len(matches) == 1:
+        candidate = next(iter(matches.values()))
     if candidate is None:
         raise ValueError('Missing or ambiguous Palettize palette resource')
     result = dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
