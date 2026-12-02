@@ -5,9 +5,10 @@ def validate_portable_dynamics(controls):
     def finite(value,low=0,high=1):
         return type(value) in (int,float) and math.isfinite(value) and low<=value<=high
     if not isinstance(controls,list) or len(controls)>4: raise ValueError('Invalid portable dynamic count')
-    def keyed(source,kind="qt5Taus88"):
-        return (isinstance(source,dict) and set(source)=={'kind','key'} and source.get('kind')==kind
+    def keyed(source,kinds=("qt5Taus88","qt6Taus88")):
+        return (isinstance(source,dict) and set(source)=={'kind','key'} and source.get('kind') in kinds
                 and isinstance(source.get('key'),str) and '\0' not in source['key']
+                and (source['kind']!='qt6Taus88' or source['key'].endswith('FuzzyStroke'))
                 and 1<=len(source['key'].encode('utf-16-le','surrogatepass'))//2<=128)
     for control in controls:
         if isinstance(control,dict) and 'combine'in control:
@@ -33,7 +34,7 @@ def validate_portable_dynamics(controls):
                 or (control.get('control')=='strokeRandom' and not (
                     ('randomSource' not in control and type(control.get('randomStream')) is int and 0<=control['randomStream']<=4294967295)
                     or ('randomStream' not in control and keyed(control.get('randomSource')))))
-                or (control.get('control')=='random' and ('randomStream' in control or 'randomSource' in control and not keyed(control['randomSource'],'grafettoSourceTime-v1')))
+                or (control.get('control')=='random' and ('randomStream' in control or 'randomSource' in control and not keyed(control['randomSource'],('grafettoSourceTime-v1',))))
                 or (control.get('control')not in('strokeRandom','random') and ('randomStream' in control or 'randomSource' in control))
                 or (control.get('control')in('dabProgress','time','distance') and (type(control.get('period')) is not int or not 1<=control['period']<=(2147483647 if control['control']!='dabProgress'else 1000000) or type(control.get('periodic')) is not bool))
                 or (control.get('control')not in('dabProgress','time','distance') and ('period' in control or 'periodic' in control))

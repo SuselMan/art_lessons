@@ -1403,7 +1403,7 @@ export function isIndependentDrawingAnglePair(value:unknown):boolean {
 
 export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
   const seen = new Set<BrushDescriptor>()
-  const native = (d: BrushDynamic | undefined): boolean => d?.control === 'strokeRandom' && d.randomSource?.kind === 'qt5Taus88'||d?.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1'
+  const native = (d: BrushDynamic | undefined): boolean => d?.control === 'strokeRandom' && (d.randomSource?.kind === 'qt5Taus88' || d.randomSource?.kind === 'qt6Taus88')||d?.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1'
   const visit = (b: BrushDescriptor): boolean => {
     if (seen.has(b)) return false
     seen.add(b)

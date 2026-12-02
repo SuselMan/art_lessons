@@ -55,7 +55,7 @@ class NativeTiming195Tests(unittest.TestCase):
             for sensor in('pressure','fuzzy','fuzzystroke','xtilt','declination','time','speed','distance','rotation','tangentialpressure'):
                 t=records['rate-'+sensor]['descriptor']['behavior']['timing'];self.assertIn('rateDynamics',t,sensor)
             self.assertEqual(records['rate-fuzzy']['descriptor']['behavior']['timing']['rateDynamics'][0]['randomSource']['kind'],'grafettoSourceTime-v1')
-            self.assertEqual(records['rate-fuzzystroke']['descriptor']['behavior']['timing']['rateDynamics'][0]['randomSource'],{'kind':'qt5Taus88','key':'RateFuzzyStroke'})
+            self.assertEqual(records['rate-fuzzystroke']['descriptor']['behavior']['timing']['rateDynamics'][0]['randomSource'],{'kind':'qt6Taus88','key':'RateFuzzyStroke'})
     def test_all_native195_records_portable_roundtrip_and_CAS(self):
         import base64,convert
         with tempfile.TemporaryDirectory()as tmp:

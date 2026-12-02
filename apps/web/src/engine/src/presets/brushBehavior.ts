@@ -29,7 +29,7 @@ import{brushTipColorPlanes}from'@grafetto/shared'
 import { sourceScatter } from './sourceScatter'
 import { brushRequestGeometry, placeBrushRequest } from './brushRequestGeometry'
 import { brushExecutionContext, assertBrushExecutionContext, assertBrushSourceInputs, type BrushExecutionContext } from './brushExecutionContext'
-import { KritaPerStrokeRandomSource, KritaRandomSource, type KritaRandomSnapshot } from './nativeRandom'
+import { qt5QStringHash, qt6FuzzyStrokeHash, KritaRandomSource, type KritaRandomSnapshot } from './nativeRandom'
 import type { BrushDescriptor, BrushDynamic, BrushDynamicTarget, Dab } from '@grafetto/shared'
 import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushStamp } from './digitalBrushPresets'
 /** Logical gesture state: never derives randomness or dynamics from a frame/batch. */
@@ -331,17 +331,19 @@ function kritaTiltElevation(dab:Dab):number {
   const lesser=Math.min(Math.abs(x),Math.abs(y))
   return Math.acos(Math.min(1,Math.hypot(x,y)/Math.sqrt(1+lesser*lesser)))/(Math.PI*.5)
 }
-function keyedStrokeValue(key: string, state: BrushBehaviorState): number {
+function keyedStrokeValue(key: string, usesQt6: boolean, state: BrushBehaviorState): number {
   const seeds=state.execution?.brushRandom
   if (!seeds) throw Error('Keyed brush source requires an explicit gesture context')
   const cache=state.strokeRandomCache?.seed===seeds.strokeSeed ? state.strokeRandomCache
     : (state.strokeRandomCache={seed:seeds.strokeSeed,values:[]})
-  const known=cache.values.find(entry=>entry[0]===key)
+  const cacheKey = (usesQt6 ? '6:' : '5:') + key
+  const known=cache.values.find(entry=>entry[0]===cacheKey)
   if(known)return known[1]
-  const value=new KritaPerStrokeRandomSource(seeds.strokeSeed).generateNormalized(key)
+  const hash = usesQt6 ? qt6FuzzyStrokeHash(key) : qt5QStringHash(key)
+  const value = new KritaRandomSource((seeds.strokeSeed + hash) >>> 0).generateNormalized()
   // Overflow recomputes a pure keyed value; this is a residency bound, not a
   // truncation of native controls or a mutable draw schedule.
-  if(cache.values.length<64)cache.values.push([key,value])
+  if(cache.values.length<64)cache.values.push([cacheKey,value])
   return value
 }
 /** Pure before/after admission: all option consumers see the same current
@@ -404,7 +406,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
   const travel = prev ? Math.hypot(dab.x - prev.x, dab.y - prev.y) : 0
   const speed = prev ? travel / Math.max(1, dab.t - prev.t) : 0
   const turn = (a: number): number => ((a / (Math.PI * 2)) % 1 + 1) % 1
-  const sensor = d.control==='barrelRotation'||d.control==='tangentialPressure'?recordedPen188Carrier(d.control,dab):d.control === 'strokeRandom' ? d.randomSource ? keyedStrokeValue(d.randomSource.key,state) : brushDabRandom(state.seed,0xd0000+(d.randomStream ?? 0)) : d.control === 'random' ? clamp(random) : d.control === 'pressure' ? dab.pressure : d.control === 'pressureIn' ? Math.max(state.maxPressure??0,dab.pressure) : d.control === 'perspective' ? 1
+  const sensor = d.control==='barrelRotation'||d.control==='tangentialPressure'?recordedPen188Carrier(d.control,dab):d.control === 'strokeRandom' ? d.randomSource ? keyedStrokeValue(d.randomSource.key,d.randomSource.kind==='qt6Taus88',state) : brushDabRandom(state.seed,0xd0000+(d.randomStream ?? 0)) : d.control === 'random' ? clamp(random) : d.control === 'pressure' ? dab.pressure : d.control === 'pressureIn' ? Math.max(state.maxPressure??0,dab.pressure) : d.control === 'perspective' ? 1
     : d.control === 'kritaTiltElevation' ? kritaTiltElevation(dab)
     : d.control === 'tiltElevation' ? 1-clamp(penTilt(dab).angle/(Math.PI/2))
       : d.control === 'kritaTiltX' ? clamp(1-Math.abs(dab.tiltX)/60)

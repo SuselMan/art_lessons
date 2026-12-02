@@ -35,7 +35,7 @@ def marker_controls(controls):
         return (c['control'] in {'speed','pressure','pressureIn','barrelRotation','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','time','distance','dabProgress','random','strokeRandom','tiltDirection'}
                 and c['minimum']==0 and c['jitter']==0 and _curve(c.get('curve'))
                 and set(c)<= {'control','minimum','jitter','curve','period','periodic','randomSource'}
-                and (c.get('randomSource',{}).get('kind')=='qt5Taus88' if c['control']=='strokeRandom' else 'randomSource' not in c))
+                and (c.get('randomSource',{}).get('kind') in ('qt5Taus88','qt6Taus88') if c['control']=='strokeRandom' else 'randomSource' not in c))
     for control in controls:
         expr=control.get('combine')
         if expr is None:

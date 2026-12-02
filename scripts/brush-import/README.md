@@ -336,7 +336,9 @@ GPU precision, physical geometry and native pixel parity require separate QA.
 ## Stage41: exact native fuzzy-stroke keys
 
 Active Krita `fuzzystroke` controls now carry
-`randomSource: {kind: 'qt5Taus88', key: '<option>FuzzyStroke'}`. The original
+`randomSource: {kind: 'qt6Taus88', key: '<option>FuzzyStroke'}` for the pinned
+Krita 6 build on 64-bit little-endian hosts. Previously imported
+`qt5Taus88` controls still select their original hash. The original
 QString text is retained (UTF-16 length1..128, no NUL); it is never reconstructed
 from the legacy32-bit SHA tag. Same-option primary/child controls carry the same
 key so the engine can preserve native keyed correlation. Disabled options still

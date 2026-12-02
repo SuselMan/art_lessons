@@ -71,6 +71,52 @@ export function qt5QStringHash(key: string): number {
   for (let i = 0; i < key.length; i++) hash = (Math.imul(hash, 31) + key.charCodeAt(i)) >>> 0
   return hash
 }
+/** Low uint32 of Qt 6's unseeded QString hash on 64-bit little-endian hosts.
+ * Native FuzzyStroke keys always select the SipHash-1-2 path (>8 UTF-16 bytes).
+ * Qt uses the UTF-16 byte length as the second SipHash key word.
+ */
+export function qt6FuzzyStrokeHash(key: string): number {
+  const byteLength = key.length * 2
+  const length = BigInt(byteLength)
+  const word = (value: bigint): bigint => BigInt.asUintN(64, value)
+  const rotate = (value: bigint, bits: bigint): bigint => word((value << bits) | (value >> (64n - bits)))
+  let v0 = 0x736f6d6570736575n
+  let v1 = 0x646f72616e646f6dn ^ length
+  let v2 = 0x6c7967656e657261n
+  let v3 = 0x7465646279746573n ^ length
+
+  const round = () => {
+    v0 = word(v0 + v1)
+    v1 = rotate(v1, 13n) ^ v0
+    v0 = rotate(v0, 32n)
+    v2 = word(v2 + v3)
+    v3 = rotate(v3, 16n) ^ v2
+    v0 = word(v0 + v3)
+    v3 = rotate(v3, 21n) ^ v0
+    v2 = word(v2 + v1)
+    v1 = rotate(v1, 17n) ^ v2
+    v2 = rotate(v2, 32n)
+  }
+  const compress = (block: bigint) => {
+    v3 ^= block
+    round()
+    v0 ^= block
+  }
+
+  let block = 0n
+  for (let i = 0; i < key.length; i++) {
+    block |= BigInt(key.charCodeAt(i)) << BigInt((i % 4) * 16)
+    if (i % 4 === 3) {
+      compress(block)
+      block = 0n
+    }
+  }
+  compress(block | ((length & 0xffn) << 56n))
+  v2 ^= 0xffn
+  round()
+  round()
+  return Number((v0 ^ v1 ^ v2 ^ v3) & 0xffffffffn)
+}
 export interface KritaPerStrokeRandomSnapshot {
   readonly version: 1
   readonly seed: number

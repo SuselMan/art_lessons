@@ -11,7 +11,7 @@ class KeyedRandomTests(unittest.TestCase):
     def test_exact_key_is_common_to_same_option_and_distinct_for_different_options(self):
         def control(option):return sensor_controls({option+'Sensor':'<params id="fuzzystroke"/>'},option,[])[0]
         a=control('Rotation');b=control('Rotation');c=control('Size')
-        self.assertEqual(a['randomSource'],{'kind':'qt5Taus88','key':'RotationFuzzyStroke'})
+        self.assertEqual(a['randomSource'],{'kind':'qt6Taus88','key':'RotationFuzzyStroke'})
         self.assertEqual(a['randomSource'],b['randomSource']);self.assertNotEqual(a['randomSource'],c['randomSource'])
         self.assertNotIn('randomStream',a)
         self.assertEqual(control('水彩🎨')['randomSource']['key'],'水彩🎨FuzzyStroke')

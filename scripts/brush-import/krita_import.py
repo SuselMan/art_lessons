@@ -777,7 +777,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
             key=option+'FuzzyStroke'
             if not option or '\0' in key or len(key.encode('utf-16-le','surrogatepass'))//2>128:
                 raise ValueError('Invalid native fuzzy-stroke option key')
-            controls[-1]['randomSource']={'kind':'qt5Taus88','key':key}
+            controls[-1]['randomSource']={'kind':'qt6Taus88','key':key}
         if name!='pressure':
             notes.append(compatibility(option+'Sensor',
                 'Speed is captured in view/widget coordinates, normalized by native default30 and logged before geometry; Live input uses the Krita default history estimator with browser event timestamps.' if name=='speed'

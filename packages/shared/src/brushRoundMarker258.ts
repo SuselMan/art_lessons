@@ -10,7 +10,7 @@ const unitCurve=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isA
 export function markerControls(controls:unknown):boolean {
  const leaf=(c:unknown):boolean=>object(c)&&keys(c,['control','minimum','jitter','curve','period','periodic','randomSource'])&&
    ['speed','pressure','pressureIn','barrelRotation','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination','distance','dabProgress','time','random','strokeRandom','tiltDirection'].includes(String(c.control))&&
-   (c.control==='strokeRandom'?object(c.randomSource)&&c.randomSource.kind==='qt5Taus88':c.randomSource===undefined)&&
+   (c.control==='strokeRandom'?object(c.randomSource)&&(c.randomSource.kind==='qt5Taus88'||c.randomSource.kind==='qt6Taus88'):c.randomSource===undefined)&&
    c.minimum===0&&c.jitter===0&&isBrushCurve(c.curve,1)
  return Array.isArray(controls)&&controls.length>=1&&controls.length<=4&&controls.every(c=>{
    if(!object(c)||!isBrushBehavior({version:2,dynamics:{size:c}}))return false
