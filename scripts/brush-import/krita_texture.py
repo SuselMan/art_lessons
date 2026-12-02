@@ -5,7 +5,7 @@ plugins/paintops/libpaintop/KisTextureMaskInfo.cpp, recalculateMask:
 https://invent.kde.org/graphics/krita/-/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops/libpaintop/KisTextureMaskInfo.cpp
 
 No scaling/application/offsets here. Supply already decoded native pattern pixels,
-NOT positive GBR brush coverage. This module is deliberately not wired into import.
+not positive GBR brush coverage.
 """
 import math
 import struct
@@ -21,10 +21,15 @@ def _byte(value):
     return min(255, max(0, math.floor(value * 255 + .5)))
 
 
+def pattern_has_alpha(image):
+    """Match KoPattern's scan for at least one nonopaque source pixel."""
+    return image.convert('RGBA').getchannel('A').getextrema()[0] < 255
+
+
 def preprocess_texture(image, *, brightness=0.0, contrast=1.0,
                        neutral_point=0.5, invert=False, cutoff_policy=0,
                        cutoff_left=0, cutoff_right=255, preserve_alpha=False,
-                       max_pixels=MAX_PIXELS):
+                       max_pixels=MAX_PIXELS, source_has_alpha=None):
     """Return L coverage or grayscale RGBA when preserving source alpha.
 
     Cutoff0 leaves values,1 makes outside values transparent,2 makes them opaque.
@@ -50,7 +55,9 @@ def preprocess_texture(image, *, brightness=0.0, contrast=1.0,
         raise ValueError('Invalid cutoff bounds')
     if type(invert) is not bool or type(preserve_alpha) is not bool:
         raise ValueError('Expected boolean texture options')
-    use_alpha = preserve_alpha and ('A' in image.getbands() or 'transparency' in image.info)
+    if preserve_alpha and source_has_alpha is None:
+        source_has_alpha = pattern_has_alpha(image)
+    use_alpha = preserve_alpha and source_has_alpha
     result = bytearray()
     for r,g,b,a in image.convert('RGBA').get_flattened_data():
         alpha = _float32(a / 255)

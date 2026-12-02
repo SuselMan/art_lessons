@@ -38,7 +38,7 @@ from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
-from krita_texture import preprocess_texture
+from krita_texture import pattern_has_alpha, preprocess_texture
 from krita_lightness import compile_lightness_planes
 from krita_resource_profile import read_profile
 
@@ -2729,6 +2729,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         texture_supported=texture_mode in (0,1)or(engine=='paintbrush'and _allow_texture_material and texture_mode in(2,3))or(engine in('paintbrush','colorsmudge')and texture_mode in texture_modes)
         if texture_supported:
             prefix='Texture/Pattern/'
+            material = texture_mode in (2,3)
+            source_has_alpha = material and pattern_has_alpha(mask)
             scale=numeric(params.get(prefix+'Scale'),1)
             if scale<0: raise ValueError('Negative Krita texture scale')
             # Native0/1 skip scaling. Qt rounds transformed rectangle extents;
@@ -2752,7 +2754,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                   'cutoff_policy':int(numeric(params.get(prefix+'CutoffPolicy'),0)),
                   'cutoff_left':int(numeric(params.get(prefix+'CutoffLeft'),0)),
                   'cutoff_right':int(numeric(params.get(prefix+'CutoffRight'),255))}
-            compiled=preprocess_texture(authored_pattern,**tone,preserve_alpha=True) if texture_mode in(2,3) else preprocess_texture(authored_pattern,**tone)
+            compiled=preprocess_texture(authored_pattern, **tone, preserve_alpha=material, source_has_alpha=source_has_alpha)
             pattern_alpha=(compiled.getchannel('A') if compiled.mode=='RGBA'else Image.new('L',compiled.size,255)) if texture_mode in(2,3) else None
             mask=compiled.getchannel('R') if compiled.mode=='RGBA' else compiled
             erase_pattern=preprocess_texture(authored_pattern,**{**tone,'invert':not tone['invert']}) if (engine=='paintbrush'and texture_mode not in(2,3)or engine=='colorsmudge'and _allow_texture_material and depth==0 and eraser and enabled(params.get('SmudgeRateUseNewEngine','false'))and numeric(params.get(prefix+'TexturingMode'),0)in(0,1)) and enabled(params.get(prefix+'AutoInvertOnErase')) else None
@@ -2760,7 +2762,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 erase_pattern=preprocess_texture(authored_pattern,**{**tone,'invert':not tone['invert']})
             erase_alpha=None
             if (COMPONENT191.get() or COMPONENT190.get() and _masking_painter) and texture_mode in (2,3) and enabled(params.get(prefix+'AutoInvertOnErase')):
-                erase_compiled=preprocess_texture(authored_pattern,**{**tone,'invert':not tone['invert']},preserve_alpha=True)
+                erase_compiled=preprocess_texture(authored_pattern,**{**tone,'invert':not tone['invert']}, preserve_alpha=True, source_has_alpha=source_has_alpha)
                 # Opaque grayscale/RGB patterns have no alpha channel and the
                 # preserving preprocessor returns an L image. Mirror the
                 # normal material path's implicit-opaque representation.
