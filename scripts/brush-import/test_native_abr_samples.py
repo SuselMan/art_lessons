@@ -31,6 +31,16 @@ class NativeAbrSamples(unittest.TestCase):
         item=bytes(37+10)+struct.pack('>iiiiHB',0,0,1,2,8,1)+struct.pack('>H',32768)+bytes(32768)
         body=record(item);raw=struct.pack('>HH',6,1)+b'8BIMsamp'+struct.pack('>I',len(body))+body+b'8BIMdesc'+struct.pack('>I',4)+struct.pack('>I',16)
         with self.assertRaisesRegex(ValueError,'Negative native ABR RLE row size'):krita_abr_sample(raw,1)
+    def test_native_sixteen_bit_reads_contiguous_bytes(self):
+        channels = bytes([0, 64, 128, 255])
+        for compression, payload in ((0, channels), (1, bytes([0, 5, 3]) + channels)):
+            item = bytes(37+10) + struct.pack('>iiiiHB', 0, 0, 1, 2, 16, compression) + payload
+            body = record(item)
+            raw = (struct.pack('>HH', 6, 1) + b'8BIMsamp' + struct.pack('>I', len(body)) + body
+                   + b'8BIMdesc' + struct.pack('>I', 4) + struct.pack('>I', 16))
+            with self.subTest(compression=compression):
+                self.assertEqual(krita_abr_sample(raw, 1).tobytes(), bytes([255] * 3 + [191] * 3))
+
     def test_native_ignores_trailing_sample_bytes(self):
         body=record(sample(bytes([0,255]))+bytes(8));raw=struct.pack('>HH',6,1)+b'8BIMsamp'+struct.pack('>I',len(body))+body+b'8BIMdesc'+struct.pack('>I',4)+struct.pack('>I',16)
         self.assertEqual(krita_abr_sample(raw,1).tobytes(),bytes([255,255,255,0,0,0]))

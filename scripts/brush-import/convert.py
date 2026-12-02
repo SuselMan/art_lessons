@@ -79,17 +79,20 @@ def packbits(data, expected):
     return bytes(out)
 
 
-def read_pixels(r, width, height, depth, compression):
+def read_sample_bytes(r, width, height, depth, compression):
     if not (0 < width <= 10000 and 0 < height <= 10000 and width*height <= MAX_PIXELS):
         raise ValueError('Image dimensions exceed limit')
     if depth not in (8,16): raise ValueError('Only 8/16-bit sampled ABR is supported')
     stride = width * (depth//8)
     if compression == 0:
-        raw = r.take(stride*height)
-        return raw if depth == 8 else raw[::2]
+        return r.take(stride*height)
     if compression != 1: raise ValueError('Unsupported ABR compression')
     sizes = [r.num('H') for _ in range(height)]
-    raw = b''.join(packbits(r.take(n), stride) for n in sizes)
+    return b''.join(packbits(r.take(n), stride) for n in sizes)
+
+
+def read_pixels(r, width, height, depth, compression):
+    raw = read_sample_bytes(r, width, height, depth, compression)
     return raw if depth == 8 else raw[::2]
 
 

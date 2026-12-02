@@ -164,12 +164,10 @@ def krita_abr_checksum_sample(data, collection_stem, digest, preferred_name):
 
 
 def _sample_image(reader):
-    from convert import read_pixels
+    from convert import read_sample_bytes
 
     top, left, bottom, right = (reader.num('i') for _ in range(4))
     depth, compression = reader.num('H'), reader.num('B')
-    if depth != 8:
-        raise ValueError('Unsupported native ABR sample depth')
     height = bottom - top
     if compression:
         # Krita's PackBits row lengths are signed 16-bit integers.
@@ -178,5 +176,8 @@ def _sample_image(reader):
         if any(reader.data[reader.pos + 2 * row] & 0x80 for row in range(height)):
             raise ValueError('Negative native ABR RLE row size')
     width = right - left
-    pixels = read_pixels(reader, width, height, depth, int(bool(compression)))
+    raw = read_sample_bytes(reader, width, height, depth, int(bool(compression)))
+    # KisAbrBrushCollection reads depth/8 bytes per pixel but converts
+    # the first width*height bytes directly, including for 16-bit samples.
+    pixels = raw[:width * height]
     return ImageOps.invert(Image.frombytes('L', (width, height), pixels)).convert('RGB')
