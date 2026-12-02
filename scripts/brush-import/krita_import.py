@@ -1048,7 +1048,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             selected = None
             for key in keys:
                 source = pool[key]
-                current_version = source.current_version if pattern and isinstance(source, _ArchiveResource) else None
+                current_version = source.current_version if resource_type in ('patterns', 'brushes') and isinstance(source, _ArchiveResource) else None
                 if current_version is not None and not md5:
                     continue
                 identity = ('callable', id(source)) if callable(source) else ('key', key)
@@ -1081,6 +1081,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if current_version is None:
                     matched_payloads[identity] = value
             return selected
+        if resource_type == 'brushes':
+            exact_keys = {filename, 'brushes/' + filename}
+            selected = match(key for key in named if key in exact_keys)
+            if selected is not None:
+                return selected
         selected = match(named)
         if selected is None and md5:
             named_set = set(named)
@@ -1249,6 +1254,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     named.append((key, payload))
             return named or candidates
 
+        if brush and md5:
+            selected = external_match(filename, md5, 'brushes')
+            if selected is not None:
+                payload, selected_name = selected
+                if PurePosixPath(selected_name).suffix.lower() != PurePosixPath(filename).suffix.lower():
+                    raise ValueError('Krita brush checksum resolves to a different resource format: '+selected_name)
+                return payload
+
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set())) and (not brush or reference_resource_types[key] & {None, 'brushes'})]
@@ -1268,7 +1281,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             for key in list(pool):
                 types = reference_resource_types.get(key)
                 if (types is not None and not types & {None, 'brushes'}) or (
-                        types is None and not in_namespace(key, 'brushes')):
+                        types is None and not in_namespace(key, 'brushes')) or (
+                        isinstance(pool[key], _ArchiveResource) and pool[key].current_version is not None):
                     pool.pop(key)
         if pattern:
             for key,types in reference_resource_types.items():
@@ -1283,6 +1297,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if not (isinstance(value, _ArchiveResource) and value.current_version is not None)
             }
         matching_keys=pattern_filename_matches(pool) if pattern else []
+        if brush:
+            matching_keys = [key for key in (filename, 'brushes/' + filename) if key in pool]
         if not matching_keys:
             matching_keys=[key for key in pool if key==filename or PurePosixPath(key).name==PurePosixPath(filename).name]
         matches=[(key,pool[key]() if callable(pool[key]) else pool[key]) for key in matching_keys]
@@ -1313,7 +1329,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             definition = xml(_qt_guard_text(brush_node))
             filename = definition.get('filename', '')
             if definition.get('type') == 'gbr_brush' and filename.lower().endswith('.gih'):
-                pipe = gih(resource(filename, brush=True), preserve_color=True)
+                pipe = gih(resource(filename, brush=True, md5=definition.get('md5sum', '').lower()), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
                 if application in (1, 2, 3):
@@ -1715,7 +1731,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         image_erase262=False
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
-            pipe=gih(resource(filename, brush=True),preserve_color=True)
+            pipe=gih(resource(filename, brush=True, md5=definition.get('md5sum', '').lower()),preserve_color=True)
             bristle_image_pipe = (
                 _bristle_source_capture is not None
                 and brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor')) in (0, 1)
@@ -1909,7 +1925,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('gihColour','RGBA pipe colour is approximated as alpha coverage; coloured stamp pixels are not retained.','unsupported'))
         else:
             abr_image=None
-            try:payload=resource(filename, brush=True)
+            try:payload=resource(filename, brush=True, md5=definition.get('md5sum', '').lower())
             except ValueError as error:
                 if kind!='abr_brush' or not str(error).startswith('Missing Krita resource: '):raise
                 # Qt computes the sample MD5 from its own PNG encoding. Do not
@@ -4462,6 +4478,15 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
         resources.update({n:resources.pattern_resources.get(n) or resources.gradient_resources.get(n) or _ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        if 'META-INF/manifest.xml' in archive_names:
+            registered_tips = (name for name in names if name.startswith('brushes/')
+                               and isinstance(resources.get(name), _ArchiveResource))
+            for versions in _bundle_version_groups(registered_tips):
+                _, _, filename = versions[-1].partition('/')
+                if len(versions) > 1 and re.fullmatch(r'.*\.[0-9]+\..+', filename):
+                    current = resources[versions[-1]]
+                    for member in versions[:-1]:
+                        resources[member].current_version = current
         resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
         if 'META-INF/manifest.xml' in archive_names:
