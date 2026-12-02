@@ -69,29 +69,17 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
  if engine=='sketchbrush':
   for key in SKETCH_BOOL_FIELDS.intersection(values):
    values[key]='false' if str(values[key]).lower() in ('','0','false') else 'true'
- # Native Spray reads this independent colour flag using Qt getBool.
- # The outer reader already decoded QByteArray before this bridge.
- spray_opacity_qt=(engine=='spraybrush' and params.get('PaintOpAction')=='1' and all(str(params.get(k,'')).lower() in ('','0','false') for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+ # KisColorOptionData reads the same properties in both painting modes.
+ spray_flags={'ColorOption/'+key for key in ('colorPerParticle','sampleInputColor','useRandomOpacity','fillBackground','mixBgColor','useRandomHSV')}
+ spray_integers=set()
  if engine=='spraybrush':
-  for key in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor'):
-   if key in values:values[key]='true' if _native_bool(params,key) else 'false'
- if engine=='spraybrush' and not spray_opacity_qt:
-  for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
-   if key in params and enabled(params[key]) != _native_bool(params,key):
-    raise ValueError('Unsupported Spray Qt color boolean outside BuildUp: '+key)
- if spray_opacity_qt:
-  for key in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV'):
-   if key in values:
-    value=values[key]
-    if not isinstance(value,str):raise ValueError('Unsupported Spray color boolean type')
-    values[key]='false' if value.lower() in ('','0','false') else 'true'
- # KisColorOptionData reads the active HSV channels using QVariant::toInt.
- # Values have been decoded once already; preserve the native Qt text type.
- if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true':
-  from brush_numeric import qt_text_int
-  for key in ('ColorOption/hue','ColorOption/saturation','ColorOption/value'):
-   if key in values:
-    original=next((p for p in root.findall('param') if p.get('name')==key),None)
+  for key in spray_flags.intersection(values):
+   values[key]='true' if _native_bool(params,key) else 'false'
+  if values.get('ColorOption/useRandomHSV')=='true':
+   from brush_numeric import qt_text_int
+   spray_integers={'ColorOption/hue','ColorOption/saturation','ColorOption/value'}
+   for key in spray_integers.intersection(values):
+    original=next((p for p in reversed(root.findall('param')) if p.get('name')==key),None)
     values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
@@ -101,7 +89,7 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
    if enabled(v):ignored.append(k)
    values[k]='false'
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
-  if (_native_bool(params,k) if k=='MaskingBrush/Enabled' else clock_enabled(params,k))and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
+  if _native_bool(params,k) and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
  if definition.get('type')=='kis_text_brush' and (engine=='sketchbrush' or not enabled(values.get('SprayShape/enabled','true'))):
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
@@ -119,12 +107,8 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
    # Boolean and QString curve properties are canonicalized at XML load.
    # Preserve original bytes for the remaining numeric QVariant properties.
    v=original.text or ''
-  if engine=='spraybrush' and k in ('ColorOption/colorPerParticle','ColorOption/sampleInputColor') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if spray_opacity_qt and k in ('ColorOption/useRandomOpacity','ColorOption/fillBackground','ColorOption/mixBgColor','ColorOption/useRandomHSV') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
-  if spray_opacity_qt and values.get('ColorOption/useRandomHSV')=='true' and k in ('ColorOption/hue','ColorOption/saturation','ColorOption/value') and attrs.get('type')=='bytearray':
-   attrs.pop('type')
+  if engine=='spraybrush' and (k in spray_flags or k in spray_integers):
+   attrs.pop('type',None)
   if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
    attrs.pop('type')
   # This value was decoded by the public reader. Preserve its QByteArray type
