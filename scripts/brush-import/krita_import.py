@@ -32,7 +32,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
-from brush_numeric import numeric, qt_text_int, sensor_curve_mode
+from brush_numeric import numeric, qt_base64_int, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
 from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
@@ -852,11 +852,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     for node in root.findall('param'):
         key = node.get('name') or ''
         if key.endswith('curveMode') and node.get('type') == 'bytearray':
-            try:
-                value = _qt_guard_text(node).split('\x00', 1)[0]
-            except ValueError:
-                value = ''
-            params[key] = str(qt_text_int(value, bytearray=True))
+            params[key] = str(qt_base64_int(node.text or ''))
     # All five settings classes use KisPaintingModeOptionData::read() and
     # compare its result to BUILDUP. Resolve the default before selecting the
     # geometry, masking or timing adapter; keep the original KPP for identity.

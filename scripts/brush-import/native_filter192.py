@@ -1,6 +1,6 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
-from brush_numeric import qt_text_int
+from brush_numeric import qt_base64_int, qt_text_int
 import copy
 import hashlib
 import math
@@ -1234,21 +1234,10 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         f = dict(version=3, kind='colorToAlpha', target=target, targetVisible=opaque,
                  threshold=threshold)
     elif params.get('Filter/id')=='threshold':
-        import base64
-        from brush_numeric import qt_text_int
-
         node = root_filter_properties(root).get('threshold')
         raw = ''.join(node.itertext()) if node is not None else ''
         bytearray_property = node is not None and node.get('type') == 'bytearray'
-        if bytearray_property:
-            # QByteArray::fromBase64 skips non-alphabet characters. Its
-            # integer conversion reads the decoded C-string prefix.
-            alphabet = re.sub(r'[^A-Za-z0-9+/]', '', raw)
-            if len(alphabet) % 4 == 1:
-                alphabet = alphabet[:-1]
-            raw = base64.b64decode(alphabet + '=' * (-len(alphabet) % 4))
-            raw = raw.partition(b'\0')[0].decode('latin-1')
-        threshold = qt_text_int(raw, bytearray=bytearray_property)
+        threshold = qt_base64_int(raw) if bytearray_property else qt_text_int(raw)
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}

@@ -7,6 +7,7 @@ in-function imports, so a helper kept in either of them is a circular
 dependency waiting to happen. This leaf module is the single source of
 truth for the parse and imports nothing from the project.
 """
+import base64
 import math
 import re
 
@@ -31,6 +32,15 @@ def qt_text_int(value, *, bytearray=False, narrow=True):
     if not narrow:
         return n if -2147483648 <= n <= 2147483647 else 0
     return ((n+2147483648)%4294967296)-2147483648
+
+def qt_base64_int(value):
+    """Decode Qt's permissive Base64 and convert the QByteArray to an int."""
+    alphabet = re.sub(r'[^A-Za-z0-9+/]', '', value)
+    if len(alphabet) % 4 == 1:
+        alphabet = alphabet[:-1]
+    decoded = base64.b64decode(alphabet + '=' * (-len(alphabet) % 4))
+    return qt_text_int(decoded.partition(b'\0')[0].decode('latin-1'), bytearray=True)
+
 
 def sensor_curve_mode(value):
     """KisCurveOption uses Product for every mode outside Add through Difference."""
