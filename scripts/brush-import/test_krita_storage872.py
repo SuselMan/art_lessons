@@ -1,7 +1,8 @@
 """Regression cases for manifest-scoped storage resolution."""
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import hashlib
 from pathlib import Path
+import sqlite3
 import struct
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from xml.etree import ElementTree as ET
 import zipfile
 
 from brush_contract import Catalog
+from export_krita_profile import export
 from krita_import import _BundleResources, convert_krita, register_krita_bundle
 from test_krita import kpp
 
@@ -81,3 +83,47 @@ class KritaStorage872(unittest.TestCase):
             self.assertEqual(catalog.skipped, [])
             asset = catalog.brushes[0]['descriptor']['tip']['mask']
             self.assertEqual((catalog.output/catalog.assets[asset]['file']).read_bytes(), opacity)
+
+    def test_profile_export_uses_active_current_resource_for_old_checksum(self):
+        old = gbr([0, 0, 0, 255])
+        desired = bytes([255, 0, 0, 255])
+        other = bytes([0, 255, 255, 0])
+        digest = hashlib.md5(old).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'brushes').mkdir()
+            (root/'brushes'/'tip.0001.gbr').write_bytes(gbr(other))
+            (root/'pack.bundle_modified'/'brushes').mkdir(parents=True)
+            (root/'pack.bundle_modified'/'brushes'/'tip.0001.gbr').write_bytes(gbr(desired))
+            with closing(sqlite3.connect(root/'resourcecache.sqlite')) as db:
+                db.executescript("""
+                    CREATE TABLE resource_types (id INTEGER, name TEXT);
+                    CREATE TABLE storages (id INTEGER, location TEXT);
+                    CREATE TABLE resources (id INTEGER, resource_type_id INTEGER, storage_id INTEGER,
+                                            filename TEXT, name TEXT, status INTEGER, temporary INTEGER);
+                    CREATE TABLE versioned_resources (resource_id INTEGER, md5sum TEXT);
+                    INSERT INTO resource_types VALUES (1, 'brushes');
+                    INSERT INTO storages VALUES (1, ''), (2, 'pack.bundle');
+                    INSERT INTO resources VALUES
+                        (1, 1, 1, 'tip.0001.gbr', 'Tip', 0, 0),
+                        (2, 1, 2, 'tip.0001.gbr', 'Tip', 1, 0);
+                """)
+                db.executemany('INSERT INTO versioned_resources VALUES (?, ?)', [(1, digest), (2, digest)])
+                db.commit()
+
+            presets = {
+                'exact.kpp': f'filename="tip.gbr" md5sum="{digest}"',
+                'filename.kpp': 'filename="tip.0001.gbr"',
+            }
+            for name, reference in presets.items():
+                (root/name).write_bytes(kpp(f'<Brush type="gbr_brush" {reference} brushApplication="0"/>'))
+            bundle = root/'profile.bundle'
+            with zipfile.ZipFile(bundle, 'w') as archive:
+                self.assertEqual(export(root, [root/name for name in presets], archive), (2, 0))
+            catalog = Catalog(root/'out')
+            convert_krita(bundle, catalog)
+            self.assertEqual(catalog.skipped, [])
+            self.assertEqual(len(catalog.brushes), 2)
+            for brush in catalog.brushes:
+                asset = brush['descriptor']['tip']['mask']
+                self.assertEqual((catalog.output/catalog.assets[asset]['file']).read_bytes(), desired)

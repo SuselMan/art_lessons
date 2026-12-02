@@ -40,6 +40,7 @@ from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
 from krita_texture import preprocess_texture
 from krita_lightness import compile_lightness_planes
+from krita_resource_profile import read_profile
 
 MAX_XML = 96 * 1024 * 1024
 
@@ -1005,7 +1006,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         def native_resource190(key):
             value=external[key]
             return value()if callable(value)else value
-        resources={key:(lambda key=key:native_resource190(key))for key in external}
+        resources={key:(value if isinstance(value, _ArchiveResource) else lambda key=key:native_resource190(key))
+                   for key, value in external.items()}
     else:resources=dict(external)
     resources = _BundleResources(resources, pattern_external, abr_external)
     resources.archive_keys.update(archive_external)
@@ -1028,7 +1030,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             return parts[:1] == (resource_type,)
         return True
 
-    def external_match(filename, md5, resource_type):
+    def external_match(filename, md5, resource_type, name=''):
         pattern = resource_type == 'patterns'
         pool = {key: value for key, value in external.items() if not resource_type
                 or in_namespace(key, resource_type)}
@@ -1048,7 +1050,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             for key, value in pattern_external.items(): pool.setdefault(key, value)
         named = [key for key, source in pool.items()
                  if _registered_filename(source) == filename or (
-                     _registered_filename(source) is None and (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name))]
+                     _registered_filename(source) is None and (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name))
+                 or (not filename and name and _profile_resource_name(source) == name)]
         def match(keys):
             selected = None
             selected_registered = False
@@ -1059,9 +1062,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if current_version is not None and not md5:
                     continue
                 identity = ('callable', id(source)) if callable(source) else ('key', key)
-                if md5 and identity in external_hashes and external_hashes[identity] != md5:
+                if md5 and identity in external_hashes and not _matches_resource_digest(source, md5, external_hashes[identity]):
                     continue
-                if md5 and isinstance(source,_ArchiveResource) and source.digest is not None and source.digest!=md5:
+                if md5 and isinstance(source,_ArchiveResource) and source.digest is not None and not _matches_resource_digest(source, md5, source.digest):
                     continue
                 value = matched_payloads.get(identity)
                 if value is None:
@@ -1074,7 +1077,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                             digest = hashlib.md5(value).hexdigest()
                             if isinstance(source,_ArchiveResource):source.digest=digest
                         external_hashes[identity] = digest
-                    if digest != md5:
+                    if not _matches_resource_digest(source, md5, digest):
                         continue
                 if current_version is not None:
                     key = current_version.name
@@ -1082,10 +1085,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 registered = _registered_filename(source) is not None
                 if selected is not None and value != selected[0] and not (registered and selected_registered):
                     raise ValueError('Ambiguous Krita resource reference: '+filename)
-                resolved_filename = _registered_filename(current_version or source)
                 if registered and current_version is None:
                     key = source.name
-                filename_penalty = int(bool(filename) and resolved_filename != filename)
+                filename_penalty = _resource_penalty(current_version or source, filename, name)
                 if (selected is None or registered and selected_registered and filename_penalty < selected_filename_penalty
                         or not registered and pattern and key.lower().endswith('.pat')):
                     selected = (value, key)
@@ -1123,7 +1125,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Invalid Krita resource reference checksum')
         # Native exactMatch runs BEFORE embedded decoding, even for a nonempty
         # payload. Supplied MD5 is authoritative; no filename fallback on miss.
-        selected = external_match(filename, md5.lower(), resource.get('type'))
+        linked_filename = resource.get('filename', '')
+        linked_name = resource.get('name', '')
+        selected = external_match(linked_filename, md5.lower(), resource.get('type'), linked_name)
+        if selected is None and not linked_filename and not md5:
+            selected = external_match(filename, '', resource.get('type'))
         selected_name = filename
         if selected is not None:
             payload, selected_name = selected
@@ -1186,21 +1192,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             matched = []
             for candidate_name, value in candidate_items:
                 digest = value.digest if isinstance(value, _ArchiveResource) else None
-                if digest is not None and digest != md5: continue
+                if digest is not None and not _matches_resource_digest(value, md5, digest): continue
                 payload = value() if callable(value) else value
                 if digest is None:
                     digest = hashlib.md5(payload).hexdigest()
                     if isinstance(value, _ArchiveResource): value.digest = digest
-                if digest == md5:
+                if _matches_resource_digest(value, md5, digest):
                     if isinstance(value, _ArchiveResource) and value.current_version is not None:
                         candidate_name = value.current_version.name
                         payload = value.current_version()
                     if _registered_filename(value) is not None:
                         candidate_name = value.current_version.name if value.current_version is not None else value.name
-                    matched.append((candidate_name, payload, _registered_filename(value) is not None))
+                    matched.append((candidate_name, payload, value))
             if matched:
-                if all(registered for _, _, registered in matched):
-                    matched.sort(key=lambda item: item[0].removeprefix('patterns/') != filename)
+                if all(_registered_filename(source) is not None for _, _, source in matched):
+                    matched.sort(key=lambda item: _resource_penalty(item[2].current_version or item[2], filename, name))
                     winner = matched[0]
                     return winner[1], winner[0]
                 if any(value != matched[0][1] for _, value, _ in matched):
@@ -1223,7 +1229,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     continue
                 payload=None
                 suffix=PurePosixPath(candidate_name).suffix.lower()
-                if suffix=='.pat':
+                profile_name = _profile_resource_name(value)
+                if profile_name is not None:
+                    if profile_name != name:
+                        continue
+                elif suffix=='.pat':
                     pat_name=value.pattern_name if isinstance(value,_ArchiveResource) else ...
                     if pat_name is ...:
                         if isinstance(value,_ArchiveResource):
@@ -1238,7 +1248,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if named is not None:
                     if not (registered and named_registered):
                         raise ValueError('Ambiguous Krita pattern name: '+name)
-                    continue
+                    if _resource_penalty(value) >= _resource_penalty(named[1]):
+                        continue
                 named=(candidate_name,value,payload)
                 named_registered=registered
             # KPP 5.0 side-loaded patterns are imported into Krita's memory
@@ -1287,7 +1298,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             return named or candidates
 
         if brush and md5:
-            selected = external_match(filename, md5, 'brushes')
+            selected = external_match(filename, md5, 'brushes', name)
             if selected is not None:
                 payload, selected_name = selected
                 if resolved_brush:
@@ -1341,7 +1352,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         matches=[(key,pool[key]() if callable(pool[key]) else pool[key]) for key in matching_keys]
         if not filename or not matches:
             raise ValueError('Missing Krita resource: '+filename)
-        if pattern:
+        if all(_registered_filename(pool[key]) is not None for key, _ in matches) and any(
+                _profile_resource_name(pool[key]) is not None for key, _ in matches):
+            matches.sort(key=lambda item: _resource_penalty(pool[item[0]], filename, name))
+        elif pattern:
             matches = prefer_pattern_display_name(matches)
         if (not all(_registered_filename(pool[key]) is not None for key, _ in matches)
                 and any(value != matches[0][1] for _, value in matches)):
@@ -1367,7 +1381,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             definition = xml(_qt_guard_text(brush_node))
             filename = definition.get('filename', '')
             if definition.get('type') == 'gbr_brush' and filename.lower().endswith('.gih'):
-                pipe = gih(resource(filename, brush=True, md5=definition.get('md5sum', '').lower()), preserve_color=True)
+                pipe = gih(resource(filename, brush=True, md5=definition.get('md5sum', '').lower(), name=definition.get('name', '')), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
                 if application in (1, 2, 3):
@@ -1770,7 +1784,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         resolved_tip = None
         try:
-            resolved_tip = resource(filename, brush=True, md5=definition.get('md5sum', '').lower(), resolved_brush=True)
+            resolved_tip = resource(filename, brush=True, md5=definition.get('md5sum', '').lower(), name=definition.get('name', ''), resolved_brush=True)
         except ValueError as error:
             if kind != 'abr_brush' or not str(error).startswith('Missing Krita resource: '):
                 raise
@@ -4360,8 +4374,9 @@ def _abr_bundle_resources(resources):
 class _ArchiveResource:
     # One callable per immutable ZIP member for the lifetime of a conversion.
     # Keep only the digest across presets; release unselected decoded bytes.
-    def __init__(self,archive,name,*,registered=False):
-        self.registered = registered
+    def __init__(self,archive,name,*,registered=False,profile=None):
+        self.profile = profile
+        self.registered = registered or profile is not None
         self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
         self.current_version = None
     def __call__(self):
@@ -4370,8 +4385,25 @@ class _ArchiveResource:
 
 def _registered_filename(source):
     if isinstance(source, _ArchiveResource) and source.registered:
-        return source.name.partition('/')[2]
+        return source.profile[0] if source.profile else source.name.partition('/')[2]
     return None
+
+
+
+def _profile_resource_name(source):
+    return source.profile[1] if isinstance(source, _ArchiveResource) and source.profile else None
+
+
+def _matches_resource_digest(source, requested, actual):
+    return requested == actual or (isinstance(source, _ArchiveResource) and source.profile is not None
+                                   and requested in source.profile[3])
+
+
+def _resource_penalty(source, filename='', name=''):
+    label = _profile_resource_name(source)
+    inactive = label is not None and not source.profile[2]
+    return (100 * inactive + 2 * bool(filename and _registered_filename(source) != filename)
+            + bool(name and label is not None and label != name))
 
 
 def _archive_pat_header_name(value):
@@ -4504,7 +4536,7 @@ def _check_bundle_resource_container(resource):
 def _link_bundle_resource_versions(archive, resources, *, resource_type=None):
     """Index historical checksums against the last registered readable version."""
     members = (name for name, value in resources.items()
-               if isinstance(value, _ArchiveResource) and value.archive is archive
+               if isinstance(value, _ArchiveResource) and value.archive is archive and value.profile is None
                and (resource_type is None or value.name.startswith(resource_type+'/')))
     invalid = set()
     for versions in _bundle_version_groups(members):
@@ -4539,18 +4571,27 @@ def _bundle_resources(archive, external=None):
     resources=_BundleResources(external if external is not None else {})
     # Stock and multi-input CLI can already have an index of this bundle.
     # Preserve the registration order and reuse that index in this case.
+    indexes = (resources, resources.gradient_resources, resources.palette_resources,
+               resources.pattern_resources, resources.abr_resources)
     if any(isinstance(value, _ArchiveResource) and value.archive.filename == archive.filename
-           for value in resources.values()):
+           for index in indexes for value in index.values()):
         return names, archive_names, resources
     registered = 'META-INF/manifest.xml' in archive_names
-    resources.gradient_resources.update({n: _ArchiveResource(archive, n, registered=registered) for n in names
+    profile = read_profile(archive, names)
+    if profile:
+        names = [*profile, *(name for name in names if name not in profile)]
+
+    def capture(name):
+        return _ArchiveResource(archive, name, registered=registered, profile=profile.get(name))
+
+    resources.gradient_resources.update({n: capture(n) for n in names
                                          if (n.startswith('gradients/') if registered else 'gradients' in PurePosixPath(n).parts[:-1])
                                          and n.lower().endswith(('.svg', '.ggr'))})
-    resources.palette_resources.update({n: _ArchiveResource(archive, n, registered=registered) for n in names
+    resources.palette_resources.update({n: capture(n) for n in names
                                         if (n.startswith('palettes/') if registered else 'palettes' in PurePosixPath(n).parts[:-1])
                                         and n.lower().endswith(('.gpl', '.kpl'))})
-    resources.abr_resources.update({n:_ArchiveResource(archive,n,registered=registered) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
-    resources.pattern_resources.update({n:_ArchiveResource(archive,n,registered=registered) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
+    resources.abr_resources.update({n:capture(n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
+    resources.pattern_resources.update({n:capture(n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
     if registered:
         _link_bundle_resource_versions(archive, resources.gradient_resources)
         _link_bundle_resource_versions(archive, resources.palette_resources)
@@ -4561,7 +4602,7 @@ def _bundle_resources(archive, external=None):
     # previous resolver precedence. Raw bundle SVG is a fallback captured
     # member, never a URL/path opened by its filename.
     prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
-    resources.update({n:resources.pattern_resources.get(n) or resources.gradient_resources.get(n) or _ArchiveResource(archive,n,registered=registered) for n in names if (not registered or n.startswith(('brushes/', 'patterns/'))) and (n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names))})
+    resources.update({n:resources.pattern_resources.get(n) or resources.gradient_resources.get(n) or capture(n) for n in names if (not registered or n.startswith(('brushes/', 'patterns/'))) and (n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and (n in profile or PurePosixPath(n).name not in prepared_svg_names)))})
     if registered:
         _link_bundle_resource_versions(archive, resources, resource_type='brushes')
     resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))

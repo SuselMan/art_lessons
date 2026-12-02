@@ -182,7 +182,7 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
 
 
 def _linked_filter_resource(value, digest):
-    from krita_import import _ArchiveResource
+    from krita_import import _ArchiveResource, _matches_resource_digest
 
     limit = 1024 * 1024
     if isinstance(value, _ArchiveResource):
@@ -201,16 +201,19 @@ def _linked_filter_resource(value, digest):
         if current.archive.getinfo(current.name).file_size > limit:
             raise ValueError('Current linked Filter resource exceeds import size limit')
         raw = current()
+    if digest and _matches_resource_digest(value, digest, checksum):
+        checksum = digest
     return raw, checksum
 
 
 def _linked_gradient(props, resources):
     from pathlib import PurePosixPath
-    from krita_import import xml
+    from krita_import import _profile_resource_name, _resource_penalty, xml
 
     digest = props.get('md5sum', '').lower()
     name = props.get('gradientName', '')
     matches = {}
+    registered = []
     resources = {} if resources is None else resources
     candidates = ChainMap(getattr(resources, 'gradient_resources', {}), resources)
     for key, value in candidates.items():
@@ -231,10 +234,20 @@ def _linked_gradient(props, resources):
             if digest == checksum:
                 raise
             continue
+        profile_name = _profile_resource_name(value)
+        if profile_name is not None:
+            if digest == checksum or name and name == profile_name:
+                registered.append((digest != checksum, _resource_penalty(value, name=name), stops))
+            continue
         if digest == checksum:
-            return stops
+            if not registered:
+                return stops
+            registered.append((False, 0, stops))
+            break
         if name in (gradient_name, path.stem):
             matches[checksum] = stops
+    if registered:
+        return min(registered, key=lambda match: match[:2])[2]
     if len(matches) == 1:
         return next(iter(matches.values()))
     raise ValueError('Missing or ambiguous linked Gradient Map resource')
@@ -530,7 +543,7 @@ def _kpl_swatches(raw):
 
 def _palettize_config(root, resources, resolve_pattern):
     from pathlib import Path, PurePosixPath
-    from krita_import import enabled
+    from krita_import import _profile_resource_name, _resource_penalty, enabled
 
     props = read_root_filter_config(root)
     config = root.find('filterconfig')
@@ -546,6 +559,7 @@ def _palettize_config(root, resources, resolve_pattern):
         raise ValueError('Invalid Palettize parameters')
     candidate = None
     matches = {}
+    registered = []
     resources = {} if resources is None else resources
     pool = ChainMap(getattr(resources, 'palette_resources', {}), resources)
     for key, value in pool.items():
@@ -557,8 +571,15 @@ def _palettize_config(root, resources, resolve_pattern):
         if selected is None:
             continue
         raw, checksum = selected
+        profile_name = _profile_resource_name(value)
+        if profile_name is not None:
+            if checksum == digest or name and name == profile_name:
+                _, swatches = parse(raw)
+                registered.append((checksum != digest, _resource_penalty(value, name=name), swatches))
+            continue
         if checksum == digest:
             _, candidate = parse(raw)
+            registered.append((False, 0, candidate))
             break
         if name:
             try:
@@ -567,6 +588,12 @@ def _palettize_config(root, resources, resolve_pattern):
                 continue
             if name in (palette_name, path.stem):
                 matches[checksum] = swatches
+    if registered:
+        name_only, _, matched_palette = min(registered, key=lambda match: match[:2])
+        if not name_only:
+            candidate = matched_palette
+    else:
+        matched_palette = None
     if candidate is None and (digest or name == 'Default'):
         # Krita's stock Default palette at the revision in krita-stock-sources.json.
         stock = Path(__file__).with_name('resources') / 'krita-default.gpl'
@@ -579,10 +606,12 @@ def _palettize_config(root, resources, resolve_pattern):
             if hashlib.md5(raw).hexdigest() == digest:
                 _, candidate = _gpl_swatches(raw)
                 break
-            if stock_fallback is None and not matches and name == 'Default':
+            if stock_fallback is None and not matches and matched_palette is None and name == 'Default':
                 stock_fallback = raw
         if candidate is None and stock_fallback is not None:
             _, candidate = _gpl_swatches(stock_fallback)
+    if candidate is None and matched_palette is not None:
+        candidate = matched_palette
     if candidate is None and len(matches) == 1:
         candidate = next(iter(matches.values()))
     if candidate is None:

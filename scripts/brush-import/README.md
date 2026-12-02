@@ -413,3 +413,31 @@ sequence, ICC conversion and pixel rounding can still differ from Krita.
 ### Spray spacing above two diameters
 
 Krita's saved Spray/spacing is multiplied by half the diameter. Values up to 10 are accepted: the precise coefficient is stored in the source spacing profile while the legacy descriptor field remains bounded to 2. The runtime uses the source coefficient above that legacy bound; existing smaller spacing retains its historical behavior.
+
+### Профиль ресурсов Krita
+
+Чтобы импортировать пресет вместе с ресурсами из своего профиля Krita,
+укажите папку с `resourcecache.sqlite` и нужные KPP:
+
+```sh
+python3 scripts/brush-import/export_krita_profile.py \
+  --profile /path/to/krita --output with-resources.bundle brush.kpp
+```
+
+Загрузите `with-resources.bundle` через импорт кистей Grafetto или передайте
+его в `convert.py`. Веб-загрузка принимает архивы до 512 МиБ. Экспортёр читает базу в режиме read-only. В архив входят
+выбранные пресеты, текущие файлы поддерживаемых кистей, текстур, градиентов
+и палитр, а также их имена, статус активности и исторические MD5.
+Историческая ссылка разрешается в текущую версию ресурса. Экспорт читает
+обычные папки ресурсов и локальные `.bundle`, включая их папки
+`_modified`. Он сообщает число пропущенных записей для недоступных файлов
+и неподдерживаемых форматов. База SQLite в архив не попадает. Архив содержит
+файлы всех доступных ресурсов указанных типов из данного профиля.
+
+При ручной сборке архива поместите в `META-INF/grafetto-krita-resources.json`
+объект с `version: 1` и массивом `resources` в порядке регистрации. В каждой
+записи укажите `member` (путь в архиве с префиксом типа ресурса),
+`filename` (имя файла относительно папки типа в Krita), `name` (имя в Krita),
+`active` (логическое значение) и `history` (список исторических MD5).
+MD5 текущего файла вычисляется из его содержимого. При наличии обычного
+манифеста Krita каждый `member` должен быть зарегистрирован в нём.
