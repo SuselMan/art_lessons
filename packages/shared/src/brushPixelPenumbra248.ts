@@ -7,6 +7,6 @@ export function hasPixelPenumbra248Scope(value:unknown):boolean{
  const behavior=b as Record<string,unknown>,r=behavior.rendering
  if(!r||typeof r!=='object'||Array.isArray(r))return false
  const render=r as Record<string,unknown>
- if(!['penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(render.blendMode)))return false
+ if(!['kritaHardMixSofter','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(render.blendMode)))return false
  return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,blendMode:'allanon'}}})
 }

@@ -3384,12 +3384,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=249
         if depth or not pixel_soft_variants249_scope(d):raise ValueError('Extended IFS and Soft Light modes outside closed Pixel249 scope')
         notes.append(compatibility('softVariants249','IFS and Soft Light modes use the existing SDR premultiplied compositor; native output and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('penumbraA','penumbraB','penumbraC','penumbraD'):
+    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
         from pixel_penumbra248 import pixel_penumbra248_scope
         if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
         d['version']=248
-        if depth or not pixel_penumbra248_scope(d):raise ValueError('Penumbra outside closed Pixel248 scope')
-        notes.append(compatibility('penumbra248','Normalized SDR Penumbra uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+        if depth or not pixel_penumbra248_scope(d):raise ValueError('SDR Mix outside closed Pixel248 scope')
+        notes.append(compatibility('penumbra248','Normalized SDR Mix uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
         from pixel_interpolation246 import pixel_interpolation246_scope
         if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
