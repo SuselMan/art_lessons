@@ -1170,7 +1170,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe = gih(resource(filename, brush=True), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
-                if application == 2 or source_action == '1' and application in (1, 3):
+                if application in (1, 2) or source_action == '1' and application == 3:
                     from native_ignored_options import strip_unused_native_flow
                     from native_mask190 import png_preset
                     flags = ('EraserMode', 'Krita/erase', 'Texture/Pattern/Enabled', 'MaskingBrush/Enabled',
@@ -1218,18 +1218,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                             raise ValueError('Tangent Lightness GIH requires an ordinary selector')
                         normal = tangent_options(params)
                         descriptor['tangentNormal'] = normal
-                        if source_action != '1':
-                            from tangent_wash136 import tangent_wash136_scope
-                            descriptor['version'] = 273
-                            normal['alphaDarken'] = 'creamy'
-                            rendering['accumulation'] = 'alphaDarken'
-                            if not tangent_wash136_scope(descriptor):
-                                raise ValueError('Tangent Lightness Wash requires an ordinary equal-size GIH')
-                        else:
-                            descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
+                        descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
                         detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha and geometry.'
                     else:
                         detail = 'The selected ImageStamp RGB or mapped Gradient supplies the dab color.'
+                    if source_action != '1':
+                        from tangent_wash136 import tangent_wash136_scope
+                        descriptor['version'] = 273
+                        # ImageStamp carries its own RGB. Only the Wash composite needs Tangent metadata.
+                        descriptor.setdefault('tangentNormal', {
+                            'version': 1, 'direction': 'tilt', 'channels': [0, 2, 4],
+                            'elevationSensitivity': 1, 'mix': .5,
+                        })['alphaDarken'] = 'creamy'
+                        rendering['accumulation'] = 'alphaDarken'
+                        if not tangent_wash136_scope(descriptor):
+                            raise ValueError('Tangent color Wash requires an ordinary equal-size GIH')
                     note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')
                     result['compatibility'].append(note)
                     result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']

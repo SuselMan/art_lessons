@@ -82,10 +82,12 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      ||!n(value.flow,0,1)||!isBrushCurve(value.flowByPressure,1,256,true))return false
    const textured=value.texture!==undefined
    if(textured&&!isTangentScalarTexture(value.texture))return false
-   const material=tip.material, animation=tip.animation
-   const lightness=material!==undefined
-   if(lightness&&(timed||textured||tip.alphaThreshold!==undefined||tip.color!==undefined||tip.imageSampling!==undefined
-     ||!obj(material)||material.kind!=='lightness'||material.strength!==1
+   const {material, color, animation}=tip
+   const colored=material!==undefined||color!==undefined
+   if(colored&&(timed||textured||tip.alphaThreshold!==undefined||tip.imageSampling!==undefined
+     ||(color===undefined
+       ? !obj(material)||material.kind!=='lightness'||material.strength!==1
+       : material!==undefined||!obj(color)||!Array.isArray(color.planes)||color.adjustmentPolicy!==undefined)
      ||animation!==undefined&&(!obj(animation)||animation.geometry!==undefined
        ||!['incremental','random','pressure','velocity'].includes(String(animation.mode)))))return false
    const projected={...behavior}
@@ -108,7 +110,8 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
    options.version=1
    if(options.direction==='rotation')options.direction='tilt'
    const projectedTip={...tip}
-   if(lightness){
+   if(colored){
+     delete projectedTip.color
      delete projectedTip.material
      delete projectedTip.animation
      // Validate the same bitmap fields using the ordinary alpha mask contract.

@@ -1276,7 +1276,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(gradientWash&&!brush.texture?.material&&!this.gradientStamp)throw Error('Pixel Gradient Wash138 program was not prepared')
     const tangentWash=!!brush.tangentNormal&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(tangentWash&&(!hasTangentNormalWash136Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Tangent Wash136 scope')
-    if(tangentWash&&!(brush.tip.kind==='bitmap'?this.imageStamp:this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
+    if(tangentWash&&(brush.tip.kind==='bitmap'?!!brush.tip.imageSampling&&!this.imageStamp:!this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
@@ -1519,7 +1519,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       // Only admitted paint dabs enter the native-style opacity history.
       // Geometry/RNG still advance above, but a discarded tiny footprint must
       // not leave a high average behind for the next visible low-opacity dab.
-      const emitted=behaviorStampsForDab(brush, dab, state, brush.tangentNormal?tangentNormalColor(brush.tangentNormal,dab,execution!.brushSource!.normalRotation!):color,sketchMask?{sketchMask}:undefined)
+      const emitted=behaviorStampsForDab(brush, dab, state, brush.tangentNormal&&!originalRgba?tangentNormalColor(brush.tangentNormal,dab,execution!.brushSource!.normalRotation!):color,sketchMask?{sketchMask}:undefined)
       // Krita checks the dynamic scale against the generator's minimum 1px
       // allocation, then queues even a transparent zero-diameter mask. Its
       // queued opacity still contributes to subsequent Wash dabs.

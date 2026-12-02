@@ -23,11 +23,15 @@ def tangent_wash136_scope(d):
             from krita_tangent_normal import is_tangent_scalar_texture
             if not is_tangent_scalar_texture(d['texture']):return False
         tip=dict(t)
-        if 'material' in tip:
-            material=tip.pop('material')
+        if 'material' in tip or 'color' in tip:
+            material=tip.pop('material',None)
+            color=tip.pop('color',None)
+            signal_ok=(obj(material) and material.get('kind')=='lightness' and material.get('strength')==1
+                       if 'color' not in t else 'material' not in t and obj(color)
+                       and isinstance(color.get('planes'),list) and 'adjustmentPolicy' not in color)
             animation=tip.pop('animation',None)
-            if (timed or textured or any(k in tip for k in ('alphaThreshold','color','imageSampling'))
-                    or not obj(material) or material.get('kind')!='lightness' or material.get('strength')!=1
+            if (timed or textured or any(k in tip for k in ('alphaThreshold','imageSampling'))
+                    or not signal_ok
                     or animation is not None and (not obj(animation) or 'geometry' in animation
                         or animation.get('mode') not in ('incremental','random','pressure','velocity'))):
                 return False
