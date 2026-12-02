@@ -10,7 +10,7 @@ from master_size260 import build_master260_candidate
 
 def candidate():
     tip={'kind':'procedural','aspect':1,'angle':0,'rotation':'fixed','profile':{'kind':'standard','shape':'ellipse'}}
-    child={'version':260,'model':'stamp','tip':copy.deepcopy(tip),'paperInteraction':0,'sizeByPressure':[[0,0],[1,1]],'behavior':{'version':2,'rendering':{'blendMode':'normal','accumulation':'directOver'}}}
+    child={'version':260,'model':'stamp','tip':copy.deepcopy(tip),'paperInteraction':0,'sizeByPressure':[[0,0],[1,1]],'behavior':{'version':2,'rendering':{'blendMode':'normal','accumulation':'alphaDarken'}}}
     return {'version':260,'model':'stamp','tip':tip,'sizeByPressure':[[0,0],[1,1]],'behavior':{'version':2,'rendering':{'blendMode':'normal','accumulation':'alphaDarken'},'dual':{
         'brush':child,'blendMode':'multiply','sampling':'independent',
         'sizePolicy':{'kind':'master260','coefficient':.001,'maxDiameter':3000}}}}

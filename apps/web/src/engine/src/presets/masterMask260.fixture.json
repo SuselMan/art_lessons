@@ -158,7 +158,7 @@
                   "wetEdges": 0,
                   "burntEdges": 0,
                   "burntEdgesMode": "multiply",
-                  "accumulation": "directOver"
+                  "accumulation": "alphaDarken"
                 },
                 "spacing": {
                   "mode": "diameter",
