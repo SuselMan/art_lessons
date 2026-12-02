@@ -42,6 +42,22 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_gradient_map_segment_gap_preserves_only_the_blend_cache_color(self):
+        from native_filter192 import _gradient_segment_payload
+        from krita_import import xml
+
+        gradient = xml("""<gradient><segment start-offset=".25" middle-offset=".375" end-offset=".5">
+          <start><sRGB/></start><end><sRGB/></end>
+        </segment></gradient>""")
+        def color(_node):
+            return (255, 0, 0)
+
+        blend = _gradient_segment_payload(gradient, False, color, None)['rgba']
+        nearest = _gradient_segment_payload(gradient, True, color, None)['rgba']
+        self.assertEqual(blend[:4], [0, 0, 0, 0])
+        self.assertEqual(blend[-4:], [255, 0, 0, 255])
+        self.assertEqual(nearest[-4:], [0, 0, 0, 0])
+
     def test_gradient_map_rgb_mix_uses_complementary_integer_weights(self):
         from native_filter192 import _gradient_mix
 

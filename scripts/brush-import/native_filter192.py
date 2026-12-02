@@ -147,13 +147,20 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
 
     table = []
     endpoints_table = []
+    empty = (0, 0, 0, 0)
     epsilon = sys.float_info.epsilon
     for sample in range(256):
         position = sample / 255
         segment = next((entry for entry in segments if entry[0] - epsilon < position < entry[2] + epsilon), None)
         if segment is None:
-            table.extend((0, 0, 0, 0))
-            endpoints_table.append(((0, 0, 0, 0), (0, 0, 0, 0), 0))
+            if dither:
+                endpoints_table.append((empty, empty, 0))
+            elif nearest:
+                table.extend(empty)
+            else:
+                # KoSegmentGradient::colorAt leaves KoCachedGradient's
+                # reused destination intact when no segment covers a sample.
+                table.extend(table[-4:] or empty)
             continue
         start, middle, end, interpolation, color_interpolation, ((left, left_alpha), (right, right_alpha)) = segment
         if dither:
