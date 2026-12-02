@@ -91,6 +91,28 @@ def _gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction):
               for a, b in zip(left_rgb, right_rgb)), round(alpha * 255)]
 
 
+def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
+    from colorsys import hsv_to_rgb, rgb_to_hsv
+
+    def qt_hsv(rgb):
+        hue, saturation, value = rgb_to_hsv(*(channel / 255 for channel in rgb))
+        return int(hue * 360) if saturation else -1, round(saturation * 255), round(value * 255)
+
+    start_h, start_s, start_v = qt_hsv(left)
+    end_h, end_s, end_v = qt_hsv(right)
+    if clockwise:
+        distance = start_h - end_h if end_h < start_h else 360 - end_h + start_h
+        hue = int(end_h + (1 - t) * distance + .5)
+    else:
+        distance = end_h - start_h if start_h < end_h else 360 - start_h + end_h
+        hue = int(start_h + t * distance + .5)
+    saturation = int(start_s + t * (end_s - start_s) + .5) / 255
+    value = int(start_v + t * (end_v - start_v) + .5) / 255
+    rgb = hsv_to_rgb((hue % 360) / 360, saturation, value)
+    alpha = left_alpha + t * (right_alpha - left_alpha)
+    return [*(round(channel * 255) for channel in rgb), round(alpha * 255)]
+
+
 def _gradient_segment_table(gradient, nearest, color_to_srgb):
     import math
     import sys
@@ -101,7 +123,7 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
         interpolation = _qt_int_strict(node.get('interpolation', '0'))
         color_interpolation = _qt_int_strict(node.get('color-interpolation', '0'))
         if not (0 <= start <= middle <= end <= 1 and 0 <= interpolation <= 4
-                and (nearest or color_interpolation == 0)):
+                and 0 <= color_interpolation <= 2):
             raise ValueError('Unsupported Gradient Map segment interpolation')
         endpoints = []
         for key in ('start', 'end'):
@@ -112,7 +134,7 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
                     or not 0 <= alpha <= 1):
                 raise ValueError('Gradient Map requires fixed RGB8 segment endpoints')
             endpoints.append((color_to_srgb(element[0]), alpha))
-        segments.append((start, middle, end, interpolation, endpoints))
+        segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
     if not 1 <= len(segments) <= 256:
         raise ValueError('Gradient Map requires 1..256 segments')
 
@@ -124,7 +146,7 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
         if segment is None:
             table.extend((0, 0, 0, 0))
             continue
-        start, middle, end, interpolation, ((left, left_alpha), (right, right_alpha)) = segment
+        start, middle, end, interpolation, color_interpolation, ((left, left_alpha), (right, right_alpha)) = segment
         if nearest:
             rgb, alpha = (left, left_alpha) if position - start < end - position else (right, right_alpha)
             table.extend((*rgb, round(alpha * 255)))
@@ -144,7 +166,11 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
             fraction = math.sqrt(1 - (fraction - 1) ** 2)
         elif interpolation == 4:
             fraction = 1 - math.sqrt(1 - fraction ** 2)
-        table.extend(_gradient_mix(left, left_alpha, right, right_alpha, fraction))
+        if color_interpolation:
+            table.extend(_gradient_hsv_mix(left, left_alpha, right, right_alpha, fraction,
+                                           clockwise=color_interpolation == 2))
+        else:
+            table.extend(_gradient_mix(left, left_alpha, right, right_alpha, fraction))
     return table
 
 
@@ -513,7 +539,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops and RGB-interpolated segments use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked, HSV interpolation and dither gradients are outside this scope.'))
+    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops and segments use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked and dither gradients are outside this scope.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
