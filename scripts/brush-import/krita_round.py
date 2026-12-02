@@ -115,7 +115,7 @@ def roundmarker_preset(data, root, params, name):
     from round_marker258 import marker_controls
     def request_controls(option,notes):
         from krita_import import sensor_controls
-        controls=sensor_controls(params,option,notes,allow_time=True,allow_pressure_in=True,allow_recorded_pen=True,native_angle_fields=True)
+        controls=sensor_controls(params,option,notes,allow_time=True,allow_pressure_in=True,allow_recorded_pen=True)
         for c in [leaf for control in controls for leaf in [control,*control.get('combine',{}).get('scaling',[]),*control.get('combine',{}).get('additive',[])]]:
             c['control']={'tiltX':'kritaXTiltDegrees','tiltY':'kritaYTiltDegrees','tiltElevation':'kritaDeclination'}.get(c['control'],c['control'])
         return controls

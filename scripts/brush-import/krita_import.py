@@ -37,6 +37,7 @@ from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_
 from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
+from stroke_input import drawing_angle_flag, drawing_angle_offset
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
 from krita_texture import native_pattern_size, pattern_has_alpha, preprocess_texture, resample_pattern
 from krita_lightness import compile_lightness_planes
@@ -718,7 +719,7 @@ def _texture_raster(payload, resolved_name):
     return raster(payload, resolved_name)
 
 
-def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False, native_angle_fields=False):
+def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False):
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
     allow_recorded_pen=allow_recorded_pen or COMPONENT190.get() or _ADAPTER_SENSORS.get()
     allow_pressure_in=allow_pressure_in or _ADAPTER_SENSORS.get()
@@ -796,17 +797,9 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         if option=='Scatter'and allow_scatter_policy:combine.update(policy='native-scatter-v1',constant=constant)
         if 'drawingangle'in source_ids:
             control=controls[source_ids.index('drawingangle')];node=next(n for n in sensors if n.get('id')=='drawingangle')
-            offset=numeric(node.get('angleOffset'),0)
+            offset=drawing_angle_offset(node)
             if not -360<=offset<=360:raise ValueError('Invalid size-like DrawingAngle offset')
-            locked=enabled(node.get('lockedAngleMode'))
-            if native_angle_fields:
-                # KisDrawingAngleSensorData::read uses QString::toInt / toFloat.
-                import struct
-                raw=node.get('lockedAngleMode','0').strip()
-                digits=raw.lstrip('+-').lstrip('0')
-                integer=int(('-' if raw.startswith('-') else '')+(digits or '0')) if len(digits)<=10 and re.fullmatch(r'[+-]?[0-9]+',raw) else 0
-                locked=-2147483648<=integer<=2147483647 and integer!=0
-                offset=struct.unpack('f',struct.pack('f',offset))[0]
+            locked=drawing_angle_flag(node,'lockedAngleMode')
             combine['absolute']={'locked':locked,'angleOffset':offset,'curve':control['curve']}
         return [{'control':'off','minimum':0,'jitter':0,'combine':combine}]
     return controls
@@ -2687,8 +2680,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and sensor_curve_mode(params.get('RotationcurveMode'))==0):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
-        if native_transfer(curve)==[[0,0],[1,1]] and not enabled(node.get('lockedAngleMode'))and not(COMPONENT190.get()and enabled(node.get('fanCornersEnabled'))):
-            offset=numeric(node.get('angleOffset'))
+        if native_transfer(curve)==[[0,0],[1,1]] and not drawing_angle_flag(node,'lockedAngleMode')and not(COMPONENT190.get()and drawing_angle_flag(node,'fanCornersEnabled')):
+            offset=drawing_angle_offset(node)
             if -360<=offset<=360:
                 d['tip']['angle']=math.remainder(d['tip']['angle']+math.radians(offset),2*math.pi)
                 behavior['rotation']={'follow':1,'random':'none'}
@@ -2714,7 +2707,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input)
         if len(controls)==len(rotation_sensors)and not any(n['status']=='unsupported'for n in local):
             index=next(i for i,node in enumerate(rotation_sensors)if node.get('id')=='drawingangle');node=rotation_sensors[index]
-            offset=numeric(node.get('angleOffset'),0);locked=enabled(node.get('lockedAngleMode'))
+            offset=drawing_angle_offset(node);locked=drawing_angle_flag(node,'lockedAngleMode')
             if not -360<=offset<=360:raise ValueError('Invalid DrawingAngle offset')
             composition={'strength':strength,'additive':[],'scaling':[],'absolute':{'locked':locked,'angleOffset':offset,'curve':controls[index]['curve']}}
             for n,c in zip(rotation_sensors,controls):
@@ -2724,10 +2717,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if mode:composition['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[mode]
             policy={'version':1,'initialDirection':'cursorHistory'}
-            if not _DEFORM_ROTATION.get() and enabled(node.get('fanCornersEnabled'))and not locked:
-                raw=node.get('fanCornersStep','30').strip()
-                if not re.fullmatch(r'[+-]?\d+',raw)or not 5<=int(raw)<=90:raise ValueError('Invalid DrawingAngle fan step')
-                policy['fanCorners']={'stepDegrees':int(raw)}
+            if not _DEFORM_ROTATION.get() and drawing_angle_flag(node,'fanCornersEnabled')and not locked:
+                step=qt_text_int(node.get('fanCornersStep','30'),narrow=False)
+                if not 5<=step<=90:raise ValueError('Invalid DrawingAngle fan step')
+                policy['fanCorners']={'stepDegrees':step}
             behavior['rotation']={'follow':0,'random':'none','composition':composition};behavior['strokeInput']=policy
             rotation_decoded=True;notes.extend(local)
             notes.append(compatibility('RotationAbsolute','Drawing-angle curve, offset and locked initial direction combine with additive/scaling groups. Author cursor history and optional raw-angle fan requests are recorded; replay never reads peer cursor/UI state.'))

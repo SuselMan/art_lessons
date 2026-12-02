@@ -1,12 +1,26 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
-from brush_numeric import sensor_curve_mode
+from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from sensor_curves import effective_curves, sensor_nodes
 import math
 import re
+import struct
 
 
 def _enabled(value):
     return str(value).lower() in ('true', '1')
+
+
+def drawing_angle_flag(node, key):
+    return qt_text_int(node.get(key, '0'), narrow=False) != 0
+
+
+def drawing_angle_offset(node):
+    """KisDrawingAngleSensorData stores the result of QString::toFloat."""
+    offset = numeric(node.get('angleOffset'))
+    try:
+        return struct.unpack('f', struct.pack('f', offset))[0]
+    except OverflowError:
+        return 0.0
 
 
 def source_policy(params, parse_xml, transfer):
@@ -22,10 +36,10 @@ def source_policy(params, parse_xml, transfer):
     if len(nodes) != 1 or nodes[0].get('id') != 'drawingangle':
         return None
     node = nodes[0]
+    locked = drawing_angle_flag(node, 'lockedAngleMode')
+    fan = drawing_angle_flag(node, 'fanCornersEnabled')
+    offset = drawing_angle_offset(node)
     try:
-        locked = int(node.get('lockedAngleMode', '0')) != 0
-        fan = int(node.get('fanCornersEnabled', '0')) != 0
-        offset = float(node.get('angleOffset', '0'))
         strength = float(params.get('RotationValue', '1'))
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError('Invalid active DrawingAngle input settings') from error
@@ -36,10 +50,10 @@ def source_policy(params, parse_xml, transfer):
         return None
     policy = {'version': 1, 'initialDirection': 'cursorHistory'}
     if fan:
-        raw = node.get('fanCornersStep', '30').strip()
-        if not re.fullmatch(r'[+-]?\d+', raw) or not 5 <= int(raw) <= 90:
+        step = qt_text_int(node.get('fanCornersStep', '30'), narrow=False)
+        if not 5 <= step <= 90:
             raise ValueError('Active fan step outside supported integer 5..90 degrees; not clamped')
-        policy['fanCorners'] = {'stepDegrees': int(raw)}
+        policy['fanCorners'] = {'stepDegrees': step}
     return policy
 
 

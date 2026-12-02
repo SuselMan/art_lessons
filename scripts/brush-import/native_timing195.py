@@ -111,7 +111,7 @@ def native_timing(params,engine,*,host_only=False):
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
     if not host_only and engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
-        try:controls=sensor_controls(params,'Rate',notes,allow_time=True,native_angle_fields=True)
+        try:controls=sensor_controls(params,'Rate',notes,allow_time=True)
         finally:COMPONENT190.reset(token)
         try:strength=float(params.get('RateValue','1'))
         except(ValueError,TypeError):raise ValueError('Invalid native195 Rate strength')from None
