@@ -1625,8 +1625,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
         noise_density = dom_double(definition.get('density', '1.0'), 0)
         noise_randomness = dom_double(definition.get('randomness', '0.0'), 0)
-        if (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and not all(math.isfinite(v)and 0<=v<=1 for v in(noise_density,noise_randomness)):
-            raise ValueError('Auto-mask density/randomness outside0..1')
+        if noise_density < 0 or noise_density > 1:
+            # The native density gate compares with a normalized random draw.
+            notes.append(compatibility(
+                'autoDensityBounds',
+                'Out-of-range Krita density always rejects or always retains coverage. '
+                'Native random draw ordering is not reproduced.',
+            ))
+            noise_density = clamp(noise_density, 0, 1)
+        if (engine == 'paintbrush' or COMPONENT193.get() or COMPONENT194.get()) and not 0 <= noise_randomness <= 1:
+            raise ValueError('Auto-mask randomness outside 0..1')
         noise_active=noise_density!=1 or noise_randomness!=0
         noise_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))
         noise_representable=not noise_active or noise_supported
@@ -3758,8 +3766,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if kind=='auto_brush':
             # KisAutoBrush initializes integral brush dimensions before setAngle.
             # A generator with more than two spikes has a square source box.
-            ratio=numeric(generator.get('ratio'),1) if numeric(generator.get('spikes'),2)==2 else 1
-            _sketch_source_capture['autoRatio']=ratio
+            _sketch_source_capture['autoRatio'] = authored_ratio if spikes == 2 else 1
         elif source_metric is not None:
             _sketch_source_capture['dimensions']=list(source_metric)
     if kind=='auto_brush' and source_size==0:
