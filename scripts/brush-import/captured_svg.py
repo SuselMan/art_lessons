@@ -71,7 +71,7 @@ CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
 def _read_style_rules(node, rules):
     if len(node) or set(node.attrib) - {'type'} or node.get('type', 'text/css').lower() != 'text/css':
         raise ValueError('Unsupported SVG stylesheet')
-    tail = (node.text or '').strip()
+    tail = re.sub(r'/\*.*?\*/', '', node.text or '', flags=re.S).strip()
     while tail:
         rule = CSS_RULE.match(tail)
         if not rule:
@@ -80,23 +80,52 @@ def _read_style_rules(node, rules):
             raise ValueError('SVG stylesheet declaration limit')
         declarations = _style_declarations(rule[2])
         for item in rule[1].split(','):
-            selector = CSS_SELECTOR.fullmatch(item.strip())
-            if not selector or not selector[0]:
+            tokens = re.sub(r'\s*>\s*', ' > ', item.strip()).split()
+            parts = []
+            relation = None
+            specificity = 0
+            for token in tokens:
+                if token == '>' and relation == 'ancestor':
+                    relation = 'parent'
+                    continue
+                selector = CSS_SELECTOR.fullmatch(token)
+                if not selector:
+                    raise ValueError('Unsupported SVG stylesheet selector')
+                tag, sigil, name = selector.groups()
+                parts.append((tag.lower() if tag else None, sigil, name, relation))
+                specificity += (tag is not None) + {'#': 256, '.': 16, None: 0}[sigil]
+                relation = 'ancestor'
+            if not parts or len(parts) > 16 or relation == 'parent':
                 raise ValueError('Unsupported SVG stylesheet selector')
-            tag, sigil, name = selector.groups()
-            priority = (sigil == '#', sigil == '.', tag is not None, len(rules))
-            rules.append((tag, sigil, name, priority, declarations))
+            rules.append((tuple(reversed(parts)), (specificity, len(rules)), declarations))
             if len(rules) > 256:
                 raise ValueError('SVG stylesheet rule limit')
         tail = tail[rule.end():].lstrip()
 
 
-def _stylesheet_attributes(rules, tag, node_id, classes):
+def _matches_selector(parts, context):
+    for index, (tag, sigil, name, _) in enumerate(parts):
+        if index:
+            relation = parts[index - 1][3]
+            context = context[3]
+        else:
+            relation = None
+        while context is not None:
+            current_tag, node_id, classes, parent = context
+            if ((tag is None or tag == current_tag)
+                    and (sigil != '#' or name == node_id)
+                    and (sigil != '.' or name in classes)):
+                break
+            context = parent if relation == 'ancestor' else None
+        if context is None:
+            return False
+    return True
+
+
+def _stylesheet_attributes(rules, context):
     winners = {}
-    for selector_tag, sigil, name, priority, declarations in rules:
-        if selector_tag and selector_tag != tag:
-            continue
-        if (sigil == '#' and name != node_id) or (sigil == '.' and name not in classes):
+    for parts, priority, declarations in rules:
+        if not _matches_selector(parts, context):
             continue
         for key, value in declarations.items():
             previous = winners.get(key)
@@ -132,6 +161,8 @@ def sanitize_svg(data,policy):
     ids={};refs=[];text_chars=0
     parents={child:parent for parent in nodes for child in parent}
     rules = []
+    selector_nodes = {}
+    depths = {}
     for node in nodes:
         tag=node.tag
         if tag.startswith('{'+SVG+'}'):tag=tag[len(SVG)+2:]
@@ -158,10 +189,20 @@ def sanitize_svg(data,policy):
             if 'href' in raw:raise ValueError('Duplicate SVG href')
             raw['href']=raw.pop(XLINK_HREF)
         if tag=='use' and 'href' not in raw:raise ValueError('Missing SVG use href')
-        classes = set(raw.pop('class', '').split())
+        depths[node] = depths.get(parent, -1) + 1
+        if depths[node] > 64:
+            raise ValueError('Cyclic/deep SVG references')
+        classes = set(raw.pop('class', '').split(' '))
         style = raw.pop('style', '')
         # Qt SVG resolves styles in document order, between attributes and inline style.
-        raw.update(_stylesheet_attributes(rules, tag, raw.get('id'), classes))
+        # Gradient stops are represented by detached dummy nodes in Qt SVG.
+        # The gradient definitions themselves are style properties, not CSS nodes.
+        if tag not in GRADIENT_TAGS:
+            css_parent = None if tag == 'stop' else selector_nodes.get(parent)
+            css_tag = 'unknown' if tag == 'stop' else tag.lower()
+            context = (css_tag, raw.get('id'), classes, css_parent)
+            selector_nodes[node] = context
+            raw.update(_stylesheet_attributes(rules, context))
         raw.update(_style_declarations(style))
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue

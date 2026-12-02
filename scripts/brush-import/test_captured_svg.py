@@ -93,6 +93,23 @@ class CapturedSvgTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError, 'External SVG reference'):
    sanitize_svg(external, 'krita-mask-v1')
 
+ def test_stylesheet_matches_parent_and_ancestor_selectors(self):
+  data = (b'<svg width="4" height="2"><style>'
+          b'/* global paint */ .paint, .other{fill:red}'
+          b'g.outer RECT.paint{fill:blue}'
+          b'g.outer > rect.paint{fill:green}'
+          b'linearGradient .gradientStop{stop-color:red}'
+          b'.gradientStop{stop-color:blue}'
+          b'</style><defs><linearGradient id="r"><stop class="gradientStop"/></linearGradient></defs>'
+          b'<g class="outer"><rect width="1" height="2" class="paint"/>'
+          b'<g><rect x="1" width="1" height="2" class="paint"/></g></g>'
+          b'<rect x="2" width="1" height="2" class="other"/></svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'stop-color="blue"', sanitized)
+  image = captured_svg(data, 'captured-image-v1')
+  self.assertEqual(list(image.crop((0, 0, 3, 1)).getdata()),
+                   [(0, 128, 0, 255), (0, 0, 255, 255), (255, 0, 0, 255)])
+
  def test_local_use_renders_referenced_geometry_in_both_policies(self):
   data=b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2"><defs><g id="a"><rect width="1" height="2" fill="black"/></g></defs><use href="#a" x="1"/><use xlink:href="#a" x="3"/></svg>'
   im=captured_svg(data,'captured-image-v1')
