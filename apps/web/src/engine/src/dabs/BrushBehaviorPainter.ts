@@ -780,13 +780,14 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
+    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite
     if(brush.markerComposite){
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
-    }else if(brush.experiment?.composite){
-      extendedComposite=brush.experiment.composite==='dissolve'?this.greaterComposite198:this.extendedComposite
-      if(!extendedComposite)throw Error('Experiment Wash composite not prepared')
+    }else if(pathComposite){
+      extendedComposite=pathComposite==='dissolve'?this.greaterComposite198:this.extendedComposite
+      if(!extendedComposite)throw Error('Path composite not prepared')
     }else if(brush.particle?.composite||brush.grid?.composite){
       const operator=brush.particle?.composite??brush.grid?.composite
       extendedComposite=operator==='dissolve'?this.greaterComposite198:this.extendedComposite
@@ -796,7 +797,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
       if (extendedComposite && extendedComposite === this.extendedComposite) {
-        const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? brush.experiment?.composite ?? render?.blendMode
+        const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? pathComposite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
           const table = this.moduloTextures.get(mode)
           if (!table) throw Error('Pixel Modulo table is not prepared')
@@ -817,16 +818,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??brush.experiment?.composite??render?.pixelComposite??render?.blendMode
-      const code=brush.experiment?.composite==='behind'?115:brush.experiment?.composite==='greater'?116:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
+      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??pathComposite??render?.pixelComposite??render?.blendMode
+      const code=pathComposite==='behind'?115:pathComposite==='greater'?116:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       // Krita 3.1 used a different midpoint and reciprocal rule for these RGB operators.
       const legacyCode = brush.version===278 && brush.dyna ?
         finalMode==='grainMerge'?280:finalMode==='grainExtract'?281:finalMode==='parallel'?282:code : code
       gl.uniform1f(c.u_blend,legacyCode)
-      if ((brush.particle||brush.grid||brush.experiment) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
+      if ((brush.particle||brush.grid||pathComposite) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
         // Final Wash composites use the stroke opacity with full flow.
         // Particle and Grid Build-up also use full flow for each request.
-        gl.uniform3f(c.u_rawAlphaControl, opacity, 1, opacity)
+        const sourceOpacity=brush.curveTrace ? nativeRequestOpacity ?? opacity : opacity
+        gl.uniform3f(c.u_rawAlphaControl, sourceOpacity, 1, sourceOpacity)
       } else if (rawAlphaControl) {
         gl.uniform3f(c.u_rawAlphaControl, ...rawAlphaControl)
       }
@@ -1368,7 +1370,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Bristle Wash135 scope')
     const curveWash=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='alphaDarken'
-    const curveRequestComposite=!!brush.curveTrace&&brush.behavior?.rendering?.blendMode!=='normal'
+    const curveRequestComposite=!!brush.curveTrace&&(!!brush.curveTrace.composite||brush.behavior?.rendering?.blendMode!=='normal')
     const curveRequestPipeline=curveWash||curveRequestComposite
     if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Curve Wash227 scope')
     if(bristleWash||sketchWash||curveRequestPipeline){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}

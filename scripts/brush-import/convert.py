@@ -1051,9 +1051,14 @@ def portable_bundle(path,catalog):
             if not isinstance(behavior,dict) or 'rendering' in behavior and not isinstance(behavior['rendering'],dict):
                 raise ValueError('Invalid portable brush behavior')
         trace=d.get('curveTrace') if isinstance(d,dict) else None
+        if isinstance(trace,dict) and 'composite' in trace:
+            from krita_curve import CURVE_COMPOSITES
+            composite=trace['composite'];behavior=d.get('behavior',{})
+            if depth or trace.get('version') not in (2,3) or not isinstance(composite,str) or composite not in CURVE_COMPOSITES or 'erase' in behavior or behavior.get('rendering',{}).get('blendMode')!='normal':
+                raise ValueError('Invalid portable Curve composite')
         if isinstance(d,dict) and (d.get('version')==259 or isinstance(trace,dict) and trace.get('version')==3):
             if (depth or d.get('version') not in (167,195,215,225,227,259) or not isinstance(trace,dict)
-                or trace.get('version')!=3 or set(trace)-{'version','history','smoothing','connect','opacity','dynamics'}
+                or trace.get('version')!=3 or set(trace)-{'version','history','smoothing','connect','opacity','dynamics','composite'}
                 or type(trace.get('history')) is not int or not 1<=trace['history']<=300
                 or type(trace.get('connect')) is not bool or type(trace.get('smoothing')) is not bool
                 or type(trace.get('opacity')) not in (int,float) or not 0<=trace['opacity']<=1

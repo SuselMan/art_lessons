@@ -69,7 +69,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             from krita_particle import PARTICLE_BLENDS, valid_particle_composite
             valid_blend=isinstance(blend,str) and blend in PARTICLE_BLENDS
         elif family=='curveTrace':
-            from krita_curve import CURVE_BLENDS
+            from krita_curve import CURVE_BLENDS, CURVE_COMPOSITES
             valid_blend=blend=='normal' or (isinstance(blend,str) and blend in CURVE_BLENDS and 'erase' not in b)
         elif family=='experiment':
             from krita_experiment import EXPERIMENT_BLENDS
@@ -91,7 +91,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if r.get('accumulation')=='alphaDarken':
                 from curve_wash227 import curve_wash227_scope
                 if not curve_wash227_scope(d):raise ValueError('Invalid native195 Curve Wash scope')
-            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict)})
+            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict),'composite':lambda x:isinstance(x,str) and x in CURVE_COMPOSITES and blend=='normal' and 'erase' not in b})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)

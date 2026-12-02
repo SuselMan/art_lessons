@@ -10,9 +10,9 @@ const experimentCellModes = ['pixelCopy', 'pixelDestinationIn', 'pixelDestinatio
 export function isExperimentCellComposite(value: unknown): boolean {
  return experimentCellModes.some(mode => mode === value)
 }
-type ExperimentComposite = typeof experimentCellModes[number] | Exclude<MarkerComposite, 'copy'> | typeof experimentExtraModes[number]
+export type ExperimentComposite = typeof experimentCellModes[number] | Exclude<MarkerComposite, 'copy'> | typeof experimentExtraModes[number]
 
-function isExperimentComposite(value: unknown): value is ExperimentComposite {
+export function isExperimentComposite(value: unknown): value is ExperimentComposite {
  return (isMarkerComposite(value) && value !== 'copy') ||
   experimentExtraModes.some(mode => mode === value) || isExperimentCellComposite(value)
 }

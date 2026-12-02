@@ -6,6 +6,9 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 from color_smudge193 import BLENDS, NATIVE_MODES
 
+from krita_experiment import EXPERIMENT_COMPOSITES, EXPERIMENT_RGB_MODES
+
+CURVE_COMPOSITES = EXPERIMENT_COMPOSITES - {'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop'}
 CURVE_BLENDS = frozenset(BLENDS) - {'hardMix', 'hardMixPhotoshop', 'kritaHardMix'}
 
 
@@ -34,9 +37,12 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     native_blend = NATIVE_MODES.get(composite)
     erase = erase_flag or native_blend == 'erase'
     blend = 'normal' if erase else native_blend
-    if composite == 'soft_light' and not erase:
-        blend = None  # The Photoshop variant uses a separate shader operator.
-    if blend not in CURVE_BLENDS or blend != 'normal' and (not root_brush or timer and not TIMING195.get()):
+    special = None if erase else EXPERIMENT_RGB_MODES.get(composite)
+    if special in CURVE_COMPOSITES:
+        blend = 'normal'
+    else:
+        special = None
+    if blend not in CURVE_BLENDS or (special or blend != 'normal') and (not root_brush or timer and not TIMING195.get()):
         raise ValueError('Unsupported Curve composite: '+str(params.get('CompositeOp')))
     # Native195 owns the host timer; Build-up erase stays a per-dab composite.
     if erase and not wash and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase')+(() if TIMING195.get() else ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
@@ -67,7 +73,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
         value=_qt_guard_text(node)
         return value is not None and value.lower() not in ('','0','false')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
-    if erase or blend != 'normal':
+    if erase or special or blend != 'normal':
         for node in transformed.findall('param'):
             if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
             if node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
@@ -126,6 +132,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
         if controls:dynamics[key]=controls
         notes+=local
     if dynamics:trace['dynamics']=dynamics
+    if special:trace['composite']=special
     if trace['version']==3:d['version']=259
     d['curveTrace']=trace
     if wash:
