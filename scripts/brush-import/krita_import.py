@@ -1612,10 +1612,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         aligns_empty_tip = (_native_bool(params, 'PressureSharpness')
                             and _native_bool(params, 'Sharpness/alignoutline'))
         texture_mode = qt_text_int(params.get('Texture/Pattern/TexturingMode', '0'))
-        # Multiply and Subtract leave zero coverage at zero in both texture
-        # strength formulations. Other modes require a separate coverage check.
+        # KisMaskingBrushCompositeOp's standard alpha operators preserve
+        # zero in both strength formulations. Height and material modes use
+        # separate operations and are outside this empty-tip path.
+        standard_alpha_texture = texture_mode in (0, 1) or 4 <= texture_mode <= 11
         texture_can_change_empty_tip = (_native_bool(params, 'Texture/Pattern/Enabled')
-                                        and texture_mode not in (0, 1))
+                                        and not standard_alpha_texture)
         if (depth or not _allow_texture_material or (_SOURCE_SCOPE.get() or ('',))[0] != 'paintbrush'
                 or source_size == 0 or params.get('CompositeOp', 'normal') not in ('normal', 'erase')
                 or aligns_empty_tip or texture_can_change_empty_tip or _native_bool(params, 'MaskingBrush/Enabled')):

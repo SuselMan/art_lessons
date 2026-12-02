@@ -80,11 +80,11 @@ class LegacyRadius872Tests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
                 imported(tmp, generator(diameter='30', ratio='0'), resources)
 
-    def test_empty_ratio_with_multiply_or_subtract_texture_retains_mask(self):
+    def test_empty_ratio_with_scalar_texture_retains_mask(self):
         pattern = io.BytesIO()
         Image.new('L', (2, 2), 128).save(pattern, format='PNG')
         encoded = base64.b64encode(pattern.getvalue()).decode('ascii')
-        for mode, name in ((0, 'multiply'), (1, 'subtract')):
+        for mode, name in ((0, 'multiply'), (1, 'subtract'), (8, 'linearDodge'), (10, 'hardMixPhotoshop')):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
                 resources = (
                     '<param name="Texture/Pattern/Enabled">true</param>'
