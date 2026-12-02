@@ -2502,7 +2502,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:
             behavior.get('modulations',{}).pop('scatter',None)
     if enabled(params.get('Texture/Pattern/Enabled')):
-        filename=params.get('Texture/Pattern/PatternFileName','')
+        # KisEmbeddedTextureData::read takes QFileInfo::fileName before lookup.
+        filename=params.get('Texture/Pattern/PatternFileName','').rsplit('/',1)[-1]
         try:
             pattern_md5=params.get('Texture/Pattern/PatternMD5Sum','').lower()
             if not pattern_md5:
