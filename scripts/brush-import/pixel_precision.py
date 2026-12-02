@@ -8,7 +8,7 @@ PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoP
 _NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
-_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize', 'color', 'material', 'animation')
+_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize', 'animation')
 
 
 def supports_pixel_precision(descriptor, policy):
@@ -16,7 +16,7 @@ def supports_pixel_precision(descriptor, policy):
     behavior = descriptor.get('behavior', {})
     bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
     return (
-        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 78, 79, 80, 148, 196, 199, 296, 297)
+        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 75, 77, 78, 79, 80, 84, 90, 100, 105, 108, 111, 138, 148, 150, 196, 199, 262, 296, 297)
         and descriptor.get('model') == 'stamp'
         and isinstance(tip, dict)
         and (tip.get('kind') == 'bitmap' and (('imageSampling' in tip) != (bitmap_size is not None))

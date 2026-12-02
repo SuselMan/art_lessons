@@ -57,3 +57,19 @@ class PixelPrecisionTest(unittest.TestCase):
             descriptor = catalog.brushes[0]['descriptor']
             self.assertNotIn('imageSampling', descriptor['tip'])
             self.assertEqual(descriptor['behavior']['precision']['bitmapSize'], {'width': 23, 'height': 12})
+
+    def test_retains_precision_for_static_image_and_lightness(self):
+        extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        source = png(Image.new('RGBA', (23, 12), (200, 50, 0, 128)))
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for application, plane in ((1, 'color'), (2, 'material')):
+                with self.subTest(application=application):
+                    path = directory / f'image{application}.kpp'
+                    path.write_bytes(kpp(f'<Brush type="png_brush" filename="tip.png" brushApplication="{application}" BrushVersion="2"/>', resources=extra))
+                    catalog = Catalog(directory / f'output{application}')
+                    convert_krita(path, catalog, {'tip.png': source})
+                    self.assertEqual(catalog.skipped, [])
+                    descriptor = catalog.brushes[0]['descriptor']
+                    self.assertIn(plane, descriptor['tip'])
+                    self.assertEqual(descriptor['behavior']['precision']['bitmapSize'], {'width': 23, 'height': 12})
