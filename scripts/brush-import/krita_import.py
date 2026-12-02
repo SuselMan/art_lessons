@@ -705,6 +705,21 @@ def raster(data, name, brush=False, svg_policy=None):
         return image_coverage(image)
     return image
 
+def _texture_raster(payload, resolved_name):
+    suffix = PurePosixPath(resolved_name).suffix.lower()
+    expected = {
+        '.png': 'PNG', '.bmp': 'BMP', '.tif': 'TIFF', '.tiff': 'TIFF',
+        '.jpg': 'JPEG', '.jpeg': 'JPEG',
+    }.get(suffix)
+    if expected:
+        try:
+            with Image.open(io.BytesIO(payload)) as probe:
+                if probe.format != expected:
+                    raise ValueError('Krita pattern format does not match filename')
+        except (OSError, Image.DecompressionBombError) as error:
+            raise ValueError('Invalid Krita pattern raster') from error
+    return raster(payload, resolved_name)
+
 
 def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False, native_angle_fields=False):
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
@@ -2514,15 +2529,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 except (ValueError,TypeError):pattern_md5=''
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
             payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
-            suffix=PurePosixPath(resolved_name).suffix.lower()
-            expected={'.png':'PNG','.bmp':'BMP','.tif':'TIFF','.tiff':'TIFF','.jpg':'JPEG','.jpeg':'JPEG'}.get(suffix)
-            if expected:
-                try:
-                    with Image.open(io.BytesIO(payload)) as probe:
-                        if probe.format!=expected:raise ValueError('Krita pattern format does not match filename')
-                except (OSError,Image.DecompressionBombError) as error:
-                    raise ValueError('Invalid Krita pattern raster') from error
-            mask=raster(payload,resolved_name)
+            mask=_texture_raster(payload,resolved_name)
             if name_matched:notes.append(compatibility('patternNameLookup','Name matched a captured bundle or KPP pattern; Krita global resources and registration may select differently.','approximate'))
             if resolved_name.lower().endswith(('.jpg','.jpeg')):
                 notes.append(compatibility('patternJpegCodec','JPEG decoded with Pillow; Qt codec, color profile, and rounding may differ.','approximate'))
@@ -4396,12 +4403,28 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         if 'META-INF/manifest.xml' in archive_names:
             # The global registry maps a historical digest to the current
             # resource ID. Filename and name resolve the current entry.
+            invalid_patterns = set()
             for versions in _bundle_version_groups(resources.pattern_resources):
+                if len(versions) < 2:
+                    continue
                 if not re.fullmatch(r'.*\.[0-9]+\..+', versions[-1].partition('/')[2]):
                     continue
-                current = resources.pattern_resources[versions[-1]]
-                for member in versions[:-1]:
-                    resources.pattern_resources[member].current_version = current
+                valid_versions = []
+                for member in versions:
+                    resource = resources.pattern_resources[member]
+                    try:
+                        _texture_raster(resource(), member)
+                    except (ValueError, OSError, zipfile.BadZipFile):
+                        invalid_patterns.add(member)
+                    else:
+                        valid_versions.append(resource)
+                if valid_versions:
+                    current = valid_versions[-1]
+                    for resource in valid_versions[:-1]:
+                        resource.current_version = current
+            for member in invalid_patterns:
+                del resources.pattern_resources[member]
+            names = [name for name in names if name not in invalid_patterns]
 
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured
