@@ -569,14 +569,26 @@ def _palettize_config(root, resources, resolve_pattern):
 
 
 def _halftone_config(root):
-    from krita_import import enabled
-
     props = read_root_filter_config(root)
     implicit = root.find('filterconfig') is None
     mode = props.get('mode', 'intensity' if implicit else '')
+    if mode == 'independent_channels':
+        if props.get('color_model_id', 'RGBA') != 'RGBA':
+            raise ValueError('Halftone independent channels require RGBA')
+        channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False)
+                    for index in (2, 1, 0)]
+        result = _halftone_channel(props, 'alpha_', 'alpha', False)
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen')}
+                              for c in channels]
+        return result
     if mode not in ('intensity', 'alpha'):
         raise ValueError('Unsupported Halftone mode: ' + mode)
-    prefix = mode + '_'
+    return _halftone_channel(props, mode + '_', mode, implicit)
+
+
+def _halftone_channel(props, prefix, mode, implicit):
+    from krita_import import enabled
+
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
     if generator not in ('screentone', 'color', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)

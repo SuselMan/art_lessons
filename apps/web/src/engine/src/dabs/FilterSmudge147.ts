@@ -23,75 +23,89 @@ import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 const key=(t:PaintTarget)=>JSON.stringify([t.originX,t.originY,t.buffer.width,t.buffer.height])
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const HALFTONE_GLSL=`
-uniform vec4 u_halftone;
+struct HalftoneChannel {
+ vec4 options;
+ vec2 solid;
+ vec4 matrix;
+ vec2 translation;
+ vec4 screen;
+ float screenInvert;
+ vec4 screenColors;
+};
+uniform HalftoneChannel u_halftone[3];
+uniform float u_halftoneMode;
 uniform vec4 u_halftoneForeground;
 uniform vec4 u_halftoneBackground;
-uniform vec2 u_halftoneSolid;
 uniform vec2 u_halftoneOrigin;
-uniform vec4 u_screenMatrix;
-uniform vec2 u_screenTranslation;
-uniform vec4 u_screenSettings;
-uniform float u_screenInvert;
-uniform vec4 u_screenColors;
 
 float quantizeByte(float x){return floor(clamp(x,0.,1.)*255.+.5);}
 vec4 coloredMask(vec4 fg,vec4 bg,float mask){
  float coverage=fg.a*mask;
  return vec4(fg.rgb*coverage+bg.rgb*bg.a*(1.-coverage),coverage+bg.a*(1.-coverage));
 }
-float roundScreen(vec2 p){
+float roundScreen(vec2 p,vec4 settings){
  vec2 t=1.-2.*abs(p-floor(p+.5));
  float v;
- if(u_screenSettings.x==0.){
+ if(settings.x==0.){
   float r2=dot(t,t)*.25;
   float r=sqrt(r2);
   v=r*sqrt(2.);
-  if(u_screenSettings.y>0.){
+  if(settings.y>0.){
    v=3.14159265359*r2;
    if(r>.5)v-=4.*(r2*acos(.5/r)-.5*sqrt(r2-.25));
   }
  }else{
   vec2 waves=cos(3.14159265359*p);
   v=.5*dot(waves,waves);
-  if(u_screenSettings.y>0.){
+  if(settings.y>0.){
    v=v<=.5?sqrt(.5)-sqrt((.5469-v)/1.0938):1.-sqrt(.5)+sqrt((v-.4531)/1.0938);
   }
  }
  v=floor(v*10000.+.5)/10000.;
- float contrast=u_screenSettings.w*2.-1.;
- float brightness=u_screenSettings.z;
+ float contrast=settings.w*2.-1.;
+ float brightness=settings.z;
  if(contrast==1.)return brightness==0.?0.:step(1.-brightness,v);
  float slope=contrast>0.?1./(1.-contrast):1.+contrast;
  float intercept=-contrast*.5*(contrast>0.?slope:1.);
  return clamp(slope*v+intercept+(1.-intercept)*(brightness*2.-1.),0.,1.);
 }
-vec4 halftone(vec4 pixel){
- if(u_halftone.x==0.)return pixel;
- vec2 generated=u_halftoneSolid;
- if(u_halftone.x==2.){
+float halftoneValue(float value,HalftoneChannel channel,bool complement){
+ if(channel.options.x==0.)return value;
+ vec2 generated=channel.solid;
+ if(channel.options.x==2.){
   vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
-  vec2 world=floor(local)+u_halftoneOrigin+u_screenTranslation;
-  vec2 point=vec2(dot(u_screenMatrix.xy,world),dot(u_screenMatrix.zw,world));
-  float coverage=quantizeByte(roundScreen(point))/255.;
-  if(u_screenInvert==0.)coverage=1.-coverage;
-  float fg=u_screenColors.y*coverage;
-  float bg=u_screenColors.w*(1.-fg);
+  vec2 world=floor(local)+u_halftoneOrigin+channel.translation;
+  vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
+  float coverage=quantizeByte(roundScreen(point,channel.screen))/255.;
+  if(channel.screenInvert==0.)coverage=1.-coverage;
+  float fg=channel.screenColors.y*coverage;
+  float bg=channel.screenColors.w*(1.-fg);
   float opacity=fg+bg;
-  generated=vec2(opacity>0.?(u_screenColors.x*fg+u_screenColors.z*bg)/opacity:0.,opacity);
+  generated=vec2(opacity>0.?(channel.screenColors.x*fg+channel.screenColors.z*bg)/opacity:0.,opacity);
  }
- vec3 rgb=pixel.a>0.?clamp(pixel.rgb/pixel.a,0.,1.):vec3(0.);
- float dst=u_halftone.y==0.?quantizeByte(dot(rgb,vec3(.30,.59,.11))):quantizeByte(pixel.a);
- if(u_halftone.y>0.&&u_halftone.w==0.)dst=255.-dst;
- float hardness=u_halftone.z;
+ float dst=quantizeByte(value);
+ bool invert=channel.options.w!=0.;
+ if(complement&&!invert)dst=255.-dst;
+ float hardness=channel.options.z;
  float noise=quantizeByte(2.-abs(4.*dst/255.-2.)+.99*hardness);
  float delta=(quantizeByte(generated.x)-128.)*noise*quantizeByte(generated.y)/65025.;
  float combined=clamp(dst+sign(delta)*floor(abs(delta)),0.,255.);
  float result=hardness==1.?step(128.,combined):quantizeByte((combined/255.-hardness*.5)/(1.-hardness))/255.;
- if(u_halftone.y>0.){
-  float alpha=u_halftone.w==0.?1.-result:result;
+ return invert?result:1.-result;
+}
+vec4 halftone(vec4 pixel){
+ vec3 rgb=pixel.a>0.?clamp(pixel.rgb/pixel.a,0.,1.):vec3(0.);
+ if(u_halftoneMode==2.){
+  rgb=vec3(halftoneValue(rgb.r,u_halftone[0],true),halftoneValue(rgb.g,u_halftone[1],true),
+   halftoneValue(rgb.b,u_halftone[2],true));
+  return vec4(rgb*pixel.a,pixel.a);
+ }
+ if(u_halftone[0].options.x==0.)return pixel;
+ if(u_halftoneMode==1.){
+  float alpha=halftoneValue(pixel.a,u_halftone[0],true);
   return vec4(rgb*alpha,alpha);
  }
- float coverage=u_halftone.w==0.?1.-result:result;
+ float coverage=halftoneValue(dot(rgb,vec3(.30,.59,.11)),u_halftone[0],false);
  return coloredMask(u_halftoneForeground,u_halftoneBackground,coverage)*pixel.a;
 }
 `
@@ -299,22 +313,27 @@ export class FilterSmudge147Pass{
   }
   if(filter.kind==='halftone'){
    const uniform=(name:string)=>gl.getUniformLocation(this.next!,name)
-   const {screen}=filter
    const color=(name:string,[r,g,b,a]:readonly number[])=>gl.uniform4f(uniform(name),r/255,g/255,b/255,a/255)
-   gl.uniform4f(uniform('u_halftone'),filter.enabled?(screen?2:1):0,Number(filter.alpha),filter.hardness,Number(filter.invert))
    color('u_halftoneForeground',filter.foreground)
    color('u_halftoneBackground',filter.background)
-   gl.uniform2f(uniform('u_halftoneSolid'),halftoneGray(filter.solid),filter.solid[3]/255)
-   if(screen){
-    const [a,b,c,d,x,y]=screen.matrix
-    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
-    gl.uniform4f(uniform('u_screenMatrix'),a,b,c,d)
-    gl.uniform2f(uniform('u_screenTranslation'),x,y)
-    gl.uniform4f(uniform('u_screenSettings'),screen.interpolation,Number(screen.equalize),screen.brightness,screen.contrast)
-    gl.uniform1f(uniform('u_screenInvert'),Number(screen.invert))
-    gl.uniform4f(uniform('u_screenColors'),halftoneGray(screen.foreground),screen.foreground[3]/255,
-     halftoneGray(screen.background),screen.background[3]/255)
-   }
+   gl.uniform1f(uniform('u_halftoneMode'),filter.channels?2:Number(filter.alpha))
+   gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
+   const channels=filter.channels??[filter]
+   channels.forEach((channel,index)=>{
+    const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
+    const {screen}=channel
+    gl.uniform4f(field('options'),channel.enabled?(screen?2:1):0,0,channel.hardness,Number(channel.invert))
+    gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
+    if(screen){
+     const [a,b,c,d,x,y]=screen.matrix
+     gl.uniform4f(field('matrix'),a,b,c,d)
+     gl.uniform2f(field('translation'),x,y)
+     gl.uniform4f(field('screen'),screen.interpolation,Number(screen.equalize),screen.brightness,screen.contrast)
+     gl.uniform1f(field('screenInvert'),Number(screen.invert))
+     gl.uniform4f(field('screenColors'),halftoneGray(screen.foreground),screen.foreground[3]/255,
+      halftoneGray(screen.background),screen.background[3]/255)
+    }
+   })
   }
   const colorDither=filter.kind==='gradientMap'?filter.dither:filter.kind==='palettize'?filter.ordered?.color:undefined
   const alphaDither=filter.kind==='palettize'?filter.ordered?.alpha:undefined

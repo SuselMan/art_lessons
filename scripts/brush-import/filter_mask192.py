@@ -114,22 +114,33 @@ def scope192(d,*,clock195=False):
         def rgba(data):
             return isinstance(data, list) and len(data) == 4 and all(type(c) is int and 0 <= c <= 255 for c in data)
 
-        if (set(f) != common | {'alpha', 'enabled', 'hardness', 'invert', 'foreground', 'background', 'solid', 'screen'}
-                or type(f.get('version')) is not int or f['version'] != 3
-                or any(type(f[key]) is not bool for key in ('alpha', 'enabled', 'invert'))
-                or not _number(f['hardness'], 0, 1)
-                or not all(rgba(f[key]) for key in ('foreground', 'background', 'solid'))):
-            return False
-        screen = f['screen']
-        if screen is not None and (
-                not f['enabled'] or not isinstance(screen, dict)
-                or set(screen) != {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
-                or not isinstance(screen['matrix'], list) or len(screen['matrix']) != 6
-                or not all(_number(c, -1e10, 1e10) for c in screen['matrix'])
-                or type(screen['interpolation']) is not int or screen['interpolation'] not in (0, 1)
-                or any(type(screen[key]) is not bool for key in ('equalize', 'invert'))
-                or not all(_number(screen[key], 0, 1) for key in ('brightness', 'contrast'))
-                or not all(rgba(screen[key]) for key in ('foreground', 'background'))):
+        def channel_valid(channel):
+            if (any(type(channel[key]) is not bool for key in ('enabled', 'invert'))
+                    or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
+                return False
+            screen = channel['screen']
+            return screen is None or (
+                channel['enabled'] and isinstance(screen, dict)
+                and set(screen) == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
+                and isinstance(screen['matrix'], list) and len(screen['matrix']) == 6
+                and all(_number(c, -1e10, 1e10) for c in screen['matrix'])
+                and type(screen['interpolation']) is int and screen['interpolation'] in (0, 1)
+                and all(type(screen[key]) is bool for key in ('equalize', 'invert'))
+                and all(_number(screen[key], 0, 1) for key in ('brightness', 'contrast'))
+                and all(rgba(screen[key]) for key in ('foreground', 'background')))
+
+        channel_keys = {'enabled', 'hardness', 'invert', 'solid', 'screen'}
+        expected = common | channel_keys | {'alpha', 'foreground', 'background'}
+        if 'channels' in f:
+            expected.add('channels')
+            channels = f['channels']
+            if (not isinstance(channels, list) or len(channels) != 3
+                    or any(not isinstance(value, dict) or set(value) != channel_keys or not channel_valid(value)
+                           for value in channels)):
+                return False
+        if (set(f) != expected or type(f.get('version')) is not int or f['version'] != 3
+                or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
+                or not channel_valid(f)):
             return False
     elif kind == 'palettize':
         expected = common | {'colors', 'lab', 'alphaMode', 'alphaClip', 'alphaIndex'}

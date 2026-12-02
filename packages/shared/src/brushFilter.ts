@@ -20,9 +20,16 @@ export interface HalftoneScreen {
  foreground:RGBABytes
  background:RGBABytes
 }
+interface HalftoneChannel {
+ enabled:boolean
+ hardness:number
+ invert:boolean
+ solid:RGBABytes
+ screen:HalftoneScreen|null
+}
 type KritaColorTransformFilter =
- | {version:3;kind:'halftone';alpha:boolean;enabled:boolean;hardness:number;invert:boolean;
-    foreground:RGBABytes;background:RGBABytes;solid:RGBABytes;screen:HalftoneScreen|null}
+ | ({version:3;kind:'halftone';alpha:boolean;foreground:RGBABytes;background:RGBABytes;
+    channels?:HalftoneChannel[]} & HalftoneChannel)
  | {version:3;kind:'palettize';colors:[number,number,number,number][];lab:boolean;alphaMode:number;alphaClip:number;alphaIndex:number;ordered?:{mode:number;scale:number;color:GradientMapDither|null;alpha:GradientMapDither|null}}
  | {version:3;kind:'gradientMap';rgba:number[];nearest:boolean;dither?:GradientMapDither}
  | {version:3;kind:'channelCurves';relative:boolean;rows:Array<number[]|null>;drivers:number[]}
