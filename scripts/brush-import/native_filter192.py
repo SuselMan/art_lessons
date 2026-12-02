@@ -180,10 +180,33 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
     return _gradient_payload(table, nearest, dither, endpoints_table)
 
 
-def _linked_gradient(props, resources):
+def _linked_filter_resource(value, digest):
     import hashlib
+    from krita_import import _ArchiveResource
+
+    limit = 1024 * 1024
+    if isinstance(value, _ArchiveResource):
+        if value.archive.getinfo(value.name).file_size > limit:
+            return None
+        if value.current_version is not None and not digest:
+            return None
+    raw = value() if callable(value) else value
+    if len(raw) > limit:
+        return None
+    checksum = hashlib.md5(raw).hexdigest()
+    if isinstance(value, _ArchiveResource) and value.current_version is not None:
+        if digest != checksum:
+            return None
+        current = value.current_version
+        if current.archive.getinfo(current.name).file_size > limit:
+            raise ValueError('Current linked Filter resource exceeds import size limit')
+        raw = current()
+    return raw, checksum
+
+
+def _linked_gradient(props, resources):
     from pathlib import PurePosixPath
-    from krita_import import _ArchiveResource, xml
+    from krita_import import xml
 
     digest = props.get('md5sum', '').lower()
     name = props.get('gradientName', '')
@@ -195,12 +218,10 @@ def _linked_gradient(props, resources):
         suffix = path.suffix.lower()
         if suffix not in ('.svg', '.ggr') or 'gradients' not in path.parts[:-1]:
             continue
-        if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
+        selected = _linked_filter_resource(value, digest)
+        if selected is None:
             continue
-        raw = value() if callable(value) else value
-        if len(raw) > 1024 * 1024:
-            continue
-        checksum = hashlib.md5(raw).hexdigest()
+        raw, checksum = selected
         if digest != checksum and not name:
             continue
         try:
@@ -503,9 +524,8 @@ def _kpl_swatches(raw):
 
 
 def _palettize_config(root, resources, resolve_pattern):
-    import hashlib
     from pathlib import Path, PurePosixPath
-    from krita_import import _ArchiveResource, enabled
+    from krita_import import enabled
 
     props = read_root_filter_config(root)
     config = root.find('filterconfig')
@@ -528,12 +548,10 @@ def _palettize_config(root, resources, resolve_pattern):
         parse = {'.gpl': _gpl_swatches, '.kpl': _kpl_swatches}.get(path.suffix.lower())
         if 'palettes' not in path.parts[:-1] or parse is None:
             continue
-        if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
+        selected = _linked_filter_resource(value, digest)
+        if selected is None:
             continue
-        raw = value() if callable(value) else value
-        if len(raw) > 1024 * 1024:
-            continue
-        checksum = hashlib.md5(raw).hexdigest()
+        raw, checksum = selected
         if checksum == digest:
             _, candidate = parse(raw)
             break

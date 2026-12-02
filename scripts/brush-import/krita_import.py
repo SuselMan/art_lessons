@@ -4439,6 +4439,13 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
         resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         if 'META-INF/manifest.xml' in archive_names:
+            for typed_resources in (resources.gradient_resources, resources.palette_resources):
+                for versions in _bundle_version_groups(typed_resources):
+                    _, _, filename = versions[-1].partition('/')
+                    if len(versions) > 1 and re.fullmatch(r'.*\.[0-9]+\..+', filename):
+                        current = typed_resources[versions[-1]]
+                        for member in versions[:-1]:
+                            typed_resources[member].current_version = current
             # The global registry maps a historical digest to the current
             # resource ID. Filename and name resolve the current entry.
             invalid_patterns = set()
@@ -4468,7 +4475,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         # previous resolver precedence. Raw bundle SVG is a fallback captured
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
-        resources.update({n:resources.pattern_resources.get(n) or _ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        resources.update({n:resources.pattern_resources.get(n) or resources.gradient_resources.get(n) or _ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
         resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
         if 'META-INF/manifest.xml' in archive_names:
