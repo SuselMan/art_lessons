@@ -1205,11 +1205,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                                               _default_input_policy=_default_input_policy)
                     finally:
                         _SOURCE_SCOPE.reset(token)
-                    descriptor = result['descriptor']
-                    tip = descriptor['tip']
+                    tangent_descriptor = result['descriptor']
+                    tip = tangent_descriptor['tip']
                     pigment = (tip.get('material', {}).get('kind') == 'lightness' if application == 2
                                else ('planes' if application == 1 else 'gradient') in tip.get('color', {}))
-                    rendering = descriptor['behavior']['rendering']
+                    rendering = tangent_descriptor['behavior']['rendering']
                     if (not pigment
                             or rendering.get('accumulation') != 'directOver'
                             or any(note['status'] == 'unsupported' for note in result['compatibility'])):
@@ -1222,27 +1222,27 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         if animation.get('mode') not in (None, 'incremental', 'random', 'pressure', 'velocity'):
                             raise ValueError('Tangent Lightness GIH requires an ordinary selector')
                         normal = tangent_options(params)
-                        descriptor['tangentNormal'] = normal
-                        descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
+                        tangent_descriptor['tangentNormal'] = normal
+                        tangent_descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, tangent_descriptor['version'])
                         detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha and geometry.'
                     else:
                         detail = 'The selected ImageStamp RGB or mapped Gradient supplies the dab color.'
                     if source_action != '1':
                         from tangent_wash136 import tangent_wash136_scope
-                        descriptor['version'] = 273
+                        tangent_descriptor['version'] = 273
                         # ImageStamp and Gradient supply their own RGB. Keep Tangent Wash compositing.
-                        descriptor.setdefault('tangentNormal', {
+                        tangent_descriptor.setdefault('tangentNormal', {
                             'version': 1, 'direction': 'tilt', 'channels': [0, 2, 4],
                             'elevationSensitivity': 1, 'mix': .5,
                         })['alphaDarken'] = 'creamy'
                         rendering['accumulation'] = 'alphaDarken'
-                        if not tangent_wash136_scope(descriptor):
+                        if not tangent_wash136_scope(tangent_descriptor):
                             raise ValueError('Tangent color Wash requires an ordinary GIH selector')
                     note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')
                     result['compatibility'].append(note)
                     result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']
                                           if n['status'] != 'supported']
-                    result['descriptor'] = finalize_identity(descriptor, data)
+                    result['descriptor'] = finalize_identity(tangent_descriptor, data)
                     result['preview'] = author_preview
                     return with_resource_notes(result)
         from krita_tangent_normal import tangent_normal_preset
