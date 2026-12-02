@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def hatching_preset(data,root,params,name,catalog,external):
+def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     from brush_numeric import qt_paintop_action
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
@@ -145,7 +145,7 @@ def hatching_preset(data,root,params,name,catalog,external):
             transformed.remove(node)
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     native_image_geometry={}
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,_hatching_source_capture=native_image_geometry);d=result['descriptor'];d['version']=47
+    result=preset(out.getvalue(),name,catalog,external,timed_input=source_clock,_allow_texture_material=False,_adapter_private=True,_hatching_source_capture=native_image_geometry);d=result['descriptor'];d['version']=47
     if d['tip'].get('autoNoise'):
         if d['tip'].get('profile',{}).get('kind')!='standard' or d['tip'].get('autoShape') or d['tip'].get('alphaThreshold'):
             raise ValueError('Hatching noise requires an ordinary standard procedural mask')

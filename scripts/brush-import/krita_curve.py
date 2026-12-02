@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_input=False):
+def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_input=False,source_clock=False):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     from brush_numeric import qt_paintop_action
     action=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
@@ -91,7 +91,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     ET.SubElement(transformed,'param',name='brush_definition').text='<Brush type="auto_brush" spacing="0.1" angle="0"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" diameter="1"/></Brush>'
     ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True);d=result['descriptor'];d['version']=53
+    result=preset(out.getvalue(),name,catalog,external,timed_input=source_clock,_allow_texture_material=False,_adapter_private=True);d=result['descriptor'];d['version']=53
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     for key in ('scatter','texture','wet'):d.pop(key,None)
     for key in ('rotation','scatter','spacing'):d['behavior'].pop(key,None)
@@ -131,7 +131,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     handled=set()
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         controls=dynamics.get(key,[])
-        if controls and (TIMING195.get() or all(c.get('control')=='pressure' for c in controls)):
+        if controls and (TIMING195.get() or all(c.get('control')=='pressure' or source_clock and c.get('control')=='time' for c in controls)):
             handled.add('Pressure'+option)
     if handled:
         for note in result['compatibility']:

@@ -18,7 +18,7 @@ def tangent_options(params):
             'channels':channels,'elevationSensitivity':elevation,'mix':mix}
 
 
-def tangent_normal_preset(data,root,params,name,catalog,external):
+def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=False):
     from krita_import import preset,enabled,_qt_guard_text
     from native_timing195 import _native_bool
     erase_node=next((p for p in reversed(root.findall('param')) if p.get('name')=='EraserMode'),None)
@@ -63,7 +63,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     from texture_combinations191 import COMPONENT191
     token=COMPONENT191.set(True) if height else None
     try:
-        result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,timed_input=TIMING195.get())
+        result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True,timed_input=TIMING195.get() or source_clock)
     finally:
         if token is not None:COMPONENT191.reset(token)
     d=result['descriptor']

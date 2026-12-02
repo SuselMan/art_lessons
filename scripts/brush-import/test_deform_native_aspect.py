@@ -77,7 +77,7 @@ class DeformNativeAspect(unittest.TestCase):
                     convert_krita(path, catalog)
                     self.assertEqual(catalog.brushes, [])
                     self.assertEqual(len(catalog.skipped), 1)
-                    self.assertIn('single pressure sensor', str(catalog.skipped[0]))
+                    self.assertIn("single pressure or time sensor", str(catalog.skipped[0]))
 
     def test_checked_rotation_without_curve_retains_native_constant(self):
         import math

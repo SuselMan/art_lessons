@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
-def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
+def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,source_clock=False):
     from krita_import import preset,enabled,_qt_guard_text
     # KisDuplicateOptionData reads these with QVariant::toBool, including
     # QByteArray encodings; Qt treats any nonempty string except "0" and
@@ -88,7 +88,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False):
     from texture_combinations191 import COMPONENT191
     height_token=COMPONENT191.set(True) if texture_height else None
     token=CLONE_RADIAL200.set(not healing)
-    try:result=preset(out.getvalue(),name,catalog,external,_allow_texture_material=False,_adapter_private=True)
+    try:result=preset(out.getvalue(),name,catalog,external,timed_input=source_clock,_allow_texture_material=False,_adapter_private=True)
     finally:
         CLONE_RADIAL200.reset(token)
         if height_token is not None:COMPONENT191.reset(height_token)

@@ -48,7 +48,7 @@ def lower_masking_child194(root,params,name,catalog,resources):
  child=result['descriptor'];child['version']=190
  return child,result,warning
 
-def lower194(data,root,params,name,catalog,external,resource):
+def lower194(data,root,params,name,catalog,external,resource,*,source_clock=False):
  from krita_import import enabled,xml,preset_preview
  from independent_mask190 import COMPONENT190
  from texture_combinations191 import COMPONENT191
@@ -140,7 +140,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  try:
   if engine=='sketchbrush':
    from krita_sketch import sketch_preset
-   result=sketch_preset(private,node,values,name,catalog,resources,resolve)
+   result=sketch_preset(private,node,values,name,catalog,resources,resolve,source_clock=source_clock)
   else:
    from krita_spray import spray_preset
    result=spray_preset(private,node,values,name,catalog,resources,resolve)

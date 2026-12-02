@@ -913,6 +913,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         and not enabled(params.get('MaskingBrush/Enabled'))
         and not any(enabled(params.get(k)) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     if source_clock_only:timed_input=True
+    # Adapted paintops read the same KisPaintInformation::currentTime() through
+    # their common sensor options; their private Pixel preset needs the clock.
+    adapter_source_clock=(_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY and engine!='paintbrush'
+        and depth==0 and _allow_texture_material and native_source_time
+        and not any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
     # Only genuine root Pixel with its checked canonical native timer opts in.
     # The alias AirbrushOption alone, private PNG bridges and child descriptors
     # cannot activate this policy. Explicit True still retains its old breadth.
@@ -1241,7 +1246,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     result['preview'] = author_preview
                     return with_resource_notes(result)
         from krita_tangent_normal import tangent_normal_preset
-        return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external))
+        return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock))
     if engine == 'mypaintbrush':
         from mypaint_import import mypaint_preset
         from native_timing195 import _native_bool
@@ -1297,13 +1302,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(result)
     if engine == 'duplicate':
         from krita_clone import clone_preset
-        return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate'))
+        return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate',source_clock=adapter_source_clock))
     if engine == 'filter':
         from krita_filter import filter_preset
         return with_resource_notes(filter_preset(data,root,params,name,catalog,external))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
-        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(deform_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'dynabrush':
         if depth:raise ValueError('DynaDraw requires root preset')
         from krita_dyna import dyna_preset
@@ -1330,20 +1335,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(result)
     if engine == 'hatchingbrush':
         from krita_hatching import hatching_preset
-        return with_resource_notes(hatching_preset(data,root,params,name,catalog,external))
+        return with_resource_notes(hatching_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock))
     if engine == 'curvebrush':
         from krita_curve import curve_preset
-        return with_resource_notes(curve_preset(data,root,params,name,catalog,external,root_brush=depth==0,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(curve_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock,root_brush=depth==0,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'hairybrush':
         if enabled(params.get('HairyInk/enabled'))and enabled(params.get('HairyInk/soak'))and(depth or not _allow_texture_material):raise ValueError('Bristle Soak139 requires genuine root native Bristle origin')
         from krita_bristle import bristle_preset
-        return with_resource_notes(bristle_preset(data,root,params,name,catalog,external,_allow_initialization=depth==0 and _allow_texture_material))
+        return with_resource_notes(bristle_preset(data,root,params,name,catalog,external,_allow_initialization=depth==0 and _allow_texture_material,source_clock=adapter_source_clock))
     if engine in ('sketchbrush','spraybrush') and not COMPONENT194.get() and not any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
         from native_sketch_spray194 import lower194
-        return with_resource_notes(lower194(data,root,params,name,catalog,external,resource))
+        return with_resource_notes(lower194(data,root,params,name,catalog,external,resource,source_clock=adapter_source_clock))
     if engine == 'sketchbrush':
         from krita_sketch import sketch_preset
-        return with_resource_notes(sketch_preset(data,root,params,name,catalog,external,resource,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
+        return with_resource_notes(sketch_preset(data,root,params,name,catalog,external,resource,source_clock=adapter_source_clock,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
     if engine == 'spraybrush':
         from krita_spray import spray_preset
         return with_resource_notes(spray_preset(data,root,params,name,catalog,external,resource))

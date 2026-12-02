@@ -15,7 +15,7 @@ from brush_numeric import numeric, qt_text_int
 from legacy_radius872 import auto_generator_diameter
 
 
-def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=False):
+def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=False,source_clock=False):
     from krita_import import preset,enabled,size_like_controls,gbr,gih,raster,xml,brush_application
     from sketch_spray194 import COMPONENT194
     # QVariant::toBool treats both "yes" and "no" as true. This option is
@@ -124,7 +124,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
             node.attrib.pop('type',None);node.text='true'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     simple_source={} if simple and whole194 else None
-    result=preset(out.getvalue(),name,catalog,private_external,_allow_texture_material=False,_adapter_private=True,_sketch_source_capture=simple_source)
+    result=preset(out.getvalue(),name,catalog,private_external,timed_input=source_clock,_allow_texture_material=False,_adapter_private=True,_sketch_source_capture=simple_source)
     d=result['descriptor'];d['version']=44 if simple else(114 if enabled(params.get('Sketch/distanceOpacity'))else 101)
     # Pixel's derived integer-image bank is not Sketch's native selection mask.
     # New101 reads the already-captured alpha plane with its explicit own law.

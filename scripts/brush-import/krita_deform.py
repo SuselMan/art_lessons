@@ -6,7 +6,7 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True,native_clock=False):
+def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True,native_clock=False,source_clock=False):
     from krita_import import preset,enabled,numeric
     def number(key,default,lo,hi):
         value=numeric(params.get(key),default)
@@ -38,8 +38,8 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     if mode!=int(mode):raise ValueError('Deform mode must be integer')
     angle=number('Brush/rotation',0,-360,360)
     angle_rad=math.radians(angle)
-    # Only the single pressure sensor and the checked constant case have a
-    # proven mapping from common Pixel angles to Deform's degree-path input.
+    # Only a single scaling sensor (pressure or the stroke clock) and the checked
+    # constant case have a proven mapping from common Pixel angles to Deform's degree-path input.
     # Drawing-angle/absolute and additive sensors differ by a half-turn after
     # normalization; reject them instead of silently using Pixel geometry.
     raw_rotation=params.get('PressureRotation','false')
@@ -52,8 +52,8 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         if enabled(use_curve):
             from krita_import import xml
             sensor=xml(params.get('RotationSensor') or '<params id="pressure"/>')
-            if sensor.get('id')!='pressure' or list(sensor.findall('ChildSensor')):
-                raise ValueError('Deform dynamic Rotation supports only the single pressure sensor')
+            if sensor.get('id') not in ('pressure','time') or list(sensor.findall('ChildSensor')):
+                raise ValueError('Deform dynamic Rotation supports only a single pressure or time sensor')
             if numeric(params.get('RotationcurveMode'),0)!=0:
                 raise ValueError('Deform dynamic Rotation supports only product curve mode')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
@@ -75,7 +75,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     ET.SubElement(transformed,'param',name='PaintOpAction').text='1'
     ET.SubElement(transformed,'param',name='brush_definition').text=f'<Brush type="auto_brush" spacing="0.1" angle="{angle_rad}"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1" diameter="{diameter*scale}"/></Brush>'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,external,timed_input=timer,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
+    result=preset(out.getvalue(),name,catalog,external,timed_input=timer or source_clock,_allow_texture_material=False,_adapter_private=True);d=result['descriptor']
     d.update(version=214 if wide_spacing else 51,model='mixer',category='wet',paperInteraction=0,flow=1)
     d['flowByPressure']=[[0,1],[1,1]]
     d['tip'].pop('profile',None);d['tip']['kind']='round'
@@ -86,7 +86,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     if enabled(raw_rotation) and enabled(params.get('RotationUseCurve','true')):
         rotation=b.get('rotation',{});composition=rotation.get('composition',{})
         scaling=composition.get('scaling',[])
-        if rotation.get('follow')!=0 or rotation.get('random')!='none' or composition.get('additive')!=[] or len(scaling)!=1 or scaling[0].get('control')!='pressure' or composition.get('absolute') is not None:
+        if rotation.get('follow')!=0 or rotation.get('random')!='none' or composition.get('additive')!=[] or len(scaling)!=1 or scaling[0].get('control') not in ('pressure','time') or composition.get('absolute') is not None:
             raise ValueError('Deform pressure Rotation was not captured in the supported scope')
     b['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     d['deform']={'version':1,'mode':int(mode),'amount':number('Deform/deformAmount',.2,0,1),'counter':enabled(params.get('Deform/useCounter')),'bilinear':enabled(params.get('Deform/bilinear')),'density':min(1,number('Brush/density',1,0,100)),'jitter':number('Brush/jitterMovement',0,0,10)if enabled(params.get('Brush/jitterMovementEnabled'))else 0,'baseScale':scale}
@@ -121,7 +121,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         note=compatibility('deformWideTimedSpacing','Native constructor spacing is independent of scale and pressure Size. The existing timer schedules requests with the retained current or canonical-BEGIN source. Native pixel, RNG and LOD identity remain qualified.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']not in ('kritaEngine','standardMaskProfile','autoSpacing')]+[note]
     if erase:result['compatibility'].append(compatibility('deformErase','Native EraserMode or erase composition uses sampled source alpha, the Deform mask and opacity to erase the current destination. Quantization and RNG remain approximate.'))
-    if enabled(raw_rotation):result['compatibility'].append(compatibility('deformRotation','Single pressure or constant Rotation uses the native degree path; canvas rotation and mirrored-canvas input have not been matched to Krita.'))
+    if enabled(raw_rotation):result['compatibility'].append(compatibility('deformRotation','Single pressure, time or constant Rotation uses the native degree path; canvas rotation and mirrored-canvas input have not been matched to Krita.'))
     if not timer and enabled(params.get('PressureRate')):result['compatibility'].append(compatibility('ignoredInactiveRate','Krita uses Rate only when native airbrushing is enabled.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     result['descriptor']=finalize_identity(d,data)
