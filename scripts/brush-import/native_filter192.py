@@ -1,5 +1,6 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
+from brush_numeric import qt_text_int
 import copy
 import hashlib
 import math
@@ -263,7 +264,9 @@ def _linked_gradient(props, resources):
         return min(registered, key=lambda match: match[:2])[2]
     if len(matches) == 1:
         return next(iter(matches.values()))
-    raise ValueError('Missing or ambiguous linked Gradient Map resource')
+    if matches:
+        raise ValueError('Ambiguous linked Gradient Map resource')
+    return None
 
 
 def _svg_gradient_stops(raw, xml):
@@ -396,34 +399,51 @@ def _gradient_payload(rgba, nearest, dither, entries):
 def _gradient_map(root, resources, resolve_pattern):
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
-    mode = props.get('colorMode', '0')
-    if mode not in ('0', '1', '2'):
-        raise ValueError('Unsupported Gradient Map color mode')
-    dither = _filter_dither(props, resolve_pattern) if mode == '2' else None
-    nearest = mode != '0'
-    fallback = [(0, (0, 0, 0), 1), (1, (255, 255, 255), 1)]
-    if config is None:
-        return _gradient_stop_table(fallback, nearest, dither)
-    if config.get('version', '1') == '1':
-        return _gradient_stop_table(_linked_gradient(props, resources), nearest, dither)
-    if config.get('version') != '2':
-        raise ValueError('Unsupported Gradient Map configuration version')
-    if not props.get('gradientXML', '').strip():
-        return _gradient_stop_table(fallback, nearest, dither)
-    return _embedded_gradient_table(props['gradientXML'], nearest, dither)
+    nodes = root_filter_properties(root)
+    mode_node = nodes.get('colorMode')
+    mode = qt_text_int(props.get('colorMode', '0'),
+                       bytearray=mode_node is not None and mode_node.get('type') == 'bytearray')
+    dither = None
+    if mode not in (0, 1):
+        dither = _filter_dither(props, resolve_pattern)
+        if dither is None:
+            # KisDitherUtil returns the neutral threshold when the pattern
+            # is unavailable or the spread is zero.
+            dither = dict(spread=1, width=1, height=1, values=[255])
+    nearest = mode != 0
+    version = qt_text_int(config.get('version', ''), narrow=False) if config is not None else 0
+    if version == 1:
+        stops = _linked_gradient(props, resources)
+        if stops is not None:
+            return _gradient_stop_table(stops, nearest, dither)
+    if version == 2:
+        from krita_import import xml
+
+        try:
+            gradient = xml(props.get('gradientXML', ''))
+        except ET.ParseError:
+            gradient = None
+        if gradient is not None and gradient.get('type') in ('stop', 'segment'):
+            return _embedded_gradient_node(gradient, nearest, dither)
+    # Krita uses the installed fallback gradient. The portable fallback
+    # uses the default foreground and background when that bundle is absent.
+    return _gradient_stop_table([(0, (0, 0, 0), 1), (1, (255, 255, 255), 1)], nearest, dither)
 
 
 def _embedded_gradient_table(serialized, nearest, dither):
     from krita_import import xml
-    from krita_cdl_color import cdl_channels_to_srgb
 
     gradient = xml(serialized)
-    if gradient.tag != 'gradient':
-        raise ValueError('Invalid embedded Gradient Map')
+    if gradient.tag != 'gradient' or gradient.get('type') not in ('stop', 'segment'):
+        raise ValueError('Unsupported embedded Gradient Map')
+    return _embedded_gradient_node(gradient, nearest, dither)
+
+
+def _embedded_gradient_node(gradient, nearest, dither):
+    from krita_cdl_color import cdl_channels_to_srgb
+
     if gradient.get('type') == 'segment':
         return _gradient_segment_payload(gradient, nearest, cdl_channels_to_srgb, dither)
-    if gradient.get('type') != 'stop':
-        raise ValueError('Unsupported embedded Gradient Map type')
     stops = []
     for stop in gradient.findall('stop'):
         if (len(stop) != 1 or stop.get('stoptype', '0') not in ('0', '1', '2')

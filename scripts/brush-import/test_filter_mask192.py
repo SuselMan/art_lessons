@@ -75,6 +75,33 @@ class Filter192Tests(unittest.TestCase):
             self.assertTrue(properties['colors'])
             self.assertEqual(properties['alphaMode'], 2)
 
+    def test_gradient_map_read_defaults_and_unrecognized_mode(self):
+        from native_filter192 import _gradient_map
+        from krita_import import xml
+
+        for config in ('<filterconfig/>', '<filterconfig version="9"/>',
+                       '<filterconfig version="1"><param name="gradientName">Missing</param></filterconfig>',
+                       '<filterconfig version="2"><param name="gradientXML">&lt;broken&gt;</param></filterconfig>'):
+            with self.subTest(config=config):
+                payload = _gradient_map(xml('<Preset>' + config + '</Preset>'), {}, None)
+                self.assertEqual(payload['rgba'][:4], [0, 0, 0, 255])
+                self.assertEqual(payload['rgba'][-4:], [255, 255, 255, 255])
+                self.assertFalse(payload['nearest'])
+
+        root = xml('<Preset><filterconfig><param name="colorMode"> +7 </param></filterconfig></Preset>')
+        payload = _gradient_map(root, {}, None)
+        self.assertEqual(payload['dither'], dict(spread=1, width=1, height=1, values=[255]))
+
+    def test_index_colors_palette_stream_eof_and_unknown_version(self):
+        import struct
+        from krita_index_colors import generate, palette_settings
+
+        self.assertEqual(generate(palette_settings(b'')), [])
+        self.assertEqual(len(generate(palette_settings(struct.pack('>i', 1)))), 16)
+        red_record = struct.pack('>B5H', 1, 65535, 65535, 0, 0, 0)
+        first_enabled = bytes(4) + red_record * 16 + bytes([1])
+        self.assertEqual(len(generate(palette_settings(first_enabled))), 1)
+
     def test_embedded_gradient_stop_alpha_is_quantized_before_sampling(self):
         from native_filter192 import _embedded_gradient_table
 

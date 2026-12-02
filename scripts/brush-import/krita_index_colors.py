@@ -5,6 +5,8 @@ import math
 import struct
 from functools import lru_cache
 
+from brush_numeric import numeric, qt_text_int
+
 
 @lru_cache(maxsize=32)
 def lab16(rgb):
@@ -40,14 +42,20 @@ def qcolor(record):
 
 
 def palette_settings(raw):
-    stock = [(1.,1.,1.), (1.,1.,0.), (160/255,160/255,164/255), (0.,0.,0.)]
-    if not raw:
-        return [lab16(color) for color in stock for _ in range(4)], [i%4 == 0 for i in range(16)], [4]*3, 2, False
-    if len(raw) != 213 or raw[:4] != bytes(4):
-        raise ValueError('Unsupported Index Colors palette stream')
-    colors = [lab16(qcolor(struct.unpack_from('>B5H', raw, 4+i*11))) for i in range(16)]
-    enabled = raw[180:196]
-    *vertical, horizontal, diagonal = struct.unpack_from('>4i?', raw, 196)
+    if len(raw) >= 4 and raw[:4] != bytes(4):
+        # PaletteGeneratorConfig skips unknown versions and keeps its constructor defaults.
+        stock = [(1., 1., 1.), (1., 1., 0.), (160/255, 160/255, 164/255), (0., 0., 0.)]
+        return [lab16(color) for color in stock for _ in range(4)], [i % 4 == 0 for i in range(16)], [4]*3, 2, False
+
+    # QDataStream zeroes each read that reaches EOF, including a partial integer.
+    # An empty stream therefore disables all entries, producing the native no-op.
+    enabled = raw[180:196].ljust(16, b'\0')
+    colors = [lab16(qcolor(struct.unpack_from('>B5H', raw, 4+i*11))) if active else (0, 0, 0)
+              for i, active in enumerate(enabled)]
+    vertical = [int.from_bytes(raw[i:i+4], 'big', signed=True) if len(raw) >= i+4 else 0
+                for i in (196, 200, 204)]
+    horizontal = int.from_bytes(raw[208:212], 'big', signed=True) if len(raw) >= 212 else 0
+    diagonal = len(raw) >= 213 and raw[212] != 0
     if any(not 0 <= steps <= 200 for steps in vertical) or not 0 <= horizontal <= 32:
         raise ValueError('Index Colors ramp outside the native control range')
     return colors, enabled, vertical, horizontal, diagonal
@@ -123,13 +131,13 @@ def lower_index_colors(property_value, props):
     palette = generate(palette_settings(raw))
     # KisFilterOp uses factoryConfiguration, while the panel saves its defaults.
     if property_value('reduceColorsEnabled', 'false').lower() not in ('', '0', 'false') and len(palette) > 1:
-        limit = int(property_value('colorLimit', '0'))
+        limit = qt_text_int(property_value('colorLimit', '0'))
         if not 1 <= limit <= 256:
             raise ValueError('Invalid Index Colors palette reduction limit')
         reduce_palette(palette,limit)
-    weights = [float(property_value(channel+'Factor','0')) for channel in ('L','a','b')]
+    weights = [numeric(property_value(channel+'Factor','0')) for channel in ('L','a','b')]
     if any(not math.isfinite(w) or abs(w) > 3.402823466e38 for w in weights):
         raise ValueError('Invalid Index Colors weights')
-    alpha_steps = int(property_value('alphaSteps','0'))
+    alpha_steps = qt_text_int(property_value('alphaSteps','0'))
     return dict(version=3, kind='indexColors', palette=palette,
-                weights=weights, alphaSteps=max(0,min(65535,alpha_steps)))
+                weights=weights, alphaSteps=alpha_steps if 0 < alpha_steps <= 65535 else 0)
