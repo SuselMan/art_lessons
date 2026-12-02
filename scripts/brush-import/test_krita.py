@@ -193,7 +193,8 @@ class KritaTests(unittest.TestCase):
                 root = Path(tmp)
                 descriptors = []
                 fields = ('', 'softness_curve="" antialiasEdges="true"',
-                          'softness_curve="0,1;1,0" antialiasEdges="0"')
+                          'softness_curve="0,1;1,0" antialiasEdges="0"',
+                          'antialiasEdges="4294967297"')
                 for index, field in enumerate(fields):
                     preset = root / f'soft-{index}.kpp'
                     preset.write_bytes(kpp(

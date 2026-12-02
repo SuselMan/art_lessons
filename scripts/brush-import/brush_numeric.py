@@ -19,8 +19,8 @@ def numeric(value, default=0):
         return default
 
 
-def qt_text_int(value, *, bytearray=False):
-    """Qt5 QVariant(QString/QByteArray)::toInt, including signed narrowing."""
+def qt_text_int(value, *, bytearray=False, narrow=True):
+    """Parse Qt5 decimal text, with QVariant narrowing or direct int32 bounds."""
     if not isinstance(value,str):raise ValueError('Unsupported Qt integer type')
     text=value.strip(' \t\r\n\v\f') if bytearray else value.strip()
     if re.fullmatch(r'[+-]?[0-9]+',text) is None:return 0
@@ -28,6 +28,8 @@ def qt_text_int(value, *, bytearray=False):
     n=int(digits) if len(digits)<=19 else 9223372036854775808
     if text.startswith('-'):n=-n
     if n < -9223372036854775808 or n > 9223372036854775807:return 0
+    if not narrow:
+        return n if -2147483648 <= n <= 2147483647 else 0
     return ((n+2147483648)%4294967296)-2147483648
 
 def qt_paintop_action(text, *, bytearray):

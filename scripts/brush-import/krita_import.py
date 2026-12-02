@@ -1623,7 +1623,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             ratio=authored_ratio;thin_ratio=True
         else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
-        spikes = qt_text_int(generator.get('spikes', '2'))
+        spikes = qt_text_int(generator.get('spikes', '2'), narrow=False)
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
         noise_density = dom_double(definition.get('density', '1.0'), 0)
         noise_randomness = dom_double(definition.get('randomness', '0.0'), 0)
@@ -1642,7 +1642,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         noise_representable=not noise_active or noise_supported
         gaussian=generator_id=='gauss' and shape=='circle' and(spikes==2 or spikes_supported)
         gaussian_softness_noop=generator_id=='gauss'and (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and enabled(params.get('PressureSoftness'))
-        generator_antialias = bool(qt_text_int(generator.get('antialiasEdges', '0')))
+        generator_antialias = bool(qt_text_int(generator.get('antialiasEdges', '0'), narrow=False))
         gaussian_aa = generator_antialias
         hf, vf = horizontal_fade, vertical_fade
         valid_fade=all(math.isfinite(v) and 0<=v<=1 for v in (hf,vf))
