@@ -19,6 +19,8 @@ class SketchTimer161Tests(unittest.TestCase):
         old=copy.deepcopy(d);new=b['descriptor'];self.assertEqual(new['version'],195);old['version']=195;self.assertNotEqual(old['id'],new['id']);old['id']=new['id']
         self.assertEqual(new['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});old['behavior']['strokeInput']=new['behavior']['strokeInput']
         self.assertEqual(new['sketch']['composite'],'normal');old['sketch']['composite']='normal'
+        # 993a225bb: native simple Sketch records the Krita precision and source geometry.
+        self.assertNotIn('precision',old['sketch']);self.assertEqual(new['sketch']['precision'],'krita-v1');self.assertEqual(new['sketch']['simpleGeometry'],.5);old['sketch']['precision']='krita-v1';old['sketch']['simpleGeometry']=.5
         self.assertEqual(new['behavior']['timing'],{'version':2,'rate':100.13,'hostRate':100.13,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False});old['behavior']['timing']=new['behavior']['timing'];self.assertEqual(old,new)
         self.assertEqual([n['feature'] for n in b['compatibility']],['OpacityCurve','sketchSpray194','nativeHost195'])
         with tempfile.TemporaryDirectory() as tmp:

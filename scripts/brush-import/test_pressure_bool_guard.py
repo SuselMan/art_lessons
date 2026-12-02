@@ -43,7 +43,10 @@ class PressureBoolGuard(unittest.TestCase):
                         actual,skipped=self.load(raw,resources,bundle)
                         self.assertEqual(skipped,errors)
                         def rendering(brushes):
-                            return [{k:v for k,v in b['descriptor'].items() if k!='id'} for b in brushes]
+                            # Root and child ids both hash the original KPP bytes.
+                            out=[copy.deepcopy({k:v for k,v in b['descriptor'].items() if k!='id'}) for b in brushes]
+                            for d in out:d['behavior'].get('dual',{}).get('brush',{}).pop('id',None)
+                            return out
                         self.assertEqual(rendering(actual),rendering(expected))
 
     def test_accepted_kpp_keeps_identity_derived_from_original_bytes(self):

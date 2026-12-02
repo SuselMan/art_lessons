@@ -5,7 +5,7 @@ from PIL import Image
 from brush_contract import Catalog,finalize_identity
 from krita_import import convert_krita,_pixel_action_wash
 from native_mask190 import png_preset
-from test_child_typed_action_qt import typed
+from test_child_typed_action_qt import typed,assert_last_action_wins
 from test_child_mixed_qt_bool import mixed,ROLES
 from test_child_rotation_usecurve_qt_bool import normalized
 from test_child_size_usecurve_qt_bool import convert,fixture
@@ -30,7 +30,7 @@ class ActionWhitespace(unittest.TestCase):
             altered=copy.deepcopy(root);next(p for p in altered.findall('param') if p.get('name')=='PaintOpAction').text=value;self.assertFalse(_pixel_action_wash(altered))
         duplicate=copy.deepcopy(root);ET.SubElement(duplicate,'param',name='PaintOpAction').text='2';self.assertFalse(_pixel_action_wash(duplicate))
         with tempfile.TemporaryDirectory() as tmp:
-            c=convert(png_preset(duplicate),Path(tmp));self.assertEqual(len(c.skipped),1)
+            assert_last_action_wins(self,convert,duplicate,tmp)
         next(p for p in root.findall('param') if p.get('name')=='MaskingBrush/Enabled').text='false'
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp)/'typed').mkdir();(Path(tmp)/'plain').mkdir()

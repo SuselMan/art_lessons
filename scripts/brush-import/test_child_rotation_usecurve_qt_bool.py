@@ -59,8 +59,16 @@ class TestBoundary(unittest.TestCase):
                 checked=next((p for p in root.findall('param') if p.get('name')=='PressureSize'),None)
                 if checked is None:checked=ET.SubElement(root,'param',name='PressureSize')
                 checked.text='true'
+            if name=='SizeUseCurve':
+                # QVariant::toBool reads 'yes' as true, like the canonical spelling.
+                canonical=copy.deepcopy(root);next(p for p in canonical.findall('param') if p.get('name')==name).text='true'
+                with tempfile.TemporaryDirectory() as tmp:
+                    (Path(tmp)/'a').mkdir();(Path(tmp)/'b').mkdir()
+                    a=convert(png_preset(root),Path(tmp)/'a');b=convert(png_preset(canonical),Path(tmp)/'b')
+                    self.assertEqual((a.skipped,b.skipped),([],[]));self.assertEqual(normalized(a.brushes[0]['descriptor']),normalized(b.brushes[0]['descriptor']))
+                continue
             with tempfile.TemporaryDirectory() as tmp:
-                c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
+                c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1);self.assertIn('malformed',str(c.skipped[0]['reasons']))
     def test_bundle(self):
         import zipfile
         from brush_contract import Catalog

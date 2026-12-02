@@ -41,7 +41,8 @@ class SprayRectangleNoise155(unittest.TestCase):
     else:self.assertTrue(d['spray']['color']['sampleInput']);self.assertEqual(d['spray']['color']['sourcePolicy'],'canonical-begin-v1')
     env={'library':cat.write(),'assets':{k:__import__('base64').b64encode((cat.output/a['file']).read_bytes()).decode() for k,a in cat.assets.items()}};p=Path(t)/'current.json';p.write_text(json.dumps(env));out=Catalog(Path(t)/'portable');portable_bundle(p,out);self.assertEqual(out.brushes,cat.brushes)
   with tempfile.TemporaryDirectory() as t:
-   with self.assertRaisesRegex(ValueError,'Duplicate Krita parameter'):preset(self.raw(extra='<param name="PaintOpAction">2</param>'),'bad.kpp',Catalog(Path(t)),{})
+   # af5908ed2: a duplicate KPP parameter is read last-wins, so this becomes Wash.
+   d=preset(self.raw(extra='<param name="PaintOpAction">2</param>'),'dup.kpp',Catalog(Path(t)),{})['descriptor'];self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
  def test_legacy96_saved_record_remains_valid(self):
   with tempfile.TemporaryDirectory() as t:
    d=self.legacy('legacy',t).brushes[0]['descriptor'];self.assertEqual(d['version'],96);validate_portable_profile(d)

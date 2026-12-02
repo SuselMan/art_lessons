@@ -15,6 +15,17 @@ def typed(raw,contents='Mg=='):
     n=next(p for p in root.findall('param') if p.get('name')=='PaintOpAction');n.set('type','bytearray');n.text=contents
     return png_preset(root)
 
+def assert_last_action_wins(test,convert,duplicate,tmp):
+    # Krita fromXML keeps the last duplicate param: same result as one plain Wash action.
+    single=copy.deepcopy(duplicate)
+    for p in [p for p in single.findall('param') if p.get('name')=='PaintOpAction']:single.remove(p)
+    ET.SubElement(single,'param',name='PaintOpAction').text='2'
+    (Path(tmp)/'dup').mkdir();(Path(tmp)/'single').mkdir()
+    a=convert(png_preset(duplicate),Path(tmp)/'dup');b=convert(png_preset(single),Path(tmp)/'single')
+    test.assertEqual(a.skipped,[]);test.assertEqual(b.skipped,[])
+    da,db=a.brushes[0]['descriptor'],b.brushes[0]['descriptor']
+    test.assertEqual(normalized(da),normalized(db));test.assertNotEqual(da['id'],db['id'])
+
 class TypedAction(unittest.TestCase):
     def test_public_full_descriptor(self):
         for role in ROLES:
@@ -68,4 +79,4 @@ class TypedAction(unittest.TestCase):
             c=convert(typed(mixed('Rotation','yes','no',False,True),'%%%'),Path(tmp));self.assertEqual(len(c.skipped),1)
         root=ET.fromstring(Image.open(io.BytesIO(typed(mixed('Rotation','yes','no',False,True)))).text['preset']);ET.SubElement(root,'param',name='PaintOpAction').text='2'
         with tempfile.TemporaryDirectory() as tmp:
-            c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
+            assert_last_action_wins(self,convert,root,tmp)

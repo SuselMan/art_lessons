@@ -59,9 +59,12 @@ class Pressure181(unittest.TestCase):
    # this does not assert pixel equivalence between 174/162 and 194.
    old=copy.deepcopy(old);actual=copy.deepcopy(new);a=old['descriptor'];b=actual['descriptor'];self.assertEqual((a['version'],b['version']),(version,194));a['version']=194
    self.assertEqual(a['opacityByPressure'],[[0,1],[1,1]]);self.assertEqual(b['opacityByPressure'],[[0,0],[1,1]]);a['opacityByPressure']=b['opacityByPressure']
-   self.assertEqual(old['sourceDefaults']['sizePx'],4);self.assertEqual(actual['sourceDefaults']['sizePx'],8);old['sourceDefaults']['sizePx']=8
+   # a2904f349: both legacy predefined-tip scale stages apply.
+   self.assertEqual(old['sourceDefaults']['sizePx'],4);self.assertEqual(actual['sourceDefaults']['sizePx'],16);old['sourceDefaults']['sizePx']=16
    self.assertEqual(a['sketch']['maskSignal'],'gih-alpha-v1' if version==174 else 'image-alpha-v1');self.assertEqual(b['sketch']['maskSignal'],'native-dab-v1');a['sketch']['maskSignal']='native-dab-v1'
    self.assertNotIn('composite',a['sketch']);self.assertEqual(b['sketch']['composite'],'normal');a['sketch']['composite']='normal'
+   # 993a225bb: native Sketch 194 records carry the Krita precision marker.
+   self.assertNotIn('precision',a['sketch']);self.assertEqual(b['sketch']['precision'],'krita-v1');self.assertNotIn('simpleGeometry',b['sketch']);a['sketch']['precision']='krita-v1'
    self.assertNotIn('strokeInput',a['behavior']);self.assertEqual(b['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});a['behavior']['strokeInput']=b['behavior']['strokeInput']
    if version==162:
     self.assertNotIn('sourceGeometry',a['tip']);self.assertEqual(b['tip']['sourceGeometry'],{'version':1,'width':4,'height':4});a['tip']['sourceGeometry']=b['tip']['sourceGeometry'];self.assertNotIn('color',a['tip']);planes=b['tip']['color']['planes'];self.assertEqual(len(planes),3)

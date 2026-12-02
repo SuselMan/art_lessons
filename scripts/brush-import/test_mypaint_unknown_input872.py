@@ -78,7 +78,8 @@ class MyPaintUnknownInput872(unittest.TestCase):
     row=next(s for s in result['descriptor']['mypaint']['settings'] if s['id']==63)
     self.assertEqual(row['inputs'],[{'id':0,'points':curve}] if active else [])
     self.assertEqual(result['descriptor']['mypaint'].get('surfacePolicy'),'krita-legacy-v1' if active else None)
-    self.assertEqual(result['descriptor']['version'],156 if active else 55)
+    # 8f0c47698: an untimed root KPP v55 record carries the native tilt policy as v244.
+    self.assertEqual(result['descriptor']['version'],156 if active else 244)
  def test_explicit_empty_pressure_mapping_before_unknown_clears_default(self):
   for mappings,expected in (({'pressure':[],'future':[]},[{'id':0,'points':[]}]),({'future':[],'pressure':[]},[])):
    with self.subTest(mappings=mappings),tempfile.TemporaryDirectory() as tmp:

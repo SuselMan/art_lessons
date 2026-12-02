@@ -46,9 +46,10 @@ class SketchGih174Tests(unittest.TestCase):
   cases=[('random',pipe174('random'),''),('unequal',pipe174(dims=(3,4)),''),('count',pipe174(count=3),''),('wash',pipe174(),'<param name="PaintOpAction">2</param>'),('fuzzy',pipe174(),'<param name="PressureSize">true</param><param name="SizeSensor"><![CDATA[<params id="fuzzy"/>]]></param>')]
   for name,data,extra in cases:
    with self.subTest(name=name),tempfile.TemporaryDirectory()as tmp:
-    root=Path(tmp);_,b,c=self.make(root/'in',data,extra);d=b['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],194);self.assertEqual(a['mode'],'random' if name=='random' else 'incremental');self.assertEqual(len(a['frames']),2)
+    root=Path(tmp);_,b,c=self.make(root/'in',data,extra);d=b['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],194);self.assertEqual(a['mode'],'random' if name=='random' else 'incremental');self.assertEqual(len(a['frames']),3 if name=='count' else 2)
     if name=='unequal':self.assertEqual([(f['sourceWidth'],f['sourceHeight']) for f in a['geometry']['frames']],[(4,4),(3,4)])
-    if name=='count':self.assertTrue(any(n['feature']=='gihFrameCount' and n['status']=='approximate' for n in b['compatibility']))
+    # 26c0abf15: declared rank 3 is kept; the third step wraps to the first decoded frame.
+    if name=='count':self.assertEqual(a['frames'][2],a['frames'][0]);self.assertTrue(any(n['feature']=='gihFrameCount' and n['status']=='approximate' for n in b['compatibility']))
     if name=='wash':self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
     if name=='fuzzy':self.assertEqual(d['behavior']['modulations']['size'][0]['control'],'random')
     lib=c.write();env={'library':lib,'assets':{aid:base64.b64encode((c.output/v['file']).read_bytes()).decode() for aid,v in c.assets.items()}};p=root/'brush.json';p.write_text(json.dumps(env));out=Catalog(root/'out');portable_bundle(p,out);self.assertEqual(out.brushes,[b]);self.assertEqual(out.assets,c.assets)

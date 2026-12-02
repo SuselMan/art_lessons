@@ -159,6 +159,10 @@ class SprayImageImportTest(unittest.TestCase):
         self.assertIs(legacy['spray']['color']['perParticle'],True)
         self.assertIs(comparable['spray']['color']['perParticle'],False)
         comparable['spray']['color']['perParticle']=True
+        # e280301ff: the source omits Spray/aspect and Spray/spacing; native getDouble reads zero.
+        self.assertEqual((legacy['spray']['aspect'],legacy['spacing'],legacy['behavior']['spacing']['coefficient']),(1,.25,.25))
+        self.assertEqual((comparable['spray']['aspect'],comparable['spacing'],comparable['behavior']['spacing']['coefficient']),(0,1e-06,0))
+        comparable['spray']['aspect']=1;comparable['spacing']=.25;comparable['behavior']['spacing']['coefficient']=.25
         self.assertEqual(comparable,legacy)
         self.assertEqual(actual['compatibility'],fixture['compatibility'])
 

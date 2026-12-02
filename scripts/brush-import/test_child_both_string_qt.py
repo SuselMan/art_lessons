@@ -7,7 +7,7 @@ from krita_import import convert_krita,_child_mixed_qt_wash
 from native_mask190 import png_preset
 from test_child_mixed_qt_bool import mixed,ROLES
 from test_child_size_usecurve_qt_bool import convert,fixture
-from test_child_typed_action_qt import typed
+from test_child_typed_action_qt import typed,assert_last_action_wins
 from test_child_rotation_usecurve_qt_bool import normalized
 from test_child_clock132 import resources132
 
@@ -72,4 +72,4 @@ class BothString(unittest.TestCase):
                 c=convert(png_preset(root),Path(tmp));self.assertEqual(c.skipped,[]);self.assertNotIn('dual',c.brushes[0]['descriptor']['behavior'])
             root=ET.fromstring(Image.open(io.BytesIO(data)).text['preset']);ET.SubElement(root,'param',name='PaintOpAction').text='2'
             with tempfile.TemporaryDirectory() as tmp:
-                c=convert(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
+                assert_last_action_wins(self,convert,root,tmp)

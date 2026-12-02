@@ -37,4 +37,5 @@ class SprayFixedRotationQt872(unittest.TestCase):
     raw=native194('spraybrush',params={'ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/fixedRotation':'true','ShapeDynamics/fixedAngle':value})
     path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
     self.assertEqual(c.skipped,[]);row=c.brushes[0];self.assertAlmostEqual(row['descriptor']['spray']['dynamics']['fixedAngle'],math.radians(expected))
-    self.assertTrue(any(n['feature']=='sprayFixedAngleTurns' and n['status']=='approximate' for n in row['compatibility']))
+    # e280301ff folds the angle in krita_spray and no longer emits sprayFixedAngleTurns.
+    self.assertEqual(row['descriptor']['version'],194)

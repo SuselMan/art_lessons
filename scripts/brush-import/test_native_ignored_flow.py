@@ -34,7 +34,8 @@ class NativeIgnoredFlowTests(unittest.TestCase):
                     if family=='bristle':
                         self.assertEqual(expected['version'],66);expected['version']=143
                         expected['bristle']['geometryPolicy']='native-jitter-v1'
-                        expected['bristle']['hairs']=[[-.5+x/8,-.5+y/8,1.0]for y in range(8)for x in range(8)]
+                        # a2904f349: both legacy predefined-tip scale stages give a 16x16 hair grid.
+                        expected['bristle']['hairs']=[[-.5+x/16,-.5+y/16,1.0]for y in range(16)for x in range(16)]
                         expected['bristle']['initialization']={'resizePolicy':'source-area143-v1','sourceSide':4,'sourceMask':'asset:5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b','sourceBounds':{'x':0,'y':0,'width':4,'height':4},'rotation':[65536,0]}
                     elif family=='hatching':
                         self.assertEqual(expected['hatching']['origin'],[50,50]);expected['hatching']['origin']=[0,0]
@@ -46,6 +47,8 @@ class NativeIgnoredFlowTests(unittest.TestCase):
                     elif family=='sketch':
                         self.assertEqual(expected['version'],44);expected['version']=194;expected['opacityByPressure']=[[0,0],[1,1]]
                         expected['behavior']['strokeInput']={'version':1,'initialDirection':'cursorHistory'};expected['sketch']['composite']='normal'
+                        # 993a225bb: native simple Sketch keeps Krita precision and the auto-brush ratio.
+                        expected['sketch']['precision']='krita-v1';expected['sketch']['simpleGeometry']=.5
                     self.assertEqual(rendering(convert(family,extra)),expected)
     def test_stale_flow_does_not_change_rendering_or_default(self):
         for family in GOLDENS:

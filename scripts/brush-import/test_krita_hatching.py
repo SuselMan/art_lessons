@@ -94,10 +94,13 @@ class HatchingTests(unittest.TestCase):
         blank=self.convert('<param name="PressureSeparation">false</param><param name="Hatching/separationintervals"></param>')['descriptor']['hatching']
         self.assertEqual(blank['intervals'],2);self.assertNotIn('separation',blank.get('dynamics',{}))
 
-    def test_noncanonical_separation_flags_are_rejected(self):
-        for flag in ('yes','2',' true ',''):
-            with self.subTest(flag=flag),self.assertRaisesRegex(ValueError,'noncanonical separation flag'):
-                self.convert('<param name="PressureSeparation">'+flag+'</param>')
+    def test_noncanonical_separation_flags_follow_qvariant(self):
+        # QVariant::toBool (af5908ed2): only '', '0' and 'false' are false.
+        def hatching(flag):
+            d=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">'+flag+'</param>')['descriptor'];d.pop('id');return d
+        for flag,canonical in (('yes','true'),('2','true'),(' true ','true'),('no','true'),('',  'false'),('FALSE','false')):
+            with self.subTest(flag=flag):
+                self.assertEqual(hatching(flag),hatching(canonical))
         for flag in ('true','1'):
             with self.subTest(flag=flag):
                 d=self.convert('<param name="Hatching/separation">6</param><param name="PressureSeparation">'+flag+'</param>')['descriptor']['hatching']

@@ -6,7 +6,7 @@ from brush_contract import Catalog,finalize_identity
 from krita_import import convert_krita,_child_notcheckable_string
 from native_mask190 import png_preset
 from test_child_opacity_flow_qt_bool import fixture as original,converted
-from test_child_typed_action_qt import typed
+from test_child_typed_action_qt import typed,assert_last_action_wins
 from test_child_clock132 import resources132
 from test_child_rotation_usecurve_qt_bool import normalized
 
@@ -78,4 +78,4 @@ class OpacityFlowString(unittest.TestCase):
                 c=converted(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
             root=ET.fromstring(Image.open(io.BytesIO(raw(role,'yes','no'))).text['preset']);ET.SubElement(root,'param',name='PaintOpAction').text='2'
             with tempfile.TemporaryDirectory() as tmp:
-                c=converted(png_preset(root),Path(tmp));self.assertEqual(len(c.skipped),1)
+                assert_last_action_wins(self,converted,root,tmp)

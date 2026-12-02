@@ -95,11 +95,15 @@ class StrokeInputTests(unittest.TestCase):
             controls=sensor_controls({**base,'Custom'+option:'yes',option+'UseSameCurve':'true',option+'commonCurve':'0,0;1,1;'},option,[],allow_time=True)
             self.assertEqual(controls[0]['curve'],[[0,0],[1,1]])
 
-    def test_noncanonical_ascension_flag_skips_kpp(self):
-        params={**PARAMS,'RotationSensor':'<params id="ascension"/>','CustomRotation':'yes','CurveRotation':'0,1;1,0;'}
-        with tempfile.TemporaryDirectory() as tmp:
-            path=Path(tmp)/'bad.kpp';path.write_bytes(authored(params));catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
-            self.assertFalse(catalog.brushes);self.assertIn('noncanonical CustomRotation',str(catalog.skipped))
+    def test_noncanonical_ascension_flag_matches_canonical(self):
+        # KPP flags are QVariant booleans (af5908ed2): CustomRotation 'yes' is true.
+        def descriptor(custom):
+            params={**PARAMS,'RotationSensor':'<params id="ascension"/>','CustomRotation':custom,'CurveRotation':'0,1;1,0;'}
+            with tempfile.TemporaryDirectory() as tmp:
+                path=Path(tmp)/'one.kpp';path.write_bytes(authored(params));catalog=convert.Catalog(Path(tmp)/'out');convert_krita(path,catalog)
+                self.assertEqual(catalog.skipped,[]);d=copy.deepcopy(catalog.brushes[0]['descriptor']);d.pop('id');return d
+        custom=descriptor('true')
+        self.assertEqual(descriptor('yes'),custom);self.assertNotEqual(descriptor('false'),custom)
 
     def test_noncanonical_other_sensor_families_fail_closed_only_when_active(self):
         from krita_import import sensor_controls

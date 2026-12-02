@@ -21,12 +21,19 @@ class PixelHSVStatic872(unittest.TestCase):
       self.assertEqual(response['control'],'pressure')
       self.assertLess(response['curve'][0][1],response['curve'][-1][1])
 
- def test_qstring_usecurve_other_sensor_rejected(self):
+ def speed_saturation(self,checked,usecurve):
   with tempfile.TemporaryDirectory() as tmp:
-   params='<param name="PaintOpAction">1</param><param name="Pressures">true</param><param name="sUseCurve">yes</param><param name="sSensor">&lt;params id="speed"/&gt;</param>'
+   params=f'<param name="PaintOpAction">1</param><param name="Pressures">{checked}</param><param name="sUseCurve">{usecurve}</param><param name="sSensor">&lt;params id="speed"/&gt;</param>'
    p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
    catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
-   self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
+   self.assertEqual(catalog.skipped,[])
+   return {k:v for k,v in catalog.brushes[0]['descriptor'].items() if k!='id'}
+
+ def test_qstring_usecurve_other_sensor_matches_canonical(self):
+  # QVariant::toBool reads 'yes' as true (af5908ed2): same as the canonical speed curve.
+  expected=self.speed_saturation('true','true')
+  self.assertEqual(expected['behavior']['colorAdjustment']['saturation']['control'],'speed')
+  self.assertEqual(self.speed_saturation('true','yes'),expected)
 
  def test_qstring_checked_and_false_curve(self):
   for flag in ('yes','no'):
@@ -40,12 +47,9 @@ class PixelHSVStatic872(unittest.TestCase):
      value=.5 if option=='h' else .4375
      self.assertEqual(catalog.brushes[0]['descriptor']['behavior']['colorAdjustment'][target]['curve'],[[0,value],[1,value]])
 
- def test_noncanonical_checked_with_dynamic_curve_is_rejected(self):
-  with tempfile.TemporaryDirectory() as tmp:
-   params='<param name="PaintOpAction">1</param><param name="Pressures">no</param><param name="sUseCurve">true</param><param name="sSensor">&lt;params id="speed"/&gt;</param>'
-   p=Path(tmp)/'brush.kpp';p.write_bytes(kpp(engine='paintbrush',resources=params))
-   catalog=Catalog(Path(tmp)/'out');convert_krita(p,catalog)
-   self.assertEqual(catalog.brushes,[]);self.assertEqual(len(catalog.skipped),1)
+ def test_noncanonical_checked_with_dynamic_curve_matches_canonical(self):
+  # Checked 'no' is QVariant true (af5908ed2).
+  self.assertEqual(self.speed_saturation('no','true'),self.speed_saturation('true','true'))
 
  def test_noncanonical_checked_with_pressure_curve(self):
   for flag in ('yes','no'):

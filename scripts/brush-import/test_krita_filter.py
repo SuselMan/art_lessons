@@ -18,8 +18,13 @@ class FilterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'wide spatial Filter'):validate_portable_profile(bad)
         with self.assertRaises(ValueError):self.convert(extra=cfg.replace('19','100.01'))
         self.assertTrue(self.convert(extra='<param name="Filter/smudgeMode">true</param>'+cfg)['descriptor']['filter']['smudgeMode'])
-        for flag in ('Filter/smudgeMode','EraserMode','PressureFlow'):
-            with self.subTest(flag=flag),self.assertRaises(ValueError):self.convert(extra=f'<param name="{flag}">yes</param>'+cfg)
+        with self.assertRaises(ValueError):self.convert(extra='<param name="EraserMode">yes</param>'+cfg)
+        # Filter/smudgeMode and PressureFlow use QVariant::toBool: 'yes' is true (af5908ed2).
+        def descriptor(extra):
+            d=self.convert(extra=extra+cfg)['descriptor'];d.pop('id');return d
+        for flag in ('Filter/smudgeMode','PressureFlow'):
+            with self.subTest(flag=flag):
+                self.assertEqual(descriptor(f'<param name="{flag}">yes</param>'),descriptor(f'<param name="{flag}">true</param>'))
         with self.assertRaises(ValueError):self.convert(kind='unsharp',extra='<filterconfig><param name="halfSize">100</param></filterconfig>')
     def test_ordinary_unsharp_wide_radius_and_closed_scope(self):
         import copy

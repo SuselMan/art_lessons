@@ -42,10 +42,12 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
        path=root/'x.kpp';path.write_bytes(raw);catalog=Catalog(root/'out');convert_krita(path,catalog)
        self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(expected));self.assertEqual(d['version'],195)
        validate_portable195(d,{k:v['size'] for k,v in catalog.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics,raw_assets={k:(catalog.output/v['file']).read_bytes() for k,v in catalog.assets.items()})
+  # e280301ff: int32 overflow is Qt toInt zero, not a rejected angle.
   for source in (' 2147483648 ',):
    with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
     params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':source,'SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-    root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params=params));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+    root=Path(tmp);path=root/'overflow.kpp';path.write_bytes(native194('spraybrush',params=params));catalog=Catalog(root/'out');convert_krita(path,catalog)
+    self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['spray']['dynamics']['fixedAngle'],0)
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);raw=native194('spraybrush',params={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'12','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'})
    node=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/fixedAngle');p.set('type','bytearray');p.text=base64.b64encode(b'\v12\f').decode()
@@ -74,11 +76,15 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
         old=copy.deepcopy(d);old['spray']['dynamics']['fixedAngle']=0;self.assertNotEqual(finalize_identity(old,raw)['id'],d['id'])
        env={'library':catalog.write(),'assets':{k:base64.b64encode((catalog.output/v['file']).read_bytes()).decode() for k,v in catalog.assets.items()}}
        portable=root/'own.grafetto-brushes.json';portable.write_text(json.dumps(env));restored=Catalog(root/'restored');convert.portable_bundle(portable,restored);self.assertEqual(restored.brushes,catalog.brushes)
- def test_timed_fixed_rotation_rejects_unreviewed_angles(self):
+ def test_timed_fixed_rotation_reads_native_qt_angles(self):
+  import math
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/randomSize':'true','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'45','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-  for extra in ({'ShapeDynamics/fixedAngle':'١٢'},{'ShapeDynamics/fixedAngle':'2147483648'},{'Spray/aspect':'.5'}):
+  # e280301ff: non-ASCII digits and int overflow are Qt toInt zero; aspect is independent.
+  for extra,angle,aspect in (({'ShapeDynamics/fixedAngle':'١٢'},0,1),({'ShapeDynamics/fixedAngle':'2147483648'},0,1),({'Spray/aspect':'.5'},45,.5)):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
-    root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+    root=Path(tmp);path=root/'x.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog)
+    self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertEqual(d['version'],195)
+    self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(angle));self.assertEqual(d['spray']['aspect'],aspect);self.assertTrue(d['spray']['dynamics']['randomSize'])
  def test_timed_fixed_angle_invalid_ascii_matches_qt_zero(self):
   import copy,math,convert
   from brush_contract import finalize_identity
@@ -152,9 +158,13 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
       portable=root/'own.grafetto-brushes.json';portable.write_text(json.dumps(env));restored=Catalog(root/'restored');convert.portable_bundle(portable,restored);self.assertEqual(restored.brushes,catalog.brushes)
  def test_timed_drawing_angle_rejects_ambiguous_scope(self):
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/randomSize':'true','ShapeDynamics/followDrawingAngle':'yes','ShapeDynamics/followDrawingAngleWeigth':'.25','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-  for extra in ({'ShapeDynamics/followDrawingAngleWeigth':''},{'ShapeDynamics/followDrawingAngleWeigth':'1_0'},{'ShapeDynamics/followDrawingAngleWeigth':'1e309'},{'ShapeDynamics/followDrawingAngleWeigth':'1.1'},{'Spray/aspect':'.5'}):
+  for extra in ({'ShapeDynamics/followDrawingAngleWeigth':''},{'ShapeDynamics/followDrawingAngleWeigth':'1_0'},{'ShapeDynamics/followDrawingAngleWeigth':'1e309'},{'ShapeDynamics/followDrawingAngleWeigth':'1.1'}):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog);self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+  # e280301ff: a non-unit aspect is read independently of the drawing-angle follower.
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);path=root/'aspect.kpp';path.write_bytes(native194('spraybrush',params={**base,'Spray/aspect':'.5'}));catalog=Catalog(root/'out');convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[]);s=catalog.brushes[0]['descriptor']['spray'];self.assertEqual((s['aspect'],s['dynamics']['pathAngle']),(.5,.25))
  def test_timed_follow_cursor_qt_flags_are_retained(self):
   import copy,json,convert
   from brush_contract import finalize_identity
@@ -232,10 +242,20 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
      file=root/'timed.grafetto-brushes.json';file.write_text(json.dumps(portable));restored=Catalog(root/'restored');convert.portable_bundle(file,restored);self.assertEqual(restored.brushes,catalog.brushes)
  def test_timed_random_size_qt_scope_rejects_unreviewed_inputs(self):
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/randomSize':'true','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
-  for extra in ({'Spray/diameter':'1.5'},{'SprayShape/width':'1_0'},{'Spray/useDensity':'yes'},{'PaintOpSettings/rate':'1_0'},{'PressureSize':'yes'},{'ShapeDynamics/randomRotation':'true'},{'SprayShape/shape':'4'}):
+  for extra in ({'PaintOpSettings/rate':'1_0'},{'SprayShape/shape':'4'}):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);path=root/'bad.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog)
     self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+  def spray(extra):
+   with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);path=root/'x.kpp';path.write_bytes(native194('spraybrush',params={**base,**extra}));catalog=Catalog(root/'out');convert_krita(path,catalog)
+    self.assertEqual(catalog.skipped,[]);d=catalog.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertTrue(d['spray']['dynamics']['randomSize']);return d
+  # e280301ff: native getInt/getDouble/getBool reads with Qt zero defaults.
+  self.assertEqual(spray({'Spray/diameter':'1.5'})['spray']['diameter'],0)
+  self.assertEqual(spray({'SprayShape/width':'1_0'})['spray']['particle']['width'],0)
+  self.assertEqual(spray({'Spray/useDensity':'yes'})['spray']['density'],0)
+  self.assertEqual(spray({'ShapeDynamics/randomRotation':'true'})['spray']['dynamics']['randomAngle'],0)
+  yes=spray({'PressureSize':'yes'});true=spray({'PressureSize':'true'});yes.pop('id');true.pop('id');self.assertEqual(yes,true)
  def test_typed_shape_dynamics_version_reaches_correct_namespace(self):
   for version,expected in (('2.2',False),('2.3',True),('3',True),('',True)):
    for timed in (False,True):
@@ -259,12 +279,11 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
        p=next(p for p in node.findall('param') if p.get('name')=='ShapeDynamics/enabled')
        p.set('type','bytearray');p.text=base64.b64encode(value.encode()).decode();raw=png_preset(node)
       path=Path(tmp)/'x.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(path,c)
-      if timed and expected:
-       self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
-      else:
-       self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
-       self.assertEqual(d['spray']['dynamics']['randomSize'],expected)
-       if not timed:convert.validate_portable_profile(d)
+      # e280301ff: timed records read the same Qt enabled flag.
+      self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+      self.assertEqual(d['spray']['dynamics']['randomSize'],expected)
+      if timed:self.assertEqual(d['version'],195)
+      else:convert.validate_portable_profile(d)
  def test_qt_flags_preserve_random_size_only(self):
   for value,expected in [('true',True),('yes',True),('no',True),('YES',True),(' false ',True),('false',False),('0',False),('',False)]:
    for typed in (False,True):

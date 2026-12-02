@@ -15,7 +15,7 @@ def load_legacy_sketch(revision,name):
  source=source.replace(old,"meta.add_text('version','5.0');"+old)
  namespace={'__name__':name};exec(compile(source,name+'.py','exec'),namespace)
  return namespace
-def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_application=None,distance=False,catalog=None,old_signal=None):
+def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_application=None,distance=False,catalog=None,old_signal=None,identity_revision=None):
  # The older adapter runs against current dependencies; it is a mixed baseline.
  # Compare the complete descriptor while explicitly recording 194's changed
  # execution profile, flow policy and source resources. This does not prove
@@ -25,6 +25,11 @@ def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_applic
  test.assertEqual(expected['flowByPressure'],[[0,0],[1,1]]);test.assertEqual(actual['flowByPressure'],[[0,1],[1,1]]);expected['flowByPressure']=[[0,1],[1,1]]
  test.assertNotIn('strokeInput',expected['behavior']);test.assertEqual(actual['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});expected['behavior']['strokeInput']=actual['behavior']['strokeInput']
  test.assertNotIn('composite',expected['sketch']);test.assertEqual(actual['sketch']['composite'],'normal');expected['sketch']['composite']='normal'
+ # 993a225bb: new 194 imports carry native Sketch precision and simple-mode source geometry.
+ test.assertNotIn('precision',expected['sketch']);test.assertEqual(actual['sketch']['precision'],'krita-v1');expected['sketch']['precision']='krita-v1'
+ test.assertNotIn('simpleGeometry',expected['sketch'])
+ if expected['sketch']['mode']=='simple':test.assertIn('simpleGeometry',actual['sketch']);expected['sketch']['simpleGeometry']=actual['sketch']['simpleGeometry']
+ else:test.assertNotIn('simpleGeometry',actual['sketch'])
  if image_application is not None:
   test.assertEqual(actual['tip']['sourceGeometry'],{'version':1,'width':4,'height':4});test.assertNotIn('sourceGeometry',expected['tip']);expected['tip']['sourceGeometry']=actual['tip']['sourceGeometry']
   test.assertEqual(expected['sketch'].get('maskSignal'),'image-alpha-v1' if image_application==1 else None);test.assertEqual(actual['sketch']['maskSignal'],'native-dab-v1');expected['sketch']['maskSignal']='native-dab-v1'
@@ -35,7 +40,7 @@ def compare_sketch194_to_mixed_adapter(test,old,new,raw,old_version,image_applic
  elif old_signal is not None:
   test.assertEqual(expected['sketch']['maskSignal'],old_signal);test.assertEqual(actual['sketch']['maskSignal'],'native-dab-v1');expected['sketch']['maskSignal']='native-dab-v1'
  test.assertNotEqual(expected['id'],actual['id']);expected['id']=actual['id'];test.assertEqual(expected,actual)
- test.assertEqual(finalize_identity(copy.deepcopy(actual),raw)['id'],actual['id'])
+ test.assertEqual(finalize_identity(copy.deepcopy(actual),raw,identity_revision=identity_revision)['id'],actual['id'])
  for key in ('name','source','preview','sourceDefaults'):test.assertEqual(old.get(key),new.get(key))
  expected_features=(['pixelOriginalRgba'] if image_application==1 else [])+['OpacityCurve']+(['sketchDistanceOpacity'] if distance else [])+['sketchSpray194']
  test.assertEqual([x['feature'] for x in new['compatibility']],expected_features)
@@ -118,6 +123,6 @@ class SketchProcedural173Tests(unittest.TestCase):
     try:actual,new_catalog,_=f.make(application=application,extra=extra)
     finally:fixture.preset=real
     raw=captured['raw'];im=Image.open(io.BytesIO(raw));root=ET.fromstring(im.info['preset']);params={n.get('name'):n.text for n in root.findall('param')}
-    c=Catalog(f.root/('old'+str(application)+str(len(extra))));old=ns['sketch_preset'](raw,root,params,captured['name'],c,captured['external'],lambda x:captured['external'][x]);compare_sketch194_to_mixed_adapter(self,old,actual,raw,162 if application else 114 if extra else 101,application,bool(extra),new_catalog)
+    c=Catalog(f.root/('old'+str(application)+str(len(extra))));old=ns['sketch_preset'](raw,root,params,captured['name'],c,captured['external'],lambda x:captured['external'][x]);compare_sketch194_to_mixed_adapter(self,old,actual,raw,162 if application else 114 if extra else 101,application,bool(extra),new_catalog,identity_revision='predefined-effective-scale-v2')  # BrushVersion-less predefined tip (a76558d6c/420a4c9a7)
   finally:f.tearDown()
 if __name__=='__main__':unittest.main()

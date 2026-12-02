@@ -106,13 +106,28 @@ class HatchingTextureFallback(unittest.TestCase):
 
  def test_fallback_rejects_unverified_boolean_spellings(self):
   with tempfile.TemporaryDirectory() as tmp:
-   for index,(key,value) in enumerate((('Texture/Pattern/Invert','YES'),('Texture/Pattern/Invert',' NO '),('Texture/Pattern/Enabled','YES'),('Hatching/bool_antialias',' NO '))):
-    enabled='' if key=='Texture/Pattern/Enabled' else '<param name="Texture/Pattern/Enabled">true</param>'
-    xml=enabled+'<param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
+   for index,(key,value) in enumerate((('Texture/Pattern/Invert','YES'),('Texture/Pattern/Invert',' NO '))):
+    xml='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
     p=Path(tmp)/f'{index}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{index}');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertIn('unsupported boolean',str(c.skipped))
 
- def test_unhandled_sensor_yes_no_is_refused(self):
+ def textured(self,tmp,name,xml):
+  image=Image.new('RGBA',(2,2),(40,200,70,170));png=io.BytesIO();image.save(png,format='PNG')
+  xml+='<param name="Texture/Pattern/PatternFileName">a.png</param><param name="Texture/Pattern/Pattern">'+base64.b64encode(png.getvalue()).decode()+'</param>'
+  p=Path(tmp)/f'{name}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{name}');convert_krita(p,c)
+  self.assertEqual(c.skipped,[]);d=copy.deepcopy(c.brushes[0]['descriptor']);d.pop('id');self.assertIn('texture',d)
+  return d
+
+ def test_qvariant_flags_match_canonical_true(self):
+  # Texture/Pattern/Enabled and Hatching/bool_antialias are read through QVariant::toBool (af5908ed2).
+  with tempfile.TemporaryDirectory() as tmp:
+   for index,(key,value) in enumerate((('Texture/Pattern/Enabled','YES'),('Hatching/bool_antialias',' NO '))):
+    enabled='' if key=='Texture/Pattern/Enabled' else '<param name="Texture/Pattern/Enabled">true</param>'
+    xml=enabled+'<param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">{}</param>'
+    self.assertEqual(self.textured(tmp,f'q{index}',xml.format(value)),self.textured(tmp,f'c{index}',xml.format('true')))
+
+ def test_sensor_yes_no_matches_canonical_true(self):
+  # Sensor checked flags are QVariant booleans before the fallback (af5908ed2).
   with tempfile.TemporaryDirectory() as tmp:
    for index,(key,value) in enumerate((('PressureSize','no'),('PressureOpacity','yes'))):
-    xml='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">'+value+'</param>'
-    p=Path(tmp)/f'{index}.kpp';p.write_bytes(kpp(engine='hatchingbrush',resources=xml));c=Catalog(Path(tmp)/f'out-{index}');convert_krita(p,c);self.assertEqual(c.brushes,[]);self.assertIn('unsupported sensor boolean',str(c.skipped))
+    xml='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/TexturingMode">2</param><param name="'+key+'">{}</param>'
+    self.assertEqual(self.textured(tmp,f'q{index}',xml.format(value)),self.textured(tmp,f'c{index}',xml.format('true')))

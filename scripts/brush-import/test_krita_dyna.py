@@ -39,10 +39,13 @@ class DynaImport(unittest.TestCase):
       info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset','<Preset name="Dyna" paintopid="dynabrush"><param name="PaintOpAction">1</param><param name="Dyna/diameter">3</param><param name="'+key+'">'+value+'</param></Preset>')
       path=root/(key.replace('/','-')+'-'+value+'.kpp');Image.new('RGB',(2,2)).save(path,format='PNG',pnginfo=info)
       catalog=Catalog(root/('out-'+key.replace('/','-')+'-'+value));convert_krita(path,catalog)
-      if value in ('false','0') or key=='Dyna/enableLine':
-       self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
-       if key=='Dyna/enableLine' and value not in ('false','0'):self.assertTrue(catalog.brushes[0]['descriptor']['dyna']['enableLine'])
-      else:self.assertFalse(catalog.brushes);self.assertTrue(catalog.skipped)
+      self.assertTrue(catalog.brushes);self.assertFalse(catalog.skipped)
+      descriptor=catalog.brushes[0]['descriptor']
+      if key=='Dyna/enableLine' and value not in ('false','0'):self.assertTrue(descriptor['dyna']['enableLine'])
+      if key=='EraserMode':
+       # 76e1ef73f imports DynaDraw erasing; Qt reads yes/no as true.
+       if value in ('false','0'):self.assertNotIn('erase',descriptor['behavior'])
+       else:self.assertIs(descriptor['behavior']['erase'],True)
 
  def test_missing_diameter_does_not_become_visible_circle(self):
   with tempfile.TemporaryDirectory() as tmp:
