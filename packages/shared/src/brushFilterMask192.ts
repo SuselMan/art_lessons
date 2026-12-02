@@ -48,6 +48,8 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'raindrops') return v.version === 3 && keys(v,[...common,'dropSize','number','fishEyes','seed']) &&
     integer(v.dropSize,5,200) && integer(v.number,0,500) && integer(v.fishEyes,1,100) && integer(v.seed,-2147483648,2147483647)
   if (v.kind === 'autoContrast') return v.version === 3 && keys(v,common)
+  if (v.kind === 'waveletNoiseReducer') return v.version === 3 && keys(v,[...common,'threshold']) &&
+    typeof v.threshold === 'number' && v.threshold >= 0 && v.threshold <= 256
   if (v.kind === 'gaussianNoiseReducer') return v.version === 3 && keys(v,[...common,'threshold','windowsize']) && integer(v.threshold,0,255) && integer(v.windowsize,0,10)
   if (v.kind === 'roundCorners') return v.version === 3 && keys(v,[...common,'radius']) && integer(v.radius,1,2147483647)
   if (v.kind === 'variableEmboss') return v.version === 3 && keys(v,[...common,'depth']) && integer(v.depth,0,300)

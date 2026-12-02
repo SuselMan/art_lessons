@@ -1,5 +1,6 @@
 import type {BrushFilter, KritaSpatialFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
+import {reduceWaveletNoise} from './kritaWaveletNoiseReducer'
 import {transferColors} from './kritaColorTransfer'
 import {propagateColors} from './kritaPropagateColors'
 import {applyRaindrops} from './kritaRaindrops'
@@ -8,7 +9,7 @@ import {noiseReducer} from './kritaGaussianNoiseReducer'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast' || filter?.kind === 'raindrops' || filter?.kind === 'propagateColors' || filter?.kind === 'colorTransfer'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast' || filter?.kind === 'raindrops' || filter?.kind === 'propagateColors' || filter?.kind === 'colorTransfer' || filter?.kind === 'waveletNoiseReducer'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, sheet?: {width:number;height:number}|null) {
@@ -19,9 +20,10 @@ export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, s
   const dx = f.kind === 'pixelize' ? 2 * f.pixelWidth : f.kind === 'wave' ? f.horizontal.amplitude + 1 : halo
   const dy = f.kind === 'pixelize' ? 2 * f.pixelHeight : f.kind === 'wave' ? f.vertical.amplitude + 1 : halo
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
-  const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
+  const patchSize = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
+  const side = f.kind === 'waveletNoiseReducer' ? 2**Math.ceil(Math.log2(Math.max(2,patchSize))) : patchSize
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
-  return {bounds, needed, side, sheet, cpuPlanes: f.kind === 'smallTiles' || f.kind === 'variableEmboss' || f.kind === 'raindrops' || f.kind === 'propagateColors' ? 3 as const : 2 as const}
+  return {bounds, needed, side, sheet, cpuPlanes: f.kind === 'waveletNoiseReducer' ? 4 as const : f.kind === 'smallTiles' || f.kind === 'variableEmboss' || f.kind === 'raindrops' || f.kind === 'propagateColors' ? 3 as const : 2 as const}
 }
 
 function waveShift(coordinate: number, axis: Extract<KritaSpatialFilter, {kind: 'wave'}>['horizontal']) {
@@ -50,6 +52,10 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
   const out = source.slice()
+  if (f.kind === 'waveletNoiseReducer') {
+    reduceWaveletNoise(f.threshold, source, out, width, height, side, bounds.minY)
+    return out
+  }
   if (f.kind === 'colorTransfer') {
     transferColors(f, source, out, width, height, side)
     return out

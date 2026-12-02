@@ -61,6 +61,11 @@ def scope192(d,*,clock195=False):
     elif kind == 'autoContrast':
         if set(f) != common or type(f.get('version')) is not int or f['version'] != 3:
             return False
+    elif kind == 'waveletNoiseReducer':
+        if set(f) != common | {'threshold'} or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        if type(f['threshold']) not in (int,float) or not 0 <= f['threshold'] <= 256:
+            return False
     elif kind == 'gaussianNoiseReducer':
         limits = {'threshold': 255, 'windowsize': 10}
         if set(f) != common | limits.keys() or type(f.get('version')) is not int or f['version'] != 3:

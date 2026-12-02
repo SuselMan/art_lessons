@@ -917,6 +917,15 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3, kind='raindrops', dropSize=bounded('dropSize',80,5,200),
                     number=bounded('number',80,0,500), fishEyes=max(1,min(100,fish_eyes)),
                     seed=bounded('seed',0,-2147483648,2147483647))
+    if filter_id == 'waveletnoisereducer':
+        config = read_root_filter_config(root)
+        try:
+            threshold = float(config.get('threshold', '7'))
+        except ValueError:
+            threshold = 0.0
+        if not 0 <= threshold <= 256:
+            raise ValueError('Wavelet Noise Reducer threshold outside 0..256')
+        return dict(version=3, kind='waveletNoiseReducer', threshold=threshold)
     if filter_id == 'gaussiannoisereducer':
         return dict(version=3, kind='gaussianNoiseReducer',
                     threshold=bounded('threshold',15,0,255), windowsize=bounded('windowsize',1,0,10))
@@ -1101,7 +1110,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops','propagatecolors','colortransfer'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops','propagatecolors','colortransfer','waveletnoisereducer'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id') == 'autocontrast':
         f = dict(version=3, kind='autoContrast')
@@ -1244,6 +1253,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         result['compatibility'].append(compatibility('raindropsFilter','Uses the native case-sensitive dropSize field and restarts the seeded generator per request. ICC conversion and transparent RGB may differ.'))
     if f['kind']=='autoContrast':
         result['compatibility'].append(compatibility('autoContrast','Builds a Lab lightness histogram per request. sRGB conversion, gamut clipping and uniform highlights can differ from Krita LCMS.'))
+    if f['kind']=='waveletNoiseReducer':
+        result['compatibility'].append(compatibility('waveletNoiseReducer','Uses the native origin-sensitive row count for positive coordinates. Negative coordinates are bounded to the requested image rows.'))
     if f['kind']=='gaussianNoiseReducer':
         result['compatibility'].append(compatibility('gaussianNoiseReducer','Uses sRGB Lab distance on the captured RGBA8 patch; ICC conversion and paint-device edge pixels can differ.'))
     if f['kind']=='roundCorners':
