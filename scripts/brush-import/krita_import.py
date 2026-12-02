@@ -349,6 +349,7 @@ def gih(data, preserve_color=False):
         if len(params)!=len(pairs):
             raise ValueError('Duplicate GIH header parameter')
         dimensions=None
+        all_constant=False
         if not 1<=count<=2147483647:
             raise ValueError('Unsupported GIH declared count')
         cell_text=params.get('ncells')
@@ -364,16 +365,33 @@ def gih(data, preserve_color=False):
         if dim_value!=dim and any(re.fullmatch(r'(?:rank|sel)[1-9][0-9]*',key) for key in params):
             raise ValueError('Unsupported clamped GIH dimension header with extra axes')
         if dim!=1:
-            names={f'{key}{i}'for i in range(dim)for key in('rank','sel')}
-            if any(key.startswith(('rank','sel'))and key not in names for key in params)or not names<=set(params):raise ValueError('Incomplete GIH dimension header')
+            names={f'{key}{i}' for i in range(dim) for key in ('rank','sel')}
             keys=list(params)
-            if any(keys.index('dim')>keys.index(key)for key in names):raise ValueError('GIH dim must precede dimension selectors')
-            dimensions=[{'mode':params[f'sel{i}'],'rank':int(params[f'rank{i}'])}for i in range(dim)]
-            if any(v['mode']not in('constant','pressure','velocity','angular','xtilt','ytilt','random','incremental')or not 1<=v['rank']<=256 or (v['rank']==1 and v['mode'] not in ('constant','pressure','incremental','random','angular','xtilt','ytilt','velocity')) for v in dimensions)or all(v['mode']=='constant'for v in dimensions):raise ValueError('Unsupported GIH dimension selector')
-            product=math.prod(v['rank']for v in dimensions)
-            if product>1024:raise ValueError('GIH dimension product exceeds 1024')
-            if cells//dimensions[0]['rank']!=product//dimensions[0]['rank']:
-                native_cells=cells
+            if any(key.startswith(('rank','sel')) and key not in names for key in params):
+                raise ValueError('Unsupported GIH dimension key')
+            if any(keys.index('dim')>keys.index(key) for key in names if key in params):
+                raise ValueError('GIH dim must precede dimension selectors')
+            dimensions=[]
+            for axis in range(dim):
+                mode=params.get(f'sel{axis}','constant')
+                if mode not in KRITA_GIH_SELECTIONS:
+                    mode='constant'
+                rank=int(params.get(f'rank{axis}','0'))
+                # A constant axis always contributes index zero. A zero rank
+                # is skipped in native stride calculation, equivalent to one.
+                if mode=='constant' and rank==0:
+                    rank=1
+                if not 1<=rank<=256:
+                    raise ValueError('Unsupported GIH dimension rank')
+                dimensions.append({'mode':mode,'rank':rank})
+            all_constant=all(axis['mode']=='constant' for axis in dimensions)
+            if all_constant:
+                dimensions=None
+            else:
+                product=math.prod(axis['rank'] for axis in dimensions)
+                if product>1024:raise ValueError('GIH dimension product exceeds 1024')
+                if cells//dimensions[0]['rank']!=product//dimensions[0]['rank']:
+                    native_cells=cells
         # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
         # A positive rank gives zero stride for a missing ncells; for explicit
         # zero (clamped to one) the rank must exceed one. Pressure/incremental
@@ -472,7 +490,7 @@ def gih(data, preserve_color=False):
             sel0='constant'
     except (IndexError,ValueError) as error:
         raise ValueError('Invalid or unsupported GIH parameters: '+str(error)) from error
-    mode='dimensions'if dimensions is not None else sel0
+    mode='constant' if all_constant else 'dimensions' if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
     if mode=='incremental' and rank>256:raise ValueError('Unsupported incremental selector rank above 256')
@@ -484,7 +502,7 @@ def gih(data, preserve_color=False):
             break
         if mode=='random' and rank>1024 and frames:
             raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
-        if len(frames)>=(1024 if dimensions is not None or mode=='random' else 256):
+        if len(frames)>=(1024 if dim!=1 or mode=='random' else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
             raise ValueError('Truncated GIH frame')
@@ -513,6 +531,9 @@ def gih(data, preserve_color=False):
         # selecting a frame. The selector can make colored frames unreachable.
         resource_has_color = any(has_color(frame) for frame in frames if frame.mode == 'RGBA')
         frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
+    if all_constant:
+        resource_has_color = any(has_color(frame) for frame in frames)
+        frames = frames[:1]
     if mode=='constant':native_cells=None
     result={'mode':mode,'frames':frames,'coloured':coloured,'declaredCount':count,
             'decodedCount':decoded_count,'cells':cells}
