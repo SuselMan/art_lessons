@@ -3924,6 +3924,22 @@ def _child_notcheckable_string(root,role):
     return out
 
 
+def _read_kpp_xml(data):
+    PngImagePlugin.MAX_TEXT_CHUNK = MAX_XML
+    PngImagePlugin.MAX_TEXT_MEMORY = MAX_XML * 2
+    with Image.open(io.BytesIO(data)) as source:
+        if source.format != 'PNG' or source.width * source.height > MAX_PIXELS:
+            raise ValueError('KPP must be a bounded PNG')
+        source.load()
+        # KisPaintOpPreset::loadFromDevice accepts precisely these PNG text
+        # versions. Keep this on the public input boundary: internal adapters
+        # generate synthetic PNGs which are not independent KPP resources.
+        source_version=source.info.get('version')
+        if source_version not in ('2.2','5.0'):
+            raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
+        return xml(source.info.get('preset',''))
+
+
 def preset(data,name,catalog,external,depth=0,**options):
     if type(options.get('_primary_clock_read',False)) is not bool:
         raise ValueError('Private primary clock read must be boolean')
@@ -3938,19 +3954,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             return _preset_scoped(data,name,catalog,external,depth,**options)
         finally:
             _SOURCE_SCOPE.reset(token)
-    PngImagePlugin.MAX_TEXT_CHUNK = MAX_XML
-    PngImagePlugin.MAX_TEXT_MEMORY = MAX_XML * 2
-    with Image.open(io.BytesIO(data)) as source:
-        if source.format != 'PNG' or source.width * source.height > MAX_PIXELS:
-            raise ValueError('KPP must be a bounded PNG')
-        source.load()
-        # KisPaintOpPreset::loadFromDevice accepts precisely these PNG text
-        # versions. Keep this on the public input boundary: internal adapters
-        # generate synthetic PNGs which are not independent KPP resources.
-        source_version=source.info.get('version')
-        if source_version not in ('2.2','5.0'):
-            raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
-        root=xml(source.info.get('preset',''))
+    root = _read_kpp_xml(data)
     params={p.get('name'):p.text or '' for p in root.findall('param')}
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
@@ -4378,6 +4382,24 @@ def _bundle_version_groups(names):
     return ([member for _, member in sorted(versions)] for versions in groups.values())
 
 
+def _latest_bundle_preset(archive, versions):
+    # The cache only registers valid resources. Preflight the container so a
+    # corrupt PNG cannot hide a valid earlier version. Lowering a preset to
+    # Grafetto can fail for unrelated reasons and must not trigger fallback.
+    for name in reversed(versions):
+        try:
+            if name.lower().endswith('.myb'):
+                with archive.open(name) as member:
+                    if member.read(8) != b'\x89PNG\r\n\x1a\n':
+                        return name
+            _read_kpp_xml(archive.read(name))
+        except (ValueError, ET.ParseError, OSError, Image.DecompressionBombError, zipfile.BadZipFile):
+            continue
+        return name
+    # Preserve the diagnostic for the latest candidate if none can be read.
+    return versions[-1]
+
+
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
     # None is the new shared CLI/API/stock default, False is explicit legacy.
     default_policy=DEFAULT_NATIVE_INPUT_POLICY if timed_input is None else None
@@ -4453,7 +4475,10 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
             # Both Krita KPP and the MyPaint plugin register under
             # PaintOpPresets; an extension alone does not set the type.
             registered_presets = (name for name in presets if name.startswith('paintoppresets/'))
-            presets = sorted(versions[-1] for versions in _bundle_version_groups(registered_presets))
+            presets = sorted(
+                _latest_bundle_preset(archive, versions) if len(versions) > 1 else versions[0]
+                for versions in _bundle_version_groups(registered_presets)
+            )
         for name in presets:
             try:
                 if name.lower().endswith('.myb'):
@@ -4466,5 +4491,5 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
                         catalog.brushes.append(_native_preset_transaction(catalog,lambda:mypaint_preset(raw,name,catalog,archive.read(preview)if preview in archive_names else None,surface_policy='krita-legacy-v1')))
                 else:
                     catalog.brushes.append(_native_preset_transaction(catalog,lambda:preset(archive.read(name),name,catalog,resources, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy)))
-            except (ValueError, ET.ParseError, OSError) as error:
+            except (ValueError, ET.ParseError, OSError, Image.DecompressionBombError, zipfile.BadZipFile) as error:
                 catalog.skipped.append({'name':PurePosixPath(name).stem,'reasons':[str(error)]})
