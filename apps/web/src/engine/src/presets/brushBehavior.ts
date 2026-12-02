@@ -64,6 +64,7 @@ export interface BrushBehaviorState {
   angularCursor?: {x:number;y:number}
   angularPreviousSize?: number
   dabOrdinal?: number
+  dissolveDabOrdinal?: number
   dabSequence?: number
   /** Native generic point counter; history/RNG/animation ordinals stay separate. */
   genericDabSequence195?:number

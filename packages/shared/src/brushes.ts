@@ -692,7 +692,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(greater198||dissolve201){
       const t=d.tip
       if(maskRoot!==undefined||d.model!=='stamp'||d.paperInteraction!==0||!record(t)||!record(greaterBehavior)||!record(greaterRender)
-        ||greaterRender.pixelComposite!==(dissolve201?'dissolve':'greater')||greaterRender.blendMode!=='normal'||greaterRender.accumulation!=='alphaDarken'
+        ||greaterRender.pixelComposite!==(dissolve201?'dissolve':'greater')||greaterRender.blendMode!=='normal'
+        ||(greaterRender.accumulation!=='alphaDarken'&&!(dissolve201&&greaterRender.accumulation==='directOver'))
         ||['color','material','animation','imageSampling'].some(k=>t[k]!==undefined)
         ||['dual','timing','wetMix','erase','colorAdjustment','colorMix'].some(k=>greaterBehavior[k]!==undefined)
         ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined))return false

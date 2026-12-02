@@ -2051,6 +2051,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # Krita registers these operators only for floating-point color spaces.
         notes.append(compatibility('blendMode', f'Krita RGB8 uses Normal for {mode}; the HDR operator requires a floating-point canvas.'))
         mode='normal'
+    if engine=='paintbrush' and mode=='bumpmap':
+        notes.append(compatibility('blendMode','Krita lists Bumpmap in the registry but does not register a RGB8 operator; Normal is used.'))
+        mode='normal'
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
@@ -3216,7 +3219,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if d['version']>=188 and d['version']!=196:raise ValueError('Radial AA196 does not admit other whole-brush policies')
         d['version']=196
     elif (params.get('CompositeOp','normal') in ('greater','dissolve') and engine=='paintbrush' and depth==0 and d['version']<188
-            and behavior.get('rendering',{}).get('accumulation')=='alphaDarken' and d['model']=='stamp'
+            and (behavior['rendering'].get('accumulation')=='alphaDarken'
+                 or params.get('CompositeOp')=='dissolve' and behavior['rendering'].get('accumulation')=='directOver') and d['model']=='stamp'
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
             and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))
             and not any(k in behavior for k in ('dual','timing','wetMix','erase','colorAdjustment','colorMix'))):

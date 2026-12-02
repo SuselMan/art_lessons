@@ -613,11 +613,12 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         tip=descriptor.get('tip',{})
         if (parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or not isinstance(tip,dict)
                 or not isinstance(mix_behavior,dict) or not isinstance(render,dict) or render.get('pixelComposite')!=('dissolve' if descriptor.get('version')==201 else 'greater')
-                or render.get('blendMode')!='normal' or render.get('accumulation')!='alphaDarken'
+                or render.get('blendMode')!='normal'
+                or render.get('accumulation') not in (('alphaDarken','directOver') if descriptor.get('version')==201 else ('alphaDarken',))
                 or any(k in tip for k in ('color','material','animation','imageSampling'))
                 or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
                 or any(k in mix_behavior for k in ('dual','timing','wetMix','erase','colorAdjustment','colorMix'))):
-            raise ValueError('Greater198 requires an ordinary root Pixel wash')
+            raise ValueError('Greater and Dissolve require an ordinary root Pixel profile')
     mix=mix_behavior.get('colorMix') if isinstance(mix_behavior,dict) else None
     if mix is not None and descriptor.get('version')!=197:raise ValueError('Color Mix requires Pixel197')
     if descriptor.get('version')==197:

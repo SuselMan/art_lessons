@@ -1472,7 +1472,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // composites the accumulated temporary layer over the stroke's original.
     const directPixelBlend = (brush.version >= 236 && brush.version <= 243) ||
       (brush.version >= 246 && brush.version <= 250)
-    const perDabComposite = accumulation === 'directOver' && directPixelBlend
+    const dissolve = behavior.rendering?.pixelComposite === 'dissolve'
+    const perDabComposite = accumulation === 'directOver' && (directPixelBlend || dissolve)
     const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend)
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
@@ -1742,9 +1743,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         if(patch.minX<patch.maxX&&patch.minY<patch.maxY)entry.regions.set([patch.minX,patch.minY,patch.maxX,patch.maxY].join(','),patch)
       }
     }
-    const perDabTiles=new Map<AccumulationBuffer,{tile:PaintTarget;dabs:{stamp:BehaviorPlaced;patch:BrushBounds}[]}>()
+    const perDabTiles=new Map<AccumulationBuffer,{tile:PaintTarget;dabs:{stamp:BehaviorPlaced;patch:BrushBounds;seed:number}[]}>()
     if(perDabComposite){
       for(const stamp of tail.ready){
+        const seed = dissolve ? state.seed + (state.dissolveDabOrdinal ?? 0) : 0
+        if(dissolve)state.dissolveDabOrdinal=(state.dissolveDabOrdinal ?? 0)+1
         const footprint=footprintFor(stamp,0)
         if(!footprint)continue
         const rect={minX:Math.floor(footprint.minX),minY:Math.floor(footprint.minY),maxX:Math.ceil(footprint.maxX),maxY:Math.ceil(footprint.maxY)}
@@ -1754,7 +1757,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           if(patch.minX>=patch.maxX||patch.minY>=patch.maxY)continue
           let entry=perDabTiles.get(tile.buffer)
           if(!entry){entry={tile,dabs:[]};perDabTiles.set(tile.buffer,entry)}
-          entry.dabs.push({stamp,patch})
+          entry.dabs.push({stamp,patch,seed})
         }
       }
     }
@@ -2188,7 +2191,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,paper.texture)
       }
       if(perDabComposite){
-        for(const {stamp,patch} of perDabTiles.get(tile.buffer)!.dabs){
+        for(const {stamp,patch,seed} of perDabTiles.get(tile.buffer)!.dabs){
           const x=patch.minX-tile.originX,y=tile.originY+tile.buffer.height-patch.maxY
           const width=patch.maxX-patch.minX,height=patch.maxY-patch.minY
           gl.activeTexture(gl.TEXTURE7)
@@ -2204,7 +2207,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             gl.disable(gl.SCISSOR_TEST)
           }
           const alphaControl=copyBlend?[stamp.ceiling,1,stamp.ceiling] as const:rawAlpha?[stamp.ceiling,clamp(stamp.flow),stamp.washAverage??stamp.ceiling] as const:undefined
-          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,0,false,alphaControl)
+          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,seed,dissolve&&effectiveErase,alphaControl)
           target.markContentPainted(patch)
         }
         continue
