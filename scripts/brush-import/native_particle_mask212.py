@@ -5,7 +5,7 @@ from collections import ChainMap
 from brush_contract import compatibility, finalize_identity
 from independent_mask190 import MODES, component190
 from native_sketch_spray194 import lower_masking_child194
-from particle_wash134 import particle_wash134_scope
+from particle_wash134 import particle_wash134_scope, particle_wide_scope
 
 def child212_scope(child):
     if not isinstance(child,dict)or not isinstance(child.get('behavior'),dict):return False
@@ -43,6 +43,12 @@ def particle_mask212_scope(d):
         timing = root['behavior'].pop('timing')
         if not isinstance(timing, dict) or timing.get('version') != 2 or 'hostOnly' in timing:
             return False
+    particle = root.get('particle')
+    if isinstance(particle, dict):
+        signed = any(type(particle.get(k)) in (int, float) and particle[k] < 0
+                     for k in ('gravity', 'scaleX', 'scaleY'))
+        if particle_wide_scope({**root, 'version': 272 if signed else 271}):
+            return root['behavior']['rendering']['accumulation'] == 'alphaDarken'
     return particle_wash134_scope(root)
 
 
@@ -62,7 +68,7 @@ def lower_particle_mask212(data, root, params, name, catalog, external):
     plain = {**params, 'MaskingBrush/Enabled':'false'}
     parent_result = particle_preset(data, root, plain, name, catalog, external)
     parent = parent_result['descriptor']
-    if not particle_wash134_scope(parent):
+    if not (particle_wash134_scope(parent) or particle_wide_scope(parent)):
         raise ValueError('Invalid Particle mask212 root')
     resources = ChainMap({}, external)
     child, child_result, warning = lower_masking_child194(root, params, name, catalog, resources)

@@ -1,5 +1,5 @@
 import { INDEPENDENT_MASK190_MODES, nativeMaskComponentStructure } from './independentMask190.js'
-import { hasParticleWash134Scope } from './brushParticle.js'
+import { hasParticleWash134Scope, hasParticleWideScope } from './brushParticle.js'
 import { isBrushBehavior } from './brushBehavior.js'
 import { resolveStationary195Role } from './brushStationary195.js'
 
@@ -26,5 +26,8 @@ export function hasParticleMask212Candidate(value:unknown):boolean {
  if(Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false
  const {dual:_dual,timing,...rootBehavior}=b
  if(timing!==undefined&&!resolveParticleMask212Clock(value))return false
- return hasParticleWash134Scope({...value,version:rootBehavior.erase===true?293:134,behavior:rootBehavior})
+ const root={...value,version:rootBehavior.erase===true?293:134,behavior:rootBehavior}
+ if(hasParticleWash134Scope(root))return true
+ if(!record(rootBehavior.rendering)||rootBehavior.rendering.accumulation!=='alphaDarken')return false
+ return hasParticleWideScope({...root,version:271})||hasParticleWideScope({...root,version:272})
 }

@@ -985,20 +985,31 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One existing Particle solver request, staged before physical tile recovery.
    * The SAME owner/snapshot planes and charged request scratch as Spray133. */
-  private paintParticleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,accepted:()=>void,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
+  private paintParticleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,wide:boolean,accepted:()=>void,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
     const kernel=this.requestWash!,current=kernel.captureCurrent(),batch=this.sprayBatch!
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
+    const particle=brush.particle!
+    const signed=wide&&Math.min(particle.gravity,particle.scaleX,particle.scaleY)<0
+    const sheet=signed?this.ctx.particleSheet?.():undefined
+    if(signed&&sheet===undefined)throw Error('Signed Particle requires document bounds')
     for(const dab of dabs){
       const entries=Object.entries(state),keys=Object.keys(state),{execution,...plain}=state
       const working:BrushBehaviorState={...structuredClone(plain),...(execution===undefined?{}:{execution})}
-      const stamps=behaviorStampsForDab(brush,dab,working,color)
-      if(stamps.length>16384)throw RangeError('Particle Wash request exceeds16384 points')
+      const plan=wide?planParticleChunks(particle,dab,working.particle??{values:new Float64Array(),ordinal:0},color,sheet):undefined
+      const stamps=plan?[]:behaviorStampsForDab(brush,dab,working,color)
+      if(plan){
+        const previous=working.previous
+        if(previous)working.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)/Math.max(.5,(dab.size+previous.size)*.5)
+        working.particle=plan.finalState
+        working.previous={...dab}
+        working.dabSequence=(working.dabSequence??0)+1
+      }
       const commit=()=>{if(Object.keys(state).length!==keys.length||entries.some(([key,value])=>Reflect.get(state,key)!==value))throw Error('Particle request state changed before commit');for(const key of keys)if(!Object.prototype.hasOwnProperty.call(working,key))Reflect.deleteProperty(state,key);Object.assign(state,working);accepted()}
       current()
       const usesExtent=particleUsesDeviceExtent(brush)
-      if(!stamps.length||!usesExtent&&!stamps.some(s=>s.flowScale>0)){commit();continue}
-      const points=particlePointBounds(stamps)
+      const points=plan?plan.bounds:stamps.length?particlePointBounds(stamps):null
+      if(!points||!usesExtent&&particle.weight===0){commit();continue}
       const bounds=usesExtent?particleDeviceExtent(points):points
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
@@ -1014,7 +1025,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const entry=scratch.getOrCreate(tile.buffer),previous=scratch.brushCeiling(tile.buffer)
           for(const region of sprayWashRegions(bounds,tile,request.buffer.width,request.buffer.height)){
             current();request.assertCurrent();batch.assertPrepared();request.buffer.clear();request.buffer.beginDraw()
-            try{this.ctx.gl.blendFunc(this.ctx.gl.ONE,this.ctx.gl.ONE);batch.paint(placed,'bilinear',region.originX,region.originY,request.buffer.width,request.buffer.height)}finally{request.buffer.endDraw()}
+            try{
+              this.ctx.gl.blendFunc(this.ctx.gl.ONE,this.ctx.gl.ONE)
+              const chunks=plan?particleWidePlacementChunks(plan,1,1,dab.pressure,working.distance,sizeMultiplier):[placed]
+              for(const chunk of chunks)batch.paint(chunk,'bilinear',region.originX,region.originY,request.buffer.width,request.buffer.height)
+            }finally{request.buffer.endDraw()}
             const bottom=tile.buffer.height-region.y-region.height
             entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
             kernel.transfer(request.buffer,previous,entry.coverage,region,1,step.average,brush.sketch?undefined:color)
@@ -1205,7 +1220,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{noiseSeeds?:number[];state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
-    if(brush.version===272||brush.particle && (brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0) || scratch.brushBehavior?.particleWideIdentity!==undefined){
+    const wideParticle=brush.version===272||!!brush.particle&&(brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0)
+    if(wideParticle&&!privateParticle212Stage||scratch.brushBehavior?.particleWideIdentity!==undefined){
       if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190&&execution.maskRole190.stationary195?.family!=='particle')throw Error('Invalid wide Particle scope')
       assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
       this.paintWideParticle(target,dabs,preset,brush,pressure,color,scratch,execution)
@@ -1464,7 +1480,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(particleWash){
       if(!(target instanceof TiledLayerBuffer))throw Error('Particle Wash requires its tiled stroke target')
       const secondary=privateParticle212Stage?this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190):{secondaryDirty:undefined}
-      this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},secondary.secondaryState)
+      this.paintParticleWash(target,dabs,brush,state,color,scratch,preset.sizeMultiplier,wideParticle,()=>{scratch.brushBehavior=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase,runtime})},secondary.secondaryState)
       if(secondary.secondaryDirty&&secondary.secondaryState)this.presentSecondaryDirty(target,secondary.secondaryDirty,brush,state,scratch,secondary.secondaryState)
       return
     }
