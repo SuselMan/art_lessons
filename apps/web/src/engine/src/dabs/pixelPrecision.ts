@@ -85,7 +85,7 @@ export function placeMaskPrecision(stamp: PrecisionStamp, policy: Precision, tip
   }
 }
 
-export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, sourceRect, mirrorX, mirrorY }: PrecisionGeometry): FrameAllocation {
+export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, sourceRect, mirrorX, mirrorY }: PrecisionGeometry): FrameAllocation & { hotspot: { x: number; y: number } } {
   const footprint = autoSpikeAllocation(stamp.radius, stamp.aspect, spikes)
   const cos = Math.abs(Math.cos(stamp.angle))
   const sin = Math.abs(Math.sin(stamp.angle))
