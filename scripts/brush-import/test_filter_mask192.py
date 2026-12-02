@@ -177,7 +177,7 @@ Name: Two segments
 
         raw = b"""<svg><defs><linearGradient id="opacity">
           <stop offset="60%" style="stop-color: #ff0000; stop-opacity: .3"/>
-          <stop offset=".25" stop-color="rgb(50%, 64, 100%)" stop-opacity=".5"/>
+          <stop offset=".25" stop-color="rgb(50%, 64, 100%) icc-color(unavailable, 0, 0, 0)" stop-opacity=".5"/>
         </linearGradient></defs></svg>"""
         stops, name = _svg_gradient_stops(raw, xml)
         self.assertEqual(name, 'opacity')

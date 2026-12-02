@@ -273,6 +273,18 @@ def _linked_gradient(props, resources):
 def _svg_gradient_rgb(value):
     # KoColor::fromSVG11 accepts rgb() separately from QColor names.
     value = value.strip()
+    # Resolve the built-in profile directly. Other profiles are unavailable in
+    # this importer, so keep the SVG's preceding fallback color.
+    profiled = re.fullmatch(r'(.*?)\s*icc-color\(([^,()]+),([^()]*)\)', value, re.I)
+    if profiled is not None:
+        fallback, profile, channels = profiled.groups()
+        if profile.lower() == 'srgb':
+            values = [float(channel) for channel in channels.split(',')]
+            if len(values) == 3 and all(math.isfinite(channel) for channel in values):
+                return [math.floor(min(1, max(0, channel)) * 255 + .5) for channel in values]
+        if not fallback:
+            return [0, 0, 0]
+        value = fallback.rstrip()
     if value.lower() in ('none', 'currentcolor'):
         return [0, 0, 0]
     functional = re.fullmatch(r'rgb\(([^,]+),([^,]+),([^,)]+)\)', value, re.I)
