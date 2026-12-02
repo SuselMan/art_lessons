@@ -2,10 +2,12 @@
 from pathlib import Path
 import tempfile
 import unittest
+from PIL import Image
 
 from brush_contract import Catalog
 from krita_import import convert_krita
 from test_krita import kpp
+from test_krita_image_sampling import png
 
 
 class PixelPrecisionTest(unittest.TestCase):
@@ -25,3 +27,19 @@ class PixelPrecisionTest(unittest.TestCase):
             self.assertEqual(catalog.skipped, [])
             actual = catalog.brushes[0]['descriptor']['behavior']['precision']
             self.assertEqual(actual, {'level': 4, 'auto': True, 'imprecisePosition': True})
+
+
+    def test_imports_nondefault_precision_for_rectangular_png(self):
+        extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / 'image.kpp'
+            path.write_bytes(kpp('<Brush type="png_brush" filename="tip.png"/>', resources=extra))
+            catalog = Catalog(directory / 'output')
+            convert_krita(path, catalog, {'tip.png': png(Image.new('L', (24, 12), 128))})
+            self.assertEqual(catalog.skipped, [])
+            descriptor = catalog.brushes[0]['descriptor']
+            self.assertEqual(descriptor['behavior']['precision'],
+                             {'level': 2, 'auto': False, 'imprecisePosition': False})
+            rect = descriptor['tip']['imageSampling']['sourceRect']
+            self.assertEqual((rect['width'], rect['height']), (24, 12))

@@ -26,14 +26,19 @@ function allocation(extent: number, subpixel: number): number {
   return Math.max(1, Math.ceil(offset + (Math.abs(span - rounded) < epsilon ? rounded : span)))
 }
 
-/** Reuse the last generated procedural footprint at the current integer origin. */
-export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, spikes?: number): PixelPrecisionDab {
+/** Reuse the last generated footprint at the current integer origin. */
+export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, spikes?: number, sourceRect?: { width: number; height: number }): PixelPrecisionDab {
   const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, flipX, flipY } = stamp
   const footprint = autoSpikeAllocation(radius, aspect, spikes)
   const cos = Math.abs(Math.cos(angle))
   const sin = Math.abs(Math.sin(angle))
-  const extentX = 2 * footprint.radius * (footprint.aspect * cos + sin)
-  const extentY = 2 * footprint.radius * (footprint.aspect * sin + cos)
+  const sourceWidth = sourceRect?.width ?? 1
+  const sourceHeight = sourceRect?.height ?? 1
+  const longest = Math.max(sourceWidth, sourceHeight)
+  const widthAxis = 2 * footprint.radius * footprint.aspect * sourceWidth / longest
+  const heightAxis = 2 * footprint.radius * sourceHeight / longest
+  const extentX = widthAxis * cos + heightAxis * sin
+  const extentY = widthAxis * sin + heightAxis * cos
   const left = stamp.x - Math.max(1, extentX) / 2
   const top = stamp.y - Math.max(1, extentY) / 2
   const x = Math.floor(left)

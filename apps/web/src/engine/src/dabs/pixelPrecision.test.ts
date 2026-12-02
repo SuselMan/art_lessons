@@ -42,6 +42,17 @@ describe('native Pixel dab precision', () => {
     expect(applyPixelPrecision(current, policy, 2, original, 5)).not.toBe(original)
   })
 
+  it('uses the short side of the transformed raster source for automatic precision', () => {
+    const policy = { level: 1 as const, auto: true, imprecisePosition: true }
+    const source = { width: 80, height: 20 }
+    const original = applyPixelPrecision(dab(30.125, 40), policy, 1, undefined, undefined, source)
+    expect([original.width, original.height]).toEqual([81, 20])
+    expect(applyPixelPrecision(dab(31.875, 40), policy, 1, original, undefined, source)).not.toBe(original)
+    const quarterTurn = { ...dab(30, 40), angle: Math.PI / 2 }
+    const rotated = applyPixelPrecision(quarterTurn, policy, 1, undefined, undefined, source)
+    expect([rotated.width, rotated.height]).toEqual([20, 80])
+  })
+
   it('switches auto at a minimum integer allocation of 30 only with a hint', () => {
     const policy = { level: 1 as const, auto: true, imprecisePosition: true }
     for (const [radius, reused] of [[14, false], [14.5, true]] as const) {
