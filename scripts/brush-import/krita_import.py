@@ -2755,7 +2755,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                                     'initialLoad':color_rate,'smearAlpha':enabled(params.get('SmudgeRateSmearAlpha','true'))}
         # Both pure and foreground canvas paths require this same native
         # canvas ALPHAMASK strategies. Material/interstroke/overlay need separate sources.
-        modern=enabled(params.get('SmudgeRateUseNewEngine','false')) or 'color' in d['tip'] or 'material' in d['tip']
+        use_new_engine = enabled(params.get('SmudgeRateUseNewEngine', 'false'))
+        modern = use_new_engine or 'color' in d['tip'] or 'material' in d['tip']
         foreground_modes={'grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation'}
         legacy_foreground=not modern and mode in('multiply','screen','overlay','darken','lighten','add','linear_dodge','subtract','dodge','burn')
         previous_canvas=(numeric(params.get('SmudgeRateMode'),0) in (0,1)
@@ -2812,21 +2813,25 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 gradient_decoded=True
                 if 'color' in d['tip']:notes.append(compatibility('foregroundGradient','Native RGB stamp pigment does not use the foreground paintColor gradient.','supported'))
             if numeric(params.get('SmudgeRateMode'),0)==1:
-                radius=numeric(params.get('SmudgeRadiusValue'),3)
-                if numeric(params.get('SmudgeRadiusVersion'),1)<2: radius/=100
-                radius=clamp(radius,0,3) if enabled(params.get('PressureSmudgeRadius')) else 0
-                d['mixer']['sampling']={'mode':'maskMean' if modern else 'adaptiveMean','radius':min(radius,1) if modern else radius}
+                radius = numeric(params.get('SmudgeRadiusValue'), 3)
+                if numeric(params.get('SmudgeRadiusVersion'), 1) < 2:
+                    radius /= 100
+                # Krita reads the option bound from the saved engine flag, even
+                # when the actual stamp or lightness strategy is always modern.
+                maximum = 1 if use_new_engine else 3
+                sampling = {'mode': 'maskMean' if modern else 'adaptiveMean', 'radius': 0}
+                d['mixer']['sampling'] = sampling
                 if enabled(params.get('PressureSmudgeRadius')):
-                    # Krita's v1 read callback divides the option strength by
-                    # 100 before combining sensors and clamping. Keep that
-                    # normalized strength inside compound.constant as well as
-                    # in sampling.radius; the raw serialized value would clamp
-                    # a sum too early and understate the resulting radius.
-                    radius_params=params
-                    if numeric(params.get('SmudgeRadiusVersion'),1)<2 and radius<=1:
-                        radius_params={**params,'SmudgeRadiusValue':str(radius)}
-                    controls=size_like_controls(radius_params,'SmudgeRadius',notes,allow_time=timed_input)
-                    if controls: d['mixer']['sampling']['radiusDynamics']=controls
+                    radius = clamp(radius, 0, maximum)
+                    # Generic size-like combinations clamp to [0,1] and return
+                    # a multiplier. Normalize the constant by the native bound,
+                    # so multiplying by radius restores the original units.
+                    radius_params = {**params, 'SmudgeRadiusValue': str(radius / maximum)}
+                    controls = size_like_controls(radius_params, 'SmudgeRadius', notes, allow_time=timed_input)
+                    if controls:
+                        sampling.update(radius=radius, radiusDynamics=controls)
+                    else:
+                        sampling['radius'] = min(radius, 1) if modern else radius
                 notes.append(compatibility('colorSmudge','Legacy normal ALPHAMASK dulling uses adaptive uniform Halton sampling and optional foreground:1024-tap cap, bounded512px gather and premultiplied RGBA8/convergence metric differ from native colours.'))
             else:
                 notes.append(compatibility('colorSmudge','Legacy normal ALPHAMASK smearing samples previous canvas with optional foreground; native mask/byte quantization require calibration.'))

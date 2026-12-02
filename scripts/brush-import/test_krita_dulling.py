@@ -13,14 +13,27 @@ class DullingImportTests(unittest.TestCase):
         for modern in ('false','true'):
             with self.subTest(modern=modern):
                 extra['SmudgeRateUseNewEngine']=modern
+                bound=1 if modern=='true' else 3
                 sampling=self.brush(extra)['descriptor']['mixer']['sampling']
                 self.assertEqual(sampling['radius'],.01)
-                combine=sampling['radiusDynamics'][0]['combine'];self.assertEqual(combine['mode'],'sum');self.assertEqual(combine['constant'],.01)
+                combine=sampling['radiusDynamics'][0]['combine'];self.assertEqual(combine['mode'],'sum');self.assertAlmostEqual(combine['constant'],.01/bound)
                 self.assertEqual([c['control'] for c in combine['scaling']],['pressure','kritaDeclination'])
                 extra['SmudgeRadiusValue']='20'
                 sampling=self.brush(extra)['descriptor']['mixer']['sampling'];self.assertEqual(sampling['radius'],.2)
-                self.assertEqual(sampling['radiusDynamics'][0]['combine']['constant'],.2)
+                self.assertAlmostEqual(sampling['radiusDynamics'][0]['combine']['constant'],.2/bound)
                 extra['SmudgeRadiusValue']='1'
+    def test_radius_above_one_preserves_legacy_option_units(self):
+        sensor = '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="declination"/></params>'
+        for version, value in (('1', '200'), ('2', '2')):
+            with self.subTest(version=version):
+                sampling = self.brush({
+                    'SmudgeRadiusVersion': version, 'SmudgeRadiusValue': value,
+                    'SmudgeRadiusUseCurve': 'true', 'SmudgeRadiuscurveMode': '1',
+                    'SmudgeRadiusSensor': sensor,
+                })['descriptor']['mixer']['sampling']
+                self.assertEqual(sampling['radius'], 2)
+                self.assertAlmostEqual(sampling['radiusDynamics'][0]['combine']['constant'], 2/3)
+
     def brush(self,extra,expect_rejected=False):
         params={'SmudgeRateMode':'1','PressureColorRate':'false','ColorRateValue':'.5','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusValue':'.41',**extra}
         with tempfile.TemporaryDirectory() as tmp:

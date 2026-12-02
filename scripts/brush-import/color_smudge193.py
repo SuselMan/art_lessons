@@ -29,7 +29,9 @@ def scope193(d,*,clock195=False):
     if 'paintThickness'in m and 'material'not in t:return False
     if 'sampling'in m:
         q=m['sampling'];modern='algorithm'in m
-        if not obj(q)or q.get('mode')!=('maskMean'if modern else'adaptiveMean')or type(q.get('radius'))not in(int,float)or not math.isfinite(q['radius'])or not 0<=q['radius']<=(1 if modern else 3):return False
+        dynamics=q.get('radiusDynamics') if obj(q) else None
+        maximum=1 if modern and not (isinstance(dynamics,list) and dynamics) else 3
+        if not obj(q)or q.get('mode')!=('maskMean'if modern else'adaptiveMean')or type(q.get('radius'))not in(int,float)or not math.isfinite(q['radius'])or not 0<=q['radius']<=maximum:return False
     if m.get('colorRateComposite')=='erase'and b.get('erase')is not True or b.get('erase')is True and m.get('colorRateComposite')!='erase':return False
     if 'sourceGeometry'in t:
         g=t['sourceGeometry']

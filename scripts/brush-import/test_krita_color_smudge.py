@@ -30,6 +30,20 @@ class ColorSmudgeImportTests(unittest.TestCase):
     def test_new_dulling_uses_mask_weighted_sampling(self):
         d=self.brush({'SmudgeRateUseNewEngine':'true','SmudgeRateMode':'1','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusVersion':'2','SmudgeRadiusValue':'3'}).brushes[0]['descriptor']
         self.assertEqual(d['mixer']['sampling'],{'mode':'maskMean','radius':1})
+    def test_stamp_uses_saved_engine_limit_before_mask_sampling_limit(self):
+        catalog = self.brush({
+            'SmudgeRateUseNewEngine': 'false', 'SmudgeRateMode': '1',
+            'PressureSmudgeRadius': 'true', 'SmudgeRadiusUseCurve': 'true',
+            'SmudgeRadiusVersion': '1', 'SmudgeRadiusValue': '200',
+            'SmudgeRadiusSensor': '<params id="pressure"><curve>0,0;1,1;</curve></params>',
+        }, '<Brush type="png_brush" filename="tip.png" brushApplication="1"/>')
+        self.assertEqual(catalog.skipped, [])
+        mixer = catalog.brushes[0]['descriptor']['mixer']
+        self.assertEqual(mixer['algorithm'], 'krita-stamp')
+        self.assertEqual(mixer['sampling']['mode'], 'maskMean')
+        self.assertEqual(mixer['sampling']['radius'], 2)
+        self.assertEqual(mixer['sampling']['radiusDynamics'][0]['control'], 'pressure')
+
     def test_disabled_color_rate_stays_a_pure_blender(self):
         d=self.brush({'SmudgeRateUseNewEngine':'true','PressureColorRate':'false'}).brushes[0]['descriptor']
         self.assertNotIn('foreground',d['mixer'])

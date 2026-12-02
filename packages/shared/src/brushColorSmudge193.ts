@@ -38,7 +38,13 @@ export function colorSmudge193Structure(v:unknown,policy?:BrushStructurePolicy):
  if(modern&&(m.algorithm==='krita-stamp')!==(t.color!==undefined))return false
  if(t.material!==undefined&&(m.algorithm!=='krita-mask'||m.source!=='previousCanvas'||!obj(m.paintThickness)))return false
  if(m.paintThickness!==undefined&&t.material===undefined)return false
- if(m.sampling!==undefined&&(!obj(m.sampling)||m.sampling.mode!==(modern?'maskMean':'adaptiveMean')||typeof m.sampling.radius!=='number'||!Number.isFinite(m.sampling.radius)||m.sampling.radius<0||m.sampling.radius>(modern?1:3)))return false
+ if(m.sampling!==undefined){
+  const sampling=m.sampling
+  if(!obj(sampling)||sampling.mode!==(modern?'maskMean':'adaptiveMean'))return false
+  const hasDynamics=Array.isArray(sampling.radiusDynamics)&&sampling.radiusDynamics.length>0
+  const maximum=modern&&!hasDynamics?1:3
+  if(typeof sampling.radius!=='number'||!Number.isFinite(sampling.radius)||sampling.radius<0||sampling.radius>maximum)return false
+ }
  if(v.texture!==undefined&&(!obj(v.texture)||v.texture.material!==undefined||!obj(v.texture.application)))return false
  return true
 }
