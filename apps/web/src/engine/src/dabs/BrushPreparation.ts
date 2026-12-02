@@ -288,7 +288,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
     const inline = b.behavior?.dual?.sampling !== 'independent' ? b.behavior?.dual?.brush : undefined
     if (!covered) {
       const curve = !!b.tip.autoShape || !!inline?.tip.autoShape || b.tip.profile?.kind === 'radialCurve' || b.tip.profile?.kind === 'radialCurveSoftness' || inline?.tip.profile?.kind === 'radialCurve' || inline?.tip.profile?.kind === 'radialCurveSoftness'
-      if(painter==='stamp'&&brushUsesStampEffects(b))capabilities.add('stampEffects')
+      if(painter==='stamp'&&(b.texture?.material||brushUsesStampEffects(b)))capabilities.add('stampEffects')
       else if (curve) capabilities.add(painter === 'stamp' ? 'stampCurve' : 'wetCurve')
       else {
         if (b.tip.imageSampling || inline?.tip.imageSampling) capabilities.add(painter === 'stamp' ? 'stampImage' : 'wetImage')
@@ -312,7 +312,8 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
       add(painter,id,false,false,gray,b.tip,colorPlanes)
     })
     if(b.texture?.material){
-      if(b!==brush||!textureMaterialKind(b)||painter!=='stamp')throw Error('Texture Lightness108 is root-only')
+      const maskChild=mask190&&brush.behavior?.dual?.sampling==='independent'&&brush.behavior.dual.brush===b
+      if(!textureMaterialKind(b,false,maskChild)||painter!=='stamp')throw Error('Invalid texture material preparation scope')
       const resource:BrushPreparationResource={painter,id:b.texture.id,grain:true,discrete:true,patternAlpha:b.texture.material.alpha,patternSize:b.texture.patternSize}
       resources.set(`${painter}:${brushTextureResourceKey(resource)}`,resource)
       if(b.texture.eraseId&&b.texture.material.eraseAlpha){const erased:BrushPreparationResource={...resource,id:b.texture.eraseId,patternAlpha:b.texture.material.eraseAlpha};resources.set(`${painter}:${brushTextureResourceKey(erased)}`,erased)}

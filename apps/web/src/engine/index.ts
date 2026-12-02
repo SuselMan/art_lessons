@@ -4410,7 +4410,12 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'sprayImages')this._brush.prepareSprayImages()
       else if(painter === 'sprayShapes')this._brush.prepareSprayShapes()
       else if (painter === 'stampCircleBand') this._brush.prepareCircleBand()
-      else if (painter === 'stampEffects') this._brush.prepareStampEffects(usesFilteredPixelGradient(descriptor),textureMaterialVariant(descriptor))
+      else if (painter === 'stampEffects') {
+        this._brush.prepareStampEffects(usesFilteredPixelGradient(descriptor),textureMaterialVariant(descriptor))
+        const dual=descriptor.behavior?.dual
+        const child=dual?.sampling==='independent'?dual.brush:undefined
+        if(child?.texture?.material)this._brush.prepareStampEffects(usesFilteredPixelGradient(child),child.texture.material.kind==='gradient'?'gradient':true)
+      }
       else if (painter === 'stampCurve') this._brush.prepareRadialCurves()
       else if (painter === 'colorSmudgeMean') this._smudge.prepareColorSmudgeMean()
       else if (painter === 'colorSmudgeTexture') this._smudge.prepareColorSmudgeTexture(descriptor)

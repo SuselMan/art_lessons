@@ -351,9 +351,9 @@ export class BrushBehaviorPainter {
   private readonly protectTextures: (keys: readonly string[]) => void
   private readonly leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void
   private readonly preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1')=>PreparedBrushImageView
-  private readonly preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean)=>PreparedBrushImageView
+  private readonly preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView
   private readonly preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView
-  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1')=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
+  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1')=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
   private tipView(id: TipMaskId, gray?: string, tip?: BrushTip, native?: NativeImageResource): {texture:WebGLTexture; mode:number} {
     if (tip?.imageSampling && !native) throw Error('Native image lookup requires an explicit selected level')
     const resource=brushTipResource(id,gray,tip)
@@ -748,7 +748,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
     if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
     const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
-    this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190,false,undefined,mask190?effectiveErase:undefined)
+    this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190??(mask190&&child.texture?.material?brush:undefined),false,undefined,mask190?effectiveErase:undefined)
     if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
   }
@@ -1471,7 +1471,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const secondaryInputDabs=generatorSecondaryInput264??dabs
     if(brush.tip.generatorSize)dabs=dabs.filter(autoGeneratorDabAdmitted)
     const filteredGradient=!(usesNativeSketchSpray(brush)&&brush.sketch)&&usesFilteredPixelGradient(brush)
-    const materialVariant=textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
+    const maskMaterialRoot=mask190&&execution?.maskRole190?.role==='child'&&brush.texture?.material?maskResourceRoot190:undefined
+    const materialVariant=maskMaterialRoot?(brush.texture?.material?.kind==='gradient'?'gradient':true):textureMaterialVariant(brush,usesNativePixelMaterials(brush)&&mask190),textureLightness=materialVariant===true,textureGradient=materialVariant==='gradient'
     if(textureLightness&&!(filteredGradient?this.materialTipGradientStamps.has('lightness'):this.lightnessStamp))throw Error('Texture Lightness108 program was not prepared')
     if(textureGradient&&!(filteredGradient?this.materialTipGradientStamps.has('gradient'):this.textureGradientStamp))throw Error('Texture Gradient111 program was not prepared')
     // Sketch173 line width is already in world pixels; tip aspect only sizes its selector.
@@ -1514,7 +1515,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     try {
     const canvasPatternView=pattern?.kind==='rgba'?this.preparedImage(pattern.alpha,pattern.planes):undefined
     canvasPatternView?.assertCurrent()
-    const materialPattern=materialVariant?this.preparedTextureLightness(brush,gradientLut,effectiveErase):undefined
+    const materialPattern=materialVariant?this.preparedTextureLightness(brush,gradientLut,maskTextureErase??effectiveErase,maskMaterialRoot):undefined
     materialPattern?.assertCurrent()
     // The common prepared callback/lease is installed by Spray V2. No lazy
     // RGB upload, alternate cache or foreground fallback is permitted here.
@@ -1669,7 +1670,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
-    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!(usesNativePixelMaterials(brush)&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.colorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!((maskMaterialRoot||usesNativePixelMaterials(brush))&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.colorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const inkMapper=this.bristleInkMapper(brush,state)
     const incoming = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the
@@ -1854,10 +1855,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       ...((filteredGradient||textureGradient)&&brush.tip.mask?[brushTextureResourceKey({id:brush.tip.mask,grain:false,gradientPalette:true,gradientLut})]:[]),
       ...(tip&&originalRgba ? [brushTextureResourceKey(imageResource(tip,colorPlanes))] : tip && (!brush.tip.imageSampling || mainImage) ? [brushTextureResourceKey({...brushTipResource(tip,gray,brush.tip),nativeImage:mainImage})] : []),
       ...(dual && (!secondary?.tip.imageSampling || dualImage) ? [brushTextureResourceKey({...brushTipResource(dual,dualGray,secondary?.tip),nativeImage:dualImage})] : []),
-      ...(grain ? [brushTextureResourceKey({id:grain,grain:true,discrete:grid?true:undefined,patternAlpha:effectiveErase&&brush.texture?.eraseId?brush.texture.material?.eraseAlpha:brush.texture?.material?.alpha,patternSize:brush.texture?.patternSize})] : []),
+      ...(grain ? [brushTextureResourceKey({id:grain,grain:true,discrete:grid?true:undefined,patternAlpha:(maskTextureErase??effectiveErase)&&brush.texture?.eraseId?brush.texture.material?.eraseAlpha:brush.texture?.material?.alpha,patternSize:brush.texture?.patternSize})] : []),
       ...(dualGrain ? [brushTextureResourceKey({id:dualGrain,grain:true,discrete:dualGrid?true:undefined})] : []),
     ])}
-    const effects=brushUsesStampEffects(brush)
+    const effects=!!maskMaterialRoot||brushUsesStampEffects(brush)
     const curveProfiles = effects || !!brush.tip.autoShape || !!secondary?.tip.autoShape || brush.tip.profile?.kind === 'radialCurve' || brush.tip.profile?.kind === 'radialCurveSoftness' || secondary?.tip.profile?.kind === 'radialCurve' || secondary?.tip.profile?.kind === 'radialCurveSoftness'
     const integerImages = curveProfiles || !!brush.tip.imageSampling || !!secondary?.tip.imageSampling
     const animated = !!brush.spray?.particle.image || !!brush.tip.animation || !!secondary?.tip.animation || integerImages

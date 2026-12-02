@@ -31,7 +31,7 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  else {
   const texture=value.texture
   if(value.wet!==undefined||value.paperInteraction!==0)return false
-  if(texture!==undefined&&(revision===260||!record(texture)||texture.material!==undefined||!record(texture.application)))return false
+  if(texture!==undefined&&(revision===260||!record(texture)||(!record(texture.material)&&!record(texture.application))))return false
   if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision']))return false
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
   const targets=['size','angle','roundness','scatter','flow','opacity']

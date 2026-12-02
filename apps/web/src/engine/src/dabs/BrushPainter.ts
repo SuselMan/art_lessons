@@ -125,7 +125,7 @@ export class BrushPainter {
       // Peer/cold use the same admitted cache/lease; selection is not readiness.
       try{for(const resource of resources)if(resource.painter==='stamp')this.prepareTexture(resources,resource);return release}
       catch(error){try{release()}catch{/* Preserve the original preparation failure. */}throw error}
-    },(id,planes,bounds,gradientLut,sampling)=>this.preparedImage(id,planes,bounds,gradientLut,sampling),(id,bounds)=>this.preparedSprayMask(id,bounds),bristle=>this.saturationResources.acquire(bristle),(brush,lut,effectiveErase)=>this.preparedTextureLightness(brush,lut,effectiveErase))
+    },(id,planes,bounds,gradientLut,sampling)=>this.preparedImage(id,planes,bounds,gradientLut,sampling),(id,bounds)=>this.preparedSprayMask(id,bounds),bristle=>this.saturationResources.acquire(bristle),(brush,lut,effectiveErase,root)=>this.preparedTextureLightness(brush,lut,effectiveErase,root))
   }
   /** One capability owner for selected readiness, recorded dispatch and paint. */
   private recordedStampResources(brush:BrushDescriptor,existing?:readonly BrushPreparationResource[],paletteBound=false):readonly BrushPreparationResource[]|undefined {
@@ -202,6 +202,9 @@ export class BrushPainter {
         else if(brush&&hasTextureLightnessWash171Scope(brush))this.prepareStampEffects(false,true)
         else if(filteredGradient)this.prepareStampEffects(true)
         else if(brush&&brushUsesStampEffects(brush))this.prepareStampEffects()
+        const dual=brush?.behavior?.dual
+        const materialChild=dual?.sampling==='independent'?dual.brush:undefined
+        if(materialChild?.texture?.material)this.prepareStampEffects(usesFilteredPixelGradient(materialChild),materialChild.texture.material.kind==='gradient'?'gradient':true)
         if(resources.some(resource=>resource.nativeImage))this.prepareIntegerImages()
         if(brush&&!hasSprayWash133Scope(brush)&&(brush.tip.kind==='procedural'||brush.behavior?.dual?.brush.tip.kind==='procedural'))this.prepareProcedural()
         for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)
@@ -572,13 +575,16 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     let failed=false
     try{if(usesFilteredPixelGradient(brush))this.prepareStampEffects(true,textureMaterialVariant(brush,usesNativePixelMaterials(brush)));for(const resource of resources)if(resource.painter==='stamp'&&!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{if(failed&&usesFilteredPixelGradient(brush)){try{release()}catch{/* Preserve primary. */}}else release()}
   }
-  private preparedTextureLightness(brush:BrushDescriptor,lut?:string,effectiveErase=false){
-    if(!textureMaterialKind(brush))throw Error('Texture material is missing')
-    const resource=brushPreparationResources(brush).find(r=>r.patternAlpha&&r.id===textureEraseId(brush.texture,effectiveErase)),epoch=this.colorEpoch
+  private preparedTextureLightness(brush:BrushDescriptor,lut?:string,effectiveErase=false,root?:BrushDescriptor){
+    const kind=textureMaterialKind(brush,false,root!==undefined)
+    if(!kind)throw Error('Texture material is missing')
+    const textureId=textureEraseId(brush.texture,effectiveErase)
+    const alpha=effectiveErase&&brush.texture?.eraseId?brush.texture.material?.eraseAlpha:brush.texture?.material?.alpha
+    const resource=brushPreparationResources(root??brush,effectiveErase).find(r=>r.patternAlpha===alpha&&r.id===textureId&&r.patternSize?.width===brush.texture?.patternSize?.width&&r.patternSize?.height===brush.texture?.patternSize?.height),epoch=this.colorEpoch
     if(!resource)throw Error('Texture Lightness108 resource is missing')
     const key=brushTextureResourceKey(resource),texture=this.textures.get(key),side=Math.sqrt(importedAssetPixels(resource.id).length)
     if(!texture)throw Error('Texture Lightness108 resource was not prepared')
-    const paletteKey=usesTextureGradient(brush)?brushTextureResourceKey(bindBrushGradient([{painter:'stamp',id:brush.texture!.id,grain:false,gradientPalette:true}],lut)[0]):undefined,paletteTexture=paletteKey?this.textures.get(paletteKey):undefined
+    const paletteKey=kind==='gradient'?brushTextureResourceKey(bindBrushGradient([{painter:'stamp',id:brush.texture!.id,grain:false,gradientPalette:true}],lut)[0]):undefined,paletteTexture=paletteKey?this.textures.get(paletteKey):undefined
     if(paletteKey&&!paletteTexture)throw Error('Texture gradient palette was not prepared')
     const assertPalette=()=>{if(epoch!==this.colorEpoch||!paletteKey||this.textures.get(paletteKey)!==paletteTexture)throw Error('Texture gradient palette owner was retired')}
     const palette=paletteTexture?{texture:paletteTexture,assertCurrent:assertPalette}:undefined

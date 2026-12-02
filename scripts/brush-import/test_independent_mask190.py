@@ -44,6 +44,20 @@ class IndependentMask190Tests(unittest.TestCase):
    self.assertNotIn('texture',root)
    child=root['behavior']['dual']['brush']
    self.assertEqual(child['texture']['application']['mode'],'height')
+ def test_child_texture_material_keeps_its_gray_and_alpha_planes(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  for mode,kind in ((2,'lightness'),(3,'gradient')):
+   with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+    texture=ET.fromstring('<params>'+embedded_texture_params(strength=.65, mode=mode, auto_invert=True)+'</params>')
+    params={f"MaskingBrush/Preset/{p.get('name')}":p.text for p in texture}
+    _,catalog=native(tmp,params)
+    self.assertEqual(catalog.skipped,[])
+    root=catalog.brushes[0]['descriptor']
+    self.assertNotIn('texture',root)
+    material=root['behavior']['dual']['brush']['texture']['material']
+    self.assertEqual(material['kind'],kind)
+    self.assertIn('alpha',material)
+    self.assertIn('eraseAlpha',material)
  def test_masking_painter_color_sources_use_their_own_resources(self):
   for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
    with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:

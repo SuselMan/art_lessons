@@ -20,8 +20,7 @@ def component190(d,root=False,revision=190):
     if not root:
         texture=d.get('texture')
         if 'wet' in d or d.get('paperInteraction')!=0:return False
-        if 'texture' in d and (revision==260 or not isinstance(texture,dict) or 'material' in texture
-                                or not isinstance(texture.get('application'),dict)):return False
+        if 'texture' in d and (revision==260 or not isinstance(texture,dict) or not any(isinstance(texture.get(key),dict) for key in ('application','material'))):return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision'}or b.get('erase')is True:return False
         for section in('dynamics','modulations'):
             if section in b and(not isinstance(b[section],dict)or set(b[section])-({'size','angle','roundness','scatter','flow','opacity'}|({'grainDepth'} if texture is not None else set()))):return False
@@ -125,9 +124,10 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     else:profile_validator(d,parent=parent)
     texture=d.get('texture')
     application=texture.get('application') if isinstance(texture,dict) else None
+    child_material=parent is not None and isinstance(texture,dict) and 'material' in texture
     child_height=(parent is not None and isinstance(application,dict)
                   and application.get('mode') in ('height','linearHeight','heightPhotoshop','linearHeightPhotoshop'))
-    validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None or child_height,native195=native195)
+    validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None or child_height or child_material,native195=native195)
     animation=tip.get('animation');frames=[tip.get('mask')]
     if animation is not None:
         from gih_dimensions import valid_pipe_cells

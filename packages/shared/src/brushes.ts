@@ -245,7 +245,8 @@ export function brushForegroundRate(foreground:BrushForeground|undefined):BrushF
 }
 export function brushUsesGradient(brush:BrushDescriptor):boolean {
  const own=(b:BrushDescriptor):boolean=>b.texture?.material?.kind==='gradient' || b.behavior?.colorSource?.kind==='gradient' || !!b.tip.color && 'gradient' in b.tip.color || !!b.mixer?.foreground && 'gradient' in b.mixer.foreground
- return own(brush) || (brush.version===190||brush.version===194||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
+ const dual=brush.behavior?.dual
+ return own(brush) || dual?.sampling==='independent'&&dual.brush.texture?.material?.kind==='gradient' || (brush.version===190||brush.version===194||isTextureCombinations191MaskScope(brush)) && !!brush.behavior?.dual && own(brush.behavior.dual.brush)
 }
 export function brushTipColorPlanes(tip:BrushTip,index=0):readonly [AssetId,AssetId,AssetId]|undefined {
  const color=tip.color
@@ -1072,15 +1073,16 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     keys.add(key)
     if (d.flowSpan !== undefined && !numberIn(d.flowSpan, 0.01, 1)) return false
     if (d.texture !== undefined) {
+      const maskTexture=mask190&&maskRoot!==undefined
       const t = d.texture
       if (!record(t) || !ref(t.id) || !numberIn(t.periodPx, 1, 8192) || !numberIn(t.strength, 0, 1)
         || Object.keys(t).some(key => !['id','eraseId','periodPx','strength','application','patternSize','offset','material'].includes(key))) return false
       if(t.material!==undefined){
         const m=t.material
-        if(!record(m)||(m.kind!=='lightness'&&m.kind!=='gradient')||Number(d.version)<(m.kind==='gradient'?111:108)||Object.keys(m).some(k=>!(texture191?['kind','alpha','eraseAlpha']:['kind','alpha']).includes(k))||!ref(m.alpha)||!String(t.id).startsWith('asset:')||assetSizes.get(String(t.id))!==assetSizes.get(String(m.alpha))||!record(t.patternSize)||t.application!==undefined||!texture191&&t.eraseId!==undefined||(!texture191&&(d.model!=='stamp'||d.tip.kind!=='bitmap'||d.tip.color!==undefined||d.tip.material!==undefined||d.tip.animation!==undefined||d.tip.imageSampling!==undefined||d.tip.profile!==undefined||d.tip.autoNoise!==undefined||d.tip.autoShape!==undefined||d.wet!==undefined||d.paperInteraction!==0||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)||!record(d.behavior)||!mask190&&d.behavior.dual!==undefined||d.behavior.erase===true||d.behavior.edgeBleed!==undefined||d.behavior.grain!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.blendMode!=='normal'||(d.behavior.rendering.accumulation!=='directOver'&&!hasTextureLightnessWash171Scope(d)&&!hasTextureGradientWash180Scope(d)&&!mask190))))return false
+        if(!record(m)||(m.kind!=='lightness'&&m.kind!=='gradient')||Number(d.version)<(m.kind==='gradient'?111:108)||Object.keys(m).some(k=>!(texture191||maskTexture?['kind','alpha','eraseAlpha']:['kind','alpha']).includes(k))||!ref(m.alpha)||!String(t.id).startsWith('asset:')||assetSizes.get(String(t.id))!==assetSizes.get(String(m.alpha))||!record(t.patternSize)||t.application!==undefined||!texture191&&!maskTexture&&t.eraseId!==undefined||(!texture191&&!maskTexture&&(d.model!=='stamp'||d.tip.kind!=='bitmap'||d.tip.color!==undefined||d.tip.material!==undefined||d.tip.animation!==undefined||d.tip.imageSampling!==undefined||d.tip.profile!==undefined||d.tip.autoNoise!==undefined||d.tip.autoShape!==undefined||d.wet!==undefined||d.paperInteraction!==0||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)||!record(d.behavior)||!mask190&&d.behavior.dual!==undefined||d.behavior.erase===true||d.behavior.edgeBleed!==undefined||d.behavior.grain!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.blendMode!=='normal'||(d.behavior.rendering.accumulation!=='directOver'&&!hasTextureLightnessWash171Scope(d)&&!hasTextureGradientWash180Scope(d)&&!mask190))))return false
       }
-      if(t.eraseId!==undefined&&(!ref(t.eraseId)||(!texture191&&(d.model!=='stamp'&&!hasSmudgeTextureErase131Scope(d)||Number(d.version)<77||t.application===undefined))||assetSizes.get(String(t.eraseId))!==assetSizes.get(String(t.id))))return false
-      if(record(t.material)&&t.material.eraseAlpha!==undefined&&(!texture191||!ref(t.material.eraseAlpha)||t.eraseId===undefined||assetSizes.get(String(t.material.eraseAlpha))!==assetSizes.get(String(t.id))))return false
+      if(t.eraseId!==undefined&&(!ref(t.eraseId)||(!texture191&&!maskTexture&&(d.model!=='stamp'&&!hasSmudgeTextureErase131Scope(d)||Number(d.version)<77||t.application===undefined))||assetSizes.get(String(t.eraseId))!==assetSizes.get(String(t.id))))return false
+      if(record(t.material)&&t.material.eraseAlpha!==undefined&&(!texture191&&!maskTexture||!ref(t.material.eraseAlpha)||t.eraseId===undefined||assetSizes.get(String(t.material.eraseAlpha))!==assetSizes.get(String(t.id))))return false
       if(!texture191&&d.model==='mixer'&&t.eraseId!==undefined&&((assetSizes.get(String(d.tip.mask))??Infinity)>512||(assetSizes.get(String(t.id))??Infinity)>512))return false
       if(record(t.application)&&['colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(t.application.mode))){
         const modern=Number(d.version)>=105&&d.model==='mixer'&&record(d.mixer)&&d.mixer.algorithm==='krita-mask'&&d.mixer.source==='previousCanvas'&&d.mixer.colorRateComposite===undefined&&d.mixer.paintThickness===undefined&&d.tip.kind==='bitmap'&&d.tip.animation===undefined&&d.tip.color===undefined&&d.tip.material===undefined&&record(d.behavior)&&d.behavior.dual===undefined&&d.behavior.erase!==true&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='normal'&&t.eraseId===undefined
@@ -1093,6 +1095,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       }
       if (t.application !== undefined && (!record(t.application) || !(texture191||mask190&&maskRoot!==undefined||hasCloneTexture218Scope(d)||hasTangentTexture295Scope(d)?['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop']:['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop']).includes(String(t.application.mode))
         || typeof t.application.soft !== 'boolean' || Object.keys(t.application).some(key => !['mode','soft'].includes(key)))) return false
+      if(maskTexture&&record(t.material)&&(t.eraseId===undefined)!==(t.material.eraseAlpha===undefined))return false
       if (t.patternSize !== undefined) {
         const p = t.patternSize, asset = value.assets.find(a => a.id === t.id)
         if (!record(p) || !asset || !numberIn(p.width,1,asset.size) || !numberIn(p.height,1,asset.size)
