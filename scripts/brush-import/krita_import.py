@@ -4234,6 +4234,31 @@ def _valid_pat_header_name(prefix,total_size,fallback_name=''):
     return name if name and len(name.encode('utf-8'))<=4096 and '\ufffd' not in name else None
 
 
+def _manifest_bundle_members(archive, names):
+    """Select the archive members registered by Krita's bundle storage."""
+    manifest_path='META-INF/manifest.xml'
+    if manifest_path not in names:
+        # Keep support for bare resource ZIPs accepted as .bundle imports.
+        return names
+    ns='{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}'
+    root=ET.fromstring(archive.read(manifest_path))
+    if root.tag!=ns+'manifest':
+        raise ValueError('Invalid Krita bundle manifest root')
+    archive_members=set(names)
+    registered=set()
+    for entry in root.findall(ns+'file-entry'):
+        member=entry.get(ns+'full-path')
+        resource_type=entry.get(ns+'media-type')
+        if not member or not resource_type or entry.get(ns+'md5sum') is None:
+            continue
+        # The registry opens entries under their declared resource-type
+        # folder. A ZIP member with the wrong type never registers there.
+        folder, separator, filename=member.partition('/')
+        if separator and filename and folder==resource_type and member in archive_members:
+            registered.add(member)
+    return [member for member in names if member in registered]
+
+
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
     # None is the new shared CLI/API/stock default, False is explicit legacy.
     default_policy=DEFAULT_NATIVE_INPUT_POLICY if timed_input is None else None
@@ -4261,6 +4286,8 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         names=[e.filename for e in entries]
         if len(set(names))!=len(names) or any(n.startswith('/') or '\\' in n or '..' in PurePosixPath(n).parts for n in names):
             raise ValueError('Unsafe or duplicate Krita bundle member')
+        archive_names=set(names)
+        names=_manifest_bundle_members(archive,names)
         resources=_BundleResources(external or {})
         resources.gradient_resources.update({n: _ArchiveResource(archive, n) for n in names
                                              if 'gradients' in PurePosixPath(n).parts[:-1]
@@ -4285,7 +4312,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
                     else:
                         from mypaint_import import mypaint_preset
                         preview=str(PurePosixPath(name).with_suffix(''))+'_prev.png'
-                        catalog.brushes.append(_native_preset_transaction(catalog,lambda:mypaint_preset(raw,name,catalog,archive.read(preview)if preview in names else None,surface_policy='krita-legacy-v1')))
+                        catalog.brushes.append(_native_preset_transaction(catalog,lambda:mypaint_preset(raw,name,catalog,archive.read(preview)if preview in archive_names else None,surface_policy='krita-legacy-v1')))
                 else:
                     catalog.brushes.append(_native_preset_transaction(catalog,lambda:preset(archive.read(name),name,catalog,resources, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy)))
             except (ValueError, ET.ParseError, OSError) as error:
