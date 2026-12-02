@@ -1,3 +1,4 @@
+import {BRUSH_BLEND_MODES,type BrushBlendMode} from './brushBehavior.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
 export function isBrushExperiment(value:unknown):value is BrushExperiment{
@@ -9,7 +10,10 @@ export function isExperimentDescriptor(d:Record<string,unknown>,policy?:BrushStr
  const stationary=isStationary195Structure(d,policy)
  if(d.experiment===undefined)return true
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
- return isBrushExperiment(d.experiment)&&(d.experiment.fill===undefined||typeof d.version==='number'&&d.version>=158)&&d.model==='stamp'&&['mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
+ return isBrushExperiment(d.experiment)&&(d.experiment.fill===undefined||typeof d.version==='number'&&d.version>=158)&&d.model==='stamp'&&['mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&(
+  b.rendering.blendMode==='normal'||(b.erase===undefined&&BRUSH_BLEND_MODES.includes(b.rendering.blendMode as BrushBlendMode)&&
+    !['hardMix','hardMixPhotoshop','kritaHardMix'].includes(String(b.rendering.blendMode)))
+ )
 }
 
 export function hasExperimentCurrentPattern158Scope(value:unknown,policy?:BrushStructurePolicy):boolean{

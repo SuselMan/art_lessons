@@ -24,6 +24,24 @@ class Pattern158Tests(unittest.TestCase):
     self.assertEqual(descriptor['experiment'].get('fill'),'canvasPattern' if fill else None)
    raw=kpp(engine='experimentbrush', mode='erase')
    self.assertIs(preset(raw,'erase-op.kpp',catalog,{})['descriptor']['behavior']['erase'],True)
+ def test_wash_composite_survives_portable_import_with_both_fill_sources(self):
+  from krita_import import convert_krita
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory)
+   native=Catalog(root/'native')
+   for fill in (0,1):
+    settings=f'<param name="Experiment/fillType">{fill}</param>'
+    path=root/f'fill-{fill}.kpp'
+    path.write_bytes(kpp(engine='experimentbrush',mode='multiply',resources=settings))
+    convert_krita(path,native)
+   bundle=root/'bundle.json'
+   bundle.write_text(json.dumps({'library':native.write(),'assets':{}}))
+   out=Catalog(root/'out')
+   portable_bundle(bundle,out)
+   self.assertEqual(len(out.brushes),2)
+   for brush in out.brushes:
+    self.assertEqual(brush['descriptor']['behavior']['rendering']['blendMode'],'multiply')
+
  def test_portable_policy_negatives_are_before_outputs(self):
   with tempfile.TemporaryDirectory()as directory:
    root=Path(directory);d=preset(kpp(engine='experimentbrush',resources='<param name="Experiment/fillType">1</param>'),'pattern.kpp',Catalog(root),{})['descriptor']
