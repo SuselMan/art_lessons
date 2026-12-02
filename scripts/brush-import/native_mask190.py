@@ -51,6 +51,13 @@ def text_resource(definition,external):
     if style_name:
         escaped_style = style_name.replace('\\', '\\\\').replace(':', '\\:').replace('=', '\\=')
         pattern += ':style=' + escaped_style
+    try:
+        stretch = int(fields[14]) if len(fields) in (16, 17) else 0
+    except ValueError:
+        stretch = 0
+    stretch = stretch if 0 <= stretch <= 4000 else 0
+    if stretch:
+        pattern += f':width={stretch}'
     suffix='-BoldOblique'if bold and style in(1,2)else'-Bold'if bold else'-Oblique'if style in(1,2)else''
     fallback='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';fallback_family='DejaVu Sans'
     for filename,name in [('DejaVuSans','DejaVu Sans'),('DejaVuSansMono','DejaVu Sans Mono'),('DejaVuSerif','DejaVu Serif')]:
@@ -59,15 +66,18 @@ def text_resource(definition,external):
     actual_family = fallback_family
     font_path = fallback
     face_index = 0
+    face_width = 100
     try:
         matched = subprocess.run(
-            ['fc-match', '--format=%{file}\n%{family}\n%{index}\n', pattern],
+            ['fc-match', '--format=%{file}\n%{family}\n%{index}\n%{width}\n', pattern],
             check=True, capture_output=True, text=True, timeout=3,
         ).stdout.splitlines()
         if len(matched) >= 2 and Path(matched[0]).is_file():
             font_path, actual_family = matched[:2]
             if len(matched) >= 3 and matched[2].isascii() and matched[2].isdecimal():
                 face_index = int(matched[2])
+            if len(matched) >= 4 and matched[3].isascii() and matched[3].isdecimal():
+                face_width = max(1, int(matched[3]))
     except (OSError, subprocess.SubprocessError):
         pass
     face = ImageFont.truetype(font_path, round(px), index=face_index)
@@ -79,6 +89,7 @@ def text_resource(definition,external):
     if missing_weight_or_slant and face_style != style_name.casefold() and font_path != fallback:
         font_path = fallback
         actual_family = fallback_family
+        face_width = 100
         face = ImageFont.truetype(font_path, round(px))
         face_style = face.getname()[1].casefold()
         missing_weight_or_slant = (
@@ -103,15 +114,18 @@ def text_resource(definition,external):
         if safe:
             top=min(top,-ascent);bottom=max(bottom,descent)
         w=max(1,right-left);h=max(1,bottom-top)
-        if max(w,h)>2048:raise ValueError('Text raster exceeds2048 resource bound')
-        name=b'Own text190\0';total_bytes+=28+len(name)+w*h
+        output_width = max(1, round(w * stretch / face_width)) if stretch and safe else w
+        if max(w, output_width, h)>2048:raise ValueError('Text raster exceeds2048 resource bound')
+        name=b'Own text190\0';total_bytes+=28+len(name)+output_width*h
         if total_bytes>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
         image=Image.new('L',(w,h));draw=ImageDraw.Draw(image);draw.text((-left,-top),safe,font=face,fill=255,anchor='ls')
         if underline and safe:
             y=min(h-1,-top+max(1,round(px/16)));draw.line((0,y,w-1,y),fill=255,width=max(1,round(px/16)))
         if strike and safe:
             y=max(0,-top-round(ascent/3));draw.line((0,y,w-1,y),fill=255,width=max(1,round(px/16)))
-        frame=struct.pack('>7I',28+len(name),2,w,h,1,0x47494d50,25)+name+image.tobytes()
+        if output_width != w:
+            image = image.resize((output_width, h), Image.Resampling.BICUBIC)
+        frame=struct.pack('>7I',28+len(name),2,output_width,h,1,0x47494d50,25)+name+image.tobytes()
         frames.append(frame);glyphs[safe]=frame
     if sum(len(f)for f in frames)>_TEXT_RASTER_BUDGET:raise ValueError('Text frames exceed resource budget')
     # One-position pipe is a static resource, preserving its identical sequence.
