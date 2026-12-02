@@ -46,10 +46,16 @@ def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=
                        'PressureTexture/Strength/','Texture/Strength/UseCurve'):
                 active=_native_bool({'flag':_qt_guard_text(node)},'flag')
                 node.attrib.pop('type',None);node.text='true' if active else 'false'
-            if key=='Texture/Pattern/TexturingMode':
-                mode=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
-                height=mode in (12,13,14,15)
-                node.attrib.pop('type',None);node.text=str(1 if mode in (2,3) else mode)
+            if key in ('Texture/Pattern/OffsetX','Texture/Pattern/OffsetY',
+                       'Texture/Pattern/CutoffPolicy','Texture/Pattern/CutoffLeft',
+                       'Texture/Pattern/CutoffRight','Texture/Pattern/TexturingMode'):
+                value=qt_text_int(_qt_guard_text(node),bytearray=node.get('type')=='bytearray')
+                if key=='Texture/Pattern/TexturingMode':
+                    height=value in (12,13,14,15)
+                    if value in (2,3):
+                        value=1
+                node.attrib.pop('type',None)
+                node.text=str(value)
     if erase_flag:
         composite=next((p for p in transformed.findall('param') if p.get('name')=='CompositeOp'),None)
         if composite is None:composite=ET.SubElement(transformed,'param',name='CompositeOp')

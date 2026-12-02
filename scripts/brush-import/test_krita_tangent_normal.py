@@ -55,6 +55,39 @@ class TangentNormalTests(unittest.TestCase):
             self.assertTrue(d['behavior']['erase'])
             self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
 
+    def test_texture_cutoff_and_phase_use_native_integer_fields(self):
+        import io
+        from PIL import Image
+
+        pattern=Image.new('L',(2,2))
+        pattern.putdata([0,80,160,255])
+        png=io.BytesIO()
+        pattern.save(png,format='PNG')
+        common=('<param name="Texture/Pattern/Enabled">true</param>'
+                '<param name="Texture/Pattern/PatternFileName">pattern.png</param>'
+                '<param name="Texture/Pattern/AutoInvertOnErase">true</param>'
+                '<param name="EraserMode">true</param>')
+        cases=(
+            {'OffsetX': ('1.5', '0'), 'OffsetY': ('1e0', '0'),
+             'CutoffPolicy': ('1', '1'), 'CutoffLeft': ('40.5', '0'), 'CutoffRight': ('240.5', '0')},
+            {'CutoffPolicy': ('1.5', '0'), 'CutoffLeft': ('100', '100'), 'CutoffRight': ('200', '200')},
+        )
+        for fields in cases:
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as folder:
+                catalog=Catalog(Path(folder))
+                brushes=[]
+                for column in (0,1):
+                    options=common+''.join(
+                        f'<param name="Texture/Pattern/{key}">{values[column]}</param>'
+                        for key,values in fields.items()
+                    )
+                    brushes.append(preset(kpp(engine='tangentnormal',resources=options),
+                        'normal.kpp',catalog,{'pattern.png':png.getvalue()})['descriptor'])
+                self.assertNotEqual(brushes[0]['id'],brushes[1]['id'])
+                self.assertEqual(brushes[0]['texture'],brushes[1]['texture'])
+                self.assertEqual(brushes[0]['texture']['offset']['x'],0)
+                self.assertEqual(brushes[0]['texture']['offset']['y'],0)
+
     def test_tangent_wash_scalar_texture_keeps_dab_alpha_and_erase_variant(self):
         import io
         from PIL import Image
