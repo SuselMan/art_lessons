@@ -4,12 +4,13 @@ import {reduceWaveletNoise} from './kritaWaveletNoiseReducer'
 import {transferColors} from './kritaColorTransfer'
 import {propagateColors} from './kritaPropagateColors'
 import {applyRaindrops} from './kritaRaindrops'
+import {indexColors} from './kritaIndexColors'
 import {autoContrast} from './kritaAutoContrast'
 import {noiseReducer} from './kritaGaussianNoiseReducer'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast' || filter?.kind === 'raindrops' || filter?.kind === 'propagateColors' || filter?.kind === 'colorTransfer' || filter?.kind === 'waveletNoiseReducer'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast' || filter?.kind === 'raindrops' || filter?.kind === 'propagateColors' || filter?.kind === 'colorTransfer' || filter?.kind === 'waveletNoiseReducer' || filter?.kind === 'indexColors'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, sheet?: {width:number;height:number}|null) {
@@ -52,6 +53,10 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
   const out = source.slice()
+  if (f.kind === 'indexColors') {
+    indexColors(f, source, out, width, height, side)
+    return out
+  }
   if (f.kind === 'waveletNoiseReducer') {
     reduceWaveletNoise(f.threshold, source, out, width, height, side, bounds.minY)
     return out

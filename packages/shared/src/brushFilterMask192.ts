@@ -47,6 +47,15 @@ export function isFilterMask192Payload(v: unknown): boolean {
     typeof v.expandAlpha === 'boolean' && typeof v.amount === 'number' && v.amount >= 0 && v.amount <= 500
   if (v.kind === 'raindrops') return v.version === 3 && keys(v,[...common,'dropSize','number','fishEyes','seed']) &&
     integer(v.dropSize,5,200) && integer(v.number,0,500) && integer(v.fishEyes,1,100) && integer(v.seed,-2147483648,2147483647)
+  if (v.kind === 'indexColors') {
+    const triple = (value: unknown, channel: (c: unknown) => boolean) =>
+      Array.isArray(value) && value.length === 3 && value.every(channel)
+    return v.version === 3 && keys(v,[...common,'palette','weights','alphaSteps']) &&
+      Array.isArray(v.palette) && v.palette.length <= 6400 &&
+      v.palette.every(c => triple(c,value => integer(value,0,65535))) &&
+      triple(v.weights,c => typeof c === 'number' && Math.abs(c) <= 3.402823466e38) &&
+      integer(v.alphaSteps,0,65535)
+  }
   if (v.kind === 'autoContrast') return v.version === 3 && keys(v,common)
   if (v.kind === 'waveletNoiseReducer') return v.version === 3 && keys(v,[...common,'threshold']) &&
     typeof v.threshold === 'number' && v.threshold >= 0 && v.threshold <= 256

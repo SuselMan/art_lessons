@@ -83,6 +83,7 @@ export type KritaSpatialFilter =
  | {version:3;kind:'propagateColors';metric:'chessboard'|'cityBlock'|'euclidean';bounded:boolean;amount:number;expandAlpha:boolean}
  | {version:3;kind:'raindrops';dropSize:number;number:number;fishEyes:number;seed:number}
  | {version:3;kind:'autoContrast'}
+ | {version:3;kind:'indexColors';palette:readonly (readonly [number,number,number])[];weights:readonly [number,number,number];alphaSteps:number}
  | {version:3;kind:'waveletNoiseReducer';threshold:number}
  | {version:3;kind:'gaussianNoiseReducer';threshold:number;windowsize:number}
  | {version:3;kind:'roundCorners';radius:number}

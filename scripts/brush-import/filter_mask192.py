@@ -58,6 +58,19 @@ def scope192(d,*,clock195=False):
             return False
         if any(type(f[key]) is not int or not lo <= f[key] <= hi for key, (lo, hi) in ranges.items()):
             return False
+    elif kind == 'indexColors':
+        if set(f) != common | {'palette','weights','alphaSteps'} or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        def triple(value, channel):
+            return isinstance(value,(list,tuple)) and len(value) == 3 and all(map(channel,value))
+        if not isinstance(f['palette'],list) or len(f['palette']) > 6400 or not all(
+            triple(color,lambda c: type(c) is int and 0 <= c <= 65535) for color in f['palette']
+        ):
+            return False
+        if not triple(f['weights'],lambda c: type(c) in (int,float) and abs(c) <= 3.402823466e38):
+            return False
+        if type(f['alphaSteps']) is not int or not 0 <= f['alphaSteps'] <= 65535:
+            return False
     elif kind == 'autoContrast':
         if set(f) != common or type(f.get('version')) is not int or f['version'] != 3:
             return False

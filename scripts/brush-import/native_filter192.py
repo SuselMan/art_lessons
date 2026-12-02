@@ -882,6 +882,9 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
     if filter_id=='pixelize':
         return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id == 'indexcolors':
+        from krita_index_colors import lower_index_colors
+        return lower_index_colors(lambda key, default: read(key)[0] if key in props else default, props)
     if filter_id == 'colortransfer':
         config = read_root_filter_config(root)
         def moments(prefix, maximum):
@@ -1110,7 +1113,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops','propagatecolors','colortransfer','waveletnoisereducer'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops','propagatecolors','colortransfer','waveletnoisereducer','indexcolors'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id') == 'autocontrast':
         f = dict(version=3, kind='autoContrast')
@@ -1245,6 +1248,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
     if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave','variableEmboss'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='indexColors':
+        result['compatibility'].append(compatibility('indexColorsFilter','Qt palette ramps, reduction, weighted Lab matching and alpha steps. sRGB-to-Lab and premultiplied RGBA8 may differ from native LCMS.'))
     if f['kind']=='colorTransfer':
         result['compatibility'].append(compatibility('colorTransferFilter','Uses preset Lab means and second moments. sRGB gamut clipping, hidden RGB and uniform regions can differ from native LCMS.'))
     if f['kind']=='propagateColors' and not f['expandAlpha']:
