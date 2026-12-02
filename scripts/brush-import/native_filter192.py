@@ -87,11 +87,16 @@ def _cdl_rgb(value, fallback):
 
 
 def _gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction):
-    first = (1 - fraction) * left_alpha
-    second = fraction * right_alpha
+    # KoStopGradient and RGB segments use complementary qint16 weights.
+    weight_scale = 32767
+    left_weight = math.floor((1 - fraction) * weight_scale + .5)
+    first = left_weight * math.floor(left_alpha * 255 + .5)
+    second = (weight_scale - left_weight) * math.floor(right_alpha * 255 + .5)
     alpha = first + second
-    return [*(round((a * first + b * second) / alpha) if alpha else 0
-              for a, b in zip(left_rgb, right_rgb)), round(alpha * 255)]
+    if not alpha:
+        return [0, 0, 0, 0]
+    rgb = [(a * first + b * second + alpha // 2) // alpha for a, b in zip(left_rgb, right_rgb)]
+    return [*rgb, (alpha + weight_scale // 2) // weight_scale]
 
 
 def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
@@ -436,7 +441,8 @@ def _gradient_stop_table(stops, nearest, dither):
         position = sample / 255
         if position <= stops[0][0] or position >= stops[-1][0]:
             _, rgb, alpha = stops[0] if position <= stops[0][0] else stops[-1]
-            color = (*rgb, round(alpha * 255))
+            color = ((*rgb, round(alpha * 255)) if nearest or dither
+                     else _gradient_mix(rgb, alpha, rgb, alpha, .5))
             table.extend(color)
             if dither:
                 entries.append((color, color, 0))

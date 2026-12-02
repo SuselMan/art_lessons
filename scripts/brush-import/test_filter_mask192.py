@@ -42,6 +42,14 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_gradient_map_rgb_mix_uses_complementary_integer_weights(self):
+        from native_filter192 import _gradient_mix
+
+        red, blue = (255, 0, 0), (0, 0, 255)
+        self.assertEqual(_gradient_mix(red, 1, blue, 1, .5), [128, 0, 127, 255])
+        self.assertEqual(_gradient_mix(red, 1, blue, 0, .5), [255, 0, 0, 128])
+        self.assertEqual(_gradient_mix(red, 0, blue, 0, .5), [0, 0, 0, 0])
+
     def test_linked_ggr_converts_to_rgb8_stops_and_keeps_variable_endpoint_types(self):
         from native_filter192 import _ggr_gradient_stops
 
