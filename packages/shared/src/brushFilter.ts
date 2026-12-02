@@ -23,12 +23,26 @@ export interface HalftoneScreen {
  foreground:RGBABytes
  background:RGBABytes
 }
+type HalftoneCoordinate = [value:number,unit:number]
+export interface HalftoneGradient {
+ rgba:number[]
+ start:[HalftoneCoordinate,HalftoneCoordinate]
+ end:[HalftoneCoordinate,HalftoneCoordinate]
+ relative:[boolean,boolean]
+ polar:boolean
+ shape:number
+ repeat:number
+ reverse:boolean
+ dither:boolean
+ antialias:number
+}
 interface HalftoneChannel {
  enabled:boolean
  hardness:number
  invert:boolean
  solid:RGBABytes
  screen:HalftoneScreen|null
+ gradient?:HalftoneGradient
  pattern?:{matrix:HalftoneScreen['matrix'];denominator?:[number,number];width:number;height:number;values:number[]}
 }
 type KritaColorTransformFilter =

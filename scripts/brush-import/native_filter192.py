@@ -325,9 +325,6 @@ def _gradient_payload(rgba, nearest, dither, entries):
 
 
 def _gradient_map(root, resources, resolve_pattern):
-    from krita_import import xml
-    from krita_cdl_color import cdl_channels_to_srgb
-
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
     mode = props.get('colorMode', '0')
@@ -344,7 +341,14 @@ def _gradient_map(root, resources, resolve_pattern):
         raise ValueError('Unsupported Gradient Map configuration version')
     if not props.get('gradientXML', '').strip():
         return _gradient_stop_table(fallback, nearest, dither)
-    gradient = xml(props['gradientXML'])
+    return _embedded_gradient_table(props['gradientXML'], nearest, dither)
+
+
+def _embedded_gradient_table(serialized, nearest, dither):
+    from krita_import import xml
+    from krita_cdl_color import cdl_channels_to_srgb
+
+    gradient = xml(serialized)
     if gradient.tag != 'gradient':
         raise ValueError('Invalid embedded Gradient Map')
     if gradient.get('type') == 'segment':
@@ -568,6 +572,40 @@ def _palettize_config(root, resources, resolve_pattern):
     return result
 
 
+def _halftone_gradient(props, settings, number):
+    from krita_import import enabled
+
+    def option(key, values, default):
+        value = props.get(settings + key, default)
+        return values.index(value) if value in values else values.index(default)
+
+    units = ('pixels', 'percent_of_width', 'percent_of_height', 'percent_of_longest_side', 'percent_of_shortest_side')
+
+    def position(key, default, unit):
+        return [number(settings + key, default, -1e6, 1e6), option(key + '_units', units, unit)]
+
+    start = [position('start_position_x', 0, units[1]), position('start_position_y', 50, units[2])]
+    system = props.get(settings + 'end_position_coordinate_system', props.get(settings + 'end_positiom_coordinate_system'))
+    if system == 'polar':
+        angle = math.radians(number(settings + 'end_position_angle', 0, -1e6, 1e6))
+        end = [position('end_position_distance', 100, units[1]), [angle, 0]]
+        relative = [True, True]
+    else:
+        end = [position('end_position_x', 100, units[1]), position('end_position_y', 50, units[2])]
+        relative = [props.get(settings + 'end_position_' + axis + '_positioning') == 'relative' for axis in ('x', 'y')]
+    shapes = ('linear', 'bilinear', 'radial', 'square', 'conical', 'conical_symetric', 'spiral', 'reverse_spiral', 'polygonal')
+    serialized = props.get(settings + 'gradient', '')
+    if serialized.strip():
+        rgba = _embedded_gradient_table(serialized, False, None)['rgba']
+    else:
+        rgba = [v for i in range(256) for v in (i, i, i, 255)]
+    return dict(rgba=rgba, start=start, end=end, relative=relative, polar=system == 'polar',
+                shape=option('shape', shapes, 'linear'), repeat=option('repeat', ('none', 'forwards', 'alternate'), 'none'),
+                reverse=enabled(props.get(settings + 'reverse')),
+                dither=enabled(props.get(settings + 'dither')),
+                antialias=number(settings + 'antialias_threshold', 0, 0, 100000))
+
+
 def _halftone_pattern(props, settings, number, resolve_pattern):
     from krita_import import enabled, raster
 
@@ -647,7 +685,7 @@ def _halftone_config(root, resolve_pattern):
         channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
                     for index in (2, 1, 0)]
         result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
-        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern') if k in c}
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
@@ -659,7 +697,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
     from krita_import import enabled
 
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
-    if generator not in ('screentone', 'color', 'pattern', ''):
+    if generator not in ('screentone', 'color', 'pattern', 'gradient', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
     def number(key, default, low, high):
@@ -736,6 +774,8 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
                 background=background, solid=solid_color, screen=screen)
     if generator == 'pattern':
         result['pattern'] = _halftone_pattern(props, settings, number, resolve_pattern)
+    if generator == 'gradient':
+        result['gradient'] = _halftone_gradient(props, settings, number)
     return result
 
 
@@ -1052,7 +1092,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with Solid, Screentone or Pattern; pixel-ranked templates use 16-bit samples within supported bounds, with analytic fallback for oversized or degenerate templates.'))
+    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with Solid, Screentone, Pattern or Gradient; pixel-ranked templates use 16-bit samples within supported bounds, with analytic fallback for oversized or degenerate templates.'))
     if f['kind']=='palettize':result['compatibility'].append(compatibility('palettizeFilter','Palettize uses stored palette order and RGB or D50 Lab nearest-color search. Native ICC, quantization and equal-distance tie order may differ.'))
     if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))

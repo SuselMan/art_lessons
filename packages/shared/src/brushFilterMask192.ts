@@ -87,7 +87,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
-    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern']
+    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient']
     const validTemplate = (value:unknown) => obj(value)
       && keys(value,['width','height','values','forward','cells','origin','aligned'])
       && integer(value.width,1,256) && integer(value.height,1,256)
@@ -101,6 +101,18 @@ export function isFilterMask192Payload(v: unknown): boolean {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
       const {screen,pattern} = channel
+      if ('gradient' in channel) {
+        const {gradient}=channel
+        const coordinates=(v:unknown)=>Array.isArray(v) && v.length===2 && v.every(pair =>
+          Array.isArray(pair) && pair.length===2 && number(pair[0],-1e6,1e6) && integer(pair[1],0,4))
+        return screen===null && !('pattern' in channel) && channel.enabled && obj(gradient)
+          && keys(gradient,['rgba','start','end','relative','polar','shape','repeat','reverse','dither','antialias'])
+          && Array.isArray(gradient.rgba) && gradient.rgba.length===1024 && gradient.rgba.every(c=>integer(c,0,255))
+          && coordinates(gradient.start) && coordinates(gradient.end)
+          && Array.isArray(gradient.relative) && gradient.relative.length===2 && gradient.relative.every(c=>typeof c==='boolean')
+          && typeof gradient.polar==='boolean' && typeof gradient.reverse==='boolean' && typeof gradient.dither==='boolean'
+          && integer(gradient.shape,0,8) && integer(gradient.repeat,0,2) && number(gradient.antialias,0,1e5)
+      }
       if ('pattern' in channel) {
         return screen === null && channel.enabled && obj(pattern) && keys(pattern,['matrix','denominator','width','height','values'])
           && (!('denominator' in pattern) || Array.isArray(pattern.denominator) && pattern.denominator.length === 2

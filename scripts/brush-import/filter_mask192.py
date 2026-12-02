@@ -134,6 +134,25 @@ def scope192(d,*,clock195=False):
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
                 return False
             screen = channel['screen']
+            if 'gradient' in channel:
+                value = channel['gradient']
+
+                def coordinates(pairs):
+                    return (isinstance(pairs, list) and len(pairs) == 2 and
+                            all(isinstance(pair, list) and len(pair) == 2 and _number(pair[0], -1e6, 1e6)
+                                and type(pair[1]) is int and 0 <= pair[1] <= 4 for pair in pairs))
+
+                return (screen is None and 'pattern' not in channel and channel['enabled'] and isinstance(value, dict)
+                        and set(value) == {'rgba', 'start', 'end', 'relative', 'polar', 'shape', 'repeat', 'reverse', 'dither', 'antialias'}
+                        and isinstance(value['rgba'], list) and len(value['rgba']) == 1024
+                        and all(type(c) is int and 0 <= c <= 255 for c in value['rgba'])
+                        and coordinates(value['start']) and coordinates(value['end'])
+                        and isinstance(value['relative'], list) and len(value['relative']) == 2
+                        and all(type(c) is bool for c in value['relative'])
+                        and all(type(value[key]) is bool for key in ('polar', 'reverse', 'dither'))
+                        and type(value['shape']) is int and 0 <= value['shape'] <= 8
+                        and type(value['repeat']) is int and 0 <= value['repeat'] <= 2
+                        and _number(value['antialias'], 0, 1e5))
             if 'pattern' in channel:
                 pattern = channel['pattern']
                 return (screen is None and channel['enabled'] and isinstance(pattern, dict)
@@ -164,10 +183,10 @@ def scope192(d,*,clock195=False):
             expected.add('channels')
             channels = f['channels']
             if (not isinstance(channels, list) or len(channels) != 3
-                    or any(not isinstance(value, dict) or set(value) - {'pattern'} != channel_keys or not channel_valid(value)
+                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient'} != channel_keys or not channel_valid(value)
                            for value in channels)):
                 return False
-        if (set(f) - {'pattern'} != expected or type(f.get('version')) is not int or f['version'] != 3
+        if (set(f) - {'pattern', 'gradient'} != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
                 or not channel_valid(f)):
             return False
