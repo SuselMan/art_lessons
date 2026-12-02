@@ -528,6 +528,15 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // KoCompositeOpGreater uses the applied alpha to calculate a soft maximum.
+ if(u_blend==116.0){
+   if(alpha==0.0||base.a>=1.0){gl_FragColor=base;return;}
+   float weight=1.0/(1.0+exp(-40.0*(base.a-alpha)));
+   float outAlpha=max(base.a,mix(alpha,base.a,weight));
+   float amount=(outAlpha-base.a)/max(1.0-base.a,0.000001);
+   gl_FragColor=vec4(mix(base.rgb,pigment,amount),outAlpha);
+   return;
+ }
  // KoCompositeOpBehind places the source below the existing pixel.
  if(u_blend==115.0){
    float visibleAlpha=alpha*(1.0-base.a);
