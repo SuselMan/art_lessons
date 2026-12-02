@@ -56,6 +56,14 @@ class LegacyRadius872Tests(unittest.TestCase):
                 self.assertEqual(brush['descriptor']['behavior']['spacing']['axisScale'],{'x':1,'y':1/30})
                 self.assertEqual((Path(tmp)/'out'/(tip['mask'][6:]+'.bin')).read_bytes(), bytes(4))
 
+    def test_empty_ratio_fractional_size_retains_truncated_characteristic_axes(self):
+        for spikes, height in (('2', 1), ('5', 30)):
+            with self.subTest(spikes=spikes), tempfile.TemporaryDirectory() as tmp:
+                brush = imported(tmp, generator(diameter='30.75', ratio='0', spikes=spikes))
+                self.assertEqual(brush['sourceDefaults']['sizePx'], 30.75)
+                spacing = brush['descriptor']['behavior']['spacing']
+                self.assertEqual(spacing['axisScale'], {'x': 30/30.75, 'y': height/30.75})
+
     def test_empty_ratio_with_sharpness_remains_outside_transparent_tip_scope(self):
         resources='<param name="PressureSharpness">true</param>'
         with tempfile.TemporaryDirectory() as tmp:

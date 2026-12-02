@@ -1622,11 +1622,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # least one pixel and passes them through an identity image transform.
         native_width = max(1, int(source_size))
         native_height = 1 if spikes == 2 else native_width
-        if source_size == native_width:
+        if source_size >= 1:
             empty_spacing_metric = (native_width, native_height)
         notes.append(compatibility('autoGeneratorEmpty',
             'Krita ratio=0 produces a permanently transparent tip. Nominal size is retained; '
-            'native characteristic axes are encoded for integral source diameters.'))
+            'native characteristic axes at the authored size are encoded for diameters of at least one pixel.'))
     elif kind == 'auto_brush':
         # KisAutoBrushFactory reads circle literally and uses the rectangle
         # model for any other value. Its default/soft ID checks precede Gaussian.
@@ -2347,8 +2347,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # maskBounds is a square UV crop and cannot recover these dimensions.
         width,height=spacing_metric
         angle=d['tip']['angle'];c,s=abs(math.cos(angle)),abs(math.sin(angle))
-        if width!=height or angle!=0:
-            longest=max(width,height)
+        longest = source_size if empty_spacing_metric is not None else max(width, height)
+        if width != longest or height != longest or angle != 0:
             profile['axisScale']={'x':(c*width+s*height)/longest,'y':(s*width+c*height)/longest}
             if angle!=0: profile['angleOffset']=-angle
     if spacing_checked or isotropic:
