@@ -1536,6 +1536,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     })
     const precision = behavior.precision
     if (precision) for (const stamp of incoming) {
+      if (tangentLine195 && stamp.segmentLength !== undefined) continue
       const frame = gihFrames ? variableGihStamp(brush, gihFrames, stamp) : undefined
       state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, {
         frame,

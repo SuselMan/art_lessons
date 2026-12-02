@@ -1,12 +1,14 @@
-"""Krita KisDabCacheBase policy for ordinary deterministic Pixel tips."""
+"""Krita KisDabCacheBase policy for deterministic stamp tips."""
 from native_timing195 import _native_bool
 import re
 
 PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
                   'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
 
-_NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
-              'particle', 'experiment', 'dyna', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
+PRECISION_ENGINES = ('paintbrush', 'tangentnormal')
+
+_NON_STAMP = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
+              'particle', 'experiment', 'dyna', 'deform', 'filter', 'clone', 'mypaint', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
 _UNSUPPORTED_TIP = ('autoNoise', 'generatorSize')
 
@@ -16,8 +18,14 @@ def supports_pixel_precision(descriptor, policy):
     behavior = descriptor.get('behavior', {})
     bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
     has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
+    tangent = descriptor.get('tangentNormal')
+    version = descriptor.get('version')
+    if tangent is not None:
+        accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
+    else:
+        accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297)
     return (
-        descriptor.get('version') in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297)
+        accepted_version
         and descriptor.get('model') == 'stamp'
         and isinstance(tip, dict)
         and (tip.get('kind') == 'bitmap' and (has_native_geometry != (bitmap_size is not None))
@@ -27,7 +35,7 @@ def supports_pixel_precision(descriptor, policy):
                       'standard', 'radialCurve', 'radialCurveSoftness', 'gaussian2D',
                       'curveRectangle', 'curveRectangleSoftness')))
         and isinstance(behavior, dict)
-        and not any(key in descriptor for key in _NON_PIXEL)
+        and not any(key in descriptor for key in _NON_STAMP)
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
         and not any(key in tip for key in _UNSUPPORTED_TIP)
         and ('mirror' not in behavior or
@@ -36,7 +44,7 @@ def supports_pixel_precision(descriptor, policy):
     )
 
 
-def read_pixel_precision(params):
+def read_pixel_precision(params, engine='paintbrush'):
     raw = params.get('KisPrecisionOption/precisionLevel', '5').strip()
     if not re.fullmatch(r'[+-]?[0-9]+', raw) or len(raw) > 16:
         raise ValueError('Invalid native Pixel precision level')
@@ -46,7 +54,8 @@ def read_pixel_precision(params):
     auto = _native_bool(params, 'KisPrecisionOption/AutoPrecisionEnabled')
     if not auto and level == 5:
         return None
-    imprecise = any(_native_bool(params, key) for key in PRECISION_KEYS[2:])
+    hints = PRECISION_KEYS[2:] if engine == 'paintbrush' else ('PressureMirror', 'Texture/Pattern/Enabled')
+    imprecise = any(_native_bool(params, key) for key in hints)
     return {'level': level, 'auto': auto, 'imprecisePosition': imprecise}
 
 

@@ -3664,8 +3664,8 @@ def preset(data,name,catalog,external,depth=0,**options):
     from native_mask190 import TEXT_RESOURCE_NAMES
     text_names=TEXT_RESOURCE_NAMES.set(frozenset(PurePosixPath(n.get('filename') or n.get('name','')).name
                                                for n in _embedded_kpp_resources(root,source_version)))
-    from pixel_precision import PRECISION_KEYS
-    wants_precision = engine == 'paintbrush' and depth == 0 and any(key in params for key in PRECISION_KEYS[:2])
+    from pixel_precision import PRECISION_ENGINES, PRECISION_KEYS
+    wants_precision = engine in PRECISION_ENGINES and depth == 0 and any(key in params for key in PRECISION_KEYS[:2])
     precision_sources = {} if wants_precision else None
     precision_token = _PRECISION_SOURCE.set(precision_sources)
     try:
@@ -3764,35 +3764,37 @@ def preset(data,name,catalog,external,depth=0,**options):
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
         from krita_tilt215 import finalize_native_tilt
         finalize_native_tilt(result['descriptor'])
-        if engine == 'paintbrush' and depth == 0:
+        if precision_sources is not None:
             from pixel_precision import read_pixel_precision, supports_pixel_precision
-            if precision_sources is not None:
-                try:
-                    controls = {p.get('name'): _qt_guard_text(p) for p in root.findall('param')
-                                if p.get('name') in PRECISION_KEYS}
-                    precision = read_pixel_precision(controls)
-                except ValueError as exc:
-                    precision = None
-                    note = compatibility('pixelPrecision', str(exc), 'unsupported')
+            try:
+                controls = {p.get('name'): _qt_guard_text(p) for p in root.findall('param')
+                            if p.get('name') in PRECISION_KEYS}
+                precision = read_pixel_precision(controls, engine)
+            except ValueError as exc:
+                precision = None
+                note = compatibility('pixelPrecision', str(exc), 'unsupported')
+            else:
+                note = None
+            if precision is not None:
+                descriptor = result['descriptor']
+                tip = descriptor['tip']
+                if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
+                    dimensions = precision_sources.get(tip.get('mask'))
+                    if dimensions and all(1 <= side <= 10000 for side in dimensions):
+                        precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
+                if tip.get('autoNoise'):
+                    note = compatibility('pixelPrecision', 'Native Auto masks with density or randomness variation bypass dab reuse at every precision level.', 'supported')
+                elif (params.get('ColorSource/Type', 'plain') == 'plain'
+                        and not any(note['feature'] == 'maskThresholdAlignment' and note['status'] == 'unsupported' for note in result['compatibility'])
+                        and supports_pixel_precision(descriptor, precision)):
+                    descriptor['behavior']['precision'] = precision
+                    finalize_identity(descriptor, data)
+                    note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
                 else:
-                    note = None
-                if precision is not None:
-                    descriptor = result['descriptor']
-                    tip = descriptor['tip']
-                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
-                        dimensions = precision_sources.get(tip.get('mask'))
-                        if dimensions and all(1 <= side <= 10000 for side in dimensions):
-                            precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
-                    if (params.get('ColorSource/Type', 'plain') == 'plain'
-                            and not any(note['feature'] == 'maskThresholdAlignment' and note['status'] == 'unsupported' for note in result['compatibility'])
-                            and supports_pixel_precision(descriptor, precision)):
-                        descriptor['behavior']['precision'] = precision
-                        finalize_identity(descriptor, data)
-                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
-                    else:
-                        note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the supported deterministic Pixel tip scope.', 'unsupported')
-                if note is not None:
-                    result['compatibility'].append(note)
+                    note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the supported deterministic stamp scope.', 'unsupported')
+            if note is not None:
+                result['compatibility'].append(note)
+                if note['status'] != 'supported':
                     result['warnings'].append(note['feature'] + ': ' + note['detail'])
         from gih_random234 import validate_random_bank
         def validate_banks(descriptor):

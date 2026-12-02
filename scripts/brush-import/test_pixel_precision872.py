@@ -6,7 +6,7 @@ import unittest
 from PIL import Image
 
 from brush_contract import Catalog
-from krita_import import convert_krita
+from krita_import import convert_krita, preset
 from test_krita import kpp
 from test_krita_image_sampling import png
 
@@ -29,6 +29,29 @@ class PixelPrecisionTest(unittest.TestCase):
             actual = catalog.brushes[0]['descriptor']['behavior']['precision']
             self.assertEqual(actual, {'level': 4, 'auto': True, 'imprecisePosition': True})
 
+
+    def test_tangent_uses_only_base_paintop_position_hints(self):
+        extra = (
+            '<param name="KisPrecisionOption/AutoPrecisionEnabled">true</param>'
+            '<param name="PressureRotation">true</param>'
+            '<param name="RotationUseCurve">false</param>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preset(kpp(resources=extra, engine='tangentnormal'), 'normal.kpp', Catalog(Path(tmp)), {})
+            self.assertEqual(result['descriptor']['behavior']['precision'],
+                             {'level': 5, 'auto': True, 'imprecisePosition': False})
+
+    def test_native_auto_noise_bypasses_cache_at_all_levels(self):
+        definition = ('<Brush type="auto_brush" density=".44" randomness=".5">'
+                      '<MaskGenerator type="circle" id="default" diameter="40" ratio="1" hfade="1" vfade="1"/>'
+                      '</Brush>')
+        extra = '<param name="KisPrecisionOption/precisionLevel">1</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preset(kpp(definition, resources=extra), 'noise.kpp', Catalog(Path(tmp)), {})
+            self.assertIn('autoNoise', result['descriptor']['tip'])
+            self.assertNotIn('precision', result['descriptor']['behavior'])
+            self.assertTrue(any(note['feature'] == 'pixelPrecision' and note['status'] == 'supported'
+                                for note in result['compatibility']))
 
     def test_imports_nondefault_precision_for_rectangular_png(self):
         extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
