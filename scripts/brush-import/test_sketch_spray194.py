@@ -76,6 +76,22 @@ class SketchSpray194Tests(unittest.TestCase):
        if app==2:self.assertIn('material',d['tip'])
        if app==3:self.assertIn('gradient',d['tip']['color'])
        check_portable(root,c,r)
+ def test_mixed_gih_preserves_indexed_image_stamp_and_original_rgba(self):
+  from test_krita_variable_gih import frame,pipe
+  coverage=bytes((0,64,128,255))
+  native=pipe([frame(2,2,coverage),frame(4,2,bytes((20,40,60,128))*8,4)])
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);c=Catalog(root/'out')
+   tip='<Brush type="gbr_brush" filename="mixed.gih" brushApplication="1"/>'
+   record=preset(native194('sketchbrush',tip),'Mixed194.kpp',c,{'mixed.gih':native})
+   d=record['descriptor'];self.assertTrue(scope194(d))
+   t=d['tip'];a=t['animation'];colors=t['color']['frames']
+   def read(aid):
+    return (c.output/c.assets[aid]['file']).read_bytes()
+   self.assertEqual(read(a['frames'][0]),bytes([255])*4)
+   self.assertEqual(list(map(read,colors[0])),[bytes(255-v for v in coverage)]*3)
+   self.assertEqual(read(a['frames'][1]),bytes([0])*4+bytes([128])*8+bytes([0])*4)
+   check_portable(root,c,record)
  def test_text_and_image_particles_and_public_negative_whole_scope(self):
   with tempfile.TemporaryDirectory()as tmp:
    for engine in('sketchbrush','spraybrush'):
