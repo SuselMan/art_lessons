@@ -76,8 +76,10 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if not hatching_timed_wash195_scope(d):raise ValueError('Invalid native195 Hatching Wash scope')
         v=d[family]
         if family=='particle':
-            obj(v,{'version':exact(1),'count':integer(1,500),'iterations':integer(1,300),'gravity':number(0,1),'weight':number(),'scaleX':number(0,10),'scaleY':number(0,10)},{'composite':lambda x:valid_particle_rgb_composite(v,b,r)})
-            if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
+            from particle_wash134 import particle_wide_scope
+            if not particle_wide_scope(d):
+                obj(v,{'version':exact(1),'count':integer(1,500),'iterations':integer(1,300),'gravity':number(0,1),'weight':number(),'scaleX':number(0,10),'scaleY':number(0,10)},{'composite':lambda x:valid_particle_rgb_composite(v,b,r)})
+                if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
         elif family=='deform':obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True)})
         elif family=='curveTrace':
             if r.get('accumulation')=='alphaDarken':

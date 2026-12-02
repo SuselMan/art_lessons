@@ -829,8 +829,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!owner||this.activeWideParticle.has(scratch))throw Error('Wide Particle stage unavailable')
     this.activeWideParticle.add(scratch)
     try{
-      const sheet=brush.version===272?this.ctx.particleSheet?.():undefined
-      if(brush.version===272&&sheet===undefined)throw Error('Signed Particle requires document bounds')
+      const signed=Math.min(particle.gravity,particle.scaleX,particle.scaleY)<0
+      const sheet=signed?this.ctx.particleSheet?.():undefined
+      if(signed&&sheet===undefined)throw Error('Signed Particle requires document bounds')
       const identity=JSON.stringify([brush,preset.sizeMultiplier,pressure,color,execution,sheet])
       const prior=scratch.brushBehavior
       if(prior&&prior.particleWideIdentity!==identity)throw Error('Wide Particle stroke changed')
@@ -1167,7 +1168,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{noiseSeeds?:number[];state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[]): void {
     if(brush.version===272||brush.particle && (brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0) || scratch.brushBehavior?.particleWideIdentity!==undefined){
-      if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190)throw Error('Invalid wide Particle scope')
+      if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190&&execution.maskRole190.stationary195?.family!=='particle')throw Error('Invalid wide Particle scope')
       assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
       this.paintWideParticle(target,dabs,preset,brush,pressure,color,scratch,execution)
       return

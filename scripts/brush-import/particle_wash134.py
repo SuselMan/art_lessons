@@ -20,14 +20,19 @@ def particle_wash134_scope(d,maximum=16384,signed=False):
       and b.get('version')==2 and not set(b)-({'version','rendering','erase'} if d['version']==293 else {'version','rendering'})and isinstance(r,dict)and r.get('mode')=='buildUp'and isinstance(r.get('blendMode'),str) and r['blendMode'] in PARTICLE_BLENDS and r.get('accumulation')=='alphaDarken'and num(r.get('wetEdges',0),0,0)and num(r.get('burntEdges',0),0,0) and not r.get('gammaCorrect')and not r.get('luminance')
       and type(p.get('version'))is int and p.get('version')==1 and type(p.get('count'))is int and 1<=p['count']<=500 and type(p.get('iterations'))is int and 1<=p['iterations']<=300 and p['count']*p['iterations']<=maximum and num(p.get('gravity'),-1 if signed else 0,1)and num(p.get('weight'),0,1)and num(p.get('scaleX'),-10 if signed else 0,10)and num(p.get('scaleY'),-10 if signed else 0,10)and not set(p)-{'version','count','iterations','gravity','weight','scaleX','scaleY','composite'})
 def particle_wide_scope(d):
-    if not isinstance(d,dict) or d.get('version') not in (271,272):return False
+    if not isinstance(d,dict) or d.get('version') not in (195,271,272):return False
     b=d.get('behavior');p=d.get('particle')
-    if not isinstance(b,dict) or not isinstance(p,dict) or 'timing' in b:return False
+    if not isinstance(b,dict) or not isinstance(p,dict):return False
+    native=d['version']==195
+    if native:
+        timing=b.get('timing')
+        if not isinstance(timing,dict) or timing.get('version')!=2:return False
+    elif 'timing' in b:return False
     r=b.get('rendering')
     if not isinstance(r,dict) or r.get('accumulation') not in ('alphaDarken','directOver'):return False
     if 'erase' in b and (b['erase'] is not True or 'composite' in p):return False
-    probe={**d,'version':134,'behavior':{**{k:v for k,v in b.items() if k!='erase'},'rendering':{**r,'accumulation':'alphaDarken'}}}
-    signed=d['version']==272
+    probe={**d,'version':134,'behavior':{**{k:v for k,v in b.items() if k not in ('erase','timing')},'rendering':{**r,'accumulation':'alphaDarken'}}}
+    signed=d['version']==272 or native and any(type(p.get(k)) in (int,float) and p[k]<0 for k in ('gravity','scaleX','scaleY'))
     return particle_wash134_scope(probe,150000,signed) and (min(p['gravity'],p['scaleX'],p['scaleY'])<0 if signed else p['count']*p['iterations']>16384)
 
 def validate_particle_wash134(d,parent=None):

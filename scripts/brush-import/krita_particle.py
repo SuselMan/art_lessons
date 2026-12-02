@@ -1,5 +1,5 @@
 """Fixed-step particle spring population, independent of stamp shapes."""
-from native_timing195 import clock_enabled, _native_bool, TIMING195
+from native_timing195 import clock_enabled, _native_bool
 import io,math
 from pathlib import PurePosixPath
 from PIL import Image
@@ -14,6 +14,7 @@ PARTICLE_MODES = {
         'kritaHardMix', 'hardMixPhotoshop',
     }
 }
+PARTICLE_MODES.update({key: PIXEL_RGB_MODES[key] for key in ('inverse_subtract', 'equivalence')})
 PARTICLE_BLENDS = frozenset(PARTICLE_MODES.values()) - {'erase'}
 PARTICLE_RGB_MODES = {
     key: mode for key, mode in PIXEL_RGB_MODES.items()
@@ -68,7 +69,7 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     p={'version':1,'count':number('count',50,1,500,True),'iterations':number('iterations',10,1,300,True),'gravity':number('gravity',.989,-1,1),'weight':number('weight',.2,0,1),'scaleX':number('scaleX',.3,-10,10),'scaleY':number('scaleY',.3,-10,10)}
     signed=min(p['gravity'],p['scaleX'],p['scaleY'])<0
     wide=signed or p['count']*p['iterations']>16384
-    if wide and (timer or TIMING195.get()):raise ValueError('Wide Particle timer requires native timed scope')
+    if wide and timer:raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal' if erase or rgb else blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p

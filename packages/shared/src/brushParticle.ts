@@ -1,6 +1,6 @@
 import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
-import{BRUSH_BLEND_MODES,isNativePressureRateTiming}from'./brushBehavior.js'
+import{BRUSH_BLEND_MODES,isBrushBehavior,isNativePressureRateTiming}from'./brushBehavior.js'
 const particleBlendModes: ReadonlySet<unknown> = new Set(
   BRUSH_BLEND_MODES.filter(mode => mode !== 'hardMix' && mode !== 'hardMixPhotoshop' && mode !== 'kritaHardMix'),
 )
@@ -21,18 +21,21 @@ export function isBrushParticle(v:unknown,maximum=16384,signed=false):v is Brush
 export function hasParticleWideScope(value:unknown):boolean {
  if(!value||typeof value!=='object')return false
  const d=value as Record<string,unknown>
- const signed=d.version===272
- if(!signed&&d.version!==271||!isBrushParticle(d.particle,150000,signed))return false
- if(signed?Math.min(d.particle.gravity,d.particle.scaleX,d.particle.scaleY)>=0:d.particle.count*d.particle.iterations<=16384)return false
- const b=d.behavior as Record<string,unknown>|undefined,r=b?.rendering as Record<string,unknown>|undefined
- if(!b||!r||b.timing!==undefined||!['directOver','alphaDarken'].includes(String(r.accumulation))||
-    b.erase!==undefined&&(b.erase!==true||d.particle.composite!==undefined))return false
- const {erase:_,...behavior}=b
+ const b=d.behavior,r=b&&typeof b==='object'?Reflect.get(b,'rendering'):undefined
+ const native=d.version===195
+ if(native?(!isBrushBehavior(b)||b.timing?.version!==2):d.version!==271&&d.version!==272)return false
+ if(!b||typeof b!=='object'||!r||!['directOver','alphaDarken'].includes(r.accumulation))return false
+ if(!isBrushParticle(d.particle,150000,native||d.version===272))return false
+ const p=d.particle,signed=Math.min(p.gravity,p.scaleX,p.scaleY)<0
+ if(native ? !signed&&p.count*p.iterations<=16384 : d.version===272 ? !signed : p.count*p.iterations<=16384)return false
+ const {erase,timing,...behavior}=b as Record<string,unknown>
+ if(!native&&timing!==undefined||erase!==undefined&&(erase!==true||p.composite!==undefined))return false
  return hasParticleWash134Scope({...d,version:134,behavior:{...behavior,rendering:{...r,accumulation:'alphaDarken'}}},undefined,150000,signed)
 }
 export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.version===271||d.version===272)return hasParticleWideScope(d)
+ if(stationary&&hasParticleWideScope(d))return true
  if(d.particle===undefined)return true
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(record(b)&&record(b.rendering)&&b.rendering.accumulation==='alphaDarken')return hasParticleWash134Scope(d,policy)
