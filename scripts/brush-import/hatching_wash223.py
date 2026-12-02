@@ -14,7 +14,7 @@ def hatching_opaque_wash263_scope(d):
  h=d.get('hatching')
  if not isinstance(h,dict) or h.get('opaqueBackground',True) is not True:return False
  from krita_hatching import valid_hatching_composite
- if 'composite'in h and not valid_hatching_composite(h['composite'],wash=True):return False
+ if 'composite'in h and not valid_hatching_composite(h['composite']):return False
  if set(h)-{'composite','version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'} or type(h.get('version')) is not int or h['version']!=1:return False
  if 'nativeGeometry' in h:
   g=h['nativeGeometry']

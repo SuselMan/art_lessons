@@ -6,10 +6,9 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
-def valid_hatching_composite(value, *, wash=False):
+def valid_hatching_composite(value):
     from krita_experiment import BLENDS, EXPERIMENT_COMPOSITES
-    fixed_mask_modes={'normal'} if wash else {'normal','pixelCopy','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker'}
-    return isinstance(value,str) and value not in fixed_mask_modes and (value in BLENDS or value in EXPERIMENT_COMPOSITES)
+    return isinstance(value,str) and value!='normal' and (value in BLENDS or value in EXPERIMENT_COMPOSITES)
 
 def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
@@ -89,7 +88,7 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
     operation=params.get('CompositeOp','normal')
     erase=erase_flag or NATIVE_MODES.get(operation)=='erase'
     composite=None if erase or operation=='normal' else EXPERIMENT_RGB_MODES.get(operation,NATIVE_MODES.get(operation))
-    if not erase and operation!='normal' and not valid_hatching_composite(composite,wash=wash):raise ValueError('Unsupported Hatching composite: '+operation)
+    if not erase and operation!='normal' and not valid_hatching_composite(composite):raise ValueError('Unsupported Hatching composite: '+operation)
     if composite and enabled(params.get('MaskingBrush/Enabled')):raise ValueError('Hatching composite requires unmasked input')
     # Preserve the selected operator outside the private Pixel initializer.
     if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')

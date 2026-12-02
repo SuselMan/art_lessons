@@ -3,7 +3,7 @@ import {HATCHING_BACKGROUND_GLSL} from './hatchingBackground'
 export function hatchingStampFragment(source:string):string{
  const marker='  void main() {',amount='    float amount = shape * v_opacity;'
  if(source.split(marker).length!==2||source.split(amount).length!==2)throw Error('Hatching shader template mismatch')
- return source.replace(marker,`uniform vec4 u_hatch0;uniform vec4 u_hatch1;uniform vec4 u_hatch2;uniform vec2 u_hatchStyle;uniform vec4 u_hatchBackground;uniform vec4 u_hatchBackgroundRect;uniform float u_hatchBackgroundClipped;
+ return source.replace(marker,`uniform vec4 u_hatch0;uniform vec4 u_hatch1;uniform vec4 u_hatch2;uniform vec2 u_hatchStyle;uniform vec4 u_hatchBackground;uniform vec4 u_hatchBackgroundRect;uniform float u_hatchBackgroundClipped;uniform float u_hatchFixedMaskPass;
  ${HATCHING_BACKGROUND_GLSL}
  uniform vec4 u_hatchDabRect;
  uniform float u_hatchInteger;
@@ -94,6 +94,7 @@ export function hatchingStampFragment(source:string):string{
   vec2 local=hp-u_hatchDabRect.xy;
   if(any(lessThan(local,vec2(0.0)))||any(greaterThanEqual(local,u_hatchDabRect.zw)))discard;
  }
+ if(u_hatchFixedMaskPass>.5){gl_FragColor=vec4(clamp(shape,0.0,1.0));return;}
  float hatch=hatchingLineUnion(hatchLine(u_hatch0,hp),hatchLine(u_hatch1,hp),hatchLine(u_hatch2,hp));
  if(u_hatchBackground.a>=0.0){
   float inside=step(u_hatchBackgroundRect.x,hp.x)*step(u_hatchBackgroundRect.y,hp.y)*(1.0-step(u_hatchBackgroundRect.z,hp.x))*(1.0-step(u_hatchBackgroundRect.w,hp.y));

@@ -518,8 +518,15 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>31.5){gl_FragColor=base+vec4(pigment*alpha,alpha)*(1.0-base.a);return;}\n if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
-  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, extendedBrushCompositeUniforms + createBrushBlendGLSL())
-    .replace('vec3 blend=brushBlend(b,pigment,u_blend);', extendedBrushCompositeBody)
+  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, 'uniform float u_hatchCopyMask;\n'+extendedBrushCompositeUniforms + createBrushBlendGLSL())
+    .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+      if(u_hatchCopyMask>.5){
+        float mask=texture2D(u_secondaryCoverage,uv).a;
+        float opacity=u_rawAlphaControl.x;
+        gl_FragColor=base*(1.0-mask*opacity)+ink*opacity;
+        return;
+      }
+    `+extendedBrushCompositeBody)
 }
 
 export const extendedBrushCompositeUniforms = `uniform highp sampler2D u_moduloTable;

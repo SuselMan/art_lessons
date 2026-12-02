@@ -159,7 +159,7 @@ import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
 const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle','u_hatchDabRect','u_hatchInteger','u_hatchClipMask',
+const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchFixedMaskPass','u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle','u_hatchDabRect','u_hatchInteger','u_hatchClipMask',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
   'u_wickCap', 'u_tipPacking', 'u_dualTipPacking', 'u_lightnessMaterial',
@@ -406,7 +406,7 @@ export class BrushBehaviorPainter {
     this.cp = gl.getAttribLocation(this.composite, 'a_position')
   }
   /** Compile the bounded profile capability during explicit brush readiness. */
-  prepareCompositeEffects(native194=false):void{if(!native194){if(!this.extendedComposite){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true));this.extendedComposite={program,uniforms:getUniforms(gl,program,['u_moduloTable','u_rawAlphaControl','u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}};return;}if(!this.nativeComposite194){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true,true));this.nativeComposite194={program,uniforms:getUniforms(gl,program,['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}}}
+  prepareCompositeEffects(native194=false):void{if(!native194){if(!this.extendedComposite){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true));this.extendedComposite={program,uniforms:getUniforms(gl,program,['u_moduloTable','u_rawAlphaControl','u_hatchCopyMask','u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}};return;}if(!this.nativeComposite194){const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(true,true));this.nativeComposite194={program,uniforms:getUniforms(gl,program,['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase']),position:gl.getAttribLocation(program,'a_position')}}}
   prepareGreaterComposite198():void {
     if(this.greaterComposite198)return
     const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,createBrushCompositeFragment(false,false,true))
@@ -795,7 +795,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
-  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
+  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number],hatchCopyMask?:AccumulationBuffer):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
     const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite??brush.bristle?.composite??brush.hatching?.composite
     if(brush.markerComposite){
@@ -844,7 +844,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if ((brush.particle||brush.grid||pathComposite) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
         // Final Wash composites use the stroke opacity with full flow.
         // Particle and Grid Build-up also use full flow for each request.
-        const sourceOpacity=nativeRequestOpacity ?? opacity
+        const sourceOpacity=(brush.hatching ? rawAlphaControl?.[0] : undefined) ?? nativeRequestOpacity ?? opacity
         gl.uniform3f(c.u_rawAlphaControl, sourceOpacity, 1, sourceOpacity)
       } else if (rawAlphaControl) {
         gl.uniform3f(c.u_rawAlphaControl, ...rawAlphaControl)
@@ -856,8 +856,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_luminance, render?.luminance ? 1 : 0)
       gl.uniform1f(c.u_gammaCorrect, render?.gammaCorrect ? 1 : 0)
       gl.activeTexture(gl.TEXTURE6)
-      gl.bindTexture(gl.TEXTURE_2D,secondaryState ? secondaryState.tile(tile.buffer).texture : paper.texture)
+      gl.bindTexture(gl.TEXTURE_2D,hatchCopyMask?.texture ?? secondaryState?.tile(tile.buffer).texture ?? paper.texture)
       gl.uniform1i(c.u_secondaryCoverage,6)
+      gl.uniform1f(c.u_hatchCopyMask,hatchCopyMask?1:0)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
       gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||brush.version===265||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)
@@ -1625,6 +1626,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       })
     const perDabComposite = accumulation === 'directOver' && !directDynaComposite && (directPixelBlend || ordinaryLighten || dissolve || !!brush.hatching?.composite)
     const hatchComposite = brush.hatching?.composite
+    const directHatchCopy=accumulation==='directOver'&&hatchComposite==='pixelCopy'&&!effectiveErase
+    const directHatchRawAlpha=accumulation==='directOver'&&
+      (hatchComposite==='pixelAlphaDarken'||hatchComposite==='pixelMarker')&&!effectiveErase
     const hatchWashUsesCells = hatchComposite === 'pixelCopy' || hatchComposite === 'pixelDestinationIn' ||
       hatchComposite === 'pixelDestinationAtop'
     const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend||hatchWashUsesCells)
@@ -1739,7 +1743,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             painter.flow=Math.fround(placedFlow)
             wash={average:painter.average,canBlend:false}
           }
-        }else if(accumulation==='alphaDarken'||rawAlpha&&perDabComposite){
+        }else if(accumulation==='alphaDarken'||rawAlpha&&perDabComposite||directHatchRawAlpha){
           wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
         }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
@@ -1961,6 +1965,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const bindStampTarget=()=>{
         coverage.beginDraw()
         gl.useProgram(selected.program)
+        if(brush.hatching)gl.uniform1f(u.u_hatchFixedMaskPass,0)
         if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
         if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
           gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
@@ -2227,7 +2232,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             if(lastAverage!==average){gl.uniform1f(u.u_washAverage,average);lastAverage=average}
             if(lastMode!==mode){gl.uniform1f(u.u_washMode,mode);lastMode=mode}
           }
-          gl.uniform1f(u.u_ceiling, (rawAlpha||copyBlend)&&perDabComposite?1:s.ceiling)
+          gl.uniform1f(u.u_ceiling, (rawAlpha||copyBlend||directHatchCopy||directHatchRawAlpha)&&perDabComposite?1:s.ceiling)
           gl.uniform1f(u.u_paperPressure, s.pressure)
           gl.uniform3fv(u.u_color, s.color)
           gl.uniform2f(u.u_flip, s.flipX, s.flipY)
@@ -2387,7 +2392,22 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           tile.buffer.copyRegionInto(ceiling,x,y,x,y,width,height)
           gl.scissor(x,y,width,height)
           gl.enable(gl.SCISSOR_TEST)
+          let fixedMask:AccumulationBuffer|undefined
           try{
+            if(directHatchCopy){
+              fixedMask=scratch.brushCeilingCopy(tile.buffer)
+              const ink=coverage
+              coverage=fixedMask
+              try{
+                fixedMask.clear()
+                bindStampTarget()
+                gl.uniform1f(u.u_hatchFixedMaskPass,1)
+                drawStamps([stamp],false)
+              }finally{
+                fixedMask.endDraw()
+                coverage=ink
+              }
+            }
             coverage.clear()
             bindStampTarget()
             drawStamps([stamp],false)
@@ -2395,8 +2415,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             coverage.endDraw()
             gl.disable(gl.SCISSOR_TEST)
           }
-          const alphaControl=copyBlend?[stamp.ceiling,1,stamp.ceiling] as const:rawAlpha?[stamp.ceiling,clamp(stamp.flow),stamp.washAverage??stamp.ceiling] as const:undefined
-          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,seed,(dissolve||!!brush.hatching?.composite)&&effectiveErase,alphaControl)
+          const alphaControl=copyBlend||directHatchCopy?[stamp.ceiling,1,stamp.ceiling] as const
+            :directHatchRawAlpha?[stamp.ceiling,1,stamp.washAverage??stamp.ceiling] as const
+            :rawAlpha?[stamp.ceiling,clamp(stamp.flow),stamp.washAverage??stamp.ceiling] as const:undefined
+          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,seed,(dissolve||!!brush.hatching?.composite)&&effectiveErase,alphaControl,fixedMask)
           target.markContentPainted(patch)
         }
         continue
