@@ -797,7 +797,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
-    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite??brush.bristle?.composite
+    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite??brush.bristle?.composite??brush.hatching?.composite
     if(brush.markerComposite){
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
@@ -1623,7 +1623,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         version: 236,
         behavior: {...behavior, rendering: {...render, blendMode: 'allanon'}},
       })
-    const perDabComposite = accumulation === 'directOver' && !directDynaComposite && (directPixelBlend || ordinaryLighten || dissolve)
+    const perDabComposite = accumulation === 'directOver' && !directDynaComposite && (directPixelBlend || ordinaryLighten || dissolve || !!brush.hatching?.composite)
     const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend)
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
@@ -1898,9 +1898,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     const perDabTiles=new Map<AccumulationBuffer,{tile:PaintTarget;dabs:{stamp:BehaviorPlaced;patch:BrushBounds;seed:number}[]}>()
     if(perDabComposite){
+      const perDabDissolve=dissolve||brush.hatching?.composite==='dissolve'
       for(const stamp of tail.ready){
-        const seed = dissolve ? state.seed + (state.dissolveDabOrdinal ?? 0) : 0
-        if(dissolve)state.dissolveDabOrdinal=(state.dissolveDabOrdinal ?? 0)+1
+        const seed = perDabDissolve ? state.seed + (state.dissolveDabOrdinal ?? 0) : 0
+        if(perDabDissolve)state.dissolveDabOrdinal=(state.dissolveDabOrdinal ?? 0)+1
         const footprint=footprintFor(stamp,0)
         if(!footprint)continue
         const rect={minX:Math.floor(footprint.minX),minY:Math.floor(footprint.minY),maxX:Math.ceil(footprint.maxX),maxY:Math.ceil(footprint.maxY)}
@@ -2392,7 +2393,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             gl.disable(gl.SCISSOR_TEST)
           }
           const alphaControl=copyBlend?[stamp.ceiling,1,stamp.ceiling] as const:rawAlpha?[stamp.ceiling,clamp(stamp.flow),stamp.washAverage??stamp.ceiling] as const:undefined
-          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,seed,dissolve&&effectiveErase,alphaControl)
+          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite,undefined,seed,(dissolve||!!brush.hatching?.composite)&&effectiveErase,alphaControl)
           target.markContentPainted(patch)
         }
         continue

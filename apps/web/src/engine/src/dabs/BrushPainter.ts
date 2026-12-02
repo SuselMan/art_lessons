@@ -222,6 +222,9 @@ export class BrushPainter {
       if(curveComposite==='dissolve')this.prepareGreaterComposite198()
       else if(curveComposite){this.prepareCompositeEffects();this.preparePixelModulo(curveComposite)}
     }
+    const hatchingComposite=brush.hatching?.composite
+    if(hatchingComposite==='dissolve')this.prepareGreaterComposite198()
+    else if(hatchingComposite){this.prepareCompositeEffects();this.preparePixelModulo(hatchingComposite)}
     const bristleComposite=brush.bristle?.composite
     if(bristleComposite){
       this.prepareBristleWash()

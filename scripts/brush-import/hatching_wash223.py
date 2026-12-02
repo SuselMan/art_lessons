@@ -13,7 +13,9 @@ def hatching_opaque_wash263_scope(d):
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=263 or set(d)-{'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','behavior','hatching'}:return False
  h=d.get('hatching')
  if not isinstance(h,dict) or h.get('opaqueBackground',True) is not True:return False
- if set(h)-{'version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'} or type(h.get('version')) is not int or h['version']!=1:return False
+ from krita_hatching import valid_hatching_composite
+ if 'composite'in h and not valid_hatching_composite(h['composite']):return False
+ if set(h)-{'composite','version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'} or type(h.get('version')) is not int or h['version']!=1:return False
  if 'nativeGeometry' in h:
   g=h['nativeGeometry']
   if not isinstance(g,dict) or not (type(g.get('version')) is int and (g['version']==1 and set(g)=={'version','width','height','brushScale'} and type(g['brushScale']) is int and g['brushScale'] in (1,2) or g['version']==2 and set(g)=={'version','width','height'})) or any(type(g[k]) is not int or not 1<=g[k]<=10000 for k in ('width','height')):return False

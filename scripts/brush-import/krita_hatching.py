@@ -6,6 +6,11 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
+def valid_hatching_composite(value):
+    from krita_experiment import BLENDS, EXPERIMENT_COMPOSITES
+    fixed_mask_modes={'normal','pixelCopy','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker'}
+    return isinstance(value,str) and value not in fixed_mask_modes and (value in BLENDS or value in EXPERIMENT_COMPOSITES)
+
 def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False):
     from krita_import import preset,enabled,numeric,size_like_controls,_qt_guard_text
     from brush_numeric import qt_paintop_action
@@ -78,8 +83,13 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
     if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
         raise ValueError('Unsupported Hatching EraserMode encoding')
     erase_flag=enabled(erase_text)
-    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
-    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Hatching supports normal or erase compositing only')
+    from krita_experiment import EXPERIMENT_RGB_MODES, NATIVE_MODES
+    operation=params.get('CompositeOp','normal')
+    erase=erase_flag or NATIVE_MODES.get(operation)=='erase'
+    composite=None if erase or operation=='normal' else EXPERIMENT_RGB_MODES.get(operation,NATIVE_MODES.get(operation))
+    if not erase and operation!='normal' and not valid_hatching_composite(composite):raise ValueError('Unsupported Hatching composite: '+operation)
+    if composite and enabled(params.get('MaskingBrush/Enabled')):raise ValueError('Hatching composite requires unmasked input')
+    # Preserve the selected operator outside the private Pixel initializer.
     if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Hatching erase requires ordinary root')
     # Krita hands the generic texture to the dab cache and the Hatching paintop
     # fetches its mask dab from that same cache, so the texture multiplies the
@@ -130,7 +140,7 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
         if node.get('name')=='PaintOpAction':
             if node.get('type')=='bytearray':node.attrib.pop('type')
             node.text='1'
-        if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+        if (erase or composite) and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
         if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
             node.attrib.pop('type',None);node.text='1'
@@ -233,6 +243,7 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
             elif native_image_geometry:
                 h['nativeGeometry']={'version':2,'width':native_image_geometry['width'],'height':native_image_geometry['height']}
     if dynamics:h['dynamics']=dynamics
+    if composite:h['composite']=composite
     d['hatching']=h
     if erase:
         d['behavior']['erase']=True
@@ -259,6 +270,7 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
         if not hatching_texture222_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):raise ValueError('Hatching Texture222 requires supported root alpha texture')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+notes
     result['compatibility'].append(compatibility('hatching','World origin, separation bins, integer thickness, crosshatch order/thresholds, moire and checked angle sensors retained. Integer Hatching clips and rounds endpoints inside the dab before rasterizing. Subpixel Hatching retains analytical lines; dense patterns and antialias coverage can differ from native DDA; opaque background uses gesture-captured Grafetto brush background (white default, custom through API).'))
+    if composite:result['compatibility'].append(compatibility('hatchingComposite','Selected canvas composite is applied per masked hatch dab in Build-up or after accumulation in Wash. Dissolve uses deterministic replay noise.','supported'))
     if 'texture' in d:
         # 'approximate', not 'supported': the clip semantics are implemented, but no
         # native Krita dab and no GPU-side comparison was run, so the native phase,
