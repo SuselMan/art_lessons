@@ -35,7 +35,7 @@ def hatching_opaque_wash263_scope(d):
  dynamics=h.get('dynamics',{})
  if not isinstance(dynamics,dict) or set(dynamics)-{'angle','cross','separation','thickness'} or any(not isinstance(v,list) or len(v)>4 for v in dynamics.values()):return False
  behavior=d.get('behavior')
- if not isinstance(behavior,dict) or set(behavior)-{'version','speedInput','strokeInput','rendering','spacing','dynamics','modulations','erase'} or 'erase' in behavior and behavior['erase'] is not True or type(behavior.get('version')) is not int or behavior['version']!=2:return False
+ if not isinstance(behavior,dict) or set(behavior)-{'version','speedInput','strokeInput','rendering','spacing','dynamics','modulations','erase','precision'} or 'erase' in behavior and behavior['erase'] is not True or type(behavior.get('version')) is not int or behavior['version']!=2:return False
  if 'strokeInput' in behavior and (behavior['strokeInput']!={'version':1,'initialDirection':'cursorHistory'} or type(behavior['strokeInput'].get('version')) is not int):return False
  render=behavior.get('rendering')
  if not isinstance(render,dict) or set(render)!={'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'} or render.get('burntEdgesMode')!='multiply':return False

@@ -70,10 +70,10 @@ export function applyPixelPrecision(stamp: PrecisionStamp, policy: Precision, ti
 }
 
 /**
- * Filter's fixed selection uses the current request origin and the cached
+ * A fixed selection uses the current request origin and the cached
  * mask dimensions. Its colour is always black in the native alpha8 space.
  */
-export function placeFilterPrecision(stamp: PrecisionStamp, policy: Precision, tipAspect: number, last: PixelPrecisionDab | undefined, geometry: PrecisionGeometry) {
+export function placeMaskPrecision(stamp: PrecisionStamp, policy: Precision, tipAspect: number, last: PixelPrecisionDab | undefined, geometry: PrecisionGeometry) {
   const frame = geometry.frame ?? pixelPrecisionAllocation(stamp, geometry)
   const maskStamp: PrecisionStamp = { ...stamp, color: [0, 0, 0] }
   const cache = applyPixelPrecision(maskStamp, policy, tipAspect, last, { frame })

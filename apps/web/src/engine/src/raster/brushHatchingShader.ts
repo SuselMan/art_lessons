@@ -7,6 +7,7 @@ export function hatchingStampFragment(source:string):string{
  ${HATCHING_BACKGROUND_GLSL}
  uniform vec4 u_hatchDabRect;
  uniform float u_hatchInteger;
+ uniform float u_hatchClipMask;
 
  vec2 hatchClipAxis(float coordinate,float direction,float extent){
   if(abs(direction)<1e-7){
@@ -89,6 +90,10 @@ export function hatchingStampFragment(source:string):string{
   return 1.0-remaining;
  }
  ${marker}`).replace(amount,`vec2 hp=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y);
+ if(u_hatchClipMask>.5){
+  vec2 local=hp-u_hatchDabRect.xy;
+  if(any(lessThan(local,vec2(0.0)))||any(greaterThanEqual(local,u_hatchDabRect.zw)))discard;
+ }
  float hatch=hatchingLineUnion(hatchLine(u_hatch0,hp),hatchLine(u_hatch1,hp),hatchLine(u_hatch2,hp));
  if(u_hatchBackground.a>=0.0){
   float inside=step(u_hatchBackgroundRect.x,hp.x)*step(u_hatchBackgroundRect.y,hp.y)*(1.0-step(u_hatchBackgroundRect.z,hp.x))*(1.0-step(u_hatchBackgroundRect.w,hp.y));

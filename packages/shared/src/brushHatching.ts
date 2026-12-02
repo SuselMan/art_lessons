@@ -101,7 +101,7 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  if(t.profile!==undefined){const p=t.profile as Record<string,unknown>;if(t.kind!=='procedural'||t.mask!==undefined||!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['kind','shape','horizontalFade','verticalFade','antialias'].includes(k))||p.kind!=='standard'||!['ellipse','rectangle'].includes(String(p.shape))||!n(p.horizontalFade,0,1)||!n(p.verticalFade,0,1)||typeof p.antialias!=='boolean')return false}
  if(t.kind==='procedural'&&t.profile===undefined)return false
  if(!n(d.spacing,.000001,2)||!n(d.flow,0,1)||!['pass','stamp'].includes(String(d.flowPer))||!n(d.opacity,0,1)||!n(d.pressureSmoothingPx,0,100)||!isBrushCurve(d.sizeByPressure,8)||!isBrushCurve(d.flowByPressure)||!isBrushCurve(d.opacityByPressure)||!isBrushBehavior(d.behavior))return false
- if(Object.keys(d.behavior).some(k=>!['version','speedInput','strokeInput','rendering','spacing','dynamics','modulations','erase'].includes(k))||d.behavior.erase!==undefined&&d.behavior.erase!==true||d.behavior.strokeInput?.fanCorners!==undefined)return false
+ if(Object.keys(d.behavior).some(k=>!['version','speedInput','strokeInput','rendering','spacing','dynamics','modulations','erase','precision'].includes(k))||d.behavior.erase!==undefined&&d.behavior.erase!==true||d.behavior.strokeInput?.fanCorners!==undefined)return false
  const render=d.behavior.rendering
  if(!render||Object.keys(render).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||render.burntEdgesMode!=='multiply')return false
  if(d.flowSpan!==undefined&&!n(d.flowSpan,.01,1))return false

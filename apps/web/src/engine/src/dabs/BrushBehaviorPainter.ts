@@ -147,7 +147,7 @@ import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
 import type { PencilPreset } from '../presets/pencilPresets'
-import { applyPixelPrecision, pixelPrecisionAllocation, placeFilterPrecision } from './pixelPrecision'
+import { applyPixelPrecision, pixelPrecisionAllocation, placeMaskPrecision } from './pixelPrecision'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
 import { digitalBrushCeiling, brushDabRandom, curveAt, type BrushPressureSettings } from '../presets/digitalBrushPresets'
 import type { BrushTextureId, TipMaskId } from '../presets/tipMasks'
@@ -157,7 +157,7 @@ import { DAB_VERT } from '../raster/shaders'
 import { createProgram, getUniforms } from '../raster/utils'
 import type { BrushContext, BrushScratch } from './BrushPainter'
 const NOISE_UNIFORMS=['u_gihFrame','u_gihSampleX','u_gihSampleY','u_originalRgbaTip','u_rectangleCoefficients','u_rectangleGeometry','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle','u_hatchDabRect','u_hatchInteger',
+const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatchBackground', 'u_hatchBackgroundRect','u_hatchBackgroundClipped', 'u_tipSoftnessBasis','u_dualSoftnessBasis','u_tipSoftness','u_dualSoftness', 'u_hatch0','u_hatch1','u_hatch2','u_hatchStyle','u_hatchDabRect','u_hatchInteger','u_hatchClipMask',
   'u_circleClipped', 'u_circleClip0', 'u_circleClip1', 'u_circleClip2', 'u_circleClip3',
   'u_gaussianGeometry', 'u_tipProfile', 'u_dualProfile', 'u_wickPx',
   'u_wickCap', 'u_tipPacking', 'u_dualTipPacking', 'u_lightnessMaterial',
@@ -550,7 +550,7 @@ export class BrushBehaviorPainter {
         const placed = {...stamp, radius}
         const frame = filterFrames ? variableGihStamp(brush, filterFrames, placed) : undefined
         if (precision) {
-          const placement = placeFilterPrecision(placed, precision, brush.tip.aspect, probe.pixelPrecisionDab, {
+          const placement = placeMaskPrecision(placed, precision, brush.tip.aspect, probe.pixelPrecisionDab, {
             frame, spikes: brush.tip.autoShape?.spikes,
             sourceRect: brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
             mirrorX: brush.behavior?.mirror?.horizontal && stamp.flipX < 0,
@@ -1462,7 +1462,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const accumulation=behavior.rendering?.accumulation
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
-    const filterPrecisionRects = brush.filter && behavior.precision ? new WeakMap<BehaviorPlaced, BrushBounds>() : undefined
+    const maskPrecisionRects = (brush.filter || brush.hatching) && behavior.precision ? new WeakMap<BehaviorPlaced, BrushBounds>() : undefined
     const gihPlans=new WeakMap<BehaviorPlaced,ReturnType<typeof variableGihStamp>>()
     const gihPlan=(stamp:BehaviorPlaced)=>{if(!gihFrames)return undefined;let p=gihPlans.get(stamp);if(!p){p=variableGihStamp(brush,gihFrames,stamp);gihPlans.set(stamp,p)}return p}
     const allocationFor=(stamp:BehaviorPlaced)=>brush.tip.autoShape?autoSpikeAllocation(stamp.radius,stamp.aspect,brush.tip.autoShape.spikes):stamp
@@ -1476,7 +1476,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
       if(hasBristleNativePointCoverage(brush)){const line=(stamp as BehaviorPlaced&{bristleTrajectory142?:{start:readonly[number,number];end:readonly[number,number]}}).bristleTrajectory142;if(!line)throw Error('Missing native AA142 footprint');return bristleNativeAA142Bounds(line,pad)}
-      const precise = filterPrecisionRects?.get(stamp)
+      const precise = maskPrecisionRects?.get(stamp)
       if (precise) return precise
       const selected=gihPlan(stamp);if(selected)return {minX:selected.x-pad,minY:selected.y-pad,maxX:selected.x+selected.width+pad,maxY:selected.y+selected.height+pad}
       const allocation=allocationFor(stamp)
@@ -1598,10 +1598,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         mirrorX: behavior.mirror?.horizontal && stamp.flipX < 0,
         mirrorY: behavior.mirror?.vertical && stamp.flipY < 0,
       }
-      if (brush.filter) {
-        const placement = placeFilterPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, geometry)
+      if (maskPrecisionRects) {
+        const placement = placeMaskPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, geometry)
         state.pixelPrecisionDab = placement.cache
-        filterPrecisionRects?.set(stamp, placement.rect)
+        maskPrecisionRects.set(stamp, placement.rect)
       } else {
         state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, geometry)
       }
@@ -1869,11 +1869,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
           if(brush.hatching&&s.hatching){
             gl.uniform4f(u.u_hatchBackground,...hatchingBackgroundUniform(brush.hatching,execution?.brushSource))
-            const geometry=brush.hatching.nativeGeometry
-            const stampBounds=footprintFor(s,0) ?? footprint
+            const precise = maskPrecisionRects?.get(s)
+            const geometry = precise ? undefined : brush.hatching.nativeGeometry
+            const stampBounds = precise ?? footprintFor(s,0) ?? footprint
             let left=Math.floor(stampBounds.minX),top=Math.floor(stampBounds.minY)
             let right=Math.ceil(stampBounds.maxX),bottom=Math.ceil(stampBounds.maxY)
-            if(geometry){
+            gl.uniform1f(u.u_hatchClipMask, precise ? 1 : 0)
+            if (precise) {
+              // Krita fills the background up to (width - 1, height - 1).
+              gl.uniform4f(u.u_hatchBackgroundRect,left-tile.originX,top-tile.originY,right-1-tile.originX,bottom-1-tile.originY)
+              gl.uniform1f(u.u_hatchBackgroundClipped,1)
+            } else if(geometry){
               if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
               // The pipe's nominal scale is based on its first frame, while
               // the selected frame supplies the dimensions of this dab.
