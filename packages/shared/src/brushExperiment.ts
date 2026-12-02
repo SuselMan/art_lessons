@@ -1,17 +1,26 @@
 import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
 import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
-export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
+import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
+
+type ExperimentComposite = Exclude<MarkerComposite, 'copy' | 'greater' | 'dissolve'> | 'kritaHardMix' | 'hardMixPhotoshop'
+
+function isExperimentComposite(value: unknown): value is ExperimentComposite {
+ if (value === 'kritaHardMix' || value === 'hardMixPhotoshop') return true
+ return isMarkerComposite(value) && value !== 'copy' && value !== 'greater' && value !== 'dissolve'
+}
+
+export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;composite?:ExperimentComposite;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
 export function isBrushExperiment(value:unknown):value is BrushExperiment{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(v).every(k=>['version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy'].includes(k))&&((v.fill===undefined&&v.patternPolicy===undefined)||(v.fill==='canvasPattern'&&v.patternPolicy==='captured-world-repeat-v1'))&&v.version===1&&n(v.displace,0,100)&&n(v.speed,0,100)&&n(v.smoothing,0,1000)&&['displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'].every(k=>typeof v[k]==='boolean')
+ return Object.keys(v).every(k=>['version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy','composite'].includes(k))&&(v.composite===undefined||isExperimentComposite(v.composite))&&((v.fill===undefined&&v.patternPolicy===undefined)||(v.fill==='canvasPattern'&&v.patternPolicy==='captured-world-repeat-v1'))&&v.version===1&&n(v.displace,0,100)&&n(v.speed,0,100)&&n(v.smoothing,0,1000)&&['displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'].every(k=>typeof v[k]==='boolean')
 }
 export function isExperimentDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.experiment===undefined)return true
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  return isBrushExperiment(d.experiment)&&(d.experiment.fill===undefined||typeof d.version==='number'&&d.version>=158)&&d.model==='stamp'&&['mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&(stationary||b.timing===undefined)&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&(
-  b.rendering.blendMode==='normal'||(b.erase===undefined&&BRUSH_BLEND_MODES.includes(b.rendering.blendMode as BrushBlendMode)&&
+  d.experiment.composite!==undefined ? b.rendering.blendMode==='normal'&&b.erase===undefined : b.rendering.blendMode==='normal'||(b.erase===undefined&&BRUSH_BLEND_MODES.includes(b.rendering.blendMode as BrushBlendMode)&&
     !['hardMix','hardMixPhotoshop','kritaHardMix'].includes(String(b.rendering.blendMode)))
  )
 }

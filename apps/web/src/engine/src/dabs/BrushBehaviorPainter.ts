@@ -784,6 +784,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
+    }else if(brush.experiment?.composite){
+      extendedComposite=this.extendedComposite
+      if(!extendedComposite)throw Error('Experiment Wash composite not prepared')
     }else if(brush.particle?.composite||brush.grid?.composite){
       const operator=brush.particle?.composite??brush.grid?.composite
       extendedComposite=operator==='dissolve'?this.greaterComposite198:this.extendedComposite
@@ -793,7 +796,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
       if (extendedComposite && extendedComposite === this.extendedComposite) {
-        const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? render?.blendMode
+        const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? brush.experiment?.composite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
           const table = this.moduloTextures.get(mode)
           if (!table) throw Error('Pixel Modulo table is not prepared')
@@ -814,8 +817,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??render?.pixelComposite??render?.blendMode
-      const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
+      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??brush.experiment?.composite??render?.pixelComposite??render?.blendMode
+      const code=brush.experiment?.composite==='behind'?115:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       // Krita 3.1 used a different midpoint and reciprocal rule for these RGB operators.
       const legacyCode = brush.version===278 && brush.dyna ?
         finalMode==='grainMerge'?280:finalMode==='grainExtract'?281:finalMode==='parallel'?282:code : code

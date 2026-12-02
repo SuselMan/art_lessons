@@ -1289,15 +1289,17 @@ def portable_bundle(path,catalog):
         if type(d.get('version'))!=int or not 1<=d['version']<=1024 or d.get('model') not in ('stamp','mixer') or not isinstance(d.get('tip'),dict): raise ValueError('Unsupported portable descriptor')
         ex=d.get('experiment')
         if isinstance(ex,dict):
-            from krita_experiment import EXPERIMENT_BLENDS
+            from krita_experiment import EXPERIMENT_BLENDS, EXPERIMENT_COMPOSITES
             experiment_behavior=d.get('behavior',{})
             experiment_render=experiment_behavior.get('rendering',{})
             experiment_blend=experiment_render.get('blendMode')
+            if 'composite' in ex and (depth or not isinstance(ex['composite'],str) or ex['composite'] not in EXPERIMENT_COMPOSITES or experiment_blend!='normal' or 'erase' in experiment_behavior or experiment_render.get('accumulation')!='directOver'):
+                raise ValueError('Invalid extended Experiment Wash composite')
             if experiment_blend!='normal' and (depth or not isinstance(experiment_blend,str) or experiment_blend not in EXPERIMENT_BLENDS or 'erase' in experiment_behavior or experiment_render.get('accumulation')!='directOver'):
                 raise ValueError('Invalid Experiment Wash composite')
         if isinstance(ex,dict)and ('fill'in ex or 'patternPolicy'in ex):
             bh=d.get('behavior',{});tip=d.get('tip',{});render=bh.get('rendering',{})
-            if depth or d['version']<158 or ex.get('fill')!='canvasPattern'or ex.get('patternPolicy')!='captured-world-repeat-v1'or set(ex)!={'version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy'}or ex.get('version')!=1 or any(type(ex[k])is not bool for k in('displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'))or any(type(ex[k])not in(int,float)or not math.isfinite(ex[k])or not 0<=ex[k]<=hi for k,hi in [('displace',100),('speed',100),('smoothing',1000)])or d.get('model')!='stamp'or d.get('paperInteraction')!=0 or tip.get('kind')!='round'or tip.get('aspect')!=1 or 'profile'in tip or any(k not in('version','rendering') and not(k=='erase' and d['version']==292 and bh[k] is True) for k in bh)or bh.get('version')!=2 or render.get('accumulation')!='directOver'or render.get('wetEdges',0)!=0 or render.get('burntEdges',0)!=0 or any(k in d for k in('mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Invalid portable CurrentPattern158 scope')
+            if depth or d['version']<158 or ex.get('fill')!='canvasPattern'or ex.get('patternPolicy')!='captured-world-repeat-v1'or set(ex)-{'composite'}!={'version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy'}or ex.get('version')!=1 or any(type(ex[k])is not bool for k in('displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'))or any(type(ex[k])not in(int,float)or not math.isfinite(ex[k])or not 0<=ex[k]<=hi for k,hi in [('displace',100),('speed',100),('smoothing',1000)])or d.get('model')!='stamp'or d.get('paperInteraction')!=0 or tip.get('kind')!='round'or tip.get('aspect')!=1 or 'profile'in tip or any(k not in('version','rendering') and not(k=='erase' and d['version']==292 and bh[k] is True) for k in bh)or bh.get('version')!=2 or render.get('accumulation')!='directOver'or render.get('wetEdges',0)!=0 or render.get('burntEdges',0)!=0 or any(k in d for k in('mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','deform','filter','clone','mypaint','tangentNormal')):raise ValueError('Invalid portable CurrentPattern158 scope')
 
         from captured_bristle import validate_portable_bristle
         validate_portable_bristle(d,trusted_raw_assets)

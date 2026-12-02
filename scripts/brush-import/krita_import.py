@@ -1523,7 +1523,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if depth and numeric(params.get('Experiment/fillType'),0)==1:raise ValueError('Canvas Pattern158 requires root Experiment')
         from krita_experiment import experiment_preset
         result=experiment_preset(data,root,params,name,catalog,external)
-        if depth and result['descriptor']['version']==292:raise ValueError('Experiment erase requires a root preset')
+        if depth:
+            experiment=result['descriptor']
+            if experiment['version']==292 or 'composite' in experiment['experiment'] or experiment['behavior']['rendering']['blendMode']!='normal':
+                raise ValueError('Experiment Wash composition requires a root preset')
         return with_resource_notes(result)
     if engine == 'particlebrush':
         if enabled(params.get('MaskingBrush/Enabled')) and params.get('PaintOpAction','2')=='2':

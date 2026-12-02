@@ -48,25 +48,29 @@ class Pattern158Tests(unittest.TestCase):
    root=Path(directory)
    native=Catalog(root/'native')
    for fill in (0,1):
-    for erase in (False,True):
-     path=root/f'timed-{fill}-{erase}.kpp'
+    for mode in ('erase','multiply','grain_merge'):
+     path=root/f'timed-{fill}-{mode}.kpp'
      fields=(f'<param name="Experiment/fillType">{fill}</param>'
              '<param name="PaintOpSettings/isAirbrushing">true</param>'
              '<param name="PaintOpSettings/rate">20</param>')
-     path.write_bytes(kpp(engine='experimentbrush',mode='erase' if erase else 'multiply',resources=fields))
+     path.write_bytes(kpp(engine='experimentbrush',mode=mode,resources=fields))
      convert_krita(path,native)
    self.assertFalse(native.skipped)
    bundle=root/'bundle.json'
    bundle.write_text(json.dumps({'library':native.write(),'assets':{}}))
    out=Catalog(root/'out')
    portable_bundle(bundle,out)
-   self.assertEqual(len(out.brushes),4)
+   self.assertEqual(len(out.brushes),6)
    for brush in out.brushes:
     descriptor=brush['descriptor']
     behavior=descriptor['behavior']
     self.assertEqual(descriptor['version'],195)
     self.assertEqual(behavior['timing']['hostRate'],20)
-    self.assertEqual(behavior['rendering']['blendMode'],'normal' if behavior.get('erase') else 'multiply')
+    if descriptor['experiment'].get('composite') is not None:
+     self.assertEqual(descriptor['experiment']['composite'],'grainMerge')
+     self.assertNotIn('erase',behavior)
+    self.assertEqual(behavior['rendering']['blendMode'],'normal' if behavior.get('erase') or descriptor['experiment'].get('composite') else 'multiply')
+   self.assertEqual(sum(b['descriptor']['experiment'].get('composite')=='grainMerge' for b in out.brushes),2)
 
  def test_portable_policy_negatives_are_before_outputs(self):
   with tempfile.TemporaryDirectory()as directory:

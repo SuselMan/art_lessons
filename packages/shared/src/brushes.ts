@@ -1183,7 +1183,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         if(secondary.hatching&&secondary.behavior?.mirror)return false
         if(secondary.sketch?.mode==='mask')return false
         if(secondary.filter?.kind==='invert'||secondary.filter?.kind==='desaturate'||secondary.filter?.kind==='posterize')return false
-        if(secondary.experiment?.fill!==undefined)return false
+        if(secondary.experiment?.fill!==undefined||secondary.experiment?.composite!==undefined||secondary.experiment&&secondary.behavior?.rendering?.blendMode!=='normal')return false
         if(secondary.model==='stamp'&&secondary.tip?.color&&'gradient'in secondary.tip.color)return false
         if (d.model !== 'stamp' && (secondary.tip?.profile?.kind === 'gaussian'||secondary.tip?.profile?.kind === 'radialCurveSoftness'||secondary.tip?.autoShape!==undefined)) return false
         if (['gaussian2D','curveRectangle','curveRectangleSoftness'].includes(secondary.tip?.profile?.kind??'')||secondary.tip?.autoNoise!==undefined||(d.model!=='stamp'&&secondary.texture?.eraseId!==undefined))return false
