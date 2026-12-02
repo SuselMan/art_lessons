@@ -3308,7 +3308,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('gihEqualSensorOriginalRgba','Equal original ImageStamp RGBA frames retain selected RGB and alpha under121 sensor policies, using the existing prepared RGBA cache and finite leases. Foreground colour is not substituted. Qt filtering, native ICC and byte projection differ.'))
     lightness_gih_wash=(not COMPONENT190.get() and engine=='paintbrush' and depth==0 and _allow_texture_material
                         and 'animation' in d['tip'] and d['tip'].get('material',{}).get('kind')=='lightness'
-                        and behavior.get('rendering',{}).get('accumulation')=='alphaDarken')
+                        and behavior.get('rendering',{}).get('accumulation')=='alphaDarken' and not behavior.get('dual'))
     if lightness_gih_wash:
         d['version']=max(d['version'],138)
         is_native_lightness_gih=is_unequal_lightness_gih124 if 'geometry' in d['tip']['animation'] else is_equal_lightness_gih123
