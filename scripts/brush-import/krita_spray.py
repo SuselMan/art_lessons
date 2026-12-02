@@ -252,13 +252,11 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     def flag(key):
         if legacy:return _native_bool(params,prefix+key)
         return _native_bool(params,'ShapeDynamics/enabled') and _native_bool(params,prefix+key)
-    fixed_angle=0
-    if flag('fixedRotation'):
-        fixed_angle=integer(prefix+'fixedAngle') & 0xffff
-        if fixed_angle>360:
-            if any(flag(k) for k in ('randomRotation','followCursor','followDrawingAngle')):
-                raise ValueError('Spray quint16 fixed angle with interpolation is unsupported')
-            fixed_angle%=360
+    fixed_angle=integer(prefix+'fixedAngle') & 0xffff if flag('fixedRotation') else 0
+    # Krita interpolates raw radians before rendering the rotated particle.
+    # Complete turns are interchangeable only when no interpolation follows.
+    reduced_angle=fixed_angle>360 and not any(flag(k) for k in ('randomRotation','followCursor','followDrawingAngle'))
+    if reduced_angle:fixed_angle%=360
     color=enabled(params.get('ColorOption/useRandomHSV'))
     spray={'version':3,'diameter':diameter,'scale':scale,'aspect':number('Spray/aspect',0,0,4),'angle':math.radians(number('Spray/rotation',0,-360,360)),
            'count':int(number('Spray/particleCount',0,0,1024)),'jitter':number('Spray/jitterMoveAmount',0,0,5) if enabled(params.get('Spray/jitterMovement')) else 0,
@@ -311,6 +309,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
     if source_flags.get('sampleInput') and not image_shape and spray['color'].get('sourcePolicy') is None:result['compatibility'].append(compatibility('spraySourceTiming','Canvas colour is captured before each Spray request; native Krita reads the original layer at stroke start. Overlapping requests can differ.','approximate'))
     if spray['color'].get('sourcePolicy'):result['compatibility'].append(compatibility('spraySourceTiming','Canvas colour uses the verified canonical stroke-BEGIN layer with fixed source membership; request RNG, particle order and recorded background remain unchanged. Native ICC/concurrent-layer byte identity is not claimed.','approximate'))
     if d['version']==155:result['compatibility'].append(compatibility('sprayRectangleNoise','Static Gaussian2D or rectangular curve is evaluated per particle with the existing captured-seed full-grid D16/R8 attenuation/density law; native mutable RNG, scalar/SIMD and raster byte identity are qualified.','supported'))
+    if reduced_angle:result['compatibility'].append(compatibility('sprayFixedAngleTurns','Complete fixed-angle turns are normalized when no angle interpolation follows.','approximate'))
     if source_curve_aa:result['compatibility'].append(compatibility('sprayCurveAA','Authored radial curve retained; native supersampled edge AA remains approximate.'))
     if source_randomness and not d['tip'].get('autoNoise'):result['compatibility'].append(compatibility('sprayTipRandomness','Authored tip profile retained; internal source-mask density/randomness is not reproduced.','unsupported'))
     result['warnings']=[n['feature']+': '+n['detail'] for n in result['compatibility'] if n['status']!='supported']

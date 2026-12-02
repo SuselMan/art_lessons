@@ -15,7 +15,7 @@ def _spray133_metadata(s):
     if not obj(r)or set(r)-{'maximum','samples'}or not n(r.get('maximum'),.001,10)or not cdf(r.get('samples'))or not cdf(s.get('angular')):return False
     p=s.get('particle');c=s.get('color');d=s.get('dynamics')
     if not obj(p)or set(p)-{'shape','width','height','proportional'}or p.get('shape')not in('ellipse','rectangle','pixel','bilinear','tip')or not n(p.get('width'),0 if s['version']==3 else .01,10000)or not n(p.get('height'),0 if s['version']==3 else .01,10000)or type(p.get('proportional'))is not bool:return False
-    if not obj(d)or set(d)-{'randomSize','fixedAngle','randomAngle','radialAngle','pathAngle'}or type(d.get('randomSize'))is not bool or not n(d.get('fixedAngle'),-math.pi*2,math.pi*2)or any(not n(d.get(k),0,1)for k in('randomAngle','radialAngle','pathAngle')):return False
+    if not obj(d)or set(d)-{'randomSize','fixedAngle','randomAngle','radialAngle','pathAngle'}or type(d.get('randomSize'))is not bool or not n(d.get('fixedAngle'),-math.pi*2,math.radians(65535) if s['version']==3 else math.pi*2)or any(not n(d.get(k),0,1)for k in('randomAngle','radialAngle','pathAngle')):return False
     return obj(c)and not set(c)-{'perParticle','hue','saturation','value','randomOpacity'}and all(type(c.get(k))is bool for k in('perParticle','randomOpacity'))and all(n(c.get(k),-1,1)for k in('hue','saturation','value'))
 
 def spray_wash133_scope(d):
