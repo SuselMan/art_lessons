@@ -59,6 +59,25 @@ class MyPaintTests(unittest.TestCase):
                 self.assertAlmostEqual(out['descriptor']['mypaint']['baseRadius'], math.exp(expected_radius))
                 self.assertEqual(any(n['feature'] == 'mypaintDefaults' for n in out['compatibility']), expected_radius == 2)
 
+    def test_native_json_comments_and_trailing_commas(self):
+        raw = (b'/* preset */ {"comment":"literal /* text */ // text", // settings' + b'\n'
+               b'"version":3,"settings":{"radius_logarithmic":{"base_value":1,'
+               b'"inputs":{"pressure":[[0,0],[1,1],],},},},} ignored')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            loose = root/'own.myb'
+            loose.write_bytes(raw)
+            catalog = Catalog(root/'raw')
+            convert_krita(loose, catalog)
+            self.assertEqual(catalog.skipped, [])
+            self.assertAlmostEqual(catalog.brushes[0]['descriptor']['mypaint']['baseRadius'], math.e)
+            encoded = base64.b64encode(raw).decode()
+            source = kpp(engine='mypaintbrush', resources=f'<param name="MyPaint/json" type="bytearray">{encoded}</param>')
+            out = preset(source, 'embedded.kpp', Catalog(root/'embedded'), {})
+            self.assertAlmostEqual(out['descriptor']['mypaint']['baseRadius'], math.e)
+            with self.assertRaises(ValueError):
+                mypaint_preset(raw, 'generic.myb', Catalog(root/'generic'))
+
     def test_bundle_raw_json(self):
         with tempfile.TemporaryDirectory()as tmp:
             path=Path(tmp)/'test.bundle'

@@ -32,11 +32,58 @@ def _krita_myb_curve_round_trip(points):
     return result
 
 
+_JSON_C_TOKEN = re.compile(
+    r'"(?:[^"\\]|\\[\s\S])*"|//[^\n]*'
+    r'|[ \t\r\n]+|[^"\/{}\[\], \t\r\n]+|[{}\[\],]'
+)
+
+
+def _normalize_native_json(source):
+    """Translate json-c comments and trailing commas outside strings."""
+    parts = []
+    previous = ''
+    removable_comma = None
+    depth = 0
+    pos = 0
+    while pos < len(source):
+        if source.startswith('/*', pos):
+            close = source.find('*/', pos + 2)
+            if close < 0:
+                raise ValueError('Unterminated native MyPaint JSON comment')
+            pos = close + 2
+            parts.append(' ')
+            continue
+        token = _JSON_C_TOKEN.match(source, pos)
+        if token is None:
+            raise ValueError('Invalid native MyPaint JSON token')
+        pos = token.end()
+        value = token[0]
+        if value[0] == '/' or value[0] in ' \t\r\n':
+            parts.append(' ')
+            continue
+        if value in ('}', ']') and removable_comma is not None:
+            parts[removable_comma] = ''
+        removable_comma = len(parts) if value == ',' and previous not in ('', '{', '[', ',', ':') else None
+        parts.append(value)
+        previous = value
+        if value in ('{', '['):
+            depth += 1
+        elif value in ('}', ']'):
+            depth -= 1
+            if depth <= 0:
+                break
+    return ''.join(parts)
+
+
 def _native_myb_document(payload):
     # json-c reads the first value in a NUL-terminated string and ignores
     # trailing bytes. Keep standard JSON parsing for non-Krita MyPaint.
     source = payload.decode('utf-8', errors='surrogateescape')
-    document, _ = json.JSONDecoder().raw_decode(source)
+    decoder = json.JSONDecoder()
+    try:
+        document, _ = decoder.raw_decode(source)
+    except json.JSONDecodeError:
+        document, _ = decoder.raw_decode(_normalize_native_json(source).lstrip())
     return document
 
 
