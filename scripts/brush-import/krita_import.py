@@ -1195,6 +1195,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     exact.append(key)
             return exact
 
+        def prefer_pattern_display_name(candidates):
+            if not name or len(candidates) < 2:
+                return candidates
+            named = []
+            for key, payload in candidates:
+                filename = PurePosixPath(key).name
+                suffix = PurePosixPath(filename).suffix.lower()
+                if suffix == '.pat':
+                    display_name = _valid_pat_header_name(payload, len(payload), filename)
+                elif suffix in ('.png', '.bmp', '.tif', '.tiff', '.jpg', '.jpeg'):
+                    display_name = filename
+                else:
+                    continue
+                if display_name == name:
+                    named.append((key, payload))
+            return named or candidates
+
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set())) and (not brush or reference_resource_types[key] & {None, 'brushes'})]
@@ -1202,7 +1219,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if pattern:
                 exact=set(pattern_filename_matches(name for _,name in bound))
                 if exact:
-                    bound=[(value,name) for value,name in bound if name in exact]
+                    bound=[(value,key) for value,key in bound if key in exact]
+                bound = [(payload, key) for key, payload in prefer_pattern_display_name(
+                    [(key, payload) for payload, key in bound]
+                )]
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
@@ -1227,6 +1247,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         matches=[(key,pool[key]() if callable(pool[key]) else pool[key]) for key in matching_keys]
         if not filename or not matches:
             raise ValueError('Missing Krita resource: '+filename)
+        if pattern:
+            matches = prefer_pattern_display_name(matches)
         if any(value != matches[0][1] for _, value in matches):
             raise ValueError('Ambiguous Krita resource: '+filename)
         return (matches[0][1], matches[0][0]) if pattern else matches[0][1]
