@@ -20,6 +20,7 @@ type PrecisionGeometry = {
   frame?: FrameAllocation
   mirrorX?: boolean
   mirrorY?: boolean
+  disableSubpixel?: boolean
 }
 
 const epsilon = 1e-6
@@ -75,8 +76,13 @@ export function applyPixelPrecision(stamp: PrecisionStamp, policy: Precision, ti
  * mask dimensions. Its colour is always black in the native alpha8 space.
  */
 export function placeMaskPrecision(stamp: PrecisionStamp, policy: Precision, tipAspect: number, last: PixelPrecisionDab | undefined, geometry: PrecisionGeometry) {
-  const frame = geometry.frame ?? pixelPrecisionAllocation(stamp, geometry)
+  const allocated = geometry.frame ? undefined : pixelPrecisionAllocation(stamp, geometry)
+  const frame = geometry.frame ?? allocated!
   const maskStamp: PrecisionStamp = { ...stamp, color: [0, 0, 0] }
+  if (geometry.disableSubpixel && allocated) {
+    if (!geometry.mirrorX) maskStamp.x = allocated.x + allocated.hotspot.x
+    if (!geometry.mirrorY) maskStamp.y = allocated.y + allocated.hotspot.y
+  }
   const cache = applyPixelPrecision(maskStamp, policy, tipAspect, last, { frame })
   const { x, y, angle, radius, size, aspect, softnessScale } = maskStamp
   Object.assign(stamp, { x, y, angle, radius, size, aspect, softnessScale })
@@ -86,7 +92,7 @@ export function placeMaskPrecision(stamp: PrecisionStamp, policy: Precision, tip
   }
 }
 
-export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, sourceRect, mirrorX, mirrorY }: PrecisionGeometry): FrameAllocation & { hotspot: { x: number; y: number } } {
+export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, sourceRect, mirrorX, mirrorY, disableSubpixel }: PrecisionGeometry): FrameAllocation & { hotspot: { x: number; y: number } } {
   const footprint = autoSpikeAllocation(stamp.radius, stamp.aspect, spikes)
   const cos = Math.abs(Math.cos(stamp.angle))
   const sin = Math.abs(Math.sin(stamp.angle))
@@ -97,19 +103,19 @@ export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, source
   const heightAxis = 2 * footprint.radius * sourceHeight / longest
   const extentX = widthAxis * cos + heightAxis * sin
   const extentY = widthAxis * sin + heightAxis * cos
-  const x = placementAxis(stamp.x, extentX, mirrorX)
-  const y = placementAxis(stamp.y, extentY, mirrorY)
+  const x = placementAxis(stamp.x, extentX, mirrorX, disableSubpixel)
+  const y = placementAxis(stamp.y, extentY, mirrorY, disableSubpixel)
   return {
     x: x.origin, y: y.origin, subX: x.phase, subY: y.phase, width: x.size, height: y.size,
     hotspot: { x: x.hotspot, y: y.hotspot },
   }
 }
 
-function placementAxis(center: number, extent: number, mirror = false) {
+function placementAxis(center: number, extent: number, mirror = false, disableSubpixel = false) {
   const hotspot = Math.max(1, extent) / 2
   const edge = mirror ? -(center + hotspot) : center - hotspot
   const whole = Math.floor(edge)
-  const phase = edge - whole
+  const phase = disableSubpixel && !mirror ? 0 : edge - whole
   const size = allocation(extent, phase)
   return { origin: mirror ? -whole - size : whole, phase, size, hotspot }
 }

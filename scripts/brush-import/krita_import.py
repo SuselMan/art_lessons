@@ -3792,7 +3792,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                 else:
                     if precision is None:
                         continue
-                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
+                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'sourceGeometry' not in tip and 'geometry' not in tip.get('animation', {}):
                         dimensions = precision_sources.get((is_child, tip.get('mask')))
                         if dimensions and all(1 <= side <= 10000 for side in dimensions):
                             precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}

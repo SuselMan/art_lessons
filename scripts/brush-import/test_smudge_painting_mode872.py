@@ -58,6 +58,15 @@ class SmudgePaintingMode872Tests(unittest.TestCase):
         d,reasons=self.imported({'PaintOpAction':'2'},tip('2'))
         self.assertIsNone(d);self.assertTrue(any('Lightness has no interstroke data'in r for r in reasons),reasons)
 
+    def test_wash_keeps_authored_precision_for_static_bitmap(self):
+        tip = '<Brush type="png_brush" filename="tip.png" brushApplication="1" AdjustmentVersion="2"/>'
+        d, _ = self.imported({'PaintOpAction': '2', 'KisPrecisionOption/precisionLevel': '2',
+                              'KisPrecisionOption/AutoPrecisionEnabled': 'false'}, tip)
+        self.assertEqual(d['version'], 193)
+        self.assertEqual({k: d['behavior']['precision'][k] for k in ('level', 'auto', 'imprecisePosition')},
+                         {'level': 2, 'auto': False, 'imprecisePosition': False})
+        self.assertTrue(scope193(d))
+
     def test_airbrushed_wash_is_timed_smudge193(self):
         air={'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'20'}
         d,_=self.imported({'PaintOpAction':'2','CompositeOp':'grain_merge',**air})

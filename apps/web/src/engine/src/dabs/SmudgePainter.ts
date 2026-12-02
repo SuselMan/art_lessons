@@ -35,6 +35,7 @@ import { COLOR_SMUDGE_MEAN_FRAG } from '../raster/colorSmudgeMeanShader'
 import { assertBrushSourceInputs, assertBrushExecutionContext, assertSameBrushExecutionContext, type BrushExecutionContext } from '../presets/brushExecutionContext'
 import { brushTipSoftnessBasisUniforms, brushTipSamplerId, brushTipProfileUniforms } from './BrushPreparation'
 import { brushAlphaThresholdValue } from '../presets/brushAlphaThreshold'
+import { placeMaskPrecision } from '../dabs/pixelPrecision'
 import { smearPlacement, smearSourceShift, type SmearPlacement } from './SmearPlacement'
 import { nativeImageResource, nativeImagePixels, nativeImageDomain, nativeImageDomainUniform, nativeImageUVShift, type NativeImageResource } from './NativeImageBank'
 import { BrushMipCache } from './BrushMipCache'
@@ -85,7 +86,7 @@ import {colorSmudgeCompositeCode,colorSmudgeForegroundFragment,colorSmudgeDodgeB
 import { wetMixStep, type WetMixStep, type WetMixState } from '../presets/wetMix'
 import { tipMaskMips, brushTextureMips, type TipMaskId, type BrushTextureId } from '../presets/tipMasks'
 
-interface WetGesture extends WetMixState { deformSource?:CanonicalBeginSource; gridWash?:GridWashOwner; behavior: BrushBehaviorState; secondary?: RibbonStrokeScratch; previousPlaced?: { x: number; y: number }; previousMeanPlaced?: {x:number;y:number} }
+interface WetGesture extends WetMixState { precisionGih?: ReturnType<typeof variableGihStamp>; deformSource?:CanonicalBeginSource; gridWash?:GridWashOwner; behavior: BrushBehaviorState; secondary?: RibbonStrokeScratch; previousPlaced?: { x: number; y: number }; previousMeanPlaced?: {x:number;y:number} }
 type SmudgeLayer=Pick<ILayerBuffer,'resolveForPaint'|'markContentPainted'> & {resolveVisible?:ILayerBuffer['resolveVisible'];resolveForRead?(rect:WorldRect):PaintTarget[];materialOwner?(color:AccumulationBuffer):PaintTarget|undefined}
 interface WetStamp { meanRect?:WorldRect; gih?:ReturnType<typeof variableGihStamp>; maskBounds?:BrushDescriptor['tip']['maskBounds']; sourceRadius?:number; sourceAspect?:number;sourceAngle?:number;sourceCenter?:{x:number;y:number}; gradientLut?:string;foregroundAlpha?:number; projection?:readonly ProjectionSampleLayer[]; coverageBuffer?:AccumulationBuffer; thickness?:number; maskScale?: number; maskSourceDab?: Dab; smearPlacement?: SmearPlacement; samplingRadius?: number; foregroundRate?: number; secondary?: ReturnType<RibbonStrokeScratch['brushSecondary']>; seed: number; stamp: BehaviorStamp; step: WetMixStep; paint: MixerPaint }
 
@@ -736,10 +737,35 @@ export class SmudgePainter {
       let shaped = {...dab,x:stamp.x,y:stamp.y,size:stamp.size,angle:stamp.angle}
       const wetStamp: WetStamp = {gradientLut:brush.tip.color&&'gradient' in brush.tip.color ? state.behavior.execution!.brushSource!.gradient : undefined,foregroundAlpha:gradientColor?.alpha,projection,thickness,samplingRadius,foregroundRate,secondary,seed:state.behavior.seed,stamp,step,paint}
       if(usesNativeSmudgeFeatures(brush)){
-        const radius=this.radiusOf(shaped,paint)
+        let radius=this.radiusOf(shaped,paint)
+        const precision=brush.behavior?.precision
+        if(precision && !gihFrames && radius>0){
+          const mirror=brush.behavior?.mirror
+          const mirrorX=!!mirror?.horizontal && stamp.flipX<0
+          const mirrorY=!!mirror?.vertical && stamp.flipY<0
+          const mask={...stamp,radius,angle:mirrorX!==mirrorY ? stamp.angle-2*brush.tip.angle : stamp.angle}
+          const placed=placeMaskPrecision(mask,precision,brush.tip.aspect,state.behavior.pixelPrecisionDab,{
+            sourceRect:brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
+            spikes:brush.tip.autoShape?.spikes,mirrorX,mirrorY,
+            disableSubpixel:!brush.mixer?.sampling,
+          })
+          state.behavior.pixelPrecisionDab=placed.cache
+          wetStamp.meanRect=placed.rect
+          Object.assign(stamp,mask)
+          radius=mask.radius
+          shaped={...shaped,x:mask.x,y:mask.y,size:mask.size,angle:mask.angle}
+        }
         wetStamp.sourceRadius=radius;wetStamp.sourceAspect=stamp.aspect;wetStamp.sourceAngle=stamp.angle
         if(gihFrames){
-          const gih=variableGihStamp(brush,gihFrames,{...stamp,radius},!!brush.mixer?.sampling)
+          let gih=variableGihStamp(brush,gihFrames,{...stamp,radius},!!brush.mixer?.sampling)
+          if(precision && radius>0){
+            const last=state.behavior.pixelPrecisionDab
+            const placed=placeMaskPrecision({...stamp,radius},precision,brush.tip.aspect,last,{frame:gih})
+            state.behavior.pixelPrecisionDab=placed.cache
+            const cached=state.precisionGih
+            if(last===placed.cache && cached) gih={...cached,x:gih.x,y:gih.y}
+            else state.precisionGih=gih
+          }
           wetStamp.gih=gih;wetStamp.meanRect={minX:gih.x,minY:gih.y,maxX:gih.x+gih.width,maxY:gih.y+gih.height};wetStamp.maskBounds=gihFrames[brush.tip.sourceGeometry?0:stamp.frameIndex!].maskBounds
           shaped={...shaped,x:gih.x+gih.width/2,y:gih.y+gih.height/2,size:gih.height/paint.sizeMultiplier,angle:0}
           wetStamp.stamp={...stamp,x:shaped.x,y:shaped.y,angle:0,aspect:gih.width/gih.height}
@@ -762,7 +788,9 @@ export class SmudgePainter {
           state.previousMeanPlaced=canvasMeanPlacedCenter(wetStamp.meanRect??canvasMeanDabRect(shaped.x,shaped.y,bounds.maxX-bounds.minX,bounds.maxY-bounds.minY))
         }else {
           const radius=this.radiusOf(shaped,paint)
-          const placement=wetStamp.gih?{rect:{minX:wetStamp.gih.x,minY:wetStamp.gih.y,maxX:wetStamp.gih.x+wetStamp.gih.width,maxY:wetStamp.gih.y+wetStamp.gih.height},maskCenter:{x:shaped.x,y:shaped.y},placedCenter:{x:shaped.x,y:shaped.y}}:smearPlacement(brush.tip,shaped.x,shaped.y,radius*wetStamp.stamp.aspect,radius,wetStamp.stamp.angle)
+          const placement=brush.behavior?.precision && wetStamp.meanRect
+            ? {rect:wetStamp.meanRect,maskCenter:{x:shaped.x,y:shaped.y},placedCenter:canvasMeanPlacedCenter(wetStamp.meanRect)}
+            : wetStamp.gih?{rect:{minX:wetStamp.gih.x,minY:wetStamp.gih.y,maxX:wetStamp.gih.x+wetStamp.gih.width,maxY:wetStamp.gih.y+wetStamp.gih.height},maskCenter:{x:shaped.x,y:shaped.y},placedCenter:{x:shaped.x,y:shaped.y}}:smearPlacement(brush.tip,shaped.x,shaped.y,radius*wetStamp.stamp.aspect,radius,wetStamp.stamp.angle)
           wetStamp.smearPlacement=placement
           state.previousPlaced=placement.placedCenter
           shaped={...shaped,...placement.maskCenter}
@@ -1891,8 +1919,8 @@ export class SmudgePainter {
       if(wet.gih){gl.uniform1f(u.u_wickPx,0);gl.uniform1f(u.u_angle,0)}
       else if(brush.tip.autoShape){gl.uniform1f(u.u_wickPx,0);gl.uniform1f(u.u_angle,0)}
     }
-    if(wet?.smearPlacement) {
-      const rect=wet.smearPlacement.rect
+    const rect=wet?.smearPlacement?.rect ?? (brush?.behavior?.precision && wet?.maskScale===undefined ? wet?.meanRect : undefined)
+    if(rect) {
       const left=Math.max(0,rect.minX-tile.originX),right=Math.min(buffer.width,rect.maxX-tile.originX)
       const bottom=Math.max(0,buffer.height-(rect.maxY-tile.originY)),top=Math.min(buffer.height,buffer.height-(rect.minY-tile.originY))
       const enabled=gl.isEnabled(gl.SCISSOR_TEST)
