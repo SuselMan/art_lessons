@@ -38,6 +38,13 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'propagateColors':
+        if set(f) != common | {'metric','bounded','amount','expandAlpha'} or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        if f['metric'] not in ('chessboard','cityBlock','euclidean') or type(f['bounded']) is not bool or type(f['expandAlpha']) is not bool:
+            return False
+        if type(f['amount']) not in (int,float) or not 0 <= f['amount'] <= 500:
+            return False
     elif kind == 'raindrops':
         ranges = {'dropSize': (5, 200), 'number': (0, 500), 'fishEyes': (1, 100), 'seed': (-2147483648, 2147483647)}
         if set(f) != common | ranges.keys() or type(f.get('version')) is not int or f['version'] != 3:

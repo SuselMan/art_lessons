@@ -882,6 +882,19 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
     if filter_id=='pixelize':
         return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id == 'propagatecolors':
+        config = read_root_filter_config(root)
+        metric = config.get('distanceMetric', 'euclidean')
+        try:
+            amount = float(config.get('expansionAmount', '10'))
+        except ValueError:
+            amount = 0.0
+        if not 0 <= amount <= 500:
+            raise ValueError('Propagate Colors expansionAmount outside 0..500')
+        return dict(version=3, kind='propagateColors',
+                    metric=metric if metric in ('chessboard','cityBlock','euclidean') else 'euclidean',
+                    bounded=config.get('expansionMode') == 'bounded', amount=amount,
+                    expandAlpha=config.get('alphaChannelMode') != 'preserve')
     if filter_id == 'raindrops':
         # The widget writes dropsize, but processImpl reads dropSize.
         fish_eyes = integer('fishEyes', 30) & 0xFFFFFFFF
@@ -1072,7 +1085,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops','propagatecolors'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id') == 'autocontrast':
         f = dict(version=3, kind='autoContrast')
@@ -1207,6 +1220,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
     if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave','variableEmboss'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='propagateColors' and not f['expandAlpha']:
+        result['compatibility'].append(compatibility('propagateColorsPreserveAlpha','Color propagated into zero-alpha pixels cannot be stored on the premultiplied RGBA8 canvas.'))
     if f['kind']=='raindrops':
         result['compatibility'].append(compatibility('raindropsFilter','Uses the native case-sensitive dropSize field and restarts the seeded generator per request. ICC conversion and transparent RGB may differ.'))
     if f['kind']=='autoContrast':

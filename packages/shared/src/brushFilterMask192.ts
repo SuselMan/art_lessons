@@ -36,6 +36,9 @@ export function isFilterMask192Payload(v: unknown): boolean {
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
   if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
   if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
+  if (v.kind === 'propagateColors') return v.version === 3 && keys(v,[...common,'metric','bounded','amount','expandAlpha']) &&
+    (v.metric === 'chessboard' || v.metric === 'cityBlock' || v.metric === 'euclidean') && typeof v.bounded === 'boolean' &&
+    typeof v.expandAlpha === 'boolean' && typeof v.amount === 'number' && v.amount >= 0 && v.amount <= 500
   if (v.kind === 'raindrops') return v.version === 3 && keys(v,[...common,'dropSize','number','fishEyes','seed']) &&
     integer(v.dropSize,5,200) && integer(v.number,0,500) && integer(v.fishEyes,1,100) && integer(v.seed,-2147483648,2147483647)
   if (v.kind === 'autoContrast') return v.version === 3 && keys(v,common)
