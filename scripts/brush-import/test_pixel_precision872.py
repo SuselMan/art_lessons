@@ -73,13 +73,14 @@ class PixelPrecisionTest(unittest.TestCase):
     def test_native_airbrush_retains_precision(self):
         extra = (
             '<param name="PaintOpSettings/isAirbrushing">true</param>'
-            '<param name="KisPrecisionOption/precisionLevel">2</param>'
+            '<param name="KisPrecisionOption/AutoPrecisionEnabled">true</param>'
         )
         with tempfile.TemporaryDirectory() as tmp:
             result = preset(kpp(resources=extra), 'airbrush.kpp', Catalog(Path(tmp)), {})
             descriptor = result['descriptor']
             self.assertEqual(descriptor['version'], 195)
-            self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+            self.assertEqual(descriptor['behavior']['precision'],
+                             {'level': 5, 'auto': True, 'imprecisePosition': True})
 
     def test_independent_mask_keeps_root_precision(self):
         from test_independent_mask190 import native

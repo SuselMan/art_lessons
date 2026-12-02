@@ -37,6 +37,18 @@ class PixelColorMix197(unittest.TestCase):
             for change in (lambda x:x.update(version=74),lambda x:x.update(texture={}),lambda x:x['behavior'].update(dual={}),lambda x:x['behavior']['colorMix'].update(value=2)):
                 bad=copy.deepcopy(d);change(bad)
                 with self.assertRaises(ValueError):validate_portable_profile(bad)
+    def test_plain_mixed_pigment_retains_dab_precision(self):
+        xml = ('<param name="PaintOpAction">2</param>'
+               '<param name="PressureMix">true</param>'
+               '<param name="MixValue">.8</param>'
+               '<param name="KisPrecisionOption/precisionLevel">2</param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            row = preset(kpp(resources=xml), 'mix.kpp', Catalog(Path(tmp)), {})
+            descriptor = row['descriptor']
+            self.assertEqual(descriptor['version'], 197)
+            self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+            validate_portable_profile(descriptor)
+
     def test_build_up_and_krita_sensor_composition(self):
         cases=(('2','<params id="fuzzy"/>',('additive','random')),
                ('1','<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fade" length="100"/></params>',('scaling','dabProgress')),
