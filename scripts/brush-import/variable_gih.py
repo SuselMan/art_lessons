@@ -42,13 +42,13 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
         if not any((v['sourceWidth'],v['sourceHeight'])!=(rows[0]['sourceWidth'],rows[0]['sourceHeight'])for v in rows):return False
     tangent=d.get('tangentNormal')
     tangent_lightness=(
-        lightness and not equal and a['mode'] in ('incremental','random','pressure','velocity')
+        lightness
         and isinstance(tangent,dict) and tangent.get('version')==1 and material['strength']==1
         and tangent.get('direction') in ('tilt','direction','mix','rotation')
         and (tangent['direction']=='rotation')==(d['version']==216)
     )
     tangent_color_wash = False
-    if (gradient or lightness) and tangent is not None:
+    if tangent is not None:
         from tangent_wash136 import tangent_wash136_scope
         tangent_color_wash = tangent_wash136_scope(d)
     if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_color_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False

@@ -35,7 +35,7 @@ def tangent_wash136_scope(d):
             if (timed or textured or any(k in tip for k in ('alphaThreshold','imageSampling'))
                     or not signal_ok
                     or animation is not None and (not obj(animation)
-                        or animation.get('mode') not in ('incremental','random','pressure','velocity'))):
+                        or animation.get('mode') not in ('incremental','random','pressure','velocity','angular','xtilt','ytilt','dimensions'))):
                 return False
             tip['imageSampling']={'kind':'integer-pyramid','signal':'inverse-gray'}
         projected=dict(b)

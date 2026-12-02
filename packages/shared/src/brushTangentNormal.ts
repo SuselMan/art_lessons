@@ -25,7 +25,7 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   const animation=record(tip)?tip.animation:undefined
   const lightness=record(material)&&material.kind==='lightness'&&material.strength===1&&d.texture===undefined
     &&record(tip)&&tip.kind==='bitmap'&&tip.imageSampling===undefined
-    &&(animation===undefined||record(animation)&&['incremental','random','pressure','velocity'].includes(String(animation.mode)))
+    &&(animation===undefined||record(animation)&&['incremental','random','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(animation.mode)))
     &&record(b)&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
   return isTangentNormalOptions(t,stationary||d.version===209,rotation||textured)
     &&(textured|| (rotation ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation'))
@@ -89,7 +89,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
        ? !obj(material)||material.kind!=='lightness'||material.strength!==1
        : material!==undefined||!obj(color)||(!Array.isArray(color.planes)&&(!obj(color.gradient)||color.gradient.sampling!=='filteredGray-v1'))||color.adjustmentPolicy!==undefined)
      ||animation!==undefined&&(!obj(animation)
-       ||!['incremental','random','pressure','velocity'].includes(String(animation.mode)))))return false
+       ||!['incremental','random','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(animation.mode)))))return false
    const projected={...behavior}
    if(projected.erase!==undefined&&projected.erase!==true)return false
    delete projected.erase

@@ -226,6 +226,27 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_tangent_color_preserves_sensor_selector_and_roundtrips(self):
+    originals = [frame(2, 2, rgba(2, 2), 4), frame(4, 2, rgba(4, 2), 4)]
+    cases = (
+      (1, 2, 'angular', pipe(originals, mode='angular')),
+      (2, 1, 'xtilt', pipe(originals, mode='xtilt')),
+      (3, 2, 'dimensions', b'Own\n2 dim:2 ncells:2 rank0:2 sel0:pressure rank1:1 sel1:constant\n'+b''.join(originals)),
+    )
+    for application, action, selector, data in cases:
+      with self.subTest(application=application, selector=selector), tempfile.TemporaryDirectory() as tmp:
+        c, _ = self.imported(tmp, data, engine='tangentnormal', application=application,
+                             extra=f'<param name="PaintOpAction">{action}</param>')
+        self.assertEqual(c.skipped, [])
+        d = c.brushes[0]['descriptor']
+        self.assertEqual(d['tip']['animation']['mode'], selector)
+        self.assertEqual(d['tip']['animation']['geometry']['frames'][1]['sourceWidth'], 4)
+        self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken' if action == 2 else 'directOver')
+        path, _ = self.bundle(c, tmp)
+        out = convert.Catalog(Path(tmp)/'roundtrip')
+        convert.portable_bundle(path, out)
+        self.assertEqual(out.brushes, c.brushes)
+
  def test_tangent_wash_keeps_selected_frame_geometry(self):
     original = rgba(4, 2)
     data = pipe([frame(2, 2, bytes((0, 64, 128, 255))), frame(4, 2, original, 4)])

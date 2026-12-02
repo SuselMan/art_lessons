@@ -1218,9 +1218,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                                                if note['feature'] != 'kritaEngine']
                     if application == 2:
                         from krita_tangent_normal import tangent_options
-                        animation = tip.get('animation', {})
-                        if animation.get('mode') not in (None, 'incremental', 'random', 'pressure', 'velocity'):
-                            raise ValueError('Tangent Lightness GIH requires an ordinary selector')
                         normal = tangent_options(params)
                         tangent_descriptor['tangentNormal'] = normal
                         tangent_descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, tangent_descriptor['version'])
@@ -1237,7 +1234,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         })['alphaDarken'] = 'creamy'
                         rendering['accumulation'] = 'alphaDarken'
                         if not tangent_wash136_scope(tangent_descriptor):
-                            raise ValueError('Tangent color Wash requires an ordinary GIH selector')
+                            raise ValueError('Unsupported Tangent color Wash dab policy')
                     note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')
                     result['compatibility'].append(note)
                     result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']
