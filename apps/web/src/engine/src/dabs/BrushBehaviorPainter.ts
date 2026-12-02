@@ -1624,7 +1624,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         behavior: {...behavior, rendering: {...render, blendMode: 'allanon'}},
       })
     const perDabComposite = accumulation === 'directOver' && !directDynaComposite && (directPixelBlend || ordinaryLighten || dissolve || !!brush.hatching?.composite)
-    const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend)
+    const hatchComposite = brush.hatching?.composite
+    const hatchWashUsesCells = hatchComposite === 'pixelCopy' || hatchComposite === 'pixelDestinationIn' ||
+      hatchComposite === 'pixelDestinationAtop'
+    const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend||hatchWashUsesCells)
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
     const maskPrecisionRects = (brush.filter || brush.hatching) && behavior.precision ? new WeakMap<BehaviorPlaced, BrushBounds>() : undefined

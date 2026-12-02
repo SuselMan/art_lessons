@@ -5,7 +5,7 @@ import{BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode,type BrushDynamic}f
 import{isBrushCurve}from'./brushCurves.js'
 import{INDEPENDENT_MASK190_MODES,nativeMaskComponentStructure}from'./independentMask190.js'
 export interface BrushHatching{
- composite?: Exclude<BrushBlendMode | ExperimentComposite,'normal'|'pixelCopy'|'pixelDestinationIn'|'pixelDestinationAtop'|'pixelAlphaDarken'|'pixelMarker'>
+ composite?: Exclude<BrushBlendMode | ExperimentComposite,'normal'>
  version:1
  opaqueBackground?:true
  nativeGeometry?:{version:1;width:number;height:number;brushScale:1|2}|{version:2;width:number;height:number}
@@ -22,7 +22,7 @@ export interface BrushHatching{
 export function isBrushHatching(value:unknown):value is BrushHatching{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- if(v.composite!==undefined&&(['normal','pixelCopy','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker'].some(mode=>mode===v.composite)||!BRUSH_BLEND_MODES.includes(v.composite as BrushBlendMode)&&!isExperimentComposite(v.composite)))return false
+ if(v.composite!==undefined&&(v.composite==='normal'||!BRUSH_BLEND_MODES.includes(v.composite as BrushBlendMode)&&!isExperimentComposite(v.composite)))return false
  if(Object.keys(v).some(k=>!['composite','version','angle','separation','thickness','origin','style','intervals','antialias','subpixel','dynamics','opaqueBackground','nativeGeometry'].includes(k))||v.version!==1||!n(v.angle,-360,360)||(v.separation!==0&&!n(v.separation,.1,10000))||!n(v.thickness,0,1000)||!Number.isInteger(v.intervals)||!n(v.intervals,1,7)||!Array.isArray(v.origin)||v.origin.length!==2||!v.origin.every(x=>n(x,-1e9,1e9))||!['none','perpendicular','minusPlus','plusMinus','moire'].includes(v.style as string)||typeof v.antialias!=='boolean'||typeof v.subpixel!=='boolean')return false
  if(v.nativeGeometry!==undefined){const g=v.nativeGeometry as Record<string,unknown>;if(!g||typeof g!=='object'||Array.isArray(g)||!(g.version===1&&Object.keys(g).sort().join(',')==='brushScale,height,version,width'&&[1,2].includes(g.brushScale as number)||g.version===2&&Object.keys(g).sort().join(',')==='height,version,width')||!Number.isInteger(g.width)||!n(g.width,1,10000)||!Number.isInteger(g.height)||!n(g.height,1,10000))return false}
  if(v.opaqueBackground!==undefined&&v.opaqueBackground!==true)return false
@@ -46,7 +46,7 @@ export function isHatchingDescriptor(d:Record<string,unknown>,policy?:BrushStruc
   const application=d.texture.application
   if(!record(application)||!(['multiply','subtract'].includes(String(application.mode))||hasHatchingTexture222Scope(d)||hasHatchingTextureWash267Candidate(d))||typeof application.soft!=='boolean')return false
  }
- return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||d.hatching.composite!==undefined&&d.behavior.erase===true||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d)&&!hasHatchingNoisyWash266Candidate(d)&&!hasHatchingTextureWash267Candidate(d)&&!(stationary&&hasHatchingTimedWash195Scope(d)))
+ return !(!isBrushHatching(d.hatching)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.curveTrace!==undefined||d.mixer!==undefined||d.scatter!==undefined||d.paperInteraction!==0||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||d.hatching.composite!==undefined&&d.behavior.erase===true||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation==='directOver'&&['pixelCopy','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker'].includes(d.hatching.composite??'')||d.behavior.rendering.accumulation!=='directOver'&&!hasHatchingWash223Scope(d)&&!hasHatchingOpaqueWash263Scope(d)&&!hasHatchingNoisyWash266Candidate(d)&&!hasHatchingTextureWash267Candidate(d)&&!(stationary&&hasHatchingTimedWash195Scope(d)))
 }
 
 /** Extended scalar texture clip for ordinary, non-noisy Hatching. */
