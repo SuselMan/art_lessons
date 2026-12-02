@@ -42,6 +42,18 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_embedded_gradient_stop_alpha_is_quantized_before_sampling(self):
+        from native_filter192 import _embedded_gradient_table
+
+        for depth in ('U8', 'U16'):
+            serialized = f'''<gradient type="stop">
+              <stop offset="0" bitdepth="{depth}" alpha="0.3">
+                <sRGB r="1" g="0" b="0"/>
+              </stop>
+            </gradient>'''
+            nearest = _embedded_gradient_table(serialized, True, None)
+            self.assertEqual(nearest['rgba'][:4], [255, 0, 0, 77])
+
     def test_empty_embedded_gradient_map_has_transparent_cache(self):
         from native_filter192 import _embedded_gradient_table
 

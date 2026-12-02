@@ -433,7 +433,13 @@ def _embedded_gradient_table(serialized, nearest, dither):
         alpha = float(stop.get('alpha', '1'))
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid Gradient Map stop')
-        stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha))
+        # KoStopGradient::fromXML stores opacity at the stop's own bit
+        # depth. The Gradient Map cache converts the stop to the RGB8 device.
+        if stop.get('bitdepth') == 'U16':
+            alpha_byte = (math.floor(alpha * 65535 + .5) + 128) // 257
+        else:
+            alpha_byte = math.floor(alpha * 255 + .5)
+        stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha_byte / 255))
     return _gradient_stop_table(stops, nearest, dither)
 
 
