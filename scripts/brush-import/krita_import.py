@@ -447,7 +447,9 @@ def gih(data, preserve_color=False):
             # Constant, so Krita paints the first frame of such a pipe.
             unknown_selection=sel0
             sel0='constant'
-        overwritten_angular=(dim==1 and active_angular and sel0=='constant' and declared_sel0=='constant')
+        # A recognized Constant or an unknown selection overwrites the
+        # active selector without clearing the parasite's movement flag.
+        overwritten_angular=dim==1 and active_angular and sel0=='constant'
         if dim==1 and active_angular and sel0!='angular' and not overwritten_angular:
             # Other overwritten selectors need their own selection semantics.
             raise ValueError('Unsupported GIH overwritten angular movement gate')
