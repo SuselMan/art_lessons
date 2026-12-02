@@ -80,20 +80,25 @@ class StrokeInputTests(unittest.TestCase):
         angle=self.brush(rotation)['descriptor']['behavior']['dynamics']['angle']
         self.assertEqual(angle['curve'],identity)
 
-    def test_noncanonical_shared_curve_flags_fail_closed(self):
+    def test_shared_curve_flags_follow_qt_conversion(self):
         from krita_import import sensor_controls
-        for option,sensor in (('Rotation','ascension'),('Size','pressure'),('Opacity','pressure'),('Flow','pressure'),('Scatter','pressure')):
-            base={option+'Sensor':f'<params id="{sensor}"/>','Custom'+option:'true','Curve'+option:'0,1;1,0;'}
-            for key in (option+'UseSameCurve','Custom'+option):
-                for value in ('yes','no',' true ',''):
-                    with self.subTest(option=option,key=key,value=value),self.assertRaisesRegex(ValueError,'noncanonical'):
-                        sensor_controls({**base,key:value},option,[],allow_time=True)
-            for value in ('true','false','1','0'):
-                with self.subTest(option=option,value=value):
-                    self.assertEqual(len(sensor_controls({**base,option+'UseSameCurve':value},option,[],allow_time=True)),1)
-                    self.assertEqual(len(sensor_controls({**base,'Custom'+option:value},option,[],allow_time=True)),1)
-            controls=sensor_controls({**base,'Custom'+option:'yes',option+'UseSameCurve':'true',option+'commonCurve':'0,0;1,1;'},option,[],allow_time=True)
-            self.assertEqual(controls[0]['curve'],[[0,0],[1,1]])
+        identity = [[0, 0], [1, 1]]
+        reversed_curve = [[0, 1], [1, 0]]
+        for option, sensor in (('Rotation', 'ascension'), ('Size', 'pressure'), ('Rate', 'pressure')):
+            base = {
+                option+'Sensor': f'<params id="{sensor}"/>',
+                'Custom'+option: 'no',
+                'Curve'+option: '0,1;1,0;',
+                option+'commonCurve': '0,0;1,1;',
+            }
+            def controls(**flags):
+                return sensor_controls({**base, **flags}, option, [], allow_time=True)
+            with self.subTest(option=option):
+                self.assertEqual(controls(**{option+'UseSameCurve': 'yes'})[0]['curve'], identity)
+                self.assertEqual(controls(**{option+'UseSameCurve': ''})[0]['curve'], reversed_curve)
+                self.assertEqual(controls(**{option+'UseSameCurve': '0', 'Custom'+option: 'FALSE'})[0]['curve'], identity)
+                self.assertEqual(controls(**{option+'UseCurve': 'FaLsE'}), [])
+                self.assertEqual(controls(**{option+'UseCurve': ' false '})[0]['curve'], identity)
 
     def test_noncanonical_ascension_flag_matches_canonical(self):
         # KPP flags are QVariant booleans (af5908ed2): CustomRotation 'yes' is true.
@@ -104,19 +109,6 @@ class StrokeInputTests(unittest.TestCase):
                 self.assertEqual(catalog.skipped,[]);d=copy.deepcopy(catalog.brushes[0]['descriptor']);d.pop('id');return d
         custom=descriptor('true')
         self.assertEqual(descriptor('yes'),custom);self.assertNotEqual(descriptor('false'),custom)
-
-    def test_noncanonical_other_sensor_families_fail_closed_only_when_active(self):
-        from krita_import import sensor_controls
-        for option in ('h','Softness','Texture/Strength/','SmudgeRadius','Rate','Line width','Curves opacity','Angle'):
-            base={option+'Sensor':'<params id="pressure"/>','Custom'+option:'true','Curve'+option:'0,1;1,0;',option+'commonCurve':'0,0;1,1;'}
-            with self.subTest(option=option):
-                with self.assertRaisesRegex(ValueError,'noncanonical'):
-                    sensor_controls({**base,option+'UseSameCurve':'yes'},option,[],allow_time=True)
-                self.assertEqual(sensor_controls({**base,option+'UseSameCurve':'true'},option,[],allow_time=True)[0]['curve'],[[0,0],[1,1]])
-                self.assertEqual(sensor_controls({**base,option+'UseCurve':'false',option+'UseSameCurve':'yes'},option,[],allow_time=True),[])
-                with self.assertRaisesRegex(ValueError,'noncanonical'):
-                    sensor_controls({**base,option+'UseSameCurve':'false','Custom'+option:'yes'},option,[],allow_time=True)
-                self.assertEqual(sensor_controls({**base,option+'UseSameCurve':'true','Custom'+option:'yes'},option,[],allow_time=True)[0]['curve'],[[0,0],[1,1]])
 
     def test_default_off_and_identity(self):
         old=self.brush();self.assertEqual(old,self.brush(stroke_input=False));new=self.brush(stroke_input=True)

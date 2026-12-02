@@ -34,7 +34,7 @@ from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
 from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
-from sensor_curves import sensor_nodes, effective_curves
+from sensor_curves import sensor_nodes, effective_curves, sensor_flag
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import drawing_angle_flag, drawing_angle_offset
@@ -723,19 +723,9 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
     allow_recorded_pen=allow_recorded_pen or COMPONENT190.get() or _ADAPTER_SENSORS.get()
     allow_pressure_in=allow_pressure_in or _ADAPTER_SENSORS.get()
-    if not enabled(params.get(option+'UseCurve','true')):
+    if not sensor_flag(params.get(option+'UseCurve','true')):
         return []
     sensor_definition=params.get(option+'Sensor') or '<params id="pressure"/>'
-    same_key=option+'UseSameCurve'
-    same=params.get(same_key,'true')
-    if not isinstance(same,str) or same.lower() not in ('true','false','1','0'):
-        raise ValueError('Unsupported noncanonical '+same_key)
-    custom_key='Custom'+option
-    common_override=enabled(same) and option+'commonCurve' in params
-    if 'curve' not in sensor_definition and not common_override and 'Curve'+option in params and custom_key in params:
-        custom=params[custom_key]
-        if not isinstance(custom,str) or custom.lower() not in ('true','false','1','0'):
-            raise ValueError('Unsupported noncanonical '+custom_key)
     sensors=sensor_nodes(sensor_definition,xml)
     ids=[node.get('id') for node in sensors]
     mode=sensor_curve_mode(params.get(option+'curveMode'))
@@ -805,7 +795,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
 
 def size_like_controls(params, option, notes, *, allow_time=False):
     """Size-like expression; stylus rotation waits for a recorded twist channel."""
-    if not enabled(params.get(option+'UseCurve','true')): return []
+    if not sensor_flag(params.get(option+'UseCurve','true')): return []
     sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
     if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and any(node.get('id')=='rotation' for node in sensors):
         notes.append(compatibility(option+'SensorCombination','Stylus rotation requires a recorded twist channel; constant rate retained.','unsupported'))

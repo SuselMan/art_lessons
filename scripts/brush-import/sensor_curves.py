@@ -4,6 +4,11 @@ PRESSURE = '<params id="pressure"/>'
 IDENTITY = '0,0;1,1;'
 
 
+def sensor_flag(value):
+    """Match QVariant's boolean conversion for decoded curve properties."""
+    return value is not None and str(value).lower() not in ('', '0', 'false')
+
+
 def sensor_nodes(definition, parse_xml):
     root = parse_xml(definition or PRESSURE)
     if 'sensorslist' in definition:
@@ -22,9 +27,9 @@ def effective_curves(params, option, definition, nodes):
     for node in nodes:
         element = node.find('curve')
         curves.append(''.join(element.itertext()) if element is not None else IDENTITY)
-    if 'curve' not in definition and params.get('Custom' + option, 'false').lower() in ('true', '1'):
+    if 'curve' not in definition and sensor_flag(params.get('Custom' + option)):
         curves = [params.get('Curve' + option, IDENTITY)] * len(nodes)
-    if params.get(option + 'UseSameCurve', 'true').lower() in ('true', '1'):
+    if sensor_flag(params.get(option + 'UseSameCurve', 'true')):
         common = params.get(option + 'commonCurve', curves[-1])
         return [common or IDENTITY] * len(nodes)
     return [curve or IDENTITY for curve in curves]

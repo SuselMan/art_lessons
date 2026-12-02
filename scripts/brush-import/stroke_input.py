@@ -1,13 +1,9 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
 from brush_numeric import numeric, qt_text_int, sensor_curve_mode
-from sensor_curves import effective_curves, sensor_nodes
+from sensor_curves import effective_curves, sensor_nodes, sensor_flag
 import math
 import re
 import struct
-
-
-def _enabled(value):
-    return str(value).lower() in ('true', '1')
 
 
 def drawing_angle_flag(node, key):
@@ -29,7 +25,7 @@ def source_policy(params, parse_xml, transfer):
     None means this class is outside the capability. Malformed active fan data
     raises so the caller can retain legacy behavior with an explicit warning.
     """
-    if not _enabled(params.get('PressureRotation')) or not _enabled(params.get('RotationUseCurve', 'true')):
+    if not sensor_flag(params.get('PressureRotation')) or not sensor_flag(params.get('RotationUseCurve', 'true')):
         return None
     definition = params.get('RotationSensor') or ''
     nodes = sensor_nodes(definition, parse_xml)
