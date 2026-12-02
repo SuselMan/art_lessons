@@ -472,6 +472,11 @@ export function hsvAdjustColor(rgb: [number,number,number], hue:number, saturati
   const sector=h<1 ? [c,x,0] : h<2 ? [x,c,0] : h<3 ? [0,c,x] : h<4 ? [0,x,c] : h<5 ? [x,0,c] : [c,0,x]
   return [sector[0]+m,sector[1]+m,sector[2]+m]
 }
+function gihVelocityIndex(normalizedSpeed:number,rank:number):number {
+  const viewSpeed=Math.fround(normalizedSpeed)*30
+  const scaledSpeed=Math.min(Math.log(1+viewSpeed),3)/3
+  return Math.floor(scaledSpeed*(rank-.5)+.5)
+}
 /** New113 raw signed selector: reduction is deliberately owned by the combined branch. */
 function dimensionSelector(mode:string,rank:number,pressure?:number,speed?:number,angle?:number,x?:number,y?:number,stride=1):number {
   if(mode==='constant')return 0
@@ -483,7 +488,7 @@ function dimensionSelector(mode:string,rank:number,pressure?:number,speed?:numbe
   if(mode==='velocity'){
     const v=Math.fround(speed??NaN)
     if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid multidimensional speed input')
-    return Math.floor(Math.min(Math.log(1+v),3)/3*(rank-.5)+.5)
+    return gihVelocityIndex(v,rank)
   }
   if(mode==='angular'){
     if(angle===undefined||!Number.isFinite(angle))throw Error('Invalid multidimensional source angle')
@@ -541,10 +546,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   if(animation.mode==='velocity'){
     const rank=animation.rank
     if(!Number.isInteger(rank)||rank===undefined||rank<1||rank>256||normalizedSpeed===undefined||!Number.isFinite(normalizedSpeed)||normalizedSpeed<0||normalizedSpeed>1)throw Error('Invalid GIH captured velocity input')
-    // Native selectPre: positive qRound(log(1+speed)/3*((rank-1)+.5)).
-    // Keep its normalized speed domain; do NOT stretch log(2) to the last frame.
-    const speed=Math.fround(normalizedSpeed)
-    const index=Math.floor(Math.min(Math.log(1+speed),3)/3*((rank-1)+.5)+.5)
+    const index=gihVelocityIndex(normalizedSpeed,rank)
     return ((index*stride)>>>0)%animation.frames.length
   }
   if(animation.mode==='constant')return 0
