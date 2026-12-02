@@ -56,7 +56,7 @@ export class CloneBrushPass{
  }
  forget():void{this.prepared=false;this.program=undefined;this.copyProgram=undefined;this.presentProgram=undefined;this.geometry=undefined;this.patch=undefined;this.sampler.forget()}
  destroy():void{for(const program of [this.program,this.copyProgram,this.presentProgram])if(program)this.gl.deleteProgram(program);if(this.geometry)this.gl.deleteBuffer(this.geometry);this.patch?.destroy();this.sampler.destroy();this.forget()}
- paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false,nativeOffset?:{x:number;y:number},indirect?:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer;erase?:boolean;present?:(bounds:WorldRect)=>void}):void{
+ paint(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,scratch:BrushScratch,target:Pick<ILayerBuffer,'resolveForPaint'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>,source:NonNullable<BrushSourceContext['clone']>,dab:Dab,aligned:boolean,opacity:number,projection?:CanonicalBeginSource,roundSource=false,nativeOffset?:{x:number;y:number},indirect?:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer;erase?:boolean;present?:false|((bounds:WorldRect)=>void)}):void{
   if(projection){projection.assertCurrent();this.assertPrepared()}else this.prepare();const gl=this.gl,left=Math.max(0,Math.floor(bounds.minX-tile.originX)),top=Math.max(0,Math.floor(bounds.minY-tile.originY)),right=Math.min(tile.buffer.width,Math.ceil(bounds.maxX-tile.originX)),bottom=Math.min(tile.buffer.height,Math.ceil(bounds.maxY-tile.originY))
   if(right<=left||bottom<=top)return
   const size=2**Math.ceil(Math.log2(Math.max(8,right-left,bottom-top)))
@@ -80,7 +80,7 @@ export class CloneBrushPass{
   }finally{tile.buffer.endDraw()}
  }
  /** Accumulates masked COPY in the temporary stroke, then composites the stroke against the original. */
- paintPreparedCopy(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,patch:AccumulationBuffer,patchOffset:{x:number;y:number},state:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer;present?:(bounds:WorldRect)=>void},opacity:number,erase=false):void{
+ paintPreparedCopy(tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,patch:AccumulationBuffer,patchOffset:{x:number;y:number},state:{temporary:AccumulationBuffer;previous:AccumulationBuffer;original:AccumulationBuffer;present?:false|((bounds:WorldRect)=>void)},opacity:number,erase=false):void{
   this.assertPrepared()
   const {buffer,originX,originY}=tile,{temporary,previous,original}=state,gl=this.gl
   const left=Math.max(0,Math.floor(bounds.minX-originX)),top=Math.max(0,Math.floor(bounds.minY-originY))
@@ -99,6 +99,7 @@ export class CloneBrushPass{
    state.present({minX:originX+left,minY:originY+top,maxX:originX+right,maxY:originY+bottom})
    return
   }
+  if(state.present===false)return
   const present=this.presentProgram!
   buffer.beginReplaceDraw()
   try{

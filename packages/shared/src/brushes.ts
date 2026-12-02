@@ -1,4 +1,4 @@
-import {isExperimentComposite, isExperimentCellComposite, type ExperimentComposite} from './brushExperiment.js'
+import {isExperimentComposite, type ExperimentComposite} from './brushExperiment.js'
 import {hasPixelBinaryScope, isPixelBinaryMode} from './brushPixelBinary.js'
 import {hasPixelModuloScope, isPixelModuloMode} from './brushPixelModulo.js'
 import {hasPixelHsy254Scope} from './brushPixelHsy254.js'
@@ -599,7 +599,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const o=d.cloneSourceOrigin,c=d.clone
       if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset','composite'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
       if(o.composite!==undefined&&(maskRoot!==undefined||!record(d.behavior)||d.behavior.erase!==undefined||d.behavior.dual!==undefined
-        ||o.composite==='normal'||isExperimentCellComposite(o.composite)||!isExperimentComposite(o.composite)&&!BRUSH_BLEND_MODES.includes(o.composite as BrushBlendMode)))return false
+        ||o.composite==='normal'||!isExperimentComposite(o.composite)&&!BRUSH_BLEND_MODES.includes(o.composite as BrushBlendMode)))return false
     }
     if(d.version===294&&(maskRoot!==undefined||!record(d.cloneSourceOrigin)||d.cloneSourceOrigin.reset!==undefined
       ||!record(d.clone)||Object.keys(d.clone).length!==2||!record(d.behavior)||d.behavior.erase!==true

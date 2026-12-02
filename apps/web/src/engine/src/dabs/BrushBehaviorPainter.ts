@@ -1,3 +1,4 @@
+import {isExperimentCellComposite} from '@grafetto/shared'
 import {isEdgeFilter,planEdgeFilter} from './kritaEdgeFilters'
 import {smallTilesRepeatRect} from './kritaSmallTiles'
 import {noiseRequestSeeds} from './kritaFilterNoise'
@@ -770,6 +771,20 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     this.protectTextures(['g:cloud','g:grit'])
     this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase')
   }
+  private presentCloneCells(target:BrushTarget,dirty:BrushBounds,scratch:BehaviorScratch,brush:BrushDescriptor,opacity:number,seed:number):void{
+    // Krita merges the temporary device region, including transparency
+    // inside its allocated 64px tiles.
+    const cells={
+      minX:Math.floor(dirty.minX/64)*64,minY:Math.floor(dirty.minY/64)*64,
+      maxX:Math.ceil(dirty.maxX/64)*64,maxY:Math.ceil(dirty.maxY/64)*64,
+    }
+    for(const tile of target.resolveForPaint(cells)){
+      const {original}=scratch.getOrCreate(tile.buffer)
+      const temporary=scratch.brushCeiling(tile.buffer)
+      this.presentStrokeTile(tile,cells,original,temporary,temporary,brush,opacity,0,undefined,undefined,opacity,seed)
+    }
+    target.markContentPainted(cells)
+  }
   presentGridRequest(tile:PaintTarget,bounds:BrushBounds,original:AccumulationBuffer,request:AccumulationBuffer,brush:BrushDescriptor,opacity:number,seed:number):void{
     const rect=boundsCopyRect(bounds,tile)
     if(!rect)return
@@ -1232,16 +1247,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    const result=this.healingPass.withHealedPatch(source,rect,offset,(w,h)=>this.ctx.acquireSprayScratch!(w,h),bytes=>this.ctx.reserveCanonicalBeginSource!(runtime.binding,bytes),(patch)=>{
     this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,erase,runtime,undefined,{tiles,destinations})
     if(brush.cloneSourceOrigin){
+     const mergeCells=isExperimentCellComposite(brush.cloneSourceOrigin.composite)
      for(const {tile,mask} of destinations){
       source.assertCurrent()
       const original=scratch.getOrCreate(tile.buffer).original
       const temporary=scratch.brushCeiling(tile.buffer)
       const previous=scratch.brushCeilingCopy(tile.buffer)
       this.clonePass!.paintPreparedCopy(tile,rect,mask,patch,{x:rect.minX-tile.originX,y:rect.minY-tile.originY},
-       {original,temporary,previous,present:brush.cloneSourceOrigin.composite
+       {original,temporary,previous,present:mergeCells ? false : brush.cloneSourceOrigin.composite
          ? bounds=>this.presentStrokeTile(tile,bounds,original,temporary,temporary,brush,staged.opacity,0,undefined,undefined,staged.opacity,staged.seed)
          : undefined},staged.opacity,erase)
      }
+     if(mergeCells&&destinations.length)this.presentCloneCells(target,rect,scratch,brush,staged.opacity,staged.seed)
     }else{
      this.healingPass!.compositePreparedPatch(source,patch,rect,destinations,1)
     }
@@ -1356,6 +1373,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.deform&&brush.behavior?.timing)throw Error('Deform timer160 requires the ordinary SmudgePainter path')
     const healing=brush.clone?.healing!==undefined
     const indirectClone=!!brush.cloneSourceOrigin
+    const cloneMergeCells=isExperimentCellComposite(brush.cloneSourceOrigin?.composite)
     const cloneErase=effectiveErase&&usesNativeCloneErase(brush)
     if(brush.version===294&&!cloneErase)throw Error('Invalid Clone erase scope')
     if(healing){const source=scratch.canonicalSource;if(!hasCloneHealing152Scope(brush)||effectiveErase&&!cloneErase||runtime?.capability!=='cloneHealing152'||!source||source.capability!=='cloneHealing152'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Healing152 requires prepared canonical BEGIN');source.assertCurrent();if(!this.healingPass)throw Error('Healing152 not prepared');this.healingPass.assertPrepared();if(!healingRequest){this.paintHealing152Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}}
@@ -2393,7 +2411,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const offset = precision ? preciseCloneSourceOffset(precision.rect, precision.hotspot, source, brush.clone.moveSourcePoint)
           : footprint ? nativeCloneSourceOffset(footprint, source, brush.clone.moveSourcePoint) : undefined
         const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original,erase:cloneErase,
-          present:brush.cloneSourceOrigin?.composite
+          present:cloneMergeCells ? false : brush.cloneSourceOrigin?.composite
             ? (bounds:BrushBounds)=>this.presentStrokeTile(tile,bounds,original,ceiling,ceiling,brush,state.opacity,0,undefined,undefined,state.opacity,state.seed)
             : undefined}:undefined
         ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset,indirect)
@@ -2425,6 +2443,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       }
       const finalAlphaControl=rawAlpha?[state.opacity,1,state.opacity] as const:undefined
       this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)
+    }
+    if(cloneMergeCells&&!healingRequest&&stamps[0]){
+      const cloneBounds=footprintFor(stamps[0],0)
+      if(cloneBounds)this.presentCloneCells(target,cloneBounds,scratch,brush,state.opacity,state.seed)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
     if(!healingRequest&&!sparseRegions&&!perDabComposite)target.markContentPainted(bounds)

@@ -8,9 +8,7 @@ from brush_contract import finalize_identity,compatibility
 from color_smudge193 import BLENDS, NATIVE_MODES
 from krita_experiment import EXPERIMENT_RGB_MODES
 
-CLONE_COMPOSITES = (frozenset(BLENDS) | frozenset(EXPERIMENT_RGB_MODES.values())) - {
-    'normal', 'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop',
-}
+CLONE_COMPOSITES = (frozenset(BLENDS) | frozenset(EXPERIMENT_RGB_MODES.values())) - {'normal'}
 
 
 def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,source_clock=False):
