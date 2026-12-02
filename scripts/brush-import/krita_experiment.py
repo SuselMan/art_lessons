@@ -14,6 +14,8 @@ EXPERIMENT_RGB_MODES = {
     **PIXEL_RGB_MODES,
     'soft_light': 'softLightPhotoshop',
     'behind': 'behind',
+    'greater': 'greater',
+    'dissolve': 'dissolve',
     'hard mix': 'kritaHardMix',
     'hard_mix_photoshop': 'hardMixPhotoshop',
 }

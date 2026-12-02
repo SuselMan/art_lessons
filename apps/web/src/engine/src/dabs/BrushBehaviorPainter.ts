@@ -785,7 +785,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
     }else if(brush.experiment?.composite){
-      extendedComposite=this.extendedComposite
+      extendedComposite=brush.experiment.composite==='dissolve'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Experiment Wash composite not prepared')
     }else if(brush.particle?.composite||brush.grid?.composite){
       const operator=brush.particle?.composite??brush.grid?.composite
@@ -818,7 +818,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
       const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??brush.experiment?.composite??render?.pixelComposite??render?.blendMode
-      const code=brush.experiment?.composite==='behind'?115:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
+      const code=brush.experiment?.composite==='behind'?115:brush.experiment?.composite==='greater'?116:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       // Krita 3.1 used a different midpoint and reciprocal rule for these RGB operators.
       const legacyCode = brush.version===278 && brush.dyna ?
         finalMode==='grainMerge'?280:finalMode==='grainExtract'?281:finalMode==='parallel'?282:code : code

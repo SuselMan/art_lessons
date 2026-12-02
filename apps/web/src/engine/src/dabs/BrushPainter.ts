@@ -185,7 +185,8 @@ export class BrushPainter {
       if(prepare){
         if((brush?.version===195||brush?.version===209||brush?.version===273)&&brush.tangentNormal?.sharpnessChecked){if(brush.tangentNormal.alphaDarken)this.prepareTangentWashLines();else this.prepareSketchLines()}
         if(brush?.markerComposite)this.prepareMarkerComposite(brush.markerComposite)
-        if(brush?.experiment?.composite){
+        if(brush?.experiment?.composite==='dissolve')this.prepareGreaterComposite198()
+        else if(brush?.experiment?.composite){
           this.prepareCompositeEffects()
           this.preparePixelModulo(brush.experiment.composite)
         }

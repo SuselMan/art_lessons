@@ -2,11 +2,11 @@ import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBeha
 import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
 
-type ExperimentComposite = Exclude<MarkerComposite, 'copy' | 'greater' | 'dissolve'> | 'kritaHardMix' | 'hardMixPhotoshop'
+type ExperimentComposite = Exclude<MarkerComposite, 'copy'> | 'kritaHardMix' | 'hardMixPhotoshop'
 
 function isExperimentComposite(value: unknown): value is ExperimentComposite {
  if (value === 'kritaHardMix' || value === 'hardMixPhotoshop') return true
- return isMarkerComposite(value) && value !== 'copy' && value !== 'greater' && value !== 'dissolve'
+ return isMarkerComposite(value) && value !== 'copy'
 }
 
 export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;composite?:ExperimentComposite;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
