@@ -1,14 +1,14 @@
 """Convert serialized Krita KoColor controls for the RGBA8 Filter canvas."""
 
 from functools import lru_cache
+from hashlib import md5
 import os
 from pathlib import Path
 
 from PIL import Image, ImageCms
 
 
-@lru_cache(maxsize=32)
-def _profile_by_name(name, search_path):
+def _installed_profiles(search_path):
     locations = [Path(p).expanduser() for p in search_path.split(os.pathsep) if p]
     locations.extend((Path.home() / '.local/share/krita/profiles',
                       Path('/usr/share/krita/profiles'), Path('/usr/share/color/icc')))
@@ -19,12 +19,60 @@ def _profile_by_name(name, search_path):
                 continue
             try:
                 profile = ImageCms.getOpenProfile(str(path))
-                description = ImageCms.getProfileDescription(profile).strip()
             except (OSError, ValueError, ImageCms.PyCMSError):
                 continue
-            if name in (description, path.name):
-                return profile
+            yield path, profile
+
+
+@lru_cache(maxsize=32)
+def _profile_by_name(name, search_path):
+    for path, profile in _installed_profiles(search_path):
+        try:
+            description = ImageCms.getProfileDescription(profile).strip()
+        except (OSError, ValueError, ImageCms.PyCMSError):
+            continue
+        if name in (description, path.name):
+            return profile
     raise ValueError(f'ASC CDL color profile unavailable: {name}')
+
+
+@lru_cache(maxsize=32)
+def _profile_by_id(profile_id, search_path):
+    for _, profile in _installed_profiles(search_path):
+        header_id = profile.profile.profile_id
+        if not any(header_id):
+            # KoColorProfile asks LittleCMS to compute the ID if absent.
+            # The ICC digest excludes flags, rendering intent and ID itself.
+            try:
+                serialized = bytearray(profile.tobytes())
+            except (OSError, ValueError, ImageCms.PyCMSError):
+                continue
+            serialized[44:48] = bytes(4)
+            serialized[64:68] = bytes(4)
+            serialized[84:100] = bytes(16)
+            header_id = md5(serialized, usedforsecurity=False).digest()
+        if header_id == profile_id:
+            return profile
+    return None
+
+
+def svg_profile_to_srgb(profile_id, values):
+    profile = _profile_by_id(profile_id, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
+    if profile is None:
+        return None
+    color_space = profile.profile.xcolor_space.strip()
+    if color_space == 'Lab':
+        mode = 'LAB'
+        values = [values[0] / 100, (values[1] + 128) / 255, (values[2] + 128) / 255] if len(values) == 3 else ()
+    else:
+        mode = {'RGB': 'RGB', 'GRAY': 'L', 'CMYK': 'CMYK'}.get(color_space)
+    channels = {'RGB': 3, 'L': 1, 'CMYK': 4, 'LAB': 3}.get(mode)
+    if channels != len(values):
+        return None
+    try:
+        return _icc_to_srgb(mode, [_byte(value) for value in values], profile)
+    except ImageCms.PyCMSError:
+        return None
 
 
 def _values(model, channels, bounds):
@@ -86,9 +134,15 @@ def cdl_channels_to_srgb(model, profiles=None):
     profile = (profiles or {}).get(name)
     if profile is None:
         profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
-    control = Image.frombytes(mode, (1, 1), bytes(values))
     try:
-        converted = ImageCms.profileToProfile(control, profile, ImageCms.createProfile('sRGB'), renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC, outputMode='RGB')
+        return _icc_to_srgb(mode, values, profile)
     except ImageCms.PyCMSError as exc:
         raise ValueError(f'ASC CDL color profile incompatible with {model.tag}: {name}') from exc
+
+
+def _icc_to_srgb(mode, values, profile):
+    control = Image.frombytes(mode, (1, 1), bytes(values))
+    converted = ImageCms.profileToProfile(
+        control, profile, ImageCms.createProfile('sRGB'),
+        renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC, outputMode='RGB')
     return list(converted.getpixel((0, 0)))

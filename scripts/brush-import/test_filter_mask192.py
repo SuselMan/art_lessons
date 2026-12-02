@@ -188,6 +188,30 @@ Name: Two segments
         with self.assertRaisesRegex(ValueError, 'at least two stops'):
             _svg_gradient_stops(b'<svg><linearGradient><stop/></linearGradient></svg>', xml)
 
+    def test_linked_svg_gradient_uses_an_installed_icc_profile_by_id(self):
+        from unittest.mock import patch
+        from PIL import ImageCms
+        from native_filter192 import _svg_gradient_stops
+        from krita_import import xml
+
+        profile_id = bytes(range(1, 17))
+        installed = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
+        installed[84:100] = profile_id
+        raw = f"""<svg xmlns:xlink="http://www.w3.org/1999/xlink">
+          <defs><color-profile name="Saved" local="{profile_id.hex()}" xlink:href="other.icc"/></defs>
+          <linearGradient id="saved">
+            <stop offset="0" stop-color="#ff0000 icc-color(saved, 0, 0, 1)" stop-opacity="1"/>
+            <stop offset="1" stop-color="#ffffff" stop-opacity="1"/>
+          </linearGradient>
+        </svg>""".encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / 'installed.icc'
+            profile.write_bytes(installed)
+            with patch.dict('os.environ', {'GRAFETTO_KRITA_ICC_PATH': str(profile)}):
+                stops, name = _svg_gradient_stops(raw, xml)
+        self.assertEqual(name, 'saved')
+        self.assertEqual(stops[0], (0, [0, 0, 255], 1))
+
     def test_native_config_reads_direct_properties_and_rejects_ambiguous_types(self):
         cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:(f['kind'],f['saturation'])==('hsvAdjustment',0)),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
         with tempfile.TemporaryDirectory() as tmp:

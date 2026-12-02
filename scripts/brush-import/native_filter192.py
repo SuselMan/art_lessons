@@ -270,18 +270,27 @@ def _linked_gradient(props, resources):
     return None
 
 
-def _svg_gradient_rgb(value):
+def _svg_gradient_rgb(value, profiles):
     # KoColor::fromSVG11 accepts rgb() separately from QColor names.
     value = value.strip()
-    # Resolve the built-in profile directly. Other profiles are unavailable in
-    # this importer, so keep the SVG's preceding fallback color.
     profiled = re.fullmatch(r'(.*?)\s*icc-color\(([^,()]+),([^()]*)\)', value, re.I)
     if profiled is not None:
         fallback, profile, channels = profiled.groups()
-        if profile.lower() == 'srgb':
+        profile = profile.lower()
+        try:
             values = [float(channel) for channel in channels.split(',')]
-            if len(values) == 3 and all(math.isfinite(channel) for channel in values):
+        except ValueError:
+            values = []
+        if values and all(math.isfinite(channel) for channel in values):
+            if profile == 'srgb' and len(values) == 3:
                 return [math.floor(min(1, max(0, channel)) * 255 + .5) for channel in values]
+            profile_id = profiles.get(profile)
+            if profile_id is not None:
+                from krita_cdl_color import svg_profile_to_srgb
+
+                converted = svg_profile_to_srgb(profile_id, values)
+                if converted is not None:
+                    return converted
         if not fallback:
             return [0, 0, 0]
         value = fallback.rstrip()
@@ -316,6 +325,18 @@ def _svg_gradient_stops(raw, xml):
                      if tag(node) in ('linearGradient', 'radialGradient')), None)
     if tag(svg) != 'svg' or gradient is None:
         raise ValueError('Invalid linked Gradient Map SVG')
+    profiles = {}
+    for defs in svg:
+        if tag(defs) != 'defs':
+            continue
+        for profile in defs:
+            if tag(profile) != 'color-profile':
+                continue
+            name, local = profile.get('name', ''), profile.get('local', '')
+            if name and re.fullmatch(r'[0-9a-fA-F]{32}', local):
+                # Match trusted installed profiles by ID. The resource's
+                # xlink:href is never used as a filesystem or network location.
+                profiles.setdefault(name.lower(), bytes.fromhex(local))
     stops = []
     for stop in gradient:
         if tag(stop) != 'stop':
@@ -323,7 +344,7 @@ def _svg_gradient_stops(raw, xml):
         style = dict(pair.split(':', 1) for pair in stop.get('style', '').split(';') if ':' in pair)
         style = {k.strip(): v.strip() for k, v in style.items()}
         explicit_color = stop.get('stop-color')
-        rgb = _svg_gradient_rgb(explicit_color or style.get('stop-color', 'black'))
+        rgb = _svg_gradient_rgb(explicit_color or style.get('stop-color', 'black'), profiles)
         style_opacity = style.get('stop-opacity', '0') if not explicit_color else '0'
         alpha = float(stop.get('stop-opacity') or style_opacity)
         offset = stop.get('offset', '0').strip()
