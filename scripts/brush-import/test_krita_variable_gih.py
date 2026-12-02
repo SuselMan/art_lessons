@@ -247,6 +247,18 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_rgba_pipe_explicit_alpha_mask_keeps_native_angular_selector(self):
+    data = pipe([frame(2, 2, rgba(2, 2), 4), frame(4, 2, rgba(4, 2), 4)], mode='angular')
+    with tempfile.TemporaryDirectory() as tmp:
+      c, _ = self.imported(tmp, data, application=0,
+                           extra='<param name="PaintOpAction">1</param>')
+      self.assertEqual(c.skipped, [])
+      tip = c.brushes[0]['descriptor']['tip']
+      self.assertEqual(tip['animation']['mode'], 'angular')
+      self.assertEqual(tip['animation']['geometry']['frames'][1]['sourceWidth'], 4)
+      self.assertNotIn('color', tip)
+      self.assertNotIn('material', tip)
+
  def test_pixel_image_stamp_wash_preserves_rgb_for_angular_selection(self):
     original = rgba(4, 2)
     data = pipe([frame(2, 2, rgba(2, 2), 4), frame(4, 2, original, 4)], mode='angular')
