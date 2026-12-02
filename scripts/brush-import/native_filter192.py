@@ -753,7 +753,7 @@ def _halftone_config(root, resolve_pattern):
         channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
                     for index in (2, 1, 0)]
         result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
-        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex', 'multigrid') if k in c}
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex', 'multigrid', 'seexpr') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
@@ -765,7 +765,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
     from krita_import import enabled
 
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
-    if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', 'multigrid', ''):
+    if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', 'multigrid', 'seexpr', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
     def number(key, default, low, high):
@@ -848,6 +848,11 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
         result['simplex'] = _halftone_simplex(props, settings, number)
     if generator == 'multigrid':
         result['multigrid'] = _halftone_multigrid(props, settings, number)
+    if generator == 'seexpr':
+        script = props.get(settings + 'script', '')
+        if '\0' in script or len(script.encode('utf-8')) > 16384:
+            raise ValueError('Invalid Halftone SeExpr script')
+        result['seexpr'] = script
     return result
 
 

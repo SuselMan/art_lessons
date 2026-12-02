@@ -1,6 +1,6 @@
 import { BRUSH_SAMPLE_VERSION, strokeDabs, galleryBrushRole, type Operation, type BrushLibrary, type ToolType } from '@grafetto/shared'
 import { PencilEngine } from './index'
-import { installBrushLibrary, installBrushPixels, retainImportedBrushResources, prepareMyPaintKernel, prepareBristleSaturationLookup } from './brushLibrary'
+import { installBrushLibrary, installBrushPixels, retainImportedBrushResources, prepareMyPaintKernel, prepareBristleSaturationLookup, prepareKSeExprKernel, usesKSeExpr } from './brushLibrary'
 
 export { BRUSH_SAMPLE_VERSION }
 export interface BrushSampleInput { library: BrushLibrary; reference: string; assets: Record<string, string> }
@@ -60,6 +60,7 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
       } else await draw([{ x: 250, y: underlayY, pressure: 1 }, { x: 470, y: underlayY, pressure: 1 }, { x: 470, y: underlayY, pressure: 1 }])
     }
     if (brush?.descriptor.mypaint) await prepareMyPaintKernel()
+    if (usesKSeExpr(brush?.descriptor.filter)) await prepareKSeExprKernel()
     if (brush?.descriptor.bristle?.ink?.useSaturation) { const work = prepareBristleSaturationLookup(brush.descriptor.bristle); if (work) await work }
     const tool: ToolType = brush ? 'digitalBrush' : input.reference as ToolType
     engine.setTool(tool); engine.setPencil(brush ? input.reference : tool === 'eraser' || tool === 'smudge' ? 'native' : 'HB')

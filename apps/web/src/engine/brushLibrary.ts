@@ -6,3 +6,5 @@ export { brushDefinitionForTool } from './src/presets/brushDefinitions'
 export {bristleSaturationLookupReady,prepareBristleSaturationLookup} from './src/presets/bristleSaturationLookup'
 export {mypaintKernelReady,prepareMyPaintKernel} from './src/presets/mypaintKernel'
 export {digitalBrushFromPreset} from './src/presets/digitalBrushPresets'
+
+export {kseexprKernelReady,prepareKSeExprKernel,usesKSeExpr} from './src/presets/kseexprKernel'

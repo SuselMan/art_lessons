@@ -56,6 +56,7 @@ interface HalftoneChannel {
  screen:HalftoneScreen|null
  gradient?:HalftoneGradient
  multigrid?:HalftoneMultigrid
+ seexpr?:string
  simplex?:{permutation:number[];frequency:number;ratioX:number;ratioY:number;looping:boolean}
  pattern?:{matrix:HalftoneScreen['matrix'];denominator?:[number,number];width:number;height:number;values:number[]}
 }

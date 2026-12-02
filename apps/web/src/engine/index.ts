@@ -1,4 +1,5 @@
 export { nativePaperPreset } from './src/presets/nativePaper'
+import {prepareKSeExprKernel,usesKSeExpr} from './src/presets/kseexprKernel'
 import { isEmptySnapshotTile } from './src/buffers/retileSnapshot'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSpraySource146Scope}from'./src/presets/stationary195Scopes'
 import{capturesThinPixelGeometry,hasCloneResetBeginScope,isPixelBinaryMode}from'@grafetto/shared'
@@ -4362,6 +4363,10 @@ export class PencilEngine implements PencilEngineAPI {
   async prepareBrush(preset: string, options: BrushPreparationOptions = {}): Promise<BrushPreparationResult> {
     if (this._destroyed || this._contextLost || options.signal?.aborted) return { status: 'cancelled' }
     const descriptor = digitalBrushFromPreset(preset)
+    if(usesKSeExpr(descriptor.filter)){
+      await prepareKSeExprKernel()
+      if(this._destroyed || this._contextLost || options.signal?.aborted)return {status:'cancelled'}
+    }
     // Wide Mask190 admission covers the complete root/child bank before
     // selected-brush program compilation or any asynchronous upload starts.
     const wideMask190=descriptor.version===190&&assertWideRandomMask190(descriptor,()=>this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)

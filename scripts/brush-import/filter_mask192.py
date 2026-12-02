@@ -134,6 +134,13 @@ def scope192(d,*,clock195=False):
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
                 return False
             screen = channel['screen']
+            if 'seexpr' in channel:
+                script = channel['seexpr']
+                return (screen is None and channel['enabled']
+                        and not {'pattern', 'gradient', 'simplex', 'multigrid'} & channel.keys()
+                        and isinstance(script, str) and '\0' not in script
+                        and len(script.encode('utf-8', errors='surrogatepass')) <= 16384
+                        and not any(0xd800 <= ord(c) <= 0xdfff for c in script))
             if 'multigrid' in channel:
                 value = channel['multigrid']
 
@@ -210,10 +217,10 @@ def scope192(d,*,clock195=False):
             expected.add('channels')
             channels = f['channels']
             if (not isinstance(channels, list) or len(channels) != 3
-                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient', 'simplex', 'multigrid'} != channel_keys or not channel_valid(value)
+                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient', 'simplex', 'multigrid', 'seexpr'} != channel_keys or not channel_valid(value)
                            for value in channels)):
                 return False
-        if (set(f) - {'pattern', 'gradient', 'simplex', 'multigrid'} != expected or type(f.get('version')) is not int or f['version'] != 3
+        if (set(f) - {'pattern', 'gradient', 'simplex', 'multigrid', 'seexpr'} != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
                 or not channel_valid(f)):
             return False

@@ -87,7 +87,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
-    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient','simplex','multigrid']
+    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient','simplex','multigrid','seexpr']
     const validTemplate = (value:unknown) => obj(value)
       && keys(value,['width','height','values','forward','cells','origin','aligned'])
       && integer(value.width,1,256) && integer(value.height,1,256)
@@ -101,6 +101,12 @@ export function isFilterMask192Payload(v: unknown): boolean {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
       const {screen,pattern} = channel
+      if ('seexpr' in channel) {
+        const {seexpr}=channel
+        return screen===null && channel.enabled && !('pattern' in channel) && !('gradient' in channel)
+          && !('simplex' in channel) && !('multigrid' in channel) && typeof seexpr==='string'
+          && !seexpr.includes('\0') && !/[\uD800-\uDFFF]/u.test(seexpr) && new TextEncoder().encode(seexpr).length<=16384
+      }
       if ('multigrid' in channel) {
         const {multigrid}=channel
         const rgb=(value:unknown)=>Array.isArray(value) && value.length===3 && value.every(c=>integer(c,0,255))
