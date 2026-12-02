@@ -34,6 +34,14 @@ describe('native Pixel dab precision', () => {
     expect(applyPixelPrecision(dab(31.875), { ...policy, level: 4 }, 1, original)).not.toBe(original)
   })
 
+  it('uses the square allocation and preserves axial ratio for spiked dabs', () => {
+    const policy = { level: 3 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision({ ...dab(35, 10), aspect: 2 }, policy, 2, undefined, 5)
+    expect([original.width, original.height]).toEqual([40, 40])
+    const current = { ...dab(36, 10), aspect: 2, flipX: -1 }
+    expect(applyPixelPrecision(current, policy, 2, original, 5)).not.toBe(original)
+  })
+
   it('switches auto at a minimum integer allocation of 30 only with a hint', () => {
     const policy = { level: 1 as const, auto: true, imprecisePosition: true }
     for (const [radius, reused] of [[14, false], [14.5, true]] as const) {

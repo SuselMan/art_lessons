@@ -3773,9 +3773,9 @@ def preset(data,name,catalog,external,depth=0,**options):
                     if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor):
                         descriptor['behavior']['precision'] = precision
                         finalize_identity(descriptor, data)
-                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for the deterministic standard generator. Placed GPU geometry approximates native integer allocation.')
+                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators. Placed GPU geometry approximates native integer allocation.')
                     else:
-                        note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the deterministic standard Pixel tip scope.', 'unsupported')
+                        note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the deterministic Pixel auto tip scope.', 'unsupported')
                 if note is not None:
                     result['compatibility'].append(note)
                     result['warnings'].append(note['feature'] + ': ' + note['detail'])

@@ -5,17 +5,20 @@ import re
 _NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
-_UNSUPPORTED_TIP = ('autoNoise', 'autoShape', 'alphaThreshold', 'generatorSize', 'imageSampling', 'color', 'material', 'animation')
+_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize', 'imageSampling', 'color', 'material', 'animation')
 
 
 def supports_pixel_precision(descriptor):
     tip = descriptor.get('tip', {})
     behavior = descriptor.get('behavior', {})
     return (
-        descriptor.get('version') in (27, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 148)
+        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 78, 79, 80, 148, 196, 199, 296, 297)
         and descriptor.get('model') == 'stamp'
-        and isinstance(tip, dict) and tip.get('kind') == 'procedural'
-        and isinstance(tip.get('profile'), dict) and tip['profile'].get('kind') == 'standard'
+        and isinstance(tip, dict) and isinstance(tip.get('profile'), dict)
+        and (tip.get('kind') == 'round' and tip['profile'].get('kind') == 'gaussian'
+             or tip.get('kind') == 'procedural' and tip['profile'].get('kind') in (
+                 'standard', 'radialCurve', 'radialCurveSoftness', 'gaussian2D',
+                 'curveRectangle', 'curveRectangleSoftness'))
         and isinstance(behavior, dict)
         and not any(key in descriptor for key in _NON_PIXEL)
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
