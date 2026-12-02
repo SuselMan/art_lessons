@@ -1466,7 +1466,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const accumulation=behavior.rendering?.accumulation
     const blendMode=behavior.rendering?.blendMode
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
-    const perDabComposite=rawAlpha||blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'||blendMode==='pixelGreater'||blendMode==='pixelBehind'
+    const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
+    const perDabComposite=accumulation==='directOver'&&(rawAlpha||destinationBlend||blendMode==='pixelGreater'||blendMode==='pixelBehind')
+    const destinationWash=accumulation==='alphaDarken'&&destinationBlend
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
     const maskPrecisionRects = (brush.filter || brush.hatching) && behavior.precision ? new WeakMap<BehaviorPlaced, BrushBounds>() : undefined
@@ -1578,7 +1580,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             painter.flow=Math.fround(placedFlow)
             wash={average:painter.average,canBlend:false}
           }
-        }else if(accumulation==='alphaDarken'||rawAlpha){
+        }else if(accumulation==='alphaDarken'||rawAlpha&&perDabComposite){
           wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
         }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
@@ -1705,19 +1707,34 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const g = behavior.grain
     const period = Math.max(0.5, (brush.texture?.periodPx ?? 1) * (g ? 0.1 + g.zoom * 1.9 : 1))
     const wrap = (v: number): number => ((v % period) + period) % period
-    // Resolve sparse native regions independently: a distant cursor jump must
-    // neither snapshot nor replace destination pixels between the two circles.
-    let markerRegions:Map<AccumulationBuffer,{tile:PaintTarget;regions:Map<string,BrushBounds>}>|undefined
+    // Copy for Round Marker is limited to its disjoint circle bands.
+    // Krita Wash merges each allocated cell of the temporary dab device.
+    let sparseRegions:Map<AccumulationBuffer,{tile:PaintTarget;regions:Map<string,BrushBounds>}>|undefined
+    const sparseRects=new Map<string,BrushBounds>()
     if(brush.markerComposite==='copy'){
-      markerRegions=new Map()
       for(const difference of circleClips.values())for(const rect of markerCopyRegions(difference)){
-        for(const tile of target.resolveForPaint(rect)){
-          let entry=markerRegions.get(tile.buffer)
-          if(!entry){entry={tile,regions:new Map()};markerRegions.set(tile.buffer,entry)}
-          const patch={minX:Math.max(rect.minX,tile.originX),minY:Math.max(rect.minY,tile.originY),
-            maxX:Math.min(rect.maxX,tile.originX+tile.buffer.width),maxY:Math.min(rect.maxY,tile.originY+tile.buffer.height)}
-          if(patch.minX<patch.maxX&&patch.minY<patch.maxY)entry.regions.set([patch.minX,patch.minY,patch.maxX,patch.maxY].join(','),patch)
+        sparseRects.set([rect.minX,rect.minY,rect.maxX,rect.maxY].join(','),rect)
+      }
+    }else if(destinationWash){
+      const cell=64
+      for(const stamp of tail.ready){
+        const footprint=footprintFor(stamp,0)
+        if(!footprint)continue
+        for(let y=Math.floor(footprint.minY/cell)*cell;y<footprint.maxY;y+=cell){
+          for(let x=Math.floor(footprint.minX/cell)*cell;x<footprint.maxX;x+=cell){
+            sparseRects.set([x,y].join(','),{minX:x,minY:y,maxX:x+cell,maxY:y+cell})
+          }
         }
+      }
+    }
+    if(brush.markerComposite==='copy'||destinationWash){
+      sparseRegions=new Map()
+      for(const rect of sparseRects.values())for(const tile of target.resolveForPaint(rect)){
+        let entry=sparseRegions.get(tile.buffer)
+        if(!entry){entry={tile,regions:new Map()};sparseRegions.set(tile.buffer,entry)}
+        const patch={minX:Math.max(rect.minX,tile.originX),minY:Math.max(rect.minY,tile.originY),
+          maxX:Math.min(rect.maxX,tile.originX+tile.buffer.width),maxY:Math.min(rect.maxY,tile.originY+tile.buffer.height)}
+        if(patch.minX<patch.maxX&&patch.minY<patch.maxY)entry.regions.set([patch.minX,patch.minY,patch.maxX,patch.maxY].join(','),patch)
       }
     }
     const perDabTiles=new Map<AccumulationBuffer,{tile:PaintTarget;dabs:{stamp:BehaviorPlaced;patch:BrushBounds}[]}>()
@@ -1736,7 +1753,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
     }
-    const tiles=perDabComposite?Array.from(perDabTiles.values(),e=>e.tile):markerRegions?Array.from(markerRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
+    const tiles=perDabComposite?Array.from(perDabTiles.values(),e=>e.tile):sparseRegions?Array.from(sparseRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
     for (const tile of tiles) {
       let original = scratch.getOrCreate(tile.buffer).original
       let coverage = scratch.getOrCreate(tile.buffer).coverage
@@ -2013,7 +2030,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             if(lastAverage!==average){gl.uniform1f(u.u_washAverage,average);lastAverage=average}
             if(lastMode!==mode){gl.uniform1f(u.u_washMode,mode);lastMode=mode}
           }
-          gl.uniform1f(u.u_ceiling, rawAlpha?1:s.ceiling)
+          gl.uniform1f(u.u_ceiling, rawAlpha&&perDabComposite?1:s.ceiling)
           gl.uniform1f(u.u_paperPressure, s.pressure)
           gl.uniform3fv(u.u_color, s.color)
           gl.uniform2f(u.u_flip, s.flipX, s.flipY)
@@ -2226,19 +2243,20 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
-      if(markerRegions){
+      if(sparseRegions){
         // Coverage and original are stroke-lifetime buffers. Recomposition of an
         // overlapping region therefore always starts from the same BEGIN pixels.
-        for(const patch of markerRegions.get(tile.buffer)!.regions.values()){
-          this.presentStrokeTile(tile,patch,original,coverage,ceiling,brush,state.opacity)
+        for(const patch of sparseRegions.get(tile.buffer)!.regions.values()){
+          this.presentStrokeTile(tile,patch,original,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite)
           target.markContentPainted(patch)
         }
         continue
       }
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
+      const finalAlphaControl=rawAlpha?[state.opacity,1,state.opacity] as const:undefined
+      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
-    if(!healingRequest&&!markerRegions&&!perDabComposite)target.markContentPainted(bounds)
+    if(!healingRequest&&!sparseRegions&&!perDabComposite)target.markContentPainted(bounds)
     } finally { releaseTextures() }
   }
 }

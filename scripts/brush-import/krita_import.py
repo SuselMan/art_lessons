@@ -2037,13 +2037,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     from pixel_rgb_modes import PIXEL_RGB_MODES
     if engine=='paintbrush':
         modes.update(PIXEL_RGB_MODES)
-        modes['behind']='pixelBehind'
-        if depth==0 and behavior['rendering'].get('accumulation')=='directOver':
-            modes['greater']='pixelGreater'
-            modes['destination-in']='pixelDestinationIn'
-            modes['destination-atop']='pixelDestinationAtop'
-            modes['alphadarken']='pixelAlphaDarken'
-            modes['marker']='pixelMarker'
+        if depth==0:
+            modes.update({'behind':'pixelBehind','destination-in':'pixelDestinationIn',
+                          'destination-atop':'pixelDestinationAtop','alphadarken':'pixelAlphaDarken',
+                          'marker':'pixelMarker'})
+            if params.get('PaintOpAction')!='2':
+                modes['greater']='pixelGreater'
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     if engine=='paintbrush' and mode in ('dodge_hdr', 'vivid_light_hdr', 'hard_mix_hdr', 'hard_overlay_hdr'):

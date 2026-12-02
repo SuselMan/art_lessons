@@ -18,6 +18,6 @@ class PixelGreater198(unittest.TestCase):
    for mutate in (lambda x:x.update(version=198),lambda x:x['behavior']['rendering'].update(pixelComposite='greater'),lambda x:x['behavior']['rendering'].update(accumulation='directOver')):
     bad=copy.deepcopy(d);mutate(bad)
     with self.assertRaises(ValueError):validate_portable_profile(bad)
- def test_direct_greater_remains_explicitly_unsupported(self):
+ def test_direct_greater_uses_per_dab_blend(self):
   with tempfile.TemporaryDirectory() as tmp:
-   row=preset(kpp(resources='<param name="PaintOpAction">1</param>',mode='greater'),'greater.kpp',Catalog(Path(tmp)),{});self.assertNotIn('pixelComposite',row['descriptor']['behavior']['rendering']);self.assertTrue(any(n['status']=='unsupported' and n['feature']=='blendMode' for n in row['compatibility']))
+   row=preset(kpp(resources='<param name="PaintOpAction">1</param>',mode='greater'),'greater.kpp',Catalog(Path(tmp)),{});self.assertNotIn('pixelComposite',row['descriptor']['behavior']['rendering']);self.assertEqual(row['descriptor']['behavior']['rendering']['blendMode'],'pixelGreater');validate_portable_profile(row['descriptor'])
