@@ -1038,6 +1038,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             selected = None
             for key in keys:
                 source = pool[key]
+                current_version = source.current_version if pattern and isinstance(source, _ArchiveResource) else None
+                if current_version is not None and not md5:
+                    continue
                 identity = ('callable', id(source)) if callable(source) else ('key', key)
                 if md5 and identity in external_hashes and external_hashes[identity] != md5:
                     continue
@@ -1056,13 +1059,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         external_hashes[identity] = digest
                     if digest != md5:
                         continue
+                if current_version is not None:
+                    key = current_version.name
+                    value = current_version()
                 if selected is not None and value != selected[0]:
                     raise ValueError('Ambiguous Krita resource reference: '+filename)
                 if selected is None or pattern and key.lower().endswith('.pat'):
                     selected = (value, key)
                 # Only selected resources retain bytes. Unmatched archive entries
                 # retain a digest, not an eagerly expanded archive in memory.
-                matched_payloads[identity] = value
+                if current_version is None:
+                    matched_payloads[identity] = value
             return selected
         selected = match(named)
         if selected is None and md5:
@@ -1151,7 +1158,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if digest is None:
                     digest = hashlib.md5(payload).hexdigest()
                     if isinstance(value, _ArchiveResource): value.digest = digest
-                if digest == md5: matched.append((candidate_name, payload))
+                if digest == md5:
+                    if isinstance(value, _ArchiveResource) and value.current_version is not None:
+                        candidate_name = value.current_version.name
+                        payload = value.current_version()
+                    matched.append((candidate_name, payload))
             if matched:
                 if any(value != matched[0][1] for _, value in matched): raise ValueError('Ambiguous Krita pattern checksum')
                 # PAT bytes need the PAT decoder. Raster bytes with an invalid
@@ -1167,6 +1178,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 raise ValueError('Unsupported Krita PAT name lookup encoding or length')
             named=None
             for candidate_name,value in pattern_external.items():
+                if isinstance(value, _ArchiveResource) and value.current_version is not None:
+                    continue
                 payload=None
                 suffix=PurePosixPath(candidate_name).suffix.lower()
                 if suffix=='.pat':
@@ -1197,8 +1210,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 name_matched=True
                 payload=named[2] if named[2] is not None else (named[1]() if callable(named[1]) else named[1])
                 return payload,named[0]
-            # Other KoPattern formats or a global resource can have this name;
-            # a local miss cannot justify silently choosing embedded data.
+            # The captured resources cannot resolve this link. Let the caller
+            # use its embedded payload or report which name is missing.
             raise ValueError('Unsupported unresolved Krita pattern name: '+name)
         def pattern_filename_matches(keys):
             # KoResource::filename() retains the path below the type folder.
@@ -1255,6 +1268,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if parts and ((len(parts)>1 and parts[0].lower()!='patterns' and 'patterns' not in reference_resource_types.get(key,set())) or (len(parts)==1 and (key in archive_external or isinstance(value,_ArchiveResource)) and key not in reference_resource_types)):
                     pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
+            pool = {
+                key: value for key, value in pool.items()
+                if not (isinstance(value, _ArchiveResource) and value.current_version is not None)
+            }
         matching_keys=pattern_filename_matches(pool) if pattern else []
         if not matching_keys:
             matching_keys=[key for key in pool if key==filename or PurePosixPath(key).name==PurePosixPath(filename).name]
@@ -4263,6 +4280,7 @@ class _ArchiveResource:
     # Keep only the digest across presets; release unselected decoded bytes.
     def __init__(self,archive,name):
         self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
+        self.current_version = None
     def __call__(self):
         return self.archive.read(self.name)
 
@@ -4314,12 +4332,10 @@ def _manifest_bundle_members(archive, names):
     return [member for member in names if member in registered]
 
 
-def _bundle_current_presets(names):
-    current={}
+def _bundle_version_groups(names):
+    groups={}
     for member in sorted(names):
         resource_type, _, filename=member.partition('/')
-        if not filename.lower().endswith(('.kpp','.myb')):
-            continue
         versioned=re.fullmatch(r'(.*)\.([0-9]+)\.(.+)', filename)
         if versioned:
             basename, version, suffix=versioned.groups()
@@ -4331,9 +4347,8 @@ def _bundle_current_presets(names):
             basename, _, suffix=PurePosixPath(filename).name.partition('.')
             version=-1
         key=(resource_type,basename+suffix)
-        if key not in current or version>=current[key][0]:
-            current[key]=(version,member)
-    return sorted(member for _,member in current.values())
+        groups.setdefault(key, []).append((version, member))
+    return ([member for _, member in sorted(versions)] for versions in groups.values())
 
 
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
@@ -4374,16 +4389,25 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
                                             and n.lower().endswith(('.gpl', '.kpl'))})
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
         resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
+        if 'META-INF/manifest.xml' in archive_names:
+            # The global registry maps a historical digest to the current
+            # resource ID. Filename and name resolve the current entry.
+            for versions in _bundle_version_groups(resources.pattern_resources):
+                if not re.fullmatch(r'.*\.[0-9]+\..+', versions[-1].partition('/')[2]):
+                    continue
+                current = resources.pattern_resources[versions[-1]]
+                for member in versions[:-1]:
+                    resources.pattern_resources[member].current_version = current
+
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their
         # previous resolver precedence. Raw bundle SVG is a fallback captured
         # member, never a URL/path opened by its filename.
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
-        resources.update({n:_ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
+        resources.update({n:resources.pattern_resources.get(n) or _ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
         resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
+        presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
         if 'META-INF/manifest.xml' in archive_names:
-            presets=_bundle_current_presets(names)
-        else:
-            presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
+            presets=sorted(versions[-1] for versions in _bundle_version_groups(presets))
         for name in presets:
             try:
                 if name.lower().endswith('.myb'):
