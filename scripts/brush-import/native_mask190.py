@@ -49,12 +49,21 @@ def text_resource(definition,external):
     for filename,name in [('DejaVuSans','DejaVu Sans'),('DejaVuSansMono','DejaVu Sans Mono'),('DejaVuSerif','DejaVu Serif')]:
         candidate='/usr/share/fonts/truetype/dejavu/'+filename+suffix+'.ttf'
         if Path(candidate).is_file():fallback=candidate;fallback_family=name;break
-    actual_family=fallback_family;font_path=fallback
+    actual_family = fallback_family
+    font_path = fallback
+    face_index = 0
     try:
-        matched=subprocess.run(['fc-match','--format=%{file}\\n%{family}\\n',pattern],check=True,capture_output=True,text=True,timeout=3).stdout.splitlines()
-        if len(matched)>=2 and Path(matched[0]).is_file():font_path,actual_family=matched[:2]
-    except(OSError,subprocess.SubprocessError):pass
-    face=ImageFont.truetype(font_path,round(px))
+        matched = subprocess.run(
+            ['fc-match', '--format=%{file}\n%{family}\n%{index}\n', pattern],
+            check=True, capture_output=True, text=True, timeout=3,
+        ).stdout.splitlines()
+        if len(matched) >= 2 and Path(matched[0]).is_file():
+            font_path, actual_family = matched[:2]
+            if len(matched) >= 3 and matched[2].isascii() and matched[2].isdecimal():
+                face_index = int(matched[2])
+    except (OSError, subprocess.SubprocessError):
+        pass
+    face = ImageFont.truetype(font_path, round(px), index=face_index)
     face_style=face.getname()[1].casefold()
     if (style in(1,2)and not any(name in face_style for name in('italic','oblique'))or bold and'bold'not in face_style)and font_path!=fallback:
         font_path=fallback;actual_family=fallback_family;face=ImageFont.truetype(font_path,round(px))

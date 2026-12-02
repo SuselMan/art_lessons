@@ -22,6 +22,23 @@ class PixelTextTip872(unittest.TestCase):
   self.assertEqual(rasters[0], rasters[1])
   self.assertNotEqual(rasters[1], rasters[2])
 
+ def test_fontconfig_collection_selects_the_matched_face(self):
+  import xml.etree.ElementTree as ET
+  from unittest.mock import Mock, patch
+  from native_mask190 import text_resource
+
+  definition = ET.Element('Brush', {'text': 'A', 'font': FONT})
+  match = Mock(stdout=f'{__file__}\nDejaVu Sans\n2\n')
+  face = Mock()
+  face.getname.return_value = ('DejaVu Sans', 'Regular')
+  face.getbbox.return_value = (0, -8, 8, 2)
+  face.getmetrics.return_value = (8, 2)
+  with patch('native_mask190.subprocess.run', return_value=match), \
+       patch('native_mask190.ImageFont.truetype', return_value=face) as font, \
+       patch('native_mask190.ImageDraw.Draw'):
+   text_resource(definition, {})
+  font.assert_called_once_with(__file__, 16, index=2)
+
  def test_shared_helper_ignores_predefined_fields_and_uses_native_spacing(self):
   import xml.etree.ElementTree as ET
   from native_mask190 import text_resource
