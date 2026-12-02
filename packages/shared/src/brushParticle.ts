@@ -4,18 +4,23 @@ import{BRUSH_BLEND_MODES,isBrushBehavior,isNativePressureRateTiming}from'./brush
 const particleBlendModes: ReadonlySet<unknown> = new Set(
   BRUSH_BLEND_MODES.filter(mode => mode !== 'hardMix' && mode !== 'hardMixPhotoshop' && mode !== 'kritaHardMix'),
 )
-type ParticleRgbComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'|'dissolve'> | 'hardMixPhotoshop' | 'kritaHardMix'
-function isParticleRgbComposite(value:unknown):value is ParticleRgbComposite {
- return value==='hardMixPhotoshop'||value==='kritaHardMix'||isMarkerComposite(value)&&value!=='copy'&&value!=='behind'&&value!=='greater'&&value!=='dissolve'
+const particleRequestOperators = [
+ 'hardMixPhotoshop', 'kritaHardMix', 'pixelBehind', 'pixelGreater',
+ 'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
+] as const
+type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'|'dissolve'> | typeof particleRequestOperators[number]
+function isParticleComposite(value:unknown):value is ParticleComposite {
+ return particleRequestOperators.some(mode=>mode===value)||
+   isMarkerComposite(value)&&value!=='copy'&&value!=='behind'&&value!=='greater'&&value!=='dissolve'
 }
 function validParticleBlend(particle:BrushParticle,behavior:Record<string,unknown>,render:Record<string,unknown>):boolean{
  return particleBlendModes.has(render.blendMode)&&(particle.composite===undefined||render.blendMode==='normal'&&behavior.erase===undefined)
 }
-export interface BrushParticle{version:1;count:number;iterations:number;gravity:number;weight:number;scaleX:number;scaleY:number;composite?:ParticleRgbComposite}
+export interface BrushParticle{version:1;count:number;iterations:number;gravity:number;weight:number;scaleX:number;scaleY:number;composite?:ParticleComposite}
 export function isBrushParticle(v:unknown,maximum=16384,signed=false):v is BrushParticle{
  if(!v||typeof v!=='object'||Array.isArray(v))return false
  const p=v as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY','composite'].includes(k))&&(p.composite===undefined||isParticleRgbComposite(p.composite))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=maximum&&n(p.gravity,signed?-1:0,1)&&n(p.weight,0,1)&&n(p.scaleX,signed?-10:0,10)&&n(p.scaleY,signed?-10:0,10)
+ return Object.keys(p).every(k=>['version','count','iterations','gravity','weight','scaleX','scaleY','composite'].includes(k))&&(p.composite===undefined||isParticleComposite(p.composite))&&p.version===1&&Number.isInteger(p.count)&&n(p.count,1,500)&&Number.isInteger(p.iterations)&&n(p.iterations,1,300)&&(p.count as number)*(p.iterations as number)<=maximum&&n(p.gravity,signed?-1:0,1)&&n(p.weight,0,1)&&n(p.scaleX,signed?-10:0,10)&&n(p.scaleY,signed?-10:0,10)
 }
 /** Root wide populations use a separately versioned ordered request renderer. */
 export function hasParticleWideScope(value:unknown):boolean {

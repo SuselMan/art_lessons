@@ -1,13 +1,13 @@
 """Closed request-level Particle Wash. No wire/source/resource reads."""
 import math
-from krita_particle import PARTICLE_BLENDS, valid_particle_rgb_composite
+from krita_particle import PARTICLE_BLENDS, valid_particle_composite
 
 def particle_wash134_scope(d,maximum=16384,signed=False):
     if not isinstance(d,dict):return False
     b=d.get('behavior');t=d.get('tip');p=d.get('particle')
     if not all(isinstance(v,dict)for v in(b,t,p)):return False
     r=b.get('rendering')
-    if not valid_particle_rgb_composite(p,b,r):return False
+    if not valid_particle_composite(p,b,r):return False
     if d.get('version')==293 and (b.get('erase')is not True or 'timing'in b):return False
     if 'timing'in b:
         from particle_timer157 import particle_timer157_scope
@@ -41,6 +41,6 @@ def validate_particle_wash134(d,parent=None):
     if isinstance(d,dict)and 'particle'in d:
         b=d.get('behavior');r=b.get('rendering')if isinstance(b,dict)else None
         p=d['particle']
-        if isinstance(p,dict) and 'composite' in p and (not isinstance(b,dict) or not valid_particle_rgb_composite(p,b,r)):
-            raise ValueError('Invalid Particle RGB composite')
+        if isinstance(p,dict) and 'composite' in p and (not isinstance(b,dict) or not valid_particle_composite(p,b,r)):
+            raise ValueError('Invalid Particle request composite')
         if isinstance(r,dict)and r.get('accumulation')=='alphaDarken'and(parent is not None or not (particle_wash134_scope(d) or particle_wide_scope(d))):raise ValueError('Particle Wash134 requires closed root request scope')

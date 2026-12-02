@@ -747,7 +747,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
     }else if(brush.particle?.composite){
       extendedComposite=this.extendedComposite
-      if(!extendedComposite)throw Error('Particle RGB composite not prepared')
+      if(!extendedComposite)throw Error('Particle request composite not prepared')
     }else if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
