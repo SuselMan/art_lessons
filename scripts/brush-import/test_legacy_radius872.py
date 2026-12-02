@@ -101,11 +101,11 @@ class LegacyRadius872Tests(unittest.TestCase):
         """A gauss generator that reaches the static gaussian mask branch.
 
         The procedural gaussian path wins whenever the fade is representable;
-        an unparsable fade keeps the bitmap branch -- the one that samples the
+        a fade outside the unit interval keeps the bitmap branch -- the one that samples the
         generator diameter -- in play.
         """
         attributes.setdefault('id','gauss')
-        attributes.setdefault('hfade','x')
+        attributes.setdefault('hfade','1.1')
         return generator(**attributes)
 
     def test_gauss_generator_reads_the_legacy_radius(self):
@@ -126,6 +126,28 @@ class LegacyRadius872Tests(unittest.TestCase):
             self.assertEqual(both['sourceDefaults']['sizePx'],30)
             self.assertEqual(radius_only['sourceDefaults']['sizePx'],30)
             self.assertEqual(diameter_only['sourceDefaults']['sizePx'],10)
+
+    def test_legacy_radius_and_shape_preserved_across_generator_profiles(self):
+        for kind in ('default', 'gauss', 'soft'):
+            for shape in ('circle', 'rct'):
+                with self.subTest(kind=kind, shape=shape), tempfile.TemporaryDirectory() as tmp:
+                    legacy = imported(tmp, generator(radius='30', diameter='10', id=kind, type=shape))
+                    modern = imported(tmp, generator(diameter='30', id=kind, type=shape))
+                    self.assertEqual(legacy['sourceDefaults']['sizePx'], 30)
+                    profile = legacy['descriptor']['tip']['profile']
+                    self.assertEqual(profile, modern['descriptor']['tip']['profile'])
+                    if kind == 'soft':
+                        self.assertEqual(profile['resolution'], 120)
+                        self.assertEqual(profile['kind'], 'radialCurve' if shape == 'circle' else 'curveRectangle')
+                    elif kind == 'default' or shape == 'rct':
+                        self.assertEqual(profile['shape'], 'ellipse' if shape == 'circle' else 'rectangle')
+
+    def test_unknown_generator_and_shape_use_factory_gaussian_rectangle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fallback = imported(tmp, generator(diameter='30', id='unknown', type='unknown'))
+            explicit = imported(tmp, generator(diameter='30', id='gauss', type='rct'))
+            self.assertEqual(fallback['descriptor']['tip']['profile'], explicit['descriptor']['tip']['profile'])
+            self.assertTrue(any(note['feature']=='autoGeneratorFallback' for note in fallback['compatibility']))
 
     def test_unparsable_legacy_radius_reads_as_zero(self):
         with tempfile.TemporaryDirectory() as tmp:

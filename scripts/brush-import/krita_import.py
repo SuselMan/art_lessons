@@ -1622,6 +1622,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
         spikes = qt_text_int(generator.get('spikes', '2'), narrow=False)
+        # Both Soft generators size the lookup from max(width(), height()).
+        curve_diameter = max(source_size, source_size*authored_ratio) if spikes==2 else source_size
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
         noise_density = dom_double(definition.get('density', '1.0'), 0)
         noise_randomness = dom_double(definition.get('randomness', '0.0'), 0)
@@ -1704,7 +1706,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     dynamic_soft=bool(softness_controls)and not any(n['status']=='unsupported'for n in notes[start:])
             if dynamic_soft:
                 from softness_curve import compile_softness_basis
-                basis=compile_softness_basis(curve,max(source_size,source_size*authored_ratio))
+                basis=compile_softness_basis(curve,curve_diameter)
                 payload=basis['payload'];side=4
                 while side*side<len(payload):side*=2
                 lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
@@ -1714,13 +1716,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('radialCurveSoftness','Native interior-knot softness retained in a bounded affine basis; mix and clamp precede radial interpolation. GPU rounding remains approximate.','supported'))
             elif procedural_soft:
                 d['tip']['kind']='procedural';d['tip']['hardness']=1
-                authored_long_axis=max(source_size,source_size*authored_ratio)
-                d['tip']['profile']=radial_curve_lookup(curve,authored_long_axis,catalog,warnings)
+                d['tip']['profile']=radial_curve_lookup(curve,curve_diameter,catalog,warnings)
                 if (FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()) or radial_aa196 or radial_aa199 or radial_aa297):d['tip']['profile']['antialias']=generator_antialias
                 d['version']=196 if radial_aa196 else 199 if radial_aa199 else 31
                 notes.append(compatibility('radialCurveProfile','Native authored-diameter4x R+2 squared-radius LUT retained as packed UNORM32BE before mask quantization; physical geometry remains independent. GPU precision/subpixel and scalar/SIMD rounding require native comparison.'))
             else:
-                mask=soft_circle(curve,source_size)
+                mask=soft_circle(curve,curve_diameter)
                 d['tip']['kind']='bitmap';d['tip']['hardness']=1;d['tip']['mask']=catalog.asset(mask,warnings)
                 notes.append(compatibility('softCurveGenerator','Static256px source curve fallback; active softness or threshold combinations are outside radialCurve capability.','unsupported'))
             if engine!='colorsmudge' and enabled(params.get('PressureSoftness'))and not dynamic_soft:
@@ -1766,7 +1767,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if new_curve:
             curve=generator.get('softness_curve') or '0,1;1,0'
             if not enabled(params.get('PressureSoftness')):
-                rectangle_profile={**radial_curve_lookup(curve,source_size,catalog,warnings,rectangle=True),'kind':'curveRectangle','antialias':generator_antialias}
+                rectangle_profile={**radial_curve_lookup(curve,curve_diameter,catalog,warnings,rectangle=True),'kind':'curveRectangle','antialias':generator_antialias}
             else:
                 softness_value=numeric(params.get('SoftnessValue'),1)
                 if not math.isfinite(softness_value)or not 0<=softness_value<=1:raise ValueError('Native Softness value outside0..1')
@@ -1774,7 +1775,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 softness_controls=size_like_controls(params,'Softness',notes,allow_time=timed_input)if enabled(params.get('SoftnessUseCurve','true'))else[]
                 if not any(n['status']=='unsupported'for n in notes[start:])and(not enabled(params.get('SoftnessUseCurve','true'))or softness_controls):
                     from softness_curve import compile_softness_basis
-                    basis=compile_softness_basis(curve,source_size,rectangle=True);payload=basis['payload'];side=4
+                    basis=compile_softness_basis(curve,curve_diameter,rectangle=True);payload=basis['payload'];side=4
                     while side*side<len(payload):side*=2
                     lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
                     rectangle_profile={'kind':'curveRectangleSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':generator_antialias}
