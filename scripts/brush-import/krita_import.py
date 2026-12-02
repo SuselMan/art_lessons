@@ -2508,10 +2508,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if resolved_name.lower().endswith(('.bmp','.tif','.tiff')):
                 notes.append(compatibility('patternRasterFormat','BMP/TIFF pattern decoded with Pillow; Qt codec, color profile, alpha and multipage behavior may differ from Krita.','approximate'))
         except ValueError as error:
-            # KisEmbeddedTextureData::loadLinkedPattern uses embedded bytes only
-            # when the linked resource is missing, not to hide corrupt resources.
+            # KisEmbeddedTextureData::loadLinkedPattern falls back to the
+            # embedded payload on FailedLink, including a name-only miss.
             embedded=params.get('Texture/Pattern/Pattern','')
-            if not str(error).startswith('Missing Krita resource:') or not embedded:
+            missing_link = str(error).startswith((
+                'Missing Krita resource:', 'Unsupported unresolved Krita pattern name:'
+            ))
+            if not missing_link or not embedded:
                 raise
             if len(embedded)>MAX_XML:
                 raise ValueError('Embedded Krita pattern exceeds limit')
