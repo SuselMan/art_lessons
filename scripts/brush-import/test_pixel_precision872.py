@@ -30,6 +30,20 @@ class PixelPrecisionTest(unittest.TestCase):
             self.assertEqual(actual, {'level': 4, 'auto': True, 'imprecisePosition': True})
 
 
+    def test_extended_pixel_compositors_keep_dab_precision(self):
+        extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        for mode, version in (('allanon', 236), ('modulo', 268), ('xor', 282)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp)
+                path = directory / 'precision.kpp'
+                path.write_bytes(kpp(mode=mode, resources=extra))
+                catalog = Catalog(directory / 'output')
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                descriptor = catalog.brushes[0]['descriptor']
+                self.assertEqual(descriptor['version'], version)
+                self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+
     def test_native_airbrush_retains_precision(self):
         extra = (
             '<param name="PaintOpSettings/isAirbrushing">true</param>'
