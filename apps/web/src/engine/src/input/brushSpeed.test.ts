@@ -29,11 +29,13 @@ describe('view-speed capture before canvas geometry',()=>{
   expect(low.at(-1)!.speed).toBeCloseTo(high.at(-1)!.speed*4)
   expect(low.at(-1)!.viewSpeed).toBeCloseTo(3)
  })
- it('never manufactures speed from zero elapsed samples and averages the entire group next',()=>{
+ it('records Krita speed from coalesced events without changing the existing EMA',()=>{
   const seen=run(1,[0,0,0,0,40])
   expect(seen.slice(0,4).map(d=>d.viewSpeed)).toEqual([0,0,0,0])
   expect(seen.at(-1)!.viewSpeed).toBeCloseTo(3)
-  expect(normalizedBrushSpeed(seen.at(-1)!,profile)).toBe(Math.fround(.1))
+  expect(seen.slice(0,4).map(d=>d.kritaViewSpeed)).toEqual([0,0,0,0])
+  expect(seen.at(-1)!.kritaViewSpeed).toBeCloseTo(2.25)
+  expect(normalizedBrushSpeed(seen.at(-1)!,profile)).toBe(Math.fround(.075))
  })
  it('guards immutable profile bounds and version',()=>{
   expect(isBrushBehavior({version:2,speedInput:profile})).toBe(true)

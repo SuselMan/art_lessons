@@ -1,3 +1,5 @@
+import { KritaSpeedSmoother } from './KritaSpeedSmoother'
+
 /** (#650) An on-device diagnostic line — lib/observability/diagLog's shape.
  *  The engine is handed one rather than importing it: engine code knows
  *  nothing of the app around it. */
@@ -83,6 +85,7 @@ export interface PointerData {
   speed: number
   /** CSS/widget view-coordinate units/ms, independent of canvas zoom/DPR. */
   viewSpeed?: number
+  kritaViewSpeed?: number
   /** Explicit normalized fixture/input override; zero is meaningful. */
   normalizedSpeed?: number
   pointerType: string
@@ -157,6 +160,7 @@ export class PointerInput {
   // first real measurement to seed it with.
   private _speed: number
   private _viewSpeed = -1
+  private readonly _kritaSpeed = new KritaSpeedSmoother()
   private _lastClientX = 0
   private _lastClientY = 0
   private _transform: ((clientX: number, clientY: number) => { x: number; y: number }) | null
@@ -336,14 +340,15 @@ export class PointerInput {
       this._lastY = y
     }
 
-    return this._toPointerData(e, x, y, Math.max(this._speed, 0))
+    const kritaViewSpeed = this._kritaSpeed.update(e.clientX, e.clientY, e.timeStamp)
+    return { ...this._toPointerData(e, x, y, Math.max(this._speed, 0)), kritaViewSpeed }
   }
 
   // Non-mutating twin of _extract(), used only for predicted samples (see
   // the class-level comment above): computes coordinates/speed the same way,
   // but must never write _lastT/_lastX/_lastY — a wrong prediction must never
   // corrupt the real speed calculation for the next genuine sample.
-  private _extractPredicted(e: PointerEvent): PointerData {
+  private _extractPredicted(e: PointerEvent, kritaSpeed: KritaSpeedSmoother): PointerData {
     const { x, y } = this._toCanvasCoords(e)
     const dt = e.timeStamp - this._lastT
     // Same arithmetic as _extract, assigned to a local instead of to `this`.
@@ -351,7 +356,8 @@ export class PointerInput {
       ? smoothSpeed(this._speed, Math.hypot(x - this._lastX, y - this._lastY) / dt, dt)
       : this._speed
     const viewSpeed=dt>0 ? smoothSpeed(this._viewSpeed,Math.hypot(e.clientX-this._lastClientX,e.clientY-this._lastClientY)/dt,dt) : this._viewSpeed
-    return this._toPointerData(e, x, y, Math.max(speed, 0),viewSpeed)
+    const kritaViewSpeed = kritaSpeed.update(e.clientX, e.clientY, e.timeStamp)
+    return { ...this._toPointerData(e, x, y, Math.max(speed, 0), viewSpeed), kritaViewSpeed }
   }
 
   /** (#517) The fix for strokes that vanished on iPad, and a listener that
@@ -461,6 +467,7 @@ export class PointerInput {
     this._lastY = down.y
     this._speed = -1
     this._viewSpeed=-1
+    this._kritaSpeed.start(e.clientX, e.clientY, e.timeStamp)
     this._lastClientX=e.clientX;this._lastClientY=e.clientY
     this._emit('start', {...this._extract(e),dispatchTime})
   }
@@ -533,7 +540,10 @@ export class PointerInput {
     // there is no cost here otherwise.
     if (this._predictHandler) {
       const predicted = e.getPredictedEvents?.() ?? []
-      if (predicted.length) this._predictHandler(predicted.map(p => this._extractPredicted(p)))
+      if (predicted.length) {
+        const kritaSpeed = this._kritaSpeed.fork()
+        this._predictHandler(predicted.map(p => this._extractPredicted(p, kritaSpeed)))
+      }
     }
   }
 
