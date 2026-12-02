@@ -9,6 +9,23 @@ from mypaint_timer177 import mypaint_timer177_header
 class MyPaintTimer177(unittest.TestCase):
  def document(self,paint=True):return {'version':3,'settings':{'dabs_per_second':{'base_value':30,'inputs':{'pressure':[[0,-10],[1,10]]}},**({'paint_mode':{'base_value':.8,'inputs':{'pressure':[[0,-.2],[1,.2]]}}}if paint else{})}}
  def raw(self,flag='true',rate='20',ignore='false',erase=False,paint=True,extra=''):return kpp(engine='mypaintbrush',mode='erase'if erase else'normal',resources='<param name="MyPaint/json" type="bytearray">'+base64.b64encode(json.dumps(self.document(paint)).encode()).decode()+'</param><param name="PaintOpSettings/isAirbrushing">'+flag+'</param><param name="PaintOpSettings/rate">'+rate+'</param><param name="PaintOpSettings/ignoreSpacing">'+ignore+'</param>'+extra)
+ def test_non_erase_external_composite_preserves_native_surface_and_clock(self):
+  from io import BytesIO
+  from xml.etree import ElementTree as ET
+  from PIL import Image
+  from native_mask190 import png_preset
+  for enabled in ('false', 'true'):
+   with self.subTest(timer=enabled), tempfile.TemporaryDirectory() as tmp:
+    raw = self.raw(flag=enabled)
+    root = ET.fromstring(Image.open(BytesIO(raw)).info['preset'])
+    next(param for param in root.findall('param') if param.get('name') == 'CompositeOp').text = 'multiply'
+    expected = preset(raw, 'MyPaint.kpp', Catalog(Path(tmp) / 'expected'), {})['descriptor']
+    row = preset(png_preset(root), 'MyPaint.kpp', Catalog(Path(tmp) / 'actual'), {})
+    actual = row['descriptor']
+    self.assertEqual({k:v for k,v in actual.items() if k != 'id'},
+                     {k:v for k,v in expected.items() if k != 'id'})
+    self.assertTrue(any(note['feature'] == 'mypaintSurfaceComposite' for note in row['compatibility']))
+    validate_portable_profile(actual)
  def test_canonicalKPP_hostrate_replaces60_notinternalsettings_erase_andportable(self):
   for rate in('0','20','1000'):
    for ignore in('false','true'):
