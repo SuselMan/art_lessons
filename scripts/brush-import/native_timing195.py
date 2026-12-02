@@ -59,7 +59,10 @@ def native_params(node):
 
 
 def _number(params,key,default):
-    try:value=float(params.get(key,default))
+    raw=params.get(key,default)
+    # Python float() accepts digit separators; Qt toDouble does not.
+    if isinstance(raw,str) and '_' in raw:raise ValueError('Invalid native195 '+key)
+    try:value=float(raw)
     except (ValueError,TypeError,OverflowError):raise ValueError('Invalid native195 '+key)from None
     if not math.isfinite(value) or not 0<=value<=1000:raise ValueError('Native195 '+key+' outside finite0..1000')
     return value
