@@ -911,7 +911,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             pen_value='<params id="pressure"/>'
         pen_nodes=sensor_nodes(pen_value,xml)
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
-        if not COMPONENT190.get()and not(_ADAPTER_SENSORS.get()and not depth)and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
+        if not COMPONENT190.get()and not(_ADAPTER_SENSORS.get()and not depth)and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled')))and not(engine=='roundmarker' and not depth and pen_key in('SizeSensor','SpacingSensor')):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):

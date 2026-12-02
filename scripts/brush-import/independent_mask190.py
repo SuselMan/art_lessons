@@ -86,7 +86,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     allowed={'id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','scatter','texture','wet','behavior'}
     if role_validator and d.get('model')=='mixer':allowed.add('mixer')
     if role_validator and d.get('version')==194:allowed.update(('sketch','spray'))
-    if native195:allowed.update(('mixer','filter','sketch','spray','particle','deform','curveTrace','bristle','grid','hatching','experiment','clone','mypaint','tangentNormal','cloneSourceOrigin'))
+    if native195:allowed.update(('mixer','filter','sketch','spray','particle','deform','curveTrace','bristle','grid','hatching','experiment','clone','mypaint','tangentNormal','cloneSourceOrigin','markerComposite'))
     if set(d)-allowed or not isinstance(d.get('id'),str)or not d['id'].startswith('imported-')or d.get('category')not in('line','paint','wet','soft','texture','scatter')or not finite(d.get('paperInteraction'),0,1)or not finite(d.get('spacing'),.000001,2)or not finite(d.get('flow'),0,1)or not finite(d.get('opacity'),0,1)or d.get('flowPer')not in('pass','stamp')or not finite(d.get('pressureSmoothingPx'),0,100):raise ValueError('Invalid190 descriptor fields')
     tip=d['tip'];b=d['behavior']
     if any(k in tip and tip[k]is None for k in('profile','maskBounds','animation','imageSampling','material','color','autoShape','autoNoise','alphaThreshold')):raise ValueError('Null190 tip metadata')
