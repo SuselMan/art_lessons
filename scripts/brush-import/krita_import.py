@@ -1861,8 +1861,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or(application!=0 and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
             native_root_pixel = (source_engine == 'paintbrush' and engine == 'paintbrush'
                                  and not depth and _allow_texture_material)
-            # Filter, like Pixel, calls canPaintFor before fetching the dab.
-            use_stroke_origin = native_root_pixel or (FILTER192.get() and not depth) or rank_zero_gate
+            # Hatching and Filter check canPaintFor before fetching the dab.
+            use_stroke_origin = native_root_pixel or hatching_sensor or (FILTER192.get() and not depth) or rank_zero_gate
             angular_cursor_policy = 'stroke-origin-v1' if use_stroke_origin else 'first-request-v1'
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}

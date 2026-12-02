@@ -77,7 +77,7 @@ def hatching_opaque_wash263_scope(d):
   else:
    if 'dimensions' in a or 'randomPolicy' in a:return False
    angular=mode=='angular'
-   if (mode=='angular' and (a.get('cursorPolicy')!='first-request-v1' or type(a.get('rank')) is not int or not 2<=a['rank']<=256)) or (mode!='angular' and 'cursorPolicy' in a):return False
+   if (mode=='angular' and (a.get('cursorPolicy') not in ('first-request-v1','stroke-origin-v1') or type(a.get('rank')) is not int or not 2<=a['rank']<=256)) or (mode!='angular' and 'cursorPolicy' in a):return False
    if (mode in ('xtilt','ytilt') and (a.get('roundingPolicy')!='qt5-half-up-v1' or type(a.get('rank')) is not int or not 2<=a['rank']<=256)) or (mode not in ('xtilt','ytilt') and 'roundingPolicy' in a):return False
   if angular and behavior.get('strokeInput')!={'version':1,'initialDirection':'cursorHistory'}:return False
   if 'geometry' in a:
