@@ -38,6 +38,13 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'colorTransfer':
+        if set(f) != common | {'mean','secondMoment'} or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        for key, maximum in (('mean',65535), ('secondMoment',65535**2)):
+            value = f[key]
+            if not isinstance(value,list) or len(value) != 3 or any(type(c) not in (int,float) or not 0 <= c <= maximum for c in value):
+                return False
     elif kind == 'propagateColors':
         if set(f) != common | {'metric','bounded','amount','expandAlpha'} or type(f.get('version')) is not int or f['version'] != 3:
             return False

@@ -36,6 +36,12 @@ export function isFilterMask192Payload(v: unknown): boolean {
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
   if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
   if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
+  if (v.kind === 'colorTransfer') {
+    const triple = (value: unknown, maximum: number) => Array.isArray(value) && value.length === 3 &&
+      value.every(c => typeof c === 'number' && c >= 0 && c <= maximum)
+    return v.version === 3 && keys(v,[...common,'mean','secondMoment']) &&
+      triple(v.mean,65535) && triple(v.secondMoment,65535**2)
+  }
   if (v.kind === 'propagateColors') return v.version === 3 && keys(v,[...common,'metric','bounded','amount','expandAlpha']) &&
     (v.metric === 'chessboard' || v.metric === 'cityBlock' || v.metric === 'euclidean') && typeof v.bounded === 'boolean' &&
     typeof v.expandAlpha === 'boolean' && typeof v.amount === 'number' && v.amount >= 0 && v.amount <= 500

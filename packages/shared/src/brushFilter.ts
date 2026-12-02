@@ -79,6 +79,7 @@ export type ThresholdBrushFilter={version:3;kind:'threshold';threshold:number}
 export type NoiseBrushFilter={version:3;kind:'noise';level:number;opacity:number;grayscale:boolean;seeds:[number,number,number,number]}|{version:280;kind:'noise';level:number;opacity:number;grayscale:boolean;seeds:[number|null,number|null,number|null,number|null]}
 export type KritaWaveAxis = {wavelength:number;shift:number;amplitude:number;shape:number}
 export type KritaSpatialFilter =
+ | {version:3;kind:'colorTransfer';mean:readonly [number,number,number];secondMoment:readonly [number,number,number]}
  | {version:3;kind:'propagateColors';metric:'chessboard'|'cityBlock'|'euclidean';bounded:boolean;amount:number;expandAlpha:boolean}
  | {version:3;kind:'raindrops';dropSize:number;number:number;fishEyes:number;seed:number}
  | {version:3;kind:'autoContrast'}
