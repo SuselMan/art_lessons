@@ -94,6 +94,7 @@ export function markerCompositeProgram(mode: MarkerComposite) {
 }
 
 export function rgbBlendCode(name: string | undefined): number {
+  if (name === 'pixelBehind') return 115
   if (isPixelBinaryMode(name)) return 101 + PIXEL_BINARY_MODES.indexOf(name)
   if (isPixelModuloMode(name)) return 92
   if (name && Object.prototype.hasOwnProperty.call(rgbCodes,name)) return rgbCodes[name as keyof typeof rgbCodes]

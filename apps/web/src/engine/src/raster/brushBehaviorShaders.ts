@@ -528,6 +528,12 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // KoCompositeOpBehind places the source below the existing pixel.
+ if(u_blend==115.0){
+   float visibleAlpha=alpha*(1.0-base.a);
+   gl_FragColor=base+vec4(pigment*visibleAlpha,visibleAlpha);
+   return;
+ }
  // KoCompositeOpGenericSCAlpha adds to straight RGB, then uses union alpha.
  if(u_blend==100.0){
    float sourceAlpha=floor(alpha*255.0+0.5)/255.0;

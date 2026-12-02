@@ -2031,7 +2031,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     from pixel_binary import BINARY_MODES, pixel_binary_scope
     from pixel_modulo import MODULO_MODES, pixel_modulo_scope
     from pixel_rgb_modes import PIXEL_RGB_MODES
-    if engine=='paintbrush': modes.update(PIXEL_RGB_MODES)
+    if engine=='paintbrush':
+        modes.update(PIXEL_RGB_MODES)
+        modes['behind']='pixelBehind'
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
     if engine=='paintbrush' and mode in ('dodge_hdr', 'vivid_light_hdr', 'hard_mix_hdr', 'hard_overlay_hdr'):
@@ -3384,12 +3386,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=249
         if depth or not pixel_soft_variants249_scope(d):raise ValueError('Extended IFS and Soft Light modes outside closed Pixel249 scope')
         notes.append(compatibility('softVariants249','IFS and Soft Light modes use the existing SDR premultiplied compositor; native output and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
+    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelBehind','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
         from pixel_penumbra248 import pixel_penumbra248_scope
         if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
         d['version']=248
         if depth or not pixel_penumbra248_scope(d):raise ValueError('SDR Mix outside closed Pixel248 scope')
-        notes.append(compatibility('penumbra248','Normalized SDR Mix uses the existing premultiplied shell; U8 rounding, alpha and ICC require comparison.'))
+        notes.append(compatibility('penumbra248','SDR Mix uses normalized RGB8 compositing; native U8 rounding, alpha and ICC require comparison.'))
     if behavior.get('rendering',{}).get('blendMode') in ('interpolation','interpolation2x'):
         from pixel_interpolation246 import pixel_interpolation246_scope
         if d['version']!=27:raise ValueError('Interpolation requires closed Pixel246 scope')
