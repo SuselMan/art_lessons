@@ -1601,6 +1601,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
+        authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
+
+    if kind == 'auto_brush' and authored_ratio == 0:
+        from native_timing195 import _native_bool
+        coverage_options = ('MaskingBrush/Enabled', 'Texture/Pattern/Enabled', 'PressureSharpness')
+        if (depth or not _allow_texture_material or (_SOURCE_SCOPE.get() or ('',))[0] != 'paintbrush'
+                or source_size == 0 or params.get('CompositeOp', 'normal') not in ('normal', 'erase')
+                or any(_native_bool(params, key) for key in coverage_options)):
+            raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
+        # The native mask remains transparent at every scale. Use the ordinary
+        # bitmap coverage path so resizing does not turn it into a visible tip.
+        d['tip'] = {'kind':'bitmap','hardness':1,'aspect':1,'angle':0,'rotation':'fixed',
+                    'mask':catalog.asset(Image.new('L', (2, 2)), warnings)}
+        notes.append(compatibility('autoGeneratorEmpty',
+            'Krita ratio=0 produces a permanently transparent tip. Nominal size is retained; '
+            'degenerate native spacing geometry is not reproduced.'))
+    elif kind == 'auto_brush':
         # KisAutoBrushFactory reads circle literally and uses the rectangle
         # model for any other value. Its default/soft ID checks precede Gaussian.
         shape_attribute = generator.get('type', 'circle')
@@ -1614,11 +1631,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         horizontal_fade = dom_double(generator.get('hfade', '0.0'), 0)
         vertical_fade = dom_double(generator.get('vfade', '0.0'), 0)
         hardness = clamp((horizontal_fade + vertical_fade) / 2)
-        authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
-        if authored_ratio == 0:
-            # KisMaskGenerator::init marks this tip empty at every diameter.
-            # An aspect clamp would instead import a visible, paintable tip.
-            raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
         if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
             raise ValueError('Thin auto-mask ratio below Krita UI minimum')
         if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:

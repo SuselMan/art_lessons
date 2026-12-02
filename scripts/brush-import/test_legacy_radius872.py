@@ -46,11 +46,20 @@ def generator(**attributes):
 
 
 class LegacyRadius872Tests(unittest.TestCase):
-    def test_empty_ratio_is_not_imported_as_a_visible_tip(self):
+    def test_empty_ratio_retains_size_with_a_transparent_tip(self):
         for ratio in ('0', '-0', 'invalid'):
             with self.subTest(ratio=ratio), tempfile.TemporaryDirectory() as tmp:
-                with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
-                    imported(tmp, generator(diameter='30', ratio=ratio))
+                brush=imported(tmp, generator(diameter='30', ratio=ratio))
+                tip=brush['descriptor']['tip']
+                self.assertEqual(tip['kind'], 'bitmap')
+                self.assertEqual(brush['sourceDefaults']['sizePx'], 30)
+                self.assertEqual((Path(tmp)/'out'/(tip['mask'][6:]+'.bin')).read_bytes(), bytes(4))
+
+    def test_empty_ratio_with_sharpness_remains_outside_transparent_tip_scope(self):
+        resources='<param name="PressureSharpness">true</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
+                imported(tmp, generator(diameter='30', ratio='0'), resources)
 
     def test_radius_only_is_read_as_the_generator_diameter(self):
         with tempfile.TemporaryDirectory() as tmp:
