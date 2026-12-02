@@ -518,6 +518,7 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
   const modulo = `uniform highp sampler2D u_moduloTable;
+uniform vec3 u_rawAlphaControl;
 float moduloChannel(float dst, float src) {
   vec2 index = floor(clamp(vec2(dst, src), 0.0, 1.0) * 255.0 + 0.5);
   return texture2D(u_moduloTable, (index + 0.5) / 256.0).r;
@@ -528,6 +529,21 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // Alpha Darken and Marker share creamy alpha and differ in straight RGB weighting.
+ if(u_blend==119.0||u_blend==120.0){
+   float opacity=u_rawAlphaControl.x,flow=u_rawAlphaControl.y,average=u_rawAlphaControl.z;
+   float applied=opacity*coverage;
+   float fullFlowAlpha=base.a;
+   if(average>opacity){
+     if(average>base.a)fullFlowAlpha=mix(applied,average,base.a/average);
+   }else if(opacity>base.a){
+     fullFlowAlpha=mix(base.a,opacity,coverage);
+   }
+   float outAlpha=mix(base.a,fullFlowAlpha,flow);
+   float weight=u_blend==120.0&&base.a>0.0?min(1.0,applied/base.a):applied;
+   gl_FragColor=vec4((base.a>0.0?mix(b,pigment,weight):pigment)*outAlpha,outAlpha);
+   return;
+ }
  // Destination In and Atop receive precisely one dab rectangle.
  if(u_blend==117.0){gl_FragColor=base*alpha;return;}
  if(u_blend==118.0){gl_FragColor=vec4((base.rgb+pigment*(1.0-base.a))*alpha,alpha);return;}
