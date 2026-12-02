@@ -1195,7 +1195,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if((brush.version===250||['easyDodge','easyBurn'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelEasy250Scope(brush)||effectiveErase))throw Error('Invalid PixelEasy250 scope')
     if((brush.version===247||['pNormA','pNormB'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPNorm247Scope(brush)||effectiveErase))throw Error('Invalid PixelPNorm247 scope')
     if((brush.version===249||['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelSoftVariants249Scope(brush)||effectiveErase))throw Error('Invalid PixelSoftVariants249 scope')
-    if((brush.version===248||['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelBehind','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||effectiveErase))throw Error('Invalid PixelPenumbra248 scope')
+    if((brush.version===248||['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelBehind','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||effectiveErase))throw Error('Invalid PixelPenumbra248 scope')
     if((brush.version===246||['interpolation','interpolation2x'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelInterpolation246Scope(brush)||effectiveErase))throw Error('Invalid PixelInterpolation246 scope')
     if((brush.version===245||['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelQuadratic245Scope(brush)||effectiveErase))throw Error('Invalid PixelQuadratic245 scope')
     if((brush.version===243||['gammaDark','gammaLight','gammaIllumination'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGamma243Scope(brush)||effectiveErase))throw Error('Invalid PixelGamma243 scope')
@@ -1293,9 +1293,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(brush.filter?.kind==='posterize'&&!isFilterDescriptor(brush as unknown as Record<string,unknown>))throw Error('Invalid Posterize117 brush scope')
     assertEqualLightnessGih123(brush,mask190)
     assertUnequalLightnessGih124(brush,mask190)
-    const extendedComposite=(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')?this.greaterComposite198:(brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='kritaHardMixSofter'||brush.behavior?.rendering?.blendMode==='lambertLighting'||brush.behavior?.rendering?.blendMode==='lambertLightingGamma22'||brush.behavior?.rendering?.blendMode==='pixelGreater'||brush.behavior?.rendering?.blendMode==='pixelBehind'||brush.behavior?.rendering?.blendMode==='hardOverlay'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightPhotoshop'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='shadeIFS'||brush.behavior?.rendering?.blendMode==='fogDarkenIFS'||brush.behavior?.rendering?.blendMode==='flatLight'||brush.behavior?.rendering?.blendMode==='superLight'||brush.behavior?.rendering?.blendMode==='tintIFS'||brush.behavior?.rendering?.blendMode==='fogLightenIFS'||brush.behavior?.rendering?.blendMode==='luminositySAI'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||isPixelBinaryMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')?this.extendedComposite:undefined
+    const extendedComposite=(brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')?this.greaterComposite198:(brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='kritaHardMixSofter'||brush.behavior?.rendering?.blendMode==='lambertLighting'||brush.behavior?.rendering?.blendMode==='lambertLightingGamma22'||brush.behavior?.rendering?.blendMode==='pixelGreater'||brush.behavior?.rendering?.blendMode==='pixelDestinationIn'||brush.behavior?.rendering?.blendMode==='pixelDestinationAtop'||brush.behavior?.rendering?.blendMode==='pixelBehind'||brush.behavior?.rendering?.blendMode==='hardOverlay'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightPhotoshop'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='shadeIFS'||brush.behavior?.rendering?.blendMode==='fogDarkenIFS'||brush.behavior?.rendering?.blendMode==='flatLight'||brush.behavior?.rendering?.blendMode==='superLight'||brush.behavior?.rendering?.blendMode==='tintIFS'||brush.behavior?.rendering?.blendMode==='fogLightenIFS'||brush.behavior?.rendering?.blendMode==='luminositySAI'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||isPixelBinaryMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')?this.extendedComposite:undefined
     if((brush.behavior?.rendering?.pixelComposite==='greater'||brush.behavior?.rendering?.pixelComposite==='dissolve')&&!extendedComposite)throw Error('Greater198 composite is not prepared')
-    if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='kritaHardMixSofter'||brush.behavior?.rendering?.blendMode==='lambertLighting'||brush.behavior?.rendering?.blendMode==='lambertLightingGamma22'||brush.behavior?.rendering?.blendMode==='pixelGreater'||brush.behavior?.rendering?.blendMode==='pixelBehind'||brush.behavior?.rendering?.blendMode==='hardOverlay'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightPhotoshop'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='shadeIFS'||brush.behavior?.rendering?.blendMode==='fogDarkenIFS'||brush.behavior?.rendering?.blendMode==='flatLight'||brush.behavior?.rendering?.blendMode==='superLight'||brush.behavior?.rendering?.blendMode==='tintIFS'||brush.behavior?.rendering?.blendMode==='fogLightenIFS'||brush.behavior?.rendering?.blendMode==='luminositySAI'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||isPixelBinaryMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')&&!extendedComposite)throw Error('Extended composite is not prepared')
+    if((brush.behavior?.rendering?.blendMode==='hardMixPhotoshop'||brush.behavior?.rendering?.blendMode==='kritaHardMix'||brush.behavior?.rendering?.blendMode==='allanon'||brush.behavior?.rendering?.blendMode==='grainMerge'||brush.behavior?.rendering?.blendMode==='grainExtract'||brush.behavior?.rendering?.blendMode==='negation'||brush.behavior?.rendering?.blendMode==='additiveSubtractive'||brush.behavior?.rendering?.blendMode==='arcTangent'||brush.behavior?.rendering?.blendMode==='geometricMean'||brush.behavior?.rendering?.blendMode==='parallel'||brush.behavior?.rendering?.blendMode==='gammaDark'||brush.behavior?.rendering?.blendMode==='gammaLight'||brush.behavior?.rendering?.blendMode==='gammaIllumination'||brush.behavior?.rendering?.blendMode==='glow'||brush.behavior?.rendering?.blendMode==='reflect'||brush.behavior?.rendering?.blendMode==='heat'||brush.behavior?.rendering?.blendMode==='freeze'||brush.behavior?.rendering?.blendMode==='glowHeat'||brush.behavior?.rendering?.blendMode==='heatGlow'||brush.behavior?.rendering?.blendMode==='reflectFreeze'||brush.behavior?.rendering?.blendMode==='freezeReflect'||brush.behavior?.rendering?.blendMode==='heatGlowFreezeReflectHybrid'||brush.behavior?.rendering?.blendMode==='interpolation'||brush.behavior?.rendering?.blendMode==='interpolation2x'||brush.behavior?.rendering?.blendMode==='kritaHardMixSofter'||brush.behavior?.rendering?.blendMode==='lambertLighting'||brush.behavior?.rendering?.blendMode==='lambertLightingGamma22'||brush.behavior?.rendering?.blendMode==='pixelGreater'||brush.behavior?.rendering?.blendMode==='pixelDestinationIn'||brush.behavior?.rendering?.blendMode==='pixelDestinationAtop'||brush.behavior?.rendering?.blendMode==='pixelBehind'||brush.behavior?.rendering?.blendMode==='hardOverlay'||brush.behavior?.rendering?.blendMode==='penumbraA'||brush.behavior?.rendering?.blendMode==='penumbraB'||brush.behavior?.rendering?.blendMode==='penumbraC'||brush.behavior?.rendering?.blendMode==='penumbraD'||brush.behavior?.rendering?.blendMode==='softLightPhotoshop'||brush.behavior?.rendering?.blendMode==='softLightIFS'||brush.behavior?.rendering?.blendMode==='softLightPegtop'||brush.behavior?.rendering?.blendMode==='shadeIFS'||brush.behavior?.rendering?.blendMode==='fogDarkenIFS'||brush.behavior?.rendering?.blendMode==='flatLight'||brush.behavior?.rendering?.blendMode==='superLight'||brush.behavior?.rendering?.blendMode==='tintIFS'||brush.behavior?.rendering?.blendMode==='fogLightenIFS'||brush.behavior?.rendering?.blendMode==='luminositySAI'||brush.behavior?.rendering?.blendMode==='pNormA'||brush.behavior?.rendering?.blendMode==='pNormB'||brush.behavior?.rendering?.blendMode==='easyDodge'||brush.behavior?.rendering?.blendMode==='easyBurn'||brush.behavior?.rendering?.blendMode==='hsiColor'||brush.behavior?.rendering?.blendMode==='hsiHue'||brush.behavior?.rendering?.blendMode==='hsiSaturation'||brush.behavior?.rendering?.blendMode==='hsiIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsiIntensity'||brush.behavior?.rendering?.blendMode==='hsiIncreaseIntensity'||brush.behavior?.rendering?.blendMode==='hsiDecreaseIntensity'||isPixelModuloMode(brush.behavior?.rendering?.blendMode)||isPixelBinaryMode(brush.behavior?.rendering?.blendMode)||brush.behavior?.rendering?.blendMode==='hsyTint'||brush.behavior?.rendering?.blendMode==='hsyLuminize'||brush.behavior?.rendering?.blendMode==='hsyIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsyIncreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hsyDecreaseLuminosity'||brush.behavior?.rendering?.blendMode==='hslColor'||brush.behavior?.rendering?.blendMode==='hslHue'||brush.behavior?.rendering?.blendMode==='hslSaturation'||brush.behavior?.rendering?.blendMode==='hslIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hslLightness'||brush.behavior?.rendering?.blendMode==='hslIncreaseLightness'||brush.behavior?.rendering?.blendMode==='hslDecreaseLightness'||brush.behavior?.rendering?.blendMode==='hsvColor'||brush.behavior?.rendering?.blendMode==='hsvHue'||brush.behavior?.rendering?.blendMode==='hsvSaturation'||brush.behavior?.rendering?.blendMode==='hsvIncreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvDecreaseSaturation'||brush.behavior?.rendering?.blendMode==='hsvValue'||brush.behavior?.rendering?.blendMode==='hsvIncreaseValue'||brush.behavior?.rendering?.blendMode==='hsvDecreaseValue')&&!extendedComposite)throw Error('Extended composite is not prepared')
     if(!mask190&&brush.behavior?.dual&&usesVariableGih(brush.behavior.dual.brush.tip))throw Error('Variable GIH child is unsupported')
     // Bound expanded populations independently of network/author batch size.
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
@@ -1716,95 +1716,115 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
     }
-    const tiles=markerRegions?Array.from(markerRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
+    const blendMode=behavior.rendering?.blendMode
+    const destructive=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
+    const destructiveTiles=new Map<AccumulationBuffer,{tile:PaintTarget;dabs:{stamp:BehaviorPlaced;patch:BrushBounds}[]}>()
+    if(destructive){
+      for(const stamp of tail.ready){
+        const footprint=footprintFor(stamp,0)
+        if(!footprint)continue
+        const rect={minX:Math.floor(footprint.minX),minY:Math.floor(footprint.minY),maxX:Math.ceil(footprint.maxX),maxY:Math.ceil(footprint.maxY)}
+        for(const tile of target.resolveForPaint(rect)){
+          const patch={minX:Math.max(rect.minX,tile.originX),minY:Math.max(rect.minY,tile.originY),
+            maxX:Math.min(rect.maxX,tile.originX+tile.buffer.width),maxY:Math.min(rect.maxY,tile.originY+tile.buffer.height)}
+          if(patch.minX>=patch.maxX||patch.minY>=patch.maxY)continue
+          let entry=destructiveTiles.get(tile.buffer)
+          if(!entry){entry={tile,dabs:[]};destructiveTiles.set(tile.buffer,entry)}
+          entry.dabs.push({stamp,patch})
+        }
+      }
+    }
+    const tiles=destructive?Array.from(destructiveTiles.values(),e=>e.tile):markerRegions?Array.from(markerRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
     for (const tile of tiles) {
       let original = scratch.getOrCreate(tile.buffer).original
       let coverage = scratch.getOrCreate(tile.buffer).coverage
       let ceiling = scratch.brushCeiling(tile.buffer)
       if(brush.clone||usesNativeSketchSpray(brush)&&accumulation==='directOver')coverage.clear()
       if(usesNativeSketchSpray(brush)&&accumulation==='directOver'){tile.buffer.copyRegionInto(ceiling,0,0,0,0,tile.buffer.width,tile.buffer.height);original=ceiling}
-      coverage.beginDraw()
-      gl.useProgram(selected.program)
       const u = selected.uniforms
-      if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
-      if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
-        gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
-        gl.uniform4f(u.u_autoNoiseKey,0,0,0,0)
-        gl.uniform4f(u.u_autoNoiseGridX,0,0,0,0)
-        gl.uniform4f(u.u_autoNoiseGridY,0,0,0,0)
+      const bindStampTarget=()=>{
+        coverage.beginDraw()
+        gl.useProgram(selected.program)
+        if(effects){gl.uniform1f(u.u_originalRgbaTip,originalRgba?1:0);gl.uniform4f(u.u_gihFrame,0,0,0,1)}
+        if((effects||brush.version===204||brush.version===265||brush.version===266||brush.version===267)&&!noiseSettings){
+          gl.uniform4f(u.u_autoNoiseConfig,65535,0,0,0)
+          gl.uniform4f(u.u_autoNoiseKey,0,0,0,0)
+          gl.uniform4f(u.u_autoNoiseGridX,0,0,0,0)
+          gl.uniform4f(u.u_autoNoiseGridY,0,0,0,0)
+        }
+        if(materialVariant)gl.uniform1f(u.u_textureMaterial,1)
+        if(materialPattern){materialPattern.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(materialPattern.texture))throw Error('Lightness pattern sampler aliases its paint target')}
+        if(textureGradient){const palette=materialPattern?.palette;if(!palette)throw Error('Texture gradient palette view is missing');palette.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture,materialPattern?.texture].includes(palette.texture))throw Error('Texture gradient palette sampler aliases its paint target');gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,palette.texture);gl.uniform1i(u.u_gradientPalette,6)}
+        const primaryApplication=brushTextureApplication(brush.texture,state.seed,tile.originX,tile.originY)
+        const secondaryApplication=brushTextureApplication(secondary?.texture,state.seed,tile.originX,tile.originY,1)
+        gl.uniform4f(u.u_textureApplication,...primaryApplication.application);gl.uniform4f(u.u_textureMapping,...primaryApplication.mapping)
+        gl.uniform4f(u.u_dualTextureApplication,...secondaryApplication.application);gl.uniform4f(u.u_dualTextureMapping,...secondaryApplication.mapping)
+        gl.uniform2f(u.u_resolution, coverage.width, coverage.height)
+        const world = paper.worldSize()
+        gl.uniform2f(u.u_paperTexSize, world.w, world.h)
+        gl.uniform2f(u.u_paperScale, paper.scale, paper.scale)
+        gl.uniform2f(u.u_paperOrigin, tile.originX, -tile.originY || 0)
+        for (const [unit, tex, name] of [[0, paper.texture, 'u_paperHeightMap'], [1, animated ? paper.texture : mask, 'u_tip'], [2, texture, 'u_texture'], [3, animated ? paper.texture : dualMask, 'u_dual'], [4, dualTexture, 'u_dualTexture'], [5, paper.texture, 'u_previousCeiling']] as const) {
+          gl.activeTexture(gl.TEXTURE0 + unit)
+          gl.bindTexture(gl.TEXTURE_2D, tex)
+          gl.uniform1i(u[name], unit)
+        }
+        if(filteredGradient){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,paper.texture);gl.uniform1i(u.u_gradientPalette,6)}
+        const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
+        gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
+        gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
+        const tipBounds=brush.tip.maskBounds, dualBounds=secondary?.tip.maskBounds
+        gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
+        gl.uniform4f(u.u_dualBounds,dualBounds?.x ?? 0,dualBounds?.y ?? 0,dualBounds?.width ?? 1,dualBounds?.height ?? 1)
+        gl.uniform1f(u.u_tipPacking,mainView.mode);gl.uniform1f(u.u_dualTipPacking,dualView.mode)
+        gl.uniform1f(u.u_lightnessMaterial,brush.tip.material ? 1 : 0)
+        gl.uniform1f(u.u_lightnessStrength,brush.tip.material?.strength ?? 1)
+        gl.uniform1f(u.u_dualLightnessMaterial,secondary?.tip.material ? 1 : 0)
+        gl.uniform1f(u.u_tipKind, brush.tip.profile ? 2 : brush.tip.kind === 'bitmap' ? 1 : 0)
+        gl.uniform2f(u.u_tipProfile,brush.tip.profile?.kind === 'gaussian' ? brush.tip.profile.fade : .5,brush.tip.profile?.antialias ? 1 : 0)
+        gl.uniform2f(u.u_dualProfile,secondary?.tip.profile?.kind === 'gaussian' ? secondary.tip.profile.fade : .5,secondary?.tip.profile?.antialias ? 1 : 0)
+        gl.uniform1f(u.u_wickCap,4)
+        if(curveProfiles){
+          gl.uniform2f(u.u_autoSpikes,brush.tip.autoShape?.spikes??2,secondary?.tip.autoShape?.spikes??2)
+          gl.uniform4f(u.u_tipSoftnessBasis,...brushTipSoftnessBasisUniforms(brush.tip))
+          gl.uniform4f(u.u_dualSoftnessBasis,...brushTipSoftnessBasisUniforms(secondary?.tip))
+          gl.uniform1f(u.u_tipSoftness,1)
+          gl.uniform1f(u.u_dualSoftness,1)
+        }
+        if ((procedural||brush.hatching) && !circleBand) {
+          gl.uniform4f(u.u_tipProcedural, ...brushTipProfileUniforms(brush.tip))
+          gl.uniform4f(u.u_dualProcedural, ...brushTipProfileUniforms(secondary?.tip))
+        }
+        gl.uniform1f(u.u_wickPx,brush.tip.profile || secondary?.tip.profile ? 1 : 0)
+        gl.uniform1f(u.u_hardness, brush.tip.hardness)
+        gl.uniform1f(u.u_aaPx, 1)
+        gl.uniform1f(u.u_paper, brush.paperInteraction)
+        gl.uniform1f(u.u_texPeriod, period)
+        gl.uniform2f(u.u_texOrigin, wrap(tile.originX), wrap(tile.originY))
+        if(pixelSource){
+          const view=pixelSource==='totalRandom'?undefined:canvasPatternView
+          if(pixelSource!=='totalRandom'&&(!view||pattern?.kind!=='rgba'))throw Error('Pattern colour source view is missing')
+          view?.assertCurrent()
+          const sourceTexture=view?view.texture:this.colorSourceNoiseTexture()
+          if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(sourceTexture))throw Error('Colour source sampler aliases its paint target')
+          gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,sourceTexture);gl.uniform1i(u.u_colorSource,7)
+          const rect=pattern?.kind==='rgba'&&view?pattern.sourceRect:{x:0,y:0,width:COLOR_SOURCE_NOISE_SIDE,height:COLOR_SOURCE_NOISE_SIDE}
+          gl.uniform4f(u.u_colorSourceRect,rect.x,rect.y,rect.width,rect.height)
+        }
+        gl.uniform2f(u.u_grainTone, g?.brightness ?? 0, g?.contrast ?? 0)
+        gl.uniform1f(u.u_grainBlend, g ? blend(g.blendMode) : 1)
+        gl.uniform1f(u.u_dualHardness, secondary?.tip.hardness ?? 0.7)
+        gl.uniform1f(u.u_dualTexPeriod, dualPeriod)
+        gl.uniform1f(u.u_dualTexStrength, secondary?.texture?.strength ?? 0)
+        gl.uniform2f(u.u_dualTexOrigin, ((tile.originX % dualPeriod) + dualPeriod) % dualPeriod, ((tile.originY % dualPeriod) + dualPeriod) % dualPeriod)
+        gl.uniform1f(u.u_dualKind, secondary ? secondary.tip.profile ? 3 : secondary.tip.kind === 'bitmap' ? 2 : 1 : 0)
+        // Independent168 composes after accumulation; do not map it into per-dab RGB blending.
+        gl.uniform1f(u.u_dualBlend, behavior.dual?.blendMode==='hardMixPhotoshopAlpha'||behavior.dual?.blendMode==='hardMixSofterPhotoshop'?0:blend(behavior.dual?.blendMode))
+        gl.uniform2f(u.u_dualFlip,1,1)
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.ctx.quadBuf())
+        gl.enableVertexAttribArray(selected.position)
+        gl.vertexAttribPointer(selected.position, 2, gl.FLOAT, false, 0, 0)
       }
-      if(materialVariant)gl.uniform1f(u.u_textureMaterial,1)
-      if(materialPattern){materialPattern.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(materialPattern.texture))throw Error('Lightness pattern sampler aliases its paint target')}
-      if(textureGradient){const palette=materialPattern?.palette;if(!palette)throw Error('Texture gradient palette view is missing');palette.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture,materialPattern?.texture].includes(palette.texture))throw Error('Texture gradient palette sampler aliases its paint target');gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,palette.texture);gl.uniform1i(u.u_gradientPalette,6)}
-      const primaryApplication=brushTextureApplication(brush.texture,state.seed,tile.originX,tile.originY)
-      const secondaryApplication=brushTextureApplication(secondary?.texture,state.seed,tile.originX,tile.originY,1)
-      gl.uniform4f(u.u_textureApplication,...primaryApplication.application);gl.uniform4f(u.u_textureMapping,...primaryApplication.mapping)
-      gl.uniform4f(u.u_dualTextureApplication,...secondaryApplication.application);gl.uniform4f(u.u_dualTextureMapping,...secondaryApplication.mapping)
-      gl.uniform2f(u.u_resolution, coverage.width, coverage.height)
-      const world = paper.worldSize()
-      gl.uniform2f(u.u_paperTexSize, world.w, world.h)
-      gl.uniform2f(u.u_paperScale, paper.scale, paper.scale)
-      gl.uniform2f(u.u_paperOrigin, tile.originX, -tile.originY || 0)
-      for (const [unit, tex, name] of [[0, paper.texture, 'u_paperHeightMap'], [1, animated ? paper.texture : mask, 'u_tip'], [2, texture, 'u_texture'], [3, animated ? paper.texture : dualMask, 'u_dual'], [4, dualTexture, 'u_dualTexture'], [5, paper.texture, 'u_previousCeiling']] as const) {
-        gl.activeTexture(gl.TEXTURE0 + unit)
-        gl.bindTexture(gl.TEXTURE_2D, tex)
-        gl.uniform1i(u[name], unit)
-      }
-      if(filteredGradient){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,paper.texture);gl.uniform1i(u.u_gradientPalette,6)}
-      const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
-      gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
-      gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
-      const tipBounds=brush.tip.maskBounds, dualBounds=secondary?.tip.maskBounds
-      gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
-      gl.uniform4f(u.u_dualBounds,dualBounds?.x ?? 0,dualBounds?.y ?? 0,dualBounds?.width ?? 1,dualBounds?.height ?? 1)
-      gl.uniform1f(u.u_tipPacking,mainView.mode);gl.uniform1f(u.u_dualTipPacking,dualView.mode)
-      gl.uniform1f(u.u_lightnessMaterial,brush.tip.material ? 1 : 0)
-      gl.uniform1f(u.u_lightnessStrength,brush.tip.material?.strength ?? 1)
-      gl.uniform1f(u.u_dualLightnessMaterial,secondary?.tip.material ? 1 : 0)
-      gl.uniform1f(u.u_tipKind, brush.tip.profile ? 2 : brush.tip.kind === 'bitmap' ? 1 : 0)
-      gl.uniform2f(u.u_tipProfile,brush.tip.profile?.kind === 'gaussian' ? brush.tip.profile.fade : .5,brush.tip.profile?.antialias ? 1 : 0)
-      gl.uniform2f(u.u_dualProfile,secondary?.tip.profile?.kind === 'gaussian' ? secondary.tip.profile.fade : .5,secondary?.tip.profile?.antialias ? 1 : 0)
-      gl.uniform1f(u.u_wickCap,4)
-      if(curveProfiles){
-        gl.uniform2f(u.u_autoSpikes,brush.tip.autoShape?.spikes??2,secondary?.tip.autoShape?.spikes??2)
-        gl.uniform4f(u.u_tipSoftnessBasis,...brushTipSoftnessBasisUniforms(brush.tip))
-        gl.uniform4f(u.u_dualSoftnessBasis,...brushTipSoftnessBasisUniforms(secondary?.tip))
-        gl.uniform1f(u.u_tipSoftness,1)
-        gl.uniform1f(u.u_dualSoftness,1)
-      }
-      if ((procedural||brush.hatching) && !circleBand) {
-        gl.uniform4f(u.u_tipProcedural, ...brushTipProfileUniforms(brush.tip))
-        gl.uniform4f(u.u_dualProcedural, ...brushTipProfileUniforms(secondary?.tip))
-      }
-      gl.uniform1f(u.u_wickPx,brush.tip.profile || secondary?.tip.profile ? 1 : 0)
-      gl.uniform1f(u.u_hardness, brush.tip.hardness)
-      gl.uniform1f(u.u_aaPx, 1)
-      gl.uniform1f(u.u_paper, brush.paperInteraction)
-      gl.uniform1f(u.u_texPeriod, period)
-      gl.uniform2f(u.u_texOrigin, wrap(tile.originX), wrap(tile.originY))
-      if(pixelSource){
-        const view=pixelSource==='totalRandom'?undefined:canvasPatternView
-        if(pixelSource!=='totalRandom'&&(!view||pattern?.kind!=='rgba'))throw Error('Pattern colour source view is missing')
-        view?.assertCurrent()
-        const sourceTexture=view?view.texture:this.colorSourceNoiseTexture()
-        if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(sourceTexture))throw Error('Colour source sampler aliases its paint target')
-        gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,sourceTexture);gl.uniform1i(u.u_colorSource,7)
-        const rect=pattern?.kind==='rgba'&&view?pattern.sourceRect:{x:0,y:0,width:COLOR_SOURCE_NOISE_SIDE,height:COLOR_SOURCE_NOISE_SIDE}
-        gl.uniform4f(u.u_colorSourceRect,rect.x,rect.y,rect.width,rect.height)
-      }
-      gl.uniform2f(u.u_grainTone, g?.brightness ?? 0, g?.contrast ?? 0)
-      gl.uniform1f(u.u_grainBlend, g ? blend(g.blendMode) : 1)
-      gl.uniform1f(u.u_dualHardness, secondary?.tip.hardness ?? 0.7)
-      gl.uniform1f(u.u_dualTexPeriod, dualPeriod)
-      gl.uniform1f(u.u_dualTexStrength, secondary?.texture?.strength ?? 0)
-      gl.uniform2f(u.u_dualTexOrigin, ((tile.originX % dualPeriod) + dualPeriod) % dualPeriod, ((tile.originY % dualPeriod) + dualPeriod) % dualPeriod)
-      gl.uniform1f(u.u_dualKind, secondary ? secondary.tip.profile ? 3 : secondary.tip.kind === 'bitmap' ? 2 : 1 : 0)
-      // Independent168 composes after accumulation; do not map it into per-dab RGB blending.
-      gl.uniform1f(u.u_dualBlend, behavior.dual?.blendMode==='hardMixPhotoshopAlpha'||behavior.dual?.blendMode==='hardMixSofterPhotoshop'?0:blend(behavior.dual?.blendMode))
-      gl.uniform2f(u.u_dualFlip,1,1)
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.ctx.quadBuf())
-      gl.enableVertexAttribArray(selected.position)
-      gl.vertexAttribPointer(selected.position, 2, gl.FLOAT, false, 0, 0)
       const drawStamps = (list: BehaviorPlaced[], ceilingPass: boolean, fallback = false, beforeStamp?: (stamp:BehaviorPlaced)=>void): void => {
         gl.uniform1f(u.u_ceilingFallback, fallback ? 1 : 0)
         gl.activeTexture(gl.TEXTURE3)
@@ -2143,6 +2163,28 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         if (!circleBand) gl.blendColor(0,0,0,0)
         gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,paper.texture)
       }
+      if(destructive){
+        for(const {stamp,patch} of destructiveTiles.get(tile.buffer)!.dabs){
+          const x=patch.minX-tile.originX,y=tile.originY+tile.buffer.height-patch.maxY
+          const width=patch.maxX-patch.minX,height=patch.maxY-patch.minY
+          gl.activeTexture(gl.TEXTURE7)
+          tile.buffer.copyRegionInto(ceiling,x,y,x,y,width,height)
+          gl.scissor(x,y,width,height)
+          gl.enable(gl.SCISSOR_TEST)
+          try{
+            coverage.clear()
+            bindStampTarget()
+            drawStamps([stamp],false)
+          }finally{
+            coverage.endDraw()
+            gl.disable(gl.SCISSOR_TEST)
+          }
+          this.presentStrokeTile(tile,patch,ceiling,coverage,ceiling,brush,state.opacity,0,undefined,extendedComposite)
+          target.markContentPainted(patch)
+        }
+        continue
+      }
+      bindStampTarget()
       if(filter147)coverage.clear()
       if(accumulation)drawPhysical(tail.ready)
       else {drawStamps(tail.ready,false);coverage.endDraw();drawCeilings(tail.ready)}
@@ -2193,7 +2235,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
-    if(!healingRequest&&!markerRegions)target.markContentPainted(bounds)
+    if(!healingRequest&&!markerRegions&&!destructive)target.markContentPainted(bounds)
     } finally { releaseTextures() }
   }
 }

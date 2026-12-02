@@ -528,6 +528,9 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // Destination In and Atop receive precisely one dab rectangle.
+ if(u_blend==117.0){gl_FragColor=base*alpha;return;}
+ if(u_blend==118.0){gl_FragColor=vec4((base.rgb+pigment*(1.0-base.a))*alpha,alpha);return;}
  // KoCompositeOpGreater uses the applied alpha to calculate a soft maximum.
  if(u_blend==116.0){
    if(alpha==0.0||base.a>=1.0){gl_FragColor=base;return;}
