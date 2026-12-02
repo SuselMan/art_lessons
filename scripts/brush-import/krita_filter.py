@@ -6,6 +6,16 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
+def read_root_filter_config(root):
+    """Read the direct QString properties consumed by Krita fromXML."""
+    configs=root.findall('filterconfig')
+    if len(configs)>1:raise ValueError('Duplicate Filter configuration')
+    nodes=configs[0].findall('param') if configs else []
+    if any(p.get('type')=='bytearray' for p in nodes):raise ValueError('Typed Filter QByteArray is unsupported')
+    # Qt uses the last occurrence and concatenates descendant text.
+    return {p.get('name', ''): ''.join(p.itertext()) for p in nodes}
+
+
 def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide_spatial=False):
     from krita_import import preset,enabled,numeric,xml
     kind={'gaussian blur':'gaussian','unsharp':'unsharp','invert':'invert','desaturate':'desaturate','posterize':'posterize'}.get(params.get('Filter/id'))
@@ -30,16 +40,9 @@ def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide
         if params.get('RotationSensor'):
             sensor=xml(params['RotationSensor'])
             if any(node.get('fanCornersEnabled','0').lower()not in('false','0')or node.get('lockedAngleMode','0')!='0'for node in sensor.iter()):raise ValueError('Filter186 excludes fan/locked DrawingAngle')
-    config={}
-    authored_configs=root.findall('filterconfig')
-    if len(authored_configs)>1:raise ValueError('Duplicate Filter configuration')
-    # Krita reconstructs these registered filter configurations from the root
-    # filterconfig on KPP load, replacing copied Filter/configuration. An
-    # absent root is an empty factory config; each filter reads its defaults.
-    cfg=authored_configs[0] if authored_configs else None if kind in ('gaussian','unsharp','desaturate','posterize','invert') else xml(params['Filter/configuration']) if params.get('Filter/configuration') else None
-    if cfg is not None:
-        config={p.get('name'):p.text or ''for p in cfg.iter('param')}
-        if len(config)!=len(list(cfg.iter('param'))):raise ValueError('Duplicate Filter configuration parameter')
+    # The KPP loader replaces the nested Filter/configuration with the
+    # configuration reconstructed from the root element, even when absent.
+    config = read_root_filter_config(root)
     allowed={'horizRadius','vertRadius','lockAspect'}if kind=='gaussian'else{'halfSize','amount','threshold','lightnessOnly'}
     if kind not in('invert','desaturate','posterize')and set(config)-allowed:raise ValueError('Unknown Filter configuration setting')
     def number(key,default,lo,hi):

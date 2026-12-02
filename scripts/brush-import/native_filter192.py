@@ -7,17 +7,7 @@ import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
 from filter_mask192 import FILTER192,MODES,validate_filter192
-
-def _root_filter_config(root):
-    """Read the direct QString properties consumed by Krita fromXML."""
-    configs=root.findall('filterconfig')
-    if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-    nodes=configs[0].findall('param') if configs else []
-    if any(p.get('type')=='bytearray' for p in nodes):raise ValueError('Typed Filter QByteArray is unsupported')
-    if any(len(p) for p in nodes):raise ValueError('Nested Filter property text is unsupported')
-    config={p.get('name'):p.text or '' for p in nodes}
-    if len(config)!=len(nodes):raise ValueError('Duplicate Filter configuration parameter')
-    return config
+from krita_filter import read_root_filter_config
 
 def _qt_int_strict(value):
     if not isinstance(value,str):raise ValueError('Invalid Filter integer')
@@ -28,7 +18,7 @@ def _qt_int_strict(value):
     return number
 
 def _levels_filter(root):
-    config = _root_filter_config(root)
+    config = read_root_filter_config(root)
     node = root.find('filterconfig')
     version = node.get('version') if node is not None else None
     identity = [0, 1, 1, 0, 1]
@@ -154,7 +144,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
         # When the root is absent, Blur reads its own native defaults instead.
-        config=_root_filter_config(root)
+        config=read_root_filter_config(root)
         if set(config)-{'halfWidth','halfHeight','shape','rotate','strength','lockAspect'}:raise ValueError('Unknown Blur setting')
         radius_x = _qt_int_strict(config.get('halfWidth', '5'))
         radius_y = _qt_int_strict(config.get('halfHeight', '5'))
@@ -166,7 +156,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         f = dict(version=3, kind='nativeBlur', radiusX=radius_x, radiusY=radius_y,
                  strength=strength, angle=angle, shape=shape)
     elif params.get('Filter/id') in ('lens blur', 'motion blur'):
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         if params['Filter/id'] == 'motion blur':
             if set(config) - {'blurLength', 'blurAngle'}:
                 raise ValueError('Unknown Motion Blur setting')
@@ -188,7 +178,7 @@ def lower_filter192(data,root,params,name,catalog,external):
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
                      angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
     elif params.get('Filter/id') == 'height to normal':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         operator = config.get('type', '')
         f = dict(version=3, kind='heightToNormal',
                  radiusX=float(config.get('horizRadius', '1')), radiusY=float(config.get('vertRadius', '1')),
@@ -198,7 +188,7 @@ def lower_filter192(data,root,params,name,catalog,external):
                  swizzle=[_qt_int_strict(config.get(key, fallback)) for key, fallback in
                           (('redSwizzle', '0'), ('greenSwizzle', '2'), ('blueSwizzle', '4'))])
     elif params.get('Filter/id') == 'phongbumpmap':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
 
         def enabled(key):
             return config.get(key, '').lower() not in ('', '0', 'false')
@@ -230,7 +220,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     elif params.get('Filter/id') == 'sharpen':
         f = dict(version=3, kind='sharpen')
     elif params.get('Filter/id') == 'edge detection':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         modes = ('sobel', 'prewitt', 'simple')
         outputs = ('pythagorean', 'radian', 'xGrowth', 'xFall', 'yGrowth', 'yFall')
         f = dict(version=3, kind='edgeDetection',
@@ -240,16 +230,16 @@ def lower_filter192(data,root,params,name,catalog,external):
                  output=config['output'] if config.get('output') in outputs else 'pythagorean',
                  transparency=config.get('transparency', 'false').lower() not in ('', '0', 'false'))
     elif params.get('Filter/id') == 'gaussianhighpass':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         f = dict(version=3, kind='gaussianHighPass', blurAmount=float(config.get('blurAmount', '1')),
                  defaultHalo='blurAmount' not in config)
     elif params.get('Filter/id') in ('perchannel', 'crosschannel', 'brightnesscontrast'):
         from krita_channel_curves import lower_channel_curves
-        f = lower_channel_curves(params['Filter/id'], _root_filter_config(root))
+        f = lower_channel_curves(params['Filter/id'], read_root_filter_config(root))
     elif params.get('Filter/id') == 'levels':
         f = _levels_filter(root)
     elif params.get('Filter/id') in ('dodge', 'burn'):
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         if set(config) - {'exposure', 'type'}:
             raise ValueError('Unknown Dodge/Burn setting')
         exposure = float(config.get('exposure', '0.5'))
@@ -257,14 +247,14 @@ def lower_filter192(data,root,params,name,catalog,external):
         f = dict(version=3, kind='dodgeBurn', burn=params['Filter/id'] == 'burn',
                  exposure=exposure, tone=tone if tone in (0, 2) else 1)
     elif params.get('Filter/id') == 'asc-cdl':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         defaults = {'slope': 0, 'offset': 255, 'power': 0}
         if set(config) - defaults.keys():
             raise ValueError('Unknown ASC CDL setting')
         f = dict(version=3, kind='ascCDL',
                  **{key: _cdl_rgb(config.get(key), fallback) for key, fallback in defaults.items()})
     elif params.get('Filter/id') == 'colortoalpha':
-        config = _root_filter_config(root)
+        config = read_root_filter_config(root)
         if set(config) - {'targetcolor', 'threshold'}:
             raise ValueError('Unknown Color to Alpha setting')
         target, opaque = _qcolor_rgb(config.get('targetcolor', '#fff')) or ([0, 0, 0], False)
@@ -272,7 +262,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         f = dict(version=3, kind='colorToAlpha', target=target, targetVisible=opaque,
                  threshold=threshold)
     elif params.get('Filter/id')=='threshold':
-        config=_root_filter_config(root)
+        config=read_root_filter_config(root)
         if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
         raw_threshold=config.get('threshold','0').strip()
         if not re.fullmatch(r'[+-]?[0-9]+',raw_threshold):raise ValueError('Invalid Threshold parameter')
@@ -296,7 +286,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         # Native FilterOp replaces the copied property with factory config
         # loaded from the root. Null slots request a new seed at each
         # process invocation, derived from the recorded gesture stream.
-        config=_root_filter_config(root)
+        config=read_root_filter_config(root)
         if set(config)-{'level','opacity','grayscale','seedThreshold','seedRed','seedGreen','seedBlue'}:raise ValueError('Unknown Noise setting')
         def integer(key,default,limit):
             try:value=_qt_int_strict(config.get(key,str(default)))
@@ -310,7 +300,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         if gray not in ('true','false','1','0'):raise ValueError('Invalid Noise grayscale')
         f={'version':280,'kind':'noise','level':integer('level',50,100),'opacity':integer('opacity',100,100),'grayscale':gray in ('true','1'),'seeds':seeds}
     elif params.get('Filter/id')=='hsvadjustment':
-        config=_root_filter_config(root)
+        config=read_root_filter_config(root)
         if set(config)-{'h','s','v','type','colorize','compatibilityMode'}:raise ValueError('Unknown HSV adjustment setting')
         model = _qt_int_strict(config.get('type', '1'))
         hue = _qt_int_strict(config.get('h', '0'))
@@ -326,7 +316,7 @@ def lower_filter192(data,root,params,name,catalog,external):
         f = dict(version=3, kind='hsvAdjustment', model=model, hue=hue,
                  saturation=saturation, value=value, colorize=colorize, legacy=legacy)
     elif params.get('Filter/id')=='colorbalance':
-        config=_root_filter_config(root)
+        config=read_root_filter_config(root)
         keys=[axis+'_'+tone for tone in ('shadows','midtones','highlights') for axis in ('cyan_red','magenta_green','yellow_blue')]
         # Krita's defaultConfiguration writes these six names, but its color
         # transformation reads only magenta_green/yellow_blue; they are not aliases.
