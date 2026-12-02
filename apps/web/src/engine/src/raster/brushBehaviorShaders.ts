@@ -577,7 +577,16 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
    return;
  }
  // CFSoftLight uses sqrt even below 0.25, unlike CFSoftLightSvg.
- vec3 blend=u_blend==93.0 ? mix(b-(1.0-2.0*pigment)*b*(1.0-b),b+(2.0*pigment-1.0)*(sqrt(b)-b),step(vec3(0.5),pigment)) : u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);`)
+ vec3 blend=u_blend==93.0 ? mix(b-(1.0-2.0*pigment)*b*(1.0-b),b+(2.0*pigment-1.0)*(sqrt(b)-b),step(vec3(0.5),pigment)) : u_blend==92.0 ? moduloBlend(b,pigment) : brushBlend(b,pigment,u_blend);
+ if(u_blend==124.0&&pigment.b>0.0){
+   vec3 t=2.0*pigment-vec3(1.0,1.0,0.0);
+   vec3 u=(2.0*b-1.0)*vec3(-1.0,-1.0,1.0);
+   vec3 r=t*(dot(t,u)/t.z)-u;
+   blend=dot(r,r)>0.0?normalize(r)*0.5+0.5:b;
+ }else if(u_blend==125.0){
+   blend=clamp(pigment+b-vec3(0.5,0.5,1.0),0.0,1.0);
+ }
+ if(u_blend==124.0&&pigment.b==0.0)blend=b;`)
 }
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {
