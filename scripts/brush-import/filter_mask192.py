@@ -38,6 +38,12 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'raindrops':
+        ranges = {'dropSize': (5, 200), 'number': (0, 500), 'fishEyes': (1, 100), 'seed': (-2147483648, 2147483647)}
+        if set(f) != common | ranges.keys() or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        if any(type(f[key]) is not int or not lo <= f[key] <= hi for key, (lo, hi) in ranges.items()):
+            return False
     elif kind == 'autoContrast':
         if set(f) != common or type(f.get('version')) is not int or f['version'] != 3:
             return False

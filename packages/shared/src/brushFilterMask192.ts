@@ -36,6 +36,8 @@ export function isFilterMask192Payload(v: unknown): boolean {
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
   if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
   if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
+  if (v.kind === 'raindrops') return v.version === 3 && keys(v,[...common,'dropSize','number','fishEyes','seed']) &&
+    integer(v.dropSize,5,200) && integer(v.number,0,500) && integer(v.fishEyes,1,100) && integer(v.seed,-2147483648,2147483647)
   if (v.kind === 'autoContrast') return v.version === 3 && keys(v,common)
   if (v.kind === 'gaussianNoiseReducer') return v.version === 3 && keys(v,[...common,'threshold','windowsize']) && integer(v.threshold,0,255) && integer(v.windowsize,0,10)
   if (v.kind === 'roundCorners') return v.version === 3 && keys(v,[...common,'radius']) && integer(v.radius,1,2147483647)

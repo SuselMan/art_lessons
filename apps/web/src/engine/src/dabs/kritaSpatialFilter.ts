@@ -1,11 +1,12 @@
 import type {BrushFilter, KritaSpatialFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
+import {applyRaindrops} from './kritaRaindrops'
 import {autoContrast} from './kritaAutoContrast'
 import {noiseReducer} from './kritaGaussianNoiseReducer'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast' || filter?.kind === 'raindrops'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, sheet?: {width:number;height:number}|null) {
@@ -17,7 +18,7 @@ export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, s
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
   const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
-  return {bounds, needed, side, sheet, cpuPlanes: f.kind === 'smallTiles' || f.kind === 'variableEmboss' ? 3 as const : 2 as const}
+  return {bounds, needed, side, sheet, cpuPlanes: f.kind === 'smallTiles' || f.kind === 'variableEmboss' || f.kind === 'raindrops' ? 3 as const : 2 as const}
 }
 
 function waveShift(coordinate: number, axis: Extract<KritaSpatialFilter, {kind: 'wave'}>['horizontal']) {
@@ -46,6 +47,10 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
   const out = source.slice()
+  if (f.kind === 'raindrops') {
+    applyRaindrops(f, source, out, width, height, side)
+    return out
+  }
   if (f.kind === 'autoContrast') {
     autoContrast(source, out, width, height, side)
     return out

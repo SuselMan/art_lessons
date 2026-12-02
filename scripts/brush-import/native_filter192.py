@@ -882,6 +882,12 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
     if filter_id=='pixelize':
         return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id == 'raindrops':
+        # The widget writes dropsize, but processImpl reads dropSize.
+        fish_eyes = integer('fishEyes', 30) & 0xFFFFFFFF
+        return dict(version=3, kind='raindrops', dropSize=bounded('dropSize',80,5,200),
+                    number=bounded('number',80,0,500), fishEyes=max(1,min(100,fish_eyes)),
+                    seed=bounded('seed',0,-2147483648,2147483647))
     if filter_id == 'gaussiannoisereducer':
         return dict(version=3, kind='gaussianNoiseReducer',
                     threshold=bounded('threshold',15,0,255), windowsize=bounded('windowsize',1,0,10))
@@ -1066,7 +1072,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer','raindrops'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id') == 'autocontrast':
         f = dict(version=3, kind='autoContrast')
@@ -1201,6 +1207,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
     if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave','variableEmboss'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='raindrops':
+        result['compatibility'].append(compatibility('raindropsFilter','Uses the native case-sensitive dropSize field and restarts the seeded generator per request. ICC conversion and transparent RGB may differ.'))
     if f['kind']=='autoContrast':
         result['compatibility'].append(compatibility('autoContrast','Builds a Lab lightness histogram per request. sRGB conversion, gamut clipping and uniform highlights can differ from Krita LCMS.'))
     if f['kind']=='gaussianNoiseReducer':
