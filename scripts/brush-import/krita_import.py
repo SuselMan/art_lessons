@@ -1186,10 +1186,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             # Other KoPattern formats or a global resource can have this name;
             # a local miss cannot justify silently choosing embedded data.
             raise ValueError('Unsupported unresolved Krita pattern name: '+name)
+        def pattern_filename_matches(keys):
+            # KoResource::filename() retains the path below the type folder.
+            # A root filename also has priority over nested basename aliases.
+            exact=[]
+            for key in keys:
+                if key==filename or key.startswith('patterns/') and key[len('patterns/'):]==filename:
+                    exact.append(key)
+            return exact
+
         # Keep an exact resolved reference binding through the later basename
         # lookup, otherwise a valid MD5 selection could become ambiguous again.
         bound = [(value, reference_resource_names.get(key, key)) for key, value in reference_resources.items() if (key == filename or PurePosixPath(key).name == PurePosixPath(filename).name) and (not pattern or 'patterns' in reference_resource_types.get(key,set())) and (not brush or reference_resource_types[key] & {None, 'brushes'})]
         if bound:
+            if pattern:
+                exact=set(pattern_filename_matches(name for _,name in bound))
+                if exact:
+                    bound=[(value,name) for value,name in bound if name in exact]
             if any(value != bound[0][0] for value, _ in bound):
                 raise ValueError('Ambiguous Krita resource reference: '+filename)
             return bound[0] if pattern else bound[0][0]
@@ -1208,7 +1221,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if parts and ((len(parts)>1 and parts[0].lower()!='patterns' and 'patterns' not in reference_resource_types.get(key,set())) or (len(parts)==1 and (key in archive_external or isinstance(value,_ArchiveResource)) and key not in reference_resource_types)):
                     pool.pop(key,None)
             for key, value in pattern_external.items(): pool.setdefault(key, value)
-        matches = [(key, value() if callable(value) else value) for key, value in pool.items() if key == filename or PurePosixPath(key).name == PurePosixPath(filename).name]
+        matching_keys=pattern_filename_matches(pool) if pattern else []
+        if not matching_keys:
+            matching_keys=[key for key in pool if key==filename or PurePosixPath(key).name==PurePosixPath(filename).name]
+        matches=[(key,pool[key]() if callable(pool[key]) else pool[key]) for key in matching_keys]
         if not filename or not matches:
             raise ValueError('Missing Krita resource: '+filename)
         if any(value != matches[0][1] for _, value in matches):
