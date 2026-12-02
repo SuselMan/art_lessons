@@ -3812,6 +3812,8 @@ def preset(data,name,catalog,external,depth=0,**options):
                             note = compatibility(feature, 'The cache is bypassed for per-pixel sources; a missing canvas pattern uses the plain foreground cache.')
                         else:
                             note = compatibility(feature, 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
+                    elif precision['level'] == 5 and not precision['auto']:
+                        continue
                     else:
                         note = compatibility(feature, 'Nondefault dab cache precision is outside the supported deterministic stamp scope.', 'unsupported')
                 result['compatibility'].append(note)

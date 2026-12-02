@@ -30,6 +30,16 @@ class PixelPrecisionTest(unittest.TestCase):
             self.assertEqual(actual, {'level': 4, 'auto': True, 'imprecisePosition': True})
 
 
+    def test_explicit_level_five_survives_without_changing_implicit_defaults(self):
+        extra = '<param name="KisPrecisionOption/precisionLevel">5</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Catalog(Path(tmp))
+            implicit = preset(kpp(), 'default.kpp', catalog, {})
+            explicit = preset(kpp(resources=extra), 'explicit.kpp', catalog, {})
+            self.assertNotIn('precision', implicit['descriptor']['behavior'])
+            self.assertEqual(explicit['descriptor']['behavior']['precision'],
+                             {'level': 5, 'auto': False, 'imprecisePosition': False})
+
     def test_extended_pixel_compositors_keep_dab_precision(self):
         extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
         for mode, version in (('allanon', 236), ('modulo', 268), ('xor', 282)):

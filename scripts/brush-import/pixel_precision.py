@@ -88,7 +88,7 @@ def read_pixel_precision(params, engine='paintbrush'):
     if not 1 <= level <= 5:
         raise ValueError('Native Pixel precision level outside 1..5')
     auto = _native_bool(params, 'KisPrecisionOption/AutoPrecisionEnabled')
-    if not auto and level == 5:
+    if not auto and PRECISION_KEYS[0] not in params:
         return None
     hints = PRECISION_KEYS[2:] if engine == 'paintbrush' else ('PressureMirror', 'Texture/Pattern/Enabled')
     imprecise = any(_native_bool(params, key) for key in hints)
