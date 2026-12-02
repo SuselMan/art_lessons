@@ -98,6 +98,28 @@ class MyPaintTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mypaint_preset(raw, 'generic.myb', Catalog(root/'generic'))
 
+    def test_png_myb_defaults_when_libmypaint_rejects_header(self):
+        for doc in ({'version': 2, 'settings': {'radius_logarithmic': {'base_value': 1, 'inputs': {}}}}, {'version': 3}):
+            with self.subTest(doc=doc), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                raw = json.dumps(doc).encode()
+                encoded = base64.b64encode(raw).decode()
+                png = kpp(engine='mypaintbrush', resources=f'<param name="MyPaint/json" type="bytearray">{encoded}</param>')
+                path = root/'koresource.myb'
+                path.write_bytes(png)
+                catalog = Catalog(root/'png')
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                result = catalog.brushes[0]
+                self.assertEqual(result['descriptor']['mypaint']['settings'], [])
+                self.assertAlmostEqual(result['descriptor']['mypaint']['baseRadius'], math.exp(2))
+                self.assertTrue(any(note['feature'] == 'mypaintDefaults' for note in result['compatibility']))
+                path.write_bytes(raw)
+                catalog = Catalog(root/'raw')
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.brushes, [])
+                self.assertEqual(len(catalog.skipped), 1)
+
     def test_bundle_raw_json(self):
         with tempfile.TemporaryDirectory()as tmp:
             path=Path(tmp)/'test.bundle'

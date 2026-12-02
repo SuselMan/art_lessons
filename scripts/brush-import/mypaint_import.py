@@ -157,17 +157,25 @@ def could_register_raw_myb(data):
 
 def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
+    if surface_policy not in (None, 'krita-legacy-v1'):
+        raise ValueError('Unknown MyPaint surface policy')
     native_krita = surface_policy == 'krita-legacy-v1'
+    if type(embedded) is not bool or embedded and not native_krita:
+        raise ValueError('Invalid MyPaint source context')
     doc = _native_myb_document(_native_myb_payload(data)) if native_krita else json.loads(data)
     version = doc.get('version') if isinstance(doc, dict) else None
     version_supported = _native_myb_v3(version) if native_krita else version == 3
-    if not version_supported or not isinstance(doc.get('settings'), dict):
+    settings = doc.get('settings') if isinstance(doc, dict) else None
+    # The native PNG resource applies JSON to a default-initialized brush.
+    # A missing header field or an unsupported version fails before any write.
+    header_defaults = embedded and (not version_supported or settings is None)
+    if header_defaults:
+        settings = {}
+    elif not version_supported or not isinstance(settings, dict):
         raise ValueError('Expected MyPaint version3 settings')
-    if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
-    if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
     malformed_settings = 0
     values=[];ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
-    for key,setting in doc['settings'].items():
+    for key,setting in settings.items():
         if key not in SETTINGS:
             unknown_settings+=1
             continue
@@ -265,6 +273,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Internal dwell is sampled at 60 Hz. The legacy stroke call uses normal colour mixing; layer blending uses the tiled renderer.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
+    if header_defaults:
+        notes.append(compatibility('mypaintDefaults', 'The embedded MyPaint header was rejected before settings were applied. The preset uses libmypaint defaults.'))
     if raw_krita:
         notes.append(compatibility('mypaintRawCurveRecovery','Raw MYB radius, opacity and hardness curves follow Krita’s six-digit curve serialization and normalization. Native Qt and float32 rounding require a numerical comparison.','approximate'))
     if ignored_constant_mappings:
