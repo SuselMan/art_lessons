@@ -1,5 +1,5 @@
 import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
-/** Closed ordinary Pixel Build-up penumbra. */
+/** Closed ordinary Pixel Mix profile. */
 export function hasPixelPenumbra248Scope(value:unknown):boolean{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const d=value as Record<string,unknown>,b=d.behavior
@@ -8,7 +8,5 @@ export function hasPixelPenumbra248Scope(value:unknown):boolean{
  if(!r||typeof r!=='object'||Array.isArray(r))return false
  const render=r as Record<string,unknown>
  if(!['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(render.blendMode)))return false
- const wash=render.accumulation==='alphaDarken'
- if(wash&&!['pixelBehind','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker'].includes(String(render.blendMode)))return false
- return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,accumulation:wash?'directOver':render.accumulation,blendMode:'allanon'}}})
+ return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,blendMode:'allanon'}}},render.blendMode!=='pixelGreater')
 }

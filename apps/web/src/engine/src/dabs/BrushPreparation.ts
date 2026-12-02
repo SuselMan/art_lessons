@@ -162,7 +162,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if((brush.version===239||brush.behavior?.rendering?.blendMode==='additiveSubtractive')&&(!hasPixelAdditiveSubtractive239Scope(brush)||capturedErase))throw Error('Invalid PixelAdditiveSubtractive239 scope')
   if((brush.version===238||brush.behavior?.rendering?.blendMode==='negation')&&(!hasPixelNegation238Scope(brush)||capturedErase))throw Error('Invalid PixelNegation238 scope')
   if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||capturedErase))throw Error('Invalid PixelGrain237 scope')
-  if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush)||capturedErase))throw Error('Invalid PixelAllanon236 scope')
+  if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush,true)||capturedErase))throw Error('Invalid PixelAllanon236 scope')
   if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
   if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
   if(brush.version===260&&capturedErase)throw Error('Master mask260 erase override is not supported')

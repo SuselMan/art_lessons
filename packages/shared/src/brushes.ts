@@ -663,7 +663,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===239||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='additiveSubtractive')&&(maskRoot!==undefined||!hasPixelAdditiveSubtractive239Scope(d)))return false
     if((d.version===238||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='negation')&&(maskRoot!==undefined||!hasPixelNegation238Scope(d)))return false
     if((d.version===237||record(d.behavior)&&record(d.behavior.rendering)&&['grainMerge','grainExtract'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelGrain237Scope(d)))return false
-    if((d.version===236||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='allanon')&&(maskRoot!==undefined||!hasPixelAllanon236Scope(d)))return false
+    if((d.version===236||record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='allanon')&&(maskRoot!==undefined||!hasPixelAllanon236Scope(d,true)))return false
     if((d.version===233||d.version===277)&&(maskRoot!==undefined||!hasPixelThin233Scope(d)))return false
     if(d.version===293&&(maskRoot!==undefined||!hasParticleWash134Scope(d)))return false
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false

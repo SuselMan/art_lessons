@@ -3459,7 +3459,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         from pixel_allanon236 import pixel_allanon236_scope
         if d['version']!=27:raise ValueError('Allanon requires ordinary root Pixel236')
         d['version']=236
-        if depth or not pixel_allanon236_scope(d):raise ValueError('Allanon outside closed Pixel236 scope')
+        if depth or not pixel_allanon236_scope(d, allow_wash=True):raise ValueError('Allanon outside closed Pixel236 scope')
         notes.append(compatibility('allanon236','Allanon channel mean through existing premultiplied SDR compositor; native U8 rounding, alpha and ICC require comparison.'))
     if locals().get('image_erase262',False):
         from image_stamp_erase262 import image_stamp_erase_scope
