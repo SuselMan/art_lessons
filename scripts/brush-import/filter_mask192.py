@@ -4,6 +4,19 @@ import math
 from PIL import Image
 FILTER192=ContextVar('native_filter_mask192',default=False)
 MODES={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix','hard_mix_photoshop':'hardMixPhotoshop','darker color':'darkerColor','lighter color':'lighterColor'}
+from pixel_rgb_modes import PIXEL_RGB_MODES
+
+FAST_OVERLAY_MODES = {
+    **MODES, **PIXEL_RGB_MODES,
+    'soft_light': 'softLightPhotoshop', 'soft_light_svg': 'softLight',
+    'copy': 'pixelCopy', 'copy_red': 'pixelCopyRed', 'copy_green': 'pixelCopyGreen',
+    'copy_blue': 'pixelCopyBlue', 'combine_normal': 'pixelCombineNormal',
+    'tangent_normalmap': 'pixelTangentNormalMap', 'behind': 'pixelBehind',
+    'destination-atop': 'pixelDestinationAtop', 'destination-in': 'pixelDestinationIn',
+    'erase': 'pixelDestinationIn', 'greater': 'pixelGreater',
+    'alphadarken': 'pixelAlphaDarken', 'marker': 'pixelMarker',
+}
+
 COMPOSITES=('copy','erase',*dict.fromkeys((*MODES.values(),'hardMix')))
 APPLICATIONS=('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop')
 def image_coverage192(image):
@@ -357,7 +370,7 @@ def scope192(d,*,clock195=False):
                 or not isinstance(color,list) or len(color) != 4
                 or any(type(channel) is not int or not 0 <= channel <= 255 for channel in color)
                 or type(f.get('opacity')) is not int or not 0 <= f['opacity'] <= 100
-                or f.get('blend') not in (*MODES.values(),'hsyTint')):
+                or f.get('blend') not in FAST_OVERLAY_MODES.values()):
             return False
     elif kind=='threshold':
         if type(f.get('version')) is not int or f['version']!=3 or set(f)!=common|{'threshold'} or type(f.get('threshold')) is not int or not -1<=f['threshold']<=255:return False

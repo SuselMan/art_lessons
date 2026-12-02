@@ -1,3 +1,4 @@
+import {isMarkerComposite, rgbBlendCode} from './brushRgbComposite.js'
 import { FIXED_FILTER_KERNELS } from './brushFilter.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import { BRUSH_BLEND_MODES, isBrushBehavior, type BrushBlendMode } from './brushBehavior.js'
@@ -86,7 +87,9 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'softBlur' || v.kind === 'hardBlur') return v.version === 3 && keys(v,[...common,'radiusX','radiusY']) && Number.isInteger(v.radiusX) && number(v.radiusX,1,64) && v.radiusY===v.radiusX && (v.kind!=='hardBlur'||v.radiusX===10)
   if (v.kind === 'fastColorOverlay') return v.version === 3 && keys(v,[...common,'color','opacity','blend']) &&
     Array.isArray(v.color) && v.color.length === 4 && v.color.every(value => integer(value,0,255)) &&
-    integer(v.opacity,0,100) && BRUSH_BLEND_MODES.includes(v.blend as BrushBlendMode)
+    integer(v.opacity,0,100) && (BRUSH_BLEND_MODES.includes(v.blend as BrushBlendMode) ||
+      isMarkerComposite(v.blend) && !['copy','behind','greater','dissolve'].includes(v.blend) ||
+      typeof v.blend === 'string' && [115,116,117,118,119,120,121,122,123,124,125,126].includes(rgbBlendCode(v.blend)))
   if (v.kind === 'threshold') return v.version === 3 && keys(v,[...common,'threshold']) && Number.isInteger(v.threshold) && number(v.threshold,-1,255)
   if (v.kind === 'maximize' || v.kind === 'minimize' || v.kind === 'resetTransparent' || v.kind === 'normalize') return v.version === 3 && keys(v, common)
   if (v.kind === 'noise') return (v.version === 3 || v.version === 280) && keys(v,[...common,'level','opacity','grayscale','seeds']) && Number.isInteger(v.level) && number(v.level,0,100) && Number.isInteger(v.opacity) && number(v.opacity,0,100) && typeof v.grayscale==='boolean' && Array.isArray(v.seeds) && v.seeds.length===4 && v.seeds.every(x=>v.version===280&&x===null||Number.isInteger(x)&&number(x,v.version===280?-2147483648:0,2147483647))

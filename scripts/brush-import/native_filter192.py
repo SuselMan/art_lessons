@@ -1121,7 +1121,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # Native Normalize ignores its filter configuration.
         f={'version':3,'kind':'normalize'}
     elif params.get('Filter/id') == 'fastcoloroverlay':
-        from filter_mask192 import MODES
+        from filter_mask192 import FAST_OVERLAY_MODES
         config = read_root_filter_config(root)
         raw = config.get('color', '#3e8cec').strip()
         parsed = _qcolor_rgb(raw)
@@ -1130,7 +1130,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         rgb, visible = parsed
         alpha = int(raw[1:3],16) if re.fullmatch(r'#[0-9a-fA-F]{8}',raw) else 255 if visible else 0
         mode = config.get('compositeop','normal')
-        blend = 'hsyTint' if mode == 'tint' else MODES.get(mode)
+        blend = FAST_OVERLAY_MODES.get(mode)
         if blend is None:
             raise ValueError('Unsupported Fast Color Overlay composite: ' + mode)
         opacity = _qt_int_strict(config.get('opacity','100'))
