@@ -48,6 +48,18 @@ class PixelPrecisionTest(unittest.TestCase):
             self.assertEqual(result['descriptor']['behavior']['precision'],
                              {'level': 2, 'auto': False, 'imprecisePosition': False})
 
+    def test_filter_retains_precision_in_ordinary_and_smudge_modes(self):
+        for smudge in ('false', 'true'):
+            with self.subTest(smudge=smudge), tempfile.TemporaryDirectory() as tmp:
+                extra = (
+                    '<param name="Filter/id">invert</param>'
+                    f'<param name="Filter/smudgeMode">{smudge}</param>'
+                    '<param name="KisPrecisionOption/precisionLevel">2</param>'
+                )
+                result = preset(kpp(resources=extra, engine='filter', mode='copy'), 'filter.kpp', Catalog(Path(tmp)), {})
+                self.assertEqual(result['descriptor']['behavior']['precision'],
+                                 {'level': 2, 'auto': False, 'imprecisePosition': False})
+
     def test_native_auto_noise_bypasses_cache_at_all_levels(self):
         definition = ('<Brush type="auto_brush" density=".44" randomness=".5">'
                       '<MaskGenerator type="circle" id="default" diameter="40" ratio="1" hfade="1" vfade="1"/>'

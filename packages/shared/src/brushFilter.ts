@@ -139,7 +139,7 @@ export function hasFilterHostInitial186Scope(value:unknown):boolean {
  if(!obj(f)||!obj(t)||!obj(b)||f.smudgeMode!==true||f.sourcePolicy!=='canonical-begin-v1'||!['invert','desaturate','posterize','gaussian','unsharp'].includes(String(f.kind)))return false
  const flat=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&typeof p[0]==='number'&&Number.isFinite(p[0])&&p[1]===1)
  if(!flat(d.sizeByPressure)||!flat(d.opacityByPressure)||!flat(d.flowByPressure)||d.pressureSmoothingPx!==0||d.flow!==1||d.flowPer!=='stamp'||typeof d.opacity!=='number'||!Number.isFinite(d.opacity)||d.opacity<0||d.opacity>1)return false
- if(t.rotation!=='fixed'||Object.keys(b).some(k=>!['version','rendering','spacing','speedInput'].includes(k)))return false
+ if(t.rotation!=='fixed'||Object.keys(b).some(k=>!['version','rendering','spacing','speedInput','precision'].includes(k)))return false
  if(b.spacing!==undefined&&(!obj(b.spacing)||Object.keys(b.spacing).some(k=>!['mode','coefficient','isotropic','axisScale','angleOffset'].includes(k))))return false
  if(b.speedInput!==undefined&&(!obj(b.speedInput)||Object.keys(b.speedInput).length!==4||Object.keys(b.speedInput).some(k=>!['version','space','maximum','estimator'].includes(k))||b.speedInput.version!==1||b.speedInput.space!=='view'||b.speedInput.maximum!==30||b.speedInput.estimator!=='grafettoEMA30ms'))return false
  const r=b.rendering,m=d.mixer

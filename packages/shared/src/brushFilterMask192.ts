@@ -112,7 +112,7 @@ export function filterMask192Structure(v:unknown,policy?:BrushStructurePolicy):b
   if (['wet', 'scatter', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle', 'experiment', 'deform', 'clone', 'mypaint', 'tangentNormal'].some(k => v[k] !== undefined)) return false
   const t = v.tip, b = v.behavior, m = v.mixer
   if (!['round', 'procedural', 'bitmap'].includes(String(t.kind)) || !keys(t, ['kind', 'mask', 'maskBounds', 'hardness', 'aspect', 'rotation', 'angle', 'profile', 'animation', 'imageSampling', 'autoNoise', 'autoShape', 'alphaThreshold'])) return false
-  if (!isBrushBehavior(b) || !keys(b, ['version', ...(stationary?['timing']:[]), 'rendering', 'spacing', 'rotation', 'strokeInput', 'speedInput', 'sequentialRandom', 'clockRead', 'dynamics', 'modulations', 'mirror'])) return false
+  if (!isBrushBehavior(b) || !keys(b, ['version', ...(stationary?['timing']:[]), 'rendering', 'spacing', 'rotation', 'strokeInput', 'speedInput', 'sequentialRandom', 'clockRead', 'dynamics', 'modulations', 'mirror', 'precision'])) return false
   for (const field of ['dynamics', 'modulations']) if (b[field] !== undefined && (!obj(b[field]) || !keys(b[field], ['size', 'angle', 'grainDepth']))) return false
   const r = b.rendering
   if (!obj(r) || !keys(r, ['mode', 'accumulation', 'blendMode', 'wetEdges', 'burntEdges', 'burntEdgesMode', 'opacityCeiling']) || r.mode !== 'buildUp' || r.accumulation !== 'directOver' || r.blendMode !== 'normal' || r.wetEdges !== 0 || r.burntEdges !== 0 || r.burntEdgesMode !== 'multiply') return false

@@ -147,7 +147,7 @@ import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
 import type { PencilPreset } from '../presets/pencilPresets'
-import { applyPixelPrecision, pixelPrecisionAllocation } from './pixelPrecision'
+import { applyPixelPrecision, pixelPrecisionAllocation, placeFilterPrecision } from './pixelPrecision'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
 import { digitalBrushCeiling, brushDabRandom, curveAt, type BrushPressureSettings } from '../presets/digitalBrushPresets'
 import type { BrushTextureId, TipMaskId } from '../presets/tipMasks'
@@ -545,7 +545,21 @@ export class BrushBehaviorPainter {
     for(const dab of dabs){
       const prior=scratch.brushBehavior,base=prior?structuredClone(prior):beginBrushBehavior(dab,execution),probe=structuredClone(base),stamps=behaviorStampsForDab(brush,dab,probe,color)
       let bounds:BrushBounds|undefined
-      for(const stamp of stamps){const radius=stamp.size*preset.sizeMultiplier*.5;if(usesNativeFilterMask(brush)?radius<.005:radius<.25)continue;const frame=filterFrames?variableGihStamp(brush,filterFrames,{...stamp,radius}):undefined
+      const precision = brush.behavior?.precision
+      for(const stamp of stamps){const radius=stamp.size*preset.sizeMultiplier*.5;if(usesNativeFilterMask(brush)?radius<.005:radius<.25)continue
+        const placed = {...stamp, radius}
+        const frame = filterFrames ? variableGihStamp(brush, filterFrames, placed) : undefined
+        if (precision) {
+          const placement = placeFilterPrecision(placed, precision, brush.tip.aspect, probe.pixelPrecisionDab, {
+            frame, spikes: brush.tip.autoShape?.spikes,
+            sourceRect: brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
+            mirrorX: brush.behavior?.mirror?.horizontal && stamp.flipX < 0,
+            mirrorY: brush.behavior?.mirror?.vertical && stamp.flipY < 0,
+          })
+          probe.pixelPrecisionDab = placement.cache
+          bounds = unionBounds(bounds, placement.rect)
+          continue
+        }
         const allocation=usesNativeFilterMask(brush)&&brush.tip.autoShape?autoSpikeAllocation(radius,stamp.aspect,brush.tip.autoShape.spikes):{radius,aspect:stamp.aspect}
         const footprint=frame?{minX:frame.x,minY:frame.y,maxX:frame.x+frame.width,maxY:frame.y+frame.height}:usesNativeFilterMask(brush)&&brush.tip.imageSampling?nativeImageDomain(brush.tip,stamp.x,stamp.y,radius*stamp.aspect,radius,stamp.angle):brushFootprintBounds(stamp.x,stamp.y,allocation.radius,allocation.aspect,stamp.angle,1);if(footprint)bounds=unionBounds(bounds,footprint)}
       if(!bounds){scratch.brushBehavior=probe;accepted++;continue}
@@ -1448,6 +1462,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const accumulation=behavior.rendering?.accumulation
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
+    const filterPrecisionRects = brush.filter && behavior.precision ? new WeakMap<BehaviorPlaced, BrushBounds>() : undefined
     const gihPlans=new WeakMap<BehaviorPlaced,ReturnType<typeof variableGihStamp>>()
     const gihPlan=(stamp:BehaviorPlaced)=>{if(!gihFrames)return undefined;let p=gihPlans.get(stamp);if(!p){p=variableGihStamp(brush,gihFrames,stamp);gihPlans.set(stamp,p)}return p}
     const allocationFor=(stamp:BehaviorPlaced)=>brush.tip.autoShape?autoSpikeAllocation(stamp.radius,stamp.aspect,brush.tip.autoShape.spikes):stamp
@@ -1461,6 +1476,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
       if(hasBristleNativePointCoverage(brush)){const line=(stamp as BehaviorPlaced&{bristleTrajectory142?:{start:readonly[number,number];end:readonly[number,number]}}).bristleTrajectory142;if(!line)throw Error('Missing native AA142 footprint');return bristleNativeAA142Bounds(line,pad)}
+      const precise = filterPrecisionRects?.get(stamp)
+      if (precise) return precise
       const selected=gihPlan(stamp);if(selected)return {minX:selected.x-pad,minY:selected.y-pad,maxX:selected.x+selected.width+pad,maxY:selected.y+selected.height+pad}
       const allocation=allocationFor(stamp)
       return brushFootprintBounds(stamp.x,stamp.y,allocation.radius,allocation.aspect,stamp.angle,pad)
@@ -1530,7 +1547,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         emitted.length=count
         return emitted as BehaviorPlaced[]
       }
-      return emitted.map(inkMapper).filter(st=>brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
+      return emitted.map(inkMapper).filter(st=>brush.filter && behavior.precision
+        ? st.size * placedSizeMultiplier * .5 >= (usesNativeFilterMask(brush) ? .005 : .25)
+        : brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
         let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone ? state.opacity : 1))
@@ -1572,13 +1591,20 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         continue
       }
       const frame = gihFrames ? variableGihStamp(brush, gihFrames, stamp) : undefined
-      state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, {
+      const geometry = {
         frame,
         spikes: brush.tip.autoShape?.spikes,
         sourceRect: brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
         mirrorX: behavior.mirror?.horizontal && stamp.flipX < 0,
         mirrorY: behavior.mirror?.vertical && stamp.flipY < 0,
-      })
+      }
+      if (brush.filter) {
+        const placement = placeFilterPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, geometry)
+        state.pixelPrecisionDab = placement.cache
+        filterPrecisionRects?.set(stamp, placement.rect)
+      } else {
+        state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, geometry)
+      }
     }
     if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
     const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)

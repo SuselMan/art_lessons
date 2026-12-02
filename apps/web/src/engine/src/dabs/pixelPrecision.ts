@@ -69,6 +69,22 @@ export function applyPixelPrecision(stamp: PrecisionStamp, policy: Precision, ti
   }
 }
 
+/**
+ * Filter's fixed selection uses the current request origin and the cached
+ * mask dimensions. Its colour is always black in the native alpha8 space.
+ */
+export function placeFilterPrecision(stamp: PrecisionStamp, policy: Precision, tipAspect: number, last: PixelPrecisionDab | undefined, geometry: PrecisionGeometry) {
+  const frame = geometry.frame ?? pixelPrecisionAllocation(stamp, geometry)
+  const maskStamp: PrecisionStamp = { ...stamp, color: [0, 0, 0] }
+  const cache = applyPixelPrecision(maskStamp, policy, tipAspect, last, { frame })
+  const { x, y, angle, radius, size, aspect, softnessScale } = maskStamp
+  Object.assign(stamp, { x, y, angle, radius, size, aspect, softnessScale })
+  return {
+    cache,
+    rect: { minX: frame.x, minY: frame.y, maxX: frame.x + cache.width, maxY: frame.y + cache.height },
+  }
+}
+
 export function pixelPrecisionAllocation(stamp: PrecisionStamp, { spikes, sourceRect, mirrorX, mirrorY }: PrecisionGeometry): FrameAllocation {
   const footprint = autoSpikeAllocation(stamp.radius, stamp.aspect, spikes)
   const cos = Math.abs(Math.cos(stamp.angle))

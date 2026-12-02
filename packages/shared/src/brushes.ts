@@ -1107,21 +1107,25 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const wideDeform = hasDeformWide214Scope(d) || d.version===270 && hasDeformTimer160Scope(d)
         || stationary195 && hasWideStationaryDeformSpacing(d)
       if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
-      if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== 'stamp'
+      if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== (d.filter !== undefined ? 'mixer' : 'stamp')
         || !(d.tangentNormal !== undefined
           ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
           : d.clone !== undefined
             ? [54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294]
-            : [27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297]).includes(Number(d.version))
+            : d.filter !== undefined
+              ? [52, 95, 99, 117, 147, 153, 159, 169, 179, 186, 192, 195]
+              : [27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297]).includes(Number(d.version))
         || d.clone !== undefined && (!record(d.cloneSourceOrigin) || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
         || !(d.tip.kind === 'bitmap'
           && ((d.tip.imageSampling !== undefined || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
             !== (d.behavior.precision.bitmapSize !== undefined))
+          || d.behavior.precision.bitmapSize === undefined && d.filter !== undefined && d.tip.kind === 'round' && d.tip.profile === undefined
           || d.behavior.precision.bitmapSize === undefined && record(d.tip.profile) && (d.tip.kind === 'round' && d.tip.profile.kind === 'gaussian'
             || d.tip.kind === 'procedural' && ['standard', 'radialCurve', 'radialCurveSoftness',
               'gaussian2D', 'curveRectangle', 'curveRectangleSoftness'].includes(String(d.tip.profile.kind))))
         || ['mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle',
-          'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet'].some(k => d[k] !== undefined)
+          'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet'].some(k => d[k] !== undefined
+            && !(d.filter !== undefined && (k === 'filter' || k === 'mixer')))
         || ['taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
         || d.behavior.mirror !== undefined
           && ((d.tip.angle !== 0 && !(record(d.tip.animation) && d.tip.animation.geometry !== undefined))

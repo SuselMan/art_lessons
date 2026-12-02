@@ -107,7 +107,7 @@ def filter_host_initial186_static(d):
     if not all(_record(v)for v in(f,t,b,m))or f.get('smudgeMode')is not True or f.get('sourcePolicy')!='canonical-begin-v1'or f.get('kind')not in('invert','desaturate','posterize','gaussian','unsharp'):return False
     def flat(v):return isinstance(v,list)and len(v)>=2 and all(isinstance(p,list)and len(p)==2 and type(p[0])in(int,float)and math.isfinite(p[0])and type(p[1])in(int,float)and p[1]==1 for p in v)
     if not all(flat(d.get(k))for k in('sizeByPressure','opacityByPressure','flowByPressure'))or not _number(d.get('pressureSmoothingPx'),0,0)or not _number(d.get('flow'),1,1)or d.get('flowPer')!='stamp'or not _number(d.get('opacity'),0,1):return False
-    if t.get('rotation')!='fixed'or set(b)-{'version','rendering','spacing','speedInput'}:return False
+    if t.get('rotation')!='fixed'or set(b)-{'version','rendering','spacing','speedInput','precision'}:return False
     if 'spacing'in b and(not _record(b['spacing'])or set(b['spacing'])-{'mode','coefficient','isotropic','axisScale','angleOffset'}):return False
     speed=b.get('speedInput')
     if 'speedInput'in b and(not _record(speed)or set(speed)!={'version','space','maximum','estimator'}or type(speed.get('version'))is not int or speed['version']!=1 or speed.get('space')!='view'or not _number(speed.get('maximum'),30,30)or speed.get('estimator')!='grafettoEMA30ms'):return False

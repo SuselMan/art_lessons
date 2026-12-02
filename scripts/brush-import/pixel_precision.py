@@ -5,7 +5,7 @@ import re
 PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
                   'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
 
-PRECISION_ENGINES = ('paintbrush', 'tangentnormal', 'duplicate')
+PRECISION_ENGINES = ('paintbrush', 'tangentnormal', 'duplicate', 'filter')
 
 _NON_STAMP = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet')
@@ -22,31 +22,36 @@ def supports_pixel_precision(descriptor, policy):
     has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or variable_frame)
     tangent = descriptor.get('tangentNormal')
     clone = descriptor.get('clone')
+    filter_op = descriptor.get('filter')
     version = descriptor.get('version')
+    rotation = behavior.get('rotation') if isinstance(behavior, dict) else None
     if tangent is not None:
         accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
     elif clone is not None:
         accepted_version = (isinstance(clone, dict) and isinstance(descriptor.get('cloneSourceOrigin'), dict) and not variable_frame
                             and version in (54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294))
+    elif filter_op is not None:
+        accepted_version = isinstance(filter_op, dict) and version in (52, 95, 99, 117, 147, 153, 159, 169, 179, 186, 192, 195)
     else:
         accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297)
     return (
         accepted_version
-        and descriptor.get('model') == 'stamp'
+        and descriptor.get('model') == ('mixer' if filter_op is not None else 'stamp')
         and isinstance(tip, dict)
         and (tip.get('kind') == 'bitmap' and (has_native_geometry != (bitmap_size is not None))
+             or bitmap_size is None and filter_op is not None and tip.get('kind') == 'round' and 'profile' not in tip
              or bitmap_size is None and isinstance(tip.get('profile'), dict)
              and (tip.get('kind') == 'round' and tip['profile'].get('kind') == 'gaussian'
                   or tip.get('kind') == 'procedural' and tip['profile'].get('kind') in (
                       'standard', 'radialCurve', 'radialCurveSoftness', 'gaussian2D',
                       'curveRectangle', 'curveRectangleSoftness')))
         and isinstance(behavior, dict)
-        and not any(key in descriptor for key in _NON_STAMP)
+        and not any(key in descriptor for key in _NON_STAMP if filter_op is None or key not in ('filter', 'mixer'))
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
         and not any(key in tip for key in _UNSUPPORTED_TIP)
         and ('mirror' not in behavior or
              ((tip.get('angle') == 0 or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
-              and not any((behavior.get('rotation') or {}).get(axis) for axis in ('flipX', 'flipY'))))
+              and (rotation is None or isinstance(rotation, dict) and not any(rotation.get(axis) for axis in ('flipX', 'flipY')))))
     )
 
 
