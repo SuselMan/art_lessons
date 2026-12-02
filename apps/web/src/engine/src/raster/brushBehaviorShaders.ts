@@ -21,6 +21,7 @@ import { BRUSH_ALPHA_THRESHOLD_GLSL } from '../presets/brushAlphaThreshold'
 export const BRUSH_BLEND_GLSL = `
 vec3 brushLinear(vec3 c) { return mix(c/12.92,pow(max((c+0.055)/1.055,vec3(0.0)),vec3(2.4)),step(vec3(0.04045),c)); }
 vec3 brushEncoded(vec3 c) { c=max(c,vec3(0.0));return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c)); }
+float brushKritaHsyLight(vec3 v) { return dot(v,vec3(0.299,0.587,0.114)); }
 float brushLum(vec3 v) { return dot(v,vec3(0.3,0.59,0.11)); }
 float brushSat(vec3 v) { return max(v.r,max(v.g,v.b))-min(v.r,min(v.g,v.b)); }
 vec3 brushSetLum(vec3 v, float lum) {
@@ -68,8 +69,8 @@ vec3 brushBlend(vec3 b, vec3 s, float mode) {
   if (mode < 17.5) return vivid;
   if (mode < 18.5) return mix(min(b,2.0*s),max(b,2.0*s-1.0),step(vec3(0.5),s));
   if (mode < 19.5) return step(vec3(0.5),vivid);
-  if (mode < 20.5) return brushLum(b)<brushLum(s)?b:s;
-  if (mode < 21.5) return brushLum(b)>brushLum(s)?b:s;
+  if (mode < 20.5) return brushKritaHsyLight(s)<brushKritaHsyLight(b)?s:b;
+  if (mode < 21.5) return brushKritaHsyLight(s)>brushKritaHsyLight(b)?s:b;
   if (mode < 22.5) return brushSetLum(brushSetSat(s,brushSat(b)),brushLum(b));
   if (mode < 23.5) return brushSetLum(brushSetSat(b,brushSat(s)),brushLum(b));
   if (mode < 24.5) return brushSetLum(s,brushLum(b));
