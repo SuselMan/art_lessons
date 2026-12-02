@@ -45,3 +45,25 @@ it('emits only temporary cells reached by the changed Experiment triangles',()=>
  expect(stamp.polygon.washRects).toContainEqual({minX:64,minY:64,maxX:96,maxY:96})
  expect(stamp.polygon.washRects).not.toContainEqual({minX:-32,minY:64,maxX:0,maxY:96})
 })
+
+it('includes the padded dirty rectangle for small displaced Wash shapes',()=>{
+ const s=state(),brush:BrushExperiment={...e,composite:'pixelDestinationIn',displaceEnabled:true,displace:0}
+ experimentStamps(brush,dab,s,[1,0,0])
+ experimentStamps(brush,{...dab,x:20},s,[1,0,0])
+ const [stamp]=experimentStamps(brush,{...dab,x:20,y:1,t:41},s,[1,0,0])
+ expect(stamp.polygon.washRects).toEqual([
+  {minX:-1,minY:-1,maxX:0,maxY:0},
+  {minX:0,minY:-1,maxX:21,maxY:0},
+  {minX:-1,minY:0,maxX:0,maxY:2},
+  {minX:0,minY:0,maxX:21,maxY:2},
+ ])
+})
+
+it('diffs the filled path for large displaced Wash shapes',()=>{
+ const s=state(),brush:BrushExperiment={...e,composite:'pixelDestinationAtop',displaceEnabled:true,displace:0}
+ experimentStamps(brush,dab,s,[1,0,0])
+ experimentStamps(brush,{...dab,x:500},s,[1,0,0])
+ const [stamp]=experimentStamps(brush,{...dab,x:500,y:60,t:41},s,[1,0,0])
+ expect(stamp.polygon.washRects?.length).toBeGreaterThan(1)
+ expect(stamp.polygon.washRects?.every(rect=>rect.minY>=0&&rect.maxY<=64)).toBe(true)
+})

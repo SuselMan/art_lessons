@@ -1,10 +1,11 @@
+import{areaPathsD,FillRule,getBoundsPathsD,rectClipD,unionD,xorD}from'clipper2-ts'
 import{isExperimentCellComposite,type BrushExperiment,type Dab}from'@grafetto/shared'
 import type{BrushStamp}from'./digitalBrushPresets'
 import{flattenTrace}from'./brushCurveTrace'
 export interface PolygonPoint{x:number;y:number}
 interface ExperimentPathPoint extends PolygonPoint{controls?:[PolygonPoint,PolygonPoint]}
 interface Bounds{minX:number;minY:number;maxX:number;maxY:number}
-export interface ExperimentState{points:ExperimentPathPoint[];previous?:PolygonPoint;firstLine:boolean;speedPoint?:PolygonPoint;speedCoeff:number;smoothPoint?:PolygonPoint;smoothDistance:number;bounds?:Bounds;updateDistance?:number;lastPaintTime?:number;pendingEdges?:[PolygonPoint,PolygonPoint][]}
+export interface ExperimentState{points:ExperimentPathPoint[];previous?:PolygonPoint;firstLine:boolean;speedPoint?:PolygonPoint;speedCoeff:number;smoothPoint?:PolygonPoint;smoothDistance:number;bounds?:Bounds;updateDistance?:number;lastPaintTime?:number;pendingEdges?:[PolygonPoint,PolygonPoint][];paintedPoints?:PolygonPoint[]}
 export interface PolygonGeometry{points:PolygonPoint[];winding:boolean;hardEdge:boolean;washRects?:Bounds[]}
 export interface ExperimentStamp extends BrushStamp{polygon:PolygonGeometry;color:[number,number,number]}
 const pointLimit=8192
@@ -80,6 +81,36 @@ function triangleWashRects(center:PolygonPoint,edges:readonly [PolygonPoint,Poly
  return [...rects.values()]
 }
 
+function displacedWashRects(points:PolygonPoint[],previous:PolygonPoint[],bounds:Bounds,size:number,winding:boolean):Bounds[]{
+ const precision=3
+ // applyDisplace builds a new Qt path with OddEvenFill. The old path
+ // already has the selected winding rule from its last paintRegion call.
+ let difference
+ if(size>=128){
+  const old=previous.length===0?[]:winding?unionD([previous],FillRule.NonZero,precision):[previous]
+  difference=xorD([points],old,FillRule.EvenOdd,precision)
+ }
+ if(difference?.length===0)return []
+ const changed=difference?getBoundsPathsD(difference):undefined
+ const left=(changed?Math.floor(changed.left):Math.round(bounds.minX))-1
+ const top=(changed?Math.floor(changed.top):Math.round(bounds.minY))-1
+ const right=(changed?Math.ceil(changed.right):Math.round(bounds.maxX))+1
+ const bottom=(changed?Math.ceil(changed.bottom):Math.round(bounds.maxY))+1
+ const rects:Bounds[]=[]
+ for(let y=top;y<bottom;){
+  const nextY=Math.min(Math.floor(y/64)*64+64,bottom)
+  for(let x=left;x<right;){
+   const nextX=Math.min(Math.floor(x/64)*64+64,right)
+   if(!difference||areaPathsD(rectClipD({left:x,top:y,right:nextX,bottom:nextY},difference,precision))>0){
+    rects.push({minX:x,minY:y,maxX:nextX,maxY:nextY})
+   }
+   x=nextX
+  }
+  y=nextY
+ }
+ return rects
+}
+
 function simplifyDisplacedPath(points:ExperimentPathPoint[],threshold:number):ExperimentPathPoint[]{
  const start=points[0],result=[start]
  const manhattan=(a:PolygonPoint,b:PolygonPoint)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)
@@ -113,7 +144,8 @@ export function experimentStamps(e:BrushExperiment,dab:Dab,s:ExperimentState,col
  if(s.firstLine){s.points.push(point);s.firstLine=false;return[]}
  let next=point
  if(e.speedEnabled){const dx=point.x-previous.x,dy=point.y-previous.y,length=Math.hypot(dx,dy);if(length>=.1){s.speedCoeff=.6*s.speedCoeff+.4*(.5*length*(e.speed*.01*35));const p=s.speedPoint!;next={x:.6*p.x+.4*(previous.x+dx*s.speedCoeff/length),y:.6*p.y+.4*(previous.y+dy*s.speedCoeff/length)};s.speedPoint=next}}
- const edges=isExperimentCellComposite(e.composite)?(s.pendingEdges??=[]):undefined
+ const cellComposite=isExperimentCellComposite(e.composite)
+ const edges=cellComposite&&!e.displaceEnabled?(s.pendingEdges??=[]):undefined
  const length=Math.trunc(Math.abs(next.x-previous.x)+Math.abs(next.y-previous.y))
  s.updateDistance=(s.updateDistance??0)+length
  if(e.smoothingEnabled){s.smoothDistance+=length;if(s.smoothDistance>e.smoothing){const p=s.smoothPoint!,end={x:(p.x+next.x)/2,y:(p.y+next.y)/2};const start=s.points.at(-1)!;edges?.push([start,p],[p,end]);s.points.push(quadraticEndpoint(start,p,end));s.smoothPoint=next;s.smoothDistance=0}}
@@ -146,7 +178,8 @@ export function experimentStamps(e:BrushExperiment,dab:Dab,s:ExperimentState,col
  s.updateDistance=0
  const old=s.bounds;s.bounds=bounds
  const union=old?{minX:Math.min(old.minX,bounds.minX),minY:Math.min(old.minY,bounds.minY),maxX:Math.max(old.maxX,bounds.maxX),maxY:Math.max(old.maxY,bounds.maxY)}:bounds
- const washRects=edges&&triangleWashRects(s.points[0],edges)
+ const washRects=edges?triangleWashRects(s.points[0],edges):cellComposite?displacedWashRects(points,s.paintedPoints??[],union,distanceMetric,e.winding):undefined
  if(edges)s.pendingEdges=[]
+ if(cellComposite&&e.displaceEnabled)s.paintedPoints=points
  return[{x:(union.minX+union.maxX)/2,y:(union.minY+union.maxY)/2,size:Math.max(1,union.maxX-union.minX,union.maxY-union.minY)+2,aspect:1,angle:0,flowScale:1,color:[...color],polygon:{points,winding:e.winding,hardEdge:e.hardEdge,...(washRects&&{washRects})}}]
 }

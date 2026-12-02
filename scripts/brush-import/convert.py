@@ -1289,11 +1289,11 @@ def portable_bundle(path,catalog):
         if type(d.get('version'))!=int or not 1<=d['version']<=1024 or d.get('model') not in ('stamp','mixer') or not isinstance(d.get('tip'),dict): raise ValueError('Unsupported portable descriptor')
         ex=d.get('experiment')
         if isinstance(ex,dict):
-            from krita_experiment import EXPERIMENT_BLENDS, EXPERIMENT_COMPOSITES, EXPERIMENT_CELL_COMPOSITES
+            from krita_experiment import EXPERIMENT_BLENDS, EXPERIMENT_COMPOSITES
             experiment_behavior=d.get('behavior',{})
             experiment_render=experiment_behavior.get('rendering',{})
             experiment_blend=experiment_render.get('blendMode')
-            if 'composite' in ex and (depth or not isinstance(ex['composite'],str) or ex['composite'] not in EXPERIMENT_COMPOSITES or (ex['composite'] in EXPERIMENT_CELL_COMPOSITES and ex.get('displaceEnabled') is not False) or experiment_blend!='normal' or 'erase' in experiment_behavior or experiment_render.get('accumulation')!='directOver'):
+            if 'composite' in ex and (depth or not isinstance(ex['composite'],str) or ex['composite'] not in EXPERIMENT_COMPOSITES or experiment_blend!='normal' or 'erase' in experiment_behavior or experiment_render.get('accumulation')!='directOver'):
                 raise ValueError('Invalid extended Experiment Wash composite')
             if experiment_blend!='normal' and (depth or not isinstance(experiment_blend,str) or experiment_blend not in EXPERIMENT_BLENDS or 'erase' in experiment_behavior or experiment_render.get('accumulation')!='directOver'):
                 raise ValueError('Invalid Experiment Wash composite')

@@ -99,8 +99,8 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
                 for controls in v['dynamics'].values():dynamics(controls)
         elif family=='grid':obj(v,{'version':exact(1),'width':number(1,1024),'height':number(1,1024),'scale':lambda x:number(0,0)(x) or number(.01,10)(x),'offset':sequence(2,number(-1e9,1e9)),'division':integer(0,25),'pressureDivision':boolean,'border':sequence(2,number(0,1000)),'randomBorder':boolean,'shape':integer(0,4),'sampleInput':boolean,'colorPerCell':boolean,'randomOpacity':boolean},{'composite':lambda x:valid_particle_composite(v,b,r),'sourcePolicy':exact('canonical-begin-v1'),'fillBackground':exact(True),'mixBackground':exact(True),'hsv':lambda x:obj(x,{k:number(-1,1)for k in('hue','saturation','value')})})
         elif family=='experiment':
-            from krita_experiment import EXPERIMENT_COMPOSITES, EXPERIMENT_CELL_COMPOSITES
-            if 'composite' in v and (not isinstance(v['composite'],str) or v['composite'] not in EXPERIMENT_COMPOSITES or (v['composite'] in EXPERIMENT_CELL_COMPOSITES and v.get('displaceEnabled') is not False) or blend!='normal' or 'erase' in b):
+            from krita_experiment import EXPERIMENT_COMPOSITES
+            if 'composite' in v and (not isinstance(v['composite'],str) or v['composite'] not in EXPERIMENT_COMPOSITES or blend!='normal' or 'erase' in b):
                 raise ValueError('Invalid native195 Experiment Wash composite')
             if set(b)-{'version','rendering','timing','erase'} or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:
                 raise ValueError('Invalid native195 Experiment rendering')
