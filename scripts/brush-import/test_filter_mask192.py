@@ -174,13 +174,13 @@ Name: Two segments
 
         raw = b"""<svg><defs><linearGradient id="opacity">
           <stop offset="60%" style="stop-color: #ff0000; stop-opacity: .3"/>
-          <stop offset=".25" stop-color="#0000ff" stop-opacity=".5"/>
+          <stop offset=".25" stop-color="rgb(50%, 64, 100%)" stop-opacity=".5"/>
         </linearGradient></defs></svg>"""
         stops, name = _svg_gradient_stops(raw, xml)
         self.assertEqual(name, 'opacity')
         offset = struct.unpack('=f', struct.pack('=f', .6))[0]
         self.assertEqual(stops, [(offset, [255, 0, 0], 77 / 255),
-                                 (offset, [0, 0, 255], 128 / 255)])
+                                 (offset, [127, 64, 255], 128 / 255)])
         with self.assertRaisesRegex(ValueError, 'at least two stops'):
             _svg_gradient_stops(b'<svg><linearGradient><stop/></linearGradient></svg>', xml)
 

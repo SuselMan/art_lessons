@@ -269,6 +269,30 @@ def _linked_gradient(props, resources):
     return None
 
 
+def _svg_gradient_rgb(value):
+    # KoColor::fromSVG11 accepts rgb() separately from QColor names.
+    value = value.strip()
+    if value.lower() in ('none', 'currentcolor'):
+        return [0, 0, 0]
+    functional = re.fullmatch(r'rgb\(([^,]+),([^,]+),([^,)]+)\)', value, re.I)
+    if functional is not None:
+        channels = []
+        for component in functional.groups():
+            component = component.strip()
+            if component.endswith('%'):
+                number = float(component[:-1])
+                if not math.isfinite(number):
+                    raise ValueError('Invalid linked Gradient Map RGB percentage')
+                channels.append(int(255 * number / 100))
+            else:
+                channels.append(qt_text_int(component))
+        return channels if all(0 <= channel <= 255 for channel in channels) else [0, 0, 0]
+    color = _qcolor_rgb(value)
+    if color is None:
+        raise ValueError('Unsupported linked Gradient Map color')
+    return color[0]
+
+
 def _svg_gradient_stops(raw, xml):
     def tag(node):
         return node.tag.rsplit('}', 1)[-1]
@@ -286,10 +310,7 @@ def _svg_gradient_stops(raw, xml):
         style = dict(pair.split(':', 1) for pair in stop.get('style', '').split(';') if ':' in pair)
         style = {k.strip(): v.strip() for k, v in style.items()}
         explicit_color = stop.get('stop-color')
-        color = _qcolor_rgb(explicit_color or style.get('stop-color', 'black'))
-        if color is None:
-            raise ValueError('Unsupported linked Gradient Map color')
-        rgb, _ = color
+        rgb = _svg_gradient_rgb(explicit_color or style.get('stop-color', 'black'))
         style_opacity = style.get('stop-opacity', '0') if not explicit_color else '0'
         alpha = float(stop.get('stop-opacity') or style_opacity)
         offset = stop.get('offset', '0').strip()
