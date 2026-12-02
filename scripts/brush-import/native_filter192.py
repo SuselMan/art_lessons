@@ -302,8 +302,9 @@ def _ggr_gradient_stops(raw):
     if not 1 <= count <= 256 or len(lines) <= count_line + count:
         raise ValueError('Invalid linked Gradient Map segment count')
 
-    # Krita v1 converts the two endpoints of every segment to stops.
+    # Krita v1 converts the two endpoints of every segment to RGB8 stops.
     stops = []
+    previous_type = None
     for line in lines[count_line + 1:count_line + count + 1]:
         fields = line.split()
         if len(fields) not in (13, 15):
@@ -311,6 +312,9 @@ def _ggr_gradient_stops(raw):
         start, midpoint, end = map(float, fields[:3])
         if not 0 <= start <= midpoint <= end <= 1:
             raise ValueError('Invalid linked Gradient Map segment positions')
+        interpolation, color_interpolation = map(int, fields[11:13])
+        if not (0 <= interpolation <= 4 and 0 <= color_interpolation <= 2):
+            raise ValueError('Invalid linked Gradient Map GGR interpolation')
         types = tuple(map(int, fields[13:])) or (0, 0)
         if any(not 0 <= kind <= 4 for kind in types):
             raise ValueError('Invalid linked Gradient Map GGR endpoint type')
@@ -318,10 +322,17 @@ def _ggr_gradient_stops(raw):
             channels = tuple(map(float, rgba))
             if any(not 0 <= channel <= 1 for channel in channels):
                 raise ValueError('Invalid linked Gradient Map endpoint color')
-            rgb = tuple(int(channel * 255 + .5) for channel in channels[:3])
-            stop = (offset, rgb, 0 if kind in (2, 4) else channels[3])
-            if not stops or stop != stops[-1]:
-                stops.append(stop)
+            red, green, blue, alpha = ((math.floor(channel * 65535 + .5) + 128) // 257
+                                       for channel in channels)
+            stop = (offset, (red, green, blue), 0 if kind in (2, 4) else alpha / 255)
+            stop_type = kind if kind in (1, 3) else 0
+            if stops:
+                previous_offset = stops[-1][0]
+                same_offset = abs(offset - previous_offset) <= min(offset, previous_offset) * 1e-12
+                if same_offset and stop_type == previous_type and stop[1:] == stops[-1][1:]:
+                    continue
+            stops.append(stop)
+            previous_type = stop_type
     return stops, name
 
 

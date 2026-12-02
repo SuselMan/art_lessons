@@ -42,6 +42,24 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_linked_ggr_converts_to_rgb8_stops_and_keeps_variable_endpoint_types(self):
+        from native_filter192 import _ggr_gradient_stops
+
+        raw = b"""GIMP Gradient
+Name: Two segments
+2
+0 .25 .5 1 0 0 .3 0 1 0 .5 1 1 2 0
+.5 .75 1 0 1 0 .5 0 0 1 .3 4 2 1 4
+"""
+        stops, name = _ggr_gradient_stops(raw)
+        self.assertEqual(name, 'Two segments')
+        self.assertEqual(stops, [(0, (255, 0, 0), 0),
+                                 (.5, (0, 255, 0), 128 / 255),
+                                 (.5, (0, 255, 0), 128 / 255),
+                                 (1, (0, 0, 255), 0)])
+        with self.assertRaisesRegex(ValueError, 'GGR interpolation'):
+            _ggr_gradient_stops(raw.replace(b'.3 4 2 1 4', b'.3 5 2 1 4'))
+
     def test_linked_svg_gradient_quantizes_alpha_before_interpolation(self):
         from native_filter192 import _svg_gradient_stops
         from krita_import import xml
