@@ -129,8 +129,11 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
    attrs.pop('type')
   # This value was decoded by the public reader. Preserve its QByteArray type
   # and restore its encoding for the private Pixel reader's own decode.
-  if engine=='sketchbrush' and k in SKETCH_BOOL_FIELDS:attrs.pop('type',None)
-  if engine=='sketchbrush' and k=='Sketch/lineWidth' and attrs.get('type')=='bytearray':v=base64.b64encode(v.encode('utf-8')).decode('ascii')
+  if engine=='sketchbrush':
+   if k in SKETCH_BOOL_FIELDS or k in ('Sketch/lineWidth','EraserMode','Krita/erase'):
+    attrs.pop('type',None)
+   elif attrs.get('type')=='bytearray' and not any(k.startswith(option) for option in ('Density','Offset scale','Line width')):
+    v=base64.b64encode(v.encode('utf-8')).decode('ascii')
   ET.SubElement(node,'param',attrs).text=v
  private=png_preset(node)
  def resolve(key):
