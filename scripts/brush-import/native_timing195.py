@@ -5,6 +5,7 @@ This module compiles metadata only, never synthesizes paint or refresh events.
 """
 from contextvars import ContextVar
 import math,base64
+from brush_numeric import qt_base64_int
 
 TIMING195 = ContextVar('native_timing195', default=False)
 CLOCK_FLAGS = frozenset(('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','PressureRate'))
@@ -50,13 +51,21 @@ def decode_native_property(engine,key,raw):
     return raw.decode(encoding)
 
 
+def decode_native_bytearray(engine, node):
+    key = node.get('name') or ''
+    text = node.text or ''
+    if key.endswith('curveMode'):
+        return str(qt_base64_int(text))
+    raw = base64.b64decode(''.join(text.split()), validate=True)
+    return decode_native_property(engine, key, raw)
+
+
 def native_params(node):
     values={p.get('name'):p.text or''for p in node.findall('param')}
     if len(values)!=len(node.findall('param')):raise ValueError('Duplicate Krita parameter')
     for p in node.findall('param'):
         if p.get('type')=='bytearray':
-            raw=base64.b64decode(''.join((p.text or'').split()),validate=True)
-            values[p.get('name')]=decode_native_property(node.get('paintopid'),p.get('name'),raw)
+            values[p.get('name')]=decode_native_bytearray(node.get('paintopid'),p)
     return values
 
 

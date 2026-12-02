@@ -140,6 +140,23 @@ class RotationImportTests(unittest.TestCase):
                 self.assertEqual([d['control']for d in c['scaling']],['pressure','speed'])
                 self.assertFalse(any(x['feature']=='activeDynamics'and'PressureRotation'in x['detail']for x in b['compatibility']))
 
+    def test_bytearray_curve_mode_uses_qt_padding_and_integer_conversion(self):
+        sensor = '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>'
+        for encoded, expected in [('M!Q', 'sum'), ('+A', None)]:
+            with self.subTest(encoded=encoded), tempfile.TemporaryDirectory() as tmp:
+                resources = (
+                    '<param name="PressureRotation">true</param>'
+                    '<param name="RotationSensor"><![CDATA[' + sensor + ']]></param>'
+                    '<param name="RotationcurveMode" type="bytearray">' + encoded + '</param>'
+                )
+                path = Path(tmp)/'Rotation.kpp'
+                path.write_bytes(kpp(resources=resources))
+                catalog = convert.Catalog(Path(tmp)/'out')
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                composition = catalog.brushes[0]['descriptor']['behavior']['rotation']['composition']
+                self.assertEqual(composition.get('scalingMode'), expected)
+
     def test_locked_and_curved_absolute_direction_records_author_input(self):
         for locked, fan, expect_locked, expect_fan in [('1','1',True,False),('0','1',False,True),('true','true',False,False)]:
             sensor='<params id="drawingangle" lockedAngleMode="'+locked+'" angleOffset="45" fanCornersEnabled="'+fan+'" fanCornersStep="30"><curve>0,0;.5,.2;1,1;</curve></params>'

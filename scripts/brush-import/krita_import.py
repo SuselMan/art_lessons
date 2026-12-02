@@ -32,7 +32,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
-from brush_numeric import numeric, qt_base64_int, qt_text_int, sensor_curve_mode
+from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
 from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
@@ -847,12 +847,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     params = {p.get('name'): p.text or '' for p in root.findall('param')}
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
-    # Curve modes are QVariant integers. Keep the serialized preset intact
-    # because the KPP bytes determine resource identity.
-    for node in root.findall('param'):
-        key = node.get('name') or ''
-        if key.endswith('curveMode') and node.get('type') == 'bytearray':
-            params[key] = str(qt_base64_int(node.text or ''))
     # All five settings classes use KisPaintingModeOptionData::read() and
     # compare its result to BUILDUP. Resolve the default before selecting the
     # geometry, masking or timing adapter; keep the original KPP for identity.
@@ -909,10 +903,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
         if p.get('type')=='bytearray':
-            raw=base64.b64decode(''.join((p.text or '').split()),validate=True)
-            from native_timing195 import decode_native_property
-            key=p.get('name')
-            params[key]=decode_native_property(engine,key,raw)
+            from native_timing195 import decode_native_bytearray
+            params[p.get('name')]=decode_native_bytearray(engine,p)
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
