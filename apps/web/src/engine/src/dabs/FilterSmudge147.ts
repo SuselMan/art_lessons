@@ -144,7 +144,7 @@ export class FilterSmudge147Pass{
    if (!this.filterLookup) throw Error('Gradient Map texture allocation failed')
    gl.activeTexture(gl.TEXTURE2)
    gl.bindTexture(gl.TEXTURE_2D,this.filterLookup)
-   for (const setting of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.LINEAR)
+   for (const setting of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,setting,filter.nearest ? gl.NEAREST : gl.LINEAR)
    for (const setting of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.CLAMP_TO_EDGE)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(filter.rgba))
    gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),2)

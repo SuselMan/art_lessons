@@ -73,7 +73,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
-  if (v.kind === 'gradientMap') return v.version === 3 && keys(v,[...common,'rgba'])
+  if (v.kind === 'gradientMap') return v.version === 3 && keys(v,[...common,'rgba','nearest']) && typeof v.nearest === 'boolean'
     && Array.isArray(v.rgba) && v.rgba.length === 256 * 4
     && v.rgba.every(channel => integer(channel,0,255))
   if (v.kind === 'dodgeBurn') return v.version === 3 && keys(v,[...common,'burn','exposure','tone'])

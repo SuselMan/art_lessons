@@ -111,8 +111,8 @@ def scope192(d,*,clock195=False):
             if not isinstance(curve, list) or len(curve) != 5 or any(not _number(value, 0, 1) for value in (*curve[:2], *curve[3:])) or not _number(curve[2], 0, 100):
                 return False
     elif kind == 'gradientMap':
-        if (set(f) != common | {'rgba'} or type(f.get('version')) is not int or f['version'] != 3
-                or not isinstance(f['rgba'], list) or len(f['rgba']) != 256 * 4
+        if (set(f) != common | {'rgba', 'nearest'} or type(f.get('version')) is not int or f['version'] != 3
+                or type(f['nearest']) is not bool or not isinstance(f['rgba'], list) or len(f['rgba']) != 256 * 4
                 or any(type(channel) is not int or not 0 <= channel <= 255 for channel in f['rgba'])):
             return False
     elif kind == 'dodgeBurn':

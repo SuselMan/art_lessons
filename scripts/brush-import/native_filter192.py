@@ -89,8 +89,10 @@ def _embedded_gradient_map(root):
 
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
-    if config is None or config.get('version') != '2' or props.get('colorMode', '0') != '0':
-        raise ValueError('Gradient Map requires an embedded v2 Blend gradient')
+    mode = props.get('colorMode', '0')
+    if config is None or config.get('version') != '2' or mode not in ('0', '1'):
+        raise ValueError('Gradient Map requires embedded v2 Blend or Nearest')
+    nearest = mode == '1'
     gradient = xml(props.get('gradientXML') or '<missing/>')
     if gradient.tag != 'gradient' or gradient.get('type') != 'stop':
         raise ValueError('Gradient Map requires an embedded stop gradient')
@@ -104,27 +106,37 @@ def _embedded_gradient_map(root):
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid Gradient Map stop')
         stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha))
-    if not 2 <= len(stops) <= 256:
-        raise ValueError('Gradient Map requires 2..256 stops')
+    if not 1 <= len(stops) <= 256:
+        raise ValueError('Gradient Map requires 1..256 stops')
     stops.sort(key=lambda stop: stop[0])
-    if any(left[0] == right[0] for left, right in zip(stops, stops[1:])):
-        raise ValueError('Gradient Map stops must have distinct offsets')
     table = []
     right = 1
     for sample in range(256):
         position = sample / 255
-        while right < len(stops) - 1 and position > stops[right][0]:
+        if position <= stops[0][0]:
+            _, rgb, alpha = stops[0]
+            table.extend((*rgb, round(alpha * 255)))
+            continue
+        if position >= stops[-1][0]:
+            _, rgb, alpha = stops[-1]
+            table.extend((*rgb, round(alpha * 255)))
+            continue
+        while position > stops[right][0]:
             right += 1
         left_pos, left_rgb, left_alpha = stops[right - 1]
         right_pos, right_rgb, right_alpha = stops[right]
-        fraction = min(1, max(0, (position - left_pos) / (right_pos - left_pos)))
+        fraction = (position - left_pos) / (right_pos - left_pos)
+        if nearest:
+            rgb, alpha = (left_rgb, left_alpha) if fraction < .5 else (right_rgb, right_alpha)
+            table.extend((*rgb, round(alpha * 255)))
+            continue
         first = (1 - fraction) * left_alpha
         second = fraction * right_alpha
         alpha = first + second
         table.extend(round((a * first + b * second) / alpha) if alpha else 0
                      for a, b in zip(left_rgb, right_rgb))
         table.append(round(alpha * 255))
-    return dict(version=3, kind='gradientMap', rgba=table)
+    return dict(version=3, kind='gradientMap', rgba=table, nearest=nearest)
 
 
 def _spatial_filter_config(root,filter_id):
@@ -436,7 +448,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked, segment, nearest and dither gradients are outside this scope.'))
+    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked, segment and dither gradients are outside this scope.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
