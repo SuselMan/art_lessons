@@ -5,6 +5,7 @@ import hashlib
 import math
 from PIL import ImageColor
 import re
+import struct
 import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
@@ -274,14 +275,20 @@ def _svg_gradient_stops(raw, xml):
         if color is None:
             raise ValueError('Unsupported linked Gradient Map color')
         rgb, _ = color
-        alpha = float(stop.get('stop-opacity') or (style.get('stop-opacity', '0') if not explicit_color else '0'))
+        style_opacity = style.get('stop-opacity', '0') if not explicit_color else '0'
+        alpha = float(stop.get('stop-opacity') or style_opacity)
         offset = stop.get('offset', '0').strip()
         offset = float(offset[:-1]) / 100 if offset.endswith('%') else float(offset)
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid linked Gradient Map stop')
+        # KoStopGradient stores the SVG offset as float and rounds opacity
+        # to U8 on the stop, before the filter interpolates between stops.
+        offset = struct.unpack('=f', struct.pack('=f', offset))[0]
         if stops:
             offset = max(offset, stops[-1][0])
-        stops.append((offset, rgb, alpha))
+        stops.append((offset, rgb, math.floor(alpha * 255 + .5) / 255))
+    if len(stops) < 2:
+        raise ValueError('Linked Gradient Map SVG requires at least two stops')
     return stops, gradient.get('id', '')
 
 

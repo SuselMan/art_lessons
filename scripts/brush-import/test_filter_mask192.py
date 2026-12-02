@@ -41,6 +41,22 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_linked_svg_gradient_quantizes_alpha_before_interpolation(self):
+        from native_filter192 import _svg_gradient_stops
+        from krita_import import xml
+
+        raw = b"""<svg><defs><linearGradient id="opacity">
+          <stop offset="60%" style="stop-color: #ff0000; stop-opacity: .3"/>
+          <stop offset=".25" stop-color="#0000ff" stop-opacity=".5"/>
+        </linearGradient></defs></svg>"""
+        stops, name = _svg_gradient_stops(raw, xml)
+        self.assertEqual(name, 'opacity')
+        offset = struct.unpack('=f', struct.pack('=f', .6))[0]
+        self.assertEqual(stops, [(offset, (255, 0, 0), 77 / 255),
+                                 (offset, (0, 0, 255), 128 / 255)])
+        with self.assertRaisesRegex(ValueError, 'at least two stops'):
+            _svg_gradient_stops(b'<svg><linearGradient><stop/></linearGradient></svg>', xml)
+
     def test_native_config_reads_direct_properties_and_rejects_ambiguous_types(self):
         cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:f['amount']==0),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
         with tempfile.TemporaryDirectory() as tmp:
