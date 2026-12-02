@@ -1492,6 +1492,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         if filename.lower().endswith('.gih'):
             pipe=gih(resource(filename, brush=True),preserve_color=True)
+            bristle_image_pipe = (
+                _bristle_source_capture is not None
+                and brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor')) in (0, 1)
+            )
+            if bristle_image_pipe:
+                # The Hairy constructor samples the current pipe brush once.
+                # It never calls prepareForSeqNo, so the index stays at zero.
+                pipe = {**pipe, 'mode': 'constant', 'frames': pipe['frames'][:1]}
+                for key in ('rankZeroDemotion', 'overwrittenAngular', 'nativePipeCells'):
+                    pipe.pop(key, None)
+                notes.append(compatibility(
+                    'bristleGihInitialization',
+                    'Bristle builds its hair population from the first GIH frame once. '
+                    'Initial frame filtering and color-space rounding may differ.',
+                    'approximate'))
             wide_random234=(pipe['mode']=='random' and len(pipe['frames'])>256 and
                 engine=='paintbrush' and not depth and _allow_texture_material and not COMPONENT190.get()
                 and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush')
@@ -1541,7 +1556,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
             pixel_gbr_material = (engine == 'paintbrush' and not depth and _allow_texture_material
                                   and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush')
-            native_gbr_colour = pixel_gbr_material or engine == 'colorsmudge' or COMPONENT194.get()
+            native_gbr_colour = pixel_gbr_material or engine == 'colorsmudge' or COMPONENT194.get() or bristle_image_pipe
             if application == 1 and (engine == 'colorsmudge' or engine == 'paintbrush' and not eraser):
                 if all(frame.mode == 'RGBA' for frame in pipe['frames']):
                     stamp_images = pipe['frames']
