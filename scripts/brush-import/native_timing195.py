@@ -44,6 +44,8 @@ def decode_native_property(engine,key,raw):
             return str(qt_text_int(raw.decode('latin-1'),bytearray=True))
     if engine=='spraybrush' and key in ('ColorOption/sampleInputColor','SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
         return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    # Krita only compares the MD5 text; binary digests must not reject the preset.
+    if key=='Texture/Pattern/PatternMD5':return raw.partition(b'\0')[0].decode('utf-8',errors='replace')
     encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'
     return raw.decode(encoding)
 
