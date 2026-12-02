@@ -882,6 +882,8 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
     if filter_id=='pixelize':
         return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id == 'roundcorners':
+        return dict(version=3, kind='roundCorners', radius=bounded('radius',30,1,2147483647,True))
     if filter_id == 'emboss':
         return dict(version=3, kind='variableEmboss', depth=bounded('depth',30,0,300))
     if filter_id == 'wave':
@@ -1061,7 +1063,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id')=='normalize':
         # Native Normalize ignores its filter configuration.
@@ -1194,6 +1196,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
     if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave','variableEmboss'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='roundCorners':
+        result['compatibility'].append(compatibility('roundCornersFilter','Rounds the finite sheet corners. Infinite rooms have no image border, so the filter stage leaves those pixels unchanged.'))
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))

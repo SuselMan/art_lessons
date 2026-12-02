@@ -600,7 +600,7 @@ export class BrushBehaviorPainter {
       const tiles=target.resolveForPaint(bounds)
       const f=brush.filter,native192=usesNativeFilterMask(brush)
       let plan
-      if(native192&&isKritaSpatialFilter(f))plan=planKritaSpatialFilter(f,bounds)
+      if(native192&&isKritaSpatialFilter(f))plan=planKritaSpatialFilter(f,bounds,f.kind==='roundCorners'?this.ctx.fixedSheet?.():undefined)
       else if(native192&&isEdgeFilter(f))plan=planEdgeFilter(f,bounds)
       else if(native192&&isPaintedBlur(f))plan=planPaintedBlur(f,bounds)
       else if(f&&'radiusX' in f){
@@ -872,7 +872,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     this.activeWideParticle.add(scratch)
     try{
       const signed=Math.min(particle.gravity,particle.scaleX,particle.scaleY)<0
-      const sheet=signed?this.ctx.particleSheet?.():undefined
+      const sheet=signed?this.ctx.fixedSheet?.():undefined
       if(signed&&sheet===undefined)throw Error('Signed Particle requires document bounds')
       const identity=JSON.stringify([brush,preset.sizeMultiplier,pressure,color,execution,sheet])
       const prior=scratch.brushBehavior
@@ -998,7 +998,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const dimensions=target.coarseWorldSize(1)
     const particle=brush.particle!
     const signed=wide&&Math.min(particle.gravity,particle.scaleX,particle.scaleY)<0
-    const sheet=signed?this.ctx.particleSheet?.():undefined
+    const sheet=signed?this.ctx.fixedSheet?.():undefined
     if(signed&&sheet===undefined)throw Error('Signed Particle requires document bounds')
     for(const dab of dabs){
       const entries=Object.entries(state),keys=Object.keys(state),{execution,...plain}=state
