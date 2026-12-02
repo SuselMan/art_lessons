@@ -7,6 +7,8 @@ const rgbCodes = {
   softLightPhotoshop: 93,
   kritaHardMixSofter: 111,
   hardOverlay: 112,
+  lambertLighting: 113,
+  lambertLightingGamma22: 114,
   shadeIFS: 94,
   fogDarkenIFS: 95,
   flatLight: 96,

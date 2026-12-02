@@ -27,6 +27,8 @@ PIXEL_RGB_MODES = {
     'heat_glow_freeze_reflect_hybrid': 'heatGlowFreezeReflectHybrid',
     'interpolation': 'interpolation',
     'interpolation 2x': 'interpolation2x',
+    'lambert_lighting': 'lambertLighting',
+    'lambert_lighting_gamma2.2': 'lambertLightingGamma22',
     'hard overlay': 'hardOverlay',
     'hard_mix_softer_photoshop': 'kritaHardMixSofter',
     'penumbra a': 'penumbraA',

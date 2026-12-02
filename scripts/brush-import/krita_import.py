@@ -3384,7 +3384,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=249
         if depth or not pixel_soft_variants249_scope(d):raise ValueError('Extended IFS and Soft Light modes outside closed Pixel249 scope')
         notes.append(compatibility('softVariants249','IFS and Soft Light modes use the existing SDR premultiplied compositor; native output and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
+    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
         from pixel_penumbra248 import pixel_penumbra248_scope
         if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
         d['version']=248
