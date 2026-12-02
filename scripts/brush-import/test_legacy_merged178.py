@@ -53,6 +53,13 @@ class Merged178(unittest.TestCase):
      opacity_warnings=[x for x in new_brush['warnings'] if x.startswith('OpacityCurve:')]
      self.assertEqual(len(opacity_warnings),1)
      new_brush['warnings']=[x for x in new_brush['warnings'] if not x.startswith('OpacityCurve:')]
+     if flag=='true':
+      merged=[x for x in new_brush['compatibility'] if x['feature']=='mergedPaint']
+      self.assertEqual(len(merged),1)
+      self.assertIn('gesture-local RGBA8 overlay',merged[0]['detail'])
+      for brush in (old_brush,new_brush):
+       brush['compatibility']=[x for x in brush['compatibility'] if x['feature']!='mergedPaint']
+       brush['warnings']=[x for x in brush['warnings'] if not x.startswith('mergedPaint:')]
      self.assertEqual(current,old)
  def test_native_incompatible_active_options_stay_preoutput_denied(self):
   for mode in MODES:

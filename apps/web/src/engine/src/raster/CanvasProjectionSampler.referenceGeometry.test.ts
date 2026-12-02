@@ -1,12 +1,12 @@
 import{it,expect,vi}from'vitest'
-import{CanvasProjectionSampler}from'./CanvasProjectionSampler'
+import{CanvasProjectionOverlay,CanvasProjectionSampler}from'./CanvasProjectionSampler'
 import{createProgram}from'./utils'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{PaintTarget}from'../buffers/ILayerBuffer'
 vi.mock('./utils',()=>({createProgram:vi.fn(()=>({})),getUniforms:(_gl:unknown,_p:unknown,names:string[])=>Object.fromEntries(names.map(n=>[n,n]))}))
 function setup(){
  const gl={ARRAY_BUFFER:34962,FLOAT:5126,TRIANGLES:4,TEXTURE0:33984,TEXTURE_2D:3553,TEXTURE_BINDING_2D:32873,getParameter:vi.fn((_pname:number)=>null as WebGLTexture|null),RGBA:6408,UNSIGNED_BYTE:5121,TEXTURE_MIN_FILTER:10241,TEXTURE_MAG_FILTER:10240,TEXTURE_WRAP_S:10242,TEXTURE_WRAP_T:10243,NEAREST:9728,CLAMP_TO_EDGE:33071,createTexture:vi.fn(()=>({})),texImage2D:vi.fn(),texParameteri:vi.fn(),deleteTexture:vi.fn(),getAttribLocation:vi.fn(()=>0),viewport:vi.fn(),useProgram:vi.fn(),activeTexture:vi.fn(),bindTexture:vi.fn(),uniform1i:vi.fn(),uniform1f:vi.fn(),uniform4f:vi.fn(),bindBuffer:vi.fn(),enableVertexAttribArray:vi.fn(),vertexAttribPointer:vi.fn(),drawArrays:vi.fn(),deleteProgram:vi.fn()}
- const sampler=new CanvasProjectionSampler(gl as unknown as WebGLRenderingContext,()=>({})as WebGLBuffer),patch={width:32,height:32,clear:vi.fn(),beginDraw:vi.fn(),endDraw:vi.fn()}as unknown as AccumulationBuffer
+ const sampler=new CanvasProjectionSampler(gl as unknown as WebGLRenderingContext,()=>({})as WebGLBuffer),patch={width:32,height:32,clear:vi.fn(),beginDraw:vi.fn(),beginReplaceDraw:vi.fn(),endDraw:vi.fn()}as unknown as AccumulationBuffer
  return{gl,sampler,patch}
 }
 function target(x:number,y:number,w:number,h:number,source?:PaintTarget['projectionSourceRect']):PaintTarget{return{buffer:{width:w,height:h,texture:{},setPointSampling:vi.fn()}as unknown as AccumulationBuffer,originX:x,originY:y,contentRect:{minX:x,minY:y,maxX:x+w,maxY:y+h},...(source?{projectionSourceRect:Object.freeze({...source})}:{})}}
@@ -99,4 +99,21 @@ it('point-mode setup undefined also preserves primary, attempts false cleanup an
  const f=setup(),state=foreignState(f),t=target(2,3,7,5,{minX:0,minY:0,maxX:800,maxY:600});vi.mocked(t.buffer.setPointSampling).mockImplementation(enabled=>{if(enabled)throw undefined;throw Error('falsecleanup')});let failed=false,value:unknown=1
  try{f.sampler.gather(f.patch,rect,[{opacity:1,buffer:{resolveVisible:()=>[t]}}])}catch(e){failed=true;value=e}
  expect(failed).toBe(true);expect(value).toBeUndefined();expect(t.buffer.setPointSampling).toHaveBeenLastCalledWith(false);expect(f.gl.drawArrays).not.toHaveBeenCalled();expect(state.bindings.get(f.gl.TEXTURE0+1)).toBe(state.x);expect(state.bindings.get(f.gl.TEXTURE0+2)).toBe(state.y);expect(state.active()).toBe(f.gl.TEXTURE0);expect(f.patch.endDraw).toHaveBeenCalledOnce();f.sampler.destroy()
+})
+
+it('replaces projection pixels with the gesture tile, including transparent ones',()=>{
+ const f=setup(),base=target(0,0,64,32),feedback=target(0,0,64,32)
+ const overlay=new CanvasProjectionOverlay(),initialize=vi.fn(()=>feedback.buffer)
+ const owned=overlay.write(base,initialize)
+ expect(overlay.write({...base,buffer:feedback.buffer},initialize)).toBe(owned)
+ expect(initialize).toHaveBeenCalledOnce()
+ const bounds={minX:0,minY:0,maxX:64,maxY:32}
+ f.sampler.gather(f.patch,bounds,[{opacity:.5,buffer:{resolveVisible:()=>[base]}}],overlay)
+ expect(f.gl.uniform4f).toHaveBeenCalledWith('u_patch',64,32,32,32)
+ expect(f.gl.uniform1f.mock.calls).toEqual([['u_opacity',.5],['u_opacity',1]])
+ expect(f.patch.beginReplaceDraw).toHaveBeenCalledOnce()
+ expect(f.gl.bindTexture).toHaveBeenLastCalledWith(f.gl.TEXTURE_2D,feedback.buffer.texture)
+ overlay.dispose(true)
+ expect(overlay.read(bounds)).toEqual([])
+ f.sampler.destroy()
 })

@@ -29,7 +29,7 @@ import{CanvasEffectBatch}from'./CanvasEffectBatch'
 import{deformRequest}from'../presets/brushDeform'
 import{GridCellBatch}from'./GridCellBatch'
 import{gridCells,gridBackgroundRect,GridCellLimitError}from'../presets/brushGrid'
-import {CanvasProjectionSampler,type ProjectionReadSession,type ProjectionSampleLayer} from '../raster/CanvasProjectionSampler'
+import {CanvasProjectionOverlay,CanvasProjectionSampler,type ProjectionReadSession,type ProjectionSampleLayer} from '../raster/CanvasProjectionSampler'
 import {COLOR_SMUDGE_MATERIAL_FRAG} from '../raster/colorSmudgeMaterialShader'
 import { COLOR_SMUDGE_MEAN_FRAG } from '../raster/colorSmudgeMeanShader'
 import { assertBrushSourceInputs, assertBrushExecutionContext, assertSameBrushExecutionContext, type BrushExecutionContext } from '../presets/brushExecutionContext'
@@ -86,9 +86,9 @@ import {colorSmudgeCompositeCode,colorSmudgeForegroundFragment,colorSmudgeDodgeB
 import { wetMixStep, type WetMixStep, type WetMixState } from '../presets/wetMix'
 import { tipMaskMips, brushTextureMips, type TipMaskId, type BrushTextureId } from '../presets/tipMasks'
 
-interface WetGesture extends WetMixState { precisionGih?: ReturnType<typeof variableGihStamp>; deformSource?:CanonicalBeginSource; gridWash?:GridWashOwner; behavior: BrushBehaviorState; secondary?: RibbonStrokeScratch; previousPlaced?: { x: number; y: number }; previousMeanPlaced?: {x:number;y:number} }
+interface WetGesture extends WetMixState { projectionOverlay?:CanvasProjectionOverlay; precisionGih?: ReturnType<typeof variableGihStamp>; deformSource?:CanonicalBeginSource; gridWash?:GridWashOwner; behavior: BrushBehaviorState; secondary?: RibbonStrokeScratch; previousPlaced?: { x: number; y: number }; previousMeanPlaced?: {x:number;y:number} }
 type SmudgeLayer=Pick<ILayerBuffer,'resolveForPaint'|'markContentPainted'> & {resolveVisible?:ILayerBuffer['resolveVisible'];resolveForRead?(rect:WorldRect):PaintTarget[];materialOwner?(color:AccumulationBuffer):PaintTarget|undefined}
-interface WetStamp { meanRect?:WorldRect; gih?:ReturnType<typeof variableGihStamp>; maskBounds?:BrushDescriptor['tip']['maskBounds']; sourceRadius?:number; sourceAspect?:number;sourceAngle?:number;sourceCenter?:{x:number;y:number}; gradientLut?:string;foregroundAlpha?:number; projection?:readonly ProjectionSampleLayer[]; coverageBuffer?:AccumulationBuffer; thickness?:number; maskScale?: number; maskSourceDab?: Dab; smearPlacement?: SmearPlacement; samplingRadius?: number; foregroundRate?: number; secondary?: ReturnType<RibbonStrokeScratch['brushSecondary']>; seed: number; stamp: BehaviorStamp; step: WetMixStep; paint: MixerPaint }
+interface WetStamp { projectionOverlay?:CanvasProjectionOverlay; meanRect?:WorldRect; gih?:ReturnType<typeof variableGihStamp>; maskBounds?:BrushDescriptor['tip']['maskBounds']; sourceRadius?:number; sourceAspect?:number;sourceAngle?:number;sourceCenter?:{x:number;y:number}; gradientLut?:string;foregroundAlpha?:number; projection?:readonly ProjectionSampleLayer[]; coverageBuffer?:AccumulationBuffer; thickness?:number; maskScale?: number; maskSourceDab?: Dab; smearPlacement?: SmearPlacement; samplingRadius?: number; foregroundRate?: number; secondary?: ReturnType<RibbonStrokeScratch['brushSecondary']>; seed: number; stamp: BehaviorStamp; step: WetMixStep; paint: MixerPaint }
 
 // Smudge (#14) tuning constants — picked by eye, not exposed as settings
 // (the tool's user-facing knobs are just size/pressure/strength, reusing the
@@ -178,11 +178,15 @@ export class SmudgeImprintOwner {
   readonly replayChunks = new Map<string, { strokeId: string; lastDab: Dab; target?: ILayerBuffer }>()
 
   /** The GL context is gone; its objects cannot be destroyed. */
-  forget(): void { this.entries.clear() }
+  forget(): void {
+    this.entries.clear()
+    for(const state of this.wetGestures.values())state.projectionOverlay?.dispose(true)
+  }
 
   destroy(): void {
     for (const imprint of this.entries.values()) imprint.buf?.destroy()
     this.entries.clear()
+    for(const state of this.wetGestures.values())state.projectionOverlay?.dispose()
   }
 }
 
@@ -410,7 +414,7 @@ export class SmudgePainter {
     this.imageTransfer = undefined
     this.scratchPool.forget() // same reasoning as AreaOps' pool, see #14
     this.wetTextures.clear(true)
-    for(const state of this.wetGestures.values()){this.retireGridState(state,true);state.secondary?.forget()}
+    for(const state of this.wetGestures.values()){this.retireGestureSources(state,true);state.secondary?.forget()}
     this.wetGestures.clear()
     this.imprintOwner.forget() // same reasoning — pooled GL objects are dead too
     this.replayChunks.clear()
@@ -430,7 +434,7 @@ export class SmudgePainter {
     this.replayChunks.clear()
     this.wetTextures.clear()
     if (this.ownsMipCache) this.imageMips.clear()
-    for(const state of this.wetGestures.values()){this.retireGridState(state);state.secondary?.destroy()}
+    for(const state of this.wetGestures.values()){this.retireGestureSources(state);state.secondary?.destroy()}
     this.wetGestures.clear()
     if(this.colorMean)gl.deleteProgram(this.colorMean.program)
     for(const binding of this.texture191Transfers.values())gl.deleteProgram(binding.program)
@@ -516,7 +520,15 @@ export class SmudgePainter {
   dropReplayChunks(target: ILayerBuffer, live?: { userId: string; strokeId: string | null }): void {
     for (const [userId, chunk] of this.replayChunks) {
       if (chunk.target && chunk.target !== target) continue
-      if (userId !== live?.userId || !live.strokeId || chunk.strokeId !== live.strokeId) this.replayChunks.delete(userId)
+      if (userId !== live?.userId || !live.strokeId || chunk.strokeId !== live.strokeId) {
+        this.replayChunks.delete(userId)
+        const state=this.wetGestures.get(userId)
+        const overlay=state?.projectionOverlay
+        if(overlay){
+          state!.projectionOverlay=undefined
+          overlay.dispose(this.gl.isContextLost())
+        }
+      }
     }
     this.releaseTarget(target, this.gl.isContextLost())
   }
@@ -578,23 +590,9 @@ export class SmudgePainter {
     // device is merged once over the pre-stroke layer with the preset composite/opacity.
     const wash=!!paint?.brush&&isColorSmudge193Wash(paint.brush)
     if(wash&&(!washScratch||!this.ctx.presentColorSmudgeWash))throw Error('Color Smudge Wash requires its stroke scratch')
-    // Wash overlay mode (KisColorSmudgeStrategyWithOverlay): the image overlay holds the
-    // pre-stroke projection plus this stroke's raw dabs, not the merged stroke.
-    const washOverlays=new Map<AccumulationBuffer,{buffer:AccumulationBuffer;stale:boolean}>()
-    const washView=wash&&paint!.brush!.mixer?.source==='projectionCanvas'?{resolveVisible:(rect:WorldRect)=>target.resolveVisible(rect).map(tile=>{
-      const entry=washScratch!.peek(tile.buffer)
-      if(!entry)return tile
-      let overlay=washOverlays.get(tile.buffer)
-      if(!overlay){overlay={buffer:this.acquireScratch(tile.buffer.width,tile.buffer.height),stale:true};washOverlays.set(tile.buffer,overlay)}
-      if(overlay.stale){
-        const source=paint!.brush!,raw:BrushDescriptor={...source,mixer:{...source.mixer!,washComposite:undefined},behavior:{...source.behavior!,rendering:{...source.behavior!.rendering!,blendMode:'normal'}}}
-        const bounds={minX:tile.originX,minY:tile.originY,maxX:tile.originX+tile.buffer.width,maxY:tile.originY+tile.buffer.height}
-        this.ctx.presentColorSmudgeWash!({...tile,buffer:overlay.buffer},bounds,entry.original,entry.coverage,raw,1)
-        overlay.stale=false
-      }
-      return {...tile,buffer:overlay.buffer}
-    })}:undefined
-    const projectionRead=paint?.brush?.mixer?.source==='projectionCanvas' ? (washView?this.ctx.openProjection?.(execution!.brushSource!,target,washView):this.ctx.openProjection?.(execution!.brushSource!,target)) : undefined
+    const projectionRead=paint?.brush?.mixer?.source==='projectionCanvas'
+      ? this.ctx.openProjection?.(execution!.brushSource!,target)
+      : undefined
     let releaseTextures:(()=>void)|undefined,failed=false
     try {
     const projection=projectionRead?.layers
@@ -608,7 +606,7 @@ export class SmudgePainter {
     const layer:SmudgeLayer=wash ? {
       resolveForPaint:washTiles,
       resolveForRead:washTiles,
-      markContentPainted:rect=>{for(const overlay of washOverlays.values())overlay.stale=true;washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
+      markContentPainted:rect=>{washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
     } : material ? {
       resolveForPaint:rect=>target.resolveForPaint(rect).map(tile=>{
         const color=tile.buffer.ensureColorSmudge().color;materialOwners.set(color,tile)
@@ -653,7 +651,6 @@ export class SmudgePainter {
       let cleanupFailed=false,cleanupError:unknown
       try { releaseTextures?.() } catch(error) { cleanupFailed=true;cleanupError=error }
       try { projectionRead?.release() } catch(error) { if(!cleanupFailed){cleanupFailed=true;cleanupError=error} }
-      for(const overlay of washOverlays.values())try { this.releaseScratch(overlay.buffer) } catch(error) { if(!cleanupFailed){cleanupFailed=true;cleanupError=error} }
       if(!failed&&cleanupFailed)throw cleanupError
     }
   }
@@ -670,7 +667,7 @@ export class SmudgePainter {
       const attempt=(release:()=>void):void=>{try{release()}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}}
       try{
         for(const value of this.imprints.values())if(value.buf)attempt(()=>this.releaseScratch(value.buf!))
-        for(const value of this.wetGestures.values()){if(value.gridWash||value.deformSource)attempt(()=>this.retireGridState(value));if(value.secondary)attempt(()=>value.secondary!.destroy())}
+        for(const value of this.wetGestures.values()){if(value.gridWash||value.deformSource||value.projectionOverlay)attempt(()=>this.retireGestureSources(value));if(value.secondary)attempt(()=>value.secondary!.destroy())}
       }finally{
         this.imprints.clear();this.wetGestures.clear();this.replayChunks.clear()
         for(const [key,value]of imprints)this.imprints.set(key,value)
@@ -690,12 +687,13 @@ export class SmudgePainter {
     const brush = paint.brush!
     let state = this.wetGestures.get(userId)
     if (!state || !prev) {
-      if(state)this.retireGridState(state)
+      if(state)this.retireGestureSources(state)
       state?.secondary?.destroy()
       state = { charge: 1, behavior: beginBrushBehavior(dab,execution) }
       this.wetGestures.set(userId,state)
     }
     assertSameBrushExecutionContext(state.behavior.execution,execution)
+    if(projection)state.projectionOverlay??=new CanvasProjectionOverlay()
     if(brush.deform){this.paintDeformDab(target,dab,paint,state.behavior);return}
     if(brush.grid){
       this.paintGridDab(target,dab,paint,state.behavior)
@@ -736,7 +734,7 @@ export class SmudgePainter {
     step.pickup = clampNum(step.pickup*pickupFactor,0,1)
     for (const stamp of behaviorStampsForDab(brush,dab,state.behavior,gradientColor?.color ?? paint.color)) {
       let shaped = {...dab,x:stamp.x,y:stamp.y,size:stamp.size,angle:stamp.angle}
-      const wetStamp: WetStamp = {gradientLut:brush.tip.color&&'gradient' in brush.tip.color ? state.behavior.execution!.brushSource!.gradient : undefined,foregroundAlpha:gradientColor?.alpha,projection,thickness,samplingRadius,foregroundRate,secondary,seed:state.behavior.seed,stamp,step,paint}
+      const wetStamp: WetStamp = {gradientLut:brush.tip.color&&'gradient' in brush.tip.color ? state.behavior.execution!.brushSource!.gradient : undefined,foregroundAlpha:gradientColor?.alpha,projection,projectionOverlay:state.projectionOverlay,thickness,samplingRadius,foregroundRate,secondary,seed:state.behavior.seed,stamp,step,paint}
       if(usesNativeSmudgeFeatures(brush)){
         let radius=this.radiusOf(shaped,paint)
         const precision=brush.behavior?.precision
@@ -831,8 +829,8 @@ export class SmudgePainter {
   private deformKey(binding:CanonicalBeginBinding):string{return'deform145:'+gridGestureKey137(binding)}
   activeDeformOwners(target?:ILayerBuffer):readonly CanonicalBeginOwnerInfo[]{return[...this.wetGestures.values()].flatMap(s=>s.deformSource&&(!target||s.deformSource.target===target)?[{target:s.deformSource.target,binding:s.deformSource.binding,capability:'deformOld145' as const}]:[])}
   hasDeformBinding(target:ILayerBuffer,binding:CanonicalBeginBinding):boolean{const source=this.wetGestures.get(this.deformKey(binding))?.deformSource;return!!source&&source.target===target&&canonicalBeginBindingKey(source.binding)===canonicalBeginBindingKey(binding)}
-  invalidateDeformOwners(target:ILayerBuffer,_reason:string):void{let failed=false,first:unknown;for(const[key,s]of this.wetGestures){if(s.deformSource?.target!==target)continue;this.wetGestures.delete(key);try{this.retireGridState(s)}catch(e){if(!failed){failed=true;first=e}}}if(failed)throw first}
-  private finishDeformIdentity(userId:string,strokeId:string):void{let failed=false,first:unknown;for(const[key,s]of this.wetGestures){const b=s.deformSource?.binding;if(!b||b.userId!==userId||b.strokeId!==strokeId)continue;this.wetGestures.delete(key);try{this.retireGridState(s)}catch(e){if(!failed){failed=true;first=e}}}if(failed)throw first}
+  invalidateDeformOwners(target:ILayerBuffer,_reason:string):void{let failed=false,first:unknown;for(const[key,s]of this.wetGestures){if(s.deformSource?.target!==target)continue;this.wetGestures.delete(key);try{this.retireGestureSources(s)}catch(e){if(!failed){failed=true;first=e}}}if(failed)throw first}
+  private finishDeformIdentity(userId:string,strokeId:string):void{let failed=false,first:unknown;for(const[key,s]of this.wetGestures){const b=s.deformSource?.binding;if(!b||b.userId!==userId||b.strokeId!==strokeId)continue;this.wetGestures.delete(key);try{this.retireGestureSources(s)}catch(e){if(!failed){failed=true;first=e}}}if(failed)throw first}
   prepareDeformGesture(target:ILayerBuffer,firstDab:Dab,userId:string,paint:MixerPaint,execution:BrushExecutionContext|undefined,runtime:CanonicalBeginRuntime):CanonicalBeginPrepareResult{
     if(!isGridRenderableDab137(firstDab))return{kind:'ready'}
     const brush=paint.brush,binding=runtime.binding
@@ -862,7 +860,7 @@ export class SmudgePainter {
   invalidateGridOwners(target:ILayerBuffer,_reason:string):void{
     let failed=false,first:unknown
     for(const[user,state]of this.wetGestures){if(state.gridWash?.target!==target)continue
-      try{this.retireGridState(state)}catch(error){if(!failed){failed=true;first=error}}
+      try{this.retireGestureSources(state)}catch(error){if(!failed){failed=true;first=error}}
       this.wetGestures.delete(user)
     }
     if(failed)throw first
@@ -871,14 +869,16 @@ export class SmudgePainter {
     let failed=false,first:unknown
     for(const[key,state]of this.wetGestures){const binding=state.gridWash?.binding
       if(!binding||binding.userId!==userId||binding.strokeId!==strokeId)continue
-      try{this.retireGridState(state,lost)}catch(error){if(!failed){failed=true;first=error}}finally{this.wetGestures.delete(key)}
+      try{this.retireGestureSources(state,lost)}catch(error){if(!failed){failed=true;first=error}}finally{this.wetGestures.delete(key)}
     }
     if(failed)throw first
   }
-  private retireGridState(state:WetGesture,lost=false):void{
+  private retireGestureSources(state:WetGesture,lost=false):void{
     const deform=state.deformSource,owner=state.gridWash;state.deformSource=undefined;state.gridWash=undefined
     let failed=false,first:unknown
     try{deform?.release()}catch(error){failed=true;first=error}
+    const overlay=state.projectionOverlay;state.projectionOverlay=undefined
+    if(overlay)try{overlay.dispose(lost)}catch(error){if(!failed){failed=true;first=error}}
     if(owner){try{owner.retire(lost)}catch(error){if(!failed){failed=true;first=error}}
     try{this.ctx.gridResourcesReleased?.()}catch(error){if(!failed){failed=true;first=error}}}
     if(failed)throw first
@@ -957,7 +957,7 @@ export class SmudgePainter {
       const tiles=target.resolveForPaint(request.bounds),admitted=owner.admitDestinations(tiles,fresh=>this.ctx.pinGridDestinations!(target,binding,fresh))
       if(admitted.kind==='notReady')return admitted
       borrowed=this.ctx.borrowRequestWash();borrowed.kernel.assertPrepared()
-      if(current){this.retireGridState(current);current.secondary?.destroy()}
+      if(current){this.retireGestureSources(current);current.secondary?.destroy()}
       this.wetGestures.set(ownerKey,{charge:1,behavior:state,gridWash:owner});published=true;return{kind:'ready'}
     }catch(error){failed=true;throw error}finally{
       let cleanupFailed=false,first:unknown
@@ -1068,7 +1068,7 @@ export class SmudgePainter {
   finishSecondary(userId:string,lost=false,strokeId?:string):void {
     if(strokeId && this.imprints.get(userId)?.strokeId!==strokeId)return
     const state=this.wetGestures.get(userId)
-    if(state)this.retireGridState(state,lost)
+    if(state)this.retireGestureSources(state,lost)
     if(state?.secondary){if(lost)state.secondary.forget();else state.secondary.destroy();state.secondary=undefined}
   }
 
@@ -1262,6 +1262,7 @@ export class SmudgePainter {
     let source:AccumulationBuffer|undefined
     let original: AccumulationBuffer | undefined
     let actual:AccumulationBuffer|undefined
+    let overlayOriginal:AccumulationBuffer|undefined
     try {
       original = this.acquireScratch(patchSize)
       const shift=wet.smearPlacement ? smearSourceShift(previous,wet.smearPlacement) : undefined
@@ -1289,11 +1290,13 @@ export class SmudgePainter {
             this.drawTransferDab({buffer:mask,originX:rect.minX,originY:rect.minY,contentRect:null},maskDab,radius*scale,original,0,0,patchSize,'mask',1,maskWet)
           }
           const sourceBase=canvasMeanSourceRect(previous,current,1)
-          source=this.meanPreviousCanvas(target,mask?sourceBase:sampleRect,mask ? {buffer:mask,x:(current.minX-rect.minX)/span,y:(current.minY-rect.minY)/span,inverseSpan:1/span,radius:Math.min(1,wet.samplingRadius ?? paint.brush.mixer.sampling.radius)} : paint.brush.mixer.sampling.mode==='adaptiveMean' ? {x:0,y:0,inverseSpan:0,radius:1} : undefined,wet.projection)
+          source=this.meanPreviousCanvas(target,mask?sourceBase:sampleRect,mask ? {buffer:mask,x:(current.minX-rect.minX)/span,y:(current.minY-rect.minY)/span,inverseSpan:1/span,radius:Math.min(1,wet.samplingRadius ?? paint.brush.mixer.sampling.radius)} : paint.brush.mixer.sampling.mode==='adaptiveMean' ? {x:0,y:0,inverseSpan:0,radius:1} : undefined,wet.projection,wet.projectionOverlay)
         } finally { if(mask)this.releaseScratch(mask) }
-      }else {source=this.acquireScratch(patchSize);if(wet.projection)this.projectionSampler.gather(source,sourceRect,wet.projection);else this.gatherPatch(source,(target.resolveForRead?.(sourceRect) ?? target.resolveForPaint(sourceRect)),sourceRect,patchSize,span)}
+      }else {source=this.acquireScratch(patchSize);if(wet.projection)this.projectionSampler.gather(source,sourceRect,wet.projection,wet.projectionOverlay);else this.gatherPatch(source,(target.resolveForRead?.(sourceRect) ?? target.resolveForPaint(sourceRect)),sourceRect,patchSize,span)}
       const projectedBlend=wet.projection && !!paint.brush?.mixer?.algorithm
-      if(projectedBlend)this.projectionSampler.gather(original,rect,wet.projection!)
+      if(wet.projectionOverlay&&!projectedBlend)overlayOriginal=this.acquireScratch(patchSize)
+      const projectionOriginal=projectedBlend?original:overlayOriginal
+      if(projectionOriginal)this.projectionSampler.gather(projectionOriginal,rect,wet.projection!,wet.projectionOverlay)
       const targets = target.resolveForPaint(rect)
       if (!targets.length) return
       if(projectedBlend){
@@ -1303,7 +1306,17 @@ export class SmudgePainter {
       if (strength <= 0) return
       for (const tile of targets) {
         if (footprint.maxX <= tile.originX || footprint.minX >= tile.originX+tile.buffer.width || footprint.maxY <= tile.originY || footprint.minY >= tile.originY+tile.buffer.height) continue
+        // The overlay starts with the visible projection, including the
+        // target's captured opacity. Later dabs write into it at full strength.
+        const overlay=wet.projectionOverlay?.write(tile,bounds=>{
+          const buffer=new AccumulationBuffer(this.gl,tile.buffer.width,tile.buffer.height)
+          try{this.projectionSampler.gather(buffer,bounds,wet.projection!);return buffer}
+          catch(error){try{buffer.destroy()}catch{/* Preserve the source read failure. */}throw error}
+        })
         this.drawTransferDab(tile,dab,radius,source,rect.minX-tile.originX,tile.buffer.height-(rect.minY-tile.originY)-span,span,'lay',strength,wet,original,actual)
+        if(overlay){
+          this.drawTransferDab(overlay,dab,radius,source,rect.minX-overlay.originX,overlay.buffer.height-(rect.minY-overlay.originY)-span,span,'lay',strength,{...wet,coverageBuffer:tile.buffer},projectionOriginal)
+        }
         const owner=target.materialOwner?.(tile.buffer)
         if(owner) {
           const height=owner.buffer.colorSmudge!.height
@@ -1312,20 +1325,20 @@ export class SmudgePainter {
         }
       }
       target.markContentPainted(footprint)
-    } finally { if(source)this.releaseScratch(source); if (original) this.releaseScratch(original);if(actual)this.releaseScratch(actual) }
+    } finally { if(source)this.releaseScratch(source); if (original) this.releaseScratch(original);if(actual)this.releaseScratch(actual);if(overlayOriginal)this.releaseScratch(overlayOriginal) }
   }
 
   /** Fixed64 nearest-centre samples, no CPU readback or persistent reservoir.
    * Samples larger than512px use the bounded gather's existing downsampling;
    * importer reports both this and native adaptive-count approximation. */
-  private meanPreviousCanvas(target:SmudgeLayer,rect:WorldRect,mask?:{buffer?:AccumulationBuffer;x:number;y:number;inverseSpan:number;radius:number},projection?:readonly ProjectionSampleLayer[]):AccumulationBuffer {
+  private meanPreviousCanvas(target:SmudgeLayer,rect:WorldRect,mask?:{buffer?:AccumulationBuffer;x:number;y:number;inverseSpan:number;radius:number},projection?:readonly ProjectionSampleLayer[],overlay?:CanvasProjectionOverlay):AccumulationBuffer {
     if(mask)this.prepareColorSmudgeMean()
     const width=rect.maxX-rect.minX,height=rect.maxY-rect.minY,span=Math.max(width,height)
     const size=Math.min(SMUDGE_MAX_PATCH_SIZE,span),sample=this.acquireScratch(size)
     let mean:AccumulationBuffer|undefined
     try {
       const square={...rect,maxX:rect.minX+span,maxY:rect.minY+span}
-      if(projection)this.projectionSampler.gather(sample,square,projection)
+      if(projection)this.projectionSampler.gather(sample,square,projection,overlay)
       else this.gatherPatch(sample,(target.resolveForRead?.(square) ?? target.resolveForPaint(square)),square,size,span)
       mean=this.acquireScratch(1)
       const {gl}=this,binding=mask?this.colorMean:undefined,u=binding?.uniforms ?? this.meanUni

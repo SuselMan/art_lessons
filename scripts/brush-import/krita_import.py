@@ -2764,7 +2764,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                          and (eraser or params.get('CompositeOp','normal')=='normal' or (modern and (mode in modes or mode in foreground_modes)) or legacy_foreground))
         if previous_canvas:
             d['mixer'].update(source='projectionCanvas' if enabled(params.get('MergedPaint','false')) and 'material' not in d['tip'] else 'previousCanvas',load=0,initialLoad=0)
-            if d['mixer']['source']=='projectionCanvas':notes.append(compatibility('mergedPaint','Captured visible-layer order/opacity and historical source reads; bounded live projection is recomposited per dab rather than native cached image overlay.'))
+            if d['mixer']['source']=='projectionCanvas':notes.append(compatibility('mergedPaint','Captured visible-layer order/opacity and historical source reads; a gesture-local RGBA8 overlay retains dab feedback for both Build-up and Wash.'))
             if modern: d['mixer']['algorithm']='krita-stamp' if 'color' in d['tip'] else 'krita-mask'
             if modern and mode=='hard_mix_photoshop':
                 notes=[note for note in notes if note['feature']!='hardMixPhotoshop']
@@ -3258,7 +3258,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if d.get('mixer',{}).get('source')=='projectionCanvas'and d['mixer'].get('colorRateComposite')in('overlay','darken','lighten','add','subtract','dodge','burn'):
         if depth or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Merged legacy178 requires ordinary root without timer')
         d['version']=max(d['version'],178)
-        notes.append(compatibility('legacyMergedForeground178','Captured visible-layer order/opacity uses existing projectionCanvas feedback per request, with current target baseline and existing legacy foreground composite. Historical sources retain existing replay-prefix authority; native cached-overlay, ICC/U8 and parallel-author pixel identity are not claimed.'))
+        notes.append(compatibility('legacyMergedForeground178','Captured visible-layer order/opacity seeds a gesture-local projection overlay, with a separate target baseline and the legacy foreground composite. Historical sources retain existing replay-prefix authority; native cached-overlay, ICC/U8 and parallel-author pixel identity are not claimed.'))
     if d.get('mixer',{}).get('colorRateComposite')in('dodge','burn'):
         d['version']=max(d['version'],176)
         if not COMPONENT190.get()and (depth or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))or not legacy_color_smudge_dodge_burn176_scope(d)):raise ValueError('Legacy DodgeBurn176 requires closed ordinary local ALPHAMASK smearing scope')
