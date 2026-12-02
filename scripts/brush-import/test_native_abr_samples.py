@@ -122,6 +122,25 @@ class NativeAbrKpp(unittest.TestCase):
             root=Path(tmp);path=root/'x.kpp';path.write_bytes(kpp('<Brush type="abr_brush" filename="own_2.png"/>'))
             catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.abr':fixture()})
             self.assertEqual(catalog.brushes,[])
+    def test_checksum_resolves_sample_after_collection_rename(self):
+        import tempfile
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import convert_krita
+        from native_abr_samples import _qt_png_md5
+        from test_krita import kpp
+
+        abr = fixture()
+        digest = _qt_png_md5(krita_abr_sample(abr, 2))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'renamed.kpp'
+            path.write_bytes(kpp(f'<Brush type="abr_brush" filename="original_2" md5sum="{digest}"/>'))
+            catalog = Catalog(root / 'out')
+            convert_krita(path, catalog, {'renamed.abr': abr})
+            self.assertEqual(catalog.skipped, [])
+            self.assertEqual(len(catalog.brushes), 1)
+
     def test_checksum_can_fall_back_to_filename(self):
         import tempfile
         from pathlib import Path

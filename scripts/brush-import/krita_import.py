@@ -1795,11 +1795,36 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         image_erase262=False
         material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False
         resolved_tip = None
-        try:
-            resolved_tip = resource(filename, brush=True, md5=definition.get('md5sum', '').lower(), name=definition.get('name', ''), resolved_brush=True)
-        except ValueError as error:
-            if kind != 'abr_brush' or not str(error).startswith('Missing Krita resource: '):
-                raise
+        abr_image = None
+        abr_pool = {}
+        digest = definition.get('md5sum', '').lower()
+        if kind == 'abr_brush':
+            abr_pool = {**{key: value for key, value in external.items() if key.lower().endswith('.abr')}, **abr_external}
+            if abr_pool and re.fullmatch(r'[0-9a-f]{32}', digest):
+                from native_abr_samples import krita_abr_checksum_sample
+
+                sample_name = PurePosixPath(filename).name
+                for key, source in abr_pool.items():
+                    raw = source() if callable(source) else source
+                    try:
+                        match = krita_abr_checksum_sample(raw, PurePosixPath(key).stem, digest, sample_name)
+                    except ValueError:
+                        continue
+                    if match is None:
+                        continue
+                    matched_name, matched_image = match
+                    if abr_image is None or matched_name == sample_name:
+                        abr_image = matched_image
+                    if matched_name == sample_name:
+                        break
+                if abr_image is not None:
+                    notes.append(compatibility('abrNativeSample', 'Krita ABR sample resolved by Qt5 PNG MD5.'))
+        if abr_image is None:
+            try:
+                resolved_tip = resource(filename, brush=True, md5=digest, name=definition.get('name', ''), resolved_brush=True)
+            except ValueError as error:
+                if kind != 'abr_brush' or not str(error).startswith('Missing Krita resource: '):
+                    raise
         if resolved_tip is not None:
             payload, selected_name = resolved_tip
             suffix = PurePosixPath(selected_name).suffix.lower()
@@ -2006,12 +2031,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if pipe['coloured'] and application!=0 and not material_gray and not gradient_gray and not stamp_images:
                 notes.append(compatibility('gihColour','RGBA pipe colour is approximated as alpha coverage; coloured stamp pixels are not retained.','unsupported'))
         else:
-            abr_image=None
-            if resolved_tip is None:
+            if resolved_tip is None and abr_image is None:
                 from native_abr_samples import krita_abr_named_sample, krita_abr_sample
 
                 sample_name = PurePosixPath(filename).name
-                pool = {**{key: value for key, value in external.items() if key.lower().endswith('.abr')}, **abr_external}
+                pool = abr_pool
                 match = re.fullmatch(r'(.+)_([1-9][0-9]*)', sample_name)
                 generated = []
                 if match:
@@ -2040,9 +2064,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     notes.append(compatibility(
                         'abrSampleChecksum',
                         'Krita bestMatch falls back to filename when no resource matches the MD5. '
-                        'ABR per-sample Qt PNG hashes are unavailable, so an MD5 match to another ABR sample may take precedence in Krita.',
+                        'The supplied samples did not match using the Qt5 PNG encoder. PNG byte identity can vary across Qt or libpng builds.',
                         'approximate',
                     ))
+            if abr_image is not None:
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
             rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26

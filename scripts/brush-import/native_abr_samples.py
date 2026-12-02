@@ -12,23 +12,41 @@ def krita_abr_sample(data, ordinal):
         return _legacy_sample(r, version, ordinal)
     if version != 6:
         raise ValueError('Unsupported native ABR version')
-    minor=r.num('H')
-    if minor not in (1,2):raise ValueError('Unsupported native ABR subversion')
-    while r.pos<len(r.data):
-        if r.take(4)!=b'8BIM':raise ValueError('Invalid ABR section')
-        tag=r.take(4);size=r.u32();body=r.take(size)
-        if tag==b'samp':
-            # Native find_sample_count_v6 scans the entire section before
-            # loading any member and requires every next position < file size.
-            samples=Reader(body);selected=None;count=0
-            while samples.pos<len(body):
-                n=samples.u32();item=samples.take(n);samples.take((-n)%4)
-                if r.pos-len(body)+samples.pos>=len(data):raise ValueError('ABR sample ends at or beyond EOF')
-                count+=1
-                if count==ordinal:selected=item
-            if selected is None:raise ValueError('Missing native ABR sample ordinal')
-            s=Reader(selected);s.take(37);s.take(10 if minor==1 else 264)
-            return _sample_image(s)
+    for index, minor, record in _v6_records(r):
+        if index == ordinal:
+            item = Reader(bytes(record))
+            item.take(37 + (10 if minor == 1 else 264))
+            return _sample_image(item)
+    raise ValueError('Missing native ABR sample ordinal')
+
+
+def _v6_records(reader):
+    from convert import Reader
+
+    minor = reader.num('H')
+    if minor not in (1, 2):
+        raise ValueError('Unsupported native ABR subversion')
+    while reader.pos < len(reader.data):
+        if reader.take(4) != b'8BIM':
+            raise ValueError('Invalid ABR section')
+        tag, size = reader.take(4), reader.u32()
+        body = reader.take(size)
+        if tag != b'samp':
+            continue
+        samples = Reader(memoryview(body))
+        index = 0
+        # Krita validates the whole section before loading any member.
+        records = []
+        while samples.pos < len(body):
+            length = samples.u32()
+            record = samples.take(length)
+            samples.take((-length) % 4)
+            if reader.pos - len(body) + samples.pos >= len(reader.data):
+                raise ValueError('ABR sample ends at or beyond EOF')
+            index += 1
+            records.append((index, minor, record))
+        yield from records
+        return
     raise ValueError('Missing native ABR sample section')
 
 
@@ -69,10 +87,7 @@ def krita_abr_named_sample(data, name):
     reader.take(2)
     selected = None
     for _, item in _legacy_records(reader):
-        length = item.num('I')
-        if not length:
-            continue
-        stored_name = item.take(length * 2).decode('utf-16-be', errors='replace')
+        stored_name = _legacy_name(item)
         if stored_name == name:
             # Duplicate names update the pixels of the existing Krita brush.
             selected = item
@@ -80,6 +95,72 @@ def krita_abr_named_sample(data, name):
         return None
     selected.take(9)
     return _sample_image(selected)
+
+
+def _legacy_name(item):
+    length = item.num('I')
+    if length:
+        return item.take(length * 2).decode('utf-16-be', errors='replace')
+    return None
+
+
+def _qt_png_md5(image):
+    from hashlib import md5
+    from PyQt5.QtCore import QBuffer, QIODevice
+    from PyQt5.QtGui import QImage
+
+    width, height = image.size
+    pixels = image.tobytes()
+    rgb = QImage(pixels, width, height, width * 3, QImage.Format_RGB888)
+    native = rgb.convertToFormat(QImage.Format_RGB32)
+    output = QBuffer()
+    output.open(QIODevice.WriteOnly)
+    if not native.save(output, 'PNG'):
+        raise ValueError('Unable to encode Krita ABR sample with Qt')
+    return md5(bytes(output.data())).hexdigest()
+
+
+def krita_abr_checksum_sample(data, collection_stem, digest, preferred_name):
+    """Match Qt5 PNG identities; duplicates keep the first hash and last pixels."""
+    from convert import Reader
+
+    reader = Reader(data)
+    version = reader.num('H')
+    if version in (1, 2):
+        records = (
+            (_legacy_name(item) if version == 2 else None,
+             index, item, 9)
+            for index, item in _legacy_records(reader)
+        )
+    elif version == 6:
+        records = (
+            (None, index, Reader(bytes(record)), 37 + (10 if minor == 1 else 264))
+            for index, minor, record in _v6_records(reader)
+        )
+    else:
+        return None
+
+    seen = set()
+    selected_name = None
+    selected_image = None
+    for stored_name, ordinal, item, prefix in records:
+        name = stored_name if stored_name is not None else f'{collection_stem}_{ordinal}'
+        if name in seen and name != selected_name:
+            continue
+        try:
+            item.take(prefix)
+            image = _sample_image(item)
+        except ValueError:
+            continue
+        if name == selected_name or (
+            (selected_image is None or name == preferred_name) and _qt_png_md5(image) == digest
+        ):
+            selected_name = name
+            selected_image = image
+        seen.add(name)
+    if selected_image is not None:
+        return selected_name, selected_image
+    return None
 
 
 def _sample_image(reader):
