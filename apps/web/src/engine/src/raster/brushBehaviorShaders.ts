@@ -518,7 +518,11 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL,bank).replace(' vec3 b=base.rgb/max(base.a,0.00392157);',' if(u_blend>31.5){gl_FragColor=base+vec4(pigment*alpha,alpha)*(1.0-base.a);return;}\n if(u_blend>30.5){gl_FragColor=mix(base,vec4(pigment*coverage,coverage),clamp(u_opacity,0.0,1.0));return;}\n vec3 b=base.rgb/max(base.a,0.00392157);');
   }
   if(!extendedBlend)return BRUSH_COMPOSITE_FRAG
-  const modulo = `uniform highp sampler2D u_moduloTable;
+  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, extendedBrushCompositeUniforms + createBrushBlendGLSL())
+    .replace('vec3 blend=brushBlend(b,pigment,u_blend);', extendedBrushCompositeBody)
+}
+
+export const extendedBrushCompositeUniforms = `uniform highp sampler2D u_moduloTable;
 uniform vec3 u_rawAlphaControl;
 float moduloChannel(float dst, float src) {
   vec2 index = floor(clamp(vec2(dst, src), 0.0, 1.0) * 255.0 + 0.5);
@@ -528,8 +532,9 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
   return vec3(moduloChannel(dst.r, src.r), moduloChannel(dst.g, src.g), moduloChannel(dst.b, src.b));
 }
 `
-  return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
-    .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+
+/** Shared RGBA transfer for final paint compositing and sampled Deform dabs. */
+export const extendedBrushCompositeBody = `
  // Krita 3.1 Grain uses 127 as the RGBA8 midpoint. Parallel rounds
  // each byte reciprocal before calculating the harmonic mean.
  if(u_blend>=280.0&&u_blend<=282.0){
@@ -611,8 +616,7 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
  }else if(u_blend==125.0){
    blend=clamp(pigment+b-vec3(0.5,0.5,1.0),0.0,1.0);
  }
- if(u_blend==124.0&&pigment.b==0.0)blend=b;`)
-}
+ if(u_blend==124.0&&pigment.b==0.0)blend=b;`
 
 export function createBrushStampFragment(procedural = false, integerImages = false, radialCurves = false, autoNoise=false,filteredGradient=false,textureLightness=false,textureGradient=false,composedTexture191=false): string {
   if(textureGradient&&(!autoNoise||filteredGradient&&!composedTexture191||textureLightness))throw Error('Texture Gradient requires its own effects capability')

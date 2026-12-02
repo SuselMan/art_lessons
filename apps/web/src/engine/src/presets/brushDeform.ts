@@ -11,7 +11,8 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  if(g.mode===5&&!previous)return
  const count=state.counter;state.counter=Math.min(1e6,count+1)
  const nativeWidth=stamp.size*sizeMultiplier*.5,radiusY=g.nativeAspect===undefined?nativeWidth:nativeWidth*g.nativeAspect,radiusX=g.nativeAspect===undefined?radiusY*stamp.aspect:nativeWidth*stamp.aspect
- if(Math.min(radiusX,radiusY)<(g.nativeAspect === undefined ? .25 : Number.MIN_VALUE)||g.density===0)return
+ const clearsThroughMask=g.composite==='pixelDestinationIn'||g.composite==='pixelDestinationAtop'
+ if(Math.min(radiusX,radiusY)<(g.nativeAspect === undefined ? .25 : Number.MIN_VALUE)||g.density===0&&!clearsThroughMask)return
  const referenceRadius=Math.max(.001,baseSize/(2*g.baseScale))
  const random=(n:number)=>brushDabRandom(seed^Math.imul(count,0x9e3779b9),n),jitter=referenceRadius*g.jitter,x=stamp.x+(random(0)*2-1)*jitter,y=stamp.y+(random(1)*2-1)*jitter
  // Krita normalizes the RotationOption result in [0,2pi), then passes
@@ -28,7 +29,7 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  else if(g.mode===7)reach*=1+g.amount*(radius/referenceRadius)**2
  else if(g.mode===8)reach+=g.amount*Math.SQRT2
  reach+=2
- const bounds=brushFootprintBounds(x,y,radiusY,radiusX/radiusY,angle,1)!,minX=Math.floor(Math.min(dab.x-reach,bounds.minX)),minY=Math.floor(Math.min(dab.y-reach,bounds.minY)),span=Math.ceil(Math.max(dab.x+reach-minX,dab.y+reach-minY,bounds.maxX-minX,bounds.maxY-minY))
+ const bounds=brushFootprintBounds(x,y,radiusY,radiusX/radiusY,angle,clearsThroughMask?0:1)!,minX=Math.floor(Math.min(dab.x-reach,bounds.minX)),minY=Math.floor(Math.min(dab.y-reach,bounds.minY)),span=Math.ceil(Math.max(dab.x+reach-minX,dab.y+reach-minY,bounds.maxX-minX,bounds.maxY-minY))
  if(span>2048)return
  return{x,y,sourceX:dab.x,sourceY:dab.y,radiusX,radiusY,angle,mode:g.mode,factor,deltaX,deltaY,amount:g.amount,referenceRadius,bilinear:g.bilinear,density:g.density,seed:Math.floor(random(2)*4294967296)>>>0,bounds,source:{minX,minY,maxX:minX+span,maxY:minY+span},span}
 }

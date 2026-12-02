@@ -807,7 +807,6 @@ export class SmudgePainter {
     const brush=paint.brush!,g=brush.deform!,motion=state.deform??={counter:1}
     const erase=usesDeformErase(brush)
     const composite=erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
-    const blend=g.composite===undefined?-1:BRUSH_BLEND_MODES.indexOf(g.composite)
     const baseSize=dab.size/Math.max(.000001,curveAt(brush.sizeByPressure,dab.pressure))
     for(const stamp of behaviorStampsForDab(brush,dab,state,paint.color)){
       const request=deformRequest(g,dab,stamp,paint.sizeMultiplier,motion,state.seed,baseSize)
@@ -818,11 +817,11 @@ export class SmudgePainter {
         const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity*stamp.opacityScale,0,1)
         const batch=this.effectBatch??=new CanvasEffectBatch(this.gl)
         for(const tile of target.resolveForPaint(request.bounds)){
-          if(blend<0){batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite);continue}
+          if(!g.composite){batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite);continue}
           const original=this.acquireScratch(tile.buffer.width,tile.buffer.height)
           try{
             tile.buffer.copyRegionInto(original,0,0,0,0,tile.buffer.width,tile.buffer.height)
-            batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite,{original,blend})
+            batch.paint(request,tile.buffer,tile.originX,tile.originY,source,opacity,composite,{original,mode:g.composite})
           }finally{this.releaseScratch(original)}
         }
         target.markContentPainted(request.bounds)

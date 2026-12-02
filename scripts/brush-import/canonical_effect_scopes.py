@@ -7,9 +7,9 @@ def _number(v,lo,hi):return type(v)in(int,float)and math.isfinite(v)and lo<=v<=h
 def validate_canonical_effect_scopes(d,depth=0):
     deform=d.get('deform');f=d.get('filter')
     if _record(deform) and 'composite' in deform:
-        from color_smudge193 import BLENDS
+        from krita_deform import DEFORM_COMPOSITES
         b=d.get('behavior');m=d.get('mixer')
-        if deform['composite'] not in BLENDS[1:] or not _record(b) or 'erase' in b or not _record(m) or m.get('smearAlpha') is not False:
+        if not isinstance(deform['composite'],str) or deform['composite'] not in DEFORM_COMPOSITES or not _record(b) or 'erase' in b or not _record(m) or m.get('smearAlpha') is not False:
             raise ValueError('Invalid Deform RGB composite')
     if _record(deform) and 'rotationConstant' in deform and (deform['rotationConstant'] is not True or 'rotationBase' not in deform):
         raise ValueError('Invalid Deform constant Rotation flag')

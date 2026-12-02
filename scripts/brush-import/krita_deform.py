@@ -5,6 +5,11 @@ import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 from color_smudge193 import BLENDS, NATIVE_MODES
+from krita_experiment import EXPERIMENT_RGB_MODES
+
+DEFORM_COMPOSITES = frozenset(BLENDS[1:]) | frozenset(
+    mode for mode in EXPERIMENT_RGB_MODES.values() if mode not in ('normal', 'pixelCopy')
+)
 
 
 def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,root_brush=True,native_clock=False,source_clock=False):
@@ -26,8 +31,8 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         raise ValueError('Legacy Krita/erase alone does not establish native Deform erase')
     if erase and (not root_brush or _native_bool(params,'MaskingBrush/Enabled')):
         raise ValueError('Deform erase requires a root brush without an independent mask')
-    blend=NATIVE_MODES.get(composite)
-    if not erase and composite not in ('copy','normal') and blend not in BLENDS:
+    blend=EXPERIMENT_RGB_MODES.get(composite, NATIVE_MODES.get(composite))
+    if not erase and composite not in ('copy','normal') and blend not in DEFORM_COMPOSITES:
         raise ValueError('Unsupported Deform composition: '+composite)
     old_data=_native_bool(params,'Deform/useOldData') if wide_spacing else enabled(params.get('Deform/useOldData'))
     timer=clock_enabled(params, 'PaintOpSettings/isAirbrushing')
@@ -94,7 +99,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
             raise ValueError('Deform pressure Rotation was not captured in the supported scope')
     b['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     d['deform']={'version':1,'mode':int(mode),'amount':number('Deform/deformAmount',.2,0,1),'counter':enabled(params.get('Deform/useCounter')),'bilinear':enabled(params.get('Deform/bilinear')),'density':min(1,number('Brush/density',1,0,100)),'jitter':number('Brush/jitterMovement',0,0,10)if enabled(params.get('Brush/jitterMovementEnabled'))else 0,'baseScale':scale}
-    if not erase and blend in BLENDS and blend!='normal':d['deform']['composite']=blend
+    if not erase and blend in DEFORM_COMPOSITES:d['deform']['composite']=blend
     if aspect!=1:d['deform']['nativeAspect']=aspect
     # Deform adds RotationOption's normalized radians to the degree-valued
     # static rotation before QTransform interprets the sum as degrees.

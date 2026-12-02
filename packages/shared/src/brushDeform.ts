@@ -1,10 +1,12 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{BRUSH_BLEND_MODES,isNativePressureRateTiming,type BrushBlendMode}from'./brushBehavior.js'
-export interface BrushDeform{version:1;sourcePolicy?:'canonical-begin-v1';mode:1|2|3|4|5|6|7|8;amount:number;counter:boolean;bilinear:boolean;density:number;jitter:number;baseScale:number;nativeAspect?:number;rotationBase?:number;rotationConstant?:true;composite?:BrushBlendMode}
+import{isExperimentComposite,type ExperimentComposite}from'./brushExperiment.js'
+export type DeformComposite=BrushBlendMode|ExperimentComposite
+export interface BrushDeform{version:1;sourcePolicy?:'canonical-begin-v1';mode:1|2|3|4|5|6|7|8;amount:number;counter:boolean;bilinear:boolean;density:number;jitter:number;baseScale:number;nativeAspect?:number;rotationBase?:number;rotationConstant?:true;composite?:DeformComposite}
 export function isBrushDeform(value:unknown):value is BrushDeform{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(v).every(k=>['version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant','composite'].includes(k))&&(v.composite===undefined||v.composite!=='normal'&&BRUSH_BLEND_MODES.includes(v.composite as BrushBlendMode))&&v.version===1&&(v.sourcePolicy===undefined||v.sourcePolicy==='canonical-begin-v1')&&Number.isInteger(v.mode)&&n(v.mode,1,8)&&n(v.amount,0,1)&&n(v.density,0,1)&&n(v.jitter,0,10)&&n(v.baseScale,.01,10)&&(v.nativeAspect===undefined||n(v.nativeAspect,.01,2))&&(v.rotationBase===undefined||n(v.rotationBase,-2*Math.PI,2*Math.PI))&&(v.rotationConstant===undefined||(v.rotationConstant===true&&v.rotationBase!==undefined))&&typeof v.counter==='boolean'&&typeof v.bilinear==='boolean'
+ return Object.keys(v).every(k=>['version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant','composite'].includes(k))&&(v.composite===undefined||v.composite!=='normal'&&v.composite!=='pixelCopy'&&(BRUSH_BLEND_MODES.includes(v.composite as BrushBlendMode)||isExperimentComposite(v.composite)))&&v.version===1&&(v.sourcePolicy===undefined||v.sourcePolicy==='canonical-begin-v1')&&Number.isInteger(v.mode)&&n(v.mode,1,8)&&n(v.amount,0,1)&&n(v.density,0,1)&&n(v.jitter,0,10)&&n(v.baseScale,.01,10)&&(v.nativeAspect===undefined||n(v.nativeAspect,.01,2))&&(v.rotationBase===undefined||n(v.rotationBase,-2*Math.PI,2*Math.PI))&&(v.rotationConstant===undefined||(v.rotationConstant===true&&v.rotationBase!==undefined))&&typeof v.counter==='boolean'&&typeof v.bilinear==='boolean'
 }
 export function usesDeformErase(value:unknown):boolean {
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
