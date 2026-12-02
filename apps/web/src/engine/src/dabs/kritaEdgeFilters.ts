@@ -33,7 +33,6 @@ export const SHARPEN_GLSL = `precision highp float;
 uniform sampler2D u_source;
 uniform vec2 u_resolution;
 uniform int u_kernel;
-vec3 straightRgb(vec4 pixel){return pixel.a>0.?pixel.rgb/pixel.a:vec3(0.);}
 void main(){
   vec2 uv=gl_FragCoord.xy/u_resolution, dx=vec2(1./u_resolution.x,0.), dy=vec2(0.,1./u_resolution.y);
   vec4 c=texture2D(u_source,uv), l=texture2D(u_source,uv-dx), r=texture2D(u_source,uv+dx);
@@ -47,20 +46,20 @@ void main(){
     if(u_kernel==1){
       sum=9.*c-l-r-t-b-tl-tr-bl-br;
     }else{
-      vec3 center=straightRgb(c);
-      vec3 horizontal=straightRgb(l)+straightRgb(r), vertical=straightRgb(t)+straightRgb(b);
-      vec3 diagonal=straightRgb(tl)+straightRgb(tr)+straightRgb(bl)+straightRgb(br);
-      vec3 emboss;
-      if(u_kernel==2)emboss=4.*center-diagonal;
-      else if(u_kernel==3)emboss=8.*center-horizontal-vertical-diagonal;
-      else if(u_kernel==4)emboss=4.*center-horizontal-vertical;
-      else if(u_kernel==5)emboss=2.*center-vertical;
-      else emboss=2.*center-horizontal;
-      sum=vec4(clamp(emboss+0.5,0.,1.)*c.a,c.a);
+      vec4 horizontal=l+r, vertical=t+b, diagonal=tl+tr+bl+br;
+      if(u_kernel==2)sum=4.*c-diagonal;
+      else if(u_kernel==3)sum=8.*c-horizontal-vertical-diagonal;
+      else if(u_kernel==4)sum=4.*c-horizontal-vertical;
+      else if(u_kernel==5)sum=2.*c-vertical;
+      else sum=2.*c-horizontal;
     }
   }
-  float alpha=clamp(sum.a,0.,1.);
-  gl_FragColor=vec4(clamp(sum.rgb,0.,alpha),alpha);
+  // Krita stores ignoreAlpha on the filter but processImpl forwards all
+  // channels. The spatial worker applies the kernel offset to alpha and RGB.
+  float offset=u_kernel>=2?0.5:0.;
+  float alpha=clamp(sum.a+offset,0.,1.);
+  vec3 rgb=alpha>0.?clamp(sum.rgb/alpha+offset,0.,1.)*alpha:vec3(0.);
+  gl_FragColor=vec4(rgb,alpha);
 }`
 
 export const EDGE_GLSL = `precision highp float;
