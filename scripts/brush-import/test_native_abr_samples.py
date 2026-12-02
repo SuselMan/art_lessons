@@ -49,6 +49,34 @@ class NativeAbrSamples(unittest.TestCase):
             with self.subTest(n=n),self.assertRaises(ValueError):krita_abr_sample(fixture(),n)
 
 class NativeAbrKpp(unittest.TestCase):
+    def test_named_v2_kpp_bundle_uses_last_record_for_duplicate(self):
+        import tempfile, zipfile
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import convert_krita
+        from native_abr_samples import krita_abr_named_sample
+        from test_krita import kpp
+
+        name = 'Named brush'
+        encoded = name.encode('utf-16-be')
+        def named_record(pixels):
+            item = bytes(6) + struct.pack('>I', len(encoded) // 2) + encoded + bytes(9)
+            item += struct.pack('>iiiiHB', 0, 0, 1, 2, 8, 0) + pixels
+            return struct.pack('>HI', 2, len(item)) + item
+
+        abr = struct.pack('>HH', 2, 2) + named_record(bytes([255, 0])) + named_record(bytes([0, 255]))
+        self.assertEqual(krita_abr_named_sample(abr, name).tobytes(), bytes([255, 255, 255, 0, 0, 0]))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'named.bundle'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('paintoppresets/named.kpp', kpp(f'<Brush type="abr_brush" filename="{name}"/>'))
+                archive.writestr('brushes/collection.abr', abr)
+            catalog = Catalog(root / 'out')
+            convert_krita(path, catalog)
+            self.assertEqual(catalog.skipped, [])
+            self.assertEqual(len(catalog.brushes), 1)
+
     def test_public_kpp_and_bundle(self):
         import tempfile,zipfile
         from pathlib import Path

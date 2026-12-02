@@ -2012,16 +2012,34 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 # guess equality from PIL output or ignore linked checksums.
                 if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or embedded_resources:
                     raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
-                match=re.fullmatch(r'(.+)_([1-9][0-9]*)',PurePosixPath(filename).name,re.IGNORECASE)
-                if not match:raise ValueError('Unsupported Krita ABR sample name') from None
-                collection_name,number=match.group(1),int(match.group(2))
-                pool={**{key:value for key,value in external.items() if key.lower().endswith('.abr')},**abr_external}
-                candidates=[value for key,value in pool.items() if PurePosixPath(key).name.lower()==(collection_name+'.abr').lower()]
-                if len(candidates)!=1:raise ValueError('Missing or ambiguous Krita ABR collection') from None
-                value=candidates[0];raw=value() if callable(value) else value
-                from native_abr_samples import krita_abr_sample
-                abr_image=krita_abr_sample(raw,number)
-                notes.append(compatibility('abrNativeSample','Krita 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
+                from native_abr_samples import krita_abr_named_sample, krita_abr_sample
+
+                sample_name = PurePosixPath(filename).name
+                pool = {**{key: value for key, value in external.items() if key.lower().endswith('.abr')}, **abr_external}
+                match = re.fullmatch(r'(.+)_([1-9][0-9]*)', sample_name)
+                generated = []
+                if match:
+                    collection_name, number = match.groups()
+                    generated = [key for key in pool if PurePosixPath(key).name.lower() == (collection_name + '.abr').lower()]
+                if len(generated) > 1:
+                    raise ValueError('Ambiguous Krita ABR collection')
+                if generated:
+                    source = pool[generated[0]]
+                    raw = source() if callable(source) else source
+                    abr_image = krita_abr_named_sample(raw, sample_name)
+                    if abr_image is None:
+                        abr_image = krita_abr_sample(raw, int(number))
+                else:
+                    for source in pool.values():
+                        raw = source() if callable(source) else source
+                        candidate = krita_abr_named_sample(raw, sample_name)
+                        if candidate is not None:
+                            if abr_image is not None:
+                                raise ValueError('Ambiguous named Krita ABR sample')
+                            abr_image = candidate
+                if abr_image is None:
+                    raise ValueError('Missing Krita ABR sample')
+                notes.append(compatibility('abrNativeSample', 'Krita 8-bit ABR sample resolved by stored name or collection and ordinal; Qt PNG MD5 and native pixels not verified.'))
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
             rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26

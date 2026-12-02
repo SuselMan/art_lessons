@@ -32,30 +32,54 @@ def krita_abr_sample(data, ordinal):
     raise ValueError('Missing native ABR sample section')
 
 
-def _legacy_sample(reader, version, ordinal):
+def _legacy_records(reader, limit=None):
     from convert import Reader
 
     count = reader.num('h')
-    if not 1 <= ordinal <= count:
+    if limit is not None and not 1 <= limit <= count:
         raise ValueError('Missing native ABR sample ordinal')
-    for index in range(1, ordinal + 1):
+    for index in range(1, (limit if limit is not None else count) + 1):
         kind = reader.num('h')
         size = reader.num('i')
-        if size < 0:
-            raise ValueError('Invalid native ABR legacy sample size')
         item = Reader(reader.take(size))
         if kind == 1:
             # Krita seeks past the normal record end for computed brushes.
-            raise ValueError('Native ABR computed brush interrupts legacy sample lookup')
-        if index != ordinal:
+            break
+        if kind == 2:
+            item.take(6)
+            yield index, item
+
+
+def _legacy_sample(reader, version, ordinal):
+    for index, item in _legacy_records(reader, ordinal):
+        if index == ordinal:
+            if version == 2 and item.num('I'):
+                raise ValueError('Named legacy ABR sample requires name lookup')
+            item.take(9)
+            return _sample_image(item)
+    raise ValueError('Missing native ABR sample ordinal')
+
+
+def krita_abr_named_sample(data, name):
+    from convert import Reader
+
+    if not data.startswith(b'\x00\x02'):
+        return None
+    reader = Reader(data)
+    reader.take(2)
+    selected = None
+    for _, item in _legacy_records(reader):
+        length = item.num('I')
+        if not length:
             continue
-        if kind != 2:
-            raise ValueError('Native ABR legacy record is not a sample')
-        item.take(6)
-        if version == 2 and item.num('I'):
-            raise ValueError('Named legacy ABR sample requires name lookup')
-        item.take(9)
-        return _sample_image(item)
+        stored_name = item.take(length * 2).decode('utf-16-be', errors='replace')
+        if stored_name == name:
+            # Duplicate names update the pixels of the existing Krita brush.
+            selected = item
+    if selected is None:
+        return None
+    selected.take(9)
+    return _sample_image(selected)
 
 
 def _sample_image(reader):
