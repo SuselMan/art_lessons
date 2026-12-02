@@ -1849,7 +1849,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if _hatching_source_capture is not None and all(1<=v<=10000 for v in mask.size):
                 _hatching_source_capture.update(width=mask.width,height=mask.height)
             d['tip']['mask'],d['tip']['maskBounds']=assets[0]
-            # Private adapters rewrite paintopid to paintbrush; only genuine native Pixel origin may opt in.
             original_sensor_rgba119=bool(unequal and stamp_images and application==1 and len(stamp_images)==len(frames)and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             original_sensor_rgba121=bool(not unequal and len(frames)>=2 and stamp_images and application==1 and len(stamp_images)==len(frames)and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             equal_lightness_gih123=bool(not unequal and len(frames)>=2 and material_gray and application==2 and all(max(v.size)<=2048 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
@@ -1862,7 +1861,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if not(FILTER192.get()or COMPONENT190.get() or (COMPONENT193.get()or COMPONENT194.get()))and pipe['mode']=='dimensions'and not hatching_sensor and(not _allow_texture_material or engine!='paintbrush' or depth or(application!=0 and not(original_sensor_rgba119 or original_sensor_rgba121 or equal_lightness_gih123 or unequal_lightness_gih124 or equal_gradient_gih125 or unequal_gradient_gih126))or not unequal and len({tuple(sorted(bounds.items()))for aid,bounds in assets})!=1):raise ValueError('GIH dimensions require native root equal alpha Pixel frames')
             native_root_pixel = (source_engine == 'paintbrush' and engine == 'paintbrush'
                                  and not depth and _allow_texture_material)
-            angular_cursor_policy = 'stroke-origin-v1' if native_root_pixel or rank_zero_gate else 'first-request-v1'
+            # Filter, like Pixel, calls canPaintFor before fetching the dab.
+            use_stroke_origin = native_root_pixel or (FILTER192.get() and not depth) or rank_zero_gate
+            angular_cursor_policy = 'stroke-origin-v1' if use_stroke_origin else 'first-request-v1'
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
                 if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
