@@ -184,6 +184,7 @@ def xml(data):
 
 # Retain original engine through adapters that construct private Pixel presets.
 _SOURCE_SCOPE = ContextVar('krita_canonical_source_scope', default=None)
+_PRECISION_SOURCE = ContextVar('krita_precision_source', default=None)
 _LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=False)
 
 def _embedded_kpp_resources(root, version=None):
@@ -3310,6 +3311,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if d.get('scatter') and behavior.get('scatter'):
             behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
         notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
+    precision_source = _PRECISION_SOURCE.get()
+    if (precision_source is not None and depth == 0 and engine == 'paintbrush'
+            and source_metric is not None and d['tip'].get('kind') == 'bitmap'
+            and not any(key in d['tip'] for key in ('animation', 'imageSampling'))):
+        precision_source[d['tip']['mask']] = source_metric
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
@@ -3658,6 +3664,10 @@ def preset(data,name,catalog,external,depth=0,**options):
     from native_mask190 import TEXT_RESOURCE_NAMES
     text_names=TEXT_RESOURCE_NAMES.set(frozenset(PurePosixPath(n.get('filename') or n.get('name','')).name
                                                for n in _embedded_kpp_resources(root,source_version)))
+    from pixel_precision import PRECISION_KEYS
+    wants_precision = engine == 'paintbrush' and depth == 0 and any(key in params for key in PRECISION_KEYS[:2])
+    precision_sources = {} if wants_precision else None
+    precision_token = _PRECISION_SOURCE.set(precision_sources)
     try:
         # Native text is rendered to an immutable local coverage resource before
         # using the existing bitmap/pipe path. Original KPP remains identity.
@@ -3756,12 +3766,10 @@ def preset(data,name,catalog,external,depth=0,**options):
         finalize_native_tilt(result['descriptor'])
         if engine == 'paintbrush' and depth == 0:
             from pixel_precision import read_pixel_precision, supports_pixel_precision
-            precision_keys = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
-                              'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
-            if any(key in params for key in precision_keys[:2]):
+            if precision_sources is not None:
                 try:
                     controls = {p.get('name'): _qt_guard_text(p) for p in root.findall('param')
-                                if p.get('name') in precision_keys}
+                                if p.get('name') in PRECISION_KEYS}
                     precision = read_pixel_precision(controls)
                 except ValueError as exc:
                     precision = None
@@ -3770,10 +3778,15 @@ def preset(data,name,catalog,external,depth=0,**options):
                     note = None
                 if precision is not None:
                     descriptor = result['descriptor']
-                    if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor):
+                    tip = descriptor['tip']
+                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip:
+                        dimensions = precision_sources.get(tip.get('mask'))
+                        if dimensions and all(1 <= side <= 10000 for side in dimensions):
+                            precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
+                    if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor, precision):
                         descriptor['behavior']['precision'] = precision
                         finalize_identity(descriptor, data)
-                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with a native source grid. Placed GPU geometry approximates native integer allocation.')
+                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and static raster masks with captured native dimensions. Placed GPU geometry approximates native integer allocation.')
                     else:
                         note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the supported deterministic Pixel tip scope.', 'unsupported')
                 if note is not None:
@@ -3787,6 +3800,7 @@ def preset(data,name,catalog,external,depth=0,**options):
         validate_banks(result['descriptor'])
         return result
     finally:
+        _PRECISION_SOURCE.reset(precision_token)
         TEXT_RESOURCE_NAMES.reset(text_names)
         _LEGACY_RESOURCE_POLICY.reset(resource_token)
         _SOURCE_SCOPE.reset(token)

@@ -1109,8 +1109,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
       if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== 'stamp'
         || ![27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 78, 79, 80, 148, 196, 199, 296, 297].includes(Number(d.version))
-        || !(d.tip.kind === 'bitmap' && record(d.tip.imageSampling)
-          || record(d.tip.profile) && (d.tip.kind === 'round' && d.tip.profile.kind === 'gaussian'
+        || !(d.tip.kind === 'bitmap' && ((d.tip.imageSampling !== undefined) !== (d.behavior.precision.bitmapSize !== undefined))
+          || d.behavior.precision.bitmapSize === undefined && record(d.tip.profile) && (d.tip.kind === 'round' && d.tip.profile.kind === 'gaussian'
             || d.tip.kind === 'procedural' && ['standard', 'radialCurve', 'radialCurveSoftness',
               'gaussian2D', 'curveRectangle', 'curveRectangleSoftness'].includes(String(d.tip.profile.kind))))
         || ['mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle',

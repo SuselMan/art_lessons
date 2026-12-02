@@ -1034,7 +1034,7 @@ def portable_bundle(path,catalog):
         behavior = d.get('behavior') if isinstance(d, dict) else None
         if isinstance(behavior, dict) and 'precision' in behavior:
             from pixel_precision import supports_pixel_precision, valid_pixel_precision
-            if depth or not supports_pixel_precision(d) or not valid_pixel_precision(behavior['precision']):
+            if depth or not valid_pixel_precision(behavior['precision']) or not supports_pixel_precision(d, behavior['precision']):
                 raise ValueError('Invalid portable Pixel precision scope')
         tip=d.get('tip') if isinstance(d,dict) else None
         if isinstance(tip,dict) and 'aspect' in tip and not (

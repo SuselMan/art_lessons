@@ -2,21 +2,25 @@
 from native_timing195 import _native_bool
 import re
 
+PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
+                  'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
+
 _NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
 _UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize', 'color', 'material', 'animation')
 
 
-def supports_pixel_precision(descriptor):
+def supports_pixel_precision(descriptor, policy):
     tip = descriptor.get('tip', {})
     behavior = descriptor.get('behavior', {})
+    bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
     return (
         descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 78, 79, 80, 148, 196, 199, 296, 297)
         and descriptor.get('model') == 'stamp'
         and isinstance(tip, dict)
-        and (tip.get('kind') == 'bitmap' and isinstance(tip.get('imageSampling'), dict)
-             or isinstance(tip.get('profile'), dict)
+        and (tip.get('kind') == 'bitmap' and (('imageSampling' in tip) != (bitmap_size is not None))
+             or bitmap_size is None and isinstance(tip.get('profile'), dict)
              and (tip.get('kind') == 'round' and tip['profile'].get('kind') == 'gaussian'
                   or tip.get('kind') == 'procedural' and tip['profile'].get('kind') in (
                       'standard', 'radialCurve', 'radialCurveSoftness', 'gaussian2D',
@@ -38,14 +42,18 @@ def read_pixel_precision(params):
     auto = _native_bool(params, 'KisPrecisionOption/AutoPrecisionEnabled')
     if not auto and level == 5:
         return None
-    hints = ('PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
-    imprecise = any(_native_bool(params, key) for key in hints)
+    imprecise = any(_native_bool(params, key) for key in PRECISION_KEYS[2:])
     return {'level': level, 'auto': auto, 'imprecisePosition': imprecise}
 
 
 def valid_pixel_precision(policy):
     return (
-        isinstance(policy, dict) and set(policy) == {'level', 'auto', 'imprecisePosition'}
+        isinstance(policy, dict) and set(policy) - {'bitmapSize'} == {'level', 'auto', 'imprecisePosition'}
         and type(policy['level']) is int and 1 <= policy['level'] <= 5
         and type(policy['auto']) is bool and type(policy['imprecisePosition']) is bool
     )
+
+
+def valid_bitmap_size(value):
+    return (isinstance(value, dict) and set(value) == {'width', 'height'}
+            and all(type(side) is int and 1 <= side <= 10000 for side in value.values()))

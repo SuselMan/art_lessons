@@ -43,3 +43,17 @@ class PixelPrecisionTest(unittest.TestCase):
                              {'level': 2, 'auto': False, 'imprecisePosition': False})
             rect = descriptor['tip']['imageSampling']['sourceRect']
             self.assertEqual((rect['width'], rect['height']), (24, 12))
+
+    def test_retains_unpadded_static_mask_dimensions_without_integer_sampling(self):
+        extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / 'image.kpp'
+            path.write_bytes(kpp('<Brush type="png_brush" filename="tip.png"/>', resources=extra))
+            catalog = Catalog(directory / 'output')
+            source = png(Image.new('RGBA', (23, 12), (0, 0, 0, 128)))
+            convert_krita(path, catalog, {'tip.png': source})
+            self.assertEqual(catalog.skipped, [])
+            descriptor = catalog.brushes[0]['descriptor']
+            self.assertNotIn('imageSampling', descriptor['tip'])
+            self.assertEqual(descriptor['behavior']['precision']['bitmapSize'], {'width': 23, 'height': 12})
