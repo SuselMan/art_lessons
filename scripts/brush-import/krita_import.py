@@ -32,8 +32,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
-from brush_numeric import numeric
-from legacy_radius872 import auto_generator_diameter, legacy_radius_generator
+from brush_numeric import numeric, qt_text_int
+from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
 from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
@@ -952,7 +952,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             # Krita reads these five fields with getInt, not getDouble.
             # Preserve original bytes for identity while correcting the local
             # QString/QByteArray conversion used by the texture compiler.
-            from brush_numeric import qt_text_int
             nodes={node.get('name'):node for node in root.findall('param')}
             for key in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight'):
                 field='Texture/Pattern/'+key
@@ -1612,17 +1611,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 'Unknown auto-generator shape or ID resolved with Krita’s rectangle/Gaussian fallback.', 'supported'))
         if generator_id not in ('default', 'soft', 'gauss'):
             generator_id = 'gauss'
-        hardness = clamp((numeric(generator.get('hfade'),1)+numeric(generator.get('vfade'),1))/2)
-        authored_ratio=numeric(generator.get('ratio'),1)
+        horizontal_fade = dom_double(generator.get('hfade', '0.0'), 0)
+        vertical_fade = dom_double(generator.get('vfade', '0.0'), 0)
+        hardness = clamp((horizontal_fade + vertical_fade) / 2)
+        authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
         if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
             raise ValueError('Thin auto-mask ratio below Krita UI minimum')
         if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:
             ratio=authored_ratio;thin_ratio=True
         else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
-        spikes=numeric(generator.get('spikes'),2)
+        spikes = qt_text_int(generator.get('spikes', '2'))
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
-        noise_density=numeric(definition.get('density'),1);noise_randomness=numeric(definition.get('randomness'),0)
+        noise_density = dom_double(definition.get('density', '1.0'), 0)
+        noise_randomness = dom_double(definition.get('randomness', '0.0'), 0)
         if (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and not all(math.isfinite(v)and 0<=v<=1 for v in(noise_density,noise_randomness)):
             raise ValueError('Auto-mask density/randomness outside0..1')
         noise_active=noise_density!=1 or noise_randomness!=0
@@ -1630,10 +1632,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         noise_representable=not noise_active or noise_supported
         gaussian=generator_id=='gauss' and shape=='circle' and(spikes==2 or spikes_supported)
         gaussian_softness_noop=generator_id=='gauss'and (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and enabled(params.get('PressureSoftness'))
-        gaussian_aa=enabled(generator.get('antialiasEdges'))
-        try:
-            hf=float(generator.get('hfade','0'));vf=float(generator.get('vfade','0'))
-        except (TypeError,ValueError): hf=vf=math.nan
+        generator_antialias = bool(qt_text_int(generator.get('antialiasEdges', '0')))
+        gaussian_aa = generator_antialias
+        hf, vf = horizontal_fade, vertical_fade
         valid_fade=all(math.isfinite(v) and 0<=v<=1 for v in (hf,vf))
         native_fade=1-(hf+vf)/2 if valid_fade else math.nan
         if native_fade==0: native_fade=1e-6
@@ -1650,21 +1651,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             d['tip']['hardness']=1
             notes.append(compatibility('gaussianProcedural','Erf radial parameters retained with native AA flag; enabled AA uses scale-aware1px fringe/U8 stencil, disabled AA uses one native radial sample without a bitmap halo. GPU erf precision, subpixel placement and scalar/SIMD rounding require comparison.'))
         elif gaussian:
-            mask=gaussian_circle(numeric(generator.get('hfade'),1),numeric(generator.get('vfade'),1),auto_generator_diameter(generator,10),enabled(generator.get('antialiasEdges')))
+            mask=gaussian_circle(hf, vf, source_size, generator_antialias)
             d['tip']['kind']='bitmap';d['tip']['hardness']=1;d['tip']['mask']=catalog.asset(mask,warnings)
             notes.append(compatibility('gaussianGenerator','Gaussian erf radial profile retained in a static 256px tip; Krita regenerates scale-dependent edge antialiasing and subpixel masks per dab.'))
         # Existing radial lookup and spike shader also support the antialiased
         # circular root Pixel shape. Keep these combinations narrow: no masking
         # child, dynamic softness or threshold; the spiked variant excludes noise.
         radial_aa196=(engine=='paintbrush' and depth==0 and shape=='circle' and spikes_supported
-            and enabled(generator.get('antialiasEdges')) and not noise_active
+            and generator_antialias and not noise_active
             and not enabled(params.get('MaskingBrush/Enabled'))
             and not enabled(params.get('PressureSoftness')) and not enabled(params.get('PressureSharpness'))
             and params.get('CompositeOp','normal')=='normal' and params.get('PaintOpAction','1')!='2'
             and not enabled(params.get('Texture/Pattern/Enabled'))
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
         radial_aa199=(engine=='paintbrush' and (_allow_texture_material or CLONE_RADIAL200.get()) and not COMPONENT190.get() and depth==0 and shape=='circle' and spikes==2
-            and enabled(generator.get('antialiasEdges')) and (not noise_active or not CLONE_RADIAL200.get())
+            and generator_antialias and (not noise_active or not CLONE_RADIAL200.get())
             and not enabled(params.get('MaskingBrush/Enabled'))
             and not enabled(params.get('PressureSoftness')) and not enabled(params.get('PressureSharpness'))
             and params.get('CompositeOp','normal') in ('normal','erase')
@@ -1672,15 +1673,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
         radial_aa297=(engine=='paintbrush' and depth==0 and _allow_texture_material and not COMPONENT190.get()
             and generator_id=='soft' and shape=='circle' and (spikes==2 or spikes_supported)
-            and enabled(generator.get('antialiasEdges'))
+            and generator_antialias
             and (enabled(params.get('PressureSoftness')) or (spikes_supported and noise_active))
             and not any(enabled(params.get(key)) for key in ('MaskingBrush/Enabled','PressureSharpness','Texture/Pattern/Enabled'))
             and params.get('CompositeOp','normal') in ('normal','erase')
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
         soft=(generator_id=='soft' and shape=='circle' and(spikes==2 or spikes_supported)
-              and ((FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()))or radial_aa196 or radial_aa199 or radial_aa297 or not enabled(generator.get('antialiasEdges'))) and noise_representable)
+              and ((FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()))or radial_aa196 or radial_aa199 or radial_aa297 or not generator_antialias) and noise_representable)
         if soft:
-            curve=generator.get('softness_curve','0,0;1,1')
+            curve=generator.get('softness_curve') or '0,1;1,0'
             # Missing checkable Softness means unchecked in native Krita.
             # Checked Pixel Softness uses its own affine basis capability.
             procedural_soft=((engine=='colorsmudge' or not enabled(params.get('PressureSoftness')))
@@ -1695,7 +1696,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     dynamic_soft=bool(softness_controls)and not any(n['status']=='unsupported'for n in notes[start:])
             if dynamic_soft:
                 from softness_curve import compile_softness_basis
-                basis=compile_softness_basis(curve,max(source_size,source_size*numeric(generator.get('ratio'),1)))
+                basis=compile_softness_basis(curve,max(source_size,source_size*authored_ratio))
                 payload=basis['payload'];side=4
                 while side*side<len(payload):side*=2
                 lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
@@ -1705,9 +1706,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('radialCurveSoftness','Native interior-knot softness retained in a bounded affine basis; mix and clamp precede radial interpolation. GPU rounding remains approximate.','supported'))
             elif procedural_soft:
                 d['tip']['kind']='procedural';d['tip']['hardness']=1
-                authored_long_axis=max(source_size,source_size*numeric(generator.get('ratio'),1))
+                authored_long_axis=max(source_size,source_size*authored_ratio)
                 d['tip']['profile']=radial_curve_lookup(curve,authored_long_axis,catalog,warnings)
-                if (FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()) or radial_aa196 or radial_aa199 or radial_aa297):d['tip']['profile']['antialias']=enabled(generator.get('antialiasEdges'))
+                if (FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()) or radial_aa196 or radial_aa199 or radial_aa297):d['tip']['profile']['antialias']=generator_antialias
                 d['version']=196 if radial_aa196 else 199 if radial_aa199 else 31
                 notes.append(compatibility('radialCurveProfile','Native authored-diameter4x R+2 squared-radius LUT retained as packed UNORM32BE before mask quantization; physical geometry remains independent. GPU precision/subpixel and scalar/SIMD rounding require native comparison.'))
             else:
@@ -1735,14 +1736,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         standard=(default_generator and shape in ('circle','rect') and(spikes==2 or spikes_supported)
             and noise_representable and softness_supported)
         if standard:
-            horizontal=numeric(generator.get('hfade'),0)
-            vertical=numeric(generator.get('vfade'),0)
+            horizontal = horizontal_fade
+            vertical = vertical_fade
             if not 0<=horizontal<=1 or not 0<=vertical<=1:
                 raise ValueError('Native standard mask fade outside0..1')
             d['tip'].pop('mask',None)
             d['tip']['kind']='procedural'
             d['tip']['profile']={'kind':'standard','shape':'ellipse' if shape=='circle' else 'rectangle',
-                'horizontalFade':horizontal,'verticalFade':vertical,'antialias':enabled(generator.get('antialiasEdges'))}
+                'horizontalFade':horizontal,'verticalFade':vertical,'antialias':generator_antialias}
             notes.append(compatibility('standardMaskProfile','Independent axial fade and physical-size U8 scalar1/3/6 antialias sampling retained; scalar/SIMD rounding and undefined hard-circle boundary require comparison.'))
         elif default_generator:
             notes.append(compatibility('standardMaskProfile','Dynamic/nonunit softness, spikes, per-pixel density or randomness remain unsupported; legacy mask approximation retained.','unsupported'))
@@ -1755,9 +1756,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             rectangle_profile={'kind':'gaussian2D','shape':'rectangle'if shape=='rect'else'ellipse','horizontalFade':hf,'verticalFade':vf,'antialias':gaussian_aa}
         new_curve=((engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))and generator_id=='soft'and shape=='rect'and(spikes==2 or spikes_supported)and noise_representable and not enabled(params.get('PressureSharpness')))
         if new_curve:
-            curve=generator.get('softness_curve','0,0;1,1')
+            curve=generator.get('softness_curve') or '0,1;1,0'
             if not enabled(params.get('PressureSoftness')):
-                rectangle_profile={**radial_curve_lookup(curve,source_size,catalog,warnings,rectangle=True),'kind':'curveRectangle','antialias':enabled(generator.get('antialiasEdges'))}
+                rectangle_profile={**radial_curve_lookup(curve,source_size,catalog,warnings,rectangle=True),'kind':'curveRectangle','antialias':generator_antialias}
             else:
                 softness_value=numeric(params.get('SoftnessValue'),1)
                 if not math.isfinite(softness_value)or not 0<=softness_value<=1:raise ValueError('Native Softness value outside0..1')
@@ -1768,7 +1769,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     basis=compile_softness_basis(curve,source_size,rectangle=True);payload=basis['payload'];side=4
                     while side*side<len(payload):side*=2
                     lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
-                    rectangle_profile={'kind':'curveRectangleSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':enabled(generator.get('antialiasEdges'))}
+                    rectangle_profile={'kind':'curveRectangleSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':generator_antialias}
         if rectangle_profile:
             d['tip'].pop('mask',None);d['tip'].pop('maskBounds',None);d['tip']['kind']='procedural';d['tip']['hardness']=1;d['tip']['profile']=rectangle_profile
             d['version']=max(d['version'],{'gaussian2D':78,'curveRectangle':79,'curveRectangleSoftness':80}[rectangle_profile['kind']])

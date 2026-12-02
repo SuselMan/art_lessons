@@ -187,6 +187,25 @@ class KritaTests(unittest.TestCase):
             self.assertEqual(c.brushes[0]['descriptor']['behavior']['spacing'],{'mode':'kritaAuto','coefficient':.8})
             self.assertEqual(c.brushes[0]['descriptor']['spacing'],.1)
 
+    def test_soft_generator_factory_defaults_match_explicit_native_curve(self):
+        for shape in ('circle', 'rct'):
+            with self.subTest(shape=shape), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                descriptors = []
+                fields = ('', 'softness_curve="" antialiasEdges="true"',
+                          'softness_curve="0,1;1,0" antialiasEdges="0"')
+                for index, field in enumerate(fields):
+                    preset = root / f'soft-{index}.kpp'
+                    preset.write_bytes(kpp(
+                        f'<Brush type="auto_brush"><MaskGenerator id="soft" type="{shape}" '
+                        f'diameter="12" {field}/></Brush>'
+                    ))
+                    catalog = convert.Catalog(root / f'out-{index}')
+                    convert_krita(preset, catalog)
+                    self.assertEqual(catalog.skipped, [])
+                    descriptors.append(catalog.brushes[0]['descriptor']['tip']['profile'])
+                self.assertEqual(descriptors, [descriptors[0]] * len(fields))
+
     def test_gaussian_profile_is_symmetric_monotonic_and_not_linear_hardness(self):
         image=gaussian_circle(.15,.15,10)
         self.assertEqual(image.getpixel((0,0)),0)
