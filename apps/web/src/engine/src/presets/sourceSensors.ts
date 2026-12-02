@@ -27,6 +27,18 @@ export interface SourceSensorLaw {
 }
 const fuzzyNull = (value: number): boolean => Math.abs(value) <= 1e-12
 const bound = (value: number): number => Math.max(-1, Math.min(value, 1))
+/** Normalized Ascension input, before applying the sensor curve. */
+export function kritaTiltDirection(xTilt: number, yTilt: number, offset = 0): number {
+  let direction = fuzzyNull(xTilt) && fuzzyNull(yTilt)
+    ? -(xTilt >= 0 ? 1 : -1) * (yTilt >= 0 ? 1 : -1) * (Math.PI / 2)
+    : Math.atan2(-xTilt, yTilt)
+  if (!fuzzyNull(offset)) {
+    direction += offset * Math.PI / 180
+    if (direction < -Math.PI) direction += 2 * Math.PI
+    else if (direction > Math.PI) direction -= 2 * Math.PI
+  }
+  return direction / (2 * Math.PI) + .5
+}
 /** Scalar native value(info) laws. No curves or random draws in this layer.
  * Transcendental qreal libm conformance is bounded by the recorded CPU fixture;
  * browser input normalization/Qt pen packet interpretation is a separate law. */
@@ -45,17 +57,7 @@ export function sourceSensorValue(law: SourceSensorLaw, input: SourceSensorInput
       if (result > 1) result -= 1
       return result
     }
-    case 'tiltDirection': {
-      let direction = fuzzyNull(input.xTilt) && fuzzyNull(input.yTilt)
-        ? -(input.xTilt >= 0 ? 1 : -1) * (input.yTilt >= 0 ? 1 : -1) * (Math.PI / 2)
-        : Math.atan2(-input.xTilt, input.yTilt)
-      if (!fuzzyNull(input.tiltDirectionOffset)) {
-        direction += input.tiltDirectionOffset * Math.PI / 180
-        if (direction < -Math.PI) direction += 2 * Math.PI
-        else if (direction > Math.PI) direction -= 2 * Math.PI
-      }
-      return -1 + 2 * (direction / (2 * Math.PI) + .5)
-    }
+    case 'tiltDirection': return -1 + 2 * kritaTiltDirection(input.xTilt, input.yTilt, input.tiltDirectionOffset)
     case 'tiltElevation': {
       const x = bound(input.xTilt / 60), y = bound(input.yTilt / 60)
       const e = Math.abs(x) > Math.abs(y) ? Math.sqrt(1 + y * y) : Math.sqrt(1 + x * x)

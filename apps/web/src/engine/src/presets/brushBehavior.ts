@@ -1,3 +1,4 @@
+import { kritaTiltDirection } from './sourceSensors'
 import {hasHatchingWashGihScope,sampleBrushGradient} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasAdapterSensor872Scope,hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
@@ -412,7 +413,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
       : d.control === 'azimuth' ? turn(penTilt(dab).azimuth)
       // Raw tilt-axis direction is a separate input convention from the
       // physical slope azimuth. A vertical pen has a defined reference.
-      : d.control === 'tiltDirection' ? (Math.PI + (dab.tiltX === 0 && dab.tiltY === 0 ? -Math.PI / 2 : Math.atan2(-dab.tiltX,dab.tiltY))) / (2 * Math.PI)
+      : d.control === 'tiltDirection' ? kritaTiltDirection(dab.tiltX, dab.tiltY)
     : d.control === 'tilt' ? clamp(penTilt(dab).angle/(Math.PI/2))
       : d.control === 'speed' ? dab.normalizedSpeed ?? clamp(speed / 2)
         : d.control === 'time' ? d.periodic ? ((dab.sourceTime! % d.period!) / d.period!) : Math.min(dab.sourceTime!,d.period!)/d.period!

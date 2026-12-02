@@ -90,6 +90,8 @@ describe('v2 logical brush state', () => {
     const input={...dabs[0],tiltX:0,tiltY:0},state=beginBrushBehavior(input)
     const value=(x:number,y:number)=>brushDynamicValue({control:'tiltDirection',minimum:0,jitter:0},{...input,tiltX:x,tiltY:y},state,0)
     expect(value(0,0)).toBe(.25)
+    expect(value(1e-13,1e-13)).toBe(.25)
+    expect(value(-1e-13,1e-13)).toBe(.75)
     expect(value(45,0)).toBe(.25)
     expect(value(-45,0)).toBe(.75)
     expect(value(0,45)).toBe(.5)
