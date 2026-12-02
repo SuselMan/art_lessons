@@ -377,10 +377,13 @@ def gih(data, preserve_color=False):
                 if mode not in KRITA_GIH_SELECTIONS:
                     mode='constant'
                 rank=int(params.get(f'rank{axis}','0'))
-                # A constant axis always contributes index zero. A zero rank
-                # is skipped in native stride calculation, equivalent to one.
-                if mode=='constant' and rank==0:
+                # Native stride calculation skips a zero rank. Except for
+                # Random, these axes always contribute zero at rank zero.
+                # Preserve Angular's movement gate with a one-frame axis.
+                if rank==0 and mode!='random':
                     rank=1
+                    if mode!='angular':
+                        mode='constant'
                 if not 1<=rank<=256:
                     raise ValueError('Unsupported GIH dimension rank')
                 dimensions.append({'mode':mode,'rank':rank})
