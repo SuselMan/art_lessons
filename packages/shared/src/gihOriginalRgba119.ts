@@ -7,7 +7,7 @@ function hasOriginalSensorRgbaScope(value:unknown,minVersion:number,geometry:boo
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!record(value)||typeof value.version!=='number'||!Number.isInteger(value.version)||value.version<minVersion||value.model!=='stamp'||value.paperInteraction!==0||!record(value.tip)||!record(value.behavior))return false
  const d=value,t=d.tip as Record<string,unknown>,b=d.behavior as Record<string,unknown>,a=t.animation,c=t.color
- if(t.kind!=='bitmap'||!record(a)||!['angular','xtilt','ytilt','dimensions'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||kind==='rgba'&&(!record(c)||Object.keys(c).length!==2||Object.keys(c).some(k=>k!=='planes'&&k!=='frames')))return false
+ if(t.kind!=='bitmap'||!record(a)||(!['angular','xtilt','ytilt','dimensions'].includes(String(a.mode))&&!(lightness&&geometry&&['incremental','random','pressure','velocity'].includes(String(a.mode))))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||kind==='rgba'&&(!record(c)||Object.keys(c).length!==2||Object.keys(c).some(k=>k!=='planes'&&k!=='frames')))return false
  const material=t.material
  if(lightness&&(t.color!==undefined||!record(material)||Object.keys(material).some(k=>!['kind','gray','grayFrames','strength'].includes(k))||material.kind!=='lightness'||!Array.isArray(material.grayFrames)||material.grayFrames.length!==a.frames.length))return false
  if(gradient&&(!record(c)||Object.keys(c).length!==1||!record(c.gradient)||c.gradient.sampling!=='filteredGray-v1'||Object.keys(c.gradient).length!==3||Object.keys(c.gradient).some(k=>!['gray','grayFrames','sampling'].includes(k))))return false
@@ -57,8 +57,16 @@ function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,
   const product=dims.reduce((n,v)=>n*Number(v.rank),1)
   const rankOne=dims.some(v=>v.rank===1)
   if(dims.every(v=>v.mode==='constant')||product>(rankOne?1024:256)||a.nativePipeCells===undefined&&frames.length>product+(rankOne?dims[0].rank-1:0))return false
- }else if(!integerRank(a.rank)||a.nativePipeCells===undefined&&frames.length>Number(a.rank)||a.dimensions!==undefined||a.randomPolicy!==undefined)return false
- const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=uses('random')
+ }else{
+  const unranked=a.mode==='incremental'||a.mode==='random'
+  if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
+  if(unranked){
+   if(a.rank!==undefined)return false
+  }else if(a.mode==='pressure'||a.mode==='velocity'){
+   if(typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>(a.mode==='pressure'?2147483647:256)||a.nativePipeCells===undefined&&frames.length>a.rank)return false
+  }else if(!integerRank(a.rank)||a.nativePipeCells===undefined&&frames.length>Number(a.rank))return false
+ }
+ const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=a.mode==='dimensions'&&uses('random')
  if(angular?a.cursorPolicy!=='first-request-v1':a.cursorPolicy!==undefined)return false
  if(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)return false
  if(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined)return false

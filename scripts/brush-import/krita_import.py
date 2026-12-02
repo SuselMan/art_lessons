@@ -1560,7 +1560,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 _native_sampling_candidate['animatedAlpha184']=bool(application==0 and not pipe['coloured'] and all(frame.mode=='L'for frame in pipe['frames']) and 2<=len(frames)<=1024 and len({frame.size for frame in frames})==1 and all(max(frame.size)<=512 for frame in frames))
             unequal=len({frame.size for frame in frames})!=1
             alignment_frames_equal=not unequal
-            unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']!='constant'and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             unequal_gradient_gih126=bool(unequal and len(frames)>=2 and gradient_gray and application==3 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             if unequal:
                 if not (COMPONENT193.get()or COMPONENT194.get())and(engine!='paintbrush' or material_gray and not unequal_lightness_gih124 or gradient_gray and not unequal_gradient_gih126 or (pipe['coloured'] and application!=0 and not stamp_images and not unequal_lightness_gih124 and not unequal_gradient_gih126)):
@@ -2918,7 +2918,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=max(d['version'],123)
         if not COMPONENT190.get()and (not is_equal_lightness_gih123(d)):raise ValueError('Equal Lightness sensor requires123 closed scope')
         notes.append(compatibility('gihEqualSensorLightness','Equal native LIGHTNESSMAP frames retain selected adjusted gray and alpha under123 sensor policies, using existing paired material packing and required finite bank readiness. Native ICC, subpixel filtering and byte projection differ.'))
-    if d['tip'].get('animation',{}).get('mode')in('angular','xtilt','ytilt','dimensions')and'geometry'in d['tip']['animation']and d['tip'].get('material',{}).get('kind')=='lightness':
+    if 'geometry' in d['tip'].get('animation',{}) and d['tip'].get('material',{}).get('kind')=='lightness':
         d['version']=max(d['version'],124)
         if not COMPONENT190.get()and (not is_unequal_lightness_gih124(d)):raise ValueError('Unequal Lightness sensor requires124 closed scope')
         notes.append(compatibility('gihUnequalSensorLightness','Original selected LIGHTNESSMAP gray/alpha and118 physical geometry retained under124; existing per-size material groups and required finite readiness reused. Native ICC/filtering and byte projection differ.'))

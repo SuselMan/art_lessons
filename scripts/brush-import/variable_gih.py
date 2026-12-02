@@ -13,13 +13,15 @@ def same_bounds(actual,expected):
     return isinstance(actual,dict) and set(actual)==set(expected) and all(type(actual[k])in(int,float) and math.isfinite(actual[k]) and actual[k]==v and not(v==0 and math.copysign(1,actual[k])<0) for k,v in expected.items())
 
 def _is_sensor_original_rgba(d,equal,kind='rgba'):
-    lightness=kind=='lightness';gradient=kind=='gradient'
     """Common metadata eligibility; canonical sizes/padding/selectors validate later."""
+    lightness=kind=='lightness';gradient=kind=='gradient'
+    modes=('angular','xtilt','ytilt','dimensions')
+    if lightness and not equal:modes+=('incremental','random','pressure','velocity')
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']<(125 if gradient and equal else 126 if gradient else 123 if lightness and equal else 124 if lightness else 121 if equal else 119) or d.get('model')!='stamp'or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
     if not isinstance(t,dict)or not isinstance(b,dict):return False
     a=t.get('animation');c=t.get('color')
-    if t.get('kind')!='bitmap'or not isinstance(a,dict)or a.get('mode')not in('angular','xtilt','ytilt','dimensions')or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=(1024 if a.get('mode')=='dimensions' else 256) or kind=='rgba' and(not isinstance(c,dict)or set(c)!={'planes','frames'}):return False
+    if t.get('kind')!='bitmap'or not isinstance(a,dict)or a.get('mode')not in modes or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=(1024 if a.get('mode')=='dimensions' else 256) or kind=='rgba' and(not isinstance(c,dict)or set(c)!={'planes','frames'}):return False
     if equal:
         if 'geometry'in a:return False
     elif not isinstance(a.get('geometry'),dict)or a['geometry'].get('version')!=1 or not isinstance(a['geometry'].get('frames'),list)or len(a['geometry']['frames'])!=len(a['frames']):return False
