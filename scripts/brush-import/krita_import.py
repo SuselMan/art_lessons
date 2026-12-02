@@ -4407,7 +4407,10 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
         presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
         if 'META-INF/manifest.xml' in archive_names:
-            presets=sorted(versions[-1] for versions in _bundle_version_groups(presets))
+            # Both Krita KPP and the MyPaint plugin register under
+            # PaintOpPresets; an extension alone does not set the type.
+            registered_presets = (name for name in presets if name.startswith('paintoppresets/'))
+            presets = sorted(versions[-1] for versions in _bundle_version_groups(registered_presets))
         for name in presets:
             try:
                 if name.lower().endswith('.myb'):
