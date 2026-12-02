@@ -75,7 +75,7 @@ import {isPaintedBlur,planPaintedBlur} from './kritaPaintedBlur'
 import{planGaussian153,planNativeBlur,planSoftBlur}from'./filterGaussian153Plan'
 import{hasSprayRectangleNoise155Scope}from'@grafetto/shared'
 import{planCloneHealing152}from'./cloneHealing152Math'
-import{cloneSourceOffset152,nativeCloneSourceOffset}from'./cloneHealing152Request'
+import{cloneSourceOffset152,nativeCloneSourceOffset,preciseCloneSourceOffset}from'./cloneHealing152Request'
 
 import{CanonicalBeginBlocked}from'./CanonicalBeginRuntime'
 import{CloneHealingPass152}from'./CloneHealingPass152'
@@ -147,7 +147,7 @@ import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { wetMixStep } from '../presets/wetMix'
 import type { PencilPreset } from '../presets/pencilPresets'
-import { applyPixelPrecision } from './pixelPrecision'
+import { applyPixelPrecision, pixelPrecisionAllocation } from './pixelPrecision'
 import { beginBrushBehavior, behaviorStampsForDab, secondaryBrushDabs, splitBrushTail, type BehaviorPlaced, type BehaviorStamp, type BrushBehaviorState, type SecondarySamplingState } from '../presets/brushBehavior'
 import { digitalBrushCeiling, brushDabRandom, curveAt, type BrushPressureSettings } from '../presets/digitalBrushPresets'
 import type { BrushTextureId, TipMaskId } from '../presets/tipMasks'
@@ -1065,6 +1065,23 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     this.bristleRequests.assertInkPrepared(brush.bristle.ink,!brush.bristle.antialias&&!brush.bristle.compositing,true)
   }
 
+ private placeClonePrecision(brush: BrushDescriptor, stamp: BehaviorStamp & { radius: number }, state: BrushBehaviorState) {
+  const { precision, mirror } = brush.behavior!
+  if (!precision) return undefined
+  const frame = pixelPrecisionAllocation(stamp, {
+   sourceRect: brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
+   spikes: brush.tip.autoShape?.spikes,
+   mirrorX: mirror?.horizontal && stamp.flipX < 0,
+   mirrorY: mirror?.vertical && stamp.flipY < 0,
+  })
+  const cache = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, { frame })
+  state.pixelPrecisionDab = cache
+  return {
+   rect: { minX: frame.x, minY: frame.y, maxX: frame.x + cache.width, maxY: frame.y + cache.height },
+   hotspot: frame.hotspot,
+  }
+ }
+
  private paintHealing152Requests(target:BrushTarget,dabs:readonly Dab[],preset:PencilPreset,brush:BrushDescriptor,pressure:BrushPressureSettings,color:[number,number,number],scratch:BehaviorScratch,finish:boolean,endpoint:(Dab&{baseSize:number})|undefined,execution:BrushExecutionContext|undefined,runtime:CanonicalBeginRuntime):void{
   assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution);if(scratch.brushBehavior)assertSameBrushExecutionContext(scratch.brushBehavior.execution,execution)
   if(!this.healingPass||!this.ctx.acquireSprayScratch||!this.ctx.reserveCanonicalBeginSource)throw Error('Healing152 resources unavailable')
@@ -1072,12 +1089,22 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   for(const dab of dabs){
    const prior=scratch.brushBehavior,base=prior?structuredClone(prior):beginBrushBehavior(dab,execution),probe=structuredClone(base),stamps=behaviorStampsForDab(brush,dab,probe,color)
    let full:BrushBounds|undefined
-   for(const stamp of stamps){const radius=stamp.size*preset.sizeMultiplier*.5;if(radius<=0)continue;const box=brushFootprintBounds(stamp.x,stamp.y,radius,stamp.aspect,stamp.angle,0);if(box)full=unionBounds(full,box)}
+   let precise: ReturnType<BrushBehaviorPainter['placeClonePrecision']> = undefined
+   for (const stamp of stamps) {
+    const radius = stamp.size * preset.sizeMultiplier * .5
+    if (radius <= 0) continue
+    if (brush.behavior?.precision && radius < .25) continue
+    precise = brush.behavior?.precision ? this.placeClonePrecision(brush, { ...stamp, radius }, probe) : undefined
+    const box = precise?.rect ?? brushFootprintBounds(stamp.x, stamp.y, radius, stamp.aspect, stamp.angle)
+    if (box) full = unionBounds(full, box)
+   }
    if(!full){scratch.brushBehavior=probe;accepted++;continue}
    // Full logical mask allocation, NEVER tileclip or alpha nonzero ROI.
    const rect={minX:Math.floor(full.minX),minY:Math.floor(full.minY),maxX:Math.ceil(full.maxX),maxY:Math.ceil(full.maxY)},source=scratch.canonicalSource!
    try{if(!planCloneHealing152(rect)){scratch.brushBehavior=probe;accepted++;continue}}catch(error){if(error instanceof RangeError)throw new CanonicalBeginBlocked({kind:'notReady',reason:'resource',retryKey:source.binding.prefixKey+':healing-geometry',detail:'geometry'},accepted);throw error}
-   const offset=brush.cloneSourceOrigin?nativeCloneSourceOffset(full,execution!.brushSource!.clone!,brush.clone!.moveSourcePoint):cloneSourceOffset152(rect,dab,execution!.brushSource!.clone!,brush.clone!.moveSourcePoint)
+   const cloneSource = execution!.brushSource!.clone!, follows = brush.clone!.moveSourcePoint
+   const offset = precise ? preciseCloneSourceOffset(precise.rect, precise.hotspot, cloneSource, follows)
+    : brush.cloneSourceOrigin ? nativeCloneSourceOffset(full, cloneSource, follows) : cloneSourceOffset152(rect, dab, cloneSource, follows)
    const tiles=target.resolveForPaint(rect);source.assertCurrent();if(scratch.brushBehavior!==prior)throw Error('Healing gesture changed during recovery')
    let staged=base
    const destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>=[]
@@ -1535,8 +1562,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       })
     })
     const precision = behavior.precision
+    const clonePrecision = precision && brush.clone
+      ? new WeakMap<BehaviorPlaced, NonNullable<ReturnType<BrushBehaviorPainter['placeClonePrecision']>>>() : undefined
     if (precision) for (const stamp of incoming) {
       if (tangentLine195 && stamp.segmentLength !== undefined) continue
+      if (clonePrecision) {
+        const placement = this.placeClonePrecision(brush, stamp, state)
+        if (placement) clonePrecision.set(stamp, placement)
+        continue
+      }
       const frame = gihFrames ? variableGihStamp(brush, gihFrames, stamp) : undefined
       state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, {
         frame,
@@ -2097,7 +2131,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const source=execution?.brushSource?.clone
         if(!source)throw Error('Clone requires a recorded source')
         const footprint=brush.cloneSourceOrigin&&stamps[0]?footprintFor(stamps[0],0):undefined
-        const offset=footprint?nativeCloneSourceOffset(footprint,source,brush.clone.moveSourcePoint):undefined
+        const precision = stamps[0] && clonePrecision?.get(stamps[0])
+        const offset = precision ? preciseCloneSourceOffset(precision.rect, precision.hotspot, source, brush.clone.moveSourcePoint)
+          : footprint ? nativeCloneSourceOffset(footprint, source, brush.clone.moveSourcePoint) : undefined
         const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original,erase:cloneErase}:undefined
         ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset,indirect)
         continue

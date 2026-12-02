@@ -11,8 +11,14 @@ export function nativeCloneSourceOffset(footprint:WorldRect,source:NonNullable<B
  const width=footprint.maxX-footprint.minX, height=footprint.maxY-footprint.minY
  const halfWidth=Math.max(1,width)/2, halfHeight=Math.max(1,height)/2
  const x=Math.floor(footprint.minX+width/2-halfWidth), y=Math.floor(footprint.minY+height/2-halfHeight)
+ return preciseCloneSourceOffset({minX:x,minY:y},{x:halfWidth,y:halfHeight},source,aligned)
+}
+
+/** DuplicateOp uses the placed dab rect's origin but takes a fixed source's
+ * hotspot from the current requested shape, even if its dab hits the cache. */
+export function preciseCloneSourceOffset(rect:Pick<WorldRect,'minX'|'minY'>,hotspot:{x:number;y:number},source:NonNullable<BrushSourceContext['clone']>,aligned:boolean):{x:number;y:number}{
  return {
-   x:cloneSourceRound152(aligned?x+source.offsetX:source.x-halfWidth)-x,
-   y:cloneSourceRound152(aligned?y+source.offsetY:source.y-halfHeight)-y,
+  x:cloneSourceRound152(aligned?rect.minX+source.offsetX:source.x-hotspot.x)-rect.minX,
+  y:cloneSourceRound152(aligned?rect.minY+source.offsetY:source.y-hotspot.y)-rect.minY,
  }
 }

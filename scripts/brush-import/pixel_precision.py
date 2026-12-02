@@ -5,10 +5,10 @@ import re
 PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
                   'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
 
-PRECISION_ENGINES = ('paintbrush', 'tangentnormal')
+PRECISION_ENGINES = ('paintbrush', 'tangentnormal', 'duplicate')
 
 _NON_STAMP = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
-              'particle', 'experiment', 'dyna', 'deform', 'filter', 'clone', 'mypaint', 'wet')
+              'particle', 'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
 _UNSUPPORTED_TIP = ('autoNoise', 'generatorSize')
 
@@ -17,11 +17,17 @@ def supports_pixel_precision(descriptor, policy):
     tip = descriptor.get('tip', {})
     behavior = descriptor.get('behavior', {})
     bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
-    has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
+    animation = tip.get('animation') if isinstance(tip, dict) else None
+    variable_frame = isinstance(animation, dict) and 'geometry' in animation
+    has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or variable_frame)
     tangent = descriptor.get('tangentNormal')
+    clone = descriptor.get('clone')
     version = descriptor.get('version')
     if tangent is not None:
         accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
+    elif clone is not None:
+        accepted_version = (isinstance(clone, dict) and isinstance(descriptor.get('cloneSourceOrigin'), dict) and not variable_frame
+                            and version in (54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294))
     else:
         accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297)
     return (

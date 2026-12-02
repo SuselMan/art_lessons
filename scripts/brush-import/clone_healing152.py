@@ -11,7 +11,7 @@ def clone_healing152_scope(d):
         if not clone_texture218_scope(d):return False
     if t.get('kind')not in('round','bitmap','procedural')or any(k in t for k in('color','material','imageSampling','animation','autoNoise','autoShape')):return False
     from clone_projection149 import uses_native_clone_erase
-    allowed={'version','rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness'}
+    allowed={'version','rendering','spacing','rotation','mirror','dynamics','modulations','strokeInput','speedInput','falloff','softness','precision'}
     if timed:allowed.add('timing')
     if uses_native_clone_erase(d):allowed.add('erase')
     if b.get('version')!=2 or set(b)-allowed:return False
