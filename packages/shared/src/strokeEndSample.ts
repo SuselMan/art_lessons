@@ -1,6 +1,6 @@
 import { isGeneratorInputStrokeChunk264 } from './generatorInputOperations.wip.js'
 import{isSourceTwist,isSourceTangentialPressure}from './recordedPenInput.js'
-import { isDabSourceSize, isDabSourceScale, isDabSourceAngle, isDabSourceTime, packDabs, unpackDabs, packEndpointBaseSize, unpackEndpointBaseSize } from './dabCodec.js'
+import { isDabSourceSize, isDabSourceScale, isDabSourceAngle, isDabSourceTime, isDabNormalRotation, packDabs, unpackDabs, packEndpointBaseSize, unpackEndpointBaseSize } from './dabCodec.js'
 import type { Dab, StrokeOperation } from './stroke.js'
 import type { Operation } from './operations.js'
 
@@ -8,7 +8,7 @@ import type { Operation } from './operations.js'
 export function isStrokeEndSample(value:unknown):value is Dab & {baseSize:number} {
   if(!value || typeof value!=='object' || Array.isArray(value))return false
   const v=value as Record<string,unknown>
-  const fields=['x','y','pressure','tiltX','tiltY','size','aspectRatio','angle','opacity','t','baseSize','normalizedSpeed','sourceSize','sourceScale','sourceAngle','sourceTime','sourceTwist','sourceTangentialPressure','markerSourceSize','markerSourceScale','generatorDiameter','generatorSourceScale']
+  const fields=['x','y','pressure','tiltX','tiltY','size','aspectRatio','angle','opacity','t','baseSize','normalizedSpeed','sourceSize','sourceScale','sourceAngle','sourceTime','sourceTwist','sourceTangentialPressure','markerSourceSize','markerSourceScale','generatorDiameter','generatorSourceScale','normalRotation']
   if(Object.keys(v).some(k=>!fields.includes(k)))return false
   const number=(key:string,min:number,max:number)=>typeof v[key]==='number' && Number.isFinite(v[key]) && v[key]>=min && v[key]<=max
   return number('x',-1e8,1e8) && number('y',-1e8,1e8) && number('pressure',0,1)
@@ -22,6 +22,7 @@ export function isStrokeEndSample(value:unknown):value is Dab & {baseSize:number
     && (v.sourceAngle===undefined || isDabSourceAngle(v.sourceAngle))
     && (v.sourceTwist===undefined||isSourceTwist(v.sourceTwist))
     && (v.sourceTangentialPressure===undefined||isSourceTangentialPressure(v.sourceTangentialPressure))
+    && (v.normalRotation===undefined || isDabNormalRotation(v.normalRotation))
     && (v.sourceTime===undefined || isDabSourceTime(v.sourceTime))
     && (v.sourceScale===undefined || isDabSourceScale(v.sourceScale))
     && ((v.markerSourceSize===undefined && v.markerSourceScale===undefined) || isDabSourceSize(v.markerSourceSize) && isDabSourceScale(v.markerSourceScale))
@@ -64,12 +65,12 @@ export function canonicalStrokeStorage(op: Operation): Operation {
   if(op.generatorInput264!==undefined && !isGeneratorInputStrokeChunk264(op))throw Error('generator input: invalid operation')
   if(!hasValidStrokeEndSample(op))throw Error('endpoint: invalid operation')
   let result=op
-  if(op.dabs?.some(d=>d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
+  if(op.dabs?.some(d=>d.normalRotation!==undefined||d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
     if(op.dabsPacked!==undefined)throw Error('dabs: conflicting representations')
     const {dabs,...rest}=result
     result={...rest,dabsPacked:packDabs(dabs!)}
   }
-  if(op.strokeEndSample && (op.strokeEndSample.generatorDiameter!==undefined||op.strokeEndSample.generatorSourceScale!==undefined||op.strokeEndSample.markerSourceSize!==undefined||op.strokeEndSample.markerSourceScale!==undefined||op.strokeEndSample.sourceAngle!==undefined||op.strokeEndSample.sourceTime!==undefined||op.strokeEndSample.sourceTwist!==undefined||op.strokeEndSample.sourceTangentialPressure!==undefined)){
+  if(op.strokeEndSample && (op.strokeEndSample.normalRotation!==undefined||op.strokeEndSample.generatorDiameter!==undefined||op.strokeEndSample.generatorSourceScale!==undefined||op.strokeEndSample.markerSourceSize!==undefined||op.strokeEndSample.markerSourceScale!==undefined||op.strokeEndSample.sourceAngle!==undefined||op.strokeEndSample.sourceTime!==undefined||op.strokeEndSample.sourceTwist!==undefined||op.strokeEndSample.sourceTangentialPressure!==undefined)){
     const {strokeEndSample:sample,...rest}=result
     result={...rest,strokeEndSamplePacked:packStrokeEndSample(sample!)}
   }

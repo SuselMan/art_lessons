@@ -7673,9 +7673,10 @@ export class PencilEngine implements PencilEngineAPI {
       this._airbrushTimer=null
       if(this._authorProducer!==session || session.ended || this._destroyed || this._contextLost || this.gl.isContextLost())return
       const time=this._captureAuthorTime(session,performance.now())
-      if(session.hold)session.hold.times.push(time)
+      const cameraAngle=session.snapshot.brushSource?.normalRotation===undefined?session.cameraAngle:this._authorCameraAngle
+      if(session.hold?.cameraAngle===cameraAngle)session.hold.times.push(time)
       else {
-        const hold={times:[time],input:timing?.version===2?{...session.input,speed:0,viewSpeed:0,normalizedSpeed:0}:{...session.input},cameraAngle:session.cameraAngle};session.hold=hold
+        const hold={times:[time],input:timing?.version===2?{...session.input,speed:0,viewSpeed:0,normalizedSpeed:0}:{...session.input},cameraAngle};session.hold=hold
         const owner=this
         this._authorInput.enqueue(function*(){
           try {
@@ -7800,7 +7801,10 @@ export class PencilEngine implements PencilEngineAPI {
         owner._lastPointerX=input.x;owner._lastPointerY=input.y;owner._lastPointerPressure=input.pressure
         owner._lastPointerTiltX=input.tiltX;owner._lastPointerTiltY=input.tiltY
         yield* owner._paintTimedInput(input,time,input.speed,cameraAngle,'real')
-      }else owner._executeAuthorMove(input,true)
+      }else {
+        owner._dabs.cameraAngle=cameraAngle
+        owner._executeAuthorMove(input,true)
+      }
     })
   }
   private _onEnd(e:PointerData):void {
@@ -7814,12 +7818,13 @@ export class PencilEngine implements PencilEngineAPI {
     if(this._authorInputError!==undefined)return
     const now=e.dispatchTime ?? performance.now(),session=this._authorProducer
     if(!session){this._executeAuthorEnd(e);this._wakeGridResources();return}
-    const time=this._captureAuthorTime(session,now),input={...e},held={...session.input}
+    const time=this._captureAuthorTime(session,now),input={...e},held={...session.input},cameraAngle=this._authorCameraAngle
     session.ended=true;session.hold=undefined
     this._stopAirbrush()
     const owner=this,endingGrid=this._gridAuthor
     this._authorInput.enqueue(function*(){
       if(owner._dabs.timing && owner._dabs.timing.version!==2 && !input.cancelled)yield* owner._paintTimedInput(held,time,0,session.cameraAngle)
+      if(session.snapshot.brushSource?.normalRotation!==undefined)owner._dabs.cameraAngle=cameraAngle
       owner._executeAuthorEnd(input,time,true)
       owner._wakeGridResources()
       if(!endingGrid||!owner._authorInput.isParked){

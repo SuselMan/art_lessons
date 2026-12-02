@@ -13,7 +13,7 @@ export function tangentNormalColor(option:BrushTangentNormal,dab:Dab,canvasRotat
   if(option.direction==='rotation' && (typeof dab.sourceTwist!=='number'||!Number.isFinite(dab.sourceTwist)))throw Error('Missing recorded Tangent twist')
   let direction=option.direction==='rotation'?dab.sourceTwist!:option.direction==='direction'?path:option.direction==='mix'?tilt*(1-option.mix)+path*option.mix:tilt
   if(option.direction==='direction')elevation=0
-  else direction-=canvasRotation*180/Math.PI
+  else direction-=(dab.normalRotation??canvasRotation)*180/Math.PI
   elevation=Math.trunc(elevation*option.elevationSensitivity+90*(1-option.elevationSensitivity))*Math.PI/180
   direction*=Math.PI/180
   const values=[.5+.5*Math.cos(elevation)*Math.sin(direction),.5+.5*Math.cos(elevation)*Math.cos(direction),Math.sin(elevation)]

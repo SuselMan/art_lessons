@@ -74,7 +74,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=
     d['tangentNormal']=normal
     rendering=d['behavior'].setdefault('rendering',{})
     rendering.update(mode='buildUp',accumulation='directOver')
-    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
+    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured for each dab. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
     if textured and not native_wash:
         d['version']=295
