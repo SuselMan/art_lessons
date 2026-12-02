@@ -32,4 +32,7 @@ class GeneratorInvalid872(unittest.TestCase):
    root=Path(tmp);source=f.kpp(f.generator(diameter='bad'));catalog=Catalog(root/'source');row=preset(source,'invalid.kpp',catalog,{})
    catalog.brushes.append(row);bundle=root/'bundle.json';bundle.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
    target=Catalog(root/'copy')
-   with self.assertRaisesRegex(ValueError,'not yet supported'):portable_bundle(bundle,target)
+   # c1a5c6704: generator size is portable now; the round trip keeps identity and size.
+   portable_bundle(bundle,target);self.assertEqual(target.brushes,catalog.brushes);self.assertEqual(target.brushes[0]['sourceDefaults']['sizePx'],0)
+   bad=json.loads(bundle.read_text());bad['library']['brushes'][0]['descriptor']['tip']['generatorSize']['authoredDiameter']=1;bundle.write_text(json.dumps(bad))
+   with self.assertRaisesRegex(ValueError,'Invalid auto-generator size option'):portable_bundle(bundle,Catalog(root/'bad'))

@@ -19,7 +19,7 @@ def fixture(root,raw,modern=True,params=None,engine='colorsmudge'):
 def painting(brush):return{k:v for k,v in brush['descriptor'].items()if k!='id'}
 def assets(catalog):return{key:(dict(asset),(catalog.output/asset['file']).read_bytes())for key,asset in catalog.assets.items()}
 def identity(brush,raw):
- value={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(raw).hexdigest(),'rendering':painting(brush)}
+ value={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(raw).hexdigest(),'rendering':painting(brush),'identityRevision':'predefined-effective-scale-v2'}
  return'imported-'+hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()[:24]
 class ColorSmudgeNativeTextureFallback109Tests(unittest.TestCase):
  def test_raw2_raw3_are_exact_native_subtract_not_new_colour_modes(self):

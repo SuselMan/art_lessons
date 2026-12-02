@@ -16,9 +16,9 @@ class Soak139(unittest.TestCase):
   ds=[]
   for soak,version in[('true',140),('false',72)]:
    with tempfile.TemporaryDirectory()as tmp:
-    c,raw=self.native(tmp,{'HairyInk/soak':soak});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);self.assertEqual(bristle_soak139_scope(d),soak=='true');self.assertTrue(c.assets)
+    c,raw=self.native(tmp,{'HairyInk/soak':soak});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw,identity_revision='predefined-effective-scale-v2')['id']);self.assertEqual(bristle_soak139_scope(d),soak=='true');self.assertTrue(c.assets)
     if soak=='true':
-     self.assertEqual(d['bristle']['soak'],{'sourcePolicy':'canonical-begin-v1','initialSide':8,'resizePolicy':'mask-population-v1'});self.assertTrue(all(abs(v*8-round(v*8))<1e-9 for h in d['bristle']['hairs']for v in h[:2]));self.assertTrue(any(n['feature']=='bristleSoak'and n['status']=='approximate'for n in c.brushes[0]['compatibility']))
+     self.assertEqual(d['bristle']['soak'],{'sourcePolicy':'canonical-begin-v1','initialSide':16,'resizePolicy':'mask-population-v1'});self.assertTrue(all(abs(v*16-round(v*16))<1e-9 for h in d['bristle']['hairs']for v in h[:2]));self.assertTrue(any(n['feature']=='bristleSoak'and n['status']=='approximate'for n in c.brushes[0]['compatibility']))
     ds.append(copy.deepcopy(d))
   ds[0]['bristle'].pop('soak');self.assertEqual(ds[0]['bristle'],ds[1]['bristle']);self.assertEqual(ds[0]['sizeByPressure'],ds[1]['sizeByPressure']);self.assertEqual(ds[0]['opacityByPressure'],ds[1]['opacityByPressure'])
  def test_native_alpha_policy_flags_and_inactive_soak_are_preserved(self):
@@ -53,7 +53,10 @@ class Soak139(unittest.TestCase):
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(p,bad)
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
  def test_native_bad_scope_and_foreign_origin(self):
-  for extra in({'PaintOpAction':'2'},{'Krita/erase':'true'},{'AirbrushOption/isAirbrushing':'true'}):
+  # 43572a644: Soak through Wash is now admitted as root Bristle Wash281.
+  with tempfile.TemporaryDirectory()as tmp:
+   c,_=self.native(tmp,{'PaintOpAction':'2'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],281);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['bristle']['soak']['sourcePolicy'],'canonical-begin-v1')
+  for extra in({'Krita/erase':'true'},{'AirbrushOption/isAirbrushing':'true'}):
    with tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'bad.kpp';p.write_bytes(native_raw(extra));c=Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gbr':GBR});self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{})
   with tempfile.TemporaryDirectory()as tmp:
@@ -64,4 +67,4 @@ class Soak139(unittest.TestCase):
     with self.assertRaisesRegex(ValueError,'root native Bristle'):preset(native_raw(),'bad.kpp',Catalog(Path(tmp)/'out'),{'own.gbr':GBR},**args)
  def test_integral_json_numbers_and_no_new_wire_inputs(self):
   with tempfile.TemporaryDirectory()as tmp:
-   c,_=self.native(tmp);d=copy.deepcopy(c.brushes[0]['descriptor']);d['version']=140.0;d['bristle']['version']=2.0;d['bristle']['soak']['initialSide']=8.0;self.assertTrue(bristle_soak139_scope(d));validate_portable_profile(d)
+   c,_=self.native(tmp);d=copy.deepcopy(c.brushes[0]['descriptor']);d['version']=140.0;d['bristle']['version']=2.0;d['bristle']['soak']['initialSide']=16.0;self.assertTrue(bristle_soak139_scope(d));validate_portable_profile(d)

@@ -43,6 +43,10 @@ class Rate164165Tests(unittest.TestCase):
       self.assertNotEqual(old['id'],new['id']);self.assertEqual(finalize_identity(copy.deepcopy(new),raw)['id'],new['id']);old['id']=new['id']
       notes=[n for n in current['compatibility'] if n['feature']=='OpacityCurve'];self.assertEqual(len(notes),1);self.assertEqual(notes[0]['status'],'approximate');current['compatibility']=[n for n in current['compatibility'] if n['feature']!='OpacityCurve']
       warnings=[w for w in current['warnings'] if w.startswith('OpacityCurve:')];self.assertEqual(len(warnings),1);current['warnings']=[w for w in current['warnings'] if not w.startswith('OpacityCurve:')]
+     if family=='Particle':
+      # Later Particle commits reworded only the note text; the descriptor must still match.
+      self.assertEqual([n['feature'] for n in current['compatibility']],[n['feature'] for n in previous['compatibility']])
+      for rec in (current,previous):rec['compatibility']=[n for n in rec['compatibility'] if n['feature']!='particle'];rec['warnings']=[w for w in rec['warnings'] if not w.startswith('particle:')]
      self.assertEqual(current,previous)
  def test_native_fuzzy_ignore_wash_and_portable_invalid_preoutput(self):
   for family in['Sketch','Deform']:
@@ -57,7 +61,7 @@ class Rate164165Tests(unittest.TestCase):
      elif mode=='fuzzy':d['behavior']['timing']['rateDynamics'][0]['control']='random'
      elif mode=='empty':d['behavior']['timing']['rateDynamics']=[]
      elif mode=='ignore':d['behavior']['timing']['ignoreDistanceSpacing']=True
-     else:d['behavior']['erase']=True
+     else:d['behavior']['erase']=True if family=='Sketch' else 'yes' # e58961843: native Deform erase is valid at v165
      p.write_text(json.dumps(bad));out=Catalog(Path(tmp)/mode)
      with self.assertRaises(ValueError):portable_bundle(p,out)
      self.assertFalse(out.brushes);self.assertFalse(out.assets);self.assertEqual(list(out.output.iterdir()),[])

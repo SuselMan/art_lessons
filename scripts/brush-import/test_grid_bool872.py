@@ -13,4 +13,5 @@ class GridBool872(unittest.TestCase):
      p=Path(tmp)/'grid.kpp';p.write_bytes(authored('1',{key:text}));c=Catalog(Path(tmp)/'direct');convert_krita(p,c)
      self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['grid'][field],expected)
      p.write_bytes(authored('2',{key:text}));wash=Catalog(Path(tmp)/'wash');convert_krita(p,wash)
-     self.assertEqual(bool(wash.skipped),expected)
+     # 723bc764c: Wash keeps both dynamic options with the same Qt toBool value.
+     self.assertEqual(wash.skipped,[]);self.assertIs(wash.brushes[0]['descriptor']['grid'][field],expected)

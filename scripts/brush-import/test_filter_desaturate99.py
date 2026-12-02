@@ -16,7 +16,10 @@ class FilterDesaturate99Tests(unittest.TestCase):
  def test_invalid_type_and_duplicate_are_explicit_not_defaulted(self):
   for v in ['-1','6','.5','NaN','Infinity','invalid','']:
    with self.subTest(v=v),self.assertRaises(ValueError):self.convert('<param name="type">'+v+'</param>')
-  with self.assertRaises(ValueError):self.convert('<param name="type">0</param><param name="type">1</param>')
+  # eed2316af/15b3014db: Qt keeps the last duplicate param; Krita reads only the first root filterconfig.
+  self.assertEqual(self.convert('<param name="type">0</param><param name="type">1</param>')['descriptor']['filter']['type'],1)
+  self.assertEqual(self.convert('<param name="type">2</param></filterconfig><filterconfig><param name="type">1</param>')['descriptor']['filter']['type'],2)
+  with self.assertRaises(ValueError):self.convert('<param name="type">1</param><param name="type">6</param>')
  def test_portable_positive_and_revision_shape_and_root_only_rejections_before_output(self):
   brush=self.convert();portable={'library':{'schemaVersion':1,'brushes':[brush],'assets':[],'skipped':[]},'assets':{}}
   with tempfile.TemporaryDirectory()as folder:

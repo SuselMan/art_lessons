@@ -25,7 +25,7 @@ class Healing152Tests(unittest.TestCase):
      if key=='old':b['version']=151
      elif key=='missingPolicy':b['clone'].pop('sourcePolicy')
      elif key=='wrongHealing':b['clone']['healing']=True
-     elif key=='erase':b['behavior']['erase']=True
+     elif key=='erase':b['behavior']['erase']=True;b.pop('cloneSourceOrigin')  # 93c3c46a9: erase needs native Clone source metadata
      elif key=='dual':b['behavior']['dual']={}
      elif key=='animation':b['tip']['animation']={}
      elif key=='texture':b['texture']={}

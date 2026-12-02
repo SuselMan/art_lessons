@@ -14,6 +14,8 @@ def authored(action='2',extra=None):
  root=ET.Element('Preset',{'paintopid':'hairybrush','name':'Own no-ink Bristle Wash135'})
  for key,value in params.items():ET.SubElement(root,'param',{'name':key}).text=value
  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGB',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
+# a2904f349: BrushVersion-less predefined tips carry the effective-scale identity revision.
+REVISION='predefined-effective-scale-v2'
 class BristleWash135(unittest.TestCase):
  def test_qstring_action_conversion(self):
   for action,law in [(' \u2003+01 ', 'directOver'),('4294967297','directOver'),('garbage','alphaDarken'),('9223372036854775809','alphaDarken'),('1.0','alphaDarken')]:
@@ -24,7 +26,7 @@ class BristleWash135(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    rows=[]
    for action in ('0','2','3','4','-1'):
-    root=Path(tmp)/action;root.mkdir();c,raw=self.native(str(root),action);d=copy.deepcopy(c.brushes[0]['descriptor']);self.assertTrue(bristle_wash135_scope(d));self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);d.pop('id');rows.append(d)
+    root=Path(tmp)/action;root.mkdir();c,raw=self.native(str(root),action);d=copy.deepcopy(c.brushes[0]['descriptor']);self.assertTrue(bristle_wash135_scope(d));self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw,identity_revision=REVISION)['id']);d.pop('id');rows.append(d)
    for row in rows:self.assertEqual(row,rows[1])
   for action in ('0','3','4','-1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
@@ -56,7 +58,7 @@ class BristleWash135(unittest.TestCase):
       descriptor=catalog.brushes[0]['descriptor']
       self.assertEqual(descriptor['behavior']['rendering']['accumulation'],law)
       self.assertEqual('timing' in descriptor['behavior'],timed)
-      self.assertEqual(descriptor['id'],finalize_identity(copy.deepcopy(descriptor),path.read_bytes())['id'])
+      self.assertEqual(descriptor['id'],finalize_identity(copy.deepcopy(descriptor),path.read_bytes(),identity_revision=REVISION)['id'])
  def test_absent_mode_and_explicit_buildup_remain_direct(self):
   for action in (None,'1'):
    with self.subTest(action=action),tempfile.TemporaryDirectory() as tmp:
@@ -73,7 +75,7 @@ class BristleWash135(unittest.TestCase):
   rows=[]
   for action,version,law in[('2',135,'alphaDarken'),('1',143,'directOver')]:
    with tempfile.TemporaryDirectory()as tmp:
-    c,raw=self.native(tmp,action);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['behavior']['rendering']['accumulation'],law);self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);self.assertEqual(bristle_wash135_scope(d),action=='2');self.assertTrue(c.assets);rows.append(copy.deepcopy(d));self.assertTrue(all((c.output/v['file']).stat().st_size==v['size']**2 for v in c.assets.values()))
+    c,raw=self.native(tmp,action);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['behavior']['rendering']['accumulation'],law);self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw,identity_revision=REVISION)['id']);self.assertEqual(bristle_wash135_scope(d),action=='2');self.assertTrue(c.assets);rows.append(copy.deepcopy(d));self.assertTrue(all((c.output/v['file']).stat().st_size==v['size']**2 for v in c.assets.values()))
   self.assertEqual(rows[1]['bristle'].pop('initialization')['resizePolicy'],'source-area143-v1')
   for key in('bristle','sizeByPressure','opacityByPressure','tip'):self.assertEqual(rows[0][key],rows[1][key])
   self.assertEqual(rows[0]['bristle']['scale'],1.03);self.assertEqual(rows[0]['bristle']['random'],7.47);self.assertTrue(rows[0]['bristle']['antialias']);self.assertFalse(rows[0]['bristle']['compositing'])

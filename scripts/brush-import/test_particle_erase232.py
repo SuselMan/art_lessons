@@ -17,4 +17,6 @@ class ParticleErase232(unittest.TestCase):
     d['behavior']['timing']={'version':1};self.assertFalse(particle_erase232_scope(d))
   with tempfile.TemporaryDirectory() as tmp:
    path=Path(tmp)/'brush.kpp';path.write_bytes(kpp(engine='particlebrush',resources='<param name="PaintOpAction">1</param><param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>'))
-   c=Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(len(c.skipped),1)
+   # 1fcf1d722: a timed eraser imports on the native clock (v195), outside the untimed 232 scope.
+   c=Catalog(Path(tmp)/'out');convert_krita(path,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+   self.assertEqual(d['version'],195);self.assertTrue(d['behavior']['erase']);self.assertIn('timing',d['behavior']);self.assertFalse(particle_erase232_scope(d))

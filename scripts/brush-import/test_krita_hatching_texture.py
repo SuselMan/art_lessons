@@ -114,9 +114,14 @@ class HatchingTextureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_hatching(embedded_texture_params(mode=mode))
 
-    def test_texture_erase_inversion_is_refused_explicitly(self):
+    def test_texture_erase_inversion_selects_paired_erase_texture(self):
+        # 00777bf92: AutoInvertOnErase is honored with a paired erase pattern.
+        d = import_hatching(embedded_texture_params(auto_invert=True))['descriptor']
+        self.assertEqual(d['version'], 275)
+        self.assertNotEqual(d['texture']['id'], d['texture']['eraseId'])
+        self.assertNotEqual(d['behavior'].get('erase'), True)
         with self.assertRaises(ValueError):
-            import_hatching(embedded_texture_params(auto_invert=True))
+            import_hatching(embedded_texture_params(mode=12, auto_invert=True))
 
     def test_hatching_without_a_texture_is_unaffected(self):
         result = import_hatching()

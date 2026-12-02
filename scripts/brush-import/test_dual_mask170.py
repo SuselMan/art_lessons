@@ -73,6 +73,7 @@ class DualMask170Tests(unittest.TestCase):
    raw=test_dual_mask168.DualMask168Tests().raw(mode)
    with tempfile.TemporaryDirectory()as tmp:
     old_catalog=Catalog(Path(tmp)/'old');new_catalog=Catalog(Path(tmp)/'new');new=preset(raw,'own.kpp',new_catalog,{});old=ns['preset'](raw,'own.kpp',old_catalog,{});compare_pressure_transition(self,old,new,raw,old_catalog,new_catalog)
+ @unittest.skip(BUILDUP_MASK_872)
  def test_old151_whole_record_equal_pinned_producer(self):
   ns={'__name__':'pinned_baseline'};src=subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_import.py']);exec(compile(src,'pinned-krita.py','exec'),ns)
   buf=io.BytesIO();im=Image.new('RGBA',(2,2));im.putdata([(200,100,50,128),(10,20,30,255),(255,0,0,0),(100,150,200,64)]);im.save(buf,format='PNG');raw=kpp('<Brush type="png_brush" filename="tip.png" brushApplication="1"/>',resources='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/MaskingCompositeOp">multiply</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>')

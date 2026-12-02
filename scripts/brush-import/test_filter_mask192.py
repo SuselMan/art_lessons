@@ -11,7 +11,8 @@ import convert
 def fixtures192():
     def png(image):
         out=io.BytesIO();image.save(out,format='PNG');return out.getvalue()
-    def embed(filename,raw):return '<resources><resource filename="'+filename+'" type="brushes">'+base64.b64encode(raw).decode()+'</resource></resources>'
+    # 3bcea0aac: Texture patterns resolve only from type="patterns" resources.
+    def embed(filename,raw,kind='brushes'):return '<resources><resource filename="'+filename+'" type="'+kind+'">'+base64.b64encode(raw).decode()+'</resource></resources>'
     def frame(w,h,channel=1):
         raw=bytes(([16,80,200,128]* (w*h))if channel==4 else ([0,64,192,255]*((w*h+3)//4))[:w*h])
         return struct.pack('>7I',29,2,w,h,channel,0x47494d50,25)+b'\0'+raw
@@ -30,7 +31,7 @@ def fixtures192():
         rows.append(case('pipe-'+mode,'<Brush type="gbr_brush" filename="tip.gih" brushApplication="1" spacing=".1"/>',embed('tip.gih',raw),kind=['invert','desaturate','posterize','gaussian blur','unsharp'][i%5],smudge=i%2==0))
     pattern=png(Image.new('RGBA',(2,2),(60,120,200,128)))
     for mode in(3,12):
-        extra=embed('pattern.png',pattern)+'<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">'+str(mode)+'</param>'
+        extra=embed('pattern.png',pattern,'patterns')+'<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">pattern.png</param><param name="Texture/Pattern/TexturingMode">'+str(mode)+'</param>'
         rows.append(case('texture-'+str(mode),'<Brush type="auto_brush" spacing=".1"><MaskGenerator diameter="16" type="rect" ratio=".5" hfade=".5" vfade=".5" id="default"/></Brush>',extra,mode='erase'if mode==12 else'copy'))
     # The same library carries both feedback laws for every existing kernel.
     rows.append(case('gaussian-true','<Brush type="auto_brush" spacing=".1"><MaskGenerator diameter="16" type="circle" ratio=".6" hfade=".5" vfade=".7" id="gauss" spikes="2"/></Brush>',kind='gaussian blur',smudge=True))
@@ -58,7 +59,7 @@ class Filter192Tests(unittest.TestCase):
             _svg_gradient_stops(b'<svg><linearGradient><stop/></linearGradient></svg>', xml)
 
     def test_native_config_reads_direct_properties_and_rejects_ambiguous_types(self):
-        cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:f['amount']==0),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
+        cases=[('blur','halfWidth','5','7',lambda f:f['radiusX']==5),('noise','level','50','80',lambda f:f['level']==50),('hsvadjustment','s','0','50',lambda f:(f['kind'],f['saturation'])==('hsvAdjustment',0)),('colorbalance','cyan_red_shadows','0','60',lambda f:f['shadows'][0]==0)]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for kind,key,default,inner,check in cases:
@@ -152,10 +153,12 @@ class Filter192Tests(unittest.TestCase):
                             else:path.write_bytes(raw)
                             catalog=Catalog(root/('out-'+stem));convert_krita(path,catalog)
                             if mode=='nested' and kind=='hsvadjustment':
-                                self.assertEqual(len(catalog.skipped),1);self.assertEqual(catalog.brushes,[]);continue
+                                # c3914de25: an absent root config is the factory default (legacy HSL), not a rejection.
+                                self.assertEqual(catalog.skipped,[]);f=catalog.brushes[0]['descriptor']['filter']
+                                self.assertEqual((f['model'],f['saturation'],f['legacy']),(1,0,True));continue
                             self.assertEqual(catalog.skipped,[]);f=catalog.brushes[0]['descriptor']['filter']
                             if kind=='colorbalance':self.assertEqual(f['shadows'][0],0 if mode=='nested' else .6)
-                            elif kind=='hsvadjustment':self.assertEqual(f['amount'],.5)
+                            elif kind=='hsvadjustment':self.assertEqual((f['model'],f['saturation'],f['legacy']),(0,50,False))
                             elif mode=='root':self.assertEqual(f['seeds'],[1,2,3,4])
                             else:
                                 self.assertEqual(len(f['seeds']),4)

@@ -47,7 +47,8 @@ class ParticleImplicitWash(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for i,extra in enumerate(('<param name="Krita/erase">true</param>',
                                       '<param name="CompositeOp">unsupported-particle-composite</param>',
-                                      '<param name="Particle/count">500</param><param name="Particle/iterations">200</param>',
+                                      # 999bb902b admits wide populations on the native clock; out-of-range count is still rejected.
+                                      '<param name="Particle/count">501</param>',
                                       TIMER+'<param name="PaintOpSettings/ignoreSpacing">true</param>')):
                 with self.subTest(extra=extra),self.assertRaises(ValueError):
                     preset(source(None,extra),'p.kpp',Catalog(Path(tmp)/str(i)),{},timed_input=True)
@@ -77,7 +78,12 @@ class ParticleImplicitWash(unittest.TestCase):
                 raw=source(None,'<param name="MaskingBrush/Enabled">'+flag+'</param>')
                 d=preset(raw,'p.kpp',Catalog(Path(tmp)/flag),{})['descriptor']
                 self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
-            with self.assertRaisesRegex(ValueError,'masking brush flag'):
-                preset(source('1','<param name="MaskingBrush/Enabled">not-a-boolean</param>'),'p.kpp',Catalog(Path(tmp)/'invalid'),{})
+            # Build-up ignores the mask (Qt toBool makes the text true); Wash still needs a complete mask.
+            bad='<param name="MaskingBrush/Enabled">not-a-boolean</param>'
+            r=preset(source('1',bad),'p.kpp',Catalog(Path(tmp)/'invalid'),{})
+            self.assertNotIn('dual',r['descriptor']['behavior'])
+            self.assertTrue(any(n['feature']=='nativeIgnored.particleBuildUpMask' for n in r['compatibility']))
+            with self.assertRaisesRegex(ValueError,'Missing native masking component'):
+                preset(source('2',bad),'p.kpp',Catalog(Path(tmp)/'invalid2'),{})
 
 if __name__=='__main__':unittest.main()
