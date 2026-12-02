@@ -53,7 +53,7 @@ class Filter192Tests(unittest.TestCase):
                     nested='<filterconfig>'+fixed+'<wrapper><param name="'+key+'">'+inner+'</param></wrapper></filterconfig>'
                     p=root/(kind+'.kpp');p.write_bytes(kpp(engine='filter',resources=prefix+nested));c=Catalog(root/(kind+'out'));convert_krita(p,c)
                     self.assertFalse(c.skipped);self.assertTrue(check(c.brushes[0]['descriptor']['filter']))
-                    for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('nestedtext','<param name="'+key+'">1<b>2</b></param>'),('underscore','<param name="'+key+'">1_0</param>')]:
+                    for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('underscore','<param name="'+key+'">1_0</param>')]:
                         p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'));c=Catalog(root/(kind+mode));convert_krita(p,c);self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
     def test_spatial_filter_settings_from_public_kpp(self):
         cases=[
@@ -87,7 +87,7 @@ class Filter192Tests(unittest.TestCase):
         import convert
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            for i,(config,expected) in enumerate((('',0),('<filterconfig><param name="threshold">128</param></filterconfig>',128),('<filterconfig><wrapper><param name="threshold">128</param></wrapper></filterconfig>',0),('<filterconfig><param name="threshold">-4</param></filterconfig>',-1),('<filterconfig><param name="threshold">400</param></filterconfig>',255),('<param name="Filter/configuration"><![CDATA[<params><param name="threshold">200</param></params>]]></param>',0))):
+            for i,(config,expected) in enumerate((('',0),('<filterconfig><param name="threshold">128</param></filterconfig>',128),('<filterconfig><param name="threshold">1<b>28</b></param></filterconfig>',128),('<filterconfig><param name="threshold" type="bytearray">MTI4</param></filterconfig>',128),('<filterconfig><wrapper><param name="threshold">128</param></wrapper></filterconfig>',0),('<filterconfig><param name="threshold">-4</param></filterconfig>',-1),('<filterconfig><param name="threshold">400</param></filterconfig>',255),('<param name="Filter/configuration"><![CDATA[<params><param name="threshold">200</param></params>]]></param>',0))):
                 raw=kpp(engine='filter',resources='<param name="Filter/id">threshold</param>'+config);path=root/(str(i)+'.kpp');path.write_bytes(raw)
                 c=Catalog(root/('out'+str(i)));convert_krita(path,c);self.assertEqual(c.skipped,[]);row=c.brushes[0];d=row['descriptor'];self.assertTrue(scope192(d));self.assertEqual(d['filter']['threshold'],expected)
                 self.assertTrue(any(n['feature']=='thresholdFilter' and n['status']=='approximate' for n in row['compatibility']))

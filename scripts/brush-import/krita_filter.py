@@ -1,4 +1,5 @@
 """Filter brush imports common mask/sensors and explicit filter settings."""
+import base64
 from native_timing195 import clock_enabled
 import io,math
 import xml.etree.ElementTree as ET
@@ -7,12 +8,24 @@ from brush_contract import finalize_identity,compatibility
 
 
 def read_root_filter_config(root):
-    """Read the direct QString properties consumed by Krita fromXML."""
+    """Read direct string properties and textual QByteArray values."""
     config=root.find('filterconfig')
     nodes=config.findall('param') if config is not None else []
-    if any(p.get('type')=='bytearray' for p in nodes):raise ValueError('Typed Filter QByteArray is unsupported')
     # Qt uses the last occurrence and concatenates descendant text.
-    return {p.get('name', ''): ''.join(p.itertext()) for p in nodes}
+    effective = {p.get('name', ''): p for p in nodes}
+    properties = {}
+    for key, node in effective.items():
+        value = ''.join(node.itertext())
+        if node.get('type') == 'bytearray':
+            try:
+                payload = base64.b64decode(''.join(value.split()), validate=True)
+                value = payload.decode('ascii')
+            except (ValueError, UnicodeError):
+                raise ValueError('Unsupported non-text Filter QByteArray: ' + key) from None
+            if any(not (character.isprintable() or character in '\t\r\n') for character in value):
+                raise ValueError('Unsupported non-text Filter QByteArray: ' + key)
+        properties[key] = value
+    return properties
 
 
 def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide_spatial=False):
