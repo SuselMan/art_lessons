@@ -160,6 +160,25 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_tangent_gradient_wash_retains_selected_frame_alpha_and_gray(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      coverage = bytes((0, 64, 128, 255))
+      data = pipe([frame(2, 2, coverage), frame(2, 2, rgba(2, 2), 4)])
+      c, _ = self.imported(tmp, data, engine='tangentnormal', application=3,
+                           extra='<param name="PaintOpAction">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['tangentNormal']['alphaDarken'], 'creamy')
+      tip = d['tip']
+      gray = tip['color']['gradient']
+      self.assertEqual(gray['sampling'], 'filteredGray-v1')
+      self.assertEqual(self.source_bytes(c, tip['animation']['frames'][0], 2, 2), b'\xff' * 4)
+      self.assertEqual(self.source_bytes(c, gray['grayFrames'][0], 2, 2), bytes(255 - v for v in coverage))
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_tangent_build_up_maps_lightness_to_the_generated_normal(self):
     with tempfile.TemporaryDirectory() as tmp:
       coverage = bytes((0, 64, 128, 255))

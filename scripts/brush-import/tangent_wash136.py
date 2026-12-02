@@ -28,7 +28,9 @@ def tangent_wash136_scope(d):
             color=tip.pop('color',None)
             signal_ok=(obj(material) and material.get('kind')=='lightness' and material.get('strength')==1
                        if 'color' not in t else 'material' not in t and obj(color)
-                       and isinstance(color.get('planes'),list) and 'adjustmentPolicy' not in color)
+                       and (isinstance(color.get('planes'),list) or obj(color.get('gradient'))
+                            and color['gradient'].get('sampling')=='filteredGray-v1')
+                       and 'adjustmentPolicy' not in color)
             animation=tip.pop('animation',None)
             if (timed or textured or any(k in tip for k in ('alphaThreshold','imageSampling'))
                     or not signal_ok

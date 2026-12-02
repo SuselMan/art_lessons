@@ -1170,7 +1170,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe = gih(resource(filename, brush=True), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
-                if application in (1, 2) or source_action == '1' and application == 3:
+                if application in (1, 2, 3):
                     from native_ignored_options import strip_unused_native_flow
                     from native_mask190 import png_preset
                     flags = ('EraserMode', 'Krita/erase', 'Texture/Pattern/Enabled', 'MaskingBrush/Enabled',
@@ -1225,7 +1225,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     if source_action != '1':
                         from tangent_wash136 import tangent_wash136_scope
                         descriptor['version'] = 273
-                        # ImageStamp carries its own RGB. Only the Wash composite needs Tangent metadata.
+                        # ImageStamp and Gradient supply their own RGB. Keep Tangent Wash compositing.
                         descriptor.setdefault('tangentNormal', {
                             'version': 1, 'direction': 'tilt', 'channels': [0, 2, 4],
                             'elevationSensitivity': 1, 'mix': .5,

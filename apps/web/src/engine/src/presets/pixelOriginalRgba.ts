@@ -1,5 +1,5 @@
 import{captureGihFrameMetadata}from'../raster/gihFrameGeometry'
-import {hasIndependentMask190Scope,isTextureCombinations191Scope,hasPixelOriginalDual151Scope,hasPixelOriginalHsv150Scope,hasPixelGradientWash138Scope,isEqualOriginalRgbaGih121,isEqualGradientGih125,isUnequalGradientGih126,brushTipColorPlanes,type BrushDescriptor,type TipMaskId} from '@grafetto/shared'
+import {hasIndependentMask190Scope,isTextureCombinations191Scope,hasPixelOriginalDual151Scope,hasPixelOriginalHsv150Scope,hasPixelGradientWash138Scope,hasTangentNormalWash136Scope,isEqualOriginalRgbaGih121,isEqualGradientGih125,isUnequalGradientGih126,brushTipColorPlanes,type BrushDescriptor,type TipMaskId} from '@grafetto/shared'
 import {importedAssetPixels} from './importedBrushes'
 import type {PreparedBrushImageView} from '../dabs/PreparedBrushImageView'
 /** Pixel IMAGESTAMP shares Spray's prepared RGBA plane/cache/epoch lease.
@@ -17,7 +17,7 @@ export function assertPixelOriginalRgba(brush:BrushDescriptor,mask190=false):voi
  if('gradient' in color){
   if(color.gradient.sampling!==undefined&&(brush.version<100||color.gradient.sampling!=='filteredGray-v1'))throw Error('Unsupported Pixel gradient sampling policy')
   if(!hasPixelGradientWash138Scope(brush)){
-  if(!mask190&&(brush.version<97||brush.tip.animation&&!isEqualGradientGih125(brush)&&!isUnequalGradientGih126(brush)||brush.spray||brush.behavior?.rendering?.accumulation!=='directOver'||brush.behavior.rendering.blendMode!=='normal'))throw Error('Unsupported Pixel gradient map combination')
+  if(!mask190&&(brush.version<97||brush.tip.animation&&!isEqualGradientGih125(brush)&&!isUnequalGradientGih126(brush)||brush.spray||(brush.behavior?.rendering?.accumulation!=='directOver'&&!hasTangentNormalWash136Scope(brush))||brush.behavior?.rendering?.blendMode!=='normal'))throw Error('Unsupported Pixel gradient map combination')
   }
  }else if(brush.tip.animation?color.frames?.length!==brush.tip.animation.frames.length:color.frames!==undefined)throw Error('Pixel original RGBA frame planes differ')
  const b=brush.behavior
