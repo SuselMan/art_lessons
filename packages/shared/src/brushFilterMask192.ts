@@ -214,7 +214,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && number(ordered.scale,0,1) && (ordered.color === null || validDither(ordered.color))
       && (ordered.alpha === null || v.alphaMode === 3 && validDither(ordered.alpha)))
     && typeof v.lab === 'boolean' && integer(v.alphaMode,0,hasOrdered ? 3 : 2) && number(v.alphaClip,0,1) && integer(v.alphaIndex,0,65535)
-    && Array.isArray(v.colors) && v.colors.length >= 1 && v.colors.length <= 256
+    && Array.isArray(v.colors) && v.colors.length <= 256
     && v.colors.every(color => Array.isArray(color) && color.length === 4
       && color.every((value,index) => integer(value,0,index === 3 ? 65535 : 255)))
   }

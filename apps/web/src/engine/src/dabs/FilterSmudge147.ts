@@ -344,6 +344,7 @@ vec3 paletteSearchColor(vec3 rgb){
  return u_palettize.y==0.?rgb:(alphaFilterLab(rgb)+vec3(0.,128.,128.))/vec3(100.,255.,255.);
 }
 vec4 palettize(vec4 pixel){
+ if(u_palettize.x==0.)return pixel;
  vec4 bytes=vec4(0.);
  if(u_paletteOrdered.z!=0.||u_paletteOrdered.w!=0.){
   vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);

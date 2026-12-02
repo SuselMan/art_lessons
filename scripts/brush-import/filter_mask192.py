@@ -318,7 +318,7 @@ def scope192(d,*,clock195=False):
                 or type(f['alphaMode']) is not int or not 0 <= f['alphaMode'] <= (3 if ordered else 2)
                 or not _number(f['alphaClip'], 0, 1)
                 or type(f['alphaIndex']) is not int or not 0 <= f['alphaIndex'] <= 65535
-                or not isinstance(f['colors'], list) or not 1 <= len(f['colors']) <= 256):
+                or not isinstance(f['colors'], list) or len(f['colors']) > 256):
             return False
         for color in f['colors']:
             if (not isinstance(color, list) or len(color) != 4

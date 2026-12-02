@@ -584,18 +584,27 @@ def _kpl_swatches(raw):
 
 def _palettize_config(root, resources, resolve_pattern):
     from pathlib import Path, PurePosixPath
-    from krita_import import _profile_resource_name, _resource_penalty, enabled
+    from brush_numeric import qt_text_int
+    from krita_import import _profile_resource_name, _resource_penalty
+    from native_timing195 import _native_bool
 
     props = read_root_filter_config(root)
-    config = root.find('filterconfig')
     digest = props.get('md5sum', '').lower()
-    name = props.get('palette', 'Default' if config is None else '')
-    dither_on = enabled(props.get('ditherEnabled'))
-    space = _qt_int_strict(props.get('colorspace', '0'))
-    alpha_on = enabled(props.get('alphaEnabled', 'true' if config is None else 'false'))
-    alpha_mode = _qt_int_strict(props.get('alphaMode', '0')) if alpha_on else 2
-    clip = float(props.get('alphaClip', '0.5' if config is None else '0'))
-    index = _qt_int_strict(props.get('alphaIndex', '0'))
+    name = props.get('palette', '')
+    # FilterOp reads factoryConfiguration(), which is empty in Palettize.
+    # Default palette and alpha clipping belong to defaultConfiguration().
+    if not (digest or name):
+        return dict(version=3, kind='palettize', colors=[], lab=True,
+                    alphaMode=2, alphaClip=0, alphaIndex=0)
+    dither_on = _native_bool(props, 'ditherEnabled')
+    space = qt_text_int(props.get('colorspace', '0'))
+    alpha_on = _native_bool(props, 'alphaEnabled')
+    alpha_mode = qt_text_int(props.get('alphaMode', '0')) if alpha_on else 2
+    try:
+        clip = float(props.get('alphaClip', '0'))
+    except ValueError:
+        clip = 0
+    index = qt_text_int(props.get('alphaIndex', '0'))
     if space not in (0, 1) or alpha_mode not in (0, 1, 2) or not 0 <= clip <= 1 or not 0 <= index <= 65535:
         raise ValueError('Invalid Palettize parameters')
     candidate = None

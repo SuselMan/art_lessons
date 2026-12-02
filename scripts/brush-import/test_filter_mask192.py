@@ -42,6 +42,28 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_palettize_uses_empty_factory_config_when_no_palette_is_saved(self):
+        for config in ('', '<filterconfig name="palettize" version="1"/>'):
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as tmp:
+                result = preset(kpp(resources='<param name="Filter/id">palettize</param>' + config,
+                                    engine='filter', mode='copy'),
+                                'palettize.kpp', Catalog(Path(tmp)), {})
+                properties = result['descriptor']['filter']
+                self.assertEqual(properties['kind'], 'palettize')
+                self.assertEqual(properties['colors'], [])
+                self.assertEqual(properties['alphaMode'], 2)
+
+    def test_palettize_resolves_an_explicit_default_palette_without_implicit_alpha_clip(self):
+        config = ('<filterconfig name="palettize" version="1">'
+                  '<param name="palette">Default</param></filterconfig>')
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preset(kpp(resources='<param name="Filter/id">palettize</param>' + config,
+                                engine='filter', mode='copy'),
+                            'palettize.kpp', Catalog(Path(tmp)), {})
+            properties = result['descriptor']['filter']
+            self.assertTrue(properties['colors'])
+            self.assertEqual(properties['alphaMode'], 2)
+
     def test_embedded_gradient_stop_alpha_is_quantized_before_sampling(self):
         from native_filter192 import _embedded_gradient_table
 
