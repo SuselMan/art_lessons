@@ -67,7 +67,9 @@ def could_register_raw_myb(data):
 
 def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
-    doc=json.loads(data)
+    # Krita passes QByteArray to libmypaint as a NUL-terminated C string.
+    payload = data.partition(b'\0')[0] if surface_policy == 'krita-legacy-v1' else data
+    doc=json.loads(payload)
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')

@@ -72,10 +72,13 @@ class MybKoResourceTests(unittest.TestCase):
             with zipfile.ZipFile(bundle,'w') as z:
                 for name,doc in [('normal',normal),('paint',paint),('active',active),('neutral',neutral),('combined',combined)]:
                     z.writestr('paintoppresets/'+name+'.myb',json.dumps(doc))
+                z.writestr('paintoppresets/terminated.myb',json.dumps(normal).encode()+b'\0trailer')
                 z.writestr('paintoppresets/bad.myb',b'{invalid')
             c=Catalog(root/'out');convert_krita(bundle,c)
-            self.assertEqual(len(c.brushes),5);self.assertEqual(len(c.skipped),1)
+            self.assertEqual(len(c.brushes),6);self.assertEqual(len(c.skipped),1)
             records={b['source']:b for b in c.brushes}
+            self.assertEqual(records['terminated.myb']['descriptor']['mypaint'],
+                             records['normal.myb']['descriptor']['mypaint'])
             self.assertEqual(records['paint.myb']['descriptor']['mypaint']['surfacePolicy'],'krita-legacy-v1')
             self.assertFalse(any(s['id']==41 for s in records['active.myb']['descriptor']['mypaint']['settings']))
             self.assertTrue(any(s['id']==41 for s in records['neutral.myb']['descriptor']['mypaint']['settings']))
