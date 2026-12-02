@@ -28,6 +28,7 @@ PARTICLE_COMPOSITE_MODES.update({
     'greater': 'pixelGreater',
     'alphadarken': 'pixelAlphaDarken',
     'marker': 'pixelMarker',
+    'dissolve': 'dissolve',
     'copy_red': 'pixelCopyRed',
     'copy_green': 'pixelCopyGreen',
     'copy_blue': 'pixelCopyBlue',

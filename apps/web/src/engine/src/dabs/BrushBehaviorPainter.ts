@@ -720,7 +720,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   private presentSecondaryDirty(target:TiledLayerBuffer,bounds:BrushBounds,brush:BrushDescriptor,state:BrushBehaviorState,scratch:BehaviorScratch,secondaryState:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
     for(const tile of target.resolveForPaint(bounds)){
       const entry=scratch.getOrCreate(tile.buffer)
-      this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondaryState)
+      this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,scratch.brushCeiling(tile.buffer),brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
     }
     target.markContentPainted(bounds)
   }
@@ -746,7 +746,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
     }else if(brush.particle?.composite){
-      extendedComposite=this.extendedComposite
+      extendedComposite=brush.particle.composite==='dissolve'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Particle request composite not prepared')
     }else if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
@@ -770,7 +770,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.bindTexture(gl.TEXTURE_2D, tex)
         gl.uniform1i(c[name], unit)
       }
-      gl.uniform1f(c.u_opacity,nativeRequestOpacity??(accumulation==='directOver' ? 1 : opacity))
+      gl.uniform1f(c.u_opacity,nativeRequestOpacity??(accumulation==='directOver' && !brush.particle?.composite ? 1 : opacity))
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
@@ -895,7 +895,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           advance(state,dab,plan)
           const area=plan.bounds
           if(!area)continue
-          const ceiling=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*state.opacity)
+          const ceiling=particle.composite?1:clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*state.opacity)
           let flow=brush.flow
           if(brush.flowPer==='pass'&&flow<1){
             const diameter=Math.max(dab.size*preset.sizeMultiplier,.5)
@@ -934,7 +934,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               if (!rect) continue
               tile.buffer.copyRegionInto(temporary, rect.x, rect.y, rect.x, rect.y, rect.width, rect.height)
             }
-            this.presentStrokeTile(tile,area,directComposite?temporary:entry.original,entry.coverage,temporary,brush,state.opacity)
+            const seed=state.seed+(directComposite?(state.dabSequence??0):0)
+            this.presentStrokeTile(tile,area,directComposite?temporary:entry.original,entry.coverage,temporary,brush,state.opacity,0,undefined,undefined,undefined,seed)
           }
           stage.target.markContentPainted(area)
         }
@@ -987,7 +988,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
             kernel.transfer(request.buffer,previous,entry.coverage,region,1,step.average,brush.sketch?undefined:color)
           }
-          this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
+          this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
         }
         target.markContentPainted(bounds)
       }catch(error){failed=true;failure=error}
@@ -1084,7 +1085,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch||ink?undefined:color)
             }
           }
-          if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState)
+          if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
         }
         target.markContentPainted(bounds)
         if(brush.curveTrace)commit()
@@ -1597,7 +1598,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         : brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
-        let ceiling=usesNativeSketchSpray(brush)?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone ? state.opacity : 1))
+        let ceiling=usesNativeSketchSpray(brush)||brush.particle?.composite?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone ? state.opacity : 1))
         let placedFlow=flow*st.flowScale
         let wash
         if(brush.tangentNormal?.alphaDarken){
@@ -2299,7 +2300,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         original = ceiling
       }
       const finalAlphaControl=rawAlpha?[state.opacity,1,state.opacity] as const:undefined
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)
+      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
     if(!healingRequest&&!sparseRegions&&!perDabComposite)target.markContentPainted(bounds)

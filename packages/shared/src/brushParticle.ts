@@ -8,10 +8,10 @@ const particleRequestOperators = [
  'hardMixPhotoshop', 'kritaHardMix', 'pixelBehind', 'pixelGreater', 'pixelAlphaDarken', 'pixelMarker',
  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
-type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'|'dissolve'> | typeof particleRequestOperators[number]
+type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'> | typeof particleRequestOperators[number]
 function isParticleComposite(value:unknown):value is ParticleComposite {
  return particleRequestOperators.some(mode=>mode===value)||
-   isMarkerComposite(value)&&value!=='copy'&&value!=='behind'&&value!=='greater'&&value!=='dissolve'
+   isMarkerComposite(value)&&value!=='copy'&&value!=='behind'&&value!=='greater'
 }
 function validParticleBlend(particle:BrushParticle,behavior:Record<string,unknown>,render:Record<string,unknown>):boolean{
  return particleBlendModes.has(render.blendMode)&&(particle.composite===undefined||render.blendMode==='normal'&&behavior.erase===undefined)
