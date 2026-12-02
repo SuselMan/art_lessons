@@ -6,6 +6,7 @@ const particleBlendModes: ReadonlySet<unknown> = new Set(
 )
 const particleRequestOperators = [
  'hardMixPhotoshop', 'kritaHardMix', 'pixelBehind', 'pixelGreater', 'pixelAlphaDarken', 'pixelMarker',
+ 'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop',
  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
 type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'> | typeof particleRequestOperators[number]

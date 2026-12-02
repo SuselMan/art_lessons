@@ -203,6 +203,35 @@ const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v
 
 type Uniforms = Record<string, WebGLUniformLocation | null>
 type BrushBounds = { minX: number; minY: number; maxX: number; maxY: number }
+
+function particleUsesDeviceExtent(brush: BrushDescriptor): boolean {
+  const mode = brush.particle?.composite
+  return mode === 'pixelCopy' || mode === 'pixelDestinationIn' || mode === 'pixelDestinationAtop'
+}
+
+function particlePointBounds(points: readonly {x:number;y:number}[]): BrushBounds {
+  const box = {minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
+  for (const {x,y} of points) {
+    box.minX = Math.min(box.minX, x-1)
+    box.minY = Math.min(box.minY, y-1)
+    box.maxX = Math.max(box.maxX, x+1)
+    box.maxY = Math.max(box.maxY, y+1)
+  }
+  return box
+}
+
+function particleDeviceExtent(pointBounds: BrushBounds): BrushBounds {
+  // Point bounds enclose each sprite centre by one pixel. The centre has a
+  // half-pixel shift from the solver position. Krita writes floor(pos) and
+  // floor(pos)+1, including transparent pixels, into 64px native tiles.
+  const tileSize = 64
+  const start = (min: number) => Math.floor((min + 0.5) / tileSize) * tileSize
+  const end = (max: number) => (Math.floor((Math.floor(max - 1.5) + 1) / tileSize) + 1) * tileSize
+  return {
+    minX: start(pointBounds.minX), minY: start(pointBounds.minY),
+    maxX: end(pointBounds.maxX), maxY: end(pointBounds.maxY),
+  }
+}
 const unionBounds = (a: BrushBounds | undefined, b: BrushBounds): BrushBounds => a ? ({
   minX: Math.min(a.minX,b.minX), minY: Math.min(a.minY,b.minY),
   maxX: Math.max(a.maxX,b.maxX), maxY: Math.max(a.maxY,b.maxY),
@@ -777,7 +806,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const finalMode=nativeMode??brush.particle?.composite??render?.pixelComposite??render?.blendMode
       const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       gl.uniform1f(c.u_blend,code)
-      if (brush.particle && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker')) {
+      if (brush.particle && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
         // Particle has no flow or pressure-opacity option. Wash projects the
         // stroke opacity at merge time, while Build-up applies it per request.
         gl.uniform3f(c.u_rawAlphaControl, opacity, 1, opacity)
@@ -850,11 +879,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         state.particle=plan.finalState;state.previous={...dab};state.dabSequence=(state.dabSequence??0)+1
       }
       const preview=structuredClone(start)
+      const usesExtent=particleUsesDeviceExtent(brush)
       let bounds:BrushBounds|undefined
       for(const dab of dabs){
         const plan=planParticleChunks(particle,dab,preview.particle??initial,color,sheet)
         advance(preview,dab,plan)
-        if(plan.bounds)bounds=unionBounds(bounds,plan.bounds)
+        if(plan.bounds)bounds=unionBounds(bounds,usesExtent?particleDeviceExtent(plan.bounds):plan.bounds)
       }
       if(!bounds){
         current()
@@ -893,8 +923,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const plan=planParticleChunks(particle,dab,state.particle??initial,color,sheet)
           const previous=state.previous
           advance(state,dab,plan)
-          const area=plan.bounds
-          if(!area)continue
+          if(!plan.bounds)continue
+          const area=usesExtent?particleDeviceExtent(plan.bounds):plan.bounds
           const ceiling=particle.composite?1:clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*state.opacity)
           let flow=brush.flow
           if(brush.flowPer==='pass'&&flow<1){
@@ -903,7 +933,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             flow=1-Math.pow(1-flow,Math.min(travel/(diameter*(brush.flowSpan??1)),1))
           }
           const directComposite = !wash && (particle.composite !== undefined || brush.behavior?.rendering?.blendMode !== 'normal')
-          const step=wash&&particle.weight>0?advanceWashOpacity(state.washOpacity??={average:0,maximum:0},1):undefined
+          const step=wash&&(particle.weight>0||usesExtent)?advanceWashOpacity(state.washOpacity??={average:0,maximum:0},1):undefined
           for(const tile of stage.target.resolveForPaint(area)){
             const entry=stage.scratch.getOrCreate(tile.buffer),temporary=stage.scratch.brushCeiling(tile.buffer)
             if(wash){
@@ -966,9 +996,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(stamps.length>16384)throw RangeError('Particle Wash request exceeds16384 points')
       const commit=()=>{if(Object.keys(state).length!==keys.length||entries.some(([key,value])=>Reflect.get(state,key)!==value))throw Error('Particle request state changed before commit');for(const key of keys)if(!Object.prototype.hasOwnProperty.call(working,key))Reflect.deleteProperty(state,key);Object.assign(state,working);accepted()}
       current()
-      if(!stamps.some(s=>s.flowScale>0)){commit();continue}
-      const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
-      for(const stamp of stamps){bounds.minX=Math.min(bounds.minX,stamp.x-1);bounds.minY=Math.min(bounds.minY,stamp.y-1);bounds.maxX=Math.max(bounds.maxX,stamp.x+1);bounds.maxY=Math.max(bounds.maxY,stamp.y+1)}
+      const usesExtent=particleUsesDeviceExtent(brush)
+      if(!stamps.length||!usesExtent&&!stamps.some(s=>s.flowScale>0)){commit();continue}
+      const points=particlePointBounds(stamps)
+      const bounds=usesExtent?particleDeviceExtent(points):points
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
       let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,failed=false,failure:unknown
@@ -1705,7 +1736,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(!dirty)return
     // Only current changes are dirty. Historical primary coverage remains in
     // scratch and the output tile; it does not require recompositing.
-    const bounds = {minX:Math.floor(dirty.minX),minY:Math.floor(dirty.minY),maxX:Math.ceil(dirty.maxX),maxY:Math.ceil(dirty.maxY)}
+    let bounds = {minX:Math.floor(dirty.minX),minY:Math.floor(dirty.minY),maxX:Math.ceil(dirty.maxX),maxY:Math.ceil(dirty.maxY)}
+    if(directParticleComposite&&particleUsesDeviceExtent(brush)&&all.length){
+      bounds=particleDeviceExtent(particlePointBounds(all))
+    }
     if(brush.version===278&&state.dynaCanvas){
       bounds.minX=Math.max(0,bounds.minX)
       bounds.minY=Math.max(0,bounds.minY)
