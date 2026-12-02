@@ -26,7 +26,7 @@ it('requires the captured inputs for a master260 stroke and rejects a partial ba
 it('admits only the bounded whole prototype and refuses legacy reuse of the policy',()=>{
  const tip={kind:'procedural',aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse'}}
  const rendering={mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
- const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
+ const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'}}}
  const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
  expect(hasIndependentMask190Scope(root)).toBe(true)
  expect(()=>brushPreparationPlan(root as unknown as BrushDescriptor,true)).toThrow('erase override')
@@ -42,7 +42,7 @@ it('admits only the bounded whole prototype and refuses legacy reuse of the poli
 it('samples inherited size and rejects partial batches and mutated children',()=>{
  const tip={kind:'procedural',aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse'}}
  const rendering={mode:'buildUp',blendMode:'normal',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}
- const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'directOver'}}}
+ const child={id:'child',version:260,model:'stamp',tip,paperInteraction:0,flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'}}}
  const root={id:'root',version:260,model:'stamp',tip,sizeByPressure:[[0,0],[1,1]],behavior:{version:2,rendering:{...rendering,accumulation:'alphaDarken'},dual:{brush:child,blendMode:'multiply',sampling:'independent',sizePolicy:{kind:'master260',coefficient:.001,maxDiameter:3000}}}}
  const rootBrush=root as unknown as BrushDescriptor,childBrush=child as unknown as BrushDescriptor
  const execution=mask190ChildExecution(rootBrush,mask190RootExecution(rootBrush))

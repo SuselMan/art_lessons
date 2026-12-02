@@ -103,7 +103,7 @@ def text_resource(definition,external):
 
 def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=independent_mask190_scope,allow_master260=False,_hatching_candidate=False):
     import xml.etree.ElementTree as ET
-    from krita_import import xml,enabled,numeric,compatibility,_SOURCE_SCOPE,_child_curve_bytearray_wash,_child_mixed_qt_wash,_pixel_action_wash,_child_notcheckable_string,_pixel_eraser_mode
+    from krita_import import xml,enabled,numeric,compatibility,_SOURCE_SCOPE,_child_curve_bytearray_wash,_child_mixed_qt_wash,_pixel_action_wash,_child_notcheckable_string
     from brush_contract import finalize_identity
     from curve_transfer import scaled_curve
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info.get('preset',''))
@@ -143,8 +143,9 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     for child in (False,True):
         node=ET.Element('Preset',{'paintopid':'hatchingbrush' if _hatching_candidate and not child else 'paintbrush','name':root.get('name','')+(' masking component'if child else'')})
         values=child_params if child else{k:v for k,v in params.items()if not k.startswith('MaskingBrush/')}
-        if child and _SOURCE_SCOPE.get()==('paintbrush','2') and _pixel_eraser_mode(root):
-            # Krita's dedicated GrayA painter always accumulates the mask with Alpha Darken.
+        if child:
+            # Krita's dedicated GrayA painter always accumulates the mask with Alpha Darken
+            # (KisResourcesSnapshot::setupMaskingBrushPainter), whatever the child PaintOpAction.
             values={**values,'PaintOpAction':'2'}
         for key,value in values.items():
             original=next((p for p in root.findall('param') if p.get('name')==(prefix+key if child else key)),None)
