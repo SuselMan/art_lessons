@@ -38,6 +38,9 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'variableEmboss':
+        if set(f) != common | {'depth'} or type(f.get('version')) is not int or f['version'] != 3 or type(f.get('depth')) is not int or not 0 <= f['depth'] <= 300:
+            return False
     elif kind == 'wave':
         limits = {'wavelength': 99999, 'shift': 99999, 'amplitude': 99999, 'shape': 1}
         if set(f) != common | {'horizontal', 'vertical'} or type(f.get('version')) is not int or f['version'] != 3:

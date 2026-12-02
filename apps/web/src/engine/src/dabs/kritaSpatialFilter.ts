@@ -3,7 +3,7 @@ import type {WorldRect} from '../buffers/tileMath'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect) {
@@ -14,7 +14,7 @@ export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect) {
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
   const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
-  return {bounds, needed, side, cpuPlanes: f.kind === 'smallTiles' ? 3 as const : 2 as const}
+  return {bounds, needed, side, cpuPlanes: f.kind === 'smallTiles' || f.kind === 'variableEmboss' ? 3 as const : 2 as const}
 }
 
 function waveShift(coordinate: number, axis: Extract<KritaSpatialFilter, {kind: 'wave'}>['horizontal']) {
@@ -25,8 +25,20 @@ function waveShift(coordinate: number, axis: Extract<KritaSpatialFilter, {kind: 
   return axis.amplitude * sign * (0.5 - (phase % wavelength) / wavelength)
 }
 
+function embossSample(coordinate: number, origin: number, length: number) {
+  // Krita adds the top-left to the iterator's absolute coordinate.
+  return origin + Math.min(coordinate + 1, length - 1)
+}
+
+export function embossSampleOrigin(bounds: WorldRect) {
+  return {
+    x: embossSample(bounds.minX, bounds.minX, bounds.maxX - bounds.minX),
+    y: embossSample(bounds.minY, bounds.minY, bounds.maxY - bounds.minY),
+  }
+}
+
 /** A complete dab in premultiplied RGBA8, with the bottom row first as in WebGL readPixels. */
-export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles"}>, source: Uint8Array, plan: {bounds: WorldRect; needed: WorldRect; side: number}, seeds?: readonly number[]) {
+export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles"}>, source: Uint8Array, plan: {bounds: WorldRect; needed: WorldRect; side: number}, seeds?: readonly number[], embossOld?: Uint8Array) {
   const {bounds, needed, side} = plan
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
@@ -36,6 +48,7 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const bins = new Uint8Array(256), sums = new Float64Array(256 * 3)
   const blocks = new Map<number, number[]>()
   if (f.kind === 'pixelize' && f.pixelWidth === 1 && f.pixelHeight === 1) return out
+  const embossOrigin = f.kind === 'variableEmboss' ? embossSampleOrigin(bounds) : undefined
   const columns = f.kind === 'pixelize' ? Math.ceil(width / f.pixelWidth) + 1 : 0
   for (let y = bounds.minY; y < bounds.maxY; y++) {
     // No later pixel will sample a completed row of blocks.
@@ -48,6 +61,21 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
         const src = offset(Math.trunc(x + f.windowsize * (random[1](col, row) - .5)), Math.trunc(y + f.windowsize * (random[2](col, row) - .5)))
         const weight = Math.trunc(255 * f.opacity / 100)
         for (let c = 0; c < 4; c++) out[dst+c] = Math.round((source[src+c] * weight + source[dst+c] * (255-weight)) / 255)
+      } else if (f.kind === 'variableEmboss' && embossOrigin && embossOld) {
+        const sx = embossSample(x, bounds.minX, width), sy = embossSample(y, bounds.minY, height)
+        const inside = sx >= bounds.minX && sx < bounds.maxX && sy >= bounds.minY && sy < bounds.maxY
+        const src = inside ? offset(sx, sy) : 4*((side-1-sy+embossOrigin.y)*side+sx-embossOrigin.x)
+        const comparison = inside ? source : embossOld
+        const alpha = source[dst+3], sampleAlpha = comparison[src+3]
+        const depth = Math.floor(f.depth/10)
+        let gray = 0
+        for (let c = 0; c < 3; c++) {
+          const color = alpha ? Math.round(source[dst+c]*255/alpha) : 0
+          const sample = sampleAlpha ? Math.round(comparison[src+c]*255/sampleAlpha) : 0
+          gray += Math.abs((color-sample)*depth + 127)
+        }
+        const value = Math.round(Math.min(255,Math.floor(gray/3))*alpha/255)
+        out[dst] = out[dst+1] = out[dst+2] = value
       } else if (f.kind === 'wave') {
         const sampleX = x + waveShift(y, f.horizontal), sampleY = y + waveShift(x, f.vertical)
         const left = Math.floor(sampleX), top = Math.floor(sampleY)

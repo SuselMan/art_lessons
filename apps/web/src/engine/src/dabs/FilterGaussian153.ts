@@ -4,7 +4,7 @@ import type {EdgeFilter} from './kritaEdgeFilters'
 import {isEdgeFilter,edgeHalfSize,EDGE_GLSL,SHARPEN_GLSL,HIGH_PASS_GLSL} from './kritaEdgeFilters'
 import {isPaintedBlur,PAINTED_BLUR_GLSL,rasterPaintedBlur} from './kritaPaintedBlur'
 import {smallTilesPixels} from './kritaSmallTiles'
-import {isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
+import {embossSampleOrigin,isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
 import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
 import type{BrushDescriptor}from'@grafetto/shared'
 import{hasFilterUnsharp159Scope,hasFilterGaussian153Scope}from'../presets/stationary195Scopes'
@@ -88,7 +88,14 @@ export class FilterGaussian153Pass{
    if(repeats.maxX && repeats.maxY) horizontal.writePixelsRegion(0,side-repeats.maxY,repeats.maxX,repeats.maxY,patches.repeated)
    chunks.afterFilter(plan.bounds,repeats,f.numberOfTiles)
   }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
-   const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
+   let embossOld:Uint8Array|undefined
+   if(f.kind==='variableEmboss'){
+    const {x,y}=embossSampleOrigin(plan.bounds)
+    this.sampler.gather(horizontal,{minX:x,minY:y,maxX:x+side,maxY:y+side},
+     [{opacity:1,buffer:{resolveVisible:()=>temporary.map(t=>({...t,contentRect:extent(t)}))}}])
+    embossOld=horizontal.readPixels()
+   }
+   const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds,embossOld)
    filtered.writePixels(pixels)
   }else if(f.kind==='edgeDetection'||f.kind==='heightToNormal'||f.kind==='sharpen'||f.kind==='fixedConvolution'||f.kind==='phongBumpmap'){
    const program=f.kind==='sharpen'||f.kind==='fixedConvolution'?this.sharpen:f.kind==='phongBumpmap'?this.phong:this.edge
