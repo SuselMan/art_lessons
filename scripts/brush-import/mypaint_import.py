@@ -6,6 +6,39 @@ from brush_contract import finalize_identity,compatibility
 SCHEMA=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text())
 SETTINGS={x['name']:x for x in SCHEMA['settings']};INPUTS={name:i for i,name in enumerate(SCHEMA['inputs'])}
 
+def could_register_raw_myb(data):
+    """Reject clear libmypaint load failures during bundle version selection."""
+    # Krita passes a C string to json-c. Its parser also accepts extensions
+    # to JSON, so an error in Python alone cannot rule out registration.
+    payload = data.partition(b'\0')[0].strip(b' \t\n\r')
+    if not payload:
+        return False
+    try:
+        doc = json.loads(payload)
+    except (ValueError, RecursionError):
+        return True
+    if not isinstance(doc, dict):
+        return False
+    version = doc.get('version')
+    if version is None:
+        return False
+    if type(version) in (float, int, bool) and not 3 <= version < 4:
+        return False
+    settings = doc.get('settings')
+    if not isinstance(settings, dict):
+        return False
+    for name, setting in settings.items():
+        if name not in SETTINGS or not isinstance(setting, dict):
+            continue
+        if setting.get('base_value') is None or setting.get('inputs') is None:
+            continue
+        inputs = setting['inputs']
+        if not isinstance(inputs, dict) or all(
+                key in INPUTS and isinstance(points, list) for key, points in inputs.items()):
+            return True
+    return False
+
+
 def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
     doc=json.loads(data)

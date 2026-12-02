@@ -4389,10 +4389,15 @@ def _latest_bundle_preset(archive, versions):
     for name in reversed(versions):
         try:
             if name.lower().endswith('.myb'):
-                with archive.open(name) as member:
-                    if member.read(8) != b'\x89PNG\r\n\x1a\n':
+                from mypaint_import import could_register_raw_myb
+                raw = archive.read(name)
+                if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+                    if could_register_raw_myb(raw):
                         return name
-            _read_kpp_xml(archive.read(name))
+                    continue
+                _read_kpp_xml(raw)
+            else:
+                _read_kpp_xml(archive.read(name))
         except (ValueError, ET.ParseError, OSError, Image.DecompressionBombError, zipfile.BadZipFile):
             continue
         return name
