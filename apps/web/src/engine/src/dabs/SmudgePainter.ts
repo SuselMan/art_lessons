@@ -807,7 +807,7 @@ export class SmudgePainter {
     const brush=paint.brush!,g=brush.deform!,motion=state.deform??={counter:1}
     const erase=usesDeformErase(brush)
     const composite=erase?'erase':brush.mixer?.smearAlpha?'copy':'over'
-    const baseSize=dab.baseSize??dab.size/Math.max(.000001,curveAt(brush.sizeByPressure,dab.pressure))
+    const baseSize=dab.size/Math.max(.000001,curveAt(brush.sizeByPressure,dab.pressure))
     for(const stamp of behaviorStampsForDab(brush,dab,state,paint.color)){
       const request=deformRequest(g,dab,stamp,paint.sizeMultiplier,motion,state.seed,baseSize)
       if(!request)continue
