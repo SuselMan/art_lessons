@@ -1583,7 +1583,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const precision = behavior.precision
     const clonePrecision = precision && brush.clone
       ? new WeakMap<BehaviorPlaced, NonNullable<ReturnType<BrushBehaviorPainter['placeClonePrecision']>>>() : undefined
-    if (precision) for (const stamp of incoming) {
+    if (precision && !pixelSource) for (const stamp of incoming) {
       if (tangentLine195 && stamp.segmentLength !== undefined) continue
       if (clonePrecision) {
         const placement = this.placeClonePrecision(brush, stamp, state)

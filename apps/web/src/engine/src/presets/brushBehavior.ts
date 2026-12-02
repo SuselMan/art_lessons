@@ -266,6 +266,8 @@ export interface BehaviorStamp extends BrushStamp {
   bleed: number
   opacityScale: number
   grainDepth: number
+  /** Native gradient color alpha, independently of dab opacity. */
+  sourceAlpha?: number
   /** Effective RGB lightness transfer only; never opacity or mask coverage. */
   lightnessStrength?: number
   dualLightnessStrength?: number
@@ -760,12 +762,13 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     // Krita KisUniformRandomColorSource: three integer draws in 0..255 per dab.
     sourceColor=[0,1,2].map(i=>Math.floor(rand(0xc1000+i)*256)/255) as [number,number,number]
   }
+  let sourceAlpha: number | undefined
   if(behavior?.colorSource?.kind==='gradient'&&!options.geometryOnly){
     // Krita KisGradientColorSource: colorAt(mix); a disabled Mix option reads 1.0.
     const source=state.execution?.brushSource
     if(!source?.gradient)throw Error('Pixel gradient color source requires a captured gradient')
     const m=behavior.colorSource.mix,sample=sampleBrushGradient(source,m?clamp(m.value*curveAt(m.pressure,dab.pressure)):1)
-    sourceColor=sample.color;opacityScale*=sample.alpha
+    sourceColor=sample.color;sourceAlpha=sample.alpha;opacityScale*=sample.alpha
   }
   const adjustment=behavior?.colorAdjustment
   const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
@@ -860,6 +863,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       ...(brush.hatching?{hatching:hatchingPlacement(brush.hatching,Object.fromEntries((['angle','cross','separation','thickness']as const).map((key,j)=>[key,(brush.hatching!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(0xf6000+j*16+i)),1)]))as {angle:number;cross:number;separation:number;thickness:number})}:{}),
       ...(lightness===undefined?{}:{lightnessStrength:lightness}),
       ...(dualLightness===undefined?{}:{dualLightnessStrength:dualLightness}),
+      ...(sourceAlpha === undefined ? {} : { sourceAlpha }),
       opacityScale, grainDepth: dynamic('grainDepth', 23 + i * 8),
       ...((brush.tip.profile?.kind==='standard'||brush.tip.profile?.kind==='radialCurveSoftness'||brush.tip.profile?.kind==='curveRectangleSoftness') && (behavior?.softness!==undefined || behavior?.modulations?.softness?.length || behavior?.dynamics?.softness)
         ? {softnessScale:clamp((behavior?.softness??1)*dynamic('softness',0x61000+i*16))}:{}),

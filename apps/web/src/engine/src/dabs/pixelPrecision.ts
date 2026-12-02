@@ -3,7 +3,7 @@ import type { BehaviorPlaced } from '../presets/brushBehavior'
 import { autoSpikeAllocation } from '../raster/autoSpikes'
 
 type Precision = NonNullable<BrushBehavior['precision']>
-type DabShape = Pick<BehaviorPlaced, 'angle' | 'radius' | 'size' | 'aspect' | 'color' | 'softnessScale' | 'lightnessStrength' | 'flipX' | 'flipY' | 'frameIndex'>
+type DabShape = Pick<BehaviorPlaced, 'angle' | 'radius' | 'size' | 'aspect' | 'color' | 'sourceAlpha' | 'softnessScale' | 'lightnessStrength' | 'flipX' | 'flipY' | 'frameIndex'>
 export type PixelPrecisionDab = DabShape & {
   width: number; height: number; centerX: number; centerY: number
   subX: number; subY: number
@@ -12,7 +12,7 @@ export type PixelPrecisionDab = DabShape & {
 type FrameAllocation = Pick<PixelPrecisionDab, 'width' | 'height' | 'subX' | 'subY'> & { x: number; y: number }
 
 type PrecisionStamp = Pick<BehaviorPlaced, 'x' | 'y' | 'radius' | 'size' | 'angle' | 'aspect'
-  | 'softnessScale' | 'lightnessStrength' | 'color' | 'flipX' | 'flipY' | 'frameIndex'>
+  | 'softnessScale' | 'lightnessStrength' | 'color' | 'sourceAlpha' | 'flipX' | 'flipY' | 'frameIndex'>
 
 type PrecisionGeometry = {
   spikes?: number
@@ -41,12 +41,13 @@ function allocation(extent: number, subpixel: number): number {
 
 /** Reuse the last generated footprint at the current integer origin. */
 export function applyPixelPrecision(stamp: PrecisionStamp, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, geometry: PrecisionGeometry = {}): PixelPrecisionDab {
-  const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, flipX, flipY, frameIndex } = stamp
+  const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, sourceAlpha, flipX, flipY, frameIndex } = stamp
   const { x, y, subX, subY, width, height } = geometry.frame ?? pixelPrecisionAllocation(stamp, geometry)
   const level = policy.auto ? policy.imprecisePosition && Math.min(width, height) >= 30 ? 3 : 5 : policy.level
   const [rotation, sizeFraction, subpixel, softness, lightness, ratio] = tolerances[level - 1]
   if (last && frameIndex === last.frameIndex
       && flipX === last.flipX && flipY === last.flipY
+      && sourceAlpha === last.sourceAlpha
       && color.every((channel, i) => channel === last.color[i])
       && Math.abs(angle - last.angle) <= rotation
       && Math.abs(width - last.width) <= Math.trunc(sizeFraction * width)
@@ -64,7 +65,7 @@ export function applyPixelPrecision(stamp: PrecisionStamp, policy: Precision, ti
     return last
   }
   return {
-    angle, radius, size, aspect, softnessScale, lightnessStrength, flipX, flipY, frameIndex, color: [...color],
+    angle, radius, size, aspect, softnessScale, lightnessStrength, sourceAlpha, flipX, flipY, frameIndex, color: [...color],
     width, height, subX, subY, centerX: stamp.x - x, centerY: stamp.y - y,
   }
 }

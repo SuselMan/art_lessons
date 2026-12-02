@@ -6,7 +6,7 @@ export function hasPixelColorSource290Scope(value:unknown):boolean {
  const t=value.tip,b=value.behavior,r=b.rendering,s=b.colorSource
  if(!['round','procedural','bitmap'].includes(String(t.kind))||['color','material','animation','autoNoise','autoShape','alphaThreshold'].some(k=>t[k]!==undefined))return false
  if(['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>value[k]!==undefined))return false
- if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation)))return false
+ if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation)))return false
  // Krita applies Darken and HSV after selectColor; those combinations are not admitted here.
  if([b.dynamics,b.modulations].some(m=>m!==undefined&&(!obj(m)||['hue','saturation','brightness'].some(k=>m[k]!==undefined))))return false
  return isBrushColorSource(s)

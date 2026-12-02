@@ -34,6 +34,16 @@ describe('native Pixel dab precision', () => {
     expect(applyPixelPrecision(dab(31.875), { ...policy, level: 4 }, 1, original)).not.toBe(original)
   })
 
+  it('invalidates a gradient dab when source alpha changes independently of stroke opacity', () => {
+    const policy = { level: 3 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision({ ...dab(30.125), sourceAlpha: .5 }, policy, 1)
+    const changed = { ...dab(31.875), sourceAlpha: .25 }
+    expect(applyPixelPrecision(changed, policy, 1, original)).not.toBe(original)
+    const samePigment = { ...dab(31.875), sourceAlpha: .5, opacityScale: .7 }
+    expect(applyPixelPrecision(samePigment, policy, 1, original)).toBe(original)
+    expect(samePigment.opacityScale).toBe(.7)
+  })
+
   it('uses the square allocation and preserves axial ratio for spiked dabs', () => {
     const policy = { level: 3 as const, auto: false, imprecisePosition: false }
     const original = applyPixelPrecision({ ...dab(35, 10), aspect: 2 }, policy, 2, undefined, { spikes: 5 })

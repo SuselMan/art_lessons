@@ -3794,7 +3794,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                             precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
                     if tip.get('autoNoise'):
                         note = compatibility(feature, 'Native Auto masks with density or randomness variation bypass dab reuse at every precision level.', 'supported')
-                    elif (params.get(prefix + 'ColorSource/Type', 'plain') == 'plain'
+                    elif ((params.get(prefix + 'ColorSource/Type', 'plain') == 'plain' or descriptor.get('version') == 290)
                           and not any(note['feature'] == ('masking.' if is_child else '') + 'maskThresholdAlignment'
                                       and note['status'] == 'unsupported' for note in result['compatibility'])
                           and (not is_child or owns_pixel_precision_child(main_descriptor, descriptor))
@@ -3803,7 +3803,11 @@ def preset(data,name,catalog,external,depth=0,**options):
                         if is_child:
                             finalize_identity(descriptor, data)
                         finalize_identity(main_descriptor, data)
-                        note = compatibility(feature, 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
+                        source_kind = descriptor['behavior'].get('colorSource', {}).get('kind')
+                        if source_kind in ('totalRandom', 'pattern', 'lockedPattern'):
+                            note = compatibility(feature, 'The cache is bypassed for per-pixel sources; a missing canvas pattern uses the plain foreground cache.')
+                        else:
+                            note = compatibility(feature, 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
                     else:
                         note = compatibility(feature, 'Nondefault dab cache precision is outside the supported deterministic stamp scope.', 'unsupported')
                 result['compatibility'].append(note)

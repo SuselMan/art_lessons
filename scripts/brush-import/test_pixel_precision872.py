@@ -70,6 +70,19 @@ class PixelPrecisionTest(unittest.TestCase):
                 self.assertEqual(descriptor['behavior']['precision']['level'], 2)
                 validate_portable_profile(descriptor)
 
+    def test_native_color_sources_keep_precision_for_uniform_paint_or_fallback(self):
+        from convert import validate_portable_profile
+
+        for kind in ('gradient', 'uniform_random', 'total_random', 'pattern', 'lockedpattern'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                extra = (f'<param name="ColorSource/Type">{kind}</param>'
+                         '<param name="KisPrecisionOption/precisionLevel">2</param>')
+                result = preset(kpp(resources=extra), 'color.kpp', Catalog(Path(tmp)), {})
+                descriptor = result['descriptor']
+                self.assertEqual(descriptor['version'], 290)
+                self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+                validate_portable_profile(descriptor)
+
     def test_native_airbrush_retains_precision(self):
         extra = (
             '<param name="PaintOpSettings/isAirbrushing">true</param>'
