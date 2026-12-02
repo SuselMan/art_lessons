@@ -762,9 +762,9 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
             notes.append(compatibility(option+'Sensor','Unsupported Krita sensor '+name,'unsupported'));continue
         if name in ('fade','time','distance'):
             raw=node.get('duration','30') if name=='time' else node.get('length','30' if name=='distance' else '1000')
-            try: period=int(raw)
-            except (ValueError,OverflowError): period=0
-            if not 1<=period<=(2147483647 if name in('time','distance') else 1000000) or (not re.fullmatch(r'[+-]?[0-9]+',raw.strip())if name in('time','distance')else str(period)!=raw.strip()):
+            period = qt_text_int(raw, narrow=False)
+            limit = 1000000 if name == 'fade' else 2147483647
+            if not 1 <= period <= limit:
                 notes.append(compatibility(option+'Sensor','Invalid or out-of-range '+name+' duration/length; sensor unsupported.','unsupported'));continue
         transfer=native_transfer(curve)
         if len(controls)>=(16 if compound or option=='Rotation' else 4):
@@ -772,11 +772,8 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         source_ids.append(name)
         controls.append({'control':('tiltDirection'if compound and name=='ascension'else supported[name]),'minimum':0,'jitter':0,'curve':transfer})
         if name in ('fade','time','distance'):
-            periodic=enabled(node.get('periodic','0'))
-            if name in('time','distance'):
-                try:periodic=int(node.get('periodic','0').strip())!=0
-                except(ValueError,TypeError):periodic=False
-            controls[-1].update(period=period,periodic=periodic)
+            periodic = qt_text_int(node.get('periodic', '0'), narrow=False) != 0
+            controls[-1].update(period=period, periodic=periodic)
         if name=='fuzzystroke':
             key=option+'FuzzyStroke'
             if not option or '\0' in key or len(key.encode('utf-16-le','surrogatepass'))//2>128:
