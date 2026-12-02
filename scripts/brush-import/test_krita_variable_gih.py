@@ -98,6 +98,21 @@ class VariableGihTests(unittest.TestCase):
       bad=copy.deepcopy(env);bad['library']['brushes'][0]['descriptor']['tip']['animation']['geometry']['frames'].pop();path.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/'bad')
       with self.assertRaises(ValueError):convert.portable_bundle(path,out)
       self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
+ def test_indexed_gbr_in_smudge_image_stamp_uses_native_gray(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      coverage = bytes((0, 64, 128, 255))
+      data = pipe([frame(2, 2, coverage), frame(4, 2, rgba(4, 2), 4)])
+      c, _ = self.imported(tmp, data, engine='colorsmudge', application=1)
+      self.assertEqual(c.skipped, [])
+      tip = c.brushes[0]['descriptor']['tip']
+      self.assertEqual(self.source_bytes(c, tip['animation']['frames'][0], 2, 2), bytes([255] * 4))
+      for plane in tip['color']['frames'][0]:
+        self.assertEqual(self.source_bytes(c, plane, 2, 2), bytes(255 - v for v in coverage))
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_same_size_rgba_descriptor_and_assets_are_exactly_baseline84(self):
     with tempfile.TemporaryDirectory()as tmp:
       data=pipe([frame(4,2,rgba(4,2),4),frame(4,2,rgba(4,2),4)])

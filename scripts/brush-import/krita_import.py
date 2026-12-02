@@ -1525,27 +1525,26 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
             pixel_gbr_material = (engine == 'paintbrush' and not depth and _allow_texture_material
                                   and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush')
-            if application == 1 and engine == 'colorsmudge':
-                stamp_images = [frame.convert('RGBA') for frame in pipe['frames']]
-            elif application == 1 and engine == 'paintbrush' and not eraser:
+            native_gbr_colour = pixel_gbr_material or engine == 'colorsmudge'
+            if application == 1 and (engine == 'colorsmudge' or engine == 'paintbrush' and not eraser):
                 if all(frame.mode == 'RGBA' for frame in pipe['frames']):
                     stamp_images = pipe['frames']
-                elif pixel_gbr_material and pipe['coloured']:
-                    # IMAGESTAMP paints the native QImage. Its one-channel
-                    # GBR image stores opaque gray, inverse to the file coverage.
+                elif engine == 'colorsmudge' or native_gbr_colour and pipe['coloured']:
+                    # Krita loads indexed GBR as opaque gray, inverse to the
+                    # file coverage. ImageStamp uses that image verbatim.
                     stamp_images = [
                         frame if frame.mode == 'RGBA' else ImageChops.invert(frame).convert('RGBA')
                         for frame in pipe['frames']
                     ]
             lightness_supported = (all(frame.mode == 'RGBA' for frame in pipe['frames'])
-                                   or (pixel_gbr_material and pipe['coloured']))
+                                   or (native_gbr_colour and pipe['coloured']))
             if ((application == 2 and engine in ('paintbrush', 'colorsmudge') and lightness_supported)
                     or (application == 3 and engine in ('paintbrush', 'colorsmudge'))):
                 planes = [
                     # Krita's indexed MASK uses its native opaque gray and
                     # skips KisColorfulBrush's image-only adjustment.
                     (ImageChops.invert(frame), Image.new('L', frame.size, 255))
-                    if pixel_gbr_material and frame.mode == 'L' else lightness_planes(frame, definition)
+                    if native_gbr_colour and frame.mode == 'L' else lightness_planes(frame, definition)
                     for frame in pipe['frames']
                 ]
                 if application==3:gradient_gray=[gray for gray,alpha in planes]
