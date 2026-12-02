@@ -82,5 +82,6 @@ class PixelTextTip872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);p=root/'x.bundle';definition='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>'
    with zipfile.ZipFile(p,'w') as z:
-    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/bad.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param>'))
-   c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(len(c.brushes),1);self.assertEqual(len(c.skipped),1)
+    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/bad.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/Name">Missing</param>'))
+   # A pattern-less enabled texture is a null texture (7f147a08b); a missing named pattern is not.
+   c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(len(c.brushes),1);self.assertEqual(len(c.skipped),1);self.assertIn('pattern',' '.join(c.skipped[0]['reasons']).lower())

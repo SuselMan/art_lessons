@@ -22,7 +22,7 @@ class UnequalLightness124(unittest.TestCase):
       expected=bytearray(side*side)
       for y in range(h):expected[(y+(side-h)//2)*side+(side-w)//2:(y+(side-h)//2)*side+(side-w)//2+w]=bytes([value])*w
       asset=c.assets[aid];self.assertEqual(asset['size'],side);self.assertEqual((c.output/asset['file']).read_bytes(),bytes(expected));self.assertEqual(aid,'asset:'+hashlib.sha256(expected).hexdigest())
-    seed={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(original).hexdigest(),'rendering':{k:v for k,v in d.items()if k!='id'}};self.assertEqual(d['id'],'imported-'+hashlib.sha256(json.dumps(seed,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()[:24])
+    seed={'schemaVersion':1,'importerRenderingVersion':3,'sourceSettingsSha256':hashlib.sha256(original).hexdigest(),'rendering':{k:v for k,v in d.items()if k!='id'},'identityRevision':'predefined-effective-scale-v2'};self.assertEqual(d['id'],'imported-'+hashlib.sha256(json.dumps(seed,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()[:24])
  def test_equal123_and_alpha118_rgb119_foreign_gradient_controls_remain_separate(self):
   for sizes,app,version in[([(4,2)]*3,2,123),(SIZES,1,119)]:
    with self.subTest(app=app,version=version),tempfile.TemporaryDirectory()as tmp:

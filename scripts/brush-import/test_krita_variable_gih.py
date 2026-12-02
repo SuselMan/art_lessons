@@ -6,7 +6,7 @@ from krita_import import convert_krita
 from test_krita import kpp
 
 ROOT=Path(__file__).resolve().parents[0]
-ACTUAL=Path.cwd()/'scripts/brush-import/krita_import.py'
+ACTUAL=ROOT/'krita_import.py'
 
 def frame(width,height,values,channels=1,spacing=25):
     payload=bytes(values)
@@ -49,7 +49,9 @@ class VariableGihTests(unittest.TestCase):
     with tempfile.TemporaryDirectory()as tmp:
       first=bytes(range(8));second=bytes(range(48));c,_=self.imported(tmp,pipe([frame(4,2,first),frame(8,6,second)]))
       self.assertEqual(c.skipped,[]);b=c.brushes[0];d=b['descriptor'];t=d['tip'];g=t['animation']['geometry']
-      self.assertEqual(d['version'],86);self.assertEqual(b['sourceDefaults']['sizePx'],16)
+      self.assertEqual(d['version'],86)
+      # a2904f349: legacy predefined tips get both native scale doublings (first frame 4 * scale 2 * 4).
+      self.assertEqual(b['sourceDefaults']['sizePx'],32)
       self.assertEqual(d['behavior']['spacing']['axisScale'],{'x':1,'y':.5});self.assertEqual(t['aspect'],2)
       self.assertEqual([(r['sourceWidth'],r['sourceHeight'])for r in g['frames']],[(4,2),(8,6)])
       self.assertEqual([c.assets[aid]['size']for aid in t['animation']['frames']],[4,8])
@@ -76,7 +78,10 @@ class VariableGihTests(unittest.TestCase):
  def test_random_and_exact_eof_short_pipe_keep_actual_frame_order(self):
     with tempfile.TemporaryDirectory()as tmp:
       c,_=self.imported(tmp,pipe([frame(2,2,[64]*4),frame(4,2,[192]*8)],mode='random',declared=3))
-      self.assertEqual(c.skipped,[]);t=c.brushes[0]['descriptor']['tip'];self.assertEqual(t['animation']['mode'],'random');self.assertEqual(len(t['animation']['geometry']['frames']),2)
+      self.assertEqual(c.skipped,[]);t=c.brushes[0]['descriptor']['tip'];self.assertEqual(t['animation']['mode'],'random')
+      # 26c0abf15: the declared rank keeps its slots; each wraps modulo the decoded frames.
+      self.assertEqual([(r['sourceWidth'],r['sourceHeight'])for r in t['animation']['geometry']['frames']],[(2,2),(4,2),(2,2)])
+      self.assertEqual(t['animation']['frames'][0],t['animation']['frames'][2]);self.assertNotEqual(t['animation']['frames'][0],t['animation']['frames'][1])
       self.assertTrue(any(n['feature']=='gihFrameCount'for n in c.brushes[0]['compatibility']))
  def test_oversized_and_unpaddable_originals_are_rejected_instead_of_resized(self):
     for w in [2048,2049]:

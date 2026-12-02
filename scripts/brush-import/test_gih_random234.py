@@ -40,11 +40,13 @@ class WideRandom234(unittest.TestCase):
 
  def test_independent_count_cells_and_wide_rank(self):
   from krita_import import gih
-  source=pipe(9,3,'random').replace(b'ncells:9',b'ncells:1027').replace(b'rank0:9',b'rank0:257')
-  parsed=gih(source)
-  self.assertEqual(parsed['decodedCount'],3)
-  self.assertEqual(len(parsed['frames']),257)
-  self.assertEqual([frame.getpixel((0,0)) for frame in parsed['frames']],[(4*i)%3 for i in range(257)])
+  # Krita stride is ncells/rank in integer arithmetic: 1028/257=4, 1027/257=3.
+  for cells,stride in ((1028,4),(1027,3)):
+   source=pipe(9,3,'random').replace(b'ncells:9',b'ncells:%d'%cells).replace(b'rank0:9',b'rank0:257')
+   parsed=gih(source)
+   self.assertEqual(parsed['decodedCount'],3)
+   self.assertEqual(len(parsed['frames']),257)
+   self.assertEqual([frame.getpixel((0,0)) for frame in parsed['frames']],[(stride*i)%3 for i in range(257)])
 
  def test_physical_plane_budget_deduplicates_gray_and_rgb(self):
   from gih_random234 import validate_random_bank

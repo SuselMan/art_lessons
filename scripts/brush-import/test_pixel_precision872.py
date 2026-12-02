@@ -98,10 +98,16 @@ class PixelPrecisionTest(unittest.TestCase):
             '<param name="PaintOpSettings/isAirbrushing">true</param>'
             '<param name="KisPrecisionOption/AutoPrecisionEnabled">true</param>'
         )
+        # The native timer policy is chosen by the public entry point only.
         with tempfile.TemporaryDirectory() as tmp:
-            result = preset(kpp(resources=extra), 'airbrush.kpp', Catalog(Path(tmp)), {})
-            descriptor = result['descriptor']
+            path = Path(tmp) / 'airbrush.kpp'
+            path.write_bytes(kpp(resources=extra))
+            catalog = Catalog(Path(tmp) / 'out')
+            convert_krita(path, catalog, {})
+            self.assertEqual(catalog.skipped, [])
+            descriptor = catalog.brushes[0]['descriptor']
             self.assertEqual(descriptor['version'], 195)
+            self.assertEqual(descriptor['behavior']['timing']['rate'], 20.0)
             self.assertEqual(descriptor['behavior']['precision'],
                              {'level': 5, 'auto': True, 'imprecisePosition': True})
 

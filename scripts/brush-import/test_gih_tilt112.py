@@ -36,11 +36,14 @@ class Tilt112(unittest.TestCase):
    c=self.imported(tmp,actual=1);self.assertFalse(c.skipped);d=c.brushes[0]['descriptor'];self.assertNotIn('animation',d['tip']);self.assertLess(d['version'],112);self.assertFalse(any(n['feature']=='gihTilt'for n in c.brushes[0]['compatibility']));self.assertTrue(any(n['feature']=='gihSelection'and 'single actual EOF frame'in n['detail']for n in c.brushes[0]['compatibility']))
  def test_header_limits_actualEOF_and_historical_selectors_are_not_reinterpreted(self):
   for mode in['xtilt','ytilt']:
-   for rank in[1,257]:
-    with self.assertRaises(ValueError):gih(pipe(mode,rank))
+   with self.assertRaises(ValueError):gih(pipe(mode,257))
+   # 44f1d4c9e: Krita accepts rank 1 as a one-frame axis.
+   self.assertEqual(gih(pipe(mode,1,1))['dimensions'][0],{'mode':mode,'rank':1})
    self.assertEqual(len(gih(pipe(mode,256,2))['frames']),2)
   for mode in['constant','pressure','velocity','random','incremental','angular']:self.assertEqual(gih(pipe(mode))['mode'],mode)
-  for data in[pipe().replace(b'dim:1',b'dim:2'),pipe()[:-1],pipe()+b'extra']:
+  # bffc45cae: a missing selector on a declared axis defaults to Constant like Krita.
+  self.assertEqual(gih(pipe().replace(b'dim:1',b'dim:2'))['dimensions'],[{'mode':'xtilt','rank':5},{'mode':'constant','rank':1}])
+  for data in[pipe()[:-1],pipe()+b'extra',pipe('xtilt',257)]:
    with self.assertRaises(ValueError):gih(data)
  def test_portable_fullroundtrip_and_rejects_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
@@ -53,11 +56,21 @@ class Tilt112(unittest.TestCase):
  def test_coloured_and_foreign_private_origins_remain_closed(self):
   for data in[pipe(coloured=True)]:
    with tempfile.TemporaryDirectory()as tmp:
-    path=Path(tmp)/'Bad.kpp';path.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'own.gih':data});self.assertFalse(c.brushes);self.assertTrue(c.skipped)
+    path=Path(tmp)/'Bad.kpp';path.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c,{'own.gih':data})
+    # 3a21e517f: gray RGBA frames resolve to Alpha Mask, which is scalar coverage, not a coloured pipe.
+    self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],112);self.assertNotIn('color',d['tip'])
+    self.assertEqual((a['mode'],a['rank'],a['roundingPolicy'],len(a['frames'])),('xtilt',5,'qt5-half-up-v1',2))
   for engine in['hatchingbrush','sketchbrush','hairybrush','curvebrush']:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,engine=engine)
-    if engine not in ('curvebrush','sketchbrush'):self.assertFalse(c.brushes);self.assertTrue(c.skipped)
+    if engine=='hatchingbrush':
+     # 46a1b1e22: Hatching owns the GIH tilt sensor.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertIn('hatching',d)
+     self.assertEqual((a['mode'],a['rank'],a['roundingPolicy'],len(a['frames'])),('xtilt',5,'qt5-half-up-v1',2));continue
+    if engine=='hairybrush':
+     # e198b5384: Bristle samples the first GIH frame once, so it imports without pipe selection.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('bristle',d);self.assertNotIn('animation',d['tip'])
+     self.assertIn(('bristleGihInitialization','approximate'),[(n['feature'],n['status'])for n in c.brushes[0]['compatibility']])
     if engine=='sketchbrush':
      self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],194);a=d['tip']['animation'];self.assertEqual((a['mode'],a['rank'],a['roundingPolicy']),('xtilt',5,'qt5-half-up-v1'));self.assertEqual(len(a['frames']),2)
      env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode()for aid,asset in c.assets.items()}};path=Path(tmp)/'sketch.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)

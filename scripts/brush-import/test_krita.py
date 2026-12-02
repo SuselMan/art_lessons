@@ -131,7 +131,8 @@ class KritaTests(unittest.TestCase):
                     c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'brushes/tip.gih':pipe})
                     self.assertEqual(c.skipped,[])
                     brush=c.brushes[0];tip=brush['descriptor']['tip']
-                    self.assertEqual(brush['sourceDefaults']['sizePx'],12)
+                    # a2904f349: legacy predefined tips get both native doublings (3 * scale 2 * 4).
+                    self.assertEqual(brush['sourceDefaults']['sizePx'],24)
                     self.assertEqual(tip['maskBounds']['width'],.75)
                     if actual==2:
                         self.assertEqual(tip['animation']['mode'],mode)
@@ -160,8 +161,10 @@ class KritaTests(unittest.TestCase):
         self.assertEqual(result['mode'],'random')
         self.assertEqual([f.size for f in result['frames']],[(2,2),(3,1)])
         self.assertEqual([f.getpixel((0,0)) for f in result['frames']],[64,192])
-        for invalid in [data[:-1],data.replace(b'dim:1',b'dim:2'),data.replace(b'rank0:2',b'rank0:0'),data.replace(b'rank0:2',b'rank0:1025')]:
+        for invalid in [data[:-1],data.replace(b'rank0:2',b'rank0:0'),data.replace(b'rank0:2',b'rank0:1025')]:
             with self.assertRaises(ValueError):gih(invalid)
+        # bffc45cae: an axis without a selector defaults to Constant like Krita.
+        self.assertEqual(gih(data.replace(b'dim:1',b'dim:2'))['dimensions'],[{'mode':'random','rank':2},{'mode':'constant','rank':1}])
         self.assertEqual(gih(data+b'trailing bytes')['decodedCount'],2)
         # KisPipeBrushParasite's parser maps an unrecognized sel0 to Constant,
         # so Krita paints the first frame of such a pipe instead of failing.
@@ -289,7 +292,8 @@ class KritaTests(unittest.TestCase):
             c=convert.Catalog(Path(tmp)/'out')
             convert_krita(p,c,{'default.bundle/brushes/tip.gbr':lambda:raw})
             self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
-            self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],12)
+            # a2904f349: legacy predefined tips get both native doublings (2 * scale 3 * 4).
+            self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],24)
     def test_missing_resources_and_unsupported_engines_skip_honestly(self):
         for data in [kpp('<Brush type="gbr_brush" filename="absent.gbr"/>'),kpp(engine='unknown-paintop-fixture')]:
             with tempfile.TemporaryDirectory() as tmp:

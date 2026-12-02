@@ -45,10 +45,11 @@ class PatternName872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp,patch.object(_ArchiveResource,'__call__',forbidden):
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('',extra)),('patterns/a.pat',pat('Target')),('patterns/b.pat',pat('Target'))])
    self.assertEqual(c.brushes,[]);self.assertIn('Ambiguous Krita pattern name',c.skipped[0]['reasons'][0])
- def test_unresolved_name_does_not_silently_use_embedded(self):
+ def test_unresolved_name_falls_back_to_embedded(self):
   extra='<param name="Texture/Pattern/Name">Target</param><param name="Texture/Pattern/Pattern">'+base64.b64encode(raster('PNG',(255,)*6)).decode()+'</param>';source=preset_file('',extra)
+  # 3a80b5e0c: Krita falls back to the embedded payload on a name-only miss.
   with tempfile.TemporaryDirectory() as tmp:
-   c=bundle(Path(tmp),[('paintoppresets/a.kpp',source)]);self.assertEqual(c.brushes,[]);self.assertIn('Unsupported unresolved Krita pattern name',c.skipped[0]['reasons'][0])
+   c=bundle(Path(tmp),[('paintoppresets/a.kpp',source)]);self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);t=c.brushes[0]['descriptor']['texture'];self.assertEqual(t['patternSize'],{'width':3,'height':2});self.assertIn(t['id'],c.assets)
  def test_name_does_not_scan_brush_namespace(self):
   extra='<param name="Texture/Pattern/Name">Target</param>'
   with tempfile.TemporaryDirectory() as tmp:

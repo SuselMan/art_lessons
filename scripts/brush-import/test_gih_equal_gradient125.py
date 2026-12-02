@@ -11,7 +11,7 @@ class EqualGradient125Tests(unittest.TestCase):
  def test_native_all125_modes_literal_independent_gray_alpha_and_original_identity(self):
   for dims in[[('angular',5)],[('xtilt',5)],[('ytilt',5)],[('pressure',2),('xtilt',3)],[('random',2),('angular',2),('velocity',2)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
-    out,raw=self.imported(tmp,dims);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],125);self.assertEqual(finalize_identity(copy.deepcopy(d),raw)['id'],d['id']);t=d['tip'];a=t['animation'];g=t['color']['gradient'];self.assertNotIn('geometry',a);self.assertNotIn('material',t);self.assertEqual(g['sampling'],'filteredGray-v1');self.assertEqual(g['grayFrames'][0],g['gray']);self.assertEqual(len(set(a['frames'])),1);self.assertEqual(len(set(g['grayFrames'])),3)
+    out,raw=self.imported(tmp,dims);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],125);self.assertEqual(finalize_identity(copy.deepcopy(d),raw,identity_revision='predefined-effective-scale-v2')['id'],d['id']);t=d['tip'];a=t['animation'];g=t['color']['gradient'];self.assertNotIn('geometry',a);self.assertNotIn('material',t);self.assertEqual(g['sampling'],'filteredGray-v1');self.assertEqual(g['grayFrames'][0],g['gray']);self.assertEqual(len(set(a['frames'])),1);self.assertEqual(len(set(g['grayFrames'])),3)
     for i,value in enumerate([87,127,39]):
      for aid,byte in[(a['frames'][i],255),(g['grayFrames'][i],value)]:
       expected=bytes([0]*4+[byte]*8+[0]*4);self.assertEqual((out.output/out.assets[aid]['file']).read_bytes(),expected);self.assertEqual(aid,'asset:'+hashlib.sha256(expected).hexdigest())

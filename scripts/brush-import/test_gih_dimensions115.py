@@ -41,5 +41,9 @@ class Dimensions115(unittest.TestCase):
     if engine=='sketchbrush':
      self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],194);a=d['tip']['animation'];self.assertEqual(a['mode'],'dimensions');self.assertEqual(a['dimensions'],[{'mode':'random','rank':2},{'mode':'incremental','rank':2}]);self.assertEqual(len(a['frames']),3);self.assertEqual(a['randomPolicy'],'grafetto-dim-stream-v1')
      env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode()for aid,asset in c.assets.items()}};path=Path(tmp)/'sketch.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+    elif engine=='hatchingbrush':
+     # 46a1b1e22: Hatching owns the GIH sensor dimensions.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertIn('hatching',d)
+     self.assertEqual((a['mode'],a['dimensions'],len(a['frames'])),('dimensions',[{'mode':'random','rank':2},{'mode':'incremental','rank':2}],3))
     else:
      for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'dimensions')

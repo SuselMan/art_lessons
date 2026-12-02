@@ -18,7 +18,7 @@ class UnequalGradient126Tests(unittest.TestCase):
  def test_genuine_selected_original_geometry_literal_gray_alpha_CAS_and_identity(self):
   for dims in[[('angular',5)],[('xtilt',5)],[('ytilt',5)],[('pressure',2),('xtilt',3)],[('random',2),('angular',2),('velocity',2)],[('incremental',2),('incremental',3)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
-    c,raw=self.imported(tmp,dims);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],126);self.assertEqual(finalize_identity(copy.deepcopy(d),raw)['id'],d['id']);t=d['tip'];a=t['animation'];g=t['color']['gradient'];self.assertNotIn('material',t);self.assertEqual(g['sampling'],'filteredGray-v1');self.assertEqual([(v['sourceWidth'],v['sourceHeight'])for v in a['geometry']['frames']],SIZES)
+    c,raw=self.imported(tmp,dims);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],126);self.assertEqual(finalize_identity(copy.deepcopy(d),raw,identity_revision='predefined-effective-scale-v2')['id'],d['id']);t=d['tip'];a=t['animation'];g=t['color']['gradient'];self.assertNotIn('material',t);self.assertEqual(g['sampling'],'filteredGray-v1');self.assertEqual([(v['sourceWidth'],v['sourceHeight'])for v in a['geometry']['frames']],SIZES)
     for i,(w,h)in enumerate(SIZES):
      side=8 if i==1 else 4
      for aid,value in[(a['frames'][i],128 if i==1 else 255),(g['grayFrames'][i],[87,127,39][i])]:

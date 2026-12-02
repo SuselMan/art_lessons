@@ -48,7 +48,8 @@ def stock_records(case, root):
  # Preserve the historical fixture for replay above; new imports apply the
  # native legacy predefined scale to the same source defaults.
  expected=copy.deepcopy(expected);case.assertEqual(expected['record']['sourceDefaults']['sizePx'],2)
- expected['record']['sourceDefaults']['sizePx']=4
+ # a2904f349: legacy scale 4 and the effective-scale identity revision.
+ expected['record']['sourceDefaults']['sizePx']=8
  # The preserved old input predates mandatory KPP version metadata. Keep its
  # bytes and hash above for replay; re-encode a valid public input separately.
  from krita_import import preset
@@ -59,7 +60,7 @@ def stock_records(case, root):
  source=Image.open(io.BytesIO(raw));info=PngImagePlugin.PngInfo()
  info.add_text('version','5.0');info.add_text('preset',source.info['preset'])
  stream=io.BytesIO();source.save(stream,format='PNG',pnginfo=info);raw=stream.getvalue()
- expected['record']['descriptor']=finalize_identity(expected['record']['descriptor'],raw)
+ expected['record']['descriptor']=finalize_identity(expected['record']['descriptor'],raw,identity_revision='predefined-effective-scale-v2')
  return historical, expected, raw, resource
 
 class CapturedSvgTests(unittest.TestCase):
@@ -91,7 +92,8 @@ class CapturedSvgTests(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'expansion limit'):captured_svg(data,'captured-image-v1')
  def test_xml_declaration(self):self.assertEqual(sanitize_svg(b'<?xml version="1.0"?>'+SVG,'captured-image-v1')[1],(4,2))
  def test_dangerous_inputs_never_spawn_decoder(self):
-  bad=[b'<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///etc/passwd">]>'+SVG,SVG.replace(b'<rect',b'<script'),SVG.replace(b'<rect',b'<image href="file:///etc/passwd"'),SVG.replace(b'<rect',b'<text'),SVG.replace(b'<rect',b'<foreignObject'),SVG.replace(b'<rect',b'<use href="#a"'),SVG.replace(b'fill="#ff0000"',b'fill="url(https://x)"'),SVG.replace(b'fill="#ff0000"',b'style="font-family:serif"'),SVG.replace(b'fill="#ff0000"',b'fill="u\\72l(file:///x)"'),SVG.replace(b'<rect',b'<filter'),SVG.decode().encode('utf-16')]
+  # Plain local <text> is supported since b8c21e2f2; font-family styling stays rejected.
+  bad=[b'<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///etc/passwd">]>'+SVG,SVG.replace(b'<rect',b'<script'),SVG.replace(b'<rect',b'<image href="file:///etc/passwd"'),SVG.replace(b'<rect',b'<foreignObject'),SVG.replace(b'<rect',b'<use href="#a"'),SVG.replace(b'fill="#ff0000"',b'fill="url(https://x)"'),SVG.replace(b'fill="#ff0000"',b'style="font-family:serif"'),SVG.replace(b'fill="#ff0000"',b'fill="u\\72l(file:///x)"'),SVG.replace(b'<rect',b'<filter'),SVG.decode().encode('utf-16')]
   with mock.patch('captured_svg.subprocess.run',side_effect=AssertionError('unsafe spawn')):
    for data in bad:
     with self.subTest(data=data[:40]),self.assertRaises(ValueError):captured_svg(data,'captured-image-v1')

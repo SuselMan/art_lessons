@@ -80,15 +80,27 @@ class Dimensions113(unittest.TestCase):
     with self.assertRaises(ValueError):convert.portable_bundle(p,o)
     self.assertEqual(list(o.output.iterdir()),[])
  def test_rejects_unknown_selectors_bad_product_and_incomplete_headers(self):
+  # bffc45cae/44f1d4c9e: Krita maps unknown selectors to Constant, drops axes beyond dim
+  # and clamps an out-of-range dim to 1; only malformed ranks, products and frames fail.
   for mode in['future','unknown']:
-   with self.assertRaises(ValueError):gih(pipe([(mode,2),('pressure',2)]))
+   self.assertEqual(gih(pipe([(mode,2),('pressure',2)]))['dimensions'],[{'mode':'constant','rank':2},{'mode':'pressure','rank':2}])
   data=pipe([('pressure',2),('xtilt',3)],3)
-  for bad in[data.replace(b'sel1:xtilt',b'sel2:xtilt'),data.replace(b'dim:2',b'dim:5'),data+b'X']:
+  self.assertEqual(gih(data.replace(b'sel1:xtilt',b'sel2:xtilt'))['dimensions'],[{'mode':'pressure','rank':2},{'mode':'constant','rank':3}])
+  clamped=gih(data.replace(b'dim:2',b'dim:5'));self.assertEqual((clamped['mode'],clamped.get('dimensions')),('pressure',None))
+  for bad in[data+b'X',data[:-1],pipe([('pressure',257),('xtilt',3)],3),pipe([('pressure',64),('xtilt',32)],3)]:
    with self.assertRaises(ValueError):gih(bad)
  def test_private_foreign_origins_do_not_claim_tensor_support(self):
   for engine,extra in[('hatchingbrush',''),('hairybrush',''),('sketchbrush','<param name="Sketch/simpleMode">true</param>'),('curvebrush','<param name="Curve/lineWidth">4</param>')]:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe([('pressure',2),('xtilt',3)],3)})
-    if engine not in ('curvebrush','sketchbrush'):self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine=='hatchingbrush':
+     # 46a1b1e22: Hatching owns the GIH sensor dimensions.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertIn('hatching',d)
+     self.assertEqual((a['mode'],a['dimensions'],len(a['frames'])),('dimensions',[{'mode':'pressure','rank':2},{'mode':'xtilt','rank':3}],3))
+     continue
+    if engine=='hairybrush':
+     # e198b5384: Bristle samples the first GIH frame once, so it imports without pipe selection.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('bristle',d);self.assertNotIn('animation',d['tip'])
+     self.assertIn(('bristleGihInitialization','approximate'),[(n['feature'],n['status'])for n in c.brushes[0]['compatibility']])
     if engine=='sketchbrush':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],194);self.assertEqual(c.brushes[0]['descriptor']['sketch']['mode'],'simple')
     for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'dimensions')

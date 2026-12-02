@@ -200,13 +200,11 @@ class IndependentMask190Tests(unittest.TestCase):
      for a in lib['assets']:(target/a['file']).write_bytes((c.output/a['file']).read_bytes())
     env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};path=Path(tmp)/'check.grafetto-brushes.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
  def test_text_overlay_does_not_eagerly_read_unrelated_resource(self):
-  from collections.abc import Mapping
   from native_mask190 import lower_pair
   from krita_import import _preset_impl
-  class Lazy(Mapping):
-   def __iter__(self):return iter(['unrelated.png'])
-   def __len__(self):return 1
-   def __getitem__(self,key):raise AssertionError('Unrelated lazy payload read')
+  # a6ceb5274 scans map values for archive provenance; laziness lives in callable payloads.
+  def unrelated():raise AssertionError('Unrelated lazy payload read')
+  Lazy=lambda:{'unrelated.png':unrelated}
   with tempfile.TemporaryDirectory()as tmp:
    raw=authored(PARAMS);c=convert.Catalog(Path(tmp)/'lazy');result=lower_pair(raw,'Own190.kpp',c,Lazy(),_preset_impl,dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None));self.assertTrue(independent_mask190_scope(result['descriptor']))
  def test_forged_primitive_values_reject_before_asset_outputs(self):

@@ -43,11 +43,11 @@ class ResourceReferences179(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    c=Catalog(Path(tmp));source=self.raw(ref);actual=preset(source,'Own.kpp',c,{});old=copy.deepcopy(expected['record'])
    # Historical fixture predates native filterconfig precedence and the
-   # source-size fix. Compare the full record after asserting the differences.
+   # source-size fixes (a2904f349 legacy scale 4, effective-scale identity). Compare the full record after asserting the differences.
    self.assertEqual(old['descriptor']['filter']['steps'],7);self.assertEqual(actual['descriptor']['filter']['steps'],16)
-   self.assertEqual(old['sourceDefaults']['sizePx'],2);self.assertEqual(actual['sourceDefaults']['sizePx'],4)
-   self.assertNotEqual(old['descriptor']['id'],actual['descriptor']['id']);self.assertEqual(actual['descriptor']['id'],finalize_identity(copy.deepcopy(actual['descriptor']),source)['id'])
-   old['descriptor']['id']=actual['descriptor']['id'];old['descriptor']['filter']['steps']=16;old['sourceDefaults']['sizePx']=4
+   self.assertEqual(old['sourceDefaults']['sizePx'],2);self.assertEqual(actual['sourceDefaults']['sizePx'],8)
+   self.assertNotEqual(old['descriptor']['id'],actual['descriptor']['id']);self.assertEqual(actual['descriptor']['id'],finalize_identity(copy.deepcopy(actual['descriptor']),source,identity_revision='predefined-effective-scale-v2')['id'])
+   old['descriptor']['id']=actual['descriptor']['id'];old['descriptor']['filter']['steps']=16;old['sourceDefaults']['sizePx']=8
    self.assertEqual(actual,old);self.assertEqual((c.output/c.assets[actual['descriptor']['tip']['mask']]['file']).read_bytes(),bytes([255,0,64,128]))
   with tempfile.TemporaryDirectory()as tmp:
    c=Catalog(Path(tmp))

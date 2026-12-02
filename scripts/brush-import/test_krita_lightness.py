@@ -62,7 +62,8 @@ class LightnessTests(unittest.TestCase):
         self.assertEqual(compile_lightness_planes(image,brightness=.75)[0].tobytes(),bytes([0,161,60,255,255]))
         self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,193,255]))
         adjusted,_=compile_lightness_planes(image,brightness=.75,contrast=.1)
-        self.assertEqual(adjusted.tobytes(),bytes([0,201,140,255,239]))
+        # Migrated b=1.5,c=.2: midY=319, loA=319/.8/127, loB=319-127*loA (-79.75); 64->121, 126->316&255=60.
+        self.assertEqual(adjusted.tobytes(),bytes([0,121,60,255,239]))
         saved,_=compile_lightness_planes(image,brightness=1.5,contrast=.2,adjustment_version=2)
         self.assertEqual(saved.tobytes(),adjusted.tobytes())
         inverted,_=compile_lightness_planes(gray([0,64,127,192,255]),contrast=.75)

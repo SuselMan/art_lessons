@@ -38,8 +38,9 @@ class Angular110(unittest.TestCase):
     with self.assertRaises(ValueError):convert.portable_bundle(p,out)
     self.assertEqual(list(out.output.iterdir()),[])
  def test_rank_limits_and_old_pressure_velocity_preserved(self):
-  for rank in[1,257]:
-   with self.assertRaises(ValueError):gih(pipe(rank))
+  with self.assertRaises(ValueError):gih(pipe(257))
+  # 44f1d4c9e: Krita accepts rank 1; the one-frame Angular axis keeps its movement gate.
+  self.assertEqual(gih(pipe(1,1))['dimensions'][0],{'mode':'angular','rank':1})
   for mode in['pressure','velocity','random','incremental']:self.assertEqual(gih(pipe(mode=mode))['mode'],mode)
 
  def test_active_nonidentity_rotation_is_not_silently_given_source_capture(self):
@@ -51,7 +52,15 @@ class Angular110(unittest.TestCase):
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe()})
     # Curve deliberately ignores the original brush_definition; it may import its own round tip.
-    if engine not in ('curvebrush','sketchbrush'):self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    if engine=='hatchingbrush':
+     # 46a1b1e22/088be1e32: Hatching owns the GIH angular sensor and gates it from the stroke origin.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertIn('hatching',d)
+     self.assertEqual((a['mode'],a['rank'],a['cursorPolicy']),('angular',8,'stroke-origin-v1'));self.assertEqual(d['behavior']['strokeInput']['initialDirection'],'cursorHistory')
+     continue
+    if engine=='hairybrush':
+     # e198b5384: Bristle samples the first GIH frame once, so it imports without pipe selection.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('bristle',d);self.assertNotIn('animation',d['tip'])
+     self.assertIn(('bristleGihInitialization','approximate'),[(n['feature'],n['status'])for n in c.brushes[0]['compatibility']])
     if engine=='sketchbrush':self.assertEqual(c.skipped,[]);self.assertEqual(c.brushes[0]['descriptor']['version'],194);self.assertEqual(c.brushes[0]['descriptor']['sketch']['mode'],'simple');self.assertFalse(any(n['feature'].startswith('gih') for n in c.brushes[0]['compatibility']));self.assertFalse(any(w.startswith('gih') for w in c.brushes[0]['warnings']))
     for record in c.brushes:
      self.assertNotEqual(record['descriptor']['tip'].get('animation',{}).get('mode'),'angular')

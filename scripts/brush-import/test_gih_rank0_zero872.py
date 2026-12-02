@@ -72,7 +72,10 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual([f.getpixel((0,0))for f in strided['frames']],[255,255])
   self.assertNotIn('rankZeroDemotion',strided)
  def test_unsupported_rank_combinations_fail_explicitly(self):
-  for count,extra in [(6,'rank0:4 sel0:angular'),(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
+  # 26c0abf15: a rank that does not divide ncells keeps Krita's native stride instead of failing.
+  parsed=gih(pipe(6,2,header(6,'rank0:4 sel0:angular')))
+  self.assertEqual((parsed['mode'],parsed['selectorRank'],parsed['cells'],len(parsed['frames'])),('angular',4,6,2))
+  for count,extra in [(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
    with self.subTest(extra=extra),self.assertRaises(ValueError):gih(pipe(count,2,header(count,extra)))
  def test_demoted_angular_is_reported_and_never_claimed_supported(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +97,11 @@ class Rank0Zero872(unittest.TestCase):
      with self.subTest(key=key,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
       text=base64.b64encode(value.encode()).decode() if typed else value;flag='<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
       p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=('<param name="PaintOpAction">2</param>' if key=='MaskingBrush/Enabled' else '')+flag));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+      if key=='Texture/Pattern/Enabled':
+       # 7f147a08b: an enabled texture without a pattern is Krita's identity, so only that flag imports.
+       self.assertEqual(c.skipped,[]);record=c.brushes[0];notes={n['feature']:n['status'] for n in record['compatibility']}
+       self.assertNotIn('texture',record['descriptor']);self.assertEqual(notes.get('nullTexture'),'supported');self.assertEqual(notes.get('gihRankZeroAngular'),'approximate')
+       continue
       self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_demoted_incremental_is_reported(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -198,8 +206,8 @@ class Rank0Zero872(unittest.TestCase):
      self.assertEqual(c.skipped,[])
      self.assertEqual(c.brushes[0]['descriptor']['tip']['animation']['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'ncells:2 sel0:random dim:0 rank0:2'))['mode'],'constant')
-  with self.assertRaises(ValueError):
-   gih(pipe(2,2,'ncells:2 dim:5 rank0:2 sel0:pressure rank1:2 sel1:random'))
+  # 44f1d4c9e: after dim is clamped to one, Krita ignores sel1 and the rank1 slot is unused.
+  self.assertEqual(gih(pipe(2,2,'ncells:2 dim:5 rank0:2 sel0:pressure rank1:2 sel1:random'))['mode'],'pressure')
  def test_explicit_zero_ncells_has_zero_frame_stride(self):
   # Krita clamps ncells:0 to 1, then brushesCount[0] = 1 / rank0 = 0.
   # Neither pressure nor incremental changes the resulting index (zero).

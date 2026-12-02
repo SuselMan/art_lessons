@@ -18,7 +18,7 @@ class EqualLightness123Tests(unittest.TestCase):
  def test_genuine_all123_sensors_qGray_alpha_literal_CAS_and_original_identity(self):
   for dims in[[('angular',5)],[('xtilt',5)],[('ytilt',5)],[('pressure',2),('xtilt',3)],[('random',2),('angular',2),('velocity',2)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
-    out,original=self.imported(tmp,dims);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],123);self.assertEqual(finalize_identity(copy.deepcopy(d),original)['id'],d['id']);tip=d['tip'];a=tip['animation'];m=tip['material'];self.assertNotIn('geometry',a);self.assertNotIn('color',tip);self.assertEqual(len(set(a['frames'])),1);self.assertEqual(m['gray'],m['grayFrames'][0]);self.assertEqual(len(set(m['grayFrames'])),3);self.assertEqual(m['strength'],1)
+    out,original=self.imported(tmp,dims);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],123);self.assertEqual(finalize_identity(copy.deepcopy(d),original,identity_revision='predefined-effective-scale-v2')['id'],d['id']);tip=d['tip'];a=tip['animation'];m=tip['material'];self.assertNotIn('geometry',a);self.assertNotIn('color',tip);self.assertEqual(len(set(a['frames'])),1);self.assertEqual(m['gray'],m['grayFrames'][0]);self.assertEqual(len(set(m['grayFrames'])),3);self.assertEqual(m['strength'],1)
     for index,gray in enumerate([87,127,39]):
      for aid,value in[(a['frames'][index],255),(m['grayFrames'][index],gray)]:
       expected=bytes([0]*4+[value]*8+[0]*4);asset=out.assets[aid];self.assertEqual(asset['size'],4);self.assertEqual((out.output/asset['file']).read_bytes(),expected);self.assertEqual(aid,'asset:'+hashlib.sha256(expected).hexdigest())
