@@ -55,9 +55,9 @@ def preprocess_texture(image, *, brightness=0.0, contrast=1.0,
     for r,g,b,a in image.convert('RGBA').get_flattened_data():
         alpha = _float32(a / 255)
         gray = (11*r + 16*g + 5*b) // 32
-        # Initial composite is float arithmetic; subsequent tone parameters are
-        # qreal (double), assigned back to the native float temporary each step.
-        value = _float32(_float32(_float32(gray / 255) * alpha) + _float32(1-alpha))
+        # The native 255.0 literal promotes the gray term to double.
+        # Only the white term and the assigned result round to float here.
+        value = _float32(gray / 255 * alpha + _float32(1-alpha))
         value = _float32(value - brightness)
         value = _float32((value - .5) * contrast + .5)
         value = min(1.0,max(0.0,value))

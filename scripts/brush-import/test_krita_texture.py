@@ -37,6 +37,11 @@ class TextureTests(unittest.TestCase):
         self.assertEqual(list(output.get_flattened_data()),[(0,0,0,0),(64,64,64,255),(128,128,128,255),(192,192,192,255),(255,255,255,0)])
         self.assertEqual(preprocess_texture(rgba,preserve_alpha=True,cutoff_policy=2,cutoff_left=255).getchannel('A').tobytes(),bytes([255]*5))
 
+    def test_semitransparent_texel_keeps_native_cutoff_decision(self):
+        source=Image.new('RGBA',(1,1),(153,153,153,65))
+        output=preprocess_texture(source,preserve_alpha=True,cutoff_policy=1,cutoff_right=229)
+        self.assertEqual(output.tobytes(),bytes([229,229,229,65]))
+
     def test_preserved_alpha_still_composites_white_and_palette_is_supported(self):
         source=Image.new('RGBA',(1,1),(0,0,0,128))
         self.assertEqual(preprocess_texture(source,preserve_alpha=True).tobytes(),bytes([127,127,127,128]))
