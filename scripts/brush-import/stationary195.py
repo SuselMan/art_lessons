@@ -68,6 +68,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in ('particle','grid'):
             from krita_particle import PARTICLE_BLENDS, valid_particle_composite
             valid_blend=isinstance(blend,str) and blend in PARTICLE_BLENDS
+        elif family=='experiment':
+            from krita_experiment import EXPERIMENT_BLENDS
+            valid_blend=blend=='normal' or (isinstance(blend,str) and blend in EXPERIMENT_BLENDS and 'erase' not in b)
         else:
             valid_blend=blend=='normal'
         if not valid_blend or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching','curveTrace')else('directOver',)):raise ValueError('Invalid native195 family composite')
@@ -96,6 +99,8 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
                 for controls in v['dynamics'].values():dynamics(controls)
         elif family=='grid':obj(v,{'version':exact(1),'width':number(1,1024),'height':number(1,1024),'scale':lambda x:number(0,0)(x) or number(.01,10)(x),'offset':sequence(2,number(-1e9,1e9)),'division':integer(0,25),'pressureDivision':boolean,'border':sequence(2,number(0,1000)),'randomBorder':boolean,'shape':integer(0,4),'sampleInput':boolean,'colorPerCell':boolean,'randomOpacity':boolean},{'composite':lambda x:valid_particle_composite(v,b,r),'sourcePolicy':exact('canonical-begin-v1'),'fillBackground':exact(True),'mixBackground':exact(True),'hsv':lambda x:obj(x,{k:number(-1,1)for k in('hue','saturation','value')})})
         elif family=='experiment':
+            if set(b)-{'version','rendering','timing','erase'} or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:
+                raise ValueError('Invalid native195 Experiment rendering')
             if ('fill'in v)!=('patternPolicy'in v):raise ValueError('Incomplete native195 Experiment pattern policy')
             obj(v,{'version':exact(1),'displaceEnabled':boolean,'displace':number(0,100),'speedEnabled':boolean,'speed':number(0,100),'smoothingEnabled':boolean,'smoothing':number(0,1000),'winding':boolean,'hardEdge':boolean},{'fill':exact('canvasPattern'),'patternPolicy':exact('captured-world-repeat-v1')})
         elif family=='clone':

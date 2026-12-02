@@ -1,5 +1,5 @@
-import {BRUSH_BLEND_MODES,type BrushBlendMode} from './brushBehavior.js'
-import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
+import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
+import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
 export function isBrushExperiment(value:unknown):value is BrushExperiment{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
@@ -17,8 +17,11 @@ export function isExperimentDescriptor(d:Record<string,unknown>,policy?:BrushStr
 }
 
 export function hasExperimentCurrentPattern158Scope(value:unknown,policy?:BrushStructurePolicy):boolean{
- const stationary=isStationary195Structure(value,policy)
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const d=value as Record<string,unknown>
- return ['mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','deform','filter','clone','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isExperimentDescriptor(d,policy)&&d.behavior!==null&&typeof d.behavior==='object'&&Object.keys(d.behavior).every(k=>['version',...(stationary?['timing']:[]),'rendering'].includes(k)||k==='erase'&&!stationary&&d.version===292&&(d.behavior as Record<string,unknown>).erase===true)&&!!(d.behavior as Record<string,unknown>).rendering&&Object.entries((d.behavior as {rendering:Record<string,unknown>}).rendering).every(([k,v])=>k!=='wetEdges'&&k!=='burntEdges'||v===0)&&isBrushExperiment(d.experiment)&&d.experiment.fill==='canvasPattern'&&d.experiment.patternPolicy==='captured-world-repeat-v1'&&Number(d.version)>=158
+ const b=d.behavior
+ const timed=d.version===195&&isBrushBehavior(b)&&b.timing?.version===2
+ const structure=timed?STATIONARY195_STRUCTURE:policy
+ const stationary=isStationary195Structure(d,structure)
+ return ['mixer','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','deform','filter','clone','mypaint','tangentNormal'].every(k=>d[k]===undefined)&&isExperimentDescriptor(d,structure)&&d.behavior!==null&&typeof d.behavior==='object'&&Object.keys(d.behavior).every(k=>['version',...(stationary?['timing']:[]),'rendering'].includes(k)||k==='erase'&&(timed||d.version===292)&&(d.behavior as Record<string,unknown>).erase===true)&&!!(d.behavior as Record<string,unknown>).rendering&&Object.entries((d.behavior as {rendering:Record<string,unknown>}).rendering).every(([k,v])=>k!=='wetEdges'&&k!=='burntEdges'||v===0)&&isBrushExperiment(d.experiment)&&d.experiment.fill==='canvasPattern'&&d.experiment.patternPolicy==='captured-world-repeat-v1'&&Number(d.version)>=158
 }

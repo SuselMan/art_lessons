@@ -42,6 +42,32 @@ class Pattern158Tests(unittest.TestCase):
    for brush in out.brushes:
     self.assertEqual(brush['descriptor']['behavior']['rendering']['blendMode'],'multiply')
 
+ def test_native_clock_preserves_experiment_fill_and_wash_operator(self):
+  from krita_import import convert_krita
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory)
+   native=Catalog(root/'native')
+   for fill in (0,1):
+    for erase in (False,True):
+     path=root/f'timed-{fill}-{erase}.kpp'
+     fields=(f'<param name="Experiment/fillType">{fill}</param>'
+             '<param name="PaintOpSettings/isAirbrushing">true</param>'
+             '<param name="PaintOpSettings/rate">20</param>')
+     path.write_bytes(kpp(engine='experimentbrush',mode='erase' if erase else 'multiply',resources=fields))
+     convert_krita(path,native)
+   self.assertFalse(native.skipped)
+   bundle=root/'bundle.json'
+   bundle.write_text(json.dumps({'library':native.write(),'assets':{}}))
+   out=Catalog(root/'out')
+   portable_bundle(bundle,out)
+   self.assertEqual(len(out.brushes),4)
+   for brush in out.brushes:
+    descriptor=brush['descriptor']
+    behavior=descriptor['behavior']
+    self.assertEqual(descriptor['version'],195)
+    self.assertEqual(behavior['timing']['hostRate'],20)
+    self.assertEqual(behavior['rendering']['blendMode'],'normal' if behavior.get('erase') else 'multiply')
+
  def test_portable_policy_negatives_are_before_outputs(self):
   with tempfile.TemporaryDirectory()as directory:
    root=Path(directory);d=preset(kpp(engine='experimentbrush',resources='<param name="Experiment/fillType">1</param>'),'pattern.kpp',Catalog(root),{})['descriptor']
