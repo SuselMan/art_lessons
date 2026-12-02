@@ -1606,12 +1606,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
         authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
 
-    if kind == 'auto_brush' and authored_ratio == 0:
+    empty_auto_tip = kind == 'auto_brush' and authored_ratio == 0
+    if empty_auto_tip:
         from native_timing195 import _native_bool
-        coverage_options = ('MaskingBrush/Enabled', 'Texture/Pattern/Enabled', 'PressureSharpness')
+        coverage_options = ('MaskingBrush/Enabled', 'Texture/Pattern/Enabled')
+        aligns_empty_tip = (_native_bool(params, 'PressureSharpness')
+                            and _native_bool(params, 'Sharpness/alignoutline'))
         if (depth or not _allow_texture_material or (_SOURCE_SCOPE.get() or ('',))[0] != 'paintbrush'
                 or source_size == 0 or params.get('CompositeOp', 'normal') not in ('normal', 'erase')
-                or any(_native_bool(params, key) for key in coverage_options)):
+                or aligns_empty_tip or any(_native_bool(params, key) for key in coverage_options)):
             raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
         # The native mask remains transparent at every scale. Use the ordinary
         # bitmap coverage path so resizing does not turn it into a visible tip.
@@ -2283,7 +2286,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # and auto brushes rotate destination coordinates back into the mask.
     d['tip']['angle']=math.remainder(-numeric(definition.get('angle')),2*math.pi)
     sharpness_controls=[]
-    if enabled(params.get('PressureSharpness')):
+    # Thresholding never promotes zero coverage. Sharpness alignment, which
+    # can still affect placement, is checked separately for the empty tip.
+    if enabled(params.get('PressureSharpness')) and not empty_auto_tip:
         value=numeric(params.get('SharpnessValue',params.get('Sharpness/factor',1)),1)
         softness=numeric(params.get('Sharpness/softness'),0)/100
         if 'SharpnessValue' not in params and 'Sharpness/factor' in params:
@@ -2985,7 +2990,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             behavior.setdefault('dynamics',{})['brightness']=controls[0]
             notes.extend(local);darken_decoded=True
             notes.append(compatibility('darken','Native darkening uses captured input and stored strength and changes the selected colour before HSV; ICC/U8 rounding differs.'))
-    active=[k for k in params if k.startswith('Pressure') and clock_enabled(params, k) and k not in ('PressureSize','PressureOpacity','PressureFlow','PressureScatter','PressureSmudgeRate') and not (k=='PressureSmudgeRadius' and 'sampling' in d.get('mixer',{})) and not (k=='PressureColorRate' and d.get('mixer',{}).get('source') in ('previousCanvas','projectionCanvas')) and not (k=='PressureTexture/Strength/' and (not enabled(params.get('Texture/Pattern/Enabled')) or (d.get('texture',{}).get('application')or d.get('texture',{}).get('material')))) and not (k=='PressureSpacing' and 'spacing' in behavior) and not (k=='PressureDarken' and darken_decoded) and not (k=='PressureRotation' and rotation_decoded) and not (k=='PressureRatio' and ratio_decoded) and not (k=='PressureMirror'and('mirror'in behavior or not any(mirror_axes))) and not (k=='PressureSharpness' and d['tip'].get('alphaThreshold')) and k not in color_decoded and not (k=='PressureGradient' and gradient_decoded) and not (k=='PressurePaintThickness' and (d.get('mixer',{}).get('paintThickness') or engine=='colorsmudge')) and not (k=='PressureLightnessStrength' and (d['tip'].get('material') or engine=='colorsmudge')) and not (k=='PressureSoftness' and (engine=='colorsmudge' or 'softness'in behavior or gaussian_softness_noop)) and not (k=='PressureSmudgeRadius' and engine=='colorsmudge' and numeric(params.get('SmudgeRateMode'),0)==0)]
+    active=[k for k in params if k.startswith('Pressure') and clock_enabled(params, k) and k not in ('PressureSize','PressureOpacity','PressureFlow','PressureScatter','PressureSmudgeRate') and not (k=='PressureSmudgeRadius' and 'sampling' in d.get('mixer',{})) and not (k=='PressureColorRate' and d.get('mixer',{}).get('source') in ('previousCanvas','projectionCanvas')) and not (k=='PressureTexture/Strength/' and (not enabled(params.get('Texture/Pattern/Enabled')) or (d.get('texture',{}).get('application')or d.get('texture',{}).get('material')))) and not (k=='PressureSpacing' and 'spacing' in behavior) and not (k=='PressureDarken' and darken_decoded) and not (k=='PressureRotation' and rotation_decoded) and not (k=='PressureRatio' and ratio_decoded) and not (k=='PressureMirror'and('mirror'in behavior or not any(mirror_axes))) and not (k=='PressureSharpness' and (d['tip'].get('alphaThreshold') or empty_auto_tip)) and k not in color_decoded and not (k=='PressureGradient' and gradient_decoded) and not (k=='PressurePaintThickness' and (d.get('mixer',{}).get('paintThickness') or engine=='colorsmudge')) and not (k=='PressureLightnessStrength' and (d['tip'].get('material') or engine=='colorsmudge')) and not (k=='PressureSoftness' and (engine=='colorsmudge' or 'softness'in behavior or gaussian_softness_noop)) and not (k=='PressureSmudgeRadius' and engine=='colorsmudge' and numeric(params.get('SmudgeRateMode'),0)==0)]
     # KisStrengthOptionData names its switch PressureTexture/Strength/ (with
     # the final slash). The old unsuffixed property is not read by Krita.
     if 'PressureTexture/Strength' in active:

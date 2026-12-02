@@ -64,8 +64,17 @@ class LegacyRadius872Tests(unittest.TestCase):
                 spacing = brush['descriptor']['behavior']['spacing']
                 self.assertEqual(spacing['axisScale'], {'x': 30/30.75, 'y': height/30.75})
 
-    def test_empty_ratio_with_sharpness_remains_outside_transparent_tip_scope(self):
-        resources='<param name="PressureSharpness">true</param>'
+    def test_empty_ratio_with_sharpness_threshold_remains_transparent(self):
+        resources = '<param name="PressureSharpness">true</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            brush = imported(tmp, generator(diameter='30', ratio='0'), resources)
+            tip = brush['descriptor']['tip']
+            self.assertNotIn('alphaThreshold', tip)
+            self.assertEqual((Path(tmp)/'out'/(tip['mask'][6:]+'.bin')).read_bytes(), bytes(4))
+
+    def test_empty_ratio_with_sharpness_alignment_is_rejected(self):
+        resources = ('<param name="PressureSharpness">true</param>'
+                     '<param name="Sharpness/alignoutline">true</param>')
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
                 imported(tmp, generator(diameter='30', ratio='0'), resources)
