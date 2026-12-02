@@ -2999,11 +2999,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         identity_policy={'version':1,'initialDirection':'cursorHistory'}
         if depth==0 and engine=='paintbrush'and _allow_texture_material and root_policy==identity_policy and child_policy==identity_policy and behavior.get('rotation')=={'follow':1,'random':'none'}and child.get('behavior',{}).get('rotation')=={'follow':1,'random':'none'}:
             child_drawing_angle=child_png.getvalue()
-        ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+        from native_mask190 import native_master_coefficient
         from native_timing195 import _native_bool
         master_enabled=enabled(params.get('MaskingBrush/UseMasterSize','true'))
         if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value') != master_enabled:
             raise ValueError('Unsupported native master size boolean')
+        ratio=native_master_coefficient(root) if master_enabled else numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
         if master_enabled and not .01<=ratio<=8:
             # The old curve path cannot represent the native final-size cap.
             # Do not silently clamp a serialized coefficient into this range.
