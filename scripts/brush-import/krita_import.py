@@ -1593,7 +1593,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if kind == 'auto_brush':
         generator = definition.find('MaskGenerator')
         if generator is None:
-            raise ValueError('Missing Krita auto-brush generator')
+            generator = ET.Element('MaskGenerator')
+            notes.append(compatibility('autoGeneratorFallback',
+                'Missing MaskGenerator uses the native factory defaults.', 'supported'))
         source_size=auto_generator_diameter(generator,1)
         if source_size<0 or source_size>10000:
             # Krita accepts these values; the engine's source/default geometry

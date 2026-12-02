@@ -157,6 +157,14 @@ class LegacyRadius872Tests(unittest.TestCase):
                     elif kind == 'default' or shape == 'rct':
                         self.assertEqual(profile['shape'], 'ellipse' if shape == 'circle' else 'rectangle')
 
+    def test_missing_generator_uses_native_factory_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fallback = imported(tmp, '<Brush type="auto_brush" spacing="0.2" angle="0"/>')
+            explicit = imported(tmp, generator(diameter='1', hfade='0', vfade='0'))
+            self.assertEqual(fallback['sourceDefaults']['sizePx'], 1)
+            self.assertEqual(fallback['descriptor']['tip'], explicit['descriptor']['tip'])
+            self.assertTrue(any(note['feature']=='autoGeneratorFallback' for note in fallback['compatibility']))
+
     def test_unknown_generator_and_shape_use_factory_gaussian_rectangle(self):
         with tempfile.TemporaryDirectory() as tmp:
             fallback = imported(tmp, generator(diameter='30', id='unknown', type='unknown'))
