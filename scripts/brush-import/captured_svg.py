@@ -13,6 +13,7 @@ from PIL import Image
 
 MAX_INPUT=1024*1024
 MAX_ELEMENTS=4096
+MAX_SELECTOR_VISITS=4*1024*1024
 MAX_EXPANDED_ELEMENTS=16384
 MAX_EXPANDED_BYTES=4*MAX_INPUT
 MAX_TEXT_CHARS=8192
@@ -68,6 +69,7 @@ def _style_declarations(text):
 CSS_NAME = r'[A-Za-z_][A-Za-z0-9_-]*'
 CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')')
 CSS_SELECTOR = re.compile(r'([A-Za-z][A-Za-z0-9]*)?((?:[.#]' + CSS_NAME + r')*)')
+CSS_RELATIONS = {'>': 'parent', '+': 'previous', '~': 'earlier'}
 CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
 
 
@@ -83,13 +85,13 @@ def _read_style_rules(node, rules):
             raise ValueError('SVG stylesheet declaration limit')
         declarations = _style_declarations(rule[2])
         for item in rule[1].split(','):
-            tokens = re.sub(r'\s*>\s*', ' > ', item.strip()).split()
+            tokens = re.sub(r'\s*([>+~])\s*', r' \1 ', item.strip()).split()
             parts = []
             relation = None
             specificity = 0
             for token in tokens:
-                if token == '>' and relation == 'ancestor':
-                    relation = 'parent'
+                if token in CSS_RELATIONS and relation == 'ancestor':
+                    relation = CSS_RELATIONS[token]
                     continue
                 selector = CSS_SELECTOR.fullmatch(token)
                 if not selector:
@@ -101,7 +103,7 @@ def _read_style_rules(node, rules):
                 parts.append((tag.lower() if tag else None, ids, classes, relation))
                 specificity += (tag is not None) + sum(256 if sigil == '#' else 16 for sigil, _ in qualifiers)
                 relation = 'ancestor'
-            if not parts or len(parts) > 16 or relation == 'parent':
+            if not parts or len(parts) > 16 or relation != 'ancestor':
                 raise ValueError('Unsupported SVG stylesheet selector')
             rules.append((tuple(reversed(parts)), (specificity, len(rules)), declarations))
             if len(rules) > 256:
@@ -109,29 +111,32 @@ def _read_style_rules(node, rules):
         tail = tail[rule.end():].lstrip()
 
 
-def _matches_selector(parts, context):
+def _matches_selector(parts, context, visits):
     for index, (tag, ids, required_classes, _) in enumerate(parts):
         if index:
             relation = parts[index - 1][3]
-            context = context[3]
+            context = context[4] if relation in ('previous', 'earlier') else context[3]
         else:
             relation = None
         while context is not None:
-            current_tag, node_id, classes, parent = context
+            visits[0] += 1
+            if visits[0] > MAX_SELECTOR_VISITS:
+                raise ValueError('SVG stylesheet matching limit')
+            current_tag, node_id, classes, parent, previous = context
             if ((tag is None or tag == current_tag)
                     and (not ids or ids == (node_id,))
                     and required_classes.issubset(classes)):
                 break
-            context = parent if relation == 'ancestor' else None
+            context = parent if relation == 'ancestor' else previous if relation == 'earlier' else None
         if context is None:
             return False
     return True
 
 
-def _stylesheet_attributes(rules, context):
+def _stylesheet_attributes(rules, context, visits):
     winners = {}
     for parts, priority, declarations in rules:
-        if not _matches_selector(parts, context):
+        if not _matches_selector(parts, context, visits):
             continue
         for key, value in declarations.items():
             previous = winners.get(key)
@@ -168,6 +173,8 @@ def sanitize_svg(data,policy):
     parents={child:parent for parent in nodes for child in parent}
     rules = []
     selector_nodes = {}
+    last_sibling = {}
+    selector_visits = [0]
     depths = {}
     for node in nodes:
         tag=node.tag
@@ -210,9 +217,15 @@ def sanitize_svg(data,policy):
         if tag not in GRADIENT_TAGS:
             css_parent = None if tag == 'stop' else selector_nodes.get(parent)
             css_tag = 'unknown' if tag == 'stop' else tag.lower()
-            context = (css_tag, raw.get('id'), classes, css_parent)
+            # Qt SVG exposes siblings only below structure nodes. Styles,
+            # gradient properties and stops never enter the sibling list.
+            has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs'}
+            previous = last_sibling.get(parent) if has_siblings else None
+            context = (css_tag, raw.get('id'), classes, css_parent, previous)
             selector_nodes[node] = context
-            raw.update(_stylesheet_attributes(rules, context))
+            if has_siblings:
+                last_sibling[parent] = context
+            raw.update(_stylesheet_attributes(rules, context, selector_visits))
         raw.update(_style_declarations(style))
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
