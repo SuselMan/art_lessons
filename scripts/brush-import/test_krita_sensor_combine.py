@@ -14,6 +14,14 @@ class SensorCombineTests(unittest.TestCase):
         controls,_=self.controls(0,('pressure','fuzzy','fuzzystroke','ascension'));c=controls[0]['combine'];self.assertEqual(len(c['scaling']),1);self.assertEqual([x['control']for x in c['additive']],['random','strokeRandom','tiltDirection']);self.assertEqual(c['additive'][1]['randomSource']['key'],'SizeFuzzyStroke');validate_portable_dynamics(controls)
     def test_legacy_product_is_unchanged(self):
         controls,_=self.controls();self.assertEqual([x['control']for x in controls],['pressure','tiltElevation'])
+    def test_unknown_and_malformed_modes_use_product(self):
+        expected, _ = self.controls()
+        for mode in ('-1', '5', '1.0', 'invalid'):
+            with self.subTest(mode=mode):
+                controls, notes = self.controls(mode)
+                self.assertEqual(controls, expected)
+                self.assertFalse(any(note['status'] == 'unsupported' for note in notes))
+
     def test_absolute_group_is_not_multiplied_as_scaling(self):
         controls,_=self.controls(0,('pressure','drawingangle'))
         c=controls[0]['combine'];self.assertEqual([x['control']for x in c['scaling']],['pressure']);self.assertEqual(c['absolute']['angleOffset'],0);validate_portable_dynamics(controls)

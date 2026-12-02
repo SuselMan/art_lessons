@@ -32,7 +32,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
-from brush_numeric import numeric, qt_text_int
+from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
 from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
@@ -739,16 +739,13 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     if len(sensors)>32: raise ValueError('Krita sensor count limit')
     ids=[node.get('id') for node in sensors]
     if len(ids)!=len(set(ids)): raise ValueError('Duplicate Krita sensor')
-    mode=numeric(params.get(option+'curveMode'))
+    mode=sensor_curve_mode(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
     compound=option!='Rotation' and ('xtilt' in ids and 'ytilt' in ids or option in ('h','s','v','Darken','Mix') and len(sensors)>1 or sum(name in additive_ids for name in ids)>1 or mode!=0 and scaling_count>1 or len(sensors)>4 or 'ascension'in ids or 'drawingangle'in ids or allow_recorded_pen and 'rotation'in ids)
     # Native Rate applies strength and clamps only after composing all sensor responses.
     compound = compound or (option == 'Rate' and COMPONENT190.get() and len(sensors) > 1)
     compound = compound or (allow_pressure_in and option in ('Size','Opacity','Flow') and 'pressurein' in ids and len(ids)>1)
-    if mode not in (0,1,2,3,4):
-        notes.append(compatibility(option+'SensorCombination','Unsupported native sensor combination mode.','unsupported'))
-        return []
     curves=effective_curves(params,option,sensor_definition,sensors)
     controls=[]
     source_ids=[]
@@ -2524,7 +2521,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if safe_types and numeric_text and (qt_curve or params.get(option+'UseCurve') in ('true','1')):
                 strength=float(raw)
                 node=xml(params.get(option+'Sensor') or '<params id="pressure"/>')
-                if node.get('id') in tilt_sensors and math.isfinite(strength) and 0<=strength<=1 and numeric(params.get(option+'curveMode'),0)==0:
+                if node.get('id') in tilt_sensors and math.isfinite(strength) and 0<=strength<=1 and sensor_curve_mode(params.get(option+'curveMode'))==0:
                     local=[]
                     controls=sensor_controls({**params,option+'UseCurve':'true'},option,local)
                     if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
@@ -2533,7 +2530,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         color_decoded.append('Pressure'+option)
                         notes.extend(local)
                         continue
-                if math.isfinite(strength) and 0<=strength<=1 and node.get('id')=='pressure' and numeric(params.get(option+'curveMode'),0)==0:
+                if math.isfinite(strength) and 0<=strength<=1 and node.get('id')=='pressure' and sensor_curve_mode(params.get(option+'curveMode'))==0:
                     curve_params={**params,option+'UseCurve':'true'} if qt_curve else params
                     local=[];controls=sensor_controls(curve_params,option,local)
                     if len(controls)==1 and controls[0].get('control')=='pressure' and not any(n['status']=='unsupported' for n in local):
@@ -2573,7 +2570,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             continue
         if (enabled(params.get(option+'UseCurve','true')) and math.isfinite(strength) and 0<=strength<=1
                 and (strength==1 or has_tilt or option in ('s','v') or (option=='h' and len(sensors)==1 and (sensors[0].get('id') in ('fuzzy','fuzzystroke') or sensors[0].get('id') in ('pressure','speed','distance') and engine=='paintbrush' and depth==0 and not COMPONENT190.get() and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='paintbrush' and str(params.get('MaskingBrush/Enabled','')).lower() in ('','0','false'))))
-                and (has_tilt or numeric(params.get(option+'curveMode'),0)==0) and sensors
+                and (has_tilt or sensor_curve_mode(params.get(option+'curveMode'))==0) and sensors
                 and all(sensor.get('id') in supported_color_sensors or pixel_tilt and sensor.get('id') in tilt_sensors for sensor in sensors)):
             local=[];controls=sensor_controls(params,option,local,allow_time=timed_input)
             if len(controls)==1 and not any(n['status']=='unsupported' for n in local):
@@ -2637,7 +2634,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
         if (not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='ascension'
-                and numeric(params.get('RotationcurveMode'),0)==0 and -1<=strength<=1):
+                and sensor_curve_mode(params.get('RotationcurveMode'))==0 and -1<=strength<=1):
             rotation_notes=[]
             controls=sensor_controls(params,'Rotation',rotation_notes,allow_time=timed_input)
             notes.extend(note for note in rotation_notes if note['status']=='unsupported')
@@ -2665,7 +2662,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true'))
             and not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='fuzzy'
-            and numeric(params.get('RotationcurveMode'),0)==0 and -1<=strength<=1):
+            and sensor_curve_mode(params.get('RotationcurveMode'))==0 and -1<=strength<=1):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
         transfer=native_transfer(curve)
@@ -2680,7 +2677,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true')) and len(rotation_sensors)==1
             and not _DEFORM_ROTATION.get() and rotation_sensors[0].get('id')=='drawingangle'
-            and numeric(params.get('RotationcurveMode'),0)==0):
+            and sensor_curve_mode(params.get('RotationcurveMode'))==0):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
         if native_transfer(curve)==[[0,0],[1,1]] and not enabled(node.get('lockedAngleMode'))and not(COMPONENT190.get()and enabled(node.get('fanCornersEnabled'))):
@@ -2691,7 +2688,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 rotation_decoded=True
                 notes.append(compatibility('RotationDrawingAngle','Absolute drawing direction and angle offset retained for identity sensor curve; corner fanning and locked-angle mode are not reproduced.'))
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
-            and enabled(params.get('RotationUseCurve','true')) and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
+            and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1 and 1<=len(rotation_sensors)<=16
             and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
         controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled')))
@@ -2699,12 +2696,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             additive=[{**c,**({'control':'tiltDirection'}if node.get('id')=='ascension'else{})} for node,c in zip(rotation_sensors,controls) if node.get('id') in ('fuzzy','fuzzystroke','ascension','rotation')]
             scaling=[c for node,c in zip(rotation_sensors,controls) if node.get('id') not in ('fuzzy','fuzzystroke','ascension','rotation')]
             behavior['rotation']={'follow':0,'random':'none','composition':{'strength':strength,'additive':additive,**({'scaling':scaling} if scaling else {})}}
-            curve_mode=int(numeric(params.get('RotationcurveMode'),0))
+            curve_mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if curve_mode:behavior['rotation']['composition']['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[curve_mode]
             rotation_decoded=True
             notes.append(compatibility('RotationComposition','Native signed additive minus scaling rotation retained; per-stroke random is option-keyed, deterministic Grafetto random sequences differ from Krita.'))
     if (not rotation_decoded and depth==0 and enabled(params.get('PressureRotation'))and enabled(params.get('RotationUseCurve','true'))
-            and -1<=strength<=1 and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
+            and -1<=strength<=1
             and 1<=len(rotation_sensors)<=16 and sum(node.get('id')=='drawingangle'for node in rotation_sensors)==1
             and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('perspective',))for node in rotation_sensors)):
         local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input)
@@ -2717,7 +2714,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if n.get('id')=='drawingangle':continue
                 additive=n.get('id')in('fuzzy','fuzzystroke','ascension','rotation')
                 composition['additive'if additive else'scaling'].append({**c,**({'control':'tiltDirection'}if n.get('id')=='ascension'else{})})
-            mode=int(numeric(params.get('RotationcurveMode'),0))
+            mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if mode:composition['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[mode]
             policy={'version':1,'initialDirection':'cursorHistory'}
             if not _DEFORM_ROTATION.get() and enabled(node.get('fanCornersEnabled'))and not locked:

@@ -32,6 +32,12 @@ def qt_text_int(value, *, bytearray=False, narrow=True):
         return n if -2147483648 <= n <= 2147483647 else 0
     return ((n+2147483648)%4294967296)-2147483648
 
+def sensor_curve_mode(value):
+    """KisCurveOption uses Product for every mode outside Add through Difference."""
+    mode = qt_text_int(value if value is not None else '0')
+    return mode if 1 <= mode <= 4 else 0
+
+
 def qt_paintop_action(text, *, bytearray):
     """Classify a present Qt5 PaintOpAction as the canonical Bristle/Hatching mode."""
     # QString accepts QChar::isSpace; QByteArray converts its C-string prefix.

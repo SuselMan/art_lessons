@@ -1,4 +1,5 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
+from brush_numeric import sensor_curve_mode
 from sensor_curves import effective_curves, sensor_nodes
 import math
 import re
@@ -26,10 +27,9 @@ def source_policy(params, parse_xml, transfer):
         fan = int(node.get('fanCornersEnabled', '0')) != 0
         offset = float(node.get('angleOffset', '0'))
         strength = float(params.get('RotationValue', '1'))
-        mode = int(params.get('RotationcurveMode', '0'))
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError('Invalid active DrawingAngle input settings') from error
-    if locked or mode != 0 or strength != 1 or not math.isfinite(offset) or not -360 <= offset <= 360:
+    if locked or sensor_curve_mode(params.get('RotationcurveMode')) != 0 or strength != 1 or not math.isfinite(offset) or not -360 <= offset <= 360:
         return None
     curve = effective_curves(params, 'Rotation', definition, nodes)[0]
     if transfer(curve) != [[0, 0], [1, 1]]:
