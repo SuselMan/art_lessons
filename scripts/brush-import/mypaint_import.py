@@ -32,15 +32,27 @@ def _krita_myb_curve_round_trip(points):
     return result
 
 
+def _native_myb_document(payload):
+    # json-c reads the first value in a NUL-terminated string and ignores
+    # trailing bytes. Keep standard JSON parsing for non-Krita MyPaint.
+    source = payload.decode('utf-8', errors='surrogateescape')
+    document, _ = json.JSONDecoder().raw_decode(source)
+    return document
+
+
+def _native_myb_payload(data):
+    return data.partition(b'\0')[0].lstrip(b' \t\n\r')
+
+
 def could_register_raw_myb(data):
     """Reject clear libmypaint load failures during bundle version selection."""
     # Krita passes a C string to json-c. Its parser also accepts extensions
     # to JSON, so an error in Python alone cannot rule out registration.
-    payload = data.partition(b'\0')[0].strip(b' \t\n\r')
+    payload = _native_myb_payload(data)
     if not payload:
         return False
     try:
-        doc = json.loads(payload)
+        doc = _native_myb_document(payload)
     except (ValueError, RecursionError):
         return True
     if not isinstance(doc, dict):
@@ -67,13 +79,11 @@ def could_register_raw_myb(data):
 
 def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
-    # Krita passes QByteArray to libmypaint as a NUL-terminated C string.
-    payload = data.partition(b'\0')[0] if surface_policy == 'krita-legacy-v1' else data
-    doc=json.loads(payload)
+    native_krita = surface_policy == 'krita-legacy-v1'
+    doc = _native_myb_document(_native_myb_payload(data)) if native_krita else json.loads(data)
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
-    native_krita = surface_policy == 'krita-legacy-v1'
     malformed_settings = 0
     values=[];ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
     for key,setting in doc['settings'].items():
