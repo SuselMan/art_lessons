@@ -33,12 +33,16 @@ def qt_text_int(value, *, bytearray=False, narrow=True):
         return n if -2147483648 <= n <= 2147483647 else 0
     return ((n+2147483648)%4294967296)-2147483648
 
-def qt_base64_int(value):
-    """Decode Qt's permissive Base64 and convert the QByteArray to an int."""
+def qt_base64_bytes(value):
+    """Decode Qt's permissive QByteArray Base64 format."""
     alphabet = re.sub(r'[^A-Za-z0-9+/]', '', value)
     if len(alphabet) % 4 == 1:
         alphabet = alphabet[:-1]
-    decoded = base64.b64decode(alphabet + '=' * (-len(alphabet) % 4))
+    return base64.b64decode(alphabet + '=' * (-len(alphabet) % 4))
+
+
+def qt_base64_int(value):
+    decoded = qt_base64_bytes(value)
     return qt_text_int(decoded.partition(b'\0')[0].decode('latin-1'), bytearray=True)
 
 

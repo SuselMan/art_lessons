@@ -1445,8 +1445,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if timer177 and(depth or not _allow_texture_material):raise ValueError('MyPaint177 requires root genuine KPP')
         # Missing JSON uses libmypaint's native defaults, including its default
         # pressure-opacity mapping. The runtime already initializes that kernel.
-        missing_json='MyPaint/json' not in params
-        mypaint_json='{"version":3,"settings":{}}' if missing_json else params['MyPaint/json']
+        mypaint_json=params.get('MyPaint/json', '')
+        defaults_reason = None
+        if 'MyPaint/json' not in params:
+            defaults_reason = 'Missing MyPaint JSON'
+        elif not mypaint_json.partition('\0')[0].strip(' \t\n\r'):
+            # libmypaint returns false before touching the initialized brush.
+            defaults_reason = 'Empty MyPaint JSON'
+        if defaults_reason:
+            mypaint_json = '{"version":3,"settings":{}}'
         erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
         reset_eraser=_native_bool({'value':_qt_guard_text(erase_node) if erase_node is not None else 'false'},'value')
         composite=params.get('CompositeOp','normal')
@@ -1460,9 +1467,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             result['descriptor']['mypaint'].pop('inputPolicy')
             result['descriptor']['mypaint'].pop('opacityPolicy')
             result['sourceDefaults']['opacity']=1
-        if missing_json:
-            result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
-            result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')
+        if defaults_reason:
+            detail = defaults_reason + ' uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'
+            result['compatibility'].append(compatibility('mypaintDefaults', detail))
+            result['warnings'].append('mypaintDefaults: ' + detail)
         if timer177:
             if external_erase and not re.fullmatch(r'[ \t\r\n\v\f]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[ \t\r\n\v\f]*',params.get('PaintOpSettings/rate','20')):
                 raise ValueError('Unsupported MyPaint256 Qt host rate encoding')

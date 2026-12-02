@@ -47,6 +47,18 @@ class MyPaintTests(unittest.TestCase):
                     self.assertTrue(any(n['feature']=='mypaintDefaults' for n in out['compatibility']))
             with self.assertRaises(ValueError):
                 preset(kpp(engine='mypaintbrush',resources='<param name="MyPaint/json">invalid</param>'),'invalid.kpp',Catalog(root/'invalid'),{})
+    def test_kpp_bytearray_uses_qt_base64_and_stops_before_binary_suffix(self):
+        for raw, expected_radius in (
+            (b'\0\xff', 2),
+            (b'{"version":3,"settings":{"radius_logarithmic":{"base_value":1,"inputs":{}}}}\0\xff', 1),
+        ):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as tmp:
+                encoded = '!' + base64.b64encode(raw).decode().rstrip('=')
+                source = kpp(engine='mypaintbrush', resources=f'<param name="MyPaint/json" type="bytearray">{encoded}</param>')
+                out = preset(source, 'embedded.kpp', Catalog(Path(tmp)), {})
+                self.assertAlmostEqual(out['descriptor']['mypaint']['baseRadius'], math.exp(expected_radius))
+                self.assertEqual(any(n['feature'] == 'mypaintDefaults' for n in out['compatibility']), expected_radius == 2)
+
     def test_bundle_raw_json(self):
         with tempfile.TemporaryDirectory()as tmp:
             path=Path(tmp)/'test.bundle'

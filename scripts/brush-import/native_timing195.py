@@ -5,7 +5,7 @@ This module compiles metadata only, never synthesizes paint or refresh events.
 """
 from contextvars import ContextVar
 import math,base64
-from brush_numeric import qt_base64_int
+from brush_numeric import qt_base64_bytes, qt_base64_int
 
 TIMING195 = ContextVar('native_timing195', default=False)
 CLOCK_FLAGS = frozenset(('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','PressureRate'))
@@ -56,6 +56,11 @@ def decode_native_bytearray(engine, node):
     text = node.text or ''
     if key.endswith('curveMode'):
         return str(qt_base64_int(text))
+    if (engine, key) == ('mypaintbrush', 'MyPaint/json'):
+        raw = qt_base64_bytes(text)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValueError('MyPaint preset too large')
+        return raw.partition(b'\0')[0].decode('utf-8')
     raw = base64.b64decode(''.join(text.split()), validate=True)
     return decode_native_property(engine, key, raw)
 
