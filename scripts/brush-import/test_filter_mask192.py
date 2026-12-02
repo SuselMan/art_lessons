@@ -42,6 +42,18 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_empty_embedded_gradient_map_has_transparent_cache(self):
+        from native_filter192 import _embedded_gradient_table
+
+        for kind in ('stop', 'segment'):
+            serialized = f'<gradient type="{kind}"/>'
+            for nearest in (False, True):
+                payload = _embedded_gradient_table(serialized, nearest, None)
+                self.assertEqual(payload['rgba'], [0] * 1024)
+            payload = _embedded_gradient_table(serialized, True, {'mode': 'none'})
+            self.assertEqual(payload['rgba'][:2048], [0] * 2048)
+            self.assertEqual(payload['rgba'][2048:], [0, 0, 0, 255] * 256)
+
     def test_gradient_map_segment_gap_preserves_only_the_blend_cache_color(self):
         from native_filter192 import _gradient_segment_payload
         from krita_import import xml

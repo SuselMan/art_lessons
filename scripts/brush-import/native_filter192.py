@@ -142,8 +142,8 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
                 raise ValueError('Unsupported Gradient Map segment endpoint color')
             endpoints.append((color_to_srgb(element[0]), alpha))
         segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
-    if not 1 <= len(segments) <= 256:
-        raise ValueError('Gradient Map requires 1..256 segments')
+    if len(segments) > 256:
+        raise ValueError('Gradient Map supports at most 256 segments')
 
     table = []
     endpoints_table = []
@@ -438,8 +438,12 @@ def _embedded_gradient_table(serialized, nearest, dither):
 
 
 def _gradient_stop_table(stops, nearest, dither):
-    if not 1 <= len(stops) <= 256:
-        raise ValueError('Gradient Map requires 1..256 stops')
+    if len(stops) > 256:
+        raise ValueError('Gradient Map supports at most 256 stops')
+    if not stops:
+        # An empty XML stop gradient leaves Krita's cache transparent.
+        empty = (0, 0, 0, 0)
+        return _gradient_payload(list(empty) * 256, nearest, dither, [(empty, empty, 0)] * 256)
     stops.sort(key=lambda stop: stop[0])
     table = []
     entries = []
