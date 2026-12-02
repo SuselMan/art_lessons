@@ -165,6 +165,9 @@ Name: Two segments
                                  (.5, (0, 255, 0), 128 / 255),
                                  (.5, (0, 255, 0), 128 / 255),
                                  (1, (0, 0, 255), 0)])
+        for encoding in ('utf-8-sig', 'utf-16', 'utf-32'):
+            with self.subTest(encoding=encoding):
+                self.assertEqual(_ggr_gradient_stops(raw.decode().encode(encoding)), (stops, name))
         with self.assertRaisesRegex(ValueError, 'GGR interpolation'):
             _ggr_gradient_stops(raw.replace(b'.3 4 2 1 4', b'.3 5 2 1 4'))
 

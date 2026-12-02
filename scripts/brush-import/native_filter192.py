@@ -1,6 +1,7 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
 from brush_numeric import qt_base64_int, qt_text_int
+import codecs
 import copy
 import hashlib
 import math
@@ -329,7 +330,14 @@ def _svg_gradient_stops(raw, xml):
 
 
 def _ggr_gradient_stops(raw):
-    lines = raw.decode('utf-8-sig').splitlines()
+    # KoSegmentGradient sets UTF-8 and enables QTextStream BOM detection.
+    if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        encoding = 'utf-32'
+    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encoding = 'utf-16'
+    else:
+        encoding = 'utf-8-sig'
+    lines = raw.decode(encoding).splitlines()
     if len(lines) < 3 or lines[0] != 'GIMP Gradient':
         raise ValueError('Invalid linked Gradient Map GGR')
     name = lines[1][6:] if lines[1].startswith('Name: ') else ''
