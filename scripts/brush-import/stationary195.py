@@ -86,7 +86,12 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if not particle_wide_scope(d):
                 obj(v,{'version':exact(1),'count':integer(1,500),'iterations':integer(1,300),'gravity':number(0,1),'weight':number(),'scaleX':number(0,10),'scaleY':number(0,10)},{'composite':lambda x:valid_particle_composite(v,b,r)})
                 if v['count']*v['iterations']>16384:raise ValueError('Native195 Particle budget')
-        elif family=='deform':obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True)})
+        elif family=='deform':
+            from color_smudge193 import BLENDS as deform_blends
+            mixer=d.get('mixer')
+            if isinstance(v,dict) and 'composite' in v and ('erase' in b or not isinstance(mixer,dict) or mixer.get('smearAlpha') is not False):
+                raise ValueError('Invalid Deform RGB composite')
+            obj(v,{'version':exact(1),'mode':integer(1,8),'amount':number(),'counter':boolean,'bilinear':boolean,'density':number(),'jitter':number(0,10),'baseScale':number(.01,10)},{'sourcePolicy':exact('canonical-begin-v1'),'nativeAspect':number(.01,2),'rotationBase':number(-2*math.pi,2*math.pi),'rotationConstant':exact(True),'composite':enum(*deform_blends[1:])})
         elif family=='curveTrace':
             if r.get('accumulation')=='alphaDarken':
                 from curve_wash227 import curve_wash227_scope

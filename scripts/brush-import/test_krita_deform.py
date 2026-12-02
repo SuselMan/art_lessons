@@ -14,6 +14,11 @@ class DeformTests(unittest.TestCase):
         result=self.convert('<param name="PressureRate">true</param><param name="PaintOpSettings/isAirbrushing">false</param>')
         self.assertTrue(any(n['feature']=='ignoredInactiveRate' for n in result['compatibility']))
         self.assertFalse(any(n['status']=='unsupported' and 'PressureRate' in n['detail'] for n in result['compatibility']))
+    def test_rgb_composite_for_current_and_old_sources(self):
+        for extra in ('', '<param name="Deform/useOldData">true</param>'):
+            d=self.convert(extra,mode='multiply')['descriptor']
+            self.assertEqual(d['deform']['composite'],'multiply')
+            self.assertFalse(d['mixer']['smearAlpha'])
     def test_normal_and_move(self):
         d=self.convert('<param name="Deform/deformAction">5</param>',mode='normal')['descriptor'];self.assertFalse(d['mixer']['smearAlpha']);self.assertEqual(d['deform']['mode'],5)
     def test_old_data_is_explicit_version145_only(self):

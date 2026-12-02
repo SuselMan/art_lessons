@@ -35,4 +35,16 @@ class DeformHostOnly872(unittest.TestCase):
      self.assertTrue(timing['hostOnly']);self.assertEqual(timing['rate'],0)
      self.assertEqual(timing['hostRate'],float(dict((key,value) for key,value,_ in params).get('PaintOpSettings/rate',1)))
     else:self.assertNotIn('hostOnly',timing);self.assertEqual(timing['rate'],20)
+ def test_rgb_composite_retains_native_timer_with_old_data(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   settings='<param name="PaintOpSettings/isAirbrushing">true</param><param name="Deform/useOldData">true</param>'
+   path=Path(tmp)/'timer.kpp'
+   path.write_bytes(kpp(engine='deformbrush',mode='multiply',resources=settings))
+   catalog=Catalog(Path(tmp)/'out')
+   convert_krita(path,catalog)
+   self.assertEqual(catalog.skipped,[])
+   brush=catalog.brushes[0]['descriptor']
+   self.assertEqual(brush['deform']['composite'],'multiply')
+   self.assertEqual(brush['deform']['sourcePolicy'],'canonical-begin-v1')
+   self.assertEqual(brush['behavior']['timing']['version'],2)
 if __name__=='__main__':unittest.main()

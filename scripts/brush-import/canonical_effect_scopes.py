@@ -6,6 +6,11 @@ def _number(v,lo,hi):return type(v)in(int,float)and math.isfinite(v)and lo<=v<=h
 
 def validate_canonical_effect_scopes(d,depth=0):
     deform=d.get('deform');f=d.get('filter')
+    if _record(deform) and 'composite' in deform:
+        from color_smudge193 import BLENDS
+        b=d.get('behavior');m=d.get('mixer')
+        if deform['composite'] not in BLENDS[1:] or not _record(b) or 'erase' in b or not _record(m) or m.get('smearAlpha') is not False:
+            raise ValueError('Invalid Deform RGB composite')
     if _record(deform) and 'rotationConstant' in deform and (deform['rotationConstant'] is not True or 'rotationBase' not in deform):
         raise ValueError('Invalid Deform constant Rotation flag')
     if _record(deform) and 'rotationBase' in deform:
@@ -53,7 +58,7 @@ def validate_canonical_effect_scopes(d,depth=0):
                           and spacing['coefficient'] > 0)
         allow_erase = ordinary_erase or (d.get('version') == 214 and deform_wide214_scope(d))
         if(depth or type(d.get('version'))is not int or d['version'] not in (145,214) or deform.get('sourcePolicy')!='canonical-begin-v1'
-           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant'}or type(deform.get('version'))is not int or deform['version']!=1
+           or set(deform)-{'version','sourcePolicy','mode','amount','counter','bilinear','density','jitter','baseScale','nativeAspect','rotationBase','rotationConstant','composite'}or type(deform.get('version'))is not int or deform['version']!=1
            or 'nativeAspect'in deform and not _number(deform['nativeAspect'],.01,2) or 'rotationBase'in deform and not _number(deform['rotationBase'],-2*math.pi,2*math.pi) or type(deform.get('mode'))is not int or not 1<=deform['mode']<=8 or any(not _number(deform.get(k),lo,hi)for k,lo,hi in(('amount',0,1),('density',0,1),('jitter',0,10),('baseScale',.01,10)))or any(type(deform.get(k))is not bool for k in('counter','bilinear'))
            or d.get('model')!='mixer'or not _record(m)or m.get('source')!='previousCanvas'or any(k in m for k in('algorithm','sampling','foreground','paintThickness'))
            or any(k in d for k in('experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet','clone','mypaint','tangentNormal','filter'))or not _number(d.get('paperInteraction'),0,0)
