@@ -1292,7 +1292,7 @@ export class DabSystem {
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
       size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
       ...(this.brushExecution?.brushSource?.normalRotation===undefined?{}:{normalRotation:Math.atan2(Math.sin(this.cameraAngle),Math.cos(this.cameraAngle)),...(this.cameraMirror?{normalMirror:this.cameraMirror}:{})}),
-      ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
+      ...(this.strokeInput||this.captureSourceAngle||this.brushExecution?.brushSource?.normalRotation!==undefined ? {sourceAngle:pathAngle} : {}),
       ...(this.captureMarker258 || this.captureThinPixelSize ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(this.brushExecution.maskRole190.version===265||!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),

@@ -779,7 +779,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const darkenFirst=behavior?.colorOrder==='darkenBeforeHsv'&&!!adjustment
   if(darkenFirst&&!options.geometryOnly){const shade=dynamic('brightness',28);sourceColor=sourceColor.map(v=>clamp(v*shade)) as [number,number,number]}
   const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
-  const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
+  const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.sourceSize??dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
   if(brush.tangentNormal&&state.previous&&tangentPoint){
     const previous=state.previous,dx=dab.x-previous.x,dy=dab.y-previous.y,length=Math.hypot(dx,dy),group=state.dabSequence??0
     state.previous={...dab};state.dabSequence=group+1

@@ -97,19 +97,22 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      const controls=behavior[key]
      if(controls!==undefined){
        if(!obj(controls))return false
-       const copy={...controls};delete copy.flow;if(textured)delete copy.grainDepth;projected[key]=copy
+       const copy={...controls};delete copy.flow;delete copy.sharpness;if(textured)delete copy.grainDepth;projected[key]=copy
      }
    }
-   if(timed){
-     if(typeof options.sharpnessChecked!=='boolean')return false
-     delete projected.timing
-     if(!tip.alphaThreshold)delete options.sharpnessChecked
-   }
-   const geometry=tip.alphaThreshold?209:tip.kind==='bitmap'?207:tip.aspect!==1?206:136
+   if((timed||options.sharpnessChecked!==undefined)&&typeof options.sharpnessChecked!=='boolean')return false
+   if(timed)delete projected.timing
+   const threshold=tip.alphaThreshold
+   if(threshold!==undefined&&(options.sharpnessChecked!==true||!obj(threshold)
+     ||Object.keys(threshold).some(k=>!['value','softness'].includes(k))
+     ||!n(threshold.value,0,1)||!n(threshold.softness,0,1)))return false
+   delete options.sharpnessChecked
+   const geometry=tip.kind==='bitmap'?207:tip.aspect!==1?206:136
    delete options.alphaDarken
    options.version=1
    if(options.direction==='rotation')options.direction='tilt'
    const projectedTip={...tip}
+   delete projectedTip.alphaThreshold
    if(colored){
      delete projectedTip.color
      delete projectedTip.material

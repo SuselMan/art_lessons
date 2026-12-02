@@ -43,15 +43,16 @@ def tangent_wash136_scope(d):
         for key in ('modulations','dynamics'):
             if key in b:
                 if not obj(b[key]):return False
-                projected[key]={k:x for k,x in b[key].items() if k!='flow' and not(textured and k=='grainDepth')}
+                projected[key]={k:x for k,x in b[key].items() if k not in ('flow','sharpness') and not(textured and k=='grainDepth')}
         if timed:projected.pop('timing',None)
         options={k:x for k,x in v.items() if k not in ('alphaDarken','sharpnessChecked')}
         options['version']=1
-        point='alphaThreshold' in t
-        if timed and type(v.get('sharpnessChecked')) is not bool:return False
-        if point:options['sharpnessChecked']=v.get('sharpnessChecked')
-        elif not timed and 'sharpnessChecked' in v:return False
-        geometry=209 if point else 207 if t.get('kind')=='bitmap' else 206 if t.get('aspect')!=1 else 136
+        if (timed or 'sharpnessChecked' in v) and type(v.get('sharpnessChecked')) is not bool:return False
+        threshold=tip.pop('alphaThreshold',None)
+        if 'alphaThreshold' in t and (v.get('sharpnessChecked') is not True or not obj(threshold)
+                or set(threshold)-{'value','softness'}
+                or not num(threshold.get('value'),0,1) or not num(threshold.get('softness'),0,1)):return False
+        geometry=207 if t.get('kind')=='bitmap' else 206 if t.get('aspect')!=1 else 136
         if options.get('direction')=='rotation':options['direction']='tilt'
         geometry_descriptor={**d,'tip':tip,'version':geometry,'behavior':projected,'tangentNormal':options,'flow':1,'flowByPressure':[[0,1],[1,1]]}
         geometry_descriptor.pop('texture',None)

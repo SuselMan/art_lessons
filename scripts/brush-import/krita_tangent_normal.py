@@ -74,7 +74,7 @@ def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=
     d['tangentNormal']=normal
     rendering=d['behavior'].setdefault('rendering',{})
     rendering.update(mode='buildUp',accumulation='directOver')
-    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured for each dab. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')
+    note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation and mirroring are captured for each dab; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
     if textured and not native_wash:
         d['version']=295
@@ -84,10 +84,10 @@ def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=
         from tangent_wash136 import tangent_wash136_scope
         if textured and any(n['status']=='unsupported' for n in result['compatibility']):
             raise ValueError('Tangent Wash texture requires supported scalar alpha')
-        point=d['tip'].get('alphaThreshold')=={'value':1,'softness':0} and enabled(params.get('PressureSharpness'))
+        sharpness_checked=enabled(params.get('PressureSharpness'))
         d['version']=273
         d['tangentNormal']['alphaDarken']='creamy'
-        if point:d['tangentNormal']['sharpnessChecked']=True
+        if sharpness_checked:d['tangentNormal']['sharpnessChecked']=True
         rendering['accumulation']='alphaDarken'
         if enabled(params.get('Krita/erase')) or not tangent_wash136_scope(d):
             raise ValueError('Tangent Wash requires a supported root alpha mask')
