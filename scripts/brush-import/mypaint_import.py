@@ -6,6 +6,32 @@ from brush_contract import finalize_identity,compatibility
 SCHEMA=json.loads(Path(__file__).with_name('mypaint_schema.json').read_text())
 SETTINGS={x['name']:x for x in SCHEMA['settings']};INPUTS={name:i for i,name in enumerate(SCHEMA['inputs'])}
 
+def _float32(value):
+    return struct.unpack('f',struct.pack('f',value))[0]
+
+
+def _qt_curve_scalar(value):
+    # KisCubicCurve::toString uses QString::number's default six digits.
+    return float(format(value,'.6g'))
+
+
+def _krita_myb_curve_round_trip(points):
+    original=[(_float32(x),_float32(y)) for x,y in points]
+    first_x,first_y=original[0]
+    # accumulateBounds initializes a rectangle at the first point with
+    # nonzero dimensions. reshapeCurve then unions it with [0,1] × [-1,1].
+    left=min(0,min(x for x,_ in original))
+    right=max(1,first_x+1e-10,max(x for x,_ in original))
+    limit=max(1,abs(min(y for _,y in original)),abs(max(first_y+1e-10,max(y for _,y in original))))
+    width=right-left
+    result=[]
+    for x,y in original:
+        normalized_x=_qt_curve_scalar((_qt_curve_scalar(x)-left)/width)
+        normalized_y=_qt_curve_scalar(_qt_curve_scalar(y)/(2*limit)+0.5)
+        result.append([_qt_curve_scalar(normalized_x*width+left),_qt_curve_scalar((normalized_y-0.5)*limit*2)])
+    return result
+
+
 def could_register_raw_myb(data):
     """Reject clear libmypaint load failures during bundle version selection."""
     # Krita passes a C string to json-c. Its parser also accepts extensions
@@ -87,7 +113,19 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     # Krita ignores the parser's false result when applying embedded KPP
     # settings to its already-defaulted brush, but rejects standalone MYB.
     if not successful_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting processed completely')
-    radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
+    raw_krita=surface_policy=='krita-legacy-v1' and not embedded
+    radius_base=doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default'])
+    if raw_krita:
+        recovered={SETTINGS[name]['id'] for name in ('radius_logarithmic','opaque','hardness')}
+        for setting in values:
+            if setting['id'] not in recovered:
+                continue
+            setting['base']=_float32(setting['base'])
+            for mapping in setting['inputs']:
+                if mapping['points']:
+                    mapping['points']=_krita_myb_curve_round_trip(mapping['points'])
+        radius_base=_float32(radius_base)
+    radius=math.exp(radius_base)
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
     d={'id':'pending','version':55,'model':'stamp','category':'paint','tip':{'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},'paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1,'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}},'mypaint':{'version':1,'kernel':'libmypaint-1.6.1','inputPolicy':'krita-freehand-v2','settings':values,'baseRadius':radius,'erase':erase}}
     opacity=1
@@ -108,6 +146,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Internal dwell is sampled at 60 Hz. The legacy stroke call uses normal colour mixing; layer blending uses the tiled renderer.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
+    if raw_krita:
+        notes.append(compatibility('mypaintRawCurveRecovery','Raw MYB radius, opacity and hardness curves follow Krita’s six-digit curve serialization and normalization. Native Qt and float32 rounding require a numerical comparison.','approximate'))
     if ignored_constant_mappings:
         notes.append(compatibility('mypaintConstantMappings','Pinned libmypaint reads these constant settings via their base values; validated sensor mappings are inert in the Grafetto bridge.','supported'))
     if unknown_settings:
