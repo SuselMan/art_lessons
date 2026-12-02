@@ -500,7 +500,7 @@ def _kpl_swatches(raw):
 
 def _palettize_config(root, resources, resolve_pattern):
     import hashlib
-    from pathlib import PurePosixPath
+    from pathlib import Path, PurePosixPath
     from krita_import import _ArchiveResource, enabled
 
     props = read_root_filter_config(root)
@@ -542,6 +542,15 @@ def _palettize_config(root, resources, resolve_pattern):
                 matches[checksum] = swatches
     if candidate is None and len(matches) == 1:
         candidate = next(iter(matches.values()))
+    if candidate is None and not matches and name == 'Default':
+        # The default GPL palette ships with Krita and may be absent from a KPP.
+        for directory in (Path('/usr/share/krita'), Path('/usr/local/share/krita')):
+            file = directory / 'palettes' / 'default.gpl'
+            if file.is_file() and file.stat().st_size <= 1024 * 1024:
+                raw = file.read_bytes()
+                if not digest or hashlib.md5(raw).hexdigest() == digest:
+                    _, candidate = _gpl_swatches(raw)
+                    break
     if candidate is None:
         raise ValueError('Missing or ambiguous Palettize palette resource')
     result = dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
