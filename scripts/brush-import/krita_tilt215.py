@@ -36,6 +36,8 @@ def scope(d):
     if texture is not None and (not isinstance(texture,dict) or not isinstance(texture.get('application'),dict) or texture['application'].get('mode') not in ('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material' in texture):return False
     if is_hatch and texture is not None and (texture['application'].get('mode') not in ('multiply','subtract') or 'eraseId' in texture):return False
     allowed_behavior={'version','modulations','rendering','spacing','rotation','speedInput'} if is_deform or is_bristle or is_clone else {'version','modulations','rendering','speedInput'} if is_curve else {'version','modulations','rendering','spacing','mirror','speedInput'} if is_hatch else {'version','modulations','rendering','spacing','mirror','rotation','scatter','speedInput','softness','colorAdjustment'}
+    if is_hatch or not (is_deform or is_curve or is_bristle or is_clone):
+        allowed_behavior.add('precision')
     if set(b)-allowed_behavior or any(k in tip for k in ('animation','color','material','imageSampling','autoNoise','autoShape')):return False
     if isinstance(tip.get('alphaThreshold'),dict) and 'alignment' in tip['alphaThreshold']:return False
     m=b.get('modulations',{})
