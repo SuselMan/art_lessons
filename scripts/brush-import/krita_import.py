@@ -4020,7 +4020,7 @@ def _read_kpp_xml(data):
         source_version=source.info.get('version')
         if source_version not in ('2.2','5.0'):
             raise ValueError('Unsupported or missing Krita KPP version; expected 2.2 or 5.0')
-        return xml(source.info.get('preset',''))
+        return source,source_version,xml(source.info.get('preset',''))
 
 
 def preset(data,name,catalog,external,depth=0,**options):
@@ -4037,7 +4037,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             return _preset_scoped(data,name,catalog,external,depth,**options)
         finally:
             _SOURCE_SCOPE.reset(token)
-    root = _read_kpp_xml(data)
+    source,source_version,root = _read_kpp_xml(data)
     params={p.get('name'):p.text or '' for p in root.findall('param')}
     if len(params)!=len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
