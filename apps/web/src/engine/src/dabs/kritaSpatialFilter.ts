@@ -1,14 +1,16 @@
 import type {BrushFilter, KritaSpatialFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
+import {noiseReducer} from './kritaGaussianNoiseReducer'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, sheet?: {width:number;height:number}|null) {
   const bounds = {minX: Math.floor(area.minX), minY: Math.floor(area.minY), maxX: Math.ceil(area.maxX), maxY: Math.ceil(area.maxY)}
-  const halo = f.kind === 'oilPaint' ? 2 * f.brushSize : f.kind === 'randomPick' ? Math.ceil(f.windowsize) : 0
+  const halo = f.kind === 'gaussianNoiseReducer' ? f.windowsize + 1
+    : f.kind === 'oilPaint' ? 2 * f.brushSize : f.kind === 'randomPick' ? Math.ceil(f.windowsize) : 0
   const dx = f.kind === 'pixelize' ? 2 * f.pixelWidth : f.kind === 'wave' ? f.horizontal.amplitude + 1 : halo
   const dy = f.kind === 'pixelize' ? 2 * f.pixelHeight : f.kind === 'wave' ? f.vertical.amplitude + 1 : halo
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
@@ -43,6 +45,8 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
   const out = source.slice()
+  const reduceNoise = f.kind === 'gaussianNoiseReducer'
+    ? noiseReducer(f.windowsize, f.threshold, side, source, out) : undefined
   if (f.kind === 'randomPick' && seeds?.length !== 3) throw Error('Missing Random Pick request seeds')
   const random = f.kind === 'randomPick' ? coordinateGenerators(seeds!, bounds.minX, bounds.minY, width, height) : []
   const bins = new Uint8Array(256), sums = new Float64Array(256 * 3)
@@ -59,7 +63,9 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
     if (f.kind === 'pixelize' && y % f.pixelHeight === 0) blocks.clear()
     for (let x = bounds.minX; x < bounds.maxX; x++) {
       const dst = offset(x, y)
-      if (f.kind === 'randomPick') {
+      if (reduceNoise) {
+        reduceNoise(dst)
+      } else if (f.kind === 'randomPick') {
         const col = x - bounds.minX, row = y - bounds.minY
         if (random[0](col, row) <= (100 - f.level) / 100) continue
         const src = offset(Math.trunc(x + f.windowsize * (random[1](col, row) - .5)), Math.trunc(y + f.windowsize * (random[2](col, row) - .5)))
