@@ -4358,11 +4358,15 @@ def _manifest_bundle_members(archive, names):
         resource_type=entry.get(ns+'media-type')
         if not member or not resource_type or entry.get(ns+'md5sum') is None:
             continue
-        # The registry opens entries under their declared resource-type
-        # folder. A ZIP member with the wrong type never registers there.
-        folder, separator, filename=member.partition('/')
-        if separator and filename and folder==resource_type and member in archive_members:
-            registered.add(member)
+        # Krita first checks that the original manifest path exists. Its
+        # storage iterator strips the first component and opens the resource
+        # under the declared type, keeping the remaining subfolders.
+        if member not in archive_members:
+            continue
+        _, separator, relative_name = member.partition('/')
+        typed_name = resource_type + '/' + (relative_name if separator else member)
+        if typed_name in archive_members and not typed_name.endswith('/'):
+            registered.add(typed_name)
     return [member for member in names if member in registered]
 
 
