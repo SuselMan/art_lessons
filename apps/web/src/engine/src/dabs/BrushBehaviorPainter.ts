@@ -1467,7 +1467,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const blendMode=behavior.rendering?.blendMode
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
     const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
-    const perDabComposite=accumulation==='directOver'&&(rawAlpha||destinationBlend||blendMode==='pixelGreater'||blendMode==='pixelBehind')
+    // Krita Build-up composites each dab into the current layer. Wash instead
+    // composites the accumulated temporary layer over the stroke's original.
+    const directPixelBlend = (brush.version >= 236 && brush.version <= 243) ||
+      (brush.version >= 246 && brush.version <= 250)
+    const perDabComposite = accumulation === 'directOver' && directPixelBlend
     const destinationWash=accumulation==='alphaDarken'&&destinationBlend
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
