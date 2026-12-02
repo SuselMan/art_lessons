@@ -38,7 +38,7 @@ from sensor_curves import sensor_nodes, effective_curves
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
-from krita_texture import pattern_has_alpha, preprocess_texture
+from krita_texture import native_pattern_size, pattern_has_alpha, preprocess_texture, resample_pattern
 from krita_lightness import compile_lightness_planes
 from krita_resource_profile import read_profile
 
@@ -2733,9 +2733,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             source_has_alpha = material and pattern_has_alpha(mask)
             scale=numeric(params.get(prefix+'Scale'),1)
             if scale<0: raise ValueError('Negative Krita texture scale')
-            # Native0/1 skip scaling. Qt rounds transformed rectangle extents;
-            # smooth filtering is approximated offline with PIL bilinear.
-            grid=mask.size if scale in (0,1) else tuple(max(2,math.floor(v*scale+.5)) for v in mask.size)
+            grid=native_pattern_size(mask.size,scale)
             if max(grid)>8192: raise ValueError('Krita texture native period exceeds8192')
             native_width=grid[0]
             target=grid
@@ -2744,8 +2742,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 warnings.append('Krita scaled pattern exceeds2048; downsampled preserving aspect and native world period')
                 notes.append(compatibility('textureResolution','Scaled pattern downsampled to2048; native detail and rounded aspect differ.','unsupported'))
             if target!=mask.size:
-                mask=mask.resize(target,Image.Resampling.BILINEAR)
-                notes.append(compatibility('textureResampling','Native Qt SmoothTransformation approximated offline with PIL bilinear at rounded integer grid.'))
+                mask=resample_pattern(mask,target)
             authored_pattern=mask
             tone={'brightness':numeric(params.get(prefix+'Brightness'),0),
                   'contrast':numeric(params.get(prefix+'Contrast'),1),

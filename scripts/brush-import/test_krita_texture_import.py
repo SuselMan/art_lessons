@@ -44,8 +44,7 @@ class TextureImportTests(unittest.TestCase):
     def test_rounded_scale_preserves_grid_ratio_and_reports_filter_approximation(self):
         with tempfile.TemporaryDirectory() as tmp:
             b,t,a,raw=self.imported(tmp,{'Texture/Pattern/Scale':'1.5'})
-            self.assertEqual(t['patternSize'],{'width':5,'height':3});self.assertEqual(t['periodPx'],5)
-            self.assertTrue(any(n['feature']=='textureResampling' for n in b['compatibility']))
+            self.assertEqual(t['patternSize'],{'width':4,'height':3});self.assertEqual(t['periodPx'],4)
 
     def test_strength_sensor_native_slash_keys(self):
         with tempfile.TemporaryDirectory() as tmp:

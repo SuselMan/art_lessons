@@ -4,7 +4,7 @@ Reference (not incorporated code): Krita bd6e8d061d2f0388c5b10278786cf0fe62e3135
 plugins/paintops/libpaintop/KisTextureMaskInfo.cpp, recalculateMask:
 https://invent.kde.org/graphics/krita/-/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops/libpaintop/KisTextureMaskInfo.cpp
 
-No scaling/application/offsets here. Supply already decoded native pattern pixels,
+Supply already decoded native pattern pixels,
 not positive GBR brush coverage.
 """
 import math
@@ -19,6 +19,37 @@ def _float32(value):
 
 def _byte(value):
     return min(255, max(0, math.floor(value * 255 + .5)))
+
+
+def native_pattern_size(size, scale):
+    """Compute Krita's scaled image size before allocating its pixel storage."""
+    if scale == 0 or abs(scale - 1) * 1e12 <= min(abs(scale), 1):
+        return size
+    if max(size) * scale > 8193:
+        raise ValueError('Krita texture native period exceeds8192')
+
+    from PyQt5.QtCore import QRect, QSize, Qt
+    from PyQt5.QtGui import QTransform
+
+    rect = QTransform().scale(scale, scale).mapRect(QRect(0, 0, *size))
+    bounds = QSize(max(2, rect.width()), max(2, rect.height()))
+    scaled = QSize(*size).scaled(bounds, Qt.KeepAspectRatio)
+    return scaled.width(), scaled.height()
+
+
+def resample_pattern(image, size):
+    """Apply the same ARGB32 smooth filter as KisTextureMaskInfo."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtGui import QImage
+
+    rgba = image.convert('RGBA')
+    raw = rgba.tobytes()
+    source = QImage(raw, rgba.width, rgba.height, rgba.width * 4, QImage.Format_RGBA8888)
+    scaled = source.convertToFormat(QImage.Format_ARGB32).scaled(
+        *size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation
+    ).convertToFormat(QImage.Format_RGBA8888)
+    pixels = scaled.constBits().asstring(scaled.sizeInBytes())
+    return Image.frombytes('RGBA', size, pixels)
 
 
 def pattern_has_alpha(image):
