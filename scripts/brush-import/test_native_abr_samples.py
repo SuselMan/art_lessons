@@ -12,6 +12,18 @@ def fixture():
     return struct.pack('>HH',6,1)+b'8BIMsamp'+struct.pack('>I',len(body))+body+b'8BIMdesc'+struct.pack('>I',4)+struct.pack('>I',16)
 
 class NativeAbrSamples(unittest.TestCase):
+    def test_legacy_generated_name_uses_original_ordinal(self):
+        for version in (1, 2):
+            name_field = bytes(4) if version == 2 else b''
+            item = bytes(6) + name_field + bytes(9)
+            item += struct.pack('>iiiiHB', 0, 0, 1, 2, 8, 2)
+            item += struct.pack('>H', 3) + bytes([1, 0, 255])
+            raw = struct.pack('>HHHI', version, 2, 3, 0)
+            raw += struct.pack('>HI', 2, len(item)) + item
+            image = krita_abr_sample(raw, 2)
+            self.assertEqual(image.tobytes(), bytes([255, 255, 255, 0, 0, 0]))
+
+
     def test_original_ordinal_and_native_inversion(self):
         im=krita_abr_sample(fixture(),2)
         self.assertEqual(im.size,(2,1));self.assertEqual(list(im.getdata()),[(255,255,255),(0,0,0)])

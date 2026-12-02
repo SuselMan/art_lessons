@@ -2021,7 +2021,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 value=candidates[0];raw=value() if callable(value) else value
                 from native_abr_samples import krita_abr_sample
                 abr_image=krita_abr_sample(raw,number)
-                notes.append(compatibility('abrNativeSample','Krita v6 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
+                notes.append(compatibility('abrNativeSample','Krita 8-bit ABR sample resolved by collection name and ordinal; Qt PNG MD5 and native pixels not verified.'))
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
             rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26

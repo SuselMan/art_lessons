@@ -1,15 +1,16 @@
-"""Bounded Krita v6 ABR sample decoding; ordinal is the original 1-based record."""
+"""Bounded Krita ABR sample decoding; ordinal is the original 1-based record."""
 from PIL import Image, ImageOps
 
 def krita_abr_sample(data, ordinal):
     # Krita discards the fixed 37-byte key instead of looking at the UUID.
-    # Decode only the native v6, 8-bit, standard layout until other formats
-    # are independently reconciled with its collection reader.
-    from convert import Reader, read_pixels
+    from convert import Reader
     if type(ordinal) is not int or ordinal < 1:
         raise ValueError('Invalid ABR sample ordinal')
     r=Reader(data)
-    if r.num('H') != 6:
+    version = r.num('H')
+    if version in (1, 2):
+        return _legacy_sample(r, version, ordinal)
+    if version != 6:
         raise ValueError('Unsupported native ABR version')
     minor=r.num('H')
     if minor not in (1,2):raise ValueError('Unsupported native ABR subversion')
@@ -27,17 +28,50 @@ def krita_abr_sample(data, ordinal):
                 if count==ordinal:selected=item
             if selected is None:raise ValueError('Missing native ABR sample ordinal')
             s=Reader(selected);s.take(37);s.take(10 if minor==1 else 264)
-            top,left,bottom,right=[s.num('i') for _ in range(4)]
-            depth,compression=s.num('H'),s.num('B')
-            if depth!=8:raise ValueError('Unsupported native ABR sample depth')
-            if compression==1:
-                height=bottom-top
-                # Krita reads each row byte count into signed short. Reject
-                # negative values instead of interpreting them as uint16.
-                if not 0<height<=10000 or s.pos+height*2>len(s.data):raise ValueError('Invalid native ABR RLE row table')
-                if any(s.data[s.pos+2*i]&0x80 for i in range(height)):raise ValueError('Negative native ABR RLE row size')
-            pixels=read_pixels(s,right-left,bottom-top,depth,compression)
-            # Krita seeks to the declared record end after decoding; bytes
-            # remaining in that record are not part of the sample pixels.
-            return ImageOps.invert(Image.frombytes('L',(right-left,bottom-top),pixels)).convert('RGB')
+            return _sample_image(s)
     raise ValueError('Missing native ABR sample section')
+
+
+def _legacy_sample(reader, version, ordinal):
+    from convert import Reader
+
+    count = reader.num('h')
+    if not 1 <= ordinal <= count:
+        raise ValueError('Missing native ABR sample ordinal')
+    for index in range(1, ordinal + 1):
+        kind = reader.num('h')
+        size = reader.num('i')
+        if size < 0:
+            raise ValueError('Invalid native ABR legacy sample size')
+        item = Reader(reader.take(size))
+        if kind == 1:
+            # Krita seeks past the normal record end for computed brushes.
+            raise ValueError('Native ABR computed brush interrupts legacy sample lookup')
+        if index != ordinal:
+            continue
+        if kind != 2:
+            raise ValueError('Native ABR legacy record is not a sample')
+        item.take(6)
+        if version == 2 and item.num('I'):
+            raise ValueError('Named legacy ABR sample requires name lookup')
+        item.take(9)
+        return _sample_image(item)
+
+
+def _sample_image(reader):
+    from convert import read_pixels
+
+    top, left, bottom, right = (reader.num('i') for _ in range(4))
+    depth, compression = reader.num('H'), reader.num('B')
+    if depth != 8:
+        raise ValueError('Unsupported native ABR sample depth')
+    height = bottom - top
+    if compression:
+        # Krita's PackBits row lengths are signed 16-bit integers.
+        if not 0 < height <= 10000 or reader.pos + height * 2 > len(reader.data):
+            raise ValueError('Invalid native ABR RLE row table')
+        if any(reader.data[reader.pos + 2 * row] & 0x80 for row in range(height)):
+            raise ValueError('Negative native ABR RLE row size')
+    width = right - left
+    pixels = read_pixels(reader, width, height, depth, int(bool(compression)))
+    return ImageOps.invert(Image.frombytes('L', (width, height), pixels)).convert('RGB')
