@@ -17,8 +17,8 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
     """Common metadata eligibility; canonical sizes/padding/selectors validate later."""
     lightness=kind=='lightness';gradient=kind=='gradient'
     modes=('angular','xtilt','ytilt','dimensions')
-    if gradient or lightness and not equal:modes+=('incremental','random','pressure','velocity')
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']<(125 if gradient and equal else 126 if gradient else 123 if lightness and equal else 124 if lightness else 121 if equal else 119) or d.get('model')!='stamp'or d.get('paperInteraction')!=0:return False
+    if gradient or lightness and (not equal or d['version']>=138):modes+=('incremental','random','pressure','velocity')
     t=d.get('tip');b=d.get('behavior')
     if not isinstance(t,dict)or not isinstance(b,dict):return False
     a=t.get('animation');c=t.get('color')
@@ -54,7 +54,9 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
         tangent_color_wash = tangent_wash136_scope(d)
     if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_color_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False
     r=b.get('rendering');source=b.get('strokeInput')
-    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash and not(gradient and pixel_gradient_wash138_scope(d)) or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
+    pixel_lightness_wash=(lightness and d['version']>=138 and tangent is None and isinstance(r,dict)
+                         and r.get('accumulation')=='alphaDarken' and r.get('mode')=='buildUp' and not r.get('gammaCorrect') and not r.get('luminance'))
+    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash and not pixel_lightness_wash and not(gradient and pixel_gradient_wash138_scope(d)) or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
     return not any(isinstance(b.get(section),dict)and any(k in b[section]for k in('hue','saturation','brightness','sharpness'))for section in('dynamics','modulations'))
 
 def is_sensor_original_rgba119(d):

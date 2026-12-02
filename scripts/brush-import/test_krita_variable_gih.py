@@ -247,6 +247,25 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_pixel_lightness_wash_pairs_gray_and_alpha_in_selected_frame(self):
+    coverage = bytes((0, 64, 128, 255))
+    original = rgba(4, 2)
+    data = pipe([frame(2, 2, coverage), frame(4, 2, original, 4)], mode='xtilt')
+    with tempfile.TemporaryDirectory() as tmp:
+      c, _ = self.imported(tmp, data, application=2,
+                           extra='<param name="PaintOpAction">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken')
+      tip = d['tip']
+      self.assertEqual(tip['animation']['mode'], 'xtilt')
+      self.assertEqual(self.source_bytes(c, tip['animation']['frames'][1], 4, 2), original[3::4])
+      self.assertEqual(self.source_bytes(c, tip['material']['grayFrames'][0], 2, 2), bytes(255-v for v in coverage))
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_pixel_gradient_wash_retains_multidimensional_selection(self):
     originals = [frame(2, 2, rgba(2, 2), 4), frame(4, 2, rgba(4, 2), 4)]
     data = b'Own\n2 dim:2 ncells:2 rank0:2 sel0:pressure rank1:1 sel1:constant\n'+b''.join(originals)
