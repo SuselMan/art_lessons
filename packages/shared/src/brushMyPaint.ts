@@ -1,6 +1,14 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
 export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';inputPolicy?:'krita-freehand-v1'|'krita-freehand-v2';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';opacityPolicy?:'krita-base-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+const OPAQUE = MYPAINT_SCHEMA.settings[0]
+
+/** Normalize authored bases above 100% into the recorded Dab.opacity range. */
+export function myPaintKritaOpacityScale(profile: BrushMyPaint): number {
+ const authoredBase = profile.settings.find(setting => setting.id === OPAQUE.id)?.base ?? OPAQUE.default
+ return authoredBase > 1 ? OPAQUE.max : 1
+}
+
 const ELLIPTICAL_ANGLE = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'elliptical_dab_angle')!
 
 export function myPaintKritaAngle(profile: BrushMyPaint): number {

@@ -64,7 +64,7 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
     if (brush?.descriptor.bristle?.ink?.useSaturation) { const work = prepareBristleSaturationLookup(brush.descriptor.bristle); if (work) await work }
     const tool: ToolType = brush ? 'digitalBrush' : input.reference as ToolType
     engine.setTool(tool); engine.setPencil(brush ? input.reference : tool === 'eraser' || tool === 'smudge' ? 'native' : 'HB')
-    engine.setSize((brush?.descriptor.spray?.version===3 || brush?.descriptor.curveTrace?.version===3) ? brush.sourceDefaults?.sizePx ?? 0 : brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
+    engine.setSize((brush?.descriptor.spray?.version===3 || brush?.descriptor.curveTrace?.version===3 || brush?.descriptor.mypaint?.opacityPolicy) ? brush.sourceDefaults?.sizePx ?? 0 : brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
     const mypaint = brush?.descriptor.mypaint
     if (mypaint?.opacityPolicy) engine.setNibAngle(myPaintKritaAngle(mypaint) * Math.PI / 180, 'canvas')
     if (!brush && tool === 'marker') { engine.setPencil('chisel'); engine.setNibAngle(Math.PI / 4, 'screen') }

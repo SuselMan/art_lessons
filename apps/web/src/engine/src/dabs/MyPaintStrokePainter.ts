@@ -1,7 +1,7 @@
 import{mask190RootExecution}from'../presets/independentMask190'
 import{hasMyPaintTimer177Scope,isMyPaintDescriptor}from'../presets/stationary195Scopes'
 import type{BrushDescriptor,Dab}from'@grafetto/shared'
-import{MYPAINT_SCHEMA,hasMyPaintTilt244Scope}from'@grafetto/shared'
+import{myPaintKritaOpacityScale,MYPAINT_SCHEMA,hasMyPaintTilt244Scope}from'@grafetto/shared'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{BehaviorScratch}from'./BrushBehaviorPainter'
@@ -30,8 +30,7 @@ export class MyPaintStrokePainter{
   const state:State={mirror:new Map(),handle,execution,opacity:dab.opacity,destroy:()=>{if(state.handle){k.grafetto_destroy(state.handle);state.handle=0;state.mirror.clear()}}}
   try{
    const absoluteOpacity = brush.mypaint.opacityPolicy === 'krita-base-v1'
-   const authoredOpaque = brush.mypaint.settings.find(setting => setting.id === 0)?.base ?? 1
-   const opaqueBase = state.opacity * (absoluteOpacity && authoredOpaque > 1 ? 2 : 1)
+   const opaqueBase = state.opacity * (absoluteOpacity ? myPaintKritaOpacityScale(brush.mypaint) : 1)
    k.grafetto_base(handle,0,opaqueBase)
    for(const setting of brush.mypaint!.settings){
     const name=MYPAINT_SCHEMA.settings[setting.id].name,multiplier=name==='opaque'&&!absoluteOpacity?state.opacity:1

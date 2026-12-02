@@ -1,5 +1,5 @@
 import { importedBrushes } from '../../engine/brushLibrary'
-import {hasBristleInitializationScope}from'@grafetto/shared'
+import { hasBristleInitializationScope, MYPAINT_SCHEMA, myPaintKritaOpacityScale } from '@grafetto/shared'
 import { pickerImportedBrushes } from './brushCatalog'
 
 import {
@@ -1606,8 +1606,26 @@ export function clampToolSize140(toolId:UiToolId,values:ToolSettingsValue):ToolS
 }
 export function toolSettingDescriptor(toolId:UiToolId,key:string,values:ToolSettingsValue):SettingDescriptor {
   const descriptor=TOOL_SCHEMAS[toolId][key]
-  return key==='size'&&usesBristleSizeLimit140(toolId,values)&&descriptor.valueType.kind==='numberRange'
-    ?{...descriptor,valueType:{...descriptor.valueType,min:1,max:64,step:1}}:descriptor
+  if (descriptor?.valueType.kind !== 'numberRange') return descriptor
+  if (key === 'size' && usesBristleSizeLimit140(toolId, values)) {
+    return { ...descriptor, valueType: { ...descriptor.valueType, min: 1, max: 64, step: 1 } }
+  }
+  const mypaint = toolId === 'digitalBrush' && (key === 'size' || key === 'opacity')
+    ? importedBrushes().find(brush => brush.descriptor.id === values.brush)?.descriptor.mypaint
+    : undefined
+  if (!mypaint?.opacityPolicy) return descriptor
+  if (key === 'size') {
+    const radius = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'radius_logarithmic')!
+    return { ...descriptor, valueType: {
+      ...descriptor.valueType, min: 2 * Math.exp(radius.min), max: 2 * Math.exp(radius.max), step: 0.01,
+      format: value => pxFormat(Math.round(value * 100) / 100),
+    } }
+  }
+  const scale = myPaintKritaOpacityScale(mypaint)
+  return scale === 1 ? descriptor : { ...descriptor, valueType: {
+    ...descriptor.valueType, step: 0.01 / scale, format: value => percentFormat(value * scale),
+    parse: text => { const value = percentParse(text); return value === null ? null : value / scale },
+  } }
 }
 export function toolSizeRange(toolId: UiToolId,values?:ToolSettingsValue): { min: number; max: number } | null {
   const valueType = values?toolSettingDescriptor(toolId,'size',values)?.valueType:TOOL_SCHEMAS[toolId].size?.valueType
@@ -1761,7 +1779,8 @@ export function loadToolSettings(storage: KeyValueStorage, roomId: string): Tool
   const map = {} as ToolSettingsMap
   for (const toolId of Object.keys(TOOL_SCHEMAS) as UiToolId[]) {
     const values: ToolSettingsValue = {}
-    for (const [key, descriptor] of Object.entries(TOOL_SCHEMAS[toolId])) {
+    for (const key of Object.keys(TOOL_SCHEMAS[toolId])) {
+      const descriptor = toolSettingDescriptor(toolId, key, values)
       const storedValue = descriptor.transient ? undefined : stored?.[toolId]?.[key]
       values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
     }

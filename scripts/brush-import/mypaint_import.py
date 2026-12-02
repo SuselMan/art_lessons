@@ -133,7 +133,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         d['mypaint']['opacityPolicy']='krita-base-v1'
         opaque=next((setting['base'] for setting in values if setting['id']==SETTINGS['opaque']['id']),SETTINGS['opaque']['default'])
         # Keep the recorded/UI scalar in [0,1] even for authored bases above 1.
-        opacity=opaque/(2 if opaque>1 else 1)
+        opacity=opaque/(SETTINGS['opaque']['max'] if opaque>1 else 1)
     if ignored_paint:
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
