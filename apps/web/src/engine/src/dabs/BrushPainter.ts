@@ -213,6 +213,12 @@ export class BrushPainter {
   /** Existing recorded dispatch calls this BEFORE any gesture/target mutation.
    * Ordinary brushes remain no-op; selected RAF preparation is unchanged. */
   prepareRecordedStampResources(brush:BrushDescriptor):void {
+    const curveComposite=brush.curveTrace?.composite
+    if(brush.curveTrace&&(curveComposite||brush.behavior?.rendering?.blendMode!=='normal'||brush.behavior?.rendering?.accumulation==='alphaDarken')){
+      this.prepareBristleWash()
+      if(curveComposite==='dissolve')this.prepareGreaterComposite198()
+      else if(curveComposite){this.prepareCompositeEffects();this.preparePixelModulo(curveComposite)}
+    }
     const resources=this.recordedStampResources(brush)
     if(!resources)return
     const streaming=isStreamingMaskBrush(brush)&&resources.length<brushPreparationResources(brush).length

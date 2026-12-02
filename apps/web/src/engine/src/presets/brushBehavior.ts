@@ -20,7 +20,7 @@ import type{DeformState}from'./brushDeform'
 import{experimentStamps,type ExperimentState,type PolygonGeometry}from'./brushExperiment'
 import{particleStamps,type ParticleState}from'./brushParticle'
 import{hatchingPlacement,type HatchingPlacement}from'./brushHatching'
-import {curveTraceStamps,type CurveTraceState}from'./brushCurveTrace'
+import {curveTraceStamps,type CurveTraceState,type CurvePathBounds}from'./brushCurveTrace'
 import {bristleGeometryStamps,bristleStamps,type BristleState} from './brushBristle'
 import {sketchStamps,type SketchState} from './brushSketch'
 import { sprayStamps,sprayRequestGeometry } from './brushSpray'
@@ -243,6 +243,7 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
 }
 export interface BehaviorStamp extends BrushStamp {
   cosmeticPen?:boolean
+  curvePathBounds?:CurvePathBounds
   sprayImageHsv?:readonly[number,number,number]
   polygon?:PolygonGeometry
   hatching?:HatchingPlacement

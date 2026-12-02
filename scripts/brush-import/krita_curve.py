@@ -6,9 +6,8 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 from color_smudge193 import BLENDS, NATIVE_MODES
 
-from krita_experiment import EXPERIMENT_COMPOSITES, EXPERIMENT_RGB_MODES
+from krita_experiment import EXPERIMENT_COMPOSITES as CURVE_COMPOSITES, EXPERIMENT_RGB_MODES
 
-CURVE_COMPOSITES = EXPERIMENT_COMPOSITES - {'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop'}
 CURVE_BLENDS = frozenset(BLENDS) - {'hardMix', 'hardMixPhotoshop', 'kritaHardMix'}
 
 

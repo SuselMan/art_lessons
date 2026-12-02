@@ -10,6 +10,42 @@ from krita_import import convert_krita,preset
 from convert import portable_bundle
 
 class CurveFade195Tests(unittest.TestCase):
+    def test_timed_curve_composition_with_width_sensor(self):
+        raw = next(raw for name, engine, raw in corpus195() if name == 'host-default-curvebrush')
+        for action, accumulation in [('1', 'directOver'), ('2', 'alphaDarken')]:
+            for native_mode, blend, special in [('multiply', 'multiply', None), ('copy', 'normal', 'pixelCopy')]:
+                with self.subTest(action=action, native_mode=native_mode), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    node = ET.fromstring(Image.open(io.BytesIO(raw)).info['preset'])
+                    values = {
+                        'PaintOpAction': action, 'CompositeOp': native_mode,
+                        'PressureLine width': 'true', 'Line widthUseCurve': 'true',
+                        'Line widthSensor': '<params id="pressure"><curve>0,0.2;1,1;</curve></params>',
+                    }
+                    for old in node.findall('param'):
+                        if old.get('name') in values:
+                            node.remove(old)
+                    for key, value in values.items():
+                        ET.SubElement(node, 'param', name=key).text = value
+                    source = root / 'curve.kpp'
+                    source.write_bytes(png_preset(node))
+                    catalog = Catalog(root / 'imported')
+                    convert_krita(source, catalog)
+                    self.assertEqual(catalog.skipped, [])
+                    descriptor = catalog.brushes[0]['descriptor']
+                    self.assertEqual(descriptor['version'], 195)
+                    self.assertEqual(descriptor['behavior']['rendering']['blendMode'], blend)
+                    self.assertEqual(descriptor['behavior']['rendering']['accumulation'], accumulation)
+                    self.assertEqual(descriptor['curveTrace'].get('composite'), special)
+                    self.assertEqual(descriptor['curveTrace']['dynamics']['width'][0]['control'], 'pressure')
+                    bundle = root / 'curve.grafetto-brushes.json'
+                    assets = {k: base64.b64encode((catalog.output / v['file']).read_bytes()).decode()
+                              for k, v in catalog.assets.items()}
+                    bundle.write_text(json.dumps({'library': catalog.write(), 'assets': assets}))
+                    imported = Catalog(root / 'portable')
+                    portable_bundle(bundle, imported)
+                    self.assertEqual(imported.brushes, catalog.brushes)
+
     def test_timed_native_qvariant_checked_and_usecurve(self):
         raw=next(raw for name,engine,raw in corpus195() if name=='host-default-curvebrush')
         with tempfile.TemporaryDirectory() as tmp:

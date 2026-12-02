@@ -1,4 +1,4 @@
-import {isExperimentComposite,isExperimentCellComposite,type ExperimentComposite} from './brushExperiment.js'
+import {isExperimentComposite,type ExperimentComposite} from './brushExperiment.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode,type BrushDynamic}from'./brushBehavior.js'
 /** History-derived quadratic/cubic paths, distinct from scalar sensor curves. */
@@ -14,7 +14,7 @@ export interface BrushCurveTrace {
 export function isBrushCurveTrace(value:unknown):value is BrushCurveTrace{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>
- if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics','composite'].includes(k))||(v.composite!==undefined&&(v.version===1||!isExperimentComposite(v.composite)||isExperimentCellComposite(v.composite)))||(v.version!==1&&v.version!==2&&v.version!==3)||!Number.isInteger(v.history)||(v.history as number)<(v.version===3?1:2)||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
+ if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics','composite'].includes(k))||(v.composite!==undefined&&(v.version===1||!isExperimentComposite(v.composite)))||(v.version!==1&&v.version!==2&&v.version!==3)||!Number.isInteger(v.history)||(v.history as number)<(v.version===3?1:2)||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
  if(v.dynamics!==undefined){
   if(!v.dynamics||typeof v.dynamics!=='object'||Array.isArray(v.dynamics))return false
   for(const [key,controls]of Object.entries(v.dynamics))if(!['width','opacity'].includes(key)||!isBrushBehavior({version:2,modulations:{size:controls}}))return false

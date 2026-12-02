@@ -1030,6 +1030,20 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const points=plan?plan.bounds:stamps.length?particlePointBounds(stamps):null
       if(!points||!usesExtent&&particle.weight===0){commit();continue}
       const bounds=usesExtent?particleDeviceExtent(points):points
+      if(stamps[0].curvePathBounds){
+        // KisPainter expands the Qt path rect by the rounded full pen width
+        // plus one pixel. Curve then blits the temporary device's 64px extent.
+        bounds.minX=bounds.minY=Infinity
+        bounds.maxX=bounds.maxY=-Infinity
+        for(const stamp of stamps){
+          const path=stamp.curvePathBounds!
+          const margin=(stamp.cosmeticPen?0:Math.round(stamp.size*sizeMultiplier))+1
+          bounds.minX=Math.min(bounds.minX,Math.floor((Math.floor(path.minX)-margin)/64)*64)
+          bounds.minY=Math.min(bounds.minY,Math.floor((Math.floor(path.minY)-margin)/64)*64)
+          bounds.maxX=Math.max(bounds.maxX,Math.ceil((Math.ceil(path.maxX)+margin)/64)*64)
+          bounds.maxY=Math.max(bounds.maxY,Math.ceil((Math.ceil(path.maxY)+margin)/64)*64)
+        }
+      }
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
       let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,failed=false,failure:unknown
