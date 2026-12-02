@@ -250,16 +250,15 @@ class Rank0Zero872(unittest.TestCase):
    self.assertEqual(parsed['mode'],mode)
   self.assertTrue(gih(pipe(2,2,'dim:1 rank0:2 sel:angular sel0:constant'))['overwrittenAngular'])
  def test_overwritten_angular_keeps_native_movement_gate(self):
-  # Parsing an active Angular sets needsMovement=true permanently, even if a
-  # later key changes selection. A non-angular descriptor cannot represent it.
-  for final in ('pressure','incremental','random','unknown'):
-   with self.subTest(final=final):
+  # The last selector chooses the frame; a unit Angular axis preserves the gate.
+  for final in ('pressure','incremental','random','velocity','xtilt','ytilt'):
+   with self.subTest(final=final), tempfile.TemporaryDirectory() as tmp:
     head='dim:1 ncells:2 rank0:2 sel:angular sel0:'+final
-    with self.assertRaisesRegex(ValueError,'overwritten angular movement gate'):
-     gih(pipe(2,2,head))
-    with tempfile.TemporaryDirectory() as tmp:
-     c=imported(tmp,(2,head));self.assertEqual(c.brushes,[])
-     self.assertIn('overwritten angular movement gate',c.skipped[0]['reasons'][0])
+    c=imported(tmp,(2,head))
+    self.assertEqual(c.skipped,[])
+    animation=c.brushes[0]['descriptor']['tip']['animation']
+    self.assertEqual(animation['dimensions'],[{'mode':final,'rank':2},{'mode':'angular','rank':1}])
+    self.assertEqual(animation['cursorPolicy'],'stroke-origin-v1')
   head='dim:1 ncells:2 rank0:2 sel:angular sel0:constant'
   parsed=gih(pipe(2,2,head));self.assertEqual(parsed['mode'],'constant');self.assertTrue(parsed['overwrittenAngular'])
   with tempfile.TemporaryDirectory() as tmp:

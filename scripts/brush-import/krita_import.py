@@ -461,12 +461,8 @@ def gih(data, preserve_color=False):
             # Constant, so Krita paints the first frame of such a pipe.
             unknown_selection=sel0
             sel0='constant'
-        # A recognized Constant or an unknown selection overwrites the
-        # active selector without clearing the parasite's movement flag.
-        overwritten_angular=dim==1 and active_angular and sel0=='constant'
-        if dim==1 and active_angular and sel0!='angular' and not overwritten_angular:
-            # Other overwritten selectors need their own selection semantics.
-            raise ValueError('Unsupported GIH overwritten angular movement gate')
+        # The movement flag is sticky even if a later selector overwrites Angular.
+        overwritten_angular = dim == 1 and active_angular and sel0 != 'angular'
         demotion=None
         # For finite nonnegative native drawing speed the bounded velocity law at
         # rank zero is qRound([-0.5, 0]), i.e. zero under Qt5 rounding.
@@ -511,6 +507,15 @@ def gih(data, preserve_color=False):
             # because its signed index is not clamped to the declared rank.
             dimensions=[{'mode':sel0,'rank':1},{'mode':'constant','rank':1}]
             product=1
+        if overwritten_angular and sel0 != 'constant':
+            if not 1 <= rank <= 256:
+                raise ValueError('GIH overwritten Angular selector exceeds dimension rank limit')
+            # The trailing unit-rank Angular axis adds zero to the index and
+            # retains the movement gate without changing the original stride.
+            dimensions = [{'mode': sel0, 'rank': rank}, {'mode': 'angular', 'rank': 1}]
+            product = rank
+            if cells // rank != 1:
+                native_cells = cells
         if zero_stride:
             sel0='constant'
     except (IndexError,ValueError) as error:
@@ -573,7 +578,8 @@ def gih(data, preserve_color=False):
     if zero_stride:
         result.update(zeroStrideSelection=declared_sel0,zeroStrideMissingCells='ncells' not in params)
     if demotion:result['rankZeroDemotion']=demotion
-    if overwritten_angular:result['overwrittenAngular']=True
+    if overwritten_angular:
+        result['overwrittenAngular'] = 'selector' if dimensions is not None else 'constant'
     if dim==1 and declared_sel0 is None:result['defaultSelection']=True
     if unknown_selection:result['unknownSelection']=unknown_selection
     return result
@@ -1754,7 +1760,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             from native_timing195 import _native_bool
             rank_zero_angular=pipe.get('rankZeroDemotion',{}).get('declaredMode')=='angular'
             overwritten_angular=pipe.get('overwrittenAngular',False)
-            needs_constant_gate=rank_zero_angular or overwritten_angular
+            needs_constant_gate=rank_zero_angular or overwritten_angular=='constant'
             restricted_flags=('MaskingBrush/Enabled','Texture/Pattern/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')
             # getBool uses QVariant: nonempty values such as yes/no are true.
             # Do not fall back to a constant pipe after losing a mask or clock.
@@ -1895,7 +1901,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('gihUnknownSelection',f"The header declares the unrecognized sel0 \"{pipe['unknownSelection']}\"; Krita's pipe parasite parser falls back to Constant, so Krita and Grafetto both paint the first frame of the pipe.",'supported'))
             if 'selectorRank' in pipe:
                 notes.append(compatibility('gihSelectorRank',f"Declared selector rank {pipe['selectorRank']} with ncells {pipe['cells']}; selected frames retain Krita's integer stride and EOF modulo." + (' Native signed index times stride overflow is undefined; those inputs are outside the supported index domain.' if pipe['mode'] in ('pressure','xtilt','ytilt') else ''),'approximate' if pipe['mode'] in ('xtilt','ytilt') else 'supported'))
-            if overwritten_angular:
+            if overwritten_angular == 'selector':
+                notes.append(compatibility('gihOverwrittenAngular','Krita retains the Angular movement gate after another selector takes over frame choice; the pipe retains both the final selector and the gate.','supported'))
+            elif overwritten_angular == 'constant':
                 notes.append(compatibility('gihOverwrittenAngular',('Krita keeps its Angular movement gate after Constant overwrites the selector; the first frame uses Grafetto per-attempt gate with a stroke-origin movement threshold.' if rank_zero_gate else 'Overwritten Angular movement gate is not implemented in this scope.'),'approximate' if rank_zero_gate else 'unsupported'))
             if 'rankZeroDemotion' in pipe:
                 # Krita's zero-rank sanitize() demotes the selection to constant.
