@@ -47,13 +47,13 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
         and tangent.get('direction') in ('tilt','direction','mix','rotation')
         and (tangent['direction']=='rotation')==(d['version']==216)
     )
-    tangent_gradient_wash = False
-    if gradient and equal and tangent is not None:
+    tangent_color_wash = False
+    if (gradient or lightness) and tangent is not None:
         from tangent_wash136 import tangent_wash136_scope
-        tangent_gradient_wash = tangent_wash136_scope(d)
-    if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_gradient_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False
+        tangent_color_wash = tangent_wash136_scope(d)
+    if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_color_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False
     r=b.get('rendering');source=b.get('strokeInput')
-    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_gradient_wash or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
+    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
     return not any(isinstance(b.get(section),dict)and any(k in b[section]for k in('hue','saturation','brightness','sharpness'))for section in('dynamics','modulations'))
 
 def is_sensor_original_rgba119(d):
@@ -95,7 +95,9 @@ def validate_variable_gih_descriptor(d,asset_sizes,*,component=False):
             and 'dual' not in b and 'timing' not in b and b.get('erase') is not True
             and b.get('rendering',{}).get('accumulation')=='directOver'):
         family=None
-    if type(d.get('version'))is not int or (d['version']<86 and not family) or d.get('model')!='stamp' or any(k in d and k!=family and not(k=='hatching' and hatch or k=='tangentNormal' and lightness) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or tip.get('kind')!='bitmap' or any(k in tip and(k!='material'or not lightness)for k in('profile','autoNoise','autoShape','imageSampling','material')) or any(k in b and not(k=='dual' and hatch and d.get('version')==265) for k in('dual','edgeBleed','colorAdjustment')) or b.get('rendering',{}).get('wetEdges') or any('sharpness'in b.get(k,{}) for k in('dynamics','modulations')):
+    from tangent_wash136 import tangent_wash136_scope
+    tangent_wash = 'tangentNormal' in d and tangent_wash136_scope(d)
+    if type(d.get('version'))is not int or (d['version']<86 and not family) or d.get('model')!='stamp' or any(k in d and k!=family and not(k=='hatching' and hatch or k=='tangentNormal' and (lightness or tangent_wash)) for k in('mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')) or tip.get('kind')!='bitmap' or any(k in tip and(k!='material'or not lightness)for k in('profile','autoNoise','autoShape','imageSampling','material')) or any(k in b and not(k=='dual' and hatch and d.get('version')==265) for k in('dual','edgeBleed','colorAdjustment')) or b.get('rendering',{}).get('wetEdges') or any('sharpness'in b.get(k,{}) for k in('dynamics','modulations')):
         raise ValueError('Unsupported variable GIH geometry combination')
     if not isinstance(g,dict) or set(g)!={'version','frames'} or type(g['version'])is not int or g['version']!=1 or not isinstance(frames,list) or not 2<=len(frames)<=(1024 if animation.get('mode') in ('dimensions','random') else 256) or any(not isinstance(a,str)or a not in asset_sizes for a in frames) or not isinstance(g['frames'],list) or len(g['frames'])!=len(frames):
         raise ValueError('Invalid variable GIH geometry inventory')

@@ -1232,7 +1232,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         })['alphaDarken'] = 'creamy'
                         rendering['accumulation'] = 'alphaDarken'
                         if not tangent_wash136_scope(descriptor):
-                            raise ValueError('Tangent color Wash requires an ordinary equal-size GIH')
+                            raise ValueError('Tangent color Wash requires an ordinary GIH selector')
                     note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')
                     result['compatibility'].append(note)
                     result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']

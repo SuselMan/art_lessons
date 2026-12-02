@@ -88,7 +88,7 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      ||(color===undefined
        ? !obj(material)||material.kind!=='lightness'||material.strength!==1
        : material!==undefined||!obj(color)||(!Array.isArray(color.planes)&&(!obj(color.gradient)||color.gradient.sampling!=='filteredGray-v1'))||color.adjustmentPolicy!==undefined)
-     ||animation!==undefined&&(!obj(animation)||animation.geometry!==undefined
+     ||animation!==undefined&&(!obj(animation)
        ||!['incremental','random','pressure','velocity'].includes(String(animation.mode)))))return false
    const projected={...behavior}
    if(projected.erase!==undefined&&projected.erase!==true)return false

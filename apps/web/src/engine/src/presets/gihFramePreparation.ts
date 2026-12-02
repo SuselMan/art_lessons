@@ -1,5 +1,5 @@
 import{assertUnequalLightnessGih124}from'./gihUnequalLightness124'
-import{incrementalAlphaGeometryFamily,isOriginalRgbaGih119,isUnequalGradientGih126,hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate}from'@grafetto/shared'
+import{incrementalAlphaGeometryFamily,isOriginalRgbaGih119,isUnequalGradientGih126,hasTangentNormalWash136Scope,hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate}from'@grafetto/shared'
 import type {BrushDescriptor,BrushTip} from '@grafetto/shared'
 import {importedAssetPixels} from './importedBrushes'
 import {gihFrameMaskBounds,captureGihFrameMetadata,gihFrameSampleTransform,type GihFrameMetadata} from '../raster/gihFrameGeometry'
@@ -17,7 +17,7 @@ export function prepareVariableGih(brush:BrushDescriptor,mask190=false):readonly
  const incrementalFamily=incrementalAlphaGeometryFamily(brush)
  const hatch=brush.hatching&&[hasHatchingOpaqueWash263Scope,hasHatchingTimedWash195Scope,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate].some(f=>f({...brush,hatching:{...brush.hatching,opaqueBackground:true}}))
  if(!mask190&&tip.color&&a&&['angular','xtilt','ytilt','dimensions'].includes(a.mode)&&!isOriginalRgbaGih119(brush)&&!unequalGradient)throw Error('Original RGBA sensor geometry requires unequal119 scope')
- if(!mask190&&(!g||brush.version<86&&!incrementalFamily||brush.model!=='stamp'||tip.kind!=='bitmap'||brush.mixer||(['spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal']as const).some(k=>brush[k]!==undefined&&k!==incrementalFamily&&!(k==='hatching'&&hatch||k==='tangentNormal'&&unequalLightness))||b?.dual&&!hatch||tip.profile||tip.autoNoise||tip.autoShape||tip.imageSampling||tip.material&&!unequalLightness||b?.colorAdjustment||b?.edgeBleed||b?.rendering?.wetEdges||b?.dynamics?.sharpness||b?.modulations?.sharpness?.length))throw Error('Unsupported variable GIH geometry combination')
+ if(!mask190&&(!g||brush.version<86&&!incrementalFamily||brush.model!=='stamp'||tip.kind!=='bitmap'||brush.mixer||(['spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal']as const).some(k=>brush[k]!==undefined&&k!==incrementalFamily&&!(k==='hatching'&&hatch||k==='tangentNormal'&&(unequalLightness||hasTangentNormalWash136Scope(brush))))||b?.dual&&!hatch||tip.profile||tip.autoNoise||tip.autoShape||tip.imageSampling||tip.material&&!unequalLightness||b?.colorAdjustment||b?.edgeBleed||b?.rendering?.wetEdges||b?.dynamics?.sharpness||b?.modulations?.sharpness?.length))throw Error('Unsupported variable GIH geometry combination')
  if(!mask190&&tip.color&& !('planes' in tip.color)&&!unequalGradient)throw Error('Variable GIH gradient is unsupported')
  if(!g||g.version!==1||!a||g.frames.length!==a.frames.length)throw Error('Invalid variable GIH geometry')
  const sides=a.frames.map(id=>Math.sqrt(importedAssetPixels(id).length))
