@@ -97,9 +97,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
   if (brush.deform) {
     const diameter = baseDiameter ?? input.size / Math.max(.000001, curveAt(brush.sizeByPressure, input.pressure))
-    const wideSpacing = brush.version === 214 || brush.version === 270 ||
-      (brush.version === 195 && profile.coefficient > 100)
-    const step = wideSpacing && diameter / brush.deform.baseScale <= 2
+    const step = diameter / brush.deform.baseScale <= 2
       ? 1 : Math.max(.5, diameter * profile.coefficient)
     return {x: step, y: step, angle: 0}
   }

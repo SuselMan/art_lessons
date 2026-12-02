@@ -63,21 +63,27 @@ class DeformNativeAspect(unittest.TestCase):
             brush = catalog.brushes[0]['descriptor']
             self.assertAlmostEqual(brush['deform']['rotationBase'], -math.pi / 6)
 
-    def test_unsupported_checked_rotation_is_rejected_explicitly(self):
+    def test_checked_rotation_keeps_additive_and_absolute_sensors(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for sensor in ('drawingangle', 'ascension', 'fuzzy'):
+            for sensor, control in (('drawingangle', None), ('ascension', 'tiltDirection'), ('fuzzy', 'random')):
                 with self.subTest(sensor=sensor):
                     options = ('<param name="PressureRotation">true</param>'
                                '<param name="RotationUseCurve">true</param>'
-                               '<param name="RotationSensor">&lt;params id="' + sensor + '"/&gt;</param>')
+                               '<param name="RotationSensor">&lt;params id="' + sensor +
+                               '" fanCornersEnabled="true"/&gt;</param>')
                     path = root / (sensor + '.kpp')
                     path.write_bytes(kpp(engine='deformbrush', resources=options))
                     catalog = Catalog(root / ('out-' + sensor))
                     convert_krita(path, catalog)
-                    self.assertEqual(catalog.brushes, [])
-                    self.assertEqual(len(catalog.skipped), 1)
-                    self.assertIn("single scaling sensor", str(catalog.skipped[0]))
+                    self.assertEqual(catalog.skipped, [])
+                    behavior = catalog.brushes[0]['descriptor']['behavior']
+                    composition = behavior['rotation']['composition']
+                    if control is None:
+                        self.assertIn('absolute', composition)
+                        self.assertEqual(behavior['strokeInput'], {'version': 1, 'initialDirection': 'cursorHistory'})
+                    else:
+                        self.assertEqual(composition['additive'][0]['control'], control)
 
     def test_checked_rotation_without_curve_retains_native_constant(self):
         import math
@@ -100,7 +106,7 @@ class DeformNativeAspect(unittest.TestCase):
         base = -math.pi / 6
         descriptor = {'deform': {'rotationBase': base}, 'tip': {'angle': base},
                       'behavior': {'rotation': {'follow': 0, 'random': 'none',
-                                   'composition': {'additive': [], 'scaling': [{'control': 'pressure'}]}}}}
+                                   'composition': {'strength': 1, 'additive': [], 'scaling': [{'control': 'pressure'}]}}}}
         validate_canonical_effect_scopes(descriptor)
         descriptor['tip']['angle'] = base + 2 * math.pi
         validate_canonical_effect_scopes(descriptor)

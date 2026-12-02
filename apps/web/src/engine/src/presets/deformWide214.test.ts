@@ -8,5 +8,6 @@ it('uses native unpressured Deform constructor spacing including the small-diame
  expect(step(.2,.1)).toBe(50);expect(step(.2,1)).toBe(50) // diameter20 × spacing5 / 2
  expect(step(.02,.4)).toBe(1) // unscaled native diameter2
  expect(step(.021,.4)).toBeCloseTo(5.25)
- const old={...d,version:51};expect(brushSourceSpacingAxes(old,input,beginBrushBehavior(input),profile,1,0,.02).x).toBe(5)
+ const ordinary={...d,version:51},ordinarySpacing={...profile,coefficient:15}
+ expect(brushSourceSpacingAxes(ordinary,input,beginBrushBehavior(input),ordinarySpacing,1,0,.02).x).toBe(1)
 })

@@ -21,14 +21,14 @@ it('requires an explicit base for the constant native degree path',()=>{
 })
 it('requires dynamic Rotation base to match the tip modulo one turn',()=>{
  const d=descriptor(),base=-Math.PI/6
- const dynamic={...d,deform:{...d.deform,rotationBase:base},tip:{kind:'round',aspect:1,angle:base},behavior:{...d.behavior,rotation:{follow:0,random:'none',composition:{strength:1,additive:[],scaling:[{control:'pressure'}]}}}}
+ const dynamic={...d,deform:{...d.deform,rotationBase:base},tip:{kind:'round',aspect:1,angle:base},behavior:{...d.behavior,rotation:{follow:0,random:'none',composition:{strength:1,additive:[],scaling:[{control:'pressure',minimum:0,jitter:0}]}}}}
  expect(isDeformDescriptor(dynamic)).toBe(true)
  expect(isDeformDescriptor({...dynamic,tip:{...dynamic.tip,angle:base+2*Math.PI}})).toBe(true)
  for(const angle of [base+.1,base-Math.PI,base+1,NaN,Infinity,-Infinity])expect(isDeformDescriptor({...dynamic,tip:{...dynamic.tip,angle}})).toBe(false)
 })
-it('admits recorded-time Deform Rotation alongside pressure',()=>{
+it('admits recorded time and speed Deform Rotation',()=>{
  const d=descriptor(),base=-Math.PI/6
- const dynamic=(control:string)=>({...d,deform:{...d.deform,rotationBase:base},tip:{kind:'round',aspect:1,angle:base},behavior:{...d.behavior,rotation:{follow:0,random:'none',composition:{strength:1,additive:[],scaling:[{control}]}}}})
+ const dynamic=(control:string)=>({...d,deform:{...d.deform,rotationBase:base},tip:{kind:'round',aspect:1,angle:base},behavior:{...d.behavior,rotation:{follow:0,random:'none',composition:{strength:1,additive:[],scaling:[{control,minimum:0,jitter:0,...(control==='time'?{period:30,periodic:false}:{})}]}}}})
  expect(isDeformDescriptor(dynamic('time'))).toBe(true)
- expect(isDeformDescriptor(dynamic('speed'))).toBe(false)
+ expect(isDeformDescriptor(dynamic('speed'))).toBe(true)
 })

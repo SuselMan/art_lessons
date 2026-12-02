@@ -69,11 +69,12 @@ class AdapterSensors872(unittest.TestCase):
                     self.assertEqual(catalog.skipped, [])
                     self.assertIn(f'"control": "{CONTROLS[sid]}"', json.dumps(catalog.brushes[0]['descriptor']))
 
-    def test_deform_rotation_rejects_additive_pen_rotation(self):
+    def test_deform_rotation_keeps_additive_pen_rotation(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog = convert(tmp, 'deformbrush', 'Rotation', 'rotation', 'r')
-            self.assertEqual(catalog.brushes, [])
-            self.assertIn('single scaling sensor', str(catalog.skipped[0]))
+            self.assertEqual(catalog.skipped, [])
+            rotation = catalog.brushes[0]['descriptor']['behavior']['rotation']
+            self.assertEqual(rotation['composition']['additive'][0]['control'], 'barrelRotation')
 
 
 if __name__ == '__main__':

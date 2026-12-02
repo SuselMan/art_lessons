@@ -200,6 +200,7 @@ _LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=Fal
 # Adapted paintops evaluate the common KisCurveOption sensors from the same
 # KisPaintInformation as Pixel; their root private preset may keep them.
 _ADAPTER_SENSORS = ContextVar('krita_adapter_sensors', default=False)
+_DEFORM_ROTATION = ContextVar('krita_deform_rotation', default=False)
 ADAPTER_SENSOR_ENGINES = ('duplicate','tangentnormal','hairybrush','deformbrush','hatchingbrush','curvebrush','filter','sketchbrush','spraybrush')
 
 def _embedded_kpp_resources(root, version=None):
@@ -2498,7 +2499,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
-        if (len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='ascension'
+        if (not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='ascension'
                 and numeric(params.get('RotationcurveMode'),0)==0 and -1<=strength<=1):
             rotation_notes=[]
             controls=sensor_controls(params,'Rotation',rotation_notes,allow_time=timed_input)
@@ -2526,7 +2527,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # an uncurved jitter or use a pressure controller as its random source.
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true'))
-            and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='fuzzy'
+            and not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='fuzzy'
             and numeric(params.get('RotationcurveMode'),0)==0 and -1<=strength<=1):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
@@ -2541,7 +2542,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RotationFuzzy','Native per-dab additive random angle and response curve retained; deterministic Grafetto RNG differs from Krita random sequence.'))
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true')) and len(rotation_sensors)==1
-            and rotation_sensors[0].get('id')=='drawingangle'
+            and not _DEFORM_ROTATION.get() and rotation_sensors[0].get('id')=='drawingangle'
             and numeric(params.get('RotationcurveMode'),0)==0):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
@@ -2568,7 +2569,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and depth==0 and enabled(params.get('PressureRotation'))and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1 and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
             and 1<=len(rotation_sensors)<=16 and sum(node.get('id')=='drawingangle'for node in rotation_sensors)==1
-            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else('perspective',))for node in rotation_sensors)):
+            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('perspective',))for node in rotation_sensors)):
         local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input)
         if len(controls)==len(rotation_sensors)and not any(n['status']=='unsupported'for n in local):
             index=next(i for i,node in enumerate(rotation_sensors)if node.get('id')=='drawingangle');node=rotation_sensors[index]
@@ -2582,7 +2583,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             mode=int(numeric(params.get('RotationcurveMode'),0))
             if mode:composition['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[mode]
             policy={'version':1,'initialDirection':'cursorHistory'}
-            if enabled(node.get('fanCornersEnabled'))and not locked:
+            if not _DEFORM_ROTATION.get() and enabled(node.get('fanCornersEnabled'))and not locked:
                 raw=node.get('fanCornersStep','30').strip()
                 if not re.fullmatch(r'[+-]?\d+',raw)or not 5<=int(raw)<=90:raise ValueError('Invalid DrawingAngle fan step')
                 policy['fanCorners']={'stepDegrees':int(raw)}

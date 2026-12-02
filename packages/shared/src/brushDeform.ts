@@ -1,5 +1,5 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
-import{BRUSH_BLEND_MODES,isNativePressureRateTiming,type BrushBlendMode}from'./brushBehavior.js'
+import{BRUSH_BLEND_MODES,isBrushBehavior,isNativePressureRateTiming,type BrushBlendMode}from'./brushBehavior.js'
 import{isExperimentComposite,type ExperimentComposite}from'./brushExperiment.js'
 export type DeformComposite=BrushBlendMode|ExperimentComposite
 export interface BrushDeform{version:1;sourcePolicy?:'canonical-begin-v1';mode:1|2|3|4|5|6|7|8;amount:number;counter:boolean;bilinear:boolean;density:number;jitter:number;baseScale:number;nativeAspect?:number;rotationBase?:number;rotationConstant?:true;composite?:DeformComposite}
@@ -33,9 +33,10 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
    if(d.deform.rotationConstant!==undefined)return false
    const delta=d.tip.angle-d.deform.rotationBase
    if(Math.abs(Math.cos(delta)-1)>1e-9||Math.abs(Math.sin(delta))>1e-9)return false
-   if(!record(r)||r.follow!==0||r.random!=='none'||!record(r.composition))return false
-   const c=r.composition
-   if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||!['pressure','time','pressureIn','perspective','tangentialPressure'].includes(c.scaling[0].control as string))return false
+   if(!record(r)||r.follow!==0||r.random!=='none'||!record(r.composition)||Object.keys(r).some(key=>!['follow','random','composition'].includes(key)))return false
+   const input=b.strokeInput
+   if(input!==undefined&&(!record(input)||input.fanCorners!==undefined))return false
+   if(!isBrushBehavior({version:2,rotation:r,...(input===undefined?{}:{strokeInput:input})}))return false
   }
  }
  return isBrushDeform(d.deform)&&(d.deform.nativeAspect===undefined||record(d.tip)&&d.tip.kind==='round'&&d.tip.aspect===1)&&(d.deform.sourcePolicy===undefined||stationary||(d.version===145||d.version===214)||hasDeformTimer160Scope(d,policy))&&(d.deform.composite===undefined||record(b)&&b.erase===undefined&&record(m)&&m.smearAlpha===false)&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined||usesDeformErase(d))&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0
