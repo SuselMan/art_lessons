@@ -214,6 +214,59 @@ vec2 halftoneGradient(vec2 world,HalftoneChannel channel){
  }
  return vec2(gray,sampleColor.y);
 }
+// OpenSimplex v1.1 constants and gradients from Kurt Spencer and Stephen
+// M. Cameron's public-domain implementation bundled by Krita.
+float simplexPermutation(float index,vec3 rect){
+ vec2 texel=vec2(mod(index,256.)+.5,rect.z+.5)/u_halftoneAtlasSize;
+ return floor(texture2D(u_nativeNoise,texel).r*255.+.5);
+}
+float simplex4(vec4 point,vec3 rect){
+ const float stretch=-.138196601125011;
+ const float squish=.309016994374947;
+ vec4 stretched=point+dot(point,vec4(stretch));
+ vec4 base=floor(stretched+.5);
+ vec4 delta=point-base-dot(base,vec4(squish));
+ float result=0.;
+ // Each stretched coordinate of a contributing vertex is less than
+ // 1.3 units from the sample (the kernel's unskewed radius is sqrt(2)).
+ // Its lattice coordinate is therefore within one of the rounded base.
+ for(int x=-1;x<=1;x++){
+  for(int y=-1;y<=1;y++){
+   for(int z=-1;z<=1;z++){
+    for(int w=-1;w<=1;w++){
+     vec4 offset=vec4(float(x),float(y),float(z),float(w));
+     vec4 difference=delta-offset-dot(offset,vec4(squish));
+     float attenuation=2.-dot(difference,difference);
+     if(attenuation>0.){
+      vec4 lattice=base+offset;
+      float hash=simplexPermutation(lattice.x,rect);
+      hash=simplexPermutation(hash+lattice.y,rect);
+      hash=simplexPermutation(hash+lattice.z,rect);
+      hash=simplexPermutation(hash+lattice.w,rect);
+      float code=floor(hash/4.);
+      float axis=mod(code,4.);
+      vec4 signs=1.-2.*mod(floor(code/vec4(4.,8.,16.,32.)),2.);
+      vec4 gradient=signs*(1.+2.*(1.-step(.5,abs(vec4(0.,1.,2.,3.)-axis))));
+      float weight=attenuation*attenuation;
+      result+=weight*weight*dot(gradient,difference);
+     }
+    }
+   }
+  }
+ }
+ return result/30.;
+}
+float halftoneSimplex(vec2 world,HalftoneChannel channel){
+ vec2 position=world/channel.translation;
+ vec2 frequency=channel.matrix.xy;
+ vec4 point=vec4(position*frequency,position*frequency);
+ if(channel.matrix.z!=0.){
+  vec2 phase=6.28318530718*position;
+  point=.25*vec4(frequency.x,frequency.x,frequency.y,frequency.y)
+   *(1.+vec4(cos(phase.x),sin(phase.x),cos(phase.y),sin(phase.y)));
+ }
+ return .5+.5*simplex4(point,channel.patternRect);
+}
 float halftoneValue(float value,HalftoneChannel channel,bool complement){
  if(channel.options.x==0.)return value;
  vec2 generated=channel.solid;
@@ -227,6 +280,7 @@ float halftoneValue(float value,HalftoneChannel channel,bool complement){
   }else generated=vec2(0.);
  }
  if(channel.options.x==6.) generated=halftoneGradient(world,channel);
+ if(channel.options.x==7.) generated=vec2(halftoneSimplex(world,channel),1.);
  if(channel.options.x==2.||channel.options.x==4.||channel.options.x==5.){
   world+=channel.translation;
   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
@@ -476,16 +530,17 @@ export class FilterSmudge147Pass{
    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
    const channels=filter.channels??[filter]
    const sources=channels.map(channel=>channel.pattern??channel.screen?.template??
-    (channel.gradient?{width:256,height:1,values:channel.gradient.rgba}:undefined))
+    (channel.gradient?{width:256,height:1,values:channel.gradient.rgba}:
+     channel.simplex?{width:256,height:1,values:channel.simplex.permutation}:undefined))
    const atlasWidth=Math.max(...sources.map(source=>source?.width??0))
    const atlasHeight=sources.reduce((height,source)=>height+(source?.height??0),0)
    const atlas=atlasHeight?new Uint8Array(atlasWidth*atlasHeight*4):undefined
    let row=0
    channels.forEach((channel,index)=>{
     const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
-    const {pattern,screen,gradient}=channel
+    const {pattern,screen,gradient,simplex}=channel
     const template=screen?.template
-    const generator=template?(template.aligned?5:4):pattern?3:screen?2:gradient?6:1
+    const generator=template?(template.aligned?5:4):pattern?3:screen?2:gradient?6:simplex?7:1
     gl.uniform4f(field('options'),channel.enabled?generator:0,screen?.shape??gradient?.shape??0,channel.hardness,Number(channel.invert))
     gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
     if(screen){
@@ -525,6 +580,10 @@ export class FilterSmudge147Pass{
      gl.uniform2f(field('translation'),width,height)
      gl.uniform4f(field('screen'),gradient.repeat,Number(gradient.reverse),gradient.antialias,Number(gradient.dither))
     }
+    if(simplex){
+     gl.uniform4f(field('matrix'),simplex.frequency*simplex.ratioX,simplex.frequency*simplex.ratioY,Number(simplex.looping),0)
+     gl.uniform2f(field('translation'),tile.buffer.width,tile.buffer.height)
+    }
     if(template){
      gl.uniform4f(field('templateForward'),...template.forward)
      gl.uniform4f(field('templateCellsOrigin'),...template.cells,...template.origin)
@@ -545,6 +604,8 @@ export class FilterSmudge147Pass{
         atlas[target]=gray>>>8
         atlas[target+1]=gray&255
         atlas[target+2]=gradient.rgba[offset+3]
+       }else if(simplex){
+        atlas[target]=simplex.permutation[pixel]
        }else{
         const rank=source.values[pixel]
         atlas[target]=rank>>>8

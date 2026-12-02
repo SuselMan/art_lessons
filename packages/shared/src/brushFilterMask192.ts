@@ -87,7 +87,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
-    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient']
+    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient','simplex']
     const validTemplate = (value:unknown) => obj(value)
       && keys(value,['width','height','values','forward','cells','origin','aligned'])
       && integer(value.width,1,256) && integer(value.height,1,256)
@@ -101,6 +101,15 @@ export function isFilterMask192Payload(v: unknown): boolean {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
       const {screen,pattern} = channel
+      if ('simplex' in channel) {
+        const {simplex}=channel
+        return screen===null && !('pattern' in channel) && !('gradient' in channel) && channel.enabled && obj(simplex)
+          && keys(simplex,['permutation','frequency','ratioX','ratioY','looping'])
+          && Array.isArray(simplex.permutation) && simplex.permutation.length===256
+          && simplex.permutation.every(c=>integer(c,0,255)) && new Set(simplex.permutation).size===256
+          && number(simplex.frequency,0,1e5) && number(simplex.ratioX,0,1e5) && number(simplex.ratioY,0,1e5)
+          && typeof simplex.looping==='boolean'
+      }
       if ('gradient' in channel) {
         const {gradient}=channel
         const coordinates=(v:unknown)=>Array.isArray(v) && v.length===2 && v.every(pair =>

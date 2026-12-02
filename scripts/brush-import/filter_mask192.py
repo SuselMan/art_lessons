@@ -134,6 +134,14 @@ def scope192(d,*,clock195=False):
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
                 return False
             screen = channel['screen']
+            if 'simplex' in channel:
+                value = channel['simplex']
+                return (screen is None and not {'pattern', 'gradient'} & channel.keys() and channel['enabled']
+                        and isinstance(value, dict) and set(value) == {'permutation', 'frequency', 'ratioX', 'ratioY', 'looping'}
+                        and isinstance(value['permutation'], list) and len(value['permutation']) == 256
+                        and all(type(c) is int and 0 <= c <= 255 for c in value['permutation'])
+                        and len(set(value['permutation'])) == 256 and type(value['looping']) is bool
+                        and all(_number(value[key], 0, 1e5) for key in ('frequency', 'ratioX', 'ratioY')))
             if 'gradient' in channel:
                 value = channel['gradient']
 
@@ -183,10 +191,10 @@ def scope192(d,*,clock195=False):
             expected.add('channels')
             channels = f['channels']
             if (not isinstance(channels, list) or len(channels) != 3
-                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient'} != channel_keys or not channel_valid(value)
+                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient', 'simplex'} != channel_keys or not channel_valid(value)
                            for value in channels)):
                 return False
-        if (set(f) - {'pattern', 'gradient'} != expected or type(f.get('version')) is not int or f['version'] != 3
+        if (set(f) - {'pattern', 'gradient', 'simplex'} != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
                 or not channel_valid(f)):
             return False

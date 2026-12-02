@@ -572,6 +572,50 @@ def _palettize_config(root, resources, resolve_pattern):
     return result
 
 
+def _halftone_simplex(props, settings, number):
+    import hashlib
+
+    from krita_import import enabled
+
+    custom_seed = props.get(settings + 'custom_seed_string', '')
+    if custom_seed.strip():
+        seed = 0
+        mask = (1 << 64) - 1
+        for index, value in enumerate(hashlib.md5(custom_seed.encode('utf-8')).digest()):
+            if value >= 128:
+                value -= 256
+            bits = value & mask
+            seed += ((bits << index) | (bits >> (64 - index))) & mask
+        seed &= 0xffffffff
+    else:
+        try:
+            seed = int(props.get(settings + 'seed', '0'))
+        except ValueError:
+            seed = 0
+        if not 0 <= seed <= 0xffffffff:
+            seed = 0
+
+    # OpenSimplex v1.1 uses a signed 64-bit LCG for the permutation.
+    def signed64(value):
+        return (value + (1 << 63)) % (1 << 64) - (1 << 63)
+
+    def advance(value):
+        return signed64(value * 6364136223846793005 + 1442695040888963407)
+
+    seed = advance(advance(advance(seed)))
+    source = list(range(256))
+    permutation = [0] * 256
+    for index in range(255, -1, -1):
+        seed = advance(seed)
+        selected = signed64(seed + 31) % (index + 1)
+        permutation[index] = source[selected]
+        source[selected] = source[index]
+    return dict(permutation=permutation, looping=enabled(props.get(settings + 'looping')),
+                frequency=number(settings + 'frequency', 25, 0, 100000),
+                ratioX=number(settings + 'ratio_x', 1, 0, 100000),
+                ratioY=number(settings + 'ratio_y', 1, 0, 100000))
+
+
 def _halftone_gradient(props, settings, number):
     from krita_import import enabled
 
@@ -685,7 +729,7 @@ def _halftone_config(root, resolve_pattern):
         channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
                     for index in (2, 1, 0)]
         result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
-        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient') if k in c}
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
@@ -697,7 +741,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
     from krita_import import enabled
 
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
-    if generator not in ('screentone', 'color', 'pattern', 'gradient', ''):
+    if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
     def number(key, default, low, high):
@@ -776,6 +820,8 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
         result['pattern'] = _halftone_pattern(props, settings, number, resolve_pattern)
     if generator == 'gradient':
         result['gradient'] = _halftone_gradient(props, settings, number)
+    if generator == 'simplex_noise':
+        result['simplex'] = _halftone_simplex(props, settings, number)
     return result
 
 

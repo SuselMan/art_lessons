@@ -43,6 +43,7 @@ interface HalftoneChannel {
  solid:RGBABytes
  screen:HalftoneScreen|null
  gradient?:HalftoneGradient
+ simplex?:{permutation:number[];frequency:number;ratioX:number;ratioY:number;looping:boolean}
  pattern?:{matrix:HalftoneScreen['matrix'];denominator?:[number,number];width:number;height:number;values:number[]}
 }
 type KritaColorTransformFilter =
