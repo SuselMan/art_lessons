@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand'
 
-import type { ShapeFrame } from '@grafetto/shared'
+import { myPaintKritaAngle, type ShapeFrame } from '@grafetto/shared'
 import { importedBrushes } from '../../engine/brushLibrary'
 
 import { clampToolSize140, defaultToolSettings, type ToolSettingsMap, type UiToolId, type SettingDescriptor, type ShapeSwatch } from '../../lib/tools/toolSchemas'
@@ -187,7 +187,7 @@ export interface ToolSlice {
   // load from automatically).
   toolSettings: ToolSettingsMap
   /** Preserve each chosen preset's size/strength during this room session. */
-  brushPreferences: Record<string, { size: number; opacity: number }>
+  brushPreferences: Record<string, { size: number; opacity: number; angle?: number }>
   setToolSetting: (
     toolId: UiToolId,
     key: string,
@@ -243,15 +243,17 @@ export const createToolSlice: StateCreator<ToolSlice> = set => ({
     const brushChange = ['digitalBrush', 'eraser', 'smudge'].includes(toolId) && key === 'brush' && next !== state.toolSettings[toolId].brush
     const cfg = state.toolSettings[toolId]
     const memory = brushChange ? { ...state.brushPreferences,
-      [`${toolId}:${cfg.brush}`]: { size: cfg.size as number, opacity: cfg.opacity as number },
+      [`${toolId}:${cfg.brush}`]: { size: cfg.size as number, opacity: cfg.opacity as number, ...(typeof cfg.angle === 'number' ? { angle: cfg.angle } : {}) },
     } : state.brushPreferences
     const resource = brushChange ? importedBrushes().find(b => b.descriptor.id === next) : undefined
     const source = resource?.sourceDefaults
     const remembered = memory[`${toolId}:${next}`]
     const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 && resource?.descriptor.spray?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: resource?.descriptor.mypaint?.opacityPolicy ? source.opacity : toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
+    const mypaint = resource?.descriptor.mypaint
+    const myPaintAngle = mypaint?.opacityPolicy ? remembered?.angle ?? myPaintKritaAngle(mypaint) : undefined
     return { brushPreferences: memory, toolSettings: {
       ...state.toolSettings,
-      [toolId]: clampToolSize140(toolId,{ ...cfg, [key]: next, ...preference,
+      [toolId]: clampToolSize140(toolId,{ ...cfg, [key]: next, ...preference, ...(myPaintAngle === undefined ? {} : { angle: myPaintAngle }),
         ...(brushChange ? { sprayZeroDiameter: resource?.descriptor.spray?.version===3 && preference?.size===0, curveCosmeticWidth: resource?.descriptor.curveTrace?.version===3 && preference?.size===0 }
           : key==='size' && (cfg.curveCosmeticWidth===true || cfg.sprayZeroDiameter===true) ? { curveCosmeticWidth: false, sprayZeroDiameter: false } : {}), }),
     } }

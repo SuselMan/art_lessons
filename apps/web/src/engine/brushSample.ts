@@ -1,4 +1,4 @@
-import { BRUSH_SAMPLE_VERSION, strokeDabs, galleryBrushRole, type Operation, type BrushLibrary, type ToolType } from '@grafetto/shared'
+import { myPaintKritaAngle, BRUSH_SAMPLE_VERSION, strokeDabs, galleryBrushRole, type Operation, type BrushLibrary, type ToolType } from '@grafetto/shared'
 import { PencilEngine } from './index'
 import { installBrushLibrary, installBrushPixels, retainImportedBrushResources, prepareMyPaintKernel, prepareBristleSaturationLookup, prepareKSeExprKernel, usesKSeExpr } from './brushLibrary'
 
@@ -65,6 +65,8 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
     const tool: ToolType = brush ? 'digitalBrush' : input.reference as ToolType
     engine.setTool(tool); engine.setPencil(brush ? input.reference : tool === 'eraser' || tool === 'smudge' ? 'native' : 'HB')
     engine.setSize((brush?.descriptor.spray?.version===3 || brush?.descriptor.curveTrace?.version===3) ? brush.sourceDefaults?.sizePx ?? 0 : brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
+    const mypaint = brush?.descriptor.mypaint
+    if (mypaint?.opacityPolicy) engine.setNibAngle(myPaintKritaAngle(mypaint) * Math.PI / 180, 'canvas')
     if (!brush && tool === 'marker') { engine.setPencil('chisel'); engine.setNibAngle(Math.PI / 4, 'screen') }
     if (!brush && tool === 'liner') { engine.setPencil('0.1'); engine.setSize(2) }
     engine.setOpacity(brush?.descriptor.mypaint?.opacityPolicy ? brush.sourceDefaults?.opacity ?? 1 : 1); engine.setColor([0.12, 0.14, 0.18])

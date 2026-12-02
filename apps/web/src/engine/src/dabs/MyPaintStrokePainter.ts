@@ -42,6 +42,13 @@ export class MyPaintStrokePainter{
      if(!disabled)input.points.forEach((p,i)=>k.grafetto_point(handle,setting.id,input.id,i,p[0],p[1]*multiplier))
     }
    }
+   if (brush.mypaint.opacityPolicy) {
+    // The toolbar records a half-turn in canvas radians. Krita's native
+    // elliptical angle uses the opposite direction in degrees.
+    const degrees = Math.max(0, Math.min(180, dab.angle * 180 / Math.PI))
+    const setting = MYPAINT_SCHEMA.settings.find(s => s.name === 'elliptical_dab_angle')!
+    k.grafetto_base(handle, setting.id, 180 - degrees)
+   }
    if(!pressure.opacity)k.grafetto_mapping(handle,1,0,0)
    const nativeSettings=brush.mypaint!.inputPolicy==='krita-freehand-v2'
    const max=Math.max(...color),min=Math.min(...color),delta=max-min

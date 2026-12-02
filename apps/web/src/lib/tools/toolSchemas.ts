@@ -418,6 +418,14 @@ const digitalBrushSchema = (): ToolSchema => ({
     quickAccess: true,
     default: 1,
   },
+  angle: {
+    nameKey: 'tool.field.angle',
+    valueType: { kind: 'numberRange', min: 0, max: 180, step: 1 / 60, format: formatDegreesMinutes, parse: degreesMinutesParse },
+    uiControls: ['slider'],
+    quickAccess: false,
+    default: 90,
+    visibleWhen: values => importedBrushes().some(brush => brush.descriptor.id === values.brush && brush.descriptor.mypaint?.opacityPolicy !== undefined),
+  },
   // #547, #573 — the two behavioural settings this tool offers, one per thing
   // pressure can drive. They are switches on *every* brush rather than brushes
   // of their own ("давление размер и давление непрозрачность должны быть не

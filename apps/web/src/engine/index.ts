@@ -8548,6 +8548,14 @@ export class PencilEngine implements PencilEngineAPI {
    *  Shared by the real stroke path and the #92 prediction preview; tool/
    *  presetName/opacity are explicit so both callers pass their own state. */
   private _bakeDabOpacity(dabs: Dab[], speed: number, tool: ToolType, presetName: string, opacity: number): void {
+    if (tool === 'digitalBrush' && digitalBrushFromPreset(presetName)?.mypaint?.opacityPolicy) {
+      const angle = this._authorSnapshot?.nibAngle ?? this._nibAngleRadians
+      for (const dab of dabs) {
+        dab.opacity = opacity
+        dab.angle = angle
+      }
+      return
+    }
     bakeDabOpacity(dabs, speed, tool, presetName, opacity, this._physicalSize, this._dabs.spacingFactor)
   }
 

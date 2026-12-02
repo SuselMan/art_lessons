@@ -1,6 +1,12 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{MYPAINT_SCHEMA}from'./mypaintSchema.js'
 export interface BrushMyPaint{version:1;kernel:'libmypaint-1.6.1';inputPolicy?:'krita-freehand-v1'|'krita-freehand-v2';surfacePolicy?:'krita-legacy-v1';kritaEraseResetBase?:boolean;kritaSampling?:'rectangle-v1';opacityPolicy?:'krita-base-v1';settings:{id:number;base:number;inputs:{id:number;points:[number,number][]}[]}[];baseRadius:number;erase:boolean}
+const ELLIPTICAL_ANGLE = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'elliptical_dab_angle')!
+
+export function myPaintKritaAngle(profile: BrushMyPaint): number {
+ return 180 - (profile.settings.find(setting => setting.id === ELLIPTICAL_ANGLE.id)?.base ?? ELLIPTICAL_ANGLE.default)
+}
+
 export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
  if(d.mypaint===undefined)return d.version!==255&&d.version!==256&&d.version!==257
