@@ -18,10 +18,12 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
     if action_node is not None:
         action=qt_paintop_action(_qt_guard_text(action_node),bytearray=action_node.get('type')=='bytearray')
         params={**params,'PaintOpAction':action}
-    # Qt5 converts QString and QByteArray to bool without trimming. Limit this to
-    # Hatching's ordinary untimed, unmasked family controls.
+    # Qt5 converts QString and QByteArray to bool without trimming. Native195
+    # owns the host clock; its flags do not change the Hatching option reader.
     inactive=('','false','0')
-    family_qt_scope=(params.get('PaintOpAction') in ('1','2') and all(str(params.get(k,'')).lower() in inactive for k in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')))
+    unmasked=str(params.get('MaskingBrush/Enabled','')).lower() in inactive
+    no_legacy_clock=TIMING195.get() or all(str(params.get(k,'')).lower() in inactive for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
+    family_qt_scope=params.get('PaintOpAction','1') in ('1','2') and unmasked and no_legacy_clock
     if family_qt_scope:
         params=dict(params)
         for option in ('Angle','Crosshatching','Separation','Thickness'):
