@@ -53,9 +53,9 @@ def particle_mask212_scope(d):
 
 
 def lower_particle_mask212(data, root, params, name, catalog, external):
-    from krita_import import enabled, numeric
+    from krita_import import enabled
     from krita_particle import particle_preset
-    from native_timing195 import clock_enabled
+    from native_timing195 import clock_enabled, _native_bool
 
     if root.get('paintopid') != 'particlebrush' or params.get('PaintOpAction', '2') != '2':
         raise ValueError('Particle mask212 requires native Wash')
@@ -77,10 +77,11 @@ def lower_particle_mask212(data, root, params, name, catalog, external):
     mode = MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply'))
     if mode is None:
         raise ValueError('Unknown Particle masking composite')
-    if enabled(params.get('MaskingBrush/UseMasterSize','true')):
+    if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value'):
         # KisNoSizePaintOpSettings::paintOpSize() is 1.0 for Particle.
-        size = numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
-        if not math.isfinite(size) or not .01 <= size <= 8:
+        from native_mask190 import native_master_coefficient
+        size=native_master_coefficient(root)
+        if not .01 <= size <= 8:
             raise ValueError('Particle masking master diameter outside .01..8')
     else:
         size = child_result.get('sourceDefaults',{}).get('sizePx')

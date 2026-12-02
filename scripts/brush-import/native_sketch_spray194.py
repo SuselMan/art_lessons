@@ -153,12 +153,12 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
  if masking:
   from curve_transfer import scaled_curve
   from independent_mask190 import MODES
-  from krita_import import numeric
   child,child_result,text_warning_child=lower_masking_child194(root,params,name,catalog,resources)
   dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
   if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
   if 'MaskingBrush/UseMasterSize' not in params or _native_bool(params,'MaskingBrush/UseMasterSize'):
-   ratio=numeric(params.get('MaskingBrush/MasterSizeCoeff'),1)
+   from native_mask190 import native_master_coefficient
+   ratio=native_master_coefficient(root)
    if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
    if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
