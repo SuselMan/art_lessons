@@ -17,8 +17,10 @@ it('matches native sector rotations at odd/even counts without a star primitive'
   expect(actual[1]).toBeCloseTo(r*Math.sin(angle),11)
  }
  const boundary=Math.PI/5
- expect(autoSpikeFold(8*Math.cos(boundary-1e-8),8*Math.sin(boundary-1e-8),5)[1]).toBeGreaterThan(0)
- expect(autoSpikeFold(8*Math.cos(boundary+1e-8),8*Math.sin(boundary+1e-8),5)[1]).toBeLessThan(0)
+ expect(autoSpikeFold(8*Math.cos(boundary-1e-4),8*Math.sin(boundary-1e-4),5)[1]).toBeGreaterThan(0)
+ // The native table underestimates this angle just above the exact sector.
+ expect(autoSpikeFold(8*Math.cos(boundary+1e-8),8*Math.sin(boundary+1e-8),5)[1]).toBeGreaterThan(0)
+ expect(autoSpikeFold(8*Math.cos(boundary+1e-4),8*Math.sin(boundary+1e-4),5)[1]).toBeLessThan(0)
  expect(autoSpikeFold(0,0,3)).toEqual([0,0])
  expect(()=>autoSpikeFold(1,2,21)).toThrow(RangeError)
 })
@@ -58,7 +60,8 @@ it('preserves source ratio and source-axis AA thresholds for folded Gaussian mas
 })
 it('emits primary/mask folding before source normalization and old-count delegation',()=>{
  const shader=createBrushStampFragment(true,true,true)
- expect(shader).toContain('if(spikes<2.5)return brushProceduralMaskWithSoftness')
+ expect(shader).toContain('if(spikes<2.5&&(profile.x<3.5||profile.w<0.5))return brushProceduralMaskWithSoftness')
+ expect(shader).toContain('float angle=brushAutoSpikeAngleLookup(p)')
  expect(shader).toContain('vec2 p=brushAutoSpikeFold(point,spikes,profile.x>1.5&&profile.x<2.5)')
  expect(shader).toContain('p.y*radii.x/radii.y')
  expect(shader).toContain('u_autoSpikes.x,u_autoSpikeAngle')
