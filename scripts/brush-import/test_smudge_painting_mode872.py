@@ -74,6 +74,7 @@ class SmudgePaintingMode872Tests(unittest.TestCase):
         self.assertTrue(scope193(d,clock195=True))
         # Build-up airbrush keeps its legacy timed form and its legacy diagnosis.
         d,_=self.imported(air);self.assertEqual((d['version'],d['behavior']['rendering'].get('accumulation')),(195,None))
-        d,reasons=self.imported({'EraserMode':'true',**air});self.assertIsNone(d);self.assertTrue(any('EraserMode with masking or airbrush'in r for r in reasons),reasons)
+        # Timed Build-up erase stays a per-dab erase composite under the native clock.
+        d,_=self.imported({'EraserMode':'true',**air});self.assertEqual((d['version'],d['behavior']['erase'],d['mixer']['colorRateComposite']),(195,True,'erase'))
 
 if __name__=='__main__':unittest.main()

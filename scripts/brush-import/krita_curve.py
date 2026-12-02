@@ -29,7 +29,8 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     erase_flag=enabled(erase_text)
     erase=erase_flag or params.get('CompositeOp','normal')=='erase'
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
-    if erase and not wash and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Curve Erase225 requires ordinary root')
+    # Native195 owns the host timer; Build-up erase stays a per-dab composite.
+    if erase and not wash and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase')+(() if TIMING195.get() else ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
         node=next((p for p in root.findall('param') if p.get('name')=='Curve/'+key),None)
         if node is not None and node.get('type')=='bytearray':

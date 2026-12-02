@@ -30,7 +30,7 @@ class BristleErase226(unittest.TestCase):
    self.assertEqual(d['version'],226);self.assertIs(d['behavior']['erase'],True);self.assertNotIn('initialization',d['bristle'])
    catalog.brushes.append(record);library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']};envelope={'library':library,'assets':assets}
    path=Path(tmp)/'portable.json';path.write_text(json.dumps(envelope));out=Catalog(Path(tmp)/'valid');portable_bundle(path,out);self.assertEqual(out.brushes,catalog.brushes)
-   for i,patch in enumerate((lambda x:x.update(texture={}),lambda x:x['behavior'].update(dual={}),lambda x:x['behavior'].update(erase=False),lambda x:x['bristle'].update(compositing=False))):
+   for i,patch in enumerate((lambda x:x.update(texture={}),lambda x:x['behavior'].update(dual={}),lambda x:x['behavior'].update(erase=False),lambda x:x['bristle'].update(compositing=None))):
     bad=copy.deepcopy(d);patch(bad)
     env=copy.deepcopy(envelope);env['library']['brushes'][0]['descriptor']=bad;path.write_text(json.dumps(env));out=Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):portable_bundle(path,out)
@@ -40,3 +40,11 @@ class BristleErase226(unittest.TestCase):
    for i,extra in enumerate(('<param name="HairyInk/enabled">true</param>','<param name="MaskingBrush/Enabled">true</param>')):
     with self.assertRaisesRegex(ValueError,'Bristle Erase226'):
      preset(kpp(engine='hairybrush',mode='erase',resources=extra),'erase.kpp',Catalog(Path(tmp)/str(i)),{})
+
+ def test_non_aa_and_non_compositing_hairs_erase(self):
+  for aa,comp in (('false','false'),('true','false'),('false','true')):
+   with self.subTest(aa=aa,comp=comp),tempfile.TemporaryDirectory() as tmp:
+    extra=f'<param name="HairyBristle/antialias">{aa}</param><param name="HairyBristle/useCompositing">{comp}</param>'
+    d=preset(kpp(engine='hairybrush',resources=extra+'<param name="EraserMode">true</param>'),'erase.kpp',Catalog(Path(tmp)),{})['descriptor']
+    self.assertEqual(d['version'],226);self.assertIs(d['behavior']['erase'],True)
+    self.assertEqual((d['bristle']['antialias'],d['bristle']['compositing']),(aa=='true',comp=='true'))

@@ -234,6 +234,6 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     if erase:
         from bristle_erase226 import bristle_erase226_scope
         d['version']=226;d['behavior']['erase']=True
-        if not bristle_erase226_scope(d):raise ValueError('Bristle Erase226 requires fixed AA compositing hairs')
+        if not bristle_erase226_scope(d):raise ValueError('Bristle Erase226 requires fixed ordinary hairs')
     result['descriptor']=finalize_identity(d,data)
     return result

@@ -21,7 +21,7 @@ class Smudge193Tests(unittest.TestCase):
                 a=actual['descriptor'].copy();b=expected['descriptor'].copy();a.pop('id');b.pop('id');self.assertEqual(a,b)
                 self.assertEqual(a['mixer']['colorRateComposite'],'erase');self.assertTrue(a['behavior']['erase'])
     def test_eraser_mode_rejects_unhandled_boolean_and_timer(self):
-        for extra in ('<param name="EraserMode">yes</param>','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>','<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>'):
+        for extra in ('<param name="EraserMode">yes</param>','<param name="EraserMode">true</param><param name="AirbrushOption/isAirbrushing">true</param>','<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>'):
             with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaises(ValueError):preset(native193(mode='normal',extra=extra),'bad.kpp',Catalog(Path(tmp)),{})
     def test_embedded_pattern_bytearray_survives_native_bridge(self):

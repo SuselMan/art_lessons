@@ -1231,7 +1231,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
     if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     if(textureWash171)assertTextureLightnessWash171Planes(brush)
-    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
+    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush)&&!(brush.version===195&&brush.behavior.erase===true&&brush.behavior.rendering?.accumulation==='directOver'))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(!mask190&&assertPixelAlphaDual170Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual170 erase is outside scope')
     if(!mask190&&assertPixelAlphaDual168Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual168 erase is outside scope')
     const canvasPattern=brush.experiment?.fill!==undefined

@@ -3823,7 +3823,7 @@ def preset(data,name,catalog,external,depth=0,**options):
         if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
             raise ValueError('Unsupported Color Smudge EraserMode encoding')
         if enabled(erase_text):
-            for flag in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
+            for flag in ('MaskingBrush/Enabled','AirbrushOption/isAirbrushing'):
                 value=_qt_guard_text(nodes.get(flag))
                 if value is not None and value.lower() not in ('','0','false'):
                     raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
