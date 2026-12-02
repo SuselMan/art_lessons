@@ -34,6 +34,15 @@ NUMERIC_ATTRS={'x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','fx','fy','wi
 EDITOR_NAMESPACES={'http://www.inkscape.org/namespaces/inkscape','http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd'}
 NUMBER=re.compile(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?')
 
+def _qt_round(value):
+    return int(value + math.copysign(0.5, value))
+
+
+def _qt_viewbox_extent(origin, extent):
+    # QSvgRenderer::viewBox returns QRectF::toRect in Qt 6.
+    return _qt_round(extent + (origin - _qt_round(origin)) / 2)
+
+
 def _length(value):
     text=value.strip()
     if text.endswith('px'):text=text[:-2]
@@ -220,7 +229,12 @@ def sanitize_svg(data,policy):
     for attr in ('width','height'):
         if root.get(attr)is not None:_length(root.get(attr))
     if policy=='krita-mask-v1':
-        width=1000;height=int(1000*v[3]/v[2])
+        box_width = _qt_viewbox_extent(v[0], v[2])
+        box_height = _qt_viewbox_extent(v[1], v[3])
+        if min(box_width, box_height) <= 0:
+            raise ValueError('Empty Krita SVG viewBox')
+        width = 1000
+        height = width * box_height // box_width
     elif policy=='captured-image-v1':
         width=max(1,round(_length(root.get('width',str(v[2])))));height=max(1,round(_length(root.get('height',str(v[3])))))
     else:raise ValueError('Unknown SVG application policy')

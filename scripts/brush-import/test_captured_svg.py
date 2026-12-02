@@ -126,6 +126,14 @@ class CapturedSvgTests(unittest.TestCase):
   cases=[SVG+b' '*(MAX_INPUT+1),SVG.replace(b'width="4"',b'width="9000"'),b'<svg width="4096" height="4096"/>',b'<svg width="2" height="2">'+b'<g/>'*4096+b'</svg>',SVG.replace(b'viewBox="0 0 4 2"',b'viewBox="0 0 0 2"')]
   for data in cases:
    with self.subTest(length=len(data)),self.assertRaises(ValueError):sanitize_svg(data,'captured-image-v1')
+ def test_native_fractional_viewbox_uses_qt_rect_extents(self):
+  raw = b'<svg viewBox=".4 0 4.4 2.4"><rect width="4" height="2"/></svg>'
+  sanitized, size = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertEqual(size, (1000, 400))
+  self.assertIn(b'viewBox=".4 0 4.4 2.4"', sanitized)
+  with self.assertRaisesRegex(ValueError, 'Empty Krita SVG viewBox'):
+   sanitize_svg(raw.replace(b'.4 0 4.4 2.4', b'0 0 .4 .4'), 'krita-mask-v1')
+
  def test_native_zero_height_is_rejected(self):
   with self.assertRaises(ValueError):sanitize_svg(b'<svg viewBox="0 0 1000000 1"/>','krita-mask-v1')
  def test_sanitizer_rejects_namespace_base_and_duplicate_id(self):
