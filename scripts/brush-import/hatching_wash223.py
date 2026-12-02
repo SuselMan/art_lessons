@@ -163,7 +163,7 @@ def hatching_mask_wash265_candidate(d):
  child_tip=dual['brush'].get('tip',{})
  if 'imageSampling' in child_tip and isinstance(child_tip.get('animation'),dict) and 'geometry' in child_tip['animation']:return False
  size=dual.get('sizePolicy')
- if not valid_native_mask_size(size,dual['brush']):return False
+ if 'sizePolicy' in dual and size is None or not valid_native_mask_size(size,dual['brush']):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
  if 'erase' in b and b['erase'] is not True:return False
  behavior={k:v for k,v in b.items() if k not in ('dual','timing','erase')}
