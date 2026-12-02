@@ -7,6 +7,6 @@ export function hasPixelSoftVariants249Scope(value:unknown):boolean{
  const behavior=b as Record<string,unknown>,r=behavior.rendering
  if(!r||typeof r!=='object'||Array.isArray(r))return false
  const render=r as Record<string,unknown>
- if(!['softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(String(render.blendMode)))return false
+ if(!['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(String(render.blendMode)))return false
  return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,blendMode:'allanon'}}})
 }

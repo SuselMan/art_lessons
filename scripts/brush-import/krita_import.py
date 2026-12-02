@@ -3369,7 +3369,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=247
         if depth or not pixel_pnorm247_scope(d):raise ValueError('P-Norm outside closed Pixel247 scope')
         notes.append(compatibility('pnorm247','Normalized SDR P-Norm uses the existing premultiplied shell; float precision, U8 rounding, alpha and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'):
+    if engine=='paintbrush' and not eraser and params.get('CompositeOp')=='soft_light':
+        from pixel_soft_variants249 import pixel_soft_variants249_scope
+        rendering=behavior['rendering']
+        if not depth and d['version']==27 and pixel_soft_variants249_scope({
+            **d,'version':249,'behavior':{**behavior,'rendering':{**rendering,'blendMode':'softLightPhotoshop'}}
+        }):
+            rendering['blendMode']='softLightPhotoshop'
+        else:
+            notes.append(compatibility('blendMode','Photoshop Soft Light uses the SVG formula outside the ordinary Pixel Build-up scope.','approximate'))
+    if behavior.get('rendering',{}).get('blendMode') in ('softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'):
         from pixel_soft_variants249 import pixel_soft_variants249_scope
         if d['version']!=27:raise ValueError('Extended IFS and Soft Light modes require closed Pixel249 scope')
         d['version']=249
