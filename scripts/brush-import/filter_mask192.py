@@ -111,9 +111,19 @@ def scope192(d,*,clock195=False):
             if not isinstance(curve, list) or len(curve) != 5 or any(not _number(value, 0, 1) for value in (*curve[:2], *curve[3:])) or not _number(curve[2], 0, 100):
                 return False
     elif kind == 'palettize':
-        if (set(f) != common | {'colors', 'lab', 'alphaMode', 'alphaClip', 'alphaIndex'}
+        expected = common | {'colors', 'lab', 'alphaMode', 'alphaClip', 'alphaIndex'}
+        ordered = f.get('ordered')
+        if 'ordered' in f:
+            expected.add('ordered')
+            if (not isinstance(ordered, dict) or set(ordered) != {'mode', 'scale', 'color', 'alpha'}
+                    or type(ordered['mode']) is not int or ordered['mode'] not in (0, 1)
+                    or not _number(ordered['scale'], 0, 1)
+                    or ordered['color'] is not None and not _valid_dither(ordered['color'])
+                    or ordered['alpha'] is not None and (f.get('alphaMode') != 3 or not _valid_dither(ordered['alpha']))):
+                return False
+        if (set(f) != expected
                 or type(f.get('version')) is not int or f['version'] != 3 or type(f['lab']) is not bool
-                or type(f['alphaMode']) is not int or not 0 <= f['alphaMode'] <= 2
+                or type(f['alphaMode']) is not int or not 0 <= f['alphaMode'] <= (3 if ordered else 2)
                 or not _number(f['alphaClip'], 0, 1)
                 or type(f['alphaIndex']) is not int or not 0 <= f['alphaIndex'] <= 65535
                 or not isinstance(f['colors'], list) or not 1 <= len(f['colors']) <= 256):
@@ -128,19 +138,8 @@ def scope192(d,*,clock195=False):
         expected = common | {'rgba', 'nearest'}
         if 'dither' in f:
             expected.add('dither')
-            if not isinstance(dither, dict) or not _number(dither.get('spread'), 0, 1) or not dither['spread']:
+            if not _valid_dither(dither):
                 return False
-            if 'seed' in dither:
-                if set(dither) != {'spread', 'seed'} or type(dither['seed']) is not int or not -(2**31) <= dither['seed'] < 2**31:
-                    return False
-            else:
-                if set(dither) != {'spread', 'width', 'height', 'values'}:
-                    return False
-                width, height, values = (dither[key] for key in ('width', 'height', 'values'))
-                if (type(width) is not int or type(height) is not int or not 1 <= min(width, height)
-                        or max(width, height) > 256 or not isinstance(values, list) or len(values) != width * height
-                        or any(type(value) is not int or not 0 <= value <= 510 for value in values)):
-                    return False
         if (set(f) != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['nearest']) is not bool or dither and not f['nearest']
                 or not isinstance(f['rgba'], list) or len(f['rgba']) != 256 * 4 * (3 if dither else 1)
@@ -203,6 +202,25 @@ def scope192(d,*,clock195=False):
         x=d['texture'];a=x.get('application')if obj(x)else None
         if not obj(x)or 'material'in x or'eraseId'in x or not obj(a)or set(a)-{'mode','soft'}or a.get('mode')not in APPLICATIONS or type(a.get('soft'))is not bool:return False
     return True
+
+def _valid_dither(dither):
+    from canonical_effect_scopes import _number
+
+    if not isinstance(dither, dict) or not _number(dither.get('spread'), 0, 1) or not dither['spread']:
+        return False
+    if 'seed' in dither:
+        if set(dither) != {'spread', 'seed'} or type(dither['seed']) is not int or not -(2**31) <= dither['seed'] < 2**31:
+            return False
+    else:
+        if set(dither) != {'spread', 'width', 'height', 'values'}:
+            return False
+        width, height, values = (dither[key] for key in ('width', 'height', 'values'))
+        if (type(width) is not int or type(height) is not int or not 1 <= min(width, height)
+                or max(width, height) > 256 or not isinstance(values, list) or len(values) != width * height
+                or any(type(value) is not int or not 0 <= value <= 510 for value in values)):
+            return False
+    return True
+
 
 def validate_filter192(d,depth=0):
     if depth or not scope192(d):raise ValueError('Filter192 requires closed native dab coverage scope')

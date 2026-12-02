@@ -10,7 +10,7 @@ type GradientMapDither =
  | {spread:number;seed:number}
  | {spread:number;width:number;height:number;values:number[]}
 type KritaColorTransformFilter =
- | {version:3;kind:'palettize';colors:[number,number,number,number][];lab:boolean;alphaMode:number;alphaClip:number;alphaIndex:number}
+ | {version:3;kind:'palettize';colors:[number,number,number,number][];lab:boolean;alphaMode:number;alphaClip:number;alphaIndex:number;ordered?:{mode:number;scale:number;color:GradientMapDither|null;alpha:GradientMapDither|null}}
  | {version:3;kind:'gradientMap';rgba:number[];nearest:boolean;dither?:GradientMapDither}
  | {version:3;kind:'channelCurves';relative:boolean;rows:Array<number[]|null>;drivers:number[]}
  | {version:3;kind:'levels';curves:LevelCurve[];logarithmic:boolean}

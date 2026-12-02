@@ -284,30 +284,30 @@ def _ggr_gradient_stops(raw):
     return stops, name
 
 
-def _gradient_dither(props, resolve_pattern):
+def _filter_dither(props, resolve_pattern, prefix='dither/'):
     from krita_import import raster
 
-    threshold = _qt_int_strict(props.get('dither/thresholdMode', '0'))
-    spread = float(props.get('dither/spread', '0'))
+    threshold = _qt_int_strict(props.get(prefix + 'thresholdMode', '0'))
+    spread = float(props.get(prefix + 'spread', '0'))
     if not math.isfinite(spread) or not 0 <= spread <= 1:
-        raise ValueError('Unsupported Gradient Map dither spread')
+        raise ValueError('Unsupported Filter dither spread')
     if not spread:
         return None
     if threshold == 1:
-        return dict(spread=spread, seed=_qt_int_strict(props.get('dither/noiseSeed', '0')))
-    digest, name = props.get('dither/md5sum', ''), props.get('dither/pattern', '')
+        return dict(spread=spread, seed=_qt_int_strict(props.get(prefix + 'noiseSeed', '0')))
+    digest, name = props.get('dither/md5sum', ''), props.get(prefix + 'pattern', '')
     if threshold != 0 or not (digest or name):
         return None
     if resolve_pattern is None:
-        raise ValueError('Missing Gradient Map dither pattern resolver')
+        raise ValueError('Missing Filter dither pattern resolver')
     raw, filename = resolve_pattern('', pattern=True, md5=digest, name=name)
     image = raster(raw, filename)
     if max(image.size) > 256:
-        raise ValueError('Gradient Map dither pattern exceeds 256 pixels per side')
+        raise ValueError('Filter dither pattern exceeds 256 pixels per side')
     values = list(image.convert('RGBA').getdata())
     lightness = [min(red, green, blue) + max(red, green, blue) for red, green, blue, _ in values]
     alpha = [2 * pixel[3] for pixel in values]
-    mode = _qt_int_strict(props.get('dither/patternValueMode', '0'))
+    mode = _qt_int_strict(props.get(prefix + 'patternValueMode', '0'))
     use_alpha = mode == 2 or mode == 0 and max(alpha) - min(alpha) > max(lightness) - min(lightness)
     return dict(spread=spread, width=image.width, height=image.height, values=alpha if use_alpha else lightness)
 
@@ -333,7 +333,7 @@ def _gradient_map(root, resources, resolve_pattern):
     mode = props.get('colorMode', '0')
     if mode not in ('0', '1', '2'):
         raise ValueError('Unsupported Gradient Map color mode')
-    dither = _gradient_dither(props, resolve_pattern) if mode == '2' else None
+    dither = _filter_dither(props, resolve_pattern) if mode == '2' else None
     nearest = mode != '0'
     fallback = [(0, (0, 0, 0), 1), (1, (255, 255, 255), 1)]
     if config is None:
@@ -498,7 +498,7 @@ def _kpl_swatches(raw):
     return root.get('name', ''), _unique_palette(swatches)
 
 
-def _palettize_config(root, resources):
+def _palettize_config(root, resources, resolve_pattern):
     import hashlib
     from pathlib import PurePosixPath
     from krita_import import _ArchiveResource, enabled
@@ -507,8 +507,7 @@ def _palettize_config(root, resources):
     config = root.find('filterconfig')
     digest = props.get('md5sum', '').lower()
     name = props.get('palette', 'Default' if config is None else '')
-    if enabled(props.get('ditherEnabled')):
-        raise ValueError('Palettize color dither requires native threshold rendering')
+    dither_on = enabled(props.get('ditherEnabled'))
     space = _qt_int_strict(props.get('colorspace', '0'))
     alpha_on = enabled(props.get('alphaEnabled', 'true' if config is None else 'false'))
     alpha_mode = _qt_int_strict(props.get('alphaMode', '0')) if alpha_on else 2
@@ -545,8 +544,19 @@ def _palettize_config(root, resources):
         candidate = next(iter(matches.values()))
     if candidate is None:
         raise ValueError('Missing or ambiguous Palettize palette resource')
-    return dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
-                alphaMode=alpha_mode, alphaClip=clip, alphaIndex=index)
+    result = dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
+                  alphaMode=3 if alpha_on and alpha_mode == 2 and dither_on else alpha_mode,
+                  alphaClip=clip, alphaIndex=index)
+    if dither_on:
+        mode = _qt_int_strict(props.get('dither/colorMode', '0'))
+        scale = float(props.get('dither/offsetScale', '0'))
+        if mode not in (0, 1) or not 0 <= scale <= 1:
+            raise ValueError('Invalid Palettize dither parameters')
+        result['ordered'] = dict(mode=mode, scale=scale,
+                                 color=_filter_dither(props, resolve_pattern),
+                                 alpha=_filter_dither(props, resolve_pattern, 'alphaDither/')
+                                 if result['alphaMode'] == 3 else None)
+    return result
 
 
 def _spatial_filter_config(root,filter_id):
@@ -609,7 +619,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if params.get('Filter/id')=='gradientmap':
         f = _gradient_map(root, external if filter_resources is None else filter_resources, resolve_pattern)
     elif params.get('Filter/id')=='palettize':
-        f = _palettize_config(root, external if filter_resources is None else filter_resources)
+        f = _palettize_config(root, external if filter_resources is None else filter_resources, resolve_pattern)
     elif params.get('Filter/id')=='blur':
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.

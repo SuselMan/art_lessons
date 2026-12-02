@@ -1,6 +1,19 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import { BRUSH_BLEND_MODES, isBrushBehavior, type BrushBlendMode } from './brushBehavior.js'
 
+const integer=(value:unknown,min:number,max:number)=>Number.isInteger(value)&&number(value,min,max)
+
+function validDither(d:unknown):boolean {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return false
+  const data = d as Record<string,unknown>
+    if (!number(data.spread,0,1) || data.spread === 0) return false
+    if ('seed' in data) return keys(data,['spread','seed']) && integer(data.seed,-2147483648,2147483647)
+    return keys(data,['spread','width','height','values']) && typeof data.width === 'number' && typeof data.height === 'number'
+      && integer(data.width,1,256) && integer(data.height,1,256)
+      && Array.isArray(data.values) && data.values.length === data.width * data.height
+      && data.values.every(value => integer(value,0,510))
+}
+
 export type FilterComposite192 = 'copy' | 'erase' | BrushBlendMode
 export interface FilterMask192Policy {
   maskPolicy: 'native-dab-v1'
@@ -20,7 +33,6 @@ export function isFilterComposite192(v: unknown): v is FilterComposite192 {
 export function isFilterMask192Payload(v: unknown): boolean {
   if (!obj(v) || v.maskPolicy !== 'native-dab-v1' || v.sourcePolicy !== 'canonical-begin-v1' || typeof v.smudgeMode !== 'boolean' || !isFilterComposite192(v.composite)) return false
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
-  const integer=(value:unknown,min:number,max:number)=>Number.isInteger(value)&&number(value,min,max)
   if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
   if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
   if (v.kind==='smallTiles') return v.version===3 && keys(v,[...common,'numberOfTiles']) && integer(v.numberOfTiles,1,5)
@@ -73,11 +85,19 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
-  if (v.kind === 'palettize') return v.version === 3 && keys(v,[...common,'colors','lab','alphaMode','alphaClip','alphaIndex'])
-    && typeof v.lab === 'boolean' && integer(v.alphaMode,0,2) && number(v.alphaClip,0,1) && integer(v.alphaIndex,0,65535)
+  if (v.kind === 'palettize') {
+    const hasOrdered = Object.prototype.hasOwnProperty.call(v,'ordered')
+    const ordered = v.ordered as Record<string,unknown> | undefined
+    return v.version === 3 && keys(v,[...common,'colors','lab','alphaMode','alphaClip','alphaIndex',...(hasOrdered ? ['ordered'] : [])])
+    && (!hasOrdered || !!ordered && typeof ordered === 'object'
+      && keys(ordered,['mode','scale','color','alpha']) && integer(ordered.mode,0,1)
+      && number(ordered.scale,0,1) && (ordered.color === null || validDither(ordered.color))
+      && (ordered.alpha === null || v.alphaMode === 3 && validDither(ordered.alpha)))
+    && typeof v.lab === 'boolean' && integer(v.alphaMode,0,hasOrdered ? 3 : 2) && number(v.alphaClip,0,1) && integer(v.alphaIndex,0,65535)
     && Array.isArray(v.colors) && v.colors.length >= 1 && v.colors.length <= 256
     && v.colors.every(color => Array.isArray(color) && color.length === 4
       && color.every((value,index) => integer(value,0,index === 3 ? 65535 : 255)))
+  }
   if (v.kind === 'gradientMap') {
     const hasDither = Object.prototype.hasOwnProperty.call(v,'dither')
     if (v.version !== 3 || !keys(v,[...common,'rgba','nearest',...(hasDither ? ['dither'] : [])])
@@ -85,15 +105,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
         || v.rgba.length !== 256 * 4 * (hasDither ? 3 : 1)
         || !v.rgba.every(channel => integer(channel,0,255))) return false
     if (!hasDither) return true
-    const d = v.dither
-    if (!v.nearest || !d || typeof d !== 'object' || Array.isArray(d)) return false
-    const data = d as Record<string,unknown>
-    if (!number(data.spread,0,1) || data.spread === 0) return false
-    if ('seed' in data) return keys(data,['spread','seed']) && integer(data.seed,-2147483648,2147483647)
-    return keys(data,['spread','width','height','values']) && typeof data.width === 'number' && typeof data.height === 'number'
-      && integer(data.width,1,256) && integer(data.height,1,256)
-      && Array.isArray(data.values) && data.values.length === data.width * data.height
-      && data.values.every(value => integer(value,0,510))
+    return v.nearest && validDither(v.dither)
   }
   if (v.kind === 'dodgeBurn') return v.version === 3 && keys(v,[...common,'burn','exposure','tone'])
     && typeof v.burn === 'boolean' && number(v.exposure,0,1) && integer(v.tone,0,2)

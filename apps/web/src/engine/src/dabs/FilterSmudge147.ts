@@ -22,17 +22,24 @@ import type{CanonicalBeginNotReady}from'./CanonicalBeginRuntime'
 import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 const key=(t:PaintTarget)=>JSON.stringify([t.originX,t.originY,t.buffer.width,t.buffer.height])
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
-const NEXT=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_previous;uniform vec2 u_sourceResolution;uniform vec2 u_previousResolution;uniform vec4 u_filter;uniform float u_sourceOver;uniform sampler2D u_nativeNoise;uniform vec4 u_noiseRect;uniform sampler2D u_gradientThreshold;uniform vec4 u_gradientRect;uniform float u_gradientSpread;uniform vec4 u_palettize;uniform float u_paletteAlphaIndex;${FILTER_POINTWISE_GLSL}
+const NEXT=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_previous;uniform vec2 u_sourceResolution;uniform vec2 u_previousResolution;uniform vec4 u_filter;uniform float u_sourceOver;uniform sampler2D u_nativeNoise;uniform vec4 u_noiseRect;uniform sampler2D u_gradientThreshold;uniform vec4 u_gradientRect;uniform float u_gradientSpread;uniform vec4 u_palettize;uniform float u_paletteAlphaIndex;uniform vec4 u_paletteOrdered;${FILTER_POINTWISE_GLSL}
 ${KRITA_COLOR_TRANSFORM_GLSL}
 vec3 paletteSearchColor(vec3 rgb){
  return u_palettize.y==0.?rgb:(alphaFilterLab(rgb)+vec3(0.,128.,128.))/vec3(100.,255.,255.);
 }
 vec4 palettize(vec4 pixel){
+ vec4 bytes=vec4(0.);
+ if(u_paletteOrdered.z!=0.||u_paletteOrdered.w!=0.){
+  vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
+  bytes=texture2D(u_gradientThreshold,(local-u_gradientRect.xy)/u_gradientRect.zw);
+ }
+ float threshold=.5+(dot(bytes.rg,vec2(256.,1.))/257.-.5)*u_paletteOrdered.z;
  vec3 rgb=pixel.a>0.?clamp(pixel.rgb/pixel.a,0.,1.):vec3(0.);
- vec3 search=paletteSearchColor(rgb);
+ vec3 search=clamp(paletteSearchColor(rgb)+vec3((threshold-.5)*u_paletteOrdered.y),0.,1.);
  float bestDistance=1e10;
+ float secondDistance=1e10;
  float bestColumn=.5/256.;
- vec3 selected=vec3(0.);
+ float secondColumn=bestColumn;
  for(int i=0;i<256;i++){
   if(float(i)>=u_palettize.x)break;
   float column=(float(i)+.5)/256.;
@@ -40,17 +47,31 @@ vec4 palettize(vec4 pixel){
   vec3 diff=paletteSearchColor(swatch)-search;
   float distance2=dot(diff,diff);
   if(distance2<bestDistance){
+   secondDistance=bestDistance;
+   secondColumn=bestColumn;
    bestDistance=distance2;
    bestColumn=column;
-   selected=swatch;
+  }else if(distance2<secondDistance){
+   secondDistance=distance2;
+   secondColumn=column;
   }
  }
+ if(u_paletteOrdered.x==1.&&u_palettize.x>1.){
+  bool swap=bestColumn>secondColumn;
+  float total=sqrt(bestDistance)+sqrt(secondDistance);
+  float firstRatio=total>0.?sqrt(swap?secondDistance:bestDistance)/total:0.;
+  if(swap!=(firstRatio>threshold))bestColumn=secondColumn;
+ }
+ vec3 selected=texture2D(u_nativeNoise,vec2(bestColumn,.25)).rgb;
  float alpha=pixel.a;
  if(u_palettize.z==0.)alpha=step(u_palettize.w,alpha);
  else if(u_palettize.z==1.){
-  vec2 bytes=texture2D(u_nativeNoise,vec2(bestColumn,.75)).rg;
-  float index=dot(floor(bytes*255.+.5),vec2(256.,1.));
+  vec2 indexBytes=texture2D(u_nativeNoise,vec2(bestColumn,.75)).rg;
+  float index=dot(floor(indexBytes*255.+.5),vec2(256.,1.));
   alpha=index==u_paletteAlphaIndex?0.:1.;
+ }else if(u_palettize.z==3.){
+  float alphaThreshold=.5+(dot(bytes.ba,vec2(256.,1.))/257.-.5)*u_paletteOrdered.w;
+  alpha=step(alphaThreshold,alpha);
  }
  return vec4(selected*alpha,alpha);
 }
@@ -75,8 +96,7 @@ void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
  else gl_FragColor=u_filter.w>=15.?kritaColorTransform(pixel,u_filter.w,u_filter.x):filterPointwise(pixel,u_filter);
 }}`
 type GradientMapDither=NonNullable<Extract<BrushFilter,{kind:'gradientMap'}>['dither']>
-function gradientThresholdPixels(dither:GradientMapDither,x:number,y:number,width:number,height:number) {
- const result=new Uint8Array(width*height*4)
+function writeThresholdPixels(result:Uint8Array,dither:GradientMapDither,x:number,y:number,width:number,height:number,channel:number) {
  const sample='seed' in dither
   ? coordinateGenerators([dither.seed],x,y,width,height)[0]
   : (column:number,row:number) => {
@@ -86,12 +106,10 @@ function gradientThresholdPixels(dither:GradientMapDither,x:number,y:number,widt
     }
  for(let row=0;row<height;row++)for(let column=0;column<width;column++){
   const threshold=Math.round(sample(column,row)*65535)
-  const offset=(row*width+column)*4
+  const offset=(row*width+column)*4+channel
   result[offset]=threshold>>8
   result[offset+1]=threshold&255
-  result[offset+3]=255
  }
- return result
 }
 const COPY=`precision highp float;uniform sampler2D u_current;uniform sampler2D u_next;uniform sampler2D u_mask;uniform vec2 u_resolution;uniform vec2 u_patchResolution;uniform float u_opacity;${FILTER_COMPOSITE192_GLSL}
 void main(){vec2 pixel=gl_FragCoord.xy;vec2 local=vec2(pixel.x,u_resolution.y-pixel.y);vec2 patch=vec2(local.x/u_patchResolution.x,1.-local.y/u_patchResolution.y);vec4 current=texture2D(u_current,patch),next=texture2D(u_next,patch);float mask=texture2D(u_mask,pixel/u_resolution).a;gl_FragColor=filterSelection(current,next,clamp(mask*u_opacity,0.,1.));}`
@@ -199,6 +217,28 @@ export class FilterSmudge147Pass{
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvAdjust'),filter.hue,filter.saturation/100,filter.value/100)
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvMode'),filter.model,filter.colorize?1:0,filter.legacy?1:0)
   }
+  const colorDither=filter.kind==='gradientMap'?filter.dither:filter.kind==='palettize'?filter.ordered?.color:undefined
+  const alphaDither=filter.kind==='palettize'?filter.ordered?.alpha:undefined
+  if(colorDither||alphaDither){
+   this.gradientThreshold ??= gl.createTexture() ?? undefined
+   if(!this.gradientThreshold)throw Error('Filter threshold texture allocation failed')
+   gl.activeTexture(gl.TEXTURE3)
+   gl.bindTexture(gl.TEXTURE_2D,this.gradientThreshold)
+   for(const setting of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,setting,gl.NEAREST)
+   for(const setting of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,setting,gl.CLAMP_TO_EDGE)
+   const width=right-left,height=bottom-top
+   const x=tile.originX+left,y=tile.originY+top
+   const pixels=new Uint8Array(width*height*4)
+   if(colorDither)writeThresholdPixels(pixels,colorDither,x,y,width,height,0)
+   if(alphaDither)writeThresholdPixels(pixels,alphaDither,x,y,width,height,2)
+   const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0)
+   try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)}
+   finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,Number(flip))}
+   gl.uniform1i(gl.getUniformLocation(this.next!,'u_gradientThreshold'),3)
+   gl.uniform4f(gl.getUniformLocation(this.next!,'u_gradientRect'),left,top,width,height)
+   gl.uniform1f(gl.getUniformLocation(this.next!,'u_gradientSpread'),colorDither?.spread??0)
+  }
   if (filter.kind === 'palettize') {
    const bytes=new Uint8Array(256*2*4)
    filter.colors.forEach(([r,g,b,index],i)=>{
@@ -218,6 +258,9 @@ export class FilterSmudge147Pass{
    gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),2)
    gl.uniform4f(gl.getUniformLocation(this.next!,'u_palettize'),filter.colors.length,Number(filter.lab),filter.alphaMode,filter.alphaClip)
    gl.uniform1f(gl.getUniformLocation(this.next!,'u_paletteAlphaIndex'),filter.alphaIndex)
+   const ordered=filter.ordered
+   gl.uniform4f(gl.getUniformLocation(this.next!,'u_paletteOrdered'),ordered?.mode??0,
+    ordered?.mode===0?ordered.scale:0,colorDither?.spread??0,alphaDither?.spread??0)
   }
   if (filter.kind === 'gradientMap') {
    this.filterLookup ??= gl.createTexture() ?? undefined
@@ -231,20 +274,6 @@ export class FilterSmudge147Pass{
    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0)
    try {
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,dither?3:1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(filter.rgba))
-    if (dither) {
-     this.gradientThreshold ??= gl.createTexture() ?? undefined
-     if (!this.gradientThreshold) throw Error('Gradient Map threshold texture allocation failed')
-     gl.activeTexture(gl.TEXTURE3)
-     gl.bindTexture(gl.TEXTURE_2D,this.gradientThreshold)
-     for (const setting of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.NEAREST)
-     for (const setting of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,setting,gl.CLAMP_TO_EDGE)
-     const width=right-left,height=bottom-top
-     const pixels=gradientThresholdPixels(dither,tile.originX+left,tile.originY+top,width,height)
-     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-     gl.uniform1i(gl.getUniformLocation(this.next!,'u_gradientThreshold'),3)
-     gl.uniform4f(gl.getUniformLocation(this.next!,'u_gradientRect'),left,top,width,height)
-     gl.uniform1f(gl.getUniformLocation(this.next!,'u_gradientSpread'),dither.spread)
-    }
    } finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,Number(flip)) }
    gl.uniform1i(gl.getUniformLocation(this.next!,'u_nativeNoise'),2)
   }
