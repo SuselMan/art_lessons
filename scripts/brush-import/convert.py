@@ -1595,14 +1595,23 @@ def portable_bundle(path,catalog):
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('sources',type=Path,nargs='+'); ap.add_argument('--output',type=Path,required=True)
     args=ap.parse_args(); catalog=Catalog(args.output)
-    for path in args.sources:
-        if path.name.endswith('.grafetto-brushes.json'): portable_bundle(path,catalog)
-        elif path.suffix.lower()=='.abr': photoshop(path,catalog)
-        elif path.suffix.lower() in ('.brush','.brushset'): procreate(path,catalog)
-        elif path.suffix.lower() in ('.kpp','.myb','.bundle'):
-            from krita_import import convert_krita
-            convert_krita(path,catalog)
-        else: ap.error('Unsupported extension: '+path.suffix)
+    from contextlib import ExitStack
+    from krita_import import _BundleResources, convert_krita, register_krita_bundle
+
+    with ExitStack() as stack:
+        resources = _BundleResources({})
+        for index, path in enumerate(dict.fromkeys(args.sources)):
+            if path.suffix.lower() == '.bundle':
+                archive = stack.enter_context(zipfile.ZipFile(path))
+                register_krita_bundle(resources, archive, str(index))
+
+        for path in args.sources:
+            if path.name.endswith('.grafetto-brushes.json'): portable_bundle(path,catalog)
+            elif path.suffix.lower()=='.abr': photoshop(path,catalog)
+            elif path.suffix.lower() in ('.brush','.brushset'): procreate(path,catalog)
+            elif path.suffix.lower() in ('.kpp','.myb','.bundle'):
+                convert_krita(path,catalog,resources)
+            else: ap.error('Unsupported extension: '+path.suffix)
     result=catalog.write();print(json.dumps({'brushes':len(result['brushes']),'assets':len(result['assets']),'skipped':len(result['skipped'])}))
 
 if __name__=='__main__': main()
