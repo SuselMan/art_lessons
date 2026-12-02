@@ -38,6 +38,15 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'wave':
+        limits = {'wavelength': 99999, 'shift': 99999, 'amplitude': 99999, 'shape': 1}
+        if set(f) != common | {'horizontal', 'vertical'} or type(f.get('version')) is not int or f['version'] != 3:
+            return False
+        for axis in (f['horizontal'], f['vertical']):
+            if not isinstance(axis, dict) or set(axis) != set(limits):
+                return False
+            if any(type(axis[key]) is not int or not 0 <= axis[key] <= maximum for key, maximum in limits.items()):
+                return False
     elif kind in ('oilPaint','pixelize','smallTiles','randomPick'):
         limits={'oilPaint':{'brushSize':(0,5),'smooth':(0,255)},
                 'pixelize':{'pixelWidth':(1,512),'pixelHeight':(1,512)},

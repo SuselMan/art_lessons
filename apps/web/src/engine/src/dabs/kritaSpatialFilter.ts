@@ -3,18 +3,26 @@ import type {WorldRect} from '../buffers/tileMath'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect) {
   const bounds = {minX: Math.floor(area.minX), minY: Math.floor(area.minY), maxX: Math.ceil(area.maxX), maxY: Math.ceil(area.maxY)}
   const halo = f.kind === 'oilPaint' ? 2 * f.brushSize : f.kind === 'randomPick' ? Math.ceil(f.windowsize) : 0
-  const dx = f.kind === 'pixelize' ? 2 * f.pixelWidth : halo
-  const dy = f.kind === 'pixelize' ? 2 * f.pixelHeight : halo
+  const dx = f.kind === 'pixelize' ? 2 * f.pixelWidth : f.kind === 'wave' ? f.horizontal.amplitude + 1 : halo
+  const dy = f.kind === 'pixelize' ? 2 * f.pixelHeight : f.kind === 'wave' ? f.vertical.amplitude + 1 : halo
   const needed = {minX: bounds.minX - dx, minY: bounds.minY - dy, maxX: bounds.maxX + dx, maxY: bounds.maxY + dy}
   const side = Math.max(needed.maxX - needed.minX, needed.maxY - needed.minY)
   if (!Object.values(needed).every(Number.isSafeInteger) || !Number.isSafeInteger(side) || side < 1) throw Error('Invalid spatial filter patch')
   return {bounds, needed, side, cpuPlanes: f.kind === 'smallTiles' ? 3 as const : 2 as const}
+}
+
+function waveShift(coordinate: number, axis: Extract<KritaSpatialFilter, {kind: 'wave'}>['horizontal']) {
+  const phase = coordinate + axis.shift
+  const wavelength = axis.wavelength || 1
+  if (axis.shape === 0) return axis.amplitude * Math.cos(phase / wavelength)
+  const sign = Math.trunc(phase / wavelength) % 2 === 0 ? 1 : -1
+  return axis.amplitude * sign * (0.5 - (phase % wavelength) / wavelength)
 }
 
 /** A complete dab in premultiplied RGBA8, with the bottom row first as in WebGL readPixels. */
@@ -40,6 +48,19 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
         const src = offset(Math.trunc(x + f.windowsize * (random[1](col, row) - .5)), Math.trunc(y + f.windowsize * (random[2](col, row) - .5)))
         const weight = Math.trunc(255 * f.opacity / 100)
         for (let c = 0; c < 4; c++) out[dst+c] = Math.round((source[src+c] * weight + source[dst+c] * (255-weight)) / 255)
+      } else if (f.kind === 'wave') {
+        const sampleX = x + waveShift(y, f.horizontal), sampleY = y + waveShift(x, f.vertical)
+        const left = Math.floor(sampleX), top = Math.floor(sampleY)
+        const u = sampleX - left, v = sampleY - top
+        const w00 = Math.round((1-u)*(1-v)*255), w10 = Math.round(u*(1-v)*255)
+        const w01 = Math.round((1-u)*v*255), w11 = Math.round(u*v*255)
+        const upper = offset(left, top), lower = offset(left, top+1)
+        const total = w00 + w10 + w01 + w11
+        for (let c = 0; c < 4; c++) {
+          const sum = w00*source[upper+c] + w10*source[upper+4+c] +
+            w01*source[lower+c] + w11*source[lower+4+c]
+          out[dst+c] = Math.round(sum / total)
+        }
       } else if (f.kind === 'pixelize') {
         const bx = Math.floor(x / f.pixelWidth), by = Math.floor(y / f.pixelHeight), key = by * columns + bx
         let color = blocks.get(key)

@@ -882,6 +882,13 @@ def _spatial_filter_config(root,filter_id):
         return dict(version=3,kind='oilPaint',brushSize=bounded('brushSize',1,0,5),smooth=bounded('smooth',30,0,255))
     if filter_id=='pixelize':
         return dict(version=3,kind='pixelize',pixelWidth=bounded('pixelWidth',10,1,512,True),pixelHeight=bounded('pixelHeight',10,1,512,True))
+    if filter_id == 'wave':
+        def wave_axis(prefix):
+            return {key: bounded(prefix + key, default, 0, maximum)
+                    for key, default, maximum in (
+                        ('wavelength', 50, 99999), ('shift', 50, 99999),
+                        ('amplitude', 4, 99999), ('shape', 0, 1))}
+        return dict(version=3, kind='wave', horizontal=wave_axis('horizontal'), vertical=wave_axis('vertical'))
     if filter_id=='smalltiles':
         return dict(version=3,kind='smallTiles',numberOfTiles=bounded('numberOfTiles',2,1,5))
     window=2.5
@@ -1052,7 +1059,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
-    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick'):
+    elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave'):
         f=_spatial_filter_config(root,params['Filter/id'])
     elif params.get('Filter/id')=='normalize':
         # Native Normalize ignores its filter configuration.
@@ -1166,7 +1173,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if bad:raise ValueError('Unlowered native Filter192 settings: '+', '.join(bad))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
-    if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick'):
+    if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))

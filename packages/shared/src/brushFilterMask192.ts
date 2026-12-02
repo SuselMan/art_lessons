@@ -36,6 +36,15 @@ export function isFilterMask192Payload(v: unknown): boolean {
   const common = ['version', 'kind', 'maskPolicy', 'sourcePolicy', 'smudgeMode', 'composite']
   if (v.kind==='oilPaint') return v.version===3 && keys(v,[...common,'brushSize','smooth']) && integer(v.brushSize,0,5) && integer(v.smooth,0,255)
   if (v.kind==='pixelize') return v.version===3 && keys(v,[...common,'pixelWidth','pixelHeight']) && integer(v.pixelWidth,1,512) && integer(v.pixelHeight,1,512)
+  if (v.kind === 'wave') {
+    const axis = (value: unknown) => {
+      if (!obj(value)) return false
+      const a = value
+      return keys(a, ['wavelength','shift','amplitude','shape']) && integer(a.wavelength, 0, 99999) &&
+        integer(a.shift, 0, 99999) && integer(a.amplitude, 0, 99999) && integer(a.shape, 0, 1)
+    }
+    return v.version === 3 && keys(v,[...common,'horizontal','vertical']) && axis(v.horizontal) && axis(v.vertical)
+  }
   if (v.kind==='smallTiles') return v.version===3 && keys(v,[...common,'numberOfTiles']) && integer(v.numberOfTiles,1,5)
   if (v.kind==='randomPick') return v.version===3 && keys(v,[...common,'level','opacity','windowsize','seeds'])
     && integer(v.level,0,100) && integer(v.opacity,0,100) && number(v.windowsize,0,100)
