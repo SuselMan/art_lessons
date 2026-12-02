@@ -544,6 +544,11 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
    gl_FragColor=vec4((base.a>0.0?mix(b,pigment,weight):pigment)*outAlpha,outAlpha);
    return;
  }
+ // Copy lerps premultiplied RGBA by painter opacity, independent of source alpha.
+ if(u_blend==126.0){
+   gl_FragColor=mix(base,vec4(pigment*coverage,coverage),u_rawAlphaControl.x);
+   return;
+ }
  // KoCompositeOpCopyChannel interpolates one straight RGB component and retains destination alpha.
  if(u_blend>=121.0&&u_blend<=123.0){
    vec3 channel=u_blend==121.0?vec3(1.0,0.0,0.0):u_blend==122.0?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0);

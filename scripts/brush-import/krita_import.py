@@ -2039,7 +2039,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         modes.update(PIXEL_RGB_MODES)
         if depth==0:
             modes.update({'copy_red':'pixelCopyRed','copy_green':'pixelCopyGreen','copy_blue':'pixelCopyBlue',
-                          'combine_normal':'pixelCombineNormal','tangent_normalmap':'pixelTangentNormalMap',
+                          'combine_normal':'pixelCombineNormal','tangent_normalmap':'pixelTangentNormalMap','copy':'pixelCopy',
                           'behind':'pixelBehind','destination-in':'pixelDestinationIn',
                           'destination-atop':'pixelDestinationAtop','alphadarken':'pixelAlphaDarken',
                           'marker':'pixelMarker'})
@@ -3397,7 +3397,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=249
         if depth or not pixel_soft_variants249_scope(d):raise ValueError('Extended IFS and Soft Light modes outside closed Pixel249 scope')
         notes.append(compatibility('softVariants249','IFS and Soft Light modes use the existing SDR premultiplied compositor; native output and ICC require comparison.'))
-    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
+    if behavior.get('rendering',{}).get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'):
         from pixel_penumbra248 import pixel_penumbra248_scope
         if d['version']!=27:raise ValueError('Penumbra requires closed Pixel248 scope')
         d['version']=248
