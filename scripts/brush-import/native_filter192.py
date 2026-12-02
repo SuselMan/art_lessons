@@ -853,26 +853,29 @@ def _halftone_pattern(props, settings, number, resolve_pattern):
 
 def _halftone_config(root, resolve_pattern):
     props = read_root_filter_config(root)
-    implicit = root.find('filterconfig') is None
-    mode = props.get('mode', 'intensity' if implicit else '')
+    mode = props.get('mode', '')
+    if not mode:
+        # The FilterOp factory leaves mode unset. Native processImpl returns
+        # without modifying the device. Only panel defaults select Screentone.
+        return _halftone_channel({}, 'intensity_', 'intensity', resolve_pattern)
     if mode == 'independent_channels':
         if props.get('color_model_id', 'RGBA') != 'RGBA':
             raise ValueError('Halftone independent channels require RGBA')
-        channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
+        channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', resolve_pattern)
                     for index in (2, 1, 0)]
-        result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
+        result = _halftone_channel({}, 'alpha_', 'alpha', resolve_pattern)
         result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex', 'multigrid', 'seexpr') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
         raise ValueError('Unsupported Halftone mode: ' + mode)
-    return _halftone_channel(props, mode + '_', mode, implicit, resolve_pattern)
+    return _halftone_channel(props, mode + '_', mode, resolve_pattern)
 
 
-def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
-    from krita_import import enabled
+def _halftone_channel(props, prefix, mode, resolve_pattern):
+    from native_timing195 import _native_bool
 
-    generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
+    generator = props.get(prefix + 'generator', '')
     if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', 'multigrid', 'seexpr', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
@@ -902,11 +905,11 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
             raise ValueError('Invalid Halftone Screentone sampling')
         if _qt_int_strict(props.get(settings + 'size_mode', '0')) == 1:
             sx = number(settings + 'size_x', 10, .01, 10000)
-            sy = sx if enabled(props.get(settings + 'keep_size_square', 'true')) else number(settings + 'size_y', 10, .01, 10000)
+            sy = sx if (settings + 'keep_size_square' not in props or _native_bool(props, settings + 'keep_size_square')) else number(settings + 'size_y', 10, .01, 10000)
         else:
             resolution = number(settings + 'resolution', 300, .01, 10000)
             fx = number(settings + 'frequency_x', 30, .01, 10000)
-            fy = fx if enabled(props.get(settings + 'constrain_frequency', 'true')) else number(settings + 'frequency_y', 30, .01, 10000)
+            fy = fx if (settings + 'constrain_frequency' not in props or _native_bool(props, settings + 'constrain_frequency')) else number(settings + 'frequency_y', 30, .01, 10000)
             sx, sy = max(1, resolution / fx), max(1, resolution / fy)
         angle = math.radians(number(settings + 'rotation', 45, -360, 360))
         sin, cos = math.sin(angle), math.cos(angle)
@@ -916,7 +919,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
         ty = number(settings + 'position_y', 0, -100000, 100000)
         from screentone_template import make_template, qt_round, snap_repetition
 
-        aligned = enabled(props.get(settings + 'align_to_pixel_grid', 'true'))
+        aligned = (settings + 'align_to_pixel_grid' not in props or _native_bool(props, settings + 'align_to_pixel_grid'))
         nx = _qt_int_strict(props.get(settings + 'align_to_pixel_grid_x', '1')) if aligned else 1
         ny = _qt_int_strict(props.get(settings + 'align_to_pixel_grid_y', '1')) if aligned else 1
         if not (1 <= nx <= 1000 and 1 <= ny <= 1000):
@@ -936,8 +939,8 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
                       shy * cos / sx + sin / sy, -shy * sin / sx + cos / sy, tx, ty]
         screen = dict(matrix=matrix, shape=pattern * 5 + shape, interpolation=interpolation, equalize=equalization != 0,
                       brightness=number(settings + 'brightness', 50, 0, 100) / 100,
-                      contrast=number(settings + 'contrast', 50 if implicit else 95, 0, 100) / 100,
-                      invert=enabled(props.get(settings + 'invert')),
+                      contrast=number(settings + 'contrast', 95, 0, 100) / 100,
+                      invert=_native_bool(props, settings + 'invert'),
                       foreground=color(settings + 'foreground_color', 0, number(settings + 'foreground_opacity', 100, 0, 100)),
                       background=color(settings + 'background_color', 255, number(settings + 'background_opacity', 100, 0, 100)))
         if equalization == 2:
@@ -946,7 +949,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
                 screen['template'] = template
     result = dict(version=3, kind='halftone', alpha=mode == 'alpha', enabled=bool(generator),
                 hardness=number(prefix + 'hardness', 80, 0, 100) / 100,
-                invert=enabled(props.get(prefix + 'invert')), foreground=foreground,
+                invert=_native_bool(props, prefix + 'invert'), foreground=foreground,
                 background=background, solid=solid_color, screen=screen)
     if generator == 'pattern':
         result['pattern'] = _halftone_pattern(props, settings, number, resolve_pattern)

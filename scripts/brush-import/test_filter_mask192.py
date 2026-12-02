@@ -42,6 +42,17 @@ def fixtures192():
     return rows
 
 class Filter192Tests(unittest.TestCase):
+    def test_halftone_factory_does_not_inject_panel_screentone(self):
+        for config in ('', '<filterconfig name="halftone" version="1"/>'):
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as tmp:
+                result = preset(kpp(resources='<param name="Filter/id">halftone</param>' + config,
+                                    engine='filter', mode='copy'),
+                                'halftone.kpp', Catalog(Path(tmp)), {})
+                properties = result['descriptor']['filter']
+                self.assertEqual(properties['kind'], 'halftone')
+                self.assertFalse(properties['enabled'])
+                self.assertIsNone(properties['screen'])
+
     def test_palettize_uses_empty_factory_config_when_no_palette_is_saved(self):
         for config in ('', '<filterconfig name="palettize" version="1"/>'):
             with self.subTest(config=config), tempfile.TemporaryDirectory() as tmp:
