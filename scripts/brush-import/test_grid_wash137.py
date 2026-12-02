@@ -39,14 +39,16 @@ class GridWash137(unittest.TestCase):
    c,_=self.native(tmp,extra={'FlowSensor':'not used XML','FlowUseCurve':'true','OpacitySensor':'not used XML','OpacityUseCurve':'true','Grid/gridWidth':'37','Grid/gridHeight':'12','Grid/verticalBorder':'2','Grid/horizontalBorder':'3'});d=c.brushes[0]['descriptor'];self.assertTrue(grid_wash137_scope(d));self.assertEqual(d['grid']['border'],[2,3]);self.assertEqual(d['flowByPressure'],[[0,1],[1,1]]);self.assertEqual(d['opacityByPressure'],[[0,1],[1,1]])
  def test_action2_preserves_dynamic_grid_options(self):
   with tempfile.TemporaryDirectory() as tmp:
-   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true'}
+   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true','GridShape/shape':'4','ColorOption/useRandomHSV':'true','ColorOption/fillBackground':'true','ColorOption/mixBgColor':'true'}
    catalog,_=self.native(tmp,extra=extra)
    d=catalog.brushes[0]['descriptor']
    self.assertTrue(grid_wash137_scope(d))
-   for key in ('pressureDivision','randomBorder','colorPerCell','randomOpacity'):
+   for key in ('pressureDivision','randomBorder','colorPerCell','randomOpacity','fillBackground','mixBackground'):
     self.assertIs(d['grid'][key],True)
+   self.assertEqual(d['grid']['shape'],4)
+   self.assertIn('hsv',d['grid'])
  def test_action2_outside_scope_is_rejected_before_outputs_not_fallback(self):
-  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
+  for extra in [{'GridShape/shape':'5'},{'ColorOption/useRandomHSV':'true','ColorOption/hue':'181'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Own.kpp';p.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(p,c);self.assertTrue(c.skipped);self.assertFalse(c.brushes);self.assertFalse(c.assets);self.assertEqual(list(c.output.iterdir()),[])
  def test_native_eraser_keeps_sampled_and_foreground_wash(self):
@@ -66,18 +68,14 @@ class GridWash137(unittest.TestCase):
  def test_portable_closed_scope_parent_policy_and_unit_curves_beforeoutputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp);env={'library':c.write(),'assets':{}};file=Path(tmp)/'Own.grafetto-brushes.json';file.write_text(json.dumps(env));good=Catalog(Path(tmp)/'good');portable_bundle(file,good);self.assertEqual(good.brushes,c.brushes)
-   for case in ('revision','missingPolicy','badPolicy','nullGrid','shape','sample','color','HSV','fill','mix','randomBorder','randomOpacity','pressureDivision','timer','erase','dual','child','material','foreign','source','algorithm','opacity','flow','flowCurve','opacityCurve','sizeCurve','dynamics','width','division','border'):
+   for case in ('revision','missingPolicy','badPolicy','nullGrid','sample','color','randomBorder','randomOpacity','pressureDivision','timer','erase','dual','child','material','foreign','source','algorithm','opacity','flow','flowCurve','opacityCurve','sizeCurve','dynamics','width','division','border'):
     e=copy.deepcopy(env);d=e['library']['brushes'][0]['descriptor'];g=d['grid'];b=d['behavior']
     if case=='revision':d['version']=136
     elif case=='missingPolicy':g.pop('sourcePolicy')
     elif case=='badPolicy':g['sourcePolicy']=['canonical-begin-v1']
     elif case=='nullGrid':d['grid']=None
-    elif case=='shape':g['shape']=0
     elif case=='sample':g['sampleInput']=False
     elif case=='color':g['colorPerCell']=1
-    elif case=='HSV':g['hsv']={'hue':.1,'saturation':0,'value':0}
-    elif case=='fill':g['fillBackground']=True
-    elif case=='mix':g['mixBackground']=True
     elif case in ('randomBorder','randomOpacity','pressureDivision'):g[case]=1
     elif case=='timer':b['timing']={'version':1,'rate':20,'ignoreDistanceSpacing':False}
     elif case=='erase':b['erase']=True

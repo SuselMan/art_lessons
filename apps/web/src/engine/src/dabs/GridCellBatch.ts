@@ -1,3 +1,4 @@
+import type{BrushGrid}from'@grafetto/shared'
 import type{GridCell}from'../presets/brushGrid'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import{createProgram}from'../raster/utils'
@@ -55,10 +56,16 @@ export class GridCellBatch{
     const y = (rectFill ? Math.trunc(cell.y - cell.height / 2) + ry : cell.y) - originY
     const pad=shape>3?6:shape>1?1:0;if(rx<.001||ry<.001||x+rx+pad<0||y+ry+pad<0||x-rx-pad>target.width||y-ry-pad>target.height)continue;if(vertices===1024*6)flush();for(const[a,b]of CORNERS){const at=vertices++*12,d=this.data;d[at]=x+a*(rx+pad);d[at+1]=y+b*(ry+pad);d[at+2]=a*(rx+pad);d[at+3]=b*(ry+pad);d[at+4]=rx;d[at+5]=ry;d[at+6]=(Math.floor(cell.sampleX)+.5-rect.minX)/span;d[at+7]=1-(Math.floor(cell.sampleY)+.5-rect.minY)/span;d[at+8]=cell.alpha;d[at+9]=cell.hsv?.[0]??0;d[at+10]=cell.hsv?.[1]??0;d[at+11]=cell.hsv?.[2]??0}}flush()}finally{for(const loc of locations)gl.disableVertexAttribArray(loc);target.endDraw()}
  }
- /** Native rectangle COPY ordering, opacity1; no lazy program in new137. */
- paintRequest(cells:readonly GridCell[],target:AccumulationBuffer,originX:number,originY:number,source:AccumulationBuffer,rect:{minX:number;minY:number},span:number,color:readonly number[]=[0,0,0,0],shape=1,sample=true,randomOpacity=false):void{
+ /** Fill the native dab surface before transferring it with painter opacity. */
+ paintRequest(cells:readonly GridCell[],target:AccumulationBuffer,originX:number,originY:number,source:AccumulationBuffer,rect:{minX:number;minY:number},span:number,color:readonly number[],grid:BrushGrid,pressure:number,background?:readonly number[],backgroundRect?:{minX:number;minY:number;maxX:number;maxY:number}):void{
   if(source.texture===target.texture)throw Error('Grid request source aliases target')
-  this.assertPrepared();this.paint(cells,target,originX,originY,source,rect,span,color,shape,sample,randomOpacity,1,undefined,-1,shape===1,true)
+  this.assertPrepared()
+  if(backgroundRect){
+    const {minX,minY,maxX,maxY}=backgroundRect
+    const fill={x:(minX+maxX)/2,y:(minY+maxY)/2,width:maxX-minX,height:maxY-minY,sampleX:0,sampleY:0,alpha:1}
+    this.paint([fill],target,originX,originY,source,rect,span,background!,1,false,false,1,undefined,-1,true,true)
+  }
+  this.paint(cells,target,originX,originY,source,rect,span,color,grid.shape,grid.sampleInput,grid.randomOpacity,1,background,grid.mixBackground?Math.max(0,Math.min(1,pressure)):-1,grid.shape===1,true)
  }
  /** A request is composited once, after background and all ordered cells.
   * Target-sized scratch has the same top-down origin; no readback or feedback. */

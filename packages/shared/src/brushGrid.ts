@@ -42,9 +42,9 @@ export function hasGridWash137Scope(value:unknown,policy?:BrushStructurePolicy):
  const n=(v:unknown,a:number,b:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b
  const unit=(v:unknown)=>Array.isArray(v)&&v.length>=2&&v.every(p=>Array.isArray(p)&&p.length===2&&n(p[0],0,1)&&p[1]===1)
  if(!obj(value)||!isBrushGrid(value.grid)||!obj(value.behavior)||!obj(value.tip)||!obj(value.mixer))return false
- const g=value.grid,b=value.behavior,t=value.tip,m=value.mixer,r=b.rendering,foreground=value.version===208||(value.version===291&&!g.sampleInput)
+ const g=value.grid,b=value.behavior,t=value.tip,m=value.mixer,r=b.rendering,foreground=!g.sampleInput
  return Number.isInteger(value.version)&&Number(value.version)>=137&&value.model==='mixer'&&value.paperInteraction===0&&g.sourcePolicy==='canonical-begin-v1'
- &&g.shape===(foreground?0:1)&&g.sampleInput===!foreground&&g.hsv===undefined&&g.fillBackground===undefined&&g.mixBackground===undefined
+ &&(value.version!==208||foreground&&g.shape===0)
  &&['spray','sketch','bristle','curveTrace','hatching','particle','deform','experiment','filter','clone','mypaint','tangentNormal','wet','texture','scatter'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
  &&Object.keys(m).every(k=>['load','initialLoad','pickup','strength','source'].includes(k))&&m.load===(foreground?1:0)&&m.initialLoad===0&&m.pickup===(foreground?0:1)&&m.strength===1&&m.source===(foreground?undefined:'previousCanvas')

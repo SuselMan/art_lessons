@@ -97,7 +97,7 @@ def grid_preset(data,root,params,name,catalog,external):
         d['behavior']['rendering']['accumulation']='alphaDarken'
         # Native Grid has no Flow/Opacity option application. Keep its unit
         # response; captured operation opacity belongs to the final Wash only.
-        if not grid_wash137_scope(d):raise ValueError('Grid Wash137 requires closed root sampled rectangle canonical-BEGIN scope')
+        if not grid_wash137_scope(d):raise ValueError('Grid Wash requires root canonical-BEGIN scope')
         note=compatibility('gridWash',('Foreground colour with canonical-BEGIN gesture identity; ' if not sample else 'Canonical-BEGIN source policy with one captured gesture identity; point sampling and ' )+'per-request RGBA accumulation uses native Grid geometry with unit Flow/Opacity response. External captured operation opacity is applied once. Canonical concurrency ordering, GPU cell-edge/point sampling and native pixel identity are qualified; runtime host/source readiness is required before enabling this staged capability.')
     notes=[note]
     if erase:

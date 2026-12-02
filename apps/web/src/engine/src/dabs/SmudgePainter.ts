@@ -895,7 +895,7 @@ export class SmudgePainter {
       owner.markDestinationBoundary()
     }
   }
-  private gridRequest(brush:BrushDescriptor,dab:Dab,seed:number):{cells:ReturnType<typeof gridCells>;bounds:GridBounds}|undefined{
+  private gridRequest(brush:BrushDescriptor,dab:Dab,seed:number):{cells:ReturnType<typeof gridCells>;bounds:GridBounds;backgroundRect?:GridBounds}|undefined{
     if(![dab.x,dab.y,dab.size,dab.opacity,dab.pressure].every(Number.isFinite)||dab.size<=0)throw Error('Invalid Grid request geometry')
     let cells:ReturnType<typeof gridCells>
     try {
@@ -905,8 +905,16 @@ export class SmudgePainter {
       throw error
     }
     if(!cells.length)return undefined
-    const bounds=cells.reduce((b,c)=>({minX:Math.min(b.minX,c.x-c.width/2-1),minY:Math.min(b.minY,c.y-c.height/2-1),maxX:Math.max(b.maxX,c.x+c.width/2+1),maxY:Math.max(b.maxY,c.y+c.height/2+1)}),{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity})
-    return{cells,bounds}
+    const grid=brush.grid!,pad=grid.shape===4?6:1
+    const backgroundRect=grid.fillBackground?gridBackgroundRect(grid,dab):undefined
+    const bounds=backgroundRect?{...backgroundRect}:{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
+    for(const c of cells){
+      bounds.minX=Math.min(bounds.minX,c.x-c.width/2-pad)
+      bounds.maxX=Math.max(bounds.maxX,c.x+c.width/2+pad)
+      bounds.minY=Math.min(bounds.minY,c.y-c.height/2-pad)
+      bounds.maxY=Math.max(bounds.maxY,c.y+c.height/2+pad)
+    }
+    return{cells,bounds,backgroundRect}
   }
   /** Owned capture BEFORE host author fields/operation publication. No dab is consumed. */
   prepareGridGesture(target:ILayerBuffer,firstDab:Dab,userId:string,paint:MixerPaint,execution:BrushExecutionContext|undefined,runtime:GridWashRuntime):GridWashPrepareResult{
@@ -951,11 +959,11 @@ export class SmudgePainter {
   }
   private paintGridWash(target:ILayerBuffer,dabs:readonly Dab[],userId:string,paint:MixerPaint,execution:BrushExecutionContext|undefined,runtime:GridWashRuntime):GridWashPaintResult{
     const firstDab=dabs.find(isGridRenderableDab137)
-    if(!firstDab)return{kind:'painted',acceptedDabs:dabs.length}
+    if(!firstDab||paint.brush?.grid?.scale===0)return{kind:'painted',acceptedDabs:dabs.length}
     const prepared=this.prepareGridGesture(target,firstDab,userId,paint,execution,runtime)
     if(prepared.kind==='notReady')return{...prepared,acceptedDabs:dabs.indexOf(firstDab)}
     const state=this.wetGestures.get(gridGestureKey137(runtime.binding))!,owner=state.gridWash!,brush=paint.brush!,batch=this.gridBatch!
-    const grid=brush.grid!
+    const grid=brush.grid!,background=state.behavior.execution?.brushSource?.background?.map(v=>v/255)
     let acceptedDabs=0
       for(const dab of dabs){
         if(!isGridRenderableDab137(dab)){acceptedDabs++;continue}
@@ -998,7 +1006,7 @@ export class SmudgePainter {
             current();owner.assertCurrent()
             if(grid.sampleInput&&!atlas)owner.sampleTexel(first.sampleX,first.sampleY,source)
             patch.clear()
-            batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid.shape,grid.sampleInput,grid.randomOpacity)
+            batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid,dab.pressure,background,request.backgroundRect)
             const bottom=tile.buffer.height-region.y-region.height;source.clear();entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
             borrowed.kernel.transfer(patch,source,entry.coverage,region,1,1,undefined,true)
           }borrowed.present(tile,request.bounds,entry,brush,owner.opacity)}
@@ -1013,15 +1021,15 @@ export class SmudgePainter {
   }
 
   private paintGridDab(target:SmudgeLayer,dab:Dab,paint:MixerPaint,state:BrushBehaviorState):void{
-    const brush=paint.brush!,g=brush.grid!,cells=gridCells(g,dab,state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))
-    const erase=brush.version===291&&brush.behavior?.erase===true
-    if(!cells.length)return
-    const pad=g.shape===4?6:1,bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
-    for(const c of cells){bounds.minX=Math.min(bounds.minX,c.x-c.width/2-pad);bounds.maxX=Math.max(bounds.maxX,c.x+c.width/2+pad);bounds.minY=Math.min(bounds.minY,c.y-c.height/2-pad);bounds.maxY=Math.max(bounds.maxY,c.y+c.height/2+pad)}
-    const background=g.fillBackground||g.mixBackground?state.execution?.brushSource?.background:undefined
+    const brush=paint.brush!,g=brush.grid!
+    if(g.scale===0)return
+    const geometry=this.gridRequest(brush,dab,state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))
+    if(!geometry)throw new GridCellLimitError('Grid request exceeds 4096-cell rendering limit')
+    const {cells,bounds,backgroundRect}=geometry
+    const background=state.execution?.brushSource?.background
     if((g.fillBackground||g.mixBackground)&&!background)throw Error('Grid requires a captured background')
-    const bg=background?.map(v=>v/255),bgRect=g.fillBackground?gridBackgroundRect(g,dab):undefined
-    if(bgRect){bounds.minX=Math.min(bounds.minX,bgRect.minX);bounds.minY=Math.min(bounds.minY,bgRect.minY);bounds.maxX=Math.max(bounds.maxX,bgRect.maxX);bounds.maxY=Math.max(bounds.maxY,bgRect.maxY)}
+    const bg=background?.map(v=>v/255)
+    const erase=brush.version===291&&brush.behavior?.erase===true
     const span=Math.max(8,Math.ceil(Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY))+2),rect={minX:Math.floor(bounds.minX)-1,minY:Math.floor(bounds.minY)-1,maxX:0,maxY:0};rect.maxX=rect.minX+span;rect.maxY=rect.minY+span
     const size=g.sampleInput?Math.min(512,span):8,source=this.acquireScratch(size)
     try{
@@ -1033,8 +1041,8 @@ export class SmudgePainter {
         const request=this.acquireScratch(tile.buffer.width,tile.buffer.height)
         try{
           request.clear()
-          if(bgRect){const cell={x:(bgRect.minX+bgRect.maxX)/2,y:(bgRect.minY+bgRect.maxY)/2,width:bgRect.maxX-bgRect.minX,height:bgRect.maxY-bgRect.minY,sampleX:0,sampleY:0,alpha:1};batch.paint([cell],request,tile.originX,tile.originY,source,rect,span,bg!,1,false,false,1)}
-          batch.paint(cells,request,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,1,bg,g.mixBackground?Math.max(0,Math.min(1,dab.pressure)):-1,g.shape===1)
+          batch.prepare()
+          batch.paintRequest(cells,request,tile.originX,tile.originY,source,rect,span,paint.color,g,dab.pressure,bg,backgroundRect)
           batch.transfer(request,tile.buffer,opacity,erase)
         }finally{this.releaseScratch(request)}
       }
