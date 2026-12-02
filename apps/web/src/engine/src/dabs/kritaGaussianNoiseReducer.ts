@@ -1,21 +1,4 @@
-const linearSrgb = Float64Array.from({length: 256}, (_, byte) => {
-  const value = byte / 255
-  return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4
-})
-
-function labAxis(value: number) {
-  return value > 216 / 24389 ? Math.cbrt(value) : (841 / 108) * value + 4 / 29
-}
-
-function rgbToLab(red: number, green: number, blue: number, lab: Float64Array) {
-  const r = linearSrgb[red], g = linearSrgb[green], b = linearSrgb[blue]
-  const x = labAxis((.4360747*r + .3850649*g + .1430804*b) / .96422)
-  const y = labAxis(.2225045*r + .7168786*g + .0606169*b)
-  const z = labAxis((.0139322*r + .0971045*g + .7141733*b) / .82521)
-  lab[0] = 116*y - 16
-  lab[1] = 500*(x-y)
-  lab[2] = 200*(y-z)
-}
+import {rgbToLab} from './kritaLabColor'
 
 export function noiseReducer(window: number, threshold: number, side: number, source: Uint8Array, output: Uint8Array) {
   const kernel: {offset: number; weight: number}[] = []

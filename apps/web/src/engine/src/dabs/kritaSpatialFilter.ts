@@ -1,10 +1,11 @@
 import type {BrushFilter, KritaSpatialFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
+import {autoContrast} from './kritaAutoContrast'
 import {noiseReducer} from './kritaGaussianNoiseReducer'
 import {coordinateGenerators} from './kritaFilterNoise'
 
 export function isKritaSpatialFilter(filter: BrushFilter | undefined): filter is Extract<BrushFilter, KritaSpatialFilter> {
-  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer'
+  return filter?.kind === 'pixelize' || filter?.kind === 'oilPaint' || filter?.kind === 'randomPick' || filter?.kind === 'smallTiles' || filter?.kind === 'wave' || filter?.kind === 'variableEmboss' || filter?.kind === 'roundCorners' || filter?.kind === 'gaussianNoiseReducer' || filter?.kind === 'autoContrast'
 }
 
 export function planKritaSpatialFilter(f: KritaSpatialFilter, area: WorldRect, sheet?: {width:number;height:number}|null) {
@@ -45,6 +46,10 @@ export function filterKritaPatch(f: Exclude<KritaSpatialFilter,{kind:"smallTiles
   const width = bounds.maxX - bounds.minX, height = bounds.maxY - bounds.minY
   const offset = (x: number, y: number) => 4 * ((side - 1 - (y - needed.minY)) * side + x - needed.minX)
   const out = source.slice()
+  if (f.kind === 'autoContrast') {
+    autoContrast(source, out, width, height, side)
+    return out
+  }
   const reduceNoise = f.kind === 'gaussianNoiseReducer'
     ? noiseReducer(f.windowsize, f.threshold, side, source, out) : undefined
   if (f.kind === 'randomPick' && seeds?.length !== 3) throw Error('Missing Random Pick request seeds')

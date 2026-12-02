@@ -38,6 +38,9 @@ def scope192(d,*,clock195=False):
             return False
     elif kind in ('softBlur','hardBlur'):
         if type(f.get('version'))is not int or f['version']!=3 or set(f)!=common|{'radiusX','radiusY'} or type(f.get('radiusX'))is not int or not 1<=f['radiusX']<=64 or f.get('radiusY')!=f['radiusX'] or kind=='hardBlur' and f['radiusX']!=10:return False
+    elif kind == 'autoContrast':
+        if set(f) != common or type(f.get('version')) is not int or f['version'] != 3:
+            return False
     elif kind == 'gaussianNoiseReducer':
         limits = {'threshold': 255, 'windowsize': 10}
         if set(f) != common | limits.keys() or type(f.get('version')) is not int or f['version'] != 3:

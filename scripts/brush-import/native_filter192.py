@@ -1068,6 +1068,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}
     elif params.get('Filter/id') in ('oilpaint','pixelize','smalltiles','randompick','wave','emboss','roundcorners','gaussiannoisereducer'):
         f=_spatial_filter_config(root,params['Filter/id'])
+    elif params.get('Filter/id') == 'autocontrast':
+        f = dict(version=3, kind='autoContrast')
     elif params.get('Filter/id')=='normalize':
         # Native Normalize ignores its filter configuration.
         f={'version':3,'kind':'normalize'}
@@ -1199,6 +1201,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     result['compatibility'].append(compatibility('filterMask192','Native Filter five existing kernels use canonical BEGIN, true OVER/false COPY temporary updates, complete alpha8 dab and destination composite. IMAGE/PIPE_IMAGE bake default-sRGB linear709 then sRGB GrayA times alpha offline; native ICC/Qt/RNG and byte identity are qualified. Pixel-only saved options are ignored by native FilterOp: '+(', '.join(ignored)or'none')+'.'))
     if f['kind'] in ('oilPaint','pixelize','smallTiles','randomPick','wave','variableEmboss'):
         result['compatibility'].append(compatibility('spatialFilter','Captured RGBA8 spatial filter uses the canonical FilterOp request. Premultiplied channel rounding and native device extents may differ.'))
+    if f['kind']=='autoContrast':
+        result['compatibility'].append(compatibility('autoContrast','Builds a Lab lightness histogram per request. sRGB conversion, gamut clipping and uniform highlights can differ from Krita LCMS.'))
     if f['kind']=='gaussianNoiseReducer':
         result['compatibility'].append(compatibility('gaussianNoiseReducer','Uses sRGB Lab distance on the captured RGBA8 patch; ICC conversion and paint-device edge pixels can differ.'))
     if f['kind']=='roundCorners':
