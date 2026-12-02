@@ -194,6 +194,10 @@ export interface BehaviorScratch extends BrushScratch {
     ceiling: AccumulationBuffer
   }
 }
+const baseLightenModes = new Set([
+  'colorDodge', 'add', 'lighten', 'linearLight', 'screen', 'pinLight',
+  'vividLight', 'hardLight', 'softLight', 'lighterColor',
+])
 const modes = ['lightGlaze', 'uniformGlaze', 'intenseGlaze', 'heavyGlaze', 'uniformBlend', 'intenseBlend', 'buildUp']
 const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
 
@@ -1473,7 +1477,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const directPixelBlend = (brush.version >= 236 && brush.version <= 243) ||
       (brush.version >= 246 && brush.version <= 250)
     const dissolve = behavior.rendering?.pixelComposite === 'dissolve'
-    const perDabComposite = accumulation === 'directOver' && (directPixelBlend || dissolve)
+    const render = behavior.rendering
+    const ordinaryLighten = accumulation === 'directOver' && !effectiveErase &&
+      blendMode !== undefined && baseLightenModes.has(blendMode) &&
+      hasPixelAllanon236Scope({
+        ...brush,
+        version: 236,
+        behavior: {...behavior, rendering: {...render, blendMode: 'allanon'}},
+      })
+    const perDabComposite = accumulation === 'directOver' && (directPixelBlend || ordinaryLighten || dissolve)
     const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend)
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
