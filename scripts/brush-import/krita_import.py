@@ -2192,7 +2192,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('svgRasterizer','Captured SVG mask rasterized on white at1000px by bounded librsvg policy; Qt edge/indexed-gray rounding may differ. Local use and simple text are supported. Text uses installed fonts. External resources and filters are rejected.'if captured_svg_source else'Pinned official stock SVG rasterized on white at native1000px using librsvg; Qt SVG edge antialiasing may differ. General SVG uploads remain unsupported.'))
         # The predefined factory doubles the model scale; fromXMLLoadResult
         # doubles the resulting resource scale again on the live brush.
-        from legacy_radius872 import dom_double
         legacy_scale=4 if definition.get('BrushVersion','1')=='1' else 1
         scale=dom_double(definition.get('scale','1'),0)
         source_size=max(mask.size)*scale*legacy_scale
