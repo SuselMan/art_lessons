@@ -557,7 +557,7 @@ def gih(data, preserve_color=False):
     if native_cells is not None:
         result['nativePipeCells']=native_cells
     if zero_stride:
-        result.update(zeroStrideSelection=declared_sel0,zeroStrideMissingCells='ncells' not in params)
+        result.update(zeroStrideSelection=declared_sel0,zeroStrideMissingCells=cell_text is None)
     if demotion:result['rankZeroDemotion']=demotion
     if overwritten_angular:
         result['overwrittenAngular'] = 'selector' if dimensions is not None else 'constant'
