@@ -1,5 +1,5 @@
 """MyPaint JSON is retained as native base values and sensor mappings."""
-import json,math,io,struct
+import json,math,io,re,struct
 from pathlib import Path
 from PIL import Image
 from brush_contract import finalize_identity,compatibility
@@ -44,6 +44,14 @@ def _native_myb_payload(data):
     return data.partition(b'\0')[0].lstrip(b' \t\n\r')
 
 
+def _native_myb_v3(version):
+    # json_object_get_int parses the decimal prefix of strings and truncates
+    # numbers toward zero. We only need to distinguish the value 3.
+    if isinstance(version, str):
+        return re.match(r'[ \t\n\r\v\f]*\+?0*3(?![0-9])', version) is not None
+    return type(version) in (int, float) and 3 <= version < 4
+
+
 def could_register_raw_myb(data):
     """Reject clear libmypaint load failures during bundle version selection."""
     # Krita passes a C string to json-c. Its parser also accepts extensions
@@ -57,10 +65,7 @@ def could_register_raw_myb(data):
         return True
     if not isinstance(doc, dict):
         return False
-    version = doc.get('version')
-    if version is None:
-        return False
-    if type(version) in (float, int, bool) and not 3 <= version < 4:
+    if not _native_myb_v3(doc.get('version')):
         return False
     settings = doc.get('settings')
     if not isinstance(settings, dict):
@@ -81,7 +86,10 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
     native_krita = surface_policy == 'krita-legacy-v1'
     doc = _native_myb_document(_native_myb_payload(data)) if native_krita else json.loads(data)
-    if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
+    version = doc.get('version') if isinstance(doc, dict) else None
+    version_supported = _native_myb_v3(version) if native_krita else version == 3
+    if not version_supported or not isinstance(doc.get('settings'), dict):
+        raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
     malformed_settings = 0
