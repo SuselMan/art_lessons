@@ -295,11 +295,9 @@ def soft_circle(curve='0,0;1,1', diameter=60, size=256):
     Static source curve only; native resolution-dependent AA is not simulated.
     """
     if type(size) is not int or not 2<=size<=2048: raise ValueError('Soft curve raster size exceeds bounds')
-    if type(diameter) not in (int,float) or not math.isfinite(diameter) or not 0<diameter<=10000: raise ValueError('Invalid soft curve native diameter')
-    resolution=math.floor(diameter*4+.5)
-    if resolution<1: raise ValueError('Singular soft curve native resolution')
-    transfer=native_transfer(curve,resolution+2)
-    samples=([i/(resolution+1) for i in range(resolution+2)] if isinstance(transfer,list) else transfer['samples'])
+    if diameter == 0:
+        raise ValueError('A zero-diameter Soft mask requires procedural resizing')
+    resolution,samples=radial_curve_samples(curve,diameter)
     def sample(t):
         position=t*resolution;lower=min(resolution,int(position));fraction=position-lower
         return samples[lower]*(1-fraction)+samples[lower+1]*fraction

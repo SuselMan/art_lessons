@@ -62,8 +62,14 @@ class SoftScatterTests(unittest.TestCase):
     def test_malformed_and_singular_profiles_fail_without_fabricating_shape(self):
         for curve in ['', '0,0;0,1;', '0,0;.0000000000001,1;', '0,nan;1,0;']:
             with self.subTest(curve=curve),self.assertRaises(ValueError):soft_circle(curve)
-        for diameter in [0,-1,.001,math.inf,10001]:
+        for diameter in [0,-1,math.inf,10001]:
             with self.subTest(diameter=diameter),self.assertRaises(ValueError):soft_circle(diameter=diameter)
+
+    def test_positive_sub_resolution_bitmap_uses_first_sample(self):
+        image=soft_circle('0,.25;1,1',diameter=.001,size=9)
+        self.assertEqual(image.getpixel((4,4)),64)
+        self.assertEqual(image.getpixel((7,4)),64)
+        self.assertEqual(image.getpixel((0,0)),0)
 
     def test_axes_select_path_normal_or_independent_square_and_none_omits_scatter(self):
         definition='<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1"/></Brush>'
