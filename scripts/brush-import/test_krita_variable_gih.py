@@ -165,6 +165,27 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_tangent_lightness_wash_retains_selected_frame_alpha(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      original = rgba(2, 2)
+      data = pipe([frame(2, 2, bytes((0, 64, 128, 255))), frame(2, 2, original, 4)])
+      c, _ = self.imported(tmp, data, engine='tangentnormal', application=2,
+                           extra='<param name="PaintOpAction">2</param>'
+                                 '<param name="FlowValue">0</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['version'], 273)
+      self.assertEqual(d['flow'], 1)
+      self.assertEqual(d['tangentNormal']['alphaDarken'], 'creamy')
+      self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken')
+      tip = d['tip']
+      selected = tip['animation']['frames'][1]
+      self.assertEqual(self.source_bytes(c, selected, 2, 2), original[3::4])
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_tangent_lightness_keeps_selected_frame_geometry(self):
     with tempfile.TemporaryDirectory() as tmp:
       original = rgba(4, 2)

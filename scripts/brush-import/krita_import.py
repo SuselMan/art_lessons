@@ -1160,7 +1160,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if depth and _tangent_source_action(root)=='2':
             raise ValueError('Tangent Wash requires a root brush')
         from native_timing195 import _native_bool
-        native_root = depth == 0 and _allow_texture_material and _SOURCE_SCOPE.get() == ('tangentnormal', '1')
+        source_action = _SOURCE_SCOPE.get()[1]
+        native_root = depth == 0 and _allow_texture_material
         if native_root and params.get('brush_definition'):
             brush_node = next(node for node in root.findall('param') if node.get('name') == 'brush_definition')
             definition = xml(_qt_guard_text(brush_node))
@@ -1169,7 +1170,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe = gih(resource(filename, brush=True), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
-                if application in (1, 2, 3):
+                if application == 2 or source_action == '1' and application in (1, 3):
                     from native_ignored_options import strip_unused_native_flow
                     from native_mask190 import png_preset
                     flags = ('EraserMode', 'Krita/erase', 'Texture/Pattern/Enabled', 'MaskingBrush/Enabled',
@@ -1181,7 +1182,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     if (captured.get('CompositeOp', 'normal') != 'normal'
                             or captured.get('ColorSource/Type', 'plain') != 'plain'
                             or any(_native_bool(captured, key) for key in flags)):
-                        raise ValueError('Tangent color GIH requires ordinary Build-up compositing')
+                        raise ValueError('Tangent color GIH requires ordinary compositing')
                     # Reuse the native GIH selector and frame packing. The
                     # normal contributes solid color only for Lightness.
                     root.set('paintopid', 'paintbrush')
@@ -1189,6 +1190,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         if node.get('name') in ('paintop', 'PaintOpAction'):
                             root.remove(node)
                     ET.SubElement(root, 'param', name='PaintOpAction').text = '1'
+                    # Tangent paintAt updates painter opacity; it never applies its Flow option.
                     strip_unused_native_flow(root)
                     ET.SubElement(root, 'param', name='FlowUseCurve').text = 'false'
                     ET.SubElement(root, 'param', name='FlowValue').text = '1'
@@ -1216,7 +1218,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                             raise ValueError('Tangent Lightness GIH requires an ordinary selector')
                         normal = tangent_options(params)
                         descriptor['tangentNormal'] = normal
-                        descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
+                        if source_action != '1':
+                            from tangent_wash136 import tangent_wash136_scope
+                            descriptor['version'] = 273
+                            normal['alphaDarken'] = 'creamy'
+                            rendering['accumulation'] = 'alphaDarken'
+                            if not tangent_wash136_scope(descriptor):
+                                raise ValueError('Tangent Lightness Wash requires an ordinary equal-size GIH')
+                        else:
+                            descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
                         detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha and geometry.'
                     else:
                         detail = 'The selected ImageStamp RGB or mapped Gradient supplies the dab color.'

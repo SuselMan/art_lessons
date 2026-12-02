@@ -82,6 +82,12 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
      ||!n(value.flow,0,1)||!isBrushCurve(value.flowByPressure,1,256,true))return false
    const textured=value.texture!==undefined
    if(textured&&!isTangentScalarTexture(value.texture))return false
+   const material=tip.material, animation=tip.animation
+   const lightness=material!==undefined
+   if(lightness&&(timed||textured||tip.alphaThreshold!==undefined||tip.color!==undefined||tip.imageSampling!==undefined
+     ||!obj(material)||material.kind!=='lightness'||material.strength!==1
+     ||animation!==undefined&&(!obj(animation)||animation.geometry!==undefined
+       ||!['incremental','random','pressure','velocity'].includes(String(animation.mode)))))return false
    const projected={...behavior}
    if(projected.erase!==undefined&&projected.erase!==true)return false
    delete projected.erase
@@ -101,7 +107,14 @@ export function hasTangentNormalWash136Scope(value:unknown,policy?:BrushStructur
    delete options.alphaDarken
    options.version=1
    if(options.direction==='rotation')options.direction='tilt'
-   return hasTangentNormalWash136Scope({...value,texture:undefined,version:geometry,behavior:projected,tangentNormal:options,flow:1,flowByPressure:[[0,1],[1,1]]})
+   const projectedTip={...tip}
+   if(lightness){
+     delete projectedTip.material
+     delete projectedTip.animation
+     // Validate the same bitmap fields using the ordinary alpha mask contract.
+     projectedTip.imageSampling={kind:'integer-pyramid',signal:'inverse-gray'}
+   }
+   return hasTangentNormalWash136Scope({...value,tip:projectedTip,texture:undefined,version:geometry,behavior:projected,tangentNormal:options,flow:1,flowByPressure:[[0,1],[1,1]]})
  }
  if(!obj(value)||!obj(value.tip)||!obj(value.behavior)||!obj(value.tangentNormal)||typeof value.tangentNormal.direction!=='string'||!isTangentNormalOptions(value.tangentNormal,stationary||value.version===209,value.version===217))return false
  const t=value.tip,b=value.behavior,g=t.profile,r=b.rendering

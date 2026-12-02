@@ -22,6 +22,16 @@ def tangent_wash136_scope(d):
         if textured:
             from krita_tangent_normal import is_tangent_scalar_texture
             if not is_tangent_scalar_texture(d['texture']):return False
+        tip=dict(t)
+        if 'material' in tip:
+            material=tip.pop('material')
+            animation=tip.pop('animation',None)
+            if (timed or textured or any(k in tip for k in ('alphaThreshold','color','imageSampling'))
+                    or not obj(material) or material.get('kind')!='lightness' or material.get('strength')!=1
+                    or animation is not None and (not obj(animation) or 'geometry' in animation
+                        or animation.get('mode') not in ('incremental','random','pressure','velocity'))):
+                return False
+            tip['imageSampling']={'kind':'integer-pyramid','signal':'inverse-gray'}
         projected=dict(b)
         if 'erase' in projected and projected.pop('erase') is not True:return False
         for key in ('modulations','dynamics'):
@@ -37,7 +47,7 @@ def tangent_wash136_scope(d):
         elif not timed and 'sharpnessChecked' in v:return False
         geometry=209 if point else 207 if t.get('kind')=='bitmap' else 206 if t.get('aspect')!=1 else 136
         if options.get('direction')=='rotation':options['direction']='tilt'
-        geometry_descriptor={**d,'version':geometry,'behavior':projected,'tangentNormal':options,'flow':1,'flowByPressure':[[0,1],[1,1]]}
+        geometry_descriptor={**d,'tip':tip,'version':geometry,'behavior':projected,'tangentNormal':options,'flow':1,'flowByPressure':[[0,1],[1,1]]}
         geometry_descriptor.pop('texture',None)
         return tangent_wash136_scope(geometry_descriptor)
     g=t.get('profile');r=b.get('rendering')
