@@ -4259,6 +4259,28 @@ def _manifest_bundle_members(archive, names):
     return [member for member in names if member in registered]
 
 
+def _bundle_current_presets(names):
+    current={}
+    for member in sorted(names):
+        resource_type, _, filename=member.partition('/')
+        if not filename.lower().endswith(('.kpp','.myb')):
+            continue
+        versioned=re.fullmatch(r'(.*)\.([0-9]+)\.(.+)', filename)
+        if versioned:
+            basename, version, suffix=versioned.groups()
+            digits=version.lstrip('0')
+            version=int(digits or '0') if len(digits)<=10 else 0
+            if version>2147483647:
+                version=0
+        else:
+            basename, _, suffix=PurePosixPath(filename).name.partition('.')
+            version=-1
+        key=(resource_type,basename+suffix)
+        if key not in current or version>=current[key][0]:
+            current[key]=(version,member)
+    return sorted(member for _,member in current.values())
+
+
 def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_input=False, timed_input=None):
     # None is the new shared CLI/API/stock default, False is explicit legacy.
     default_policy=DEFAULT_NATIVE_INPUT_POLICY if timed_input is None else None
@@ -4303,7 +4325,11 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         prepared_svg_names={PurePosixPath(n).name for n in resources if n.lower().endswith('.svg')}
         resources.update({n:_ArchiveResource(archive,n) for n in names if n.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')) or (n.lower().endswith('.svg') and PurePosixPath(n).name not in prepared_svg_names)})
         resources.archive_keys.update(key for key,value in resources.items() if isinstance(value,_ArchiveResource))
-        for name in sorted(n for n in names if n.lower().endswith(('.kpp','.myb'))):
+        if 'META-INF/manifest.xml' in archive_names:
+            presets=_bundle_current_presets(names)
+        else:
+            presets=sorted(n for n in names if n.lower().endswith(('.kpp','.myb')))
+        for name in presets:
             try:
                 if name.lower().endswith('.myb'):
                     raw=archive.read(name)
