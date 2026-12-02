@@ -4115,6 +4115,7 @@ class _BundleResources(dict):
         super().__init__(values)
         self.pattern_resources = dict(patterns or {})
         self.abr_resources = dict(abr or {})
+        self.gradient_resources = {}
         self.archive_keys = set()
 
 
@@ -4209,6 +4210,9 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         if len(set(names))!=len(names) or any(n.startswith('/') or '\\' in n or '..' in PurePosixPath(n).parts for n in names):
             raise ValueError('Unsafe or duplicate Krita bundle member')
         resources=_BundleResources(external or {})
+        resources.gradient_resources.update({n: _ArchiveResource(archive, n) for n in names
+                                             if 'gradients' in PurePosixPath(n).parts[:-1]
+                                             and n.lower().endswith(('.svg', '.ggr'))})
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
         resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their

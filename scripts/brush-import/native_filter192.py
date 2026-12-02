@@ -174,7 +174,7 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
     return table
 
 
-def _linked_svg_gradient(props, resources):
+def _linked_gradient(props, resources):
     import hashlib
     from pathlib import PurePosixPath
     from krita_import import _ArchiveResource, xml
@@ -182,9 +182,12 @@ def _linked_svg_gradient(props, resources):
     digest = props.get('md5sum', '').lower()
     name = props.get('gradientName', '')
     matches = {}
-    for key, value in (resources or {}).items():
+    resources = {} if resources is None else resources
+    candidates = ChainMap(getattr(resources, 'gradient_resources', {}), resources)
+    for key, value in candidates.items():
         path = PurePosixPath(key)
-        if path.suffix.lower() != '.svg' or 'gradients' not in path.parts[:-1]:
+        suffix = path.suffix.lower()
+        if suffix not in ('.svg', '.ggr') or 'gradients' not in path.parts[:-1]:
             continue
         if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
             continue
@@ -192,18 +195,22 @@ def _linked_svg_gradient(props, resources):
         if len(raw) > 1024 * 1024:
             continue
         checksum = hashlib.md5(raw).hexdigest()
+        if digest != checksum and not name:
+            continue
+        try:
+            stops, gradient_name = (_svg_gradient_stops(raw, xml) if suffix == '.svg'
+                                    else _ggr_gradient_stops(raw))
+        except (ValueError, ET.ParseError):
+            if digest == checksum:
+                raise
+            continue
         if digest == checksum:
-            return _svg_gradient_stops(raw, xml)[0]
-        if name:
-            try:
-                stops, gradient_id = _svg_gradient_stops(raw, xml)
-            except (ValueError, ET.ParseError):
-                continue
-            if name in (gradient_id, path.stem):
-                matches[checksum] = stops
+            return stops
+        if name in (gradient_name, path.stem):
+            matches[checksum] = stops
     if len(matches) == 1:
         return next(iter(matches.values()))
-    raise ValueError('Missing or ambiguous linked Gradient Map SVG')
+    raise ValueError('Missing or ambiguous linked Gradient Map resource')
 
 
 def _svg_gradient_stops(raw, xml):
@@ -235,6 +242,39 @@ def _svg_gradient_stops(raw, xml):
     return stops, gradient.get('id', '')
 
 
+def _ggr_gradient_stops(raw):
+    lines = raw.decode('utf-8-sig').splitlines()
+    if len(lines) < 3 or lines[0] != 'GIMP Gradient':
+        raise ValueError('Invalid linked Gradient Map GGR')
+    name = lines[1][6:] if lines[1].startswith('Name: ') else ''
+    count_line = 2 if lines[1].startswith('Name: ') else 1
+    count = int(lines[count_line])
+    if not 1 <= count <= 256 or len(lines) <= count_line + count:
+        raise ValueError('Invalid linked Gradient Map segment count')
+
+    # Krita v1 converts the two endpoints of every segment to stops.
+    stops = []
+    for line in lines[count_line + 1:count_line + count + 1]:
+        fields = line.split()
+        if len(fields) not in (13, 15):
+            raise ValueError('Invalid linked Gradient Map segment')
+        start, midpoint, end = map(float, fields[:3])
+        if not 0 <= start <= midpoint <= end <= 1:
+            raise ValueError('Invalid linked Gradient Map segment positions')
+        types = tuple(map(int, fields[13:])) or (0, 0)
+        if any(kind not in (0, 2, 4) for kind in types):
+            raise ValueError('Linked Gradient Map requires fixed or transparent GGR endpoints')
+        for offset, rgba, kind in zip((start, end), (fields[3:7], fields[7:11]), types):
+            channels = tuple(map(float, rgba))
+            if any(not 0 <= channel <= 1 for channel in channels):
+                raise ValueError('Invalid linked Gradient Map endpoint color')
+            rgb = tuple(int(channel * 255 + .5) for channel in channels[:3])
+            stop = (offset, rgb, channels[3] if kind == 0 else 0)
+            if not stops or stop != stops[-1]:
+                stops.append(stop)
+    return stops, name
+
+
 def _gradient_map(root, resources):
     from krita_import import xml
     from krita_cdl_color import cdl_channels_to_srgb
@@ -246,7 +286,7 @@ def _gradient_map(root, resources):
         raise ValueError('Gradient Map requires Blend or Nearest')
     nearest = mode == '1'
     if config.get('version', '1') == '1':
-        return _gradient_stop_table(_linked_svg_gradient(props, resources), nearest)
+        return _gradient_stop_table(_linked_gradient(props, resources), nearest)
     if config.get('version') != '2':
         raise ValueError('Unsupported Gradient Map configuration version')
     gradient = xml(props.get('gradientXML') or '<missing/>')
