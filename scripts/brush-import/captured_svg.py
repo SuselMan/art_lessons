@@ -42,6 +42,60 @@ def _length(value):
     if not math.isfinite(n)or n<=0 or n>4096:raise ValueError('SVG dimension exceeds limit')
     return n
 
+def _style_declarations(text):
+    declarations = {}
+    for declaration in text.split(';'):
+        if not declaration.strip():
+            continue
+        key, separator, value = declaration.partition(':')
+        key = key.strip()
+        if not separator or key not in STYLE | TEXT_ATTRS or key in declarations:
+            raise ValueError('Unsupported SVG style')
+        declarations[key] = value.strip()
+    return declarations
+
+
+CSS_SELECTOR = re.compile(r'(?P<tag>[A-Za-z][A-Za-z0-9]*)?(?:(?P<sigil>[.#])(?P<name>[A-Za-z_][A-Za-z0-9_-]*))?')
+CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
+
+
+def _read_style_rules(node, rules):
+    if len(node) or set(node.attrib) - {'type'} or node.get('type', 'text/css').lower() != 'text/css':
+        raise ValueError('Unsupported SVG stylesheet')
+    tail = (node.text or '').strip()
+    while tail:
+        rule = CSS_RULE.match(tail)
+        if not rule:
+            raise ValueError('Unsupported SVG stylesheet')
+        if len(rule[0]) > 4096:
+            raise ValueError('SVG stylesheet declaration limit')
+        declarations = _style_declarations(rule[2])
+        for item in rule[1].split(','):
+            selector = CSS_SELECTOR.fullmatch(item.strip())
+            if not selector or not selector[0]:
+                raise ValueError('Unsupported SVG stylesheet selector')
+            tag, sigil, name = selector.groups()
+            priority = (sigil == '#', sigil == '.', tag is not None, len(rules))
+            rules.append((tag, sigil, name, priority, declarations))
+            if len(rules) > 256:
+                raise ValueError('SVG stylesheet rule limit')
+        tail = tail[rule.end():].lstrip()
+
+
+def _stylesheet_attributes(rules, tag, node_id, classes):
+    winners = {}
+    for selector_tag, sigil, name, priority, declarations in rules:
+        if selector_tag and selector_tag != tag:
+            continue
+        if (sigil == '#' and name != node_id) or (sigil == '.' and name not in classes):
+            continue
+        for key, value in declarations.items():
+            previous = winners.get(key)
+            if previous is None or priority > previous[0]:
+                winners[key] = (priority, value)
+    return {key: value for key, (_, value) in winners.items()}
+
+
 def sanitize_svg(data,policy):
     if not isinstance(data,bytes)or not data or len(data)>MAX_INPUT:raise ValueError('SVG input exceeds limit')
     # Expat entities/DOCTYPE are disallowed before parsing, including UTF16/32.
@@ -68,13 +122,20 @@ def sanitize_svg(data,policy):
     nodes=list(root.iter())
     ids={};refs=[];text_chars=0
     parents={child:parent for parent in nodes for child in parent}
+    rules = []
     for node in nodes:
         tag=node.tag
         if tag.startswith('{'+SVG+'}'):tag=tag[len(SVG)+2:]
-        if tag not in TAGS:raise ValueError('Unsupported SVG element: '+tag)
-        node.tag=tag
         parent=parents.get(node)
         parent_is_text=parent is not None and parent.tag in TEXT_TAGS
+        if tag == 'style' and parent is not None and not parent_is_text:
+            if (node.tail or '').strip():
+                raise ValueError('SVG text outside text elements')
+            _read_style_rules(node, rules)
+            parent.remove(node)
+            continue
+        if tag not in TAGS:raise ValueError('Unsupported SVG element: '+tag)
+        node.tag=tag
         if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
             raise ValueError('Unsupported SVG text structure')
         if (tag not in TEXT_TAGS and (node.text or '').strip()) or (not parent_is_text and (node.tail or '').strip()):
@@ -88,16 +149,11 @@ def sanitize_svg(data,policy):
             if 'href' in raw:raise ValueError('Duplicate SVG href')
             raw['href']=raw.pop(XLINK_HREF)
         if tag=='use' and 'href' not in raw:raise ValueError('Missing SVG use href')
-        style=raw.pop('style',None)
-        if style:
-            declarations={}
-            for declaration in style.split(';'):
-                if not declaration.strip():continue
-                key,sep,value=declaration.partition(':');key=key.strip()
-                if not sep or (key not in STYLE and not (tag in TEXT_TAGS and key in TEXT_ATTRS)) or key in declarations:raise ValueError('Unsupported SVG style')
-                declarations[key]=value.strip()
-            # Qt SVG applies inline style after presentation attributes.
-            raw.update(declarations)
+        classes = set(raw.pop('class', '').split())
+        style = raw.pop('style', '')
+        # Qt SVG resolves styles in document order, between attributes and inline style.
+        raw.update(_stylesheet_attributes(rules, tag, raw.get('id'), classes))
+        raw.update(_style_declarations(style))
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
             if key in TEXT_ATTRS and tag in TEXT_TAGS:
@@ -124,7 +180,7 @@ def sanitize_svg(data,policy):
             # Reject nonfinite/huge numeric coordinates before native parser.
             if key in NUMERIC_ATTRS and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
             node.set(key,value)
-    graph={node:list(node) for node in nodes}
+    graph={node:list(node) for node in root.iter()}
     for node,ref,kind in refs:
         target=ids.get(ref)
         if target is None or target.tag not in REFERENCE_TARGETS[kind]:raise ValueError('Invalid SVG local reference')

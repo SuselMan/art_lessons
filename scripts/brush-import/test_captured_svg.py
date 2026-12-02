@@ -77,6 +77,22 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertEqual(im.getpixel((0,0)),(0,0,255,255))
   external=data.replace(b'fill:#0000ff',b'fill:url(https://example.invalid/a)')
   with self.assertRaises(ValueError):sanitize_svg(external,'captured-image-v1')
+ def test_stylesheet_cascade_follows_qt_document_order(self):
+  data = (b'<svg width="4" height="2"><rect width="1" height="2" fill="red"/>'
+          b'<style>rect{fill:blue}.paint{fill:yellow}#accent{fill:purple}.paint{fill:orange}</style>'
+          b'<rect x="1" width="1" height="2" class="paint" fill="red"/>'
+          b'<rect x="2" width="1" height="2" id="accent" class="paint" fill="red"/>'
+          b'<rect x="3" width="1" height="2" id="inline" class="paint" style="fill:green"/>'
+          b'</svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertNotIn(b'<style', sanitized)
+  image = captured_svg(data, 'captured-image-v1')
+  self.assertEqual(list(image.crop((0, 0, 4, 1)).getdata()),
+                   [(255, 0, 0, 255), (255, 165, 0, 255), (128, 0, 128, 255), (0, 128, 0, 255)])
+  external = data.replace(b'fill:orange', b'fill:url(https://example.invalid/a)')
+  with self.assertRaisesRegex(ValueError, 'External SVG reference'):
+   sanitize_svg(external, 'krita-mask-v1')
+
  def test_local_use_renders_referenced_geometry_in_both_policies(self):
   data=b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2"><defs><g id="a"><rect width="1" height="2" fill="black"/></g></defs><use href="#a" x="1"/><use xlink:href="#a" x="3"/></svg>'
   im=captured_svg(data,'captured-image-v1')
