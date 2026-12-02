@@ -25,6 +25,15 @@ class CommonSensorCurves(unittest.TestCase):
                 controls = sensor_controls(params, option, [])
                 self.assertEqual([c['curve'] for c in controls], [native_transfer("0,1;1,0;"), [[0,0],[1,1]]])
 
+    def test_duplicate_sensor_uses_last_value_and_proposes_common_curve(self):
+        definition = ('<params id="sensorslist"><ChildSensor id="pressure"/>'
+                      '<ChildSensor id="speed"/><ChildSensor id="pressure">'
+                      '<curve>0,1;1,0;</curve></ChildSensor></params>')
+        params = {'SizeSensor': definition}
+        controls = sensor_controls(params, 'Size', [])
+        self.assertEqual([c['control'] for c in controls], ['speed', 'pressure'])
+        self.assertEqual([c['curve'] for c in controls], [native_transfer('0,1;1,0;')] * 2)
+
     def test_empty_list_loads_pressure_with_legacy_curve_and_roundtrips(self):
         settings = ('<param name="PaintOpAction">1</param><param name="PressureThickness">true</param>'
                     '<param name="ThicknessSensor"><![CDATA[<params id="sensorslist"/>]]></param>'

@@ -7,7 +7,13 @@ IDENTITY = '0,0;1,1;'
 def sensor_nodes(definition, parse_xml):
     root = parse_xml(definition or PRESSURE)
     if 'sensorslist' in definition:
-        return root.findall('ChildSensor') or [parse_xml(PRESSURE)]
+        nodes = root.findall('ChildSensor')
+        if len(nodes) > 32:
+            raise ValueError('Krita sensor count limit')
+        # KisKritaSensorPack rereads a repeated ID into the same sensor.
+        # Keep the last occurrence in XML order for the proposed common curve.
+        last = {node.get('id'): index for index, node in enumerate(nodes)}
+        return [node for index, node in enumerate(nodes) if last[node.get('id')] == index] or [parse_xml(PRESSURE)]
     return [root]
 
 

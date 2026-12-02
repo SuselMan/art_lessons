@@ -737,9 +737,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         if not isinstance(custom,str) or custom.lower() not in ('true','false','1','0'):
             raise ValueError('Unsupported noncanonical '+custom_key)
     sensors=sensor_nodes(sensor_definition,xml)
-    if len(sensors)>32: raise ValueError('Krita sensor count limit')
     ids=[node.get('id') for node in sensors]
-    if len(ids)!=len(set(ids)): raise ValueError('Duplicate Krita sensor')
     mode=sensor_curve_mode(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
     scaling_count=sum(name not in ('fuzzy','fuzzystroke','ascension','drawingangle','rotation') for name in ids)
