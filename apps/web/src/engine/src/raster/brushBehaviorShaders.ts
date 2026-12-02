@@ -530,6 +530,25 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
 `
   return BRUSH_COMPOSITE_FRAG.replace(BRUSH_BLEND_GLSL, modulo + createBrushBlendGLSL())
     .replace('vec3 blend=brushBlend(b,pigment,u_blend);', `
+ // Krita 3.1 Grain uses 127 as the RGBA8 midpoint. Parallel rounds
+ // each byte reciprocal before calculating the harmonic mean.
+ if(u_blend>=280.0&&u_blend<=282.0){
+   vec3 dst=floor(clamp(b,0.0,1.0)*255.0+0.5);
+   vec3 src=floor(clamp(pigment,0.0,1.0)*255.0+0.5);
+   vec3 rgb;
+   if(u_blend==280.0){
+     rgb=dst+src-127.0;
+   }else if(u_blend==281.0){
+     rgb=dst-src+127.0;
+   }else{
+     vec3 dstReciprocal=mix(vec3(255.0),floor(65025.0/max(dst,1.0)+0.5),step(vec3(1.0),dst));
+     vec3 srcReciprocal=mix(vec3(255.0),floor(65025.0/max(src,1.0)+0.5),step(vec3(1.0),src));
+     rgb=floor(130050.0/(dstReciprocal+srcReciprocal));
+   }
+   vec3 source=mix(pigment,clamp(rgb/255.0,0.0,1.0),base.a);
+   gl_FragColor=vec4(source*alpha+base.rgb*(1.0-alpha),alpha+base.a*(1.0-alpha));
+   return;
+ }
  // Alpha Darken and Marker share creamy alpha and differ in straight RGB weighting.
  if(u_blend==119.0||u_blend==120.0){
    float opacity=u_rawAlphaControl.x,flow=u_rawAlphaControl.y,average=u_rawAlphaControl.z;

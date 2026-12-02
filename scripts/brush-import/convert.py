@@ -1124,7 +1124,8 @@ def portable_bundle(path,catalog):
         penumbra_render=penumbra_behavior.get('rendering') if isinstance(penumbra_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==248 or isinstance(penumbra_render,dict) and penumbra_render.get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD')):
             from pixel_penumbra248 import pixel_penumbra248_scope
-            if depth or not pixel_penumbra248_scope(d):raise ValueError('Invalid PixelPenumbra248 scope')
+            from dyna_scope import dyna210_scope
+            if depth or not (isinstance(penumbra_render,dict) and penumbra_render.get('blendMode')=='pixelBehind' and dyna210_scope(d) or pixel_penumbra248_scope(d)):raise ValueError('Invalid PixelPenumbra248 scope')
         interpolation_behavior=d.get('behavior') if isinstance(d,dict) else None
         interpolation_render=interpolation_behavior.get('rendering') if isinstance(interpolation_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==246 or isinstance(interpolation_render,dict) and interpolation_render.get('blendMode') in ('interpolation','interpolation2x')):
@@ -1144,7 +1145,8 @@ def portable_bundle(path,catalog):
         parallel_render=parallel_behavior.get('rendering') if isinstance(parallel_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==242 or isinstance(parallel_render,dict) and parallel_render.get('blendMode')=='parallel'):
             from pixel_parallel242 import pixel_parallel242_scope
-            if depth or not pixel_parallel242_scope(d):raise ValueError('Invalid PixelParallel242 scope')
+            from dyna_scope import dyna210_scope
+            if depth or not (dyna210_scope(d) or pixel_parallel242_scope(d)):raise ValueError('Invalid PixelParallel242 scope')
         geom_behavior=d.get('behavior') if isinstance(d,dict) else None
         geom_render=geom_behavior.get('rendering') if isinstance(geom_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==241 or isinstance(geom_render,dict) and geom_render.get('blendMode')=='geometricMean'):
@@ -1169,7 +1171,8 @@ def portable_bundle(path,catalog):
         grain_render=grain_behavior.get('rendering') if isinstance(grain_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==237 or isinstance(grain_render,dict) and grain_render.get('blendMode') in ('grainMerge','grainExtract')):
             from pixel_grain237 import pixel_grain237_scope
-            if depth or not pixel_grain237_scope(d):raise ValueError('Invalid PixelGrain237 scope')
+            from dyna_scope import dyna210_scope
+            if depth or not (dyna210_scope(d) or pixel_grain237_scope(d)):raise ValueError('Invalid PixelGrain237 scope')
         allanon_behavior=d.get('behavior') if isinstance(d,dict) else None
         allanon_render=allanon_behavior.get('rendering') if isinstance(allanon_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==236 or isinstance(allanon_render,dict) and allanon_render.get('blendMode')=='allanon'):

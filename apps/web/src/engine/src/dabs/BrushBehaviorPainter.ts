@@ -816,7 +816,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
       const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??render?.pixelComposite??render?.blendMode
       const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
-      gl.uniform1f(c.u_blend,code)
+      // Krita 3.1 used a different midpoint and reciprocal rule for these RGB operators.
+      const legacyCode = brush.version===278 && brush.dyna ?
+        finalMode==='grainMerge'?280:finalMode==='grainExtract'?281:finalMode==='parallel'?282:code : code
+      gl.uniform1f(c.u_blend,legacyCode)
       if ((brush.particle||brush.grid) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
         // Particle and Grid have no flow or pressure-opacity option. Wash projects the
         // stroke opacity at merge time, while Build-up applies it per request.
@@ -1276,16 +1279,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if((brush.version===250||['easyDodge','easyBurn'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelEasy250Scope(brush)||effectiveErase))throw Error('Invalid PixelEasy250 scope')
     if((brush.version===247||['pNormA','pNormB'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPNorm247Scope(brush)||effectiveErase))throw Error('Invalid PixelPNorm247 scope')
     if((brush.version===249||['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(brush.behavior?.rendering?.blendMode??''))&&!(brush.behavior?.rendering?.blendMode==='softLightPhotoshop'&&hasDyna210Scope(brush))&&(!hasPixelSoftVariants249Scope(brush)||effectiveErase))throw Error('Invalid PixelSoftVariants249 scope')
-    if((brush.version===248||['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||effectiveErase))throw Error('Invalid PixelPenumbra248 scope')
+    if((brush.version===248||['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(effectiveErase||!(brush.behavior?.rendering?.blendMode==='pixelBehind'&&hasDyna210Scope(brush)||hasPixelPenumbra248Scope(brush))))throw Error('Invalid PixelPenumbra248 scope')
     if((brush.version===246||['interpolation','interpolation2x'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelInterpolation246Scope(brush)||effectiveErase))throw Error('Invalid PixelInterpolation246 scope')
     if((brush.version===245||['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelQuadratic245Scope(brush)||effectiveErase))throw Error('Invalid PixelQuadratic245 scope')
     if((brush.version===243||['gammaDark','gammaLight','gammaIllumination'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGamma243Scope(brush)||effectiveErase))throw Error('Invalid PixelGamma243 scope')
-    if((brush.version===242||brush.behavior?.rendering?.blendMode==='parallel')&&(!hasPixelParallel242Scope(brush)||effectiveErase))throw Error('Invalid PixelParallel242 scope')
+    if((brush.version===242||brush.behavior?.rendering?.blendMode==='parallel')&&(effectiveErase||!(hasDyna210Scope(brush)||hasPixelParallel242Scope(brush))))throw Error('Invalid PixelParallel242 scope')
     if((brush.version===241||brush.behavior?.rendering?.blendMode==='geometricMean')&&(!hasPixelGeometricMean241Scope(brush)||effectiveErase))throw Error('Invalid PixelGeometricMean241 scope')
     if((brush.version===240||brush.behavior?.rendering?.blendMode==='arcTangent')&&(!hasPixelArcTangent240Scope(brush)||effectiveErase))throw Error('Invalid PixelArcTangent240 scope')
     if((brush.version===239||brush.behavior?.rendering?.blendMode==='additiveSubtractive')&&(!hasPixelAdditiveSubtractive239Scope(brush)||effectiveErase))throw Error('Invalid PixelAdditiveSubtractive239 scope')
     if((brush.version===238||brush.behavior?.rendering?.blendMode==='negation')&&(!hasPixelNegation238Scope(brush)||effectiveErase))throw Error('Invalid PixelNegation238 scope')
-    if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelGrain237Scope(brush)||effectiveErase))throw Error('Invalid PixelGrain237 scope')
+    if((brush.version===237||['grainMerge','grainExtract'].includes(brush.behavior?.rendering?.blendMode??''))&&(effectiveErase||!(hasDyna210Scope(brush)||hasPixelGrain237Scope(brush))))throw Error('Invalid PixelGrain237 scope')
     if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush,true)||effectiveErase))throw Error('Invalid PixelAllanon236 scope')
     if((brush.version===233||brush.version===277)&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')

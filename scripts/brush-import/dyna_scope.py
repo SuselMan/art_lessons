@@ -2,10 +2,10 @@
 import math
 from color_smudge193 import NATIVE_MODES
 
-# Dyna uses the shared colour compositor. Special blend operators are
-# admitted separately by the corresponding engine scope.
+# Behind uses the stroke compositor's source-under operator.
 DYNA_BLEND_MODES={key:mode for key,mode in NATIVE_MODES.items()
-                  if mode not in {'erase','behind','parallel','grainMerge','grainExtract','negation'}}
+                  if mode not in {'erase','behind','negation'}}
+DYNA_BLEND_MODES['behind']='pixelBehind'
 DYNA_BLEND_MODES['soft_light']='softLightPhotoshop'
 DYNA_BLENDS=frozenset(DYNA_BLEND_MODES.values())
 

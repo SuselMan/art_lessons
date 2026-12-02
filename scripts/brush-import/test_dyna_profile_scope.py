@@ -106,6 +106,28 @@ class DynaProfileScope(unittest.TestCase):
    self.assertEqual(behavior['rendering']['blendMode'],'softLightPhotoshop')
    self.assertEqual(behavior['rendering']['accumulation'],'alphaDarken')
 
+ def test_legacy_composites_survive_portable_import(self):
+  from krita_import import convert_krita
+  from test_krita import kpp
+  modes={'behind':'pixelBehind','grain_merge':'grainMerge',
+         'grain_extract':'grainExtract','parallel':'parallel'}
+  for mode,blend in modes.items():
+   for action,accumulation in ((1,'directOver'),(2,'alphaDarken')):
+    with self.subTest(mode=mode,action=action), tempfile.TemporaryDirectory() as tmp:
+     root=Path(tmp)
+     path=root/'dyna.kpp'
+     fields=f'<param name="PaintOpAction">{action}</param>'
+     path.write_bytes(kpp(engine='dynabrush',mode=mode,resources=fields))
+     native=Catalog(root/'native')
+     convert_krita(path,native)
+     self.assertFalse(native.skipped)
+     bundle=root/'portable.json'
+     bundle.write_text(json.dumps({'library':native.write(),'assets':{}}))
+     out=Catalog(root/'out')
+     portable_bundle(bundle,out)
+     render=out.brushes[0]['descriptor']['behavior']['rendering']
+     self.assertEqual((render['blendMode'],render['accumulation']),(blend,accumulation))
+
  def test_portable_bundle_rejects_an_unproven_second_circle(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);path=native_preset(root,'')
