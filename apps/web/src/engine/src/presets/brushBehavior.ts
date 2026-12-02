@@ -33,6 +33,7 @@ import type { BrushDescriptor, BrushDynamic, BrushDynamicTarget, Dab } from '@gr
 import { brushDabRandom, brushDabSeed, brushStampsForDab, curveAt, type BrushStamp } from './digitalBrushPresets'
 /** Logical gesture state: never derives randomness or dynamics from a frame/batch. */
 export interface BrushBehaviorState {
+  pixelPrecisionDab?: import('../dabs/pixelPrecision').PixelPrecisionDab
   /** Cloneable gesture identity survives RibbonScratch spill and replay. */
   imageErase262Signature?:string
   autoGeneratorSignature?:string

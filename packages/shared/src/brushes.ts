@@ -1107,6 +1107,14 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const wideDeform = hasDeformWide214Scope(d) || d.version===270 && hasDeformTimer160Scope(d)
         || stationary195 && hasWideStationaryDeformSpacing(d)
       if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
+      if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== 'stamp'
+        || ![27, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 148].includes(Number(d.version))
+        || d.tip.kind !== 'procedural' || !record(d.tip.profile) || d.tip.profile.kind !== 'standard'
+        || ['mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle',
+          'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet'].some(k => d[k] !== undefined)
+        || ['mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
+        || ['autoNoise', 'autoShape', 'alphaThreshold', 'generatorSize', 'imageSampling', 'color',
+          'material', 'animation'].some(k => record(d.tip) && d.tip[k] !== undefined))) return false
       if(d.behavior.clockRead!==undefined&&!mask190)return false
       if(!mask190&&d.behavior.dual&&(d.behavior.dual.brush.behavior?.clockRead!==undefined||d.behavior.dual.brush.version>=132&&hasTimeControl132(d.behavior.dual.brush.behavior))&&!isIndependentChildClock132Pair(d))return false
       if(!mask190&&d.behavior.rendering?.blendMode==='hardMixPhotoshop'&&(Number(d.version)<102||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
@@ -1115,6 +1123,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if (!mask190&&d.behavior.sequentialRandom && !isBrushSequentialXYCompatible(d as unknown as BrushDescriptor)) return false
       const secondary = d.behavior.dual?.brush
       if(secondary?.version===194)return false
+      if(secondary?.behavior?.precision!==undefined)return false
       if(secondary&&mask190){
         const probe={schemaVersion:1,assets:value.assets,brushes:[{name:'secondary',source:b.source,warnings:[],descriptor:secondary}],skipped:[]}
         if(!isBrushLibraryWithMaskContext(probe,limits,maskRoot??d))return false

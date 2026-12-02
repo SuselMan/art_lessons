@@ -3754,6 +3754,31 @@ def preset(data,name,catalog,external,depth=0,**options):
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
         from krita_tilt215 import finalize_native_tilt
         finalize_native_tilt(result['descriptor'])
+        if engine == 'paintbrush' and depth == 0:
+            from pixel_precision import read_pixel_precision, supports_pixel_precision
+            precision_keys = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoPrecisionEnabled',
+                              'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
+            if any(key in params for key in precision_keys[:2]):
+                controls = {p.get('name'): _qt_guard_text(p) for p in root.findall('param')
+                            if p.get('name') in precision_keys}
+                try:
+                    precision = read_pixel_precision(controls)
+                except ValueError as exc:
+                    precision = None
+                    note = compatibility('pixelPrecision', str(exc), 'unsupported')
+                else:
+                    note = None
+                if precision is not None:
+                    descriptor = result['descriptor']
+                    if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor):
+                        descriptor['behavior']['precision'] = precision
+                        finalize_identity(descriptor, data)
+                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for the deterministic standard generator. Placed GPU geometry approximates native integer allocation.')
+                    else:
+                        note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the deterministic standard Pixel tip scope.', 'unsupported')
+                if note is not None:
+                    result['compatibility'].append(note)
+                    result['warnings'].append(note['feature'] + ': ' + note['detail'])
         from gih_random234 import validate_random_bank
         def validate_banks(descriptor):
             validate_random_bank(descriptor['tip'],lambda ref:catalog.assets[ref]['size'])

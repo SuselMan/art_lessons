@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import type { BehaviorPlaced } from '../presets/brushBehavior'
+import { applyPixelPrecision } from './pixelPrecision'
+
+function dab(x: number, radius = 20): BehaviorPlaced {
+  return {
+    x, y: 30, radius, size: 2 * radius, aspect: 1, angle: 0, color: [0, 0, 0],
+    flowScale: 1, flow: .3, ceiling: .4, pressure: .5, flipX: 1, flipY: 1,
+    wetGrade: 0, edgeSoftness: 0, bleed: 0, opacityScale: 1, grainDepth: 0, distance: 0,
+  }
+}
+
+describe('native Pixel dab precision', () => {
+  it('uses the current allocation for integer size tolerances', () => {
+    const policy = { level: 1 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision(dab(30), policy, 1)
+    const bigger = dab(31, 21)
+    expect(applyPixelPrecision(bigger, policy, 1, original)).toBe(original)
+    expect(bigger.radius).toBe(20)
+    const smaller = dab(29, 19)
+    expect(applyPixelPrecision(smaller, policy, 1, original)).not.toBe(original)
+    expect(applyPixelPrecision(dab(31, 21), { ...policy, level: 2 }, 1, original)).not.toBe(original)
+  })
+
+  it('retains the last generated subpixel phase and live flow across hits', () => {
+    const policy = { level: 3 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision(dab(30.125), policy, 1)
+    for (const x of [31.875, 32.625]) {
+      const current = { ...dab(x), flow: .8 }
+      expect(applyPixelPrecision(current, policy, 1, original)).toBe(original)
+      expect(current.x).toBe(Math.floor(x) + .125)
+      expect(current.flow).toBe(.8)
+    }
+    expect(applyPixelPrecision(dab(31.875), { ...policy, level: 4 }, 1, original)).not.toBe(original)
+  })
+
+  it('switches auto at a minimum integer allocation of 30 only with a hint', () => {
+    const policy = { level: 1 as const, auto: true, imprecisePosition: true }
+    for (const [radius, reused] of [[14, false], [14.5, true]] as const) {
+      const original = applyPixelPrecision(dab(30.125, radius), policy, 1)
+      expect(applyPixelPrecision(dab(31.875, radius), policy, 1, original) === original).toBe(reused)
+      expect(applyPixelPrecision(dab(31.875, radius), { ...policy, imprecisePosition: false }, 1, original)).not.toBe(original)
+    }
+  })
+})
