@@ -7,6 +7,7 @@ The importer used to read "diameter" only, so a legacy bundle silently fell
 back to the 1.0 default. These cases pin the native precedence for the main
 brush and for the masking (child) brush.
 """
+import base64
 import io
 import tempfile
 import unittest
@@ -78,6 +79,24 @@ class LegacyRadius872Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
                 imported(tmp, generator(diameter='30', ratio='0'), resources)
+
+    def test_empty_ratio_with_multiply_or_subtract_texture_retains_mask(self):
+        pattern = io.BytesIO()
+        Image.new('L', (2, 2), 128).save(pattern, format='PNG')
+        encoded = base64.b64encode(pattern.getvalue()).decode('ascii')
+        for mode, name in ((0, 'multiply'), (1, 'subtract')):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                resources = (
+                    '<param name="Texture/Pattern/Enabled">true</param>'
+                    '<param name="Texture/Pattern/PatternFileName">embedded.png</param>'
+                    f'<param name="Texture/Pattern/Pattern">{encoded}</param>'
+                    f'<param name="Texture/Pattern/TexturingMode">{mode}</param>'
+                )
+                brush = imported(tmp, generator(diameter='30', ratio='0'), resources)
+                descriptor = brush['descriptor']
+                self.assertEqual(descriptor['texture']['application']['mode'], name)
+                mask = descriptor['tip']['mask']
+                self.assertEqual((Path(tmp)/'out'/(mask[6:]+'.bin')).read_bytes(), bytes(4))
 
     def test_radius_only_is_read_as_the_generator_diameter(self):
         with tempfile.TemporaryDirectory() as tmp:

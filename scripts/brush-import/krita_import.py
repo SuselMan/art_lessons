@@ -1609,12 +1609,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     empty_auto_tip = kind == 'auto_brush' and authored_ratio == 0
     if empty_auto_tip:
         from native_timing195 import _native_bool
-        coverage_options = ('MaskingBrush/Enabled', 'Texture/Pattern/Enabled')
         aligns_empty_tip = (_native_bool(params, 'PressureSharpness')
                             and _native_bool(params, 'Sharpness/alignoutline'))
+        texture_mode = qt_text_int(params.get('Texture/Pattern/TexturingMode', '0'))
+        # Multiply and Subtract leave zero coverage at zero in both texture
+        # strength formulations. Other modes require a separate coverage check.
+        texture_can_change_empty_tip = (_native_bool(params, 'Texture/Pattern/Enabled')
+                                        and texture_mode not in (0, 1))
         if (depth or not _allow_texture_material or (_SOURCE_SCOPE.get() or ('',))[0] != 'paintbrush'
                 or source_size == 0 or params.get('CompositeOp', 'normal') not in ('normal', 'erase')
-                or aligns_empty_tip or any(_native_bool(params, key) for key in coverage_options)):
+                or aligns_empty_tip or texture_can_change_empty_tip or _native_bool(params, 'MaskingBrush/Enabled')):
             raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
         # The native mask remains transparent at every scale. Use the ordinary
         # bitmap coverage path so resizing does not turn it into a visible tip.
