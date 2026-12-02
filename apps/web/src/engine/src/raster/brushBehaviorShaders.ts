@@ -428,9 +428,13 @@ void main() {
   vec4 maskSurface=texture2D(u_secondaryCoverage,uv);
   // Mask190 paints into its own GrayA-equivalent surface. RGB is already
   // premultiplied, so luminance(rgb) is gray*alpha, not gray alone.
-  float secondary=u_secondaryGrayA>0.5 ? dot(maskSurface.rgb,vec3(0.3,0.59,0.11)) : maskSurface.a;
+  bool grayMask=u_secondaryGrayA>0.5;
+  float secondary=grayMask ? floor(clamp(dot(maskSurface.rgb,vec3(0.3,0.59,0.11)),0.0,1.0)*255.0+0.5)/255.0 : maskSurface.a;
   if(u_secondaryMode>100.5)coverage=brushTextureAlphaExtended(coverage,secondary,1.0,vec4(9.0,0.0,0.0,0.0));
   else if(u_secondaryMode>99.5)coverage=brushTextureAlphaExtended(coverage,secondary,1.0,vec4(10.0,0.0,0.0,0.0));
+  // KisMaskingBrushCompositeOp applies the alpha-specific Dodge and Burn.
+  else if(grayMask&&u_secondaryMode==8.0)coverage=brushTextureAlphaExtended(coverage,secondary,1.0,vec4(7.0,0.0,0.0,0.0));
+  else if(grayMask&&u_secondaryMode==6.0)coverage=brushTextureAlphaExtended(coverage,secondary,1.0,vec4(8.0,0.0,0.0,0.0));
   else coverage=clamp(brushBlend(vec3(coverage),vec3(secondary),u_secondaryMode).r,0.0,1.0);
  }
  // Modes differ in optical density / accumulation, not in frame count.
