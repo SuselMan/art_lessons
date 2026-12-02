@@ -6,13 +6,14 @@ export interface DeformState{counter:number;previous?:{x:number;y:number}}
 export interface DeformRequest{x:number;y:number;sourceX:number;sourceY:number;radiusX:number;radiusY:number;angle:number;mode:number;factor:number;deltaX:number;deltaY:number;amount:number;referenceRadius:number;bilinear:boolean;density:number;seed:number;bounds:{minX:number;minY:number;maxX:number;maxY:number};source:{minX:number;minY:number;maxX:number;maxY:number};span:number}
 /** One request contains all source reach before writing. No evolving colour
  * reservoir; native current-data mode reads the complete pre-request image. */
-export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMultiplier:number,state:DeformState,seed:number):DeformRequest|undefined{
- const previous=state.previous;state.previous={x:Math.fround(dab.x),y:Math.fround(dab.y)}
+export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMultiplier:number,state:DeformState,seed:number,baseSize=dab.size):DeformRequest|undefined{
+ const previous=state.previous;state.previous={x:dab.x,y:dab.y}
  if(g.mode===5&&!previous)return
  const count=state.counter;state.counter=Math.min(1e6,count+1)
  const nativeWidth=stamp.size*sizeMultiplier*.5,radiusY=g.nativeAspect===undefined?nativeWidth:nativeWidth*g.nativeAspect,radiusX=g.nativeAspect===undefined?radiusY*stamp.aspect:nativeWidth*stamp.aspect
  if(Math.min(radiusX,radiusY)<(g.nativeAspect === undefined ? .25 : Number.MIN_VALUE)||g.density===0)return
- const random=(n:number)=>brushDabRandom(seed^Math.imul(count,0x9e3779b9),n),jitter=dab.size/g.baseScale*g.jitter*.5,x=stamp.x+(random(0)*2-1)*jitter,y=stamp.y+(random(1)*2-1)*jitter
+ const referenceRadius=Math.max(.001,baseSize/(2*g.baseScale))
+ const random=(n:number)=>brushDabRandom(seed^Math.imul(count,0x9e3779b9),n),jitter=referenceRadius*g.jitter,x=stamp.x+(random(0)*2-1)*jitter,y=stamp.y+(random(1)*2-1)*jitter
  // Krita normalizes the RotationOption result in [0,2pi), then passes
  // that radian number to QTransform as degrees. Physical engine angles
  // use the opposite direction, hence the negation before wrapping.
@@ -20,7 +21,7 @@ export function deformRequest(g:BrushDeform,dab:Dab,stamp:BehaviorStamp,sizeMult
  const nativeRotation=g.rotationConstant?Math.PI:(((-dynamic%tau)+tau)%tau)
  const angle=g.rotationBase===undefined?stamp.angle:g.rotationBase-nativeRotation*Math.PI/180
  const dx=previous?dab.x-previous.x:0,dy=previous?dab.y-previous.y:0,c=Math.cos(angle),s=Math.sin(angle),deltaX=c*dx+s*dy,deltaY=-s*dx+c*dy
- const sign=g.mode===1||g.mode===3?1:-1,factor=g.mode<=2?1+sign*(g.counter?count*count/100:g.amount):g.mode<=4?sign*(g.counter?count*Math.PI/180:g.amount*Math.PI):1,referenceRadius=Math.max(.001,dab.size/(2*g.baseScale)),radius=Math.max(radiusX,radiusY)
+ const sign=g.mode===1||g.mode===3?1:-1,factor=g.mode<=2?1+sign*(g.counter?count*count/100:g.amount):g.mode<=4?sign*(g.counter?count*Math.PI/180:g.amount*Math.PI):1,radius=Math.max(radiusX,radiusY)
  let reach=radius
  if(g.mode<=2){const f=Math.abs(factor);if(f<.000001)return;reach*=f<.5?1/(2*Math.sqrt(f*(1-f))):1}
  else if(g.mode===5)reach+=Math.hypot(dx,dy)*g.amount

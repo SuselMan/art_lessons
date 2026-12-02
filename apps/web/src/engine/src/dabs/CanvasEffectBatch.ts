@@ -2,7 +2,7 @@ import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{DeformRequest}from'../presets/brushDeform'
 import{createProgram}from'../raster/utils'
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
-const FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_noise;uniform vec2 u_resolution;uniform vec2 u_center;uniform vec2 u_sourceCenter;uniform vec2 u_radius;uniform vec2 u_rotation;uniform vec3 u_sourceRect;uniform vec4 u_params;uniform vec2 u_delta;uniform vec3 u_flags;uniform vec2 u_noiseOffset;
+const FRAG=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_noise;uniform vec2 u_resolution;uniform vec2 u_center;uniform vec2 u_sourceCenter;uniform vec2 u_radius;uniform vec2 u_rotation;uniform vec3 u_sourceRect;uniform vec4 u_params;uniform vec2 u_delta;uniform vec3 u_flags;uniform vec2 u_noiseOffset;uniform vec2 u_patchOrigin;
 void main(){vec2 pixel=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y),p=pixel-u_center;float c=u_rotation.x,s=u_rotation.y;vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);float d=dot(q/u_radius,q/u_radius);if(d>1.)discard;
 vec4 noise=texture2D(u_noise,(pixel+u_noiseOffset)/256.);if(u_flags.y<=0.||noise.b>u_flags.y)discard;
 float mode=u_params.x,amount=u_params.z;
@@ -11,7 +11,10 @@ else if(mode<4.5){float a=-u_params.y*(1.-d),ca=cos(a),sa=sin(a);q=vec2(ca*q.x-s
 else if(mode<5.5)q-=u_delta*amount*(1.-d);
 else if(mode<7.5){float rr=dot(q,q)/(u_params.w*u_params.w),f=1.+amount*rr;q=mode>6.5?q*f:q/f;}
 else q+=(noise.rg*2.-1.)*amount;
-vec2 coord=u_sourceCenter+vec2(c*q.x-s*q.y,s*q.x+c*q.y)-u_sourceRect.xy;if(u_flags.x<.5)coord=floor(coord)+.5;vec2 uv=vec2(coord.x/u_sourceRect.z,1.-coord.y/u_sourceRect.z);vec4 color=(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)?vec4(0.):texture2D(u_source,uv);gl_FragColor=color*u_flags.z;}`
+vec2 coord=u_sourceCenter+vec2(c*q.x-s*q.y,s*q.x+c*q.y)-u_sourceRect.xy;
+// Native samples are indexed from the integer texel, including for bilinear.
+if(u_flags.x<.5){vec2 world=coord+u_patchOrigin;coord=sign(world)*floor(abs(world)+.5)-u_patchOrigin;}
+coord+=.5;vec2 uv=vec2(coord.x/u_sourceRect.z,1.-coord.y/u_sourceRect.z);vec4 color=(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)?vec4(0.):texture2D(u_source,uv);gl_FragColor=color*u_flags.z;}`
 /** Canvas sampling effects share the existing mixer gather/scratch lifecycle.
  * COPY uses constant-alpha destination attenuation, preserving transparent
  * source pixels without a second destination texture or a GPU readback. */
@@ -43,6 +46,7 @@ export class CanvasEffectBatch{
   gl.useProgram(p)
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,source.texture);gl.uniform1i(gl.getUniformLocation(p,'u_source'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.noise!);gl.uniform1i(gl.getUniformLocation(p,'u_noise'),1)
   gl.uniform2f(gl.getUniformLocation(p,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(p,'u_rect'),r.bounds.minX-originX,r.bounds.minY-originY,r.bounds.maxX-r.bounds.minX,r.bounds.maxY-r.bounds.minY);gl.uniform2f(gl.getUniformLocation(p,'u_center'),r.x-originX,r.y-originY);gl.uniform2f(gl.getUniformLocation(p,'u_sourceCenter'),r.sourceX-originX,r.sourceY-originY);gl.uniform2f(gl.getUniformLocation(p,'u_radius'),r.radiusX,r.radiusY);gl.uniform2f(gl.getUniformLocation(p,'u_rotation'),Math.cos(r.angle),Math.sin(r.angle));gl.uniform3f(gl.getUniformLocation(p,'u_sourceRect'),r.source.minX-originX,r.source.minY-originY,r.span);gl.uniform4f(gl.getUniformLocation(p,'u_params'),r.mode,r.factor,r.amount,r.referenceRadius);gl.uniform2f(gl.getUniformLocation(p,'u_delta'),r.deltaX,r.deltaY);gl.uniform3f(gl.getUniformLocation(p,'u_flags'),r.bilinear?1:0,r.density,opacity);gl.uniform2f(gl.getUniformLocation(p,'u_noiseOffset'),originX%256+(r.seed&255),originY%256+((r.seed>>>8)&255))
+  gl.uniform2f(gl.getUniformLocation(p,'u_patchOrigin'),r.source.minX,r.source.minY)
   gl.bindBuffer(gl.ARRAY_BUFFER,this.quad!);const position=gl.getAttribLocation(p,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0)
   try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(position);gl.blendColor(0,0,0,0);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);target.endDraw()}
  }

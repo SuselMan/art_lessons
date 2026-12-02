@@ -31,3 +31,18 @@ it('checked Rotation without curve is fixed for input and serialized replay rega
  const base=-Math.PI/6, expected=base-Math.PI*Math.PI/180
  for(const inputAngle of [-2,0,1.7]){const raw={...dab,angle:inputAngle};const replay=unpackDabs(packDabs([raw]))[0];for(const point of [raw,replay]){const r=deformRequest({...g,nativeAspect:1.5,rotationBase:base,rotationConstant:true},point,{...stamp,angle:point.angle},1,{counter:1},4)!;expect(r.angle).toBeCloseTo(expected,12)}}
 })
+
+it('uses the unscaled base diameter for the lens and jitter under size pressure',()=>{
+ const lens={...g,mode:7 as const,baseScale:2,jitter:.5}
+ const full=deformRequest(lens,dab,stamp,1,{counter:1},4,40)!
+ const reduced=deformRequest(lens,{...dab,size:10,pressure:.25},{...stamp,size:10},1,{counter:1},4,40)!
+ expect(reduced).toMatchObject({referenceRadius:10,radiusX:5,radiusY:5,x:full.x,y:full.y})
+})
+
+it('does not turn a stationary fractional position into a Move displacement',()=>{
+ const move={...g,mode:5 as const}
+ const point={...dab,x:32.0000001,y:-32.0000001}
+ const state={counter:1}
+ expect(deformRequest(move,point,stamp,1,state,4)).toBeUndefined()
+ expect(deformRequest(move,point,stamp,1,state,4)).toMatchObject({deltaX:0,deltaY:0})
+})
