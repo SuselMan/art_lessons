@@ -18,6 +18,11 @@ EXPERIMENT_RGB_MODES = {
     'dissolve': 'dissolve',
     'hard mix': 'kritaHardMix',
     'hard_mix_photoshop': 'hardMixPhotoshop',
+    'copy_red': 'pixelCopyRed',
+    'copy_green': 'pixelCopyGreen',
+    'copy_blue': 'pixelCopyBlue',
+    'combine_normal': 'pixelCombineNormal',
+    'tangent_normalmap': 'pixelTangentNormalMap',
 }
 EXPERIMENT_COMPOSITES = frozenset(EXPERIMENT_RGB_MODES.values()) - EXPERIMENT_BLENDS
 
