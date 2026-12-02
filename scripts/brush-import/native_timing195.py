@@ -26,6 +26,8 @@ SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeCon
 
 
 def decode_native_property(engine,key,raw):
+    if engine=='paintbrush' and key=='EraserMode':
+        return raw.decode('latin-1')
     if engine=='paintbrush' and key=='ColorSource/Type':
         # KisPropertiesConfiguration::getString calls QVariant::toString.
         # Qt 5 converts QByteArray through QString::fromUtf8(constData()).

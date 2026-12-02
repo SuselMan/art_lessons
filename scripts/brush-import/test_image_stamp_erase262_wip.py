@@ -89,10 +89,10 @@ class ImageStampErase262Tests(unittest.TestCase):
         cases=[('erase-mode','<param name="EraserMode">true</param>',True),
                ('composite','',True),
                ('typed-erase','<param name="EraserMode" type="bytearray">dHJ1ZQ==</param>',True),
-               ('qt-noncanonical','<param name="EraserMode">yes</param>',False),
+               ('qt-noncanonical','<param name="EraserMode">yes</param>',True),
                ('legacy','<param name="Krita/erase">true</param>',True),
                ('wash','<param name="EraserMode">true</param>',True),
-               ('clock','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',False)]
+               ('clock','<param name="EraserMode">true</param><param name="PaintOpSettings/isAirbrushing">true</param>',True)]
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for name,extra,accepted in cases:
@@ -105,7 +105,10 @@ class ImageStampErase262Tests(unittest.TestCase):
                         continue
                     self.assertFalse(c.skipped,c.skipped)
                     descriptor=c.brushes[0]['descriptor']
-                    self.assertEqual(descriptor['version'],262)
+                    self.assertEqual(descriptor['version'],195 if name=='clock' else 262)
+                    self.assertTrue(image_stamp_erase_scope(descriptor))
+                    if name=='clock':
+                        self.assertEqual(descriptor['behavior']['timing']['version'],2)
                     self.assertEqual(descriptor['behavior']['rendering']['accumulation'],
                                      'alphaDarken' if name=='wash' else 'directOver')
 

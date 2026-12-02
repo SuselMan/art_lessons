@@ -1,3 +1,4 @@
+import {hasImageStampErase262Scope,isTimedImageStampErase} from './brushImageStampErase262.js'
 import type { BrushDescriptor } from './brushes.js'
 import { isBrushBehavior } from './brushBehavior.js'
 import { STATIONARY195_STRUCTURE, type BrushStructurePolicy } from './brushStructurePolicy.js'
@@ -76,6 +77,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
     } else {
       family = 'pixel'
       valid = nativeMaskComponentStructure(value, true, 195, policy)
+      if (isTimedImageStampErase(value) && !hasImageStampErase262Scope(value)) valid = false
       if (obj(tip.profile) && tip.profile.kind === 'circleBand') variant = 'roundMarker'
       if (obj(value.texture) && value.texture.material !== undefined
         && !nativeTexture191Structure(value.texture)) valid = false

@@ -42,6 +42,9 @@ def role195(d,parent=None):
 
 def validate_payload195(d,dynamics,sizes,raw_assets):
     family=role195(d);b=d['behavior'];t=d['tip'];r=b.get('rendering',{})
+    if family=='pixel' and b.get('erase') is True and isinstance(t.get('color'),dict) and 'planes' in t['color']:
+        from image_stamp_erase262 import image_stamp_erase_scope
+        if not image_stamp_erase_scope(d):raise ValueError('Invalid native195 IMAGESTAMP erase')
     if family=='smudge':
         from color_smudge193 import scope193,COMPOSITES
         if not scope193(d,clock195=True):

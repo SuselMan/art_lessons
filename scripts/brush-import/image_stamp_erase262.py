@@ -23,7 +23,7 @@ def is_png_native_image(image):
 
 def image_stamp_erase_scope(descriptor):
     """Candidate restricted to static root Pixel RGBA + ordinary eraser."""
-    if not isinstance(descriptor,dict) or type(descriptor.get('version')) is not int or descriptor['version']!=262 or descriptor.get('model')!='stamp' or (type(descriptor.get('paperInteraction')) not in (int,float) or descriptor.get('paperInteraction')!=0):
+    if not isinstance(descriptor,dict) or type(descriptor.get('version')) is not int or descriptor['version'] not in (195,262) or descriptor.get('model')!='stamp' or (type(descriptor.get('paperInteraction')) not in (int,float) or descriptor.get('paperInteraction')!=0):
         return False
     if any(k in descriptor for k in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','scatter')):
         return False
@@ -51,10 +51,14 @@ def image_stamp_erase_scope(descriptor):
         if 'axisScale' in spacing:
             axis=spacing['axisScale']
             if not isinstance(axis,dict) or set(axis)!={'x','y'} or not _number(axis['x'],0,2) or not _number(axis['y'],0,2) or axis['x']<=0 or axis['y']<=0:return False
+    timed=descriptor['version']==195
+    if timed and (not isinstance(b.get('timing'),dict) or b['timing'].get('version')!=2):return False
+    allowed_behavior={'version','rendering','spacing','speedInput','erase'}
+    if timed:allowed_behavior.add('timing')
     color=tip.get('color');r=b.get('rendering')
     return (tip.get('kind')=='bitmap' and isinstance(tip.get('mask'),str) and re.fullmatch(r'asset:[a-f0-9]{64}',tip['mask']) and not set(tip)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','color'}
             and isinstance(color,dict) and set(color)=={'planes'} and isinstance(color['planes'],list) and len(color['planes'])==3
             and all(isinstance(x,str) and re.fullmatch(r'asset:[a-f0-9]{64}',x) for x in color['planes'])
-            and b.get('version')==2 and b.get('erase') is True and not set(b)-{'version','rendering','spacing','speedInput','erase'}
+            and b.get('version')==2 and b.get('erase') is True and not set(b)-allowed_behavior
             and isinstance(r,dict) and not set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'} and r.get('mode')=='buildUp' and r.get('accumulation') in ('directOver','alphaDarken') and r.get('blendMode')=='normal'
             and _number(r.get('wetEdges'),0,0) and _number(r.get('burntEdges'),0,0) and r.get('burntEdgesMode')=='multiply' and ('opacityCeiling' not in r or r['opacityCeiling']=='uniform'))

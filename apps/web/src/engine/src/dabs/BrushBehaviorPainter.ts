@@ -1,7 +1,7 @@
 import {isEdgeFilter,planEdgeFilter} from './kritaEdgeFilters'
 import {smallTilesRepeatRect} from './kritaSmallTiles'
 import {noiseRequestSeeds} from './kritaFilterNoise'
-import {hasCloneResetBeginScope,hasParticleWideScope} from '@grafetto/shared'
+import {hasCloneResetBeginScope,hasParticleWideScope,isTimedImageStampErase} from '@grafetto/shared'
 import {particleWideRegionBytes} from '../buffers/particleWideBudget'
 import {createParticleWideFirstStage} from '../buffers/particleWideFirstStage'
 import {RibbonStrokeScratch} from '../buffers/RibbonStrokeScratch'
@@ -1129,7 +1129,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const imageEraseBinding=this.bindings.get(scratch)
     const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
     let imageEraseSignature:string|undefined
-    if(brush.version===262||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
+    if(brush.version===262||isTimedImageStampErase(brush)||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
       if(scratch.brushBehavior&&!savedImageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
       if(scratch.brushBehavior&&imageEraseBinding?.imageEraseSignature!==undefined&&imageEraseBinding.imageEraseSignature!==savedImageEraseSignature)throw Error('IMAGESTAMP erase262 binding mismatch')
       imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)

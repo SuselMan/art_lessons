@@ -1,6 +1,6 @@
 import { markerCompositeProgram } from '@grafetto/shared'
 import {hasParticleWideScope} from '@grafetto/shared'
-import {hasImageStampErase262Scope} from '@grafetto/shared'
+import {hasImageStampErase262Scope,isTimedImageStampErase} from '@grafetto/shared'
 import {hasHatchingOpaqueWash263Scope,hasHatchingNoisyWash266Candidate,hasHatchingTextureWash267Candidate,hasHatchingMaskWash265Candidate} from '@grafetto/shared'
 import {hasHatchingTimedWash195Scope} from '@grafetto/shared'
 import {hasPixelBinaryScope, isPixelBinaryMode} from '@grafetto/shared'
@@ -166,7 +166,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
   if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
   if(brush.version===260&&capturedErase)throw Error('Master mask260 erase override is not supported')
-  if(brush.version===262&&(!hasImageStampErase262Scope(brush)||!capturedErase))throw Error('Invalid IMAGESTAMP erase262 preparation scope')
+  if((brush.version===262||isTimedImageStampErase(brush))&&(!hasImageStampErase262Scope(brush)||!capturedErase))throw Error('Invalid IMAGESTAMP erase262 preparation scope')
   if(brush.version===266&&(!hasHatchingNoisyWash266Candidate(brush)||capturedErase!==!!brush.behavior?.erase))throw Error('Invalid Hatching noisy Wash266 preparation scope')
   if(brush.version===267&&!hasHatchingTextureWash267Candidate(brush))throw Error('Invalid Hatching texture Wash267 preparation scope')
   if(brush.version===265&&(!hasHatchingMaskWash265Candidate(brush)||capturedErase!==!!brush.behavior?.erase))throw Error('Invalid Hatching mask Wash265 preparation scope')
