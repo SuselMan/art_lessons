@@ -741,7 +741,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const stationaryRole=maskRoot===undefined?resolveStationary195Role(d):null
     const stationary195=stationaryRole!==null
     if(d.version===195&&!stationary195)return false
-    if(record(d.behavior)&&record(d.behavior.timing)&&d.behavior.timing.version===2&&!stationary195&&!hatching265)return false
+    if(record(d.behavior)&&record(d.behavior.timing)&&d.behavior.timing.version===2&&!stationary195&&!hatching265&&!particle212)return false
     const stationaryPixel=stationaryRole?.family==='pixel'
     const stationaryComponent=isStationary195Component(maskRoot,d)
     const sketch194=hasSketch194Scope(d)||stationaryRole?.family==='sketch',spray194=hasSpray194Scope(d)||stationaryRole?.family==='spray',native194=sketch194||spray194

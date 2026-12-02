@@ -1,4 +1,4 @@
-import { hasParticleMask212Candidate,hasNativePixel202Scope,hasStationary195Scope,resolveStationary195Role,type Stationary195Role,hasSketchSpray194Scope,hasColorSmudge193Scope,hasFilterMask192Scope, hasIndependentMask190Scope, isTextureCombinations191Scope, brushRequiresSourceTime, brushRequiresGeneratorDiameter,brushRequiresRandomContext, brushUsesGradient, brushAnimationUsesMode, type BrushDescriptor } from '@grafetto/shared'
+import { resolveParticleMask212Clock, hasParticleMask212Candidate,hasNativePixel202Scope,hasStationary195Scope,resolveStationary195Role,type Stationary195Role,hasSketchSpray194Scope,hasColorSmudge193Scope,hasFilterMask192Scope, hasIndependentMask190Scope, isTextureCombinations191Scope, brushRequiresSourceTime, brushRequiresGeneratorDiameter,brushRequiresRandomContext, brushUsesGradient, brushAnimationUsesMode, type BrushDescriptor } from '@grafetto/shared'
 import type { BrushExecutionContext } from './brushExecutionContext'
 import {prepareLoadedHatchingMask265,hatchingMask265Binding} from './hatchingMask265'
 
@@ -44,7 +44,13 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
     return execution
   }
   if(execution?.maskRole190){
-    if(brush.version===212&&(!hasParticleMask212Candidate(brush)||execution.maskRole190.particle212Snapshot!==JSON.stringify(brush)))throw Error('Invalid or changed whole Particle212 scope')
+    if (brush.version === 212) {
+      const expectedClock = resolveParticleMask212Clock(brush)
+      const actualClock = execution.maskRole190.stationary195
+      if (!hasParticleMask212Candidate(brush) || execution.maskRole190.particle212Snapshot !== JSON.stringify(brush)
+        || expectedClock?.family !== actualClock?.family || expectedClock?.callback !== actualClock?.callback
+        || expectedClock?.variant !== actualClock?.variant) throw Error('Invalid or changed whole Particle212 scope')
+    }
     if(brush.version===260&&(!hasIndependentMask190Scope(brush)||execution.maskRole190.master260Snapshot!==master260Signature(brush)))throw Error('Invalid or changed whole master mask260 scope')
     mask190Role(brush,execution)
     if(execution.maskRole190.childId!==(brush.behavior?.dual?.brush.id??''))throw Error('Mask190 child capability changed')
@@ -53,7 +59,7 @@ export function mask190RootExecution(brush: BrushDescriptor, execution?: BrushEx
   if (!(brush.version===212?hasParticleMask212Candidate(brush):brush.version===202?hasNativePixel202Scope(brush):brush.version===195?hasStationary195Scope(brush):brush.version===194?hasSketchSpray194Scope(brush):brush.version===193?hasColorSmudge193Scope(brush):brush.version===192?hasFilterMask192Scope(brush):brush.version===191?isTextureCombinations191Scope(brush):hasIndependentMask190Scope(brush))) throw Error('Invalid whole independent Mask190 scope')
   const child = brush.behavior?.dual?.brush
   const speedControl=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;if('control'in v&&v.control==='speed')return true;return Object.entries(v).some(([key,value])=>key!=='dual'&&speedControl(value))}
-  const stationary195=brush.version===195?resolveStationary195Role(brush):null
+  const stationary195=brush.version===195?resolveStationary195Role(brush):resolveParticleMask212Clock(brush)
   if(brush.version===195&&!stationary195)throw Error('Missing stationary195 execution role')
   const needSpeed=[brush,...(child?[child]:[])].some(b=>brushAnimationUsesMode(b.tip.animation,'velocity')||speedControl(b.behavior)||brush.version===195&&speedControl(b)||brush.version===193&&speedControl(b.mixer)||brush.version===194&&speedControl(b.sketch))
   return { ...execution, maskRole190: { ...(brush.version===212?{particle212Snapshot:JSON.stringify(brush)}:{}),...(brush.version===260?{master260Snapshot:master260Signature(brush)}:{}),version:brush.version as 190|191|192|193|194|195|202|212|260,...(stationary195?{stationary195}:{}), rootId: brush.id, childId: child?.id??'', role: 'primary', needTime:brushRequiresSourceTime(brush),needSpeed,needRandom:brushRequiresRandomContext(brush),needGradient:brushUsesGradient(brush),needGenerator:brushRequiresGeneratorDiameter(brush) } }

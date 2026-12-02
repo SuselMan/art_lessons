@@ -60,6 +60,6 @@ class ParticleWash134(unittest.TestCase):
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(path,out)
     self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
  def test_new_native_Wash_rejects_explicit_eraser_and_foreign_composite_without_published_outputs(self):
-  for extra in[{'Krita/erase':'true'},{'CompositeOp':'destination-atop'}]:
+  for extra in[{'Krita/erase':'true'},{'CompositeOp':'unsupported-particle-composite'}]:
    with tempfile.TemporaryDirectory()as tmp:
     path=Path(tmp)/'Own.kpp';path.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'negative');convert_krita(path,c);self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(list(c.output.iterdir()),[])

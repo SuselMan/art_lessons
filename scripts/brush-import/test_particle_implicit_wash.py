@@ -46,7 +46,7 @@ class ParticleImplicitWash(unittest.TestCase):
     def test_existing_limits_are_not_bypassed_by_missing_action(self):
         with tempfile.TemporaryDirectory() as tmp:
             for i,extra in enumerate(('<param name="Krita/erase">true</param>',
-                                      '<param name="CompositeOp">destination-atop</param>',
+                                      '<param name="CompositeOp">unsupported-particle-composite</param>',
                                       '<param name="Particle/count">500</param><param name="Particle/iterations">200</param>',
                                       TIMER+'<param name="PaintOpSettings/ignoreSpacing">true</param>')):
                 with self.subTest(extra=extra),self.assertRaises(ValueError):
@@ -69,9 +69,9 @@ class ParticleImplicitWash(unittest.TestCase):
                     self.assertEqual(without_id(result['descriptor']),without_id(plain['descriptor']))
                     self.assertNotEqual(result['descriptor']['id'],plain['descriptor']['id'])
                     for action in (None,'2'):
-                        with self.assertRaisesRegex(ValueError,'Particle mask212 does not yet admit timers' if timer else 'Missing native masking component'):
+                        with self.assertRaisesRegex(ValueError,'Particle mask212 requires the native host clock' if timer else 'Missing native masking component'):
                             preset(source(action,extra),'p.kpp',Catalog(Path(tmp)/str(len(list(Path(tmp).iterdir())))),{},**options)
-            with self.assertRaisesRegex(ValueError,'Particle mask212 does not yet admit timers'):
+            with self.assertRaisesRegex(ValueError,'Missing native masking component'):
                 preset(source(None,TIMER+'<param name="MaskingBrush/Enabled">true</param>'),'p.kpp',Catalog(Path(tmp)/'host195'),{},_default_input_policy=DEFAULT_NATIVE_INPUT_POLICY)
             for flag in ('false','0'):
                 raw=source(None,'<param name="MaskingBrush/Enabled">'+flag+'</param>')

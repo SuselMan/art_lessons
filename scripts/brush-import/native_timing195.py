@@ -132,7 +132,9 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     finally:TIMING195.reset(token)
     d=result['descriptor']
     if engine=='tangentnormal' and d['version']==273:d['tangentNormal']['version']=274
-    d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
+    masked_particle = engine == 'particlebrush' and d['version'] == 212
+    if not masked_particle:d['version']=195
+    b=d.setdefault('behavior',{});b['timing']=timing
     if engine=='tangentnormal':
         from krita_import import enabled
         d['tangentNormal']['sharpnessChecked']=enabled(params.get('PressureSharpness'))
@@ -165,6 +167,8 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_o
     # independent child is attached. Validate the unchanged scheduler here with
     # a material-free projection; never grant this exception to public 195.
     validation=d
+    if masked_particle:
+        validation={**d,'version':195,'behavior':{k:v for k,v in b.items() if k!='dual'}}
     if _hatching_mask_candidate:
         if engine!='hatchingbrush':raise ValueError('Invalid Hatching mask timer authority')
         validation={k:v for k,v in d.items() if k!='texture'}

@@ -39,19 +39,24 @@ def particle_mask212_scope(d):
     root=copy.deepcopy(d)
     root['version']=293 if behavior.get('erase') is True else 134
     del root['behavior']['dual']
+    if 'timing' in behavior:
+        timing = root['behavior'].pop('timing')
+        if not isinstance(timing, dict) or timing.get('version') != 2 or 'hostOnly' in timing:
+            return False
     return particle_wash134_scope(root)
 
 
 def lower_particle_mask212(data, root, params, name, catalog, external):
     from krita_import import enabled, numeric
     from krita_particle import particle_preset
+    from native_timing195 import clock_enabled
 
     if root.get('paintopid') != 'particlebrush' or params.get('PaintOpAction', '2') != '2':
         raise ValueError('Particle mask212 requires native Wash')
     if not enabled(params.get('MaskingBrush/Enabled')):
         raise ValueError('Particle mask212 requires an enabled mask')
-    if any(enabled(params.get(k)) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
-        raise ValueError('Particle mask212 does not yet admit timers')
+    if any(clock_enabled(params,k) for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
+        raise ValueError('Particle mask212 requires the native host clock')
     # A copy is used only to reuse the validated Particle root without its
     # temporary fail-closed mask guard; original bytes own final identity.
     plain = {**params, 'MaskingBrush/Enabled':'false'}

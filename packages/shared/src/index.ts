@@ -88,7 +88,7 @@ export {texture191SmudgeCore} from './brushTextureCombinations191.js'
 export * from './brushGallery.js'
 
 // Native Particle Wash with an independent mask.
-export {hasParticleMask212Candidate} from './particleMask212.js'
+export {hasParticleMask212Candidate,resolveParticleMask212Clock} from './particleMask212.js'
 
 export * from './brushPixelHsi252.js'
 export * from './brushPixelHsv251.js'
