@@ -99,6 +99,32 @@ def _native_myb_v3(version):
     return type(version) in (int, float) and 3 <= version < 4
 
 
+_JSON_C_DECIMAL = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
+_JSON_C_HEX = re.compile(r'[+-]?0[xX](?:[0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)(?:[pP][+-]?[0-9]+)?')
+
+
+def _native_myb_double(value):
+    """Match json_object_get_double for a setting or mapping coordinate."""
+    if type(value) is bool:
+        return int(value)
+    if type(value) in (int, float):
+        return value
+    if not isinstance(value, str):
+        return 0
+    text = value.partition('\0')[0].lstrip(' \t\r\n\v\f')
+    if _JSON_C_DECIMAL.fullmatch(text):
+        result = float(text)
+        return result if math.isfinite(result) else 0
+    if _JSON_C_HEX.fullmatch(text):
+        try:
+            return float.fromhex(text)
+        except OverflowError:
+            return 0
+    if re.fullmatch(r'[+-]?(?:inf(?:inity)?|nan(?:\([a-z0-9_]*\))?)', text, re.I | re.ASCII):
+        return math.nan if 'nan' in text.lower() else float(text)
+    return 0
+
+
 def could_register_raw_myb(data):
     """Reject clear libmypaint load failures during bundle version selection."""
     # Krita passes a C string to json-c. Its parser also accepts extensions
@@ -152,7 +178,9 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             malformed_settings += 1
             continue
         meta=SETTINGS[key];base=setting['base_value'];inputs=setting.get('inputs')
-        if type(base)not in(int,float)or not math.isfinite(base)or not meta['min']<=base<=meta['max']:
+        if native_krita:
+            base = _native_myb_double(base)
+        if type(base)not in(int,float)or not meta['min']<=base<=meta['max']:
             raise ValueError('Invalid MyPaint setting: '+key)
         mappings=[]
         partial = not isinstance(inputs, dict)
@@ -170,9 +198,15 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
                 malformed_settings += 1
                 break
             if not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
+            if native_krita:
+                points = [
+                    [_native_myb_double(point[i] if isinstance(point, list) and i < len(point) else None)
+                     for i in range(2)]
+                    for point in points
+                ]
             previous=-math.inf
             for p in points:
-                if not isinstance(p,list)or len(p)!=2 or any(type(v)not in(int,float)or not math.isfinite(v)or abs(v)>1e6 for v in p)or p[0]<previous:raise ValueError('Invalid MyPaint mapping')
+                if not isinstance(p,list)or len(p)!=2 or any(type(v)not in(int,float)or not -1e6<=v<=1e6 for v in p)or p[0]<previous:raise ValueError('Invalid MyPaint mapping')
                 previous=p[0]
             mappings.append({'id':INPUTS[control],'points':points})
         if not partial:successful_settings+=1

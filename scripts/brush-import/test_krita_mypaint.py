@@ -78,6 +78,26 @@ class MyPaintTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mypaint_preset(raw, 'generic.myb', Catalog(root/'generic'))
 
+    def test_native_json_scalar_conversion(self):
+        raw = json.dumps({'version': 3, 'settings': {
+            'radius_logarithmic': {'base_value': ' 0x1p0', 'inputs': {}},
+            'hardness': {'base_value': True, 'inputs': {'pressure': [[False], [True, '0.5']]}},
+        }}).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            loose = root/'own.myb'
+            loose.write_bytes(raw)
+            catalog = Catalog(root/'raw')
+            convert_krita(loose, catalog)
+            self.assertEqual(catalog.skipped, [])
+            options = catalog.brushes[0]['descriptor']['mypaint']
+            self.assertAlmostEqual(options['baseRadius'], math.e)
+            hardness = next(setting for setting in options['settings'] if setting['inputs'])
+            self.assertEqual(hardness['base'], 1)
+            self.assertEqual(hardness['inputs'][0]['points'], [[0, 0], [1, .5]])
+            with self.assertRaises(ValueError):
+                mypaint_preset(raw, 'generic.myb', Catalog(root/'generic'))
+
     def test_bundle_raw_json(self):
         with tempfile.TemporaryDirectory()as tmp:
             path=Path(tmp)/'test.bundle'
