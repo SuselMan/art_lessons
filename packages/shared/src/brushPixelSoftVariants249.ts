@@ -1,5 +1,5 @@
 import {hasPixelAllanon236Scope} from './brushPixelAllanon236.js'
-/** Closed ordinary Pixel Build-up soft light variants. */
+/** Closed ordinary Pixel Build-up and Wash soft light variants. */
 export function hasPixelSoftVariants249Scope(value:unknown):boolean{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const d=value as Record<string,unknown>,b=d.behavior
@@ -8,5 +8,5 @@ export function hasPixelSoftVariants249Scope(value:unknown):boolean{
  if(!r||typeof r!=='object'||Array.isArray(r))return false
  const render=r as Record<string,unknown>
  if(!['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(String(render.blendMode)))return false
- return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,blendMode:'allanon'}}})
+ return hasPixelAllanon236Scope({...d,version:236,behavior:{...behavior,rendering:{...render,blendMode:'allanon',accumulation:render.accumulation==='alphaDarken'?'directOver':render.accumulation}}})
 }

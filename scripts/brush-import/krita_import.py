@@ -3388,7 +3388,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         }):
             rendering['blendMode']='softLightPhotoshop'
         else:
-            notes.append(compatibility('blendMode','Photoshop Soft Light uses the SVG formula outside the ordinary Pixel Build-up scope.','approximate'))
+            notes.append(compatibility('blendMode','Photoshop Soft Light uses the SVG formula outside the ordinary Pixel scope.','approximate'))
     if behavior.get('rendering',{}).get('blendMode') in ('softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'):
         from pixel_soft_variants249 import pixel_soft_variants249_scope
         if d['version']!=27:raise ValueError('Extended IFS and Soft Light modes require closed Pixel249 scope')
