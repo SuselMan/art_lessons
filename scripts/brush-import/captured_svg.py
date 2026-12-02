@@ -64,7 +64,9 @@ def _style_declarations(text):
     return declarations
 
 
-CSS_SELECTOR = re.compile(r'(?P<tag>[A-Za-z][A-Za-z0-9]*)?(?:(?P<sigil>[.#])(?P<name>[A-Za-z_][A-Za-z0-9_-]*))?')
+CSS_NAME = r'[A-Za-z_][A-Za-z0-9_-]*'
+CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')')
+CSS_SELECTOR = re.compile(r'([A-Za-z][A-Za-z0-9]*)?((?:[.#]' + CSS_NAME + r')*)')
 CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
 
 
@@ -91,9 +93,12 @@ def _read_style_rules(node, rules):
                 selector = CSS_SELECTOR.fullmatch(token)
                 if not selector:
                     raise ValueError('Unsupported SVG stylesheet selector')
-                tag, sigil, name = selector.groups()
-                parts.append((tag.lower() if tag else None, sigil, name, relation))
-                specificity += (tag is not None) + {'#': 256, '.': 16, None: 0}[sigil]
+                tag, qualifier_text = selector.groups()
+                qualifiers = CSS_QUALIFIER.findall(qualifier_text)
+                ids = tuple(name for sigil, name in qualifiers if sigil == '#')
+                classes = {name for sigil, name in qualifiers if sigil == '.'}
+                parts.append((tag.lower() if tag else None, ids, classes, relation))
+                specificity += (tag is not None) + sum(256 if sigil == '#' else 16 for sigil, _ in qualifiers)
                 relation = 'ancestor'
             if not parts or len(parts) > 16 or relation == 'parent':
                 raise ValueError('Unsupported SVG stylesheet selector')
@@ -104,7 +109,7 @@ def _read_style_rules(node, rules):
 
 
 def _matches_selector(parts, context):
-    for index, (tag, sigil, name, _) in enumerate(parts):
+    for index, (tag, ids, required_classes, _) in enumerate(parts):
         if index:
             relation = parts[index - 1][3]
             context = context[3]
@@ -113,8 +118,8 @@ def _matches_selector(parts, context):
         while context is not None:
             current_tag, node_id, classes, parent = context
             if ((tag is None or tag == current_tag)
-                    and (sigil != '#' or name == node_id)
-                    and (sigil != '.' or name in classes)):
+                    and (not ids or ids == (node_id,))
+                    and required_classes.issubset(classes)):
                 break
             context = parent if relation == 'ancestor' else None
         if context is None:
@@ -185,6 +190,10 @@ def sanitize_svg(data,policy):
         if tag=='use' and len(node):raise ValueError('Unsupported SVG use children')
         if len(node.attrib)>64:raise ValueError('SVG attribute limit')
         raw=dict(node.attrib);node.attrib.clear()
+        # QSvgHandler::someId prefers the unqualified id when present.
+        xml_id = raw.pop('{http://www.w3.org/XML/1998/namespace}id', None)
+        if not raw.get('id') and xml_id is not None:
+            raw['id'] = xml_id
         if XLINK_HREF in raw:
             if 'href' in raw:raise ValueError('Duplicate SVG href')
             raw['href']=raw.pop(XLINK_HREF)

@@ -110,6 +110,16 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertEqual(list(image.crop((0, 0, 3, 1)).getdata()),
                    [(0, 128, 0, 255), (0, 0, 255, 255), (255, 0, 0, 255)])
 
+ def test_stylesheet_matches_qualified_local_id_used_by_svg_reference(self):
+  data = (b'<svg width="4" height="2"><style>.paint{fill:blue}'
+          b'rect#shape.paint.bright{fill:red}</style>'
+          b'<defs><rect xml:id="shape" class="paint bright" width="1" height="2"/></defs>'
+          b'<use href="#shape" x="1"/></svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'id="shape"', sanitized)
+  image = captured_svg(data, 'captured-image-v1')
+  self.assertEqual(image.getpixel((1, 0)), (255, 0, 0, 255))
+
  def test_local_use_renders_referenced_geometry_in_both_policies(self):
   data=b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2"><defs><g id="a"><rect width="1" height="2" fill="black"/></g></defs><use href="#a" x="1"/><use xlink:href="#a" x="3"/></svg>'
   im=captured_svg(data,'captured-image-v1')
