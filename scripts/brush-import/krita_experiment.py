@@ -20,12 +20,16 @@ EXPERIMENT_RGB_MODES = {
     'dissolve': 'dissolve',
     'hard mix': 'kritaHardMix',
     'hard_mix_photoshop': 'hardMixPhotoshop',
+    'copy': 'pixelCopy',
+    'destination-in': 'pixelDestinationIn',
+    'destination-atop': 'pixelDestinationAtop',
     'copy_red': 'pixelCopyRed',
     'copy_green': 'pixelCopyGreen',
     'copy_blue': 'pixelCopyBlue',
     'combine_normal': 'pixelCombineNormal',
     'tangent_normalmap': 'pixelTangentNormalMap',
 }
+EXPERIMENT_CELL_COMPOSITES = frozenset({'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop'})
 EXPERIMENT_COMPOSITES = frozenset(EXPERIMENT_RGB_MODES.values()) - EXPERIMENT_BLENDS
 
 def experiment_preset(data,root,params,name,catalog,external):
@@ -51,6 +55,8 @@ def experiment_preset(data,root,params,name,catalog,external):
     d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}}
     if erase:d['behavior']['erase']=True
     d['experiment']={'version':1,'displaceEnabled':enabled(params.get('Experiment/displacementEnabled')),'displace':number('displacement',50,0,100),'speedEnabled':enabled(params.get('Experiment/speedEnabled')),'speed':number('speed',50,0,100),'smoothingEnabled':enabled(params.get('Experiment/smoothing')),'smoothing':number('smoothingValue',20,0,1000),'winding':enabled(params.get('Experiment/windingFill')),'hardEdge':enabled(params.get('Experiment/hardEdge'))}
+    if wash_composite in EXPERIMENT_CELL_COMPOSITES and d['experiment']['displaceEnabled']:
+        raise ValueError('Experiment Wash cell composite with displacement is not supported')
     if wash_composite is not None:d['experiment']['composite']=wash_composite
     if fill==1:d['experiment'].update(fill='canvasPattern',patternPolicy='captured-world-repeat-v1')
     detail='Evolving closed shape replaces stroke coverage. Soft edges use four subpixel samples; curve flattening and bounded simplification can differ from Qt. Native NoSize leaves the shape unchanged.'

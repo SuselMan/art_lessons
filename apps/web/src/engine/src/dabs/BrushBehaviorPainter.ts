@@ -1388,7 +1388,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
     const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
     const directDynaComposite=brush.version===278&&!!brush.dyna&&brush.behavior?.rendering?.accumulation==='directOver'&&brush.behavior.rendering.blendMode!=='normal'
-    const requestBatch=directDynaComposite?1:curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
+    const requestBatch=directDynaComposite?1:curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone||brush.experiment?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
       return
@@ -1555,7 +1555,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const directParticleComposite = !!brush.particle && accumulation === 'directOver' && (brush.particle.composite !== undefined || blendMode !== 'normal')
     const copyBlend = blendMode === 'pixelCopy'
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
-    const experimentRawAlpha=brush.experiment?.composite==='pixelAlphaDarken'||brush.experiment?.composite==='pixelMarker'
+    const experimentRawAlpha=brush.experiment?.composite==='pixelAlphaDarken'||brush.experiment?.composite==='pixelMarker'||brush.experiment?.composite==='pixelCopy'||brush.experiment?.composite==='pixelDestinationIn'||brush.experiment?.composite==='pixelDestinationAtop'
     const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
     // Krita Build-up composites each dab into the current layer. Wash instead
     // composites the accumulated temporary layer over the stroke's original.
@@ -1860,6 +1860,38 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           entry.dabs.push({stamp,patch,seed})
         }
       }
+    }
+    const experimentRects=tail.ready.at(-1)?.polygon?.washRects
+    if(experimentRects){
+      // Write the dirty rectangles into the temporary stroke, then composite
+      // complete allocated cells, where transparent source also affects pixels.
+      const cellsByTile=new Map<AccumulationBuffer,{tile:PaintTarget;cells:{dirty:BrushBounds;cell:BrushBounds}[]}>()
+      for(const dirty of experimentRects){
+        const x=Math.floor(dirty.minX/64)*64,y=Math.floor(dirty.minY/64)*64
+        const cell={minX:x,minY:y,maxX:x+64,maxY:y+64}
+        for(const tile of target.resolveForPaint(cell)){
+          let entry=cellsByTile.get(tile.buffer)
+          if(!entry)cellsByTile.set(tile.buffer,entry={tile,cells:[]})
+          entry.cells.push({dirty,cell})
+        }
+      }
+      for(const {tile,cells} of cellsByTile.values()){
+        const {original,coverage}=scratch.getOrCreate(tile.buffer)
+        const request=scratch.brushCeiling(tile.buffer)
+        const mask=scratch.brushCeilingCopy(tile.buffer)
+        const batch=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
+        batch.paintPolygon(tail.ready,request,mask,tile.originX,tile.originY,this.polygonBatch??=new PolygonFillBatch(gl),pattern?{pattern,view:canvasPatternView}:undefined)
+        for(const {dirty,cell} of cells){
+          const rect=boundsCopyRect(dirty,tile)
+          if(rect){
+            gl.activeTexture(gl.TEXTURE7)
+            request.copyRegionInto(coverage,rect.x,rect.y,rect.x,rect.y,rect.width,rect.height)
+          }
+          this.presentStrokeTile(tile,cell,original,coverage,mask,brush,state.opacity,0,undefined,undefined,state.opacity)
+          target.markContentPainted(cell)
+        }
+      }
+      return
     }
     const tiles=perDabComposite?Array.from(perDabTiles.values(),e=>e.tile):sparseRegions?Array.from(sparseRegions.values(),e=>e.tile):healingRequest?.tiles??filterRequest?.tiles??target.resolveForPaint(bounds)
     for (const tile of tiles) {

@@ -35,3 +35,13 @@ it('refreshes a displaced polygon only after more than 40 milliseconds',()=>{
  expect(experimentStamps(brush,{...dab,x:20,y:20,t:40},s,[1,0,0])).toEqual([])
  expect(experimentStamps(brush,{...dab,x:20,y:20,t:41},s,[1,0,0])).toHaveLength(1)
 })
+
+it('emits only temporary cells reached by the changed Experiment triangles',()=>{
+ const s=state(),brush:BrushExperiment={...e,composite:'pixelCopy'}
+ experimentStamps(brush,{...dab,x:-32,y:-32},s,[1,0,0])
+ experimentStamps(brush,{...dab,x:96,y:-32},s,[1,0,0])
+ const [stamp]=experimentStamps(brush,{...dab,x:96,y:96},s,[1,0,0])
+ expect(stamp.polygon.washRects).toHaveLength(6)
+ expect(stamp.polygon.washRects).toContainEqual({minX:64,minY:64,maxX:96,maxY:96})
+ expect(stamp.polygon.washRects).not.toContainEqual({minX:-32,minY:64,maxX:0,maxY:96})
+})

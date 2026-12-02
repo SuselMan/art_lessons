@@ -6,18 +6,22 @@ const experimentExtraModes = [
  'kritaHardMix', 'hardMixPhotoshop', 'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue',
  'pixelCombineNormal', 'pixelTangentNormalMap', 'pixelAlphaDarken', 'pixelMarker',
 ] as const
-type ExperimentComposite = Exclude<MarkerComposite, 'copy'> | typeof experimentExtraModes[number]
+const experimentCellModes = ['pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop'] as const
+export function isExperimentCellComposite(value: unknown): boolean {
+ return experimentCellModes.some(mode => mode === value)
+}
+type ExperimentComposite = typeof experimentCellModes[number] | Exclude<MarkerComposite, 'copy'> | typeof experimentExtraModes[number]
 
 function isExperimentComposite(value: unknown): value is ExperimentComposite {
  return (isMarkerComposite(value) && value !== 'copy') ||
-  experimentExtraModes.some(mode => mode === value)
+  experimentExtraModes.some(mode => mode === value) || isExperimentCellComposite(value)
 }
 
 export interface BrushExperiment{version:1;displaceEnabled:boolean;displace:number;speedEnabled:boolean;speed:number;smoothingEnabled:boolean;smoothing:number;winding:boolean;hardEdge:boolean;composite?:ExperimentComposite;fill?:'canvasPattern';patternPolicy?:'captured-world-repeat-v1'}
 export function isBrushExperiment(value:unknown):value is BrushExperiment{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
- return Object.keys(v).every(k=>['version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy','composite'].includes(k))&&(v.composite===undefined||isExperimentComposite(v.composite))&&((v.fill===undefined&&v.patternPolicy===undefined)||(v.fill==='canvasPattern'&&v.patternPolicy==='captured-world-repeat-v1'))&&v.version===1&&n(v.displace,0,100)&&n(v.speed,0,100)&&n(v.smoothing,0,1000)&&['displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'].every(k=>typeof v[k]==='boolean')
+ return Object.keys(v).every(k=>['version','displaceEnabled','displace','speedEnabled','speed','smoothingEnabled','smoothing','winding','hardEdge','fill','patternPolicy','composite'].includes(k))&&(v.composite===undefined||isExperimentComposite(v.composite)&&(!isExperimentCellComposite(v.composite)||v.displaceEnabled===false))&&((v.fill===undefined&&v.patternPolicy===undefined)||(v.fill==='canvasPattern'&&v.patternPolicy==='captured-world-repeat-v1'))&&v.version===1&&n(v.displace,0,100)&&n(v.speed,0,100)&&n(v.smoothing,0,1000)&&['displaceEnabled','speedEnabled','smoothingEnabled','winding','hardEdge'].every(k=>typeof v[k]==='boolean')
 }
 export function isExperimentDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean{
  const stationary=isStationary195Structure(d,policy)
