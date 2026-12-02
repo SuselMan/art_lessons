@@ -1,6 +1,7 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
 import copy
+import hashlib
 import math
 from PIL import ImageColor
 import re
@@ -181,7 +182,6 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
 
 
 def _linked_filter_resource(value, digest):
-    import hashlib
     from krita_import import _ArchiveResource
 
     limit = 1024 * 1024
@@ -316,12 +316,17 @@ def _filter_dither(props, resolve_pattern, prefix='dither/'):
         return None
     if threshold == 1:
         return dict(spread=spread, seed=_qt_int_strict(props.get(prefix + 'noiseSeed', '0')))
-    digest, name = props.get('dither/md5sum', ''), props.get(prefix + 'pattern', '')
+    digest, name = props.get(prefix + 'md5sum', '').lower(), props.get(prefix + 'pattern', '')
     if threshold != 0 or not (digest or name):
         return None
     if resolve_pattern is None:
         raise ValueError('Missing Filter dither pattern resolver')
-    raw, filename = resolve_pattern('', pattern=True, md5=digest, name=name)
+    try:
+        raw, filename = resolve_pattern('', pattern=True, md5=digest, name=name)
+    except ValueError as error:
+        if str(error).startswith(('Missing Krita resource: ', 'Unsupported unresolved Krita pattern name: ')):
+            return None
+        raise
     image = raster(raw, filename)
     if max(image.size) > 256:
         raise ValueError('Filter dither pattern exceeds 256 pixels per side')
@@ -616,7 +621,6 @@ def _halftone_multigrid(props, settings, number):
 
 
 def _halftone_simplex(props, settings, number):
-    import hashlib
 
     from krita_import import enabled
 
