@@ -1545,6 +1545,17 @@ def portable_bundle(path,catalog):
             if is_unequal_lightness_gih124(d):
                 if any(asset_sizes[alpha]!=asset_sizes[gray_frames[index]]for index,alpha in enumerate(alpha_frames)):raise ValueError('Unequal Lightness124 paired dimensions differ')
             elif len({asset_sizes[frame] for frame in alpha_frames+gray_frames})!=1: raise ValueError('Portable lightness plane dimensions differ')
+        if 'packedImage' in tip:
+            image = tip['packedImage']
+            if (tip.get('kind') != 'bitmap' or any(key in tip for key in
+                    ('animation', 'maskBounds', 'imageSampling', 'sourceGeometry'))
+                    or not isinstance(image, dict) or set(image) != {'width', 'height'}
+                    or any(type(value) is not int or not 1 <= value <= 10000 for value in image.values())):
+                raise ValueError('Invalid packed tip image dimensions')
+            area = image['width'] * image['height']
+            side = asset_sizes.get(tip.get('mask'))
+            if max(image.values()) <= 2048 or side is None or not (side // 2)**2 < area <= side**2:
+                raise ValueError('Packed tip image dimensions differ from its asset')
         if 'maskBounds' in tip:
             bounds=tip['maskBounds']
             if not isinstance(bounds,dict) or set(bounds)!={'x','y','width','height'} or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds.values()): raise ValueError('Invalid portable mask bounds')

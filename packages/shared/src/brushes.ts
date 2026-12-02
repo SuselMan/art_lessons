@@ -183,6 +183,8 @@ export interface BrushTip {
   mask?: TipMaskId
   /** Sample this square inside the padded asset, retaining the source tip size. */
   maskBounds?: { x: number; y: number; width: number; height: number }
+  /** Original raster dimensions for row-major planes in square CAS storage. */
+  packedImage?: { width: number; height: number }
   /** Actual static native Smudge193 source dimensions. Independent of the
    * square POT crop; this is not an artificial single-frame animation. */
   sourceGeometry?: {version:1;width:number;height:number}
@@ -919,6 +921,19 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (d.tip.alphaThreshold !== undefined) {
       const threshold=d.tip.alphaThreshold
       if (!record(threshold) || Object.keys(threshold).some(key=>!['value','softness','alignment'].includes(key)) || !numberIn(threshold.value,0,1) || !numberIn(threshold.softness,0,1)) return false
+    }
+    if (d.tip.packedImage !== undefined) {
+      const image = d.tip.packedImage
+      if (d.tip.kind !== 'bitmap' || d.tip.animation !== undefined ||
+          d.tip.maskBounds !== undefined || d.tip.imageSampling !== undefined ||
+          d.tip.sourceGeometry !== undefined || !record(image) ||
+          Object.keys(image).some(key => key !== 'width' && key !== 'height') ||
+          !numberIn(image.width, 1, 10000) || !Number.isInteger(image.width) ||
+          !numberIn(image.height, 1, 10000) || !Number.isInteger(image.height)) return false
+      const area = image.width * image.height
+      const side = assetSizes.get(String(d.tip.mask))
+      if (Math.max(image.width, image.height) <= 2048 || side === undefined ||
+          area > side * side || area <= (side / 2) ** 2) return false
     }
     if (d.tip.maskBounds !== undefined) {
       const bounds = d.tip.maskBounds
