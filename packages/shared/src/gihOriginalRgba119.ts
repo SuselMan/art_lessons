@@ -15,11 +15,11 @@ function hasOriginalSensorRgbaScope(value:unknown,minVersion:number,geometry:boo
  if(gradient&&(!record(c)||Object.keys(c).length!==1||!record(c.gradient)||c.gradient.sampling!=='filteredGray-v1'||Object.keys(c.gradient).length!==3||Object.keys(c.gradient).some(k=>!['gray','grayFrames','sampling'].includes(k))))return false
  if(geometry?(!record(a.geometry)||a.geometry.version!==1||!Array.isArray(a.geometry.frames)||a.geometry.frames.length!==a.frames.length):a.geometry!==undefined)return false
  const tangentLightness=lightness&&d.tangentNormal!==undefined&&isTangentNormalDescriptor(d)
- const pixelLightnessWash=lightness&&Number(d.version)>=138&&d.tangentNormal===undefined&&record(b.rendering)
+ const pixelFrameWash=!gradient&&Number(d.version)>=138&&d.tangentNormal===undefined&&record(b.rendering)
    &&b.rendering.accumulation==='alphaDarken'&&b.rendering.mode==='buildUp'&&!b.rendering.gammaCorrect&&!b.rendering.luminance
  const tangentColorWash=d.tangentNormal!==undefined&&hasTangentNormalWash136Scope(d)
  if(['profile','autoNoise','autoShape','imageSampling',...(lightness?[]:['material'])].some(k=>t[k]!==undefined)||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(k==='tangentNormal'&&(tangentLightness||tangentColorWash)))||record(d.scatter)&&Number(d.scatter.radius)>0)return false
- if(b.version!==2||['dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'].some(k=>b[k]!==undefined)||b.erase===true||record(b.strokeInput)&&b.strokeInput.fanCorners!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'&&!tangentColorWash&&!pixelLightnessWash&&!(gradient&&hasPixelGradientWash138Scope(d))||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0)return false
+ if(b.version!==2||['dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'].some(k=>b[k]!==undefined)||b.erase===true||record(b.strokeInput)&&b.strokeInput.fanCorners!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'&&!tangentColorWash&&!pixelFrameWash&&!(gradient&&hasPixelGradientWash138Scope(d))||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0)return false
  return !['dynamics','modulations'].some(section=>record(b[section])&&['hue','saturation','brightness','sharpness'].some(k=>(b[section] as Record<string,unknown>)[k]!==undefined))
 }
 

@@ -54,9 +54,9 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
         tangent_color_wash = tangent_wash136_scope(d)
     if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_color_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False
     r=b.get('rendering');source=b.get('strokeInput')
-    pixel_lightness_wash=(lightness and d['version']>=138 and tangent is None and isinstance(r,dict)
+    pixel_frame_wash=(not gradient and d['version']>=138 and tangent is None and isinstance(r,dict)
                          and r.get('accumulation')=='alphaDarken' and r.get('mode')=='buildUp' and not r.get('gammaCorrect') and not r.get('luminance'))
-    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash and not pixel_lightness_wash and not(gradient and pixel_gradient_wash138_scope(d)) or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
+    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash and not pixel_frame_wash and not(gradient and pixel_gradient_wash138_scope(d)) or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
     return not any(isinstance(b.get(section),dict)and any(k in b[section]for k in('hue','saturation','brightness','sharpness'))for section in('dynamics','modulations'))
 
 def is_sensor_original_rgba119(d):

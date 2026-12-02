@@ -247,6 +247,24 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_pixel_image_stamp_wash_preserves_rgb_for_angular_selection(self):
+    original = rgba(4, 2)
+    data = pipe([frame(2, 2, rgba(2, 2), 4), frame(4, 2, original, 4)], mode='angular')
+    with tempfile.TemporaryDirectory() as tmp:
+      c, _ = self.imported(tmp, data, application=1,
+                           extra='<param name="PaintOpAction">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken')
+      tip = d['tip']
+      self.assertEqual(tip['animation']['mode'], 'angular')
+      for channel, plane in enumerate(tip['color']['frames'][1]):
+        self.assertEqual(self.source_bytes(c, plane, 4, 2), original[channel::4])
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_pixel_lightness_wash_pairs_gray_and_alpha_in_selected_frame(self):
     coverage = bytes((0, 64, 128, 255))
     original = rgba(4, 2)
