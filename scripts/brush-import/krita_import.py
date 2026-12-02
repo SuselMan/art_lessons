@@ -1617,9 +1617,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         sharpness_can_bypass_mask = sharpness_checked and (
             source_engine == 'tangentnormal' or _native_bool(params, 'Sharpness/alignoutline'))
         texture_mode = qt_text_int(params.get('Texture/Pattern/TexturingMode', '0'))
-        # Standard alpha operators preserve zero under both strength formulas.
-        # Lightness and Gradient also cap their output alpha by the input dab.
-        texture_preserves_empty_tip = 0 <= texture_mode <= 11
+        # All defined modes preserve zero alpha. Height and Linear Height
+        # divide by the inverse of strength capped at .99, so zero stays zero.
+        texture_preserves_empty_tip = 0 <= texture_mode <= 15
         texture_can_change_empty_tip = (_native_bool(params, 'Texture/Pattern/Enabled')
                                         and not texture_preserves_empty_tip)
         if (depth or not (pixel_source or alpha_adapter)
