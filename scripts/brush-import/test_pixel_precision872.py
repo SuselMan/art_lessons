@@ -1,5 +1,6 @@
 """Public KPP ingestion of the scoped native Precision policy."""
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from PIL import Image
@@ -73,3 +74,28 @@ class PixelPrecisionTest(unittest.TestCase):
                     descriptor = catalog.brushes[0]['descriptor']
                     self.assertIn(plane, descriptor['tip'])
                     self.assertEqual(descriptor['behavior']['precision']['bitmapSize'], {'width': 23, 'height': 12})
+
+    def test_retains_pipe_dimensions_or_uses_existing_frame_geometry(self):
+        def frame(width, height, value):
+            header = struct.pack('>7I', 29, 2, width, height, 1, 0x47494d50, 25)
+            return header + bytes(1) + bytes([value]) * (width * height)
+
+        extra = '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / 'image.kpp'
+            path.write_bytes(kpp('<Brush type="gbr_brush" filename="tip.gih"/>', resources=extra))
+            header = b'Authored pipe\n2 ncells:2 dim:1 rank0:2 sel0:incremental\n'
+            for last_width in (8, 12):
+                with self.subTest(last_width=last_width):
+                    source = header + frame(8, 4, 64) + frame(last_width, 4, 128)
+                    catalog = Catalog(directory / f'output{last_width}')
+                    convert_krita(path, catalog, {'tip.gih': source})
+                    self.assertEqual(catalog.skipped, [])
+                    descriptor = catalog.brushes[0]['descriptor']
+                    precision = descriptor['behavior']['precision']
+                    if last_width == 8:
+                        self.assertEqual(precision['bitmapSize'], {'width': 8, 'height': 4})
+                    else:
+                        self.assertNotIn('bitmapSize', precision)
+                        self.assertEqual(descriptor['tip']['animation']['geometry']['frames'][1]['sourceWidth'], 12)

@@ -8,18 +8,19 @@ PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoP
 _NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
 _UNSUPPORTED_BEHAVIOR = ('mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
-_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize', 'animation')
+_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize')
 
 
 def supports_pixel_precision(descriptor, policy):
     tip = descriptor.get('tip', {})
     behavior = descriptor.get('behavior', {})
     bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
+    has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
     return (
-        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 75, 77, 78, 79, 80, 84, 90, 100, 105, 108, 111, 138, 148, 150, 196, 199, 262, 296, 297)
+        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 262, 296, 297)
         and descriptor.get('model') == 'stamp'
         and isinstance(tip, dict)
-        and (tip.get('kind') == 'bitmap' and (('imageSampling' in tip) != (bitmap_size is not None))
+        and (tip.get('kind') == 'bitmap' and (has_native_geometry != (bitmap_size is not None))
              or bitmap_size is None and isinstance(tip.get('profile'), dict)
              and (tip.get('kind') == 'round' and tip['profile'].get('kind') == 'gaussian'
                   or tip.get('kind') == 'procedural' and tip['profile'].get('kind') in (

@@ -3314,7 +3314,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     precision_source = _PRECISION_SOURCE.get()
     if (precision_source is not None and depth == 0 and engine == 'paintbrush'
             and source_metric is not None and d['tip'].get('kind') == 'bitmap'
-            and not any(key in d['tip'] for key in ('animation', 'imageSampling'))):
+            and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
         precision_source[d['tip']['mask']] = source_metric
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
@@ -3779,14 +3779,14 @@ def preset(data,name,catalog,external,depth=0,**options):
                 if precision is not None:
                     descriptor = result['descriptor']
                     tip = descriptor['tip']
-                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip:
+                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
                         dimensions = precision_sources.get(tip.get('mask'))
                         if dimensions and all(1 <= side <= 10000 for side in dimensions):
                             precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
                     if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor, precision):
                         descriptor['behavior']['precision'] = precision
                         finalize_identity(descriptor, data)
-                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and static raster tips with captured native dimensions. Placed GPU geometry approximates native integer allocation.')
+                        note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
                     else:
                         note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the supported deterministic Pixel tip scope.', 'unsupported')
                 if note is not None:

@@ -53,6 +53,21 @@ describe('native Pixel dab precision', () => {
     expect([rotated.width, rotated.height]).toEqual([20, 80])
   })
 
+  it('uses the selected pipe frame index and allocation as cache inputs', () => {
+    const policy = { level: 3 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision({ ...dab(30.125), frameIndex: 0 }, policy, 1)
+    const alternate = { ...dab(31.875), frameIndex: 1 }
+    expect(applyPixelPrecision(alternate, policy, 1, original)).not.toBe(original)
+
+    const frame = { x: 10, y: 10, width: 40, height: 24, subX: .125, subY: 0 }
+    const first = applyPixelPrecision({ ...dab(30.125), frameIndex: 1 }, policy, 1, undefined, undefined, undefined, frame)
+    expect(first.height).toBe(24)
+    const repeated = { ...dab(31.875), frameIndex: 1 }
+    expect(applyPixelPrecision(repeated, policy, 1, first, undefined, undefined,
+      { ...frame, x: 11, subX: .875 })).toBe(first)
+    expect(repeated.x).toBe(31.125)
+  })
+
   it('switches auto at a minimum integer allocation of 30 only with a hint', () => {
     const policy = { level: 1 as const, auto: true, imprecisePosition: true }
     for (const [radius, reused] of [[14, false], [14.5, true]] as const) {

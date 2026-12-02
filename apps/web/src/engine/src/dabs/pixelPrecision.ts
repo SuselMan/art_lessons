@@ -3,11 +3,13 @@ import type { BehaviorPlaced } from '../presets/brushBehavior'
 import { autoSpikeAllocation } from '../raster/autoSpikes'
 
 type Precision = NonNullable<BrushBehavior['precision']>
-type DabShape = Pick<BehaviorPlaced, 'angle' | 'radius' | 'size' | 'aspect' | 'color' | 'softnessScale' | 'lightnessStrength' | 'flipX' | 'flipY'>
+type DabShape = Pick<BehaviorPlaced, 'angle' | 'radius' | 'size' | 'aspect' | 'color' | 'softnessScale' | 'lightnessStrength' | 'flipX' | 'flipY' | 'frameIndex'>
 export type PixelPrecisionDab = DabShape & {
   width: number; height: number; centerX: number; centerY: number
   subX: number; subY: number
 }
+
+type FrameAllocation = Pick<PixelPrecisionDab, 'width' | 'height' | 'subX' | 'subY'> & { x: number; y: number }
 
 const epsilon = 1e-6
 const degree = Math.PI / 180
@@ -27,29 +29,12 @@ function allocation(extent: number, subpixel: number): number {
 }
 
 /** Reuse the last generated footprint at the current integer origin. */
-export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, spikes?: number, sourceRect?: { width: number; height: number }): PixelPrecisionDab {
-  const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, flipX, flipY } = stamp
-  const footprint = autoSpikeAllocation(radius, aspect, spikes)
-  const cos = Math.abs(Math.cos(angle))
-  const sin = Math.abs(Math.sin(angle))
-  const sourceWidth = sourceRect?.width ?? 1
-  const sourceHeight = sourceRect?.height ?? 1
-  const longest = Math.max(sourceWidth, sourceHeight)
-  const widthAxis = 2 * footprint.radius * footprint.aspect * sourceWidth / longest
-  const heightAxis = 2 * footprint.radius * sourceHeight / longest
-  const extentX = widthAxis * cos + heightAxis * sin
-  const extentY = widthAxis * sin + heightAxis * cos
-  const left = stamp.x - Math.max(1, extentX) / 2
-  const top = stamp.y - Math.max(1, extentY) / 2
-  const x = Math.floor(left)
-  const y = Math.floor(top)
-  const subX = left - x
-  const subY = top - y
-  const width = allocation(extentX, subX)
-  const height = allocation(extentY, subY)
+export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, spikes?: number, sourceRect?: { width: number; height: number }, frame?: FrameAllocation): PixelPrecisionDab {
+  const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, flipX, flipY, frameIndex } = stamp
+  const { x, y, subX, subY, width, height } = frame ?? standardAllocation(stamp, spikes, sourceRect)
   const level = policy.auto ? policy.imprecisePosition && Math.min(width, height) >= 30 ? 3 : 5 : policy.level
   const [rotation, sizeFraction, subpixel, softness, lightness, ratio] = tolerances[level - 1]
-  if (last
+  if (last && frameIndex === last.frameIndex
       && flipX === last.flipX && flipY === last.flipY
       && color.every((channel, i) => channel === last.color[i])
       && Math.abs(angle - last.angle) <= rotation
@@ -68,7 +53,27 @@ export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, ti
     return last
   }
   return {
-    angle, radius, size, aspect, softnessScale, lightnessStrength, flipX, flipY, color: [...color],
+    angle, radius, size, aspect, softnessScale, lightnessStrength, flipX, flipY, frameIndex, color: [...color],
     width, height, subX, subY, centerX: stamp.x - x, centerY: stamp.y - y,
   }
+}
+
+function standardAllocation(stamp: BehaviorPlaced, spikes?: number, sourceRect?: { width: number; height: number }): FrameAllocation {
+  const footprint = autoSpikeAllocation(stamp.radius, stamp.aspect, spikes)
+  const cos = Math.abs(Math.cos(stamp.angle))
+  const sin = Math.abs(Math.sin(stamp.angle))
+  const sourceWidth = sourceRect?.width ?? 1
+  const sourceHeight = sourceRect?.height ?? 1
+  const longest = Math.max(sourceWidth, sourceHeight)
+  const widthAxis = 2 * footprint.radius * footprint.aspect * sourceWidth / longest
+  const heightAxis = 2 * footprint.radius * sourceHeight / longest
+  const extentX = widthAxis * cos + heightAxis * sin
+  const extentY = widthAxis * sin + heightAxis * cos
+  const left = stamp.x - Math.max(1, extentX) / 2
+  const top = stamp.y - Math.max(1, extentY) / 2
+  const x = Math.floor(left)
+  const y = Math.floor(top)
+  const subX = left - x
+  const subY = top - y
+  return { x, y, subX, subY, width: allocation(extentX, subX), height: allocation(extentY, subY) }
 }
