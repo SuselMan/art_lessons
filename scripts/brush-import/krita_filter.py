@@ -8,9 +8,8 @@ from brush_contract import finalize_identity,compatibility
 
 def read_root_filter_config(root):
     """Read the direct QString properties consumed by Krita fromXML."""
-    configs=root.findall('filterconfig')
-    if len(configs)>1:raise ValueError('Duplicate Filter configuration')
-    nodes=configs[0].findall('param') if configs else []
+    config=root.find('filterconfig')
+    nodes=config.findall('param') if config is not None else []
     if any(p.get('type')=='bytearray' for p in nodes):raise ValueError('Typed Filter QByteArray is unsupported')
     # Qt uses the last occurrence and concatenates descendant text.
     return {p.get('name', ''): ''.join(p.itertext()) for p in nodes}
@@ -118,6 +117,8 @@ def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide
 
 def filter_preset(data,root,params,name,catalog,external):
     from krita_import import _native_preset_transaction,enabled
+    if not params.get('Filter/id'):
+        raise ValueError('Unsupported brush filter: missing Filter/id; Krita produces no dabs')
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):
         return _legacy_filter_preset(data,root,params,name,catalog,external)
     # Historical complete imports retain exact descriptors and identities.

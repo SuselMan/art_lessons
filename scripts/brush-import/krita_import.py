@@ -123,6 +123,8 @@ def xml(data):
         child_prefix='MaskingBrush/Preset/'
         boolean_keys=boolean_keys | {child_prefix+key for key in _COMMON_FLAGS}
         curve_text=_CURVE_TEXT | {child_prefix+key for key in _CURVE_TEXT}
+        if engine=='filter':
+            curve_text=curve_text | {'Filter/id'}
         slots.update(boolean_keys | curve_text)
         if engine=='dynabrush':
             slots.update(p.get('name') for p in root.findall('param') if (p.get('name') or '').startswith('Dyna/'))
