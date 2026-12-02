@@ -47,7 +47,7 @@ def _points(curve):
     return points
 
 
-def _raw_samples(points, resolution, softness):
+def _raw_samples(points, resolution, softness, rectangle=False):
     transformed = [(x, y if i in (0, len(points)-1) else y * softness)
                    for i, (x, y, _corner) in enumerate(points)]
     ends = [0] + [i for i in range(1, len(points)-1) if points[i][2]] + [len(points)-1]
@@ -57,9 +57,12 @@ def _raw_samples(points, resolution, softness):
         runs = [(points[end][0], natural_run(transformed[start:end+1]))
                 for start, end in zip(ends, ends[1:])]
     boundaries = [end for end, _evaluate in runs]
+    # Native rectangle samples R+1 values over R intervals (circle: R+2 over
+    # R+1); its padding entry R+1 repeats the last value and is never read.
+    intervals = resolution if rectangle else resolution + 1
     result = []
     for i in range(resolution + 2):
-        x = max(points[0][0], min(points[-1][0], i / (resolution + 1)))
+        x = max(points[0][0], min(points[-1][0], min(i, intervals) / intervals))
         index = min(len(runs)-1, bisect.bisect_left(boundaries, x))
         value = runs[index][1](x)
         if not math.isfinite(value):
@@ -68,18 +71,18 @@ def _raw_samples(points, resolution, softness):
     return tuple(result)
 
 
-def raw_softness_basis(curve, resolution):
+def raw_softness_basis(curve, resolution, rectangle=False):
     if type(resolution) is not int or not 1 <= resolution <= MAX_RESOLUTION:
         raise ValueError('Invalid softness basis resolution')
     points = _points(curve)
-    return _raw_samples(points, resolution, 0), _raw_samples(points, resolution, 1)
+    return _raw_samples(points, resolution, 0, rectangle), _raw_samples(points, resolution, 1, rectangle)
 
 
-def compile_softness_basis(curve, diameter):
+def compile_softness_basis(curve, diameter, rectangle=False):
     if not _number(diameter) or not 0 < diameter <= 10000:
         raise ValueError('Invalid softness authored diameter')
     resolution = math.floor(diameter * 4 + .5)
-    zero, one = raw_softness_basis(curve, resolution)
+    zero, one = raw_softness_basis(curve, resolution, rectangle)
     minimum = min(0.0, min(zero), min(one))
     maximum = max(1.0, max(zero), max(one))
     span = maximum - minimum

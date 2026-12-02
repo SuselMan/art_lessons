@@ -243,22 +243,26 @@ def gaussian_circle(hfade, vfade, diameter, antialias=False, size=256):
     return Image.frombytes('L',(size,size),bytes(pixels))
 
 
-def radial_curve_samples(curve, diameter):
+def radial_curve_samples(curve, diameter, rectangle=False):
     """Source-authored resolution is immutable when physical dab axes change."""
     if type(diameter) not in (int,float) or not math.isfinite(diameter) or not 0<diameter<=10000:
         raise ValueError('Invalid soft curve native diameter')
     resolution=math.floor(diameter*4+.5)
     if not 1<=resolution<=40000: raise ValueError('Singular soft curve native resolution')
-    transfer=native_transfer(curve,resolution+2)
-    # native_transfer's identity bypass belongs to sensors only. A mask always
-    # has R+2 values, sampled over R+1 intervals, without sensor epsilon/sign.
-    samples=([j/(resolution+1) for j in range(resolution+2)]
-             if isinstance(transfer,list) else transfer['samples'])
+    # Native circle: floatTransfer(R+2), R+1 intervals. Native rectangle:
+    # floatTransfer(R+1), R intervals; index R+1 is padding it never reads.
+    intervals=resolution if rectangle else resolution+1
+    transfer=native_transfer(curve,intervals+1)
+    # native_transfer's identity bypass belongs to sensors only; masks keep
+    # plain sampling without sensor epsilon/sign.
+    samples=([j/intervals for j in range(intervals+1)]
+             if isinstance(transfer,list) else list(transfer['samples']))
+    if rectangle: samples.append(samples[-1])
     return resolution,samples
 
 
-def radial_curve_lookup(curve, diameter, catalog, warnings):
-    resolution,samples=radial_curve_samples(curve,diameter)
+def radial_curve_lookup(curve, diameter, catalog, warnings, rectangle=False):
+    resolution,samples=radial_curve_samples(curve,diameter,rectangle)
     payload=b''.join(struct.pack('>I',math.floor(value*0xffffffff+.5)) for value in samples)
     side=4
     while side*side<len(payload): side*=2
@@ -1541,7 +1545,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if new_curve:
             curve=generator.get('softness_curve','0,0;1,1')
             if not enabled(params.get('PressureSoftness')):
-                rectangle_profile={**radial_curve_lookup(curve,source_size,catalog,warnings),'kind':'curveRectangle','antialias':enabled(generator.get('antialiasEdges'))}
+                rectangle_profile={**radial_curve_lookup(curve,source_size,catalog,warnings,rectangle=True),'kind':'curveRectangle','antialias':enabled(generator.get('antialiasEdges'))}
             else:
                 softness_value=numeric(params.get('SoftnessValue'),1)
                 if not math.isfinite(softness_value)or not 0<=softness_value<=1:raise ValueError('Native Softness value outside0..1')
@@ -1549,7 +1553,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 softness_controls=size_like_controls(params,'Softness',notes,allow_time=timed_input)if enabled(params.get('SoftnessUseCurve','true'))else[]
                 if not any(n['status']=='unsupported'for n in notes[start:])and(not enabled(params.get('SoftnessUseCurve','true'))or softness_controls):
                     from softness_curve import compile_softness_basis
-                    basis=compile_softness_basis(curve,source_size);payload=basis['payload'];side=4
+                    basis=compile_softness_basis(curve,source_size,rectangle=True);payload=basis['payload'];side=4
                     while side*side<len(payload):side*=2
                     lookup=catalog.asset(Image.frombytes('L',(side,side),payload+bytes(side*side-len(payload))),warnings,grain=True)
                     rectangle_profile={'kind':'curveRectangleSoftness','lookup':lookup,'resolution':basis['resolution'],'encoding':basis['encoding'],'minimum':basis['minimum'],'span':basis['span'],'antialias':enabled(generator.get('antialiasEdges'))}
