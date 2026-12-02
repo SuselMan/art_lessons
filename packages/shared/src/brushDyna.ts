@@ -1,3 +1,13 @@
+import { BRUSH_BLEND_MODES, type BrushBlendMode } from './brushBehavior.js'
+import type { BrushDescriptor } from './brushes.js'
+
+/** Interval of the historical freehand QTimer. Source dabs record its callbacks. */
+export function dynaHostInterval(brush: BrushDescriptor | null | undefined): number | undefined {
+ const timing=brush?.behavior?.timing
+ if(brush?.version!==278||!brush.dyna||!timing||timing.rate<1000/2147483647||timing.rate>1000)return undefined
+ return Math.max(1,Math.round(1000/timing.rate))
+}
+
 /** Portable legacy DynaDraw geometry; historical circle records retain their sampling. */
 export interface BrushDynaSingle{version:1;mass:number;drag:number;diameter:number}
 export interface BrushDynaPair{version:2;mass:number;drag:number;diameter:number;twoCircles:boolean}
@@ -16,9 +26,13 @@ export function hasDyna210Scope(value:unknown):boolean{
  d.version===3&&Object.keys(d).every(k=>[...base,'action','enableLine','twoCircles','width','widthRange','fixedAngle','angle','lineCount','lineSpacing'].includes(k))
  &&Number.isInteger(d.action)&&n(d.action,0,3)&&typeof d.enableLine==='boolean'&&typeof d.twoCircles==='boolean'&&typeof d.fixedAngle==='boolean'
  &&n(d.width,0,15)&&n(d.widthRange,-99,99.99)&&n(d.angle,0,360)&&Number.isInteger(d.lineCount)&&n(d.lineCount,0,99)&&n(d.lineSpacing,0,99.99)
+ const timing=b.timing
+ const validTiming=value.version===278&&obj(timing)&&Object.keys(timing).every(k=>['version','rate','ignoreDistanceSpacing'].includes(k))
+  &&timing.version===1&&n(timing.rate,1000/2147483647,1000)&&timing.ignoreDistanceSpacing===true
  return (d.version===3)===(value.version===278)&&shape&&n(d.mass,0,1)&&n(d.drag,0,1)&&Number.isInteger(d.diameter)&&n(d.diameter,0,d.version===3?1000:32)
  &&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&value.opacity===1&&one(value.sizeByPressure)&&one(value.flowByPressure)&&one(value.opacityByPressure)
  &&['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].every(k=>value[k]===undefined)
  &&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))&&t.kind==='round'&&t.hardness===1&&t.aspect===1&&t.rotation==='fixed'&&t.angle===0
- &&b.version===2&&Object.keys(b).every(k=>['version','rendering'].includes(k)||k==='erase'&&value.version===278&&b.erase===true)&&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))&&r.mode==='buildUp'&&r.blendMode==='normal'&&(r.accumulation==='directOver'||value.version===278&&r.accumulation==='alphaDarken')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
+ &&b.version===2&&Object.keys(b).every(k=>['version','rendering'].includes(k)||k==='erase'&&value.version===278&&b.erase===true||k==='timing'&&validTiming)&&obj(r)&&Object.keys(r).every(k=>['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))&&r.mode==='buildUp'&&(r.blendMode==='normal'||(value.version===278&&!b.erase&&r.blendMode!=='hardMix'
+  &&(BRUSH_BLEND_MODES.includes(r.blendMode as BrushBlendMode)||r.blendMode==='softLightPhotoshop')))&&(r.accumulation==='directOver'||value.version===278&&r.accumulation==='alphaDarken')&&r.wetEdges===0&&r.burntEdges===0&&r.burntEdgesMode==='multiply'
 }

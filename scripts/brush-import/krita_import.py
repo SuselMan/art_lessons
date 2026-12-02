@@ -4283,7 +4283,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
         modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid') in ('deformbrush','sketchbrush','spraybrush') else enabled(params.get('PaintOpSettings/isAirbrushing')))
-        if modern_timer:
+        if modern_timer and node.get('paintopid')!='dynabrush':
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))
         del image,node,params

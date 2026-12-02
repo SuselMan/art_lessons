@@ -1275,7 +1275,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if((brush.version===251||['hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelHsv251Scope(brush)||effectiveErase))throw Error('Invalid PixelHsv251 scope')
     if((brush.version===250||['easyDodge','easyBurn'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelEasy250Scope(brush)||effectiveErase))throw Error('Invalid PixelEasy250 scope')
     if((brush.version===247||['pNormA','pNormB'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPNorm247Scope(brush)||effectiveErase))throw Error('Invalid PixelPNorm247 scope')
-    if((brush.version===249||['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelSoftVariants249Scope(brush)||effectiveErase))throw Error('Invalid PixelSoftVariants249 scope')
+    if((brush.version===249||['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(brush.behavior?.rendering?.blendMode??''))&&!(brush.behavior?.rendering?.blendMode==='softLightPhotoshop'&&hasDyna210Scope(brush))&&(!hasPixelSoftVariants249Scope(brush)||effectiveErase))throw Error('Invalid PixelSoftVariants249 scope')
     if((brush.version===248||['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelPenumbra248Scope(brush)||effectiveErase))throw Error('Invalid PixelPenumbra248 scope')
     if((brush.version===246||['interpolation','interpolation2x'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelInterpolation246Scope(brush)||effectiveErase))throw Error('Invalid PixelInterpolation246 scope')
     if((brush.version===245||['glow','reflect','heat','freeze','glowHeat','heatGlow','reflectFreeze','freezeReflect','heatGlowFreezeReflectHybrid'].includes(brush.behavior?.rendering?.blendMode??''))&&(!hasPixelQuadratic245Scope(brush)||effectiveErase))throw Error('Invalid PixelQuadratic245 scope')
@@ -1381,7 +1381,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Bound expanded populations independently of network/author batch size.
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
     const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
-    const requestBatch=curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
+    const directDynaComposite=brush.version===278&&!!brush.dyna&&brush.behavior?.rendering?.accumulation==='directOver'&&brush.behavior.rendering.blendMode!=='normal'
+    const requestBatch=directDynaComposite?1:curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
       return
@@ -1562,7 +1563,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         version: 236,
         behavior: {...behavior, rendering: {...render, blendMode: 'allanon'}},
       })
-    const perDabComposite = accumulation === 'directOver' && (directPixelBlend || ordinaryLighten || dissolve)
+    const perDabComposite = accumulation === 'directOver' && !directDynaComposite && (directPixelBlend || ordinaryLighten || dissolve)
     const destinationWash=accumulation==='alphaDarken'&&(destinationBlend||copyBlend)
     // Source ellipse geometry remains on each stamp. Allocation uses native
     // square characteristic axes for spiked generators, independently of Ratio.
@@ -2304,7 +2305,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         continue
       }
-      if(directParticleComposite)coverage.clear()
+      if(directParticleComposite||directDynaComposite)coverage.clear()
       bindStampTarget()
       if(filter147)coverage.clear()
       if(accumulation)drawPhysical(tail.ready)
@@ -2354,7 +2355,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         continue
       }
-      if (directParticleComposite) {
+      if (directParticleComposite||directDynaComposite) {
         const rect = boundsCopyRect(bounds, tile, 0)
         if (!rect) continue
         tile.buffer.copyRegionInto(ceiling, rect.x, rect.y, rect.x, rect.y, rect.width, rect.height)

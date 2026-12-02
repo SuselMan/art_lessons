@@ -185,6 +185,7 @@ export class DabSystem {
   sketchTiming161?:BrushDescriptor
   curvePenWidth?:number
   curveHostTiming167?:BrushDescriptor
+  dynaHostTiming=false
   particleTiming157?:BrushDescriptor
   stationary195?:StationaryAuthorPolicy195
   timing?: NonNullable<BrushDescriptor['behavior']>['timing']
@@ -602,6 +603,7 @@ export class DabSystem {
     fork.sketchTiming161=this.sketchTiming161
     fork.curvePenWidth=this.curvePenWidth
     fork.curveHostTiming167=this.curveHostTiming167
+    fork.dynaHostTiming=this.dynaHostTiming
     fork.particleTiming157=this.particleTiming157
     fork.stationary195=this.stationary195
     fork.timing=this.timing?structuredClone(this.timing):undefined
@@ -1214,6 +1216,13 @@ export class DabSystem {
     if(this.stationary195?.callback==='lineCallback'||this.stationary195?.family==='tangentNormal'&&this.recordedPen188&&tangentConstructorIsPoint195(this.recordedPen188,baseSize)){
       yield* this._sourceRequestStream(next,baseSize,'line')
       this._timingPoint={...next};this._buf=[{...next,time:next.t}]
+      return
+    }
+    // The Dyna host schedules callbacks itself. A late timer delivers one
+    // paintAt for the latest pointer position, with no synthetic catch-up.
+    if(this.dynaHostTiming){
+      yield* this._sourceRequestStream(next,baseSize)
+      this._timingPoint={...next}
       return
     }
     // Curve consumes the host callback itself, not an effectiveTiming dab.

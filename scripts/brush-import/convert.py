@@ -1117,7 +1117,9 @@ def portable_bundle(path,catalog):
         soft_variants_render=soft_variants_behavior.get('rendering') if isinstance(soft_variants_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==249 or isinstance(soft_variants_render,dict) and soft_variants_render.get('blendMode') in ('softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI')):
             from pixel_soft_variants249 import pixel_soft_variants249_scope
-            if depth or not pixel_soft_variants249_scope(d):raise ValueError('Invalid PixelSoftVariants249 scope')
+            from dyna_scope import dyna210_scope
+            dyna_soft_light=soft_variants_render.get('blendMode')=='softLightPhotoshop' and dyna210_scope(d) if isinstance(soft_variants_render,dict) else False
+            if depth or not (dyna_soft_light or pixel_soft_variants249_scope(d)):raise ValueError('Invalid PixelSoftVariants249 scope')
         penumbra_behavior=d.get('behavior') if isinstance(d,dict) else None
         penumbra_render=penumbra_behavior.get('rendering') if isinstance(penumbra_behavior,dict) else None
         if isinstance(d,dict) and (d.get('version')==248 or isinstance(penumbra_render,dict) and penumbra_render.get('blendMode') in ('kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD')):

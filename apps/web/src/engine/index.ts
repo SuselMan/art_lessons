@@ -13,7 +13,7 @@ import{usesRecordedPen188Controls}from'@grafetto/shared'
 
 
 
-import{hasCurveHostTimer167Scope}from'@grafetto/shared'
+import{hasCurveHostTimer167Scope,dynaHostInterval}from'@grafetto/shared'
 import{isColorSmudge193Wash}from'@grafetto/shared'
 import{hasSketchTimer161Scope}from'@grafetto/shared'
 import{hasDeformTimer160Scope}from'@grafetto/shared'
@@ -2779,6 +2779,7 @@ export class PencilEngine implements PencilEngineAPI {
     // changes size before the delayed BASIC path is flushed.
     sampler.curvePenWidth = spacingBrush?.curveTrace?.version===3 ? Math.trunc(snapshot.opts.size) : undefined
     sampler.curveHostTiming167=hasCurveHostTimer167Scope(spacingBrush)?spacingBrush!:undefined
+    sampler.dynaHostTiming=dynaHostInterval(spacingBrush)!==undefined
     sampler.particleTiming157=hasParticleTimer157Scope(spacingBrush)?spacingBrush!:undefined
     sampler.inputKnots=!!(spacingBrush?.version===278&&spacingBrush.dyna||spacingBrush?.mypaint||spacingBrush?.sketch||spacingBrush?.bristle||spacingBrush?.curveTrace||spacingBrush?.particle||spacingBrush?.experiment)
     sampler.captureSourceTime=!!spacingBrush && brushRequiresSourceTime(spacingBrush)
@@ -7667,8 +7668,10 @@ export class PencilEngine implements PencilEngineAPI {
   }
   private _scheduleAirbrush(restart=false):void {
     const session=this._authorProducer
-    const timing=session?.snapshot.opts.tool==='digitalBrush'?digitalBrushFromPreset(session.snapshot.opts.pencilType).behavior?.timing:undefined
-    if(restart&&timing?.version===2&&this._airbrushTimer!==null){clearTimeout(this._airbrushTimer);this._airbrushTimer=null}
+    const brush=session?.snapshot.opts.tool==='digitalBrush'?digitalBrushFromPreset(session.snapshot.opts.pencilType):undefined
+    const timing=brush?.behavior?.timing
+    const dynaInterval=dynaHostInterval(brush)
+    if(restart&&(timing?.version===2||dynaInterval!==undefined)&&this._airbrushTimer!==null){clearTimeout(this._airbrushTimer);this._airbrushTimer=null}
     if(timing?.version===2&&timing.hostRate===0)return
 
     if(this._airbrushTimer!==null || !session || session.ended)return
@@ -7694,7 +7697,7 @@ export class PencilEngine implements PencilEngineAPI {
         })
       }
       this._scheduleAirbrush()
-    },timing?.version===2?Math.max(1,Math.floor(500/timing.hostRate)):session.snapshot.opts.tool==='digitalBrush'&&digitalBrushFromPreset(session.snapshot.opts.pencilType).mypaint?16:1)
+    },dynaInterval??(timing?.version===2?Math.max(1,Math.floor(500/timing.hostRate)):brush?.mypaint?16:1))
   }
   private _captureAuthorTime(session:TimedAuthorSession,now:number):number {
     session.lastTime=Math.max(session.lastTime,Math.floor(now-session.snapshot.dispatchNow))
@@ -7795,7 +7798,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(session.ended)return
     const input={...e,...this._snapPoint(e.x,e.y)},time=this._captureAuthorTime(session,now),cameraAngle=this._authorCameraAngle,cameraMirror=this._camera.pose.mirror??0
     session.hold=undefined;session.input=input;session.cameraAngle=cameraAngle;session.cameraMirror=cameraMirror
-    if(this._dabs.timing?.version===2)this._scheduleAirbrush(true)
+    if(this._dabs.timing?.version===2||this._dabs.dynaHostTiming)this._scheduleAirbrush(true)
     this._handlers.pointer?.(input)
     this._airbrushInput={...input}
     const owner=this
@@ -7828,7 +7831,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._stopAirbrush()
     const owner=this,endingGrid=this._gridAuthor
     this._authorInput.enqueue(function*(){
-      if(owner._dabs.timing && owner._dabs.timing.version!==2 && !input.cancelled)yield* owner._paintTimedInput(held,time,0,session.cameraAngle,'hold',session.cameraMirror)
+      if(owner._dabs.timing && owner._dabs.timing.version!==2 && !owner._dabs.dynaHostTiming && !input.cancelled)yield* owner._paintTimedInput(held,time,0,session.cameraAngle,'hold',session.cameraMirror)
       if(session.snapshot.brushSource?.normalRotation!==undefined){
         owner._dabs.cameraAngle=cameraAngle
         owner._dabs.cameraMirror=cameraMirror

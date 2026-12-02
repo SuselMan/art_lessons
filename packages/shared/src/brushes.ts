@@ -120,7 +120,7 @@ import{hasExperimentCurrentPattern158Scope,isExperimentDescriptor,type BrushExpe
 import{hasPixelAlignment211Scope}from'./brushPixelAlignment.js'
 export{hasPixelAlignment211Scope}from'./brushPixelAlignment.js'
 import{hasDyna210Scope,type BrushDyna}from'./brushDyna.js'
-export{hasDyna210Scope}from'./brushDyna.js'
+export{hasDyna210Scope,dynaHostInterval}from'./brushDyna.js'
 export type{BrushDyna}from'./brushDyna.js'
 export type{BrushExperiment}from'./brushExperiment.js'
 import{isParticleDescriptor,type BrushParticle}from'./brushParticle.js'
@@ -648,7 +648,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===251||record(d.behavior)&&record(d.behavior.rendering)&&['hsvColor','hsvHue','hsvSaturation','hsvIncreaseSaturation','hsvDecreaseSaturation','hsvValue','hsvIncreaseValue','hsvDecreaseValue'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelHsv251Scope(d)))return false
     if((d.version===250||record(d.behavior)&&record(d.behavior.rendering)&&['easyDodge','easyBurn'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelEasy250Scope(d)))return false
     if((d.version===247||record(d.behavior)&&record(d.behavior.rendering)&&['pNormA','pNormB'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPNorm247Scope(d)))return false
-    if((d.version===249||record(d.behavior)&&record(d.behavior.rendering)&&['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelSoftVariants249Scope(d)))return false
+    if((d.version===249||record(d.behavior)&&record(d.behavior.rendering)&&['softLightPhotoshop','softLightIFS','softLightPegtop','shadeIFS','fogDarkenIFS','flatLight','superLight','tintIFS','fogLightenIFS','luminositySAI'].includes(String(d.behavior.rendering.blendMode)))&&!(record(d.behavior)&&record(d.behavior.rendering)&&d.behavior.rendering.blendMode==='softLightPhotoshop'&&hasDyna210Scope(d))&&(maskRoot!==undefined||!hasPixelSoftVariants249Scope(d)))return false
     if((d.version===248||record(d.behavior)&&record(d.behavior.rendering)&&['kritaHardMixSofter','lambertLighting','lambertLightingGamma22','pixelGreater','pixelDestinationIn','pixelDestinationAtop','pixelAlphaDarken','pixelMarker','pixelBehind','pixelCopyRed','pixelCopyGreen','pixelCopyBlue','pixelCombineNormal','pixelTangentNormalMap','pixelCopy','hardOverlay','penumbraA','penumbraB','penumbraC','penumbraD'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelPenumbra248Scope(d)))return false
     if((d.version===246||record(d.behavior)&&record(d.behavior.rendering)&&['interpolation','interpolation2x'].includes(String(d.behavior.rendering.blendMode)))&&(maskRoot!==undefined||!hasPixelInterpolation246Scope(d)))return false
     if(d.version===244&&(maskRoot!==undefined||!hasMyPaintTilt244Scope(d)))return false

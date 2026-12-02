@@ -34,7 +34,7 @@ def decode_native_property(engine,key,raw):
         return raw.partition(b'\0')[0].decode('utf-8',errors='replace')
     # Preserve the C-string bytes consumed by each family's QVariant::toInt.
     if engine in ('hatchingbrush','hairybrush','dynabrush','curvebrush') and key=='PaintOpAction':return raw.decode('latin-1')
-    if engine=='dynabrush' and key in ('Dyna/diameter','Dyna/lineCount'):return raw.decode('latin-1')
+    if engine=='dynabrush' and key in ('Dyna/diameter','Dyna/lineCount','AirbrushOption/rate'):return raw.decode('latin-1')
     if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
         return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
     if engine=='sketchbrush':

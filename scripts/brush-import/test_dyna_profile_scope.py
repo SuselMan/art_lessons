@@ -84,6 +84,28 @@ class DynaProfileScope(unittest.TestCase):
    old['behavior']['erase']=True
    self.assertFalse(dyna210_scope(old))
 
+ def test_legacy_airbrush_and_wash_composite_survive_portable_import(self):
+  from krita_import import convert_krita
+  from test_krita import kpp
+  fields=('<param name="PaintOpAction">2</param>'
+          '<param name="AirbrushOption/isAirbrushing">true</param>'
+          '<param name="AirbrushOption/rate" type="bytearray">NDA=</param>')
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   path=root/'airbrush.kpp'
+   path.write_bytes(kpp(engine='dynabrush',mode='soft_light',resources=fields))
+   catalog=Catalog(root/'native')
+   convert_krita(path,catalog)
+   self.assertFalse(catalog.skipped)
+   bundle=root/'portable.json'
+   bundle.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
+   out=Catalog(root/'out')
+   portable_bundle(bundle,out)
+   behavior=out.brushes[0]['descriptor']['behavior']
+   self.assertEqual(behavior['timing'],{'version':1,'rate':25,'ignoreDistanceSpacing':True})
+   self.assertEqual(behavior['rendering']['blendMode'],'softLightPhotoshop')
+   self.assertEqual(behavior['rendering']['accumulation'],'alphaDarken')
+
  def test_portable_bundle_rejects_an_unproven_second_circle(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);path=native_preset(root,'')
