@@ -21,7 +21,7 @@ class ParticleMask212Wip(unittest.TestCase):
    path=Path(tmp)/'particle.kpp';path.write_bytes(data);catalog=Catalog(Path(tmp)/'out')
    convert_krita(path,catalog);self.assertEqual(catalog.brushes[0]['descriptor']['version'],212)
  def test_master_and_resource_size_are_independent_of_parent_placeholder(self):
-  cases=[('',1),('<param name="MaskingBrush/MasterSizeCoeff">2.5</param>',2.5),('<param name="MaskingBrush/UseMasterSize">false</param>',40)]
+  cases=[('',1),('<param name="MaskingBrush/MasterSizeCoeff">2.5</param>',2.5),('<param name="MaskingBrush/MasterSizeCoeff">4800</param>',3000),('<param name="MaskingBrush/UseMasterSize">false</param>',40)]
   with tempfile.TemporaryDirectory()as tmp:
    for i,(extra,size) in enumerate(cases):
     data=raw(extra);result=candidate(data,Catalog(Path(tmp)/str(i)));d=result['descriptor'];dual=d['behavior']['dual']

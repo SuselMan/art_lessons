@@ -80,9 +80,9 @@ def lower_particle_mask212(data, root, params, name, catalog, external):
     if _native_bool({'value':params.get('MaskingBrush/UseMasterSize','true')},'value'):
         # KisNoSizePaintOpSettings::paintOpSize() is 1.0 for Particle.
         from native_mask190 import native_master_coefficient
-        size=native_master_coefficient(root)
-        if not .01 <= size <= 8:
-            raise ValueError('Particle masking master diameter outside .01..8')
+        size=min(3000,native_master_coefficient(root))
+        if size < .01:
+            raise ValueError('Particle masking master diameter below .01')
     else:
         size = child_result.get('sourceDefaults',{}).get('sizePx')
         if type(size) not in (int,float) or not math.isfinite(size) or not .01 <= size <= 10000:
