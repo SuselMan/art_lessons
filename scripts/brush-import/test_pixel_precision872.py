@@ -55,6 +55,19 @@ class PixelPrecisionTest(unittest.TestCase):
                 self.assertEqual(root['dual']['sampling'], 'independent')
                 self.assertNotIn('precision', root['dual']['brush']['behavior'])
 
+    def test_independent_child_retains_its_own_precision(self):
+        from test_independent_mask190 import native
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, catalog = native(tmp, {
+                'KisPrecisionOption/precisionLevel': '2',
+                'MaskingBrush/Preset/KisPrecisionOption/precisionLevel': '4',
+            })
+            self.assertEqual(catalog.skipped, [])
+            root = catalog.brushes[0]['descriptor']['behavior']
+            self.assertEqual(root['precision']['level'], 2)
+            self.assertEqual(root['dual']['brush']['behavior']['precision']['level'], 4)
+
     def test_tangent_uses_only_base_paintop_position_hints(self):
         extra = (
             '<param name="KisPrecisionOption/AutoPrecisionEnabled">true</param>'

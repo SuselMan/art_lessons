@@ -1033,8 +1033,9 @@ def portable_bundle(path,catalog):
     def validate_descriptor(d,depth=0,parent=None):
         behavior = d.get('behavior') if isinstance(d, dict) else None
         if isinstance(behavior, dict) and 'precision' in behavior:
-            from pixel_precision import supports_pixel_precision, valid_pixel_precision
-            if depth or not valid_pixel_precision(behavior['precision']) or not supports_pixel_precision(d, behavior['precision']):
+            from pixel_precision import owns_pixel_precision_child, supports_pixel_precision, valid_pixel_precision
+            if ((depth and not owns_pixel_precision_child(parent, d))
+                    or not valid_pixel_precision(behavior['precision']) or not supports_pixel_precision(d, behavior['precision'])):
                 raise ValueError('Invalid portable Pixel precision scope')
         tip=d.get('tip') if isinstance(d,dict) else None
         if isinstance(tip,dict) and 'aspect' in tip and not (

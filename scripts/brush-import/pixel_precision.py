@@ -65,6 +65,17 @@ def supports_pixel_precision(descriptor, policy):
     )
 
 
+def owns_pixel_precision_child(parent, child):
+    if not isinstance(parent, dict) or parent.get('version') not in (190, 191, 195, 260):
+        return False
+    if parent.get('model') != 'stamp' or any(key in parent for key in (*_NON_STAMP, 'clone', 'tangentNormal')):
+        return False
+    behavior = parent.get('behavior')
+    dual = behavior.get('dual') if isinstance(behavior, dict) else None
+    return (isinstance(dual, dict) and dual.get('sampling') == 'independent'
+            and dual.get('brush') is child and child.get('version') in (190, 191, 260))
+
+
 def read_pixel_precision(params, engine='paintbrush'):
     raw = params.get('KisPrecisionOption/precisionLevel', '5').strip()
     if not re.fullmatch(r'[+-]?[0-9]+', raw) or len(raw) > 16:

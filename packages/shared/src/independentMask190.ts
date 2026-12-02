@@ -30,7 +30,7 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
  else {
   if(value.texture!==undefined||value.wet!==undefined||value.paperInteraction!==0)return false
-  if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase']))return false
+  if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision']))return false
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
   for(const k of ['dynamics','modulations'])if(record(b[k])&&!keys(b[k],['size','angle','roundness','scatter','flow','opacity']))return false
  }
@@ -54,7 +54,7 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
  if(revision===260){
   const child=dual.brush
   if(!record(child)||!record(value.tip)||!record(child.tip)||value.tip.animation!==undefined||child.tip.animation!==undefined||value.texture!==undefined||value.wet!==undefined||value.scatter!==undefined||child.scatter!==undefined)return false
-  if(!record(child.behavior)||!keys(value.behavior,['version','rendering','spacing','speedInput','dual'])||!keys(child.behavior,['version','rendering','spacing','speedInput']))return false
+  if(!record(child.behavior)||!keys(value.behavior,['version','rendering','spacing','speedInput','dual','precision'])||!keys(child.behavior,['version','rendering','spacing','speedInput','precision']))return false
   if(!isBrushCurve(value.sizeByPressure,1)||!isBrushCurve(child.sizeByPressure,1))return false
   for(const tip of [value.tip,child.tip])if(!keys(tip,['kind','hardness','aspect','angle','rotation','profile'])||tip.kind!=='procedural'||tip.aspect!==1||tip.angle!==0||tip.rotation!=='fixed'||!record(tip.profile)||tip.profile.kind!=='standard'||tip.profile.shape!=='ellipse')return false
   const rootRendering=value.behavior.rendering,childRendering=child.behavior.rendering

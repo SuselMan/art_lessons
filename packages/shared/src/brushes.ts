@@ -1107,7 +1107,13 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const wideDeform = hasDeformWide214Scope(d) || d.version===270 && hasDeformTimer160Scope(d)
         || stationary195 && hasWideStationaryDeformSpacing(d)
       if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
-      if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== (d.filter !== undefined ? 'mixer' : 'stamp')
+      const precisionChild = d.behavior.precision !== undefined && record(maskRoot) && maskRoot.model === 'stamp'
+        && record(maskRoot.behavior) && record(maskRoot.behavior.dual)
+        && maskRoot.behavior.dual.sampling === 'independent' && maskRoot.behavior.dual.brush === d
+        && (isIndependentMask190Component(maskRoot, d)
+          || maskRoot.version === 191 && isTextureCombinations191Component(maskRoot, d)
+          || stationaryComponent && resolveStationary195Role(maskRoot)?.family === 'pixel')
+      if (d.behavior.precision !== undefined && ((maskRoot !== undefined && !precisionChild) || d.model !== (d.filter !== undefined ? 'mixer' : 'stamp')
         || !(d.tangentNormal !== undefined
           ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
           : d.clone !== undefined

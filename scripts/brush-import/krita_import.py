@@ -3315,7 +3315,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (precision_source is not None and depth == 0 and engine == 'paintbrush'
             and source_metric is not None and d['tip'].get('kind') == 'bitmap'
             and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
-        precision_source[d['tip']['mask']] = source_metric
+        precision_source[_masking_painter, d['tip']['mask']] = source_metric
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
@@ -3665,7 +3665,11 @@ def preset(data,name,catalog,external,depth=0,**options):
     text_names=TEXT_RESOURCE_NAMES.set(frozenset(PurePosixPath(n.get('filename') or n.get('name','')).name
                                                for n in _embedded_kpp_resources(root,source_version)))
     from pixel_precision import PRECISION_ENGINES, PRECISION_KEYS
-    wants_precision = engine in PRECISION_ENGINES and depth == 0 and any(key in params for key in PRECISION_KEYS[:2])
+    mask_prefix = 'MaskingBrush/Preset/'
+    precision_roles = ('', mask_prefix) if engine == 'paintbrush' and enabled(params.get('MaskingBrush/Enabled')) else ('',)
+    wants_precision = engine in PRECISION_ENGINES and depth == 0 and any(
+        prefix + key in params for prefix in precision_roles for key in PRECISION_KEYS[:2]
+    )
     precision_sources = {} if wants_precision else None
     precision_token = _PRECISION_SOURCE.set(precision_sources)
     try:
@@ -3765,34 +3769,43 @@ def preset(data,name,catalog,external,depth=0,**options):
         from krita_tilt215 import finalize_native_tilt
         finalize_native_tilt(result['descriptor'])
         if precision_sources is not None:
-            from pixel_precision import read_pixel_precision, supports_pixel_precision
-            try:
-                controls = {p.get('name'): _qt_guard_text(p) for p in root.findall('param')
-                            if p.get('name') in PRECISION_KEYS}
-                precision = read_pixel_precision(controls, engine)
-            except ValueError as exc:
-                precision = None
-                note = compatibility('pixelPrecision', str(exc), 'unsupported')
-            else:
-                note = None
-            if precision is not None:
-                descriptor = result['descriptor']
-                tip = descriptor['tip']
-                if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
-                    dimensions = precision_sources.get(tip.get('mask'))
-                    if dimensions and all(1 <= side <= 10000 for side in dimensions):
-                        precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
-                if tip.get('autoNoise'):
-                    note = compatibility('pixelPrecision', 'Native Auto masks with density or randomness variation bypass dab reuse at every precision level.', 'supported')
-                elif (params.get('ColorSource/Type', 'plain') == 'plain'
-                        and not any(note['feature'] == 'maskThresholdAlignment' and note['status'] == 'unsupported' for note in result['compatibility'])
-                        and supports_pixel_precision(descriptor, precision)):
-                    descriptor['behavior']['precision'] = precision
-                    finalize_identity(descriptor, data)
-                    note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
+            from pixel_precision import owns_pixel_precision_child, read_pixel_precision, supports_pixel_precision
+
+            main_descriptor = result['descriptor']
+            for prefix in precision_roles:
+                if not any(prefix + key in params for key in PRECISION_KEYS[:2]):
+                    continue
+                is_child = bool(prefix)
+                feature = 'masking.pixelPrecision' if is_child else 'pixelPrecision'
+                descriptor = main_descriptor['behavior'].get('dual', {}).get('brush', {}) if is_child else main_descriptor
+                tip = descriptor.get('tip', {})
+                try:
+                    controls = {p.get('name')[len(prefix):]: _qt_guard_text(p) for p in root.findall('param')
+                                if p.get('name', '').startswith(prefix) and p.get('name')[len(prefix):] in PRECISION_KEYS}
+                    precision = read_pixel_precision(controls, engine)
+                except ValueError as exc:
+                    note = compatibility(feature, str(exc), 'unsupported')
                 else:
-                    note = compatibility('pixelPrecision', 'Nondefault dab cache precision is outside the supported deterministic stamp scope.', 'unsupported')
-            if note is not None:
+                    if precision is None:
+                        continue
+                    if tip.get('kind') == 'bitmap' and 'imageSampling' not in tip and 'geometry' not in tip.get('animation', {}):
+                        dimensions = precision_sources.get((is_child, tip.get('mask')))
+                        if dimensions and all(1 <= side <= 10000 for side in dimensions):
+                            precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
+                    if tip.get('autoNoise'):
+                        note = compatibility(feature, 'Native Auto masks with density or randomness variation bypass dab reuse at every precision level.', 'supported')
+                    elif (params.get(prefix + 'ColorSource/Type', 'plain') == 'plain'
+                          and not any(note['feature'] == ('masking.' if is_child else '') + 'maskThresholdAlignment'
+                                      and note['status'] == 'unsupported' for note in result['compatibility'])
+                          and (not is_child or owns_pixel_precision_child(main_descriptor, descriptor))
+                          and supports_pixel_precision(descriptor, precision)):
+                        descriptor['behavior']['precision'] = precision
+                        if is_child:
+                            finalize_identity(descriptor, data)
+                        finalize_identity(main_descriptor, data)
+                        note = compatibility(feature, 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')
+                    else:
+                        note = compatibility(feature, 'Nondefault dab cache precision is outside the supported deterministic stamp scope.', 'unsupported')
                 result['compatibility'].append(note)
                 if note['status'] != 'supported':
                     result['warnings'].append(note['feature'] + ': ' + note['detail'])

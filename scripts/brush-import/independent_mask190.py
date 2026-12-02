@@ -19,7 +19,7 @@ def component190(d,root=False,revision=190):
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if not root:
         if any(k in d for k in('texture','wet'))or d.get('paperInteraction')!=0:return False
-        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase'}or b.get('erase')is True:return False
+        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision'}or b.get('erase')is True:return False
         for section in('dynamics','modulations'):
             if section in b and(not isinstance(b[section],dict)or set(b[section])-{'size','angle','roundness','scatter','flow','opacity'}):return False
     def strict(v):
@@ -43,7 +43,7 @@ def independent_mask190_scope(d):
     if revision==260:
         child=dual['brush']
         if any(k in d for k in ('texture','wet','scatter')) or 'scatter'in child or 'animation'in d['tip'] or 'animation'in child['tip']:return False
-        if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual'} or set(child['behavior'])-{'version','rendering','spacing','speedInput'}:return False
+        if set(d['behavior'])-{'version','rendering','spacing','speedInput','dual','precision'} or set(child['behavior'])-{'version','rendering','spacing','speedInput','precision'}:return False
         from round_marker258 import _curve
         if not _curve(d.get('sizeByPressure')) or not _curve(child.get('sizeByPressure')):return False
         for tip in (d['tip'],child['tip']):
@@ -80,8 +80,9 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     if any(k in tip and tip[k]is None for k in('profile','maskBounds','animation','imageSampling','material','color','autoShape','autoNoise','alphaThreshold')):raise ValueError('Null190 tip metadata')
     if set(tip)-({'kind','mask','hardness','aspect','angle','rotation','profile','maskBounds','animation','imageSampling','material','color','autoShape','autoNoise','alphaThreshold'}|({'sourceGeometry'}if d.get('version')in(193,194,195) and role_validator else set()))or not finite(tip.get('hardness'),0,1)or not finite(tip.get('aspect'),1,100 if tip.get('profile') else 16)or not finite(tip.get('angle'),-2*math.pi,2*math.pi)or tip.get('rotation')not in('fixed','path','travel'):raise ValueError('Invalid190 tip')
     if 'precision' in b:
-        from pixel_precision import supports_pixel_precision, valid_pixel_precision
-        if parent is not None or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision']):
+        from pixel_precision import owns_pixel_precision_child, supports_pixel_precision, valid_pixel_precision
+        if ((parent is not None and not owns_pixel_precision_child(parent, d))
+                or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision'])):
             raise ValueError('Invalid native190/195 precision scope')
     if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision'}:raise ValueError('Unknown190 behavior field')
     # Generic leaf/compound validator retains native curve/constant ordering.
