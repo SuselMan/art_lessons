@@ -1556,7 +1556,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe['frames']=[alpha_mask_image(frame,definition) if frame.mode=='RGBA' else frame for frame in pipe['frames']]
             pixel_gbr_material = (engine == 'paintbrush' and not depth and _allow_texture_material
                                   and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0] == 'paintbrush')
-            native_gbr_colour = pixel_gbr_material or engine == 'colorsmudge' or COMPONENT194.get() or bristle_image_pipe
+            native_mask_pipe = COMPONENT190.get() and _masking_painter
+            native_gbr_colour = (
+                pixel_gbr_material or engine == 'colorsmudge' or COMPONENT194.get()
+                or bristle_image_pipe or native_mask_pipe
+            )
             if application == 1 and (engine == 'colorsmudge' or engine == 'paintbrush' and not eraser):
                 if all(frame.mode == 'RGBA' for frame in pipe['frames']):
                     stamp_images = pipe['frames']
