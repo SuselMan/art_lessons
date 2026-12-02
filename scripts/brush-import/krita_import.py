@@ -1159,6 +1159,63 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if engine == 'tangentnormal':
         if depth and _tangent_source_action(root)=='2':
             raise ValueError('Tangent Wash requires a root brush')
+        from native_timing195 import _native_bool
+        native_root = depth == 0 and _allow_texture_material and _SOURCE_SCOPE.get() == ('tangentnormal', '1')
+        if native_root and params.get('brush_definition'):
+            brush_node = next(node for node in root.findall('param') if node.get('name') == 'brush_definition')
+            definition = xml(_qt_guard_text(brush_node))
+            filename = definition.get('filename', '')
+            if definition.get('type') == 'gbr_brush' and filename.lower().endswith('.gih'):
+                pipe = gih(resource(filename, brush=True), preserve_color=True)
+                application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
+                del pipe
+                if application in (1, 3):
+                    from native_ignored_options import strip_unused_native_flow
+                    from native_mask190 import png_preset
+                    flags = ('EraserMode', 'Krita/erase', 'Texture/Pattern/Enabled', 'MaskingBrush/Enabled',
+                             'PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing', 'PressureRatio',
+                             'PressureSoftness', 'PressureSharpness', 'PressureDarken', 'PressureGradient',
+                             'Pressureh', 'Pressures', 'Pressurev')
+                    captured = {node.get('name'): _qt_guard_text(node) for node in root.findall('param')
+                                if node.get('name') in (*flags, 'CompositeOp', 'ColorSource/Type')}
+                    if (captured.get('CompositeOp', 'normal') != 'normal'
+                            or captured.get('ColorSource/Type', 'plain') != 'plain'
+                            or any(_native_bool(captured, key) for key in flags)):
+                        raise ValueError('Tangent color GIH requires ordinary Build-up compositing')
+                    # The cache uses frame RGB or the canvas gradient in these
+                    # modes. Its computed normal is only the input solid color.
+                    root.set('paintopid', 'paintbrush')
+                    for node in list(root):
+                        if node.get('name') in ('paintop', 'PaintOpAction'):
+                            root.remove(node)
+                    ET.SubElement(root, 'param', name='PaintOpAction').text = '1'
+                    strip_unused_native_flow(root)
+                    ET.SubElement(root, 'param', name='FlowUseCurve').text = 'false'
+                    ET.SubElement(root, 'param', name='FlowValue').text = '1'
+                    token = _SOURCE_SCOPE.set(('paintbrush', '1'))
+                    try:
+                        result = _preset_impl(png_preset(root), name, catalog, external,
+                                              _default_input_policy=_default_input_policy)
+                    finally:
+                        _SOURCE_SCOPE.reset(token)
+                    descriptor = result['descriptor']
+                    color = descriptor['tip'].get('color', {})
+                    rendering = descriptor['behavior']['rendering']
+                    if (('planes' if application == 1 else 'gradient') not in color
+                            or rendering.get('accumulation') != 'directOver'
+                            or any(note['status'] == 'unsupported' for note in result['compatibility'])):
+                        raise ValueError('Unsupported Tangent color GIH dab policy')
+                    result['compatibility'] = [note for note in result['compatibility']
+                                               if note['feature'] != 'kritaEngine']
+                    note = compatibility('tangentColorGih',
+                                         'Native Tangent Build-up uses the selected ImageStamp RGB or mapped Gradient '
+                                         'instead of its computed normal. Source filtering and ICC may differ.')
+                    result['compatibility'].append(note)
+                    result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']
+                                          if n['status'] != 'supported']
+                    result['descriptor'] = finalize_identity(descriptor, data)
+                    result['preview'] = author_preview
+                    return with_resource_notes(result)
         from krita_tangent_normal import tangent_normal_preset
         return with_resource_notes(tangent_normal_preset(data,root,params,name,catalog,external))
     if engine == 'mypaintbrush':

@@ -122,6 +122,23 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_tangent_build_up_uses_selected_image_stamp_instead_of_normal(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      coverage = bytes((0, 64, 128, 255))
+      data = pipe([frame(2, 2, coverage), frame(4, 2, rgba(4, 2), 4)])
+      c, _ = self.imported(tmp, data, engine='tangentnormal', application=1,
+                           extra='<param name="PaintOpAction">1</param><param name="FlowValue">0</param>')
+      self.assertEqual(c.skipped, [])
+      brush = c.brushes[0]
+      d = brush['descriptor']
+      self.assertNotIn('tangentNormal', d)
+      self.assertEqual(d['flow'], 1)
+      tip = d['tip']
+      self.assertEqual(tip['animation']['mode'], 'incremental')
+      for plane in tip['color']['frames'][0]:
+        self.assertEqual(self.source_bytes(c, plane, 2, 2), bytes(255 - v for v in coverage))
+      self.assertIn('tangentColorGih', {note['feature'] for note in brush['compatibility']})
+
  def test_explicit_lightness_keeps_opaque_gray_in_an_indexed_only_pixel_pipe(self):
     with tempfile.TemporaryDirectory() as tmp:
       originals = (bytes((0, 64, 128, 255)), bytes((16, 48, 96, 192)))
