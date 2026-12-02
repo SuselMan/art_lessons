@@ -604,6 +604,8 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         behavior=descriptor.get('behavior',{});dynamics=behavior.get('dynamics',{}) if isinstance(behavior,dict) else {}
         if len(native_darken)!=1 or not isinstance(dynamics,dict) or dynamics.get('brightness') is not native_darken[0]:raise ValueError('Native darken policy requires brightness target')
         validate_portable_dynamics(native_darken)
+    order=descriptor.get('behavior',{})
+    if isinstance(order,dict) and 'colorOrder' in order and (order['colorOrder']!='darkenBeforeHsv' or not order.get('colorAdjustment') or not isinstance(order.get('dynamics'),dict) or not order['dynamics'].get('brightness')):raise ValueError('Colour order requires HSV and Darken')
     mix_behavior=descriptor.get('behavior',{})
     render=mix_behavior.get('rendering',{}) if isinstance(mix_behavior,dict) else {}
     if isinstance(render,dict) and 'pixelComposite' in render and descriptor.get('version') not in (198,201):raise ValueError('Pixel composite requires its versioned scope')
@@ -625,7 +627,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or type(mix.get('value')) not in (int,float) or not math.isfinite(mix['value']) or not 0<=mix['value']<=1
                 or any(k in tip for k in ('color','material','animation','imageSampling'))
                 or any(k in descriptor for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
-                or any(k in mix_behavior for k in ('dual','timing','wetMix','erase','colorAdjustment'))
+                or any(k in mix_behavior for k in ('dual','timing','wetMix','erase'))
                 or not isinstance(render,dict) or render.get('blendMode')!='normal' or render.get('accumulation') not in ('alphaDarken','directOver')):
             raise ValueError('Color Mix197 requires an ordinary root Pixel stamp')
         validate_portable_dynamics([mix['dynamic'] if mix['version']==2 else {'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])

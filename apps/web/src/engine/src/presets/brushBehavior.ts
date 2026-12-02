@@ -774,6 +774,9 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     sourceColor=sample.color;sourceAlpha=sample.alpha;opacityScale*=sample.alpha
   }
   const adjustment=behavior?.colorAdjustment
+  // KisBrushOpResources: Darken transforms the selected colour, then HSV.
+  const darkenFirst=behavior?.colorOrder==='darkenBeforeHsv'&&!!adjustment
+  if(darkenFirst&&!options.geometryOnly){const shade=dynamic('brightness',28);sourceColor=sourceColor.map(v=>clamp(v*shade)) as [number,number,number]}
   const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
   const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
   if(brush.tangentNormal&&state.previous&&tangentPoint){
@@ -879,7 +882,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       ...(childMirror?{dualFlipX:childMirrored&&childMirror.horizontal?-1:1,dualFlipY:childMirrored&&childMirror.vertical?-1:1}:{}),
       flipX: (rotation?.flipX && rand(24 + i * 8) < 0.5 ? -1 : 1)*(mirrorActive&&mirror?.horizontal?-1:1),
       flipY: (rotation?.flipY && rand(25 + i * 8) < 0.5 ? -1 : 1)*(mirrorActive&&mirror?.vertical?-1:1),
-      color: hasColor ? shiftColor(sprayColor, behavior.dynamics?.hue ? dynamic('hue', 26 + i * 8) : 0, dynamic('saturation', 27 + i * 8), dynamic('brightness', 28 + i * 8)) : sprayColor,
+      color: hasColor ? shiftColor(sprayColor, behavior.dynamics?.hue ? dynamic('hue', 26 + i * 8) : 0, dynamic('saturation', 27 + i * 8), darkenFirst ? 1 : dynamic('brightness', 28 + i * 8)) : sprayColor,
       distance: state.distance,
     }
   })

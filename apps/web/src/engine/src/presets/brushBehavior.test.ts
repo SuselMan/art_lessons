@@ -108,6 +108,17 @@ describe('v2 logical brush state', () => {
     sample(0).forEach((v,i)=>expect(v).toBeCloseTo(color[i],10))
     sample(1).forEach((v,i)=>expect(v).toBeCloseTo(color[i]*.6,10))
   })
+  it('darkens the selected color before HSV in Krita order', () => {
+    const darken={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.5,scaling:[],additive:[]}}
+    const behavior={version:2 as const,dynamics:{brightness:darken},colorAdjustment:{value:{control:'pressure' as const,minimum:0,jitter:0,curve:[[0,.75],[1,.75]] as [number,number][]}}}
+    expect(isBrushBehavior({...behavior,colorOrder:'darkenBeforeHsv'})).toBe(true)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:darken},colorOrder:'darkenBeforeHsv'})).toBe(false)
+    const sample=(b:BrushDescriptor['behavior'])=>behaviorStampsForDab({...brush,scatter:undefined,behavior:b},dabs[0],beginBrushBehavior(dabs[0]),color)[0].color
+    const krita=hsvAdjustColor(color.map(v=>v*.5) as [number,number,number],0,0,.5)
+    sample({...behavior,colorOrder:'darkenBeforeHsv'}).forEach((v,i)=>expect(v).toBeCloseTo(krita[i],10))
+    // Records without the marker keep the earlier HSV-then-darken replay.
+    hsvAdjustColor(color,0,0,.5).forEach((v,i)=>expect(sample(behavior)[i]).toBeCloseTo(v*.5,10))
+  })
   it('combines pressure and fuzzy darkening before inversion', () => {
     const control={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[{control:'pressure' as const,minimum:0,jitter:0}],additive:[{control:'random' as const,minimum:0,jitter:0}]}}
     const dab={...dabs[0],pressure:.5},state=beginBrushBehavior(dab)

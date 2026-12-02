@@ -2612,17 +2612,23 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if engine=='colorsmudge' and enabled(params.get('PressureSoftness')):
         notes.append(compatibility('softnessDynamics','Native Color Smudge requests dab softness1.0; saved Pixel Softness controls do not modify its mask.','supported'))
     darken_decoded=False;darken230=None
+    # Root230 is closed to other colour options; combinations use the native policy.
+    darken_combined=bool(behavior.get('colorAdjustment')) or params.get('ColorSource/Type','plain') in ('uniform_random','gradient')
     if engine=='paintbrush' and depth==0 and not COMPONENT190.get() and enabled(params.get('PressureDarken')) and not enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1)
         if 0<=strength<=1 and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness'):
-            darken230=({'control':'off','minimum':0,'jitter':0},strength,[]);darken_decoded=True
+            if darken_combined:
+                behavior.setdefault('dynamics',{})['brightness']={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','scaling':[],'additive':[],'policy':'native-darken-v1','constant':strength}}
+                notes.append(compatibility('darken','Constant native darkening combined with other colour options; color space and byte rounding remain approximate.'))
+            else:darken230=({'control':'off','minimum':0,'jitter':0},strength,[])
+            darken_decoded=True
     if engine=='paintbrush' and enabled(params.get('PressureDarken')) and enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1);local=[]
         controls=size_like_controls(params,'Darken',local,allow_time=timed_input)
         # Native darkening multiplies RGB by 1 - computeSizeLikeValue() with
         # the full sensor composition; single plain curves keep root230.
         simple=(len(controls)==1 and controls[0].get('control') in ('pressure','speed','distance') and controls[0].get('jitter')==0 and 'combine' not in controls[0] and 'strength' not in controls[0])
-        if (0<=strength<=1 and len(controls)==1 and (('combine' in controls[0]) if COMPONENT190.get() else not (simple and depth==0)) and not any(n['status']=='unsupported' for n in local) and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
+        if (0<=strength<=1 and len(controls)==1 and (('combine' in controls[0]) if COMPONENT190.get() else not (simple and depth==0 and not darken_combined)) and not any(n['status']=='unsupported' for n in local) and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness')):
             control=controls[0]
             if 'combine' not in control:
                 leaf='additive' if control.get('control') in ('random','strokeRandom') else 'scaling'
@@ -2640,7 +2646,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             controls[0]['strength']=-strength
             behavior.setdefault('dynamics',{})['brightness']=controls[0]
             notes.extend(local);darken_decoded=True
-            notes.append(compatibility('darken','Native darkening uses captured input and stored strength; Grafetto applies it after HSV instead of before, and ICC/U8 rounding differs.'))
+            notes.append(compatibility('darken','Native darkening uses captured input and stored strength and changes the selected colour before HSV; ICC/U8 rounding differs.'))
     active=[k for k in params if k.startswith('Pressure') and clock_enabled(params, k) and k not in ('PressureSize','PressureOpacity','PressureFlow','PressureScatter','PressureSmudgeRate') and not (k=='PressureSmudgeRadius' and 'sampling' in d.get('mixer',{})) and not (k=='PressureColorRate' and d.get('mixer',{}).get('source') in ('previousCanvas','projectionCanvas')) and not (k=='PressureTexture/Strength/' and (not enabled(params.get('Texture/Pattern/Enabled')) or (d.get('texture',{}).get('application')or d.get('texture',{}).get('material')))) and not (k=='PressureSpacing' and 'spacing' in behavior) and not (k=='PressureDarken' and darken_decoded) and not (k=='PressureRotation' and rotation_decoded) and not (k=='PressureRatio' and ratio_decoded) and not (k=='PressureMirror'and('mirror'in behavior or not any(mirror_axes))) and not (k=='PressureSharpness' and d['tip'].get('alphaThreshold')) and k not in color_decoded and not (k=='PressureGradient' and gradient_decoded) and not (k=='PressurePaintThickness' and (d.get('mixer',{}).get('paintThickness') or engine=='colorsmudge')) and not (k=='PressureLightnessStrength' and (d['tip'].get('material') or engine=='colorsmudge')) and not (k=='PressureSoftness' and (engine=='colorsmudge' or 'softness'in behavior or gaussian_softness_noop)) and not (k=='PressureSmudgeRadius' and engine=='colorsmudge' and numeric(params.get('SmudgeRateMode'),0)==0)]
     # KisStrengthOptionData names its switch PressureTexture/Strength/ (with
     # the final slash). The old unsuffixed property is not read by Krita.
@@ -2676,7 +2682,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
             and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))
-            and not behavior.get('colorAdjustment') and enabled(params.get('MixUseCurve','true'))):
+            and enabled(params.get('MixUseCurve','true'))):
         mix_notes=[];controls=size_like_controls(params,'Mix',mix_notes)
         try:mix_value=float(params.get('MixValue','1'))
         except(ValueError,TypeError):mix_value=float('nan')
@@ -2707,6 +2713,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             gradient_mix290={'value':mix_value,'pressure':controls[0]['curve']}
             active=[k for k in active if k!='PressureMix'];notes.extend(mix_notes)
         else:gradient_mix290_ok=False
+    if engine=='paintbrush' and 'planes' in d['tip'].get('color',{}):
+        ignored=[k for k in ('PressureDarken','PressureMix') if k in active]
+        if ignored:
+            active=[k for k in active if k not in ignored]
+            notes.append(compatibility('imageStampColorOptions','Native IMAGESTAMP dabs use the brush image instead of the selected colour, so '+', '.join(k[8:] for k in ignored)+' has no effect.','supported'))
     if active:
         notes.append(compatibility('activeDynamics',', '.join(sorted(active)),'unsupported'))
     if enabled(params.get('MaskingBrush/Enabled')):
@@ -3240,6 +3251,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             for key in pressurein_colors:del behavior['colorAdjustment'][key]
             if pressurein_colors and not behavior['colorAdjustment']:del behavior['colorAdjustment']
             note=compatibility('pressureIn231','PressureIn outside closed root231 scope is unsupported.','unsupported');notes.append(note);warnings.append(note['feature']+': '+note['detail'])
+    if behavior.get('colorAdjustment') and behavior.get('dynamics',{}).get('brightness'):behavior['colorOrder']='darkenBeforeHsv'
     if darken230:
         control,strength,local=darken230
         control['strength']=-strength
@@ -3257,6 +3269,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if color_source290:
         behavior['colorSource']=color_source290
+        if color_source290['kind'] in ('totalRandom','pattern','lockedPattern') and (behavior.get('colorAdjustment') or behavior.get('dynamics',{}).get('brightness')):
+            # These sources ignore applyColorTransformation, so HSV and Darken are no-ops.
+            for key in ('colorAdjustment','colorOrder'):behavior.pop(key,None)
+            behavior.get('dynamics',{}).pop('brightness',None)
+            if 'dynamics' in behavior and not behavior['dynamics']:del behavior['dynamics']
+            notes.append(compatibility('colorSourceColorOptions','Krita '+color_source+' ignores HSV and Darken transformations; those options have no effect.','supported'))
         old_version=d['version'];d['version']=290
         from pixel_color_source290 import pixel_color_source290_scope
         if old_version<188 and not COMPONENT190.get() and pixel_color_source290_scope(d):

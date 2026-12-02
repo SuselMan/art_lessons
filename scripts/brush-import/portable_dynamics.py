@@ -25,7 +25,7 @@ def validate_portable_dynamics(controls):
             if absolute is not None:
                 if (not isinstance(absolute,dict)or set(absolute)!={'locked','angleOffset','curve'}or type(absolute.get('locked'))is not bool or not finite(absolute.get('angleOffset'),-360,360)):raise ValueError('Invalid combined absolute angle')
                 validate_portable_dynamics([{'control':'off','minimum':0,'jitter':0,'curve':absolute['curve']}])
-            if not (1<=len(children)<=16 or len(children)==0 and absolute is not None) or any(not isinstance(child,dict)or'combine'in child for child in children):raise ValueError('Invalid portable combined dynamic leaves')
+            if not (1<=len(children)<=16 or len(children)==0 and (absolute is not None or c.get('policy')=='native-darken-v1')) or any(not isinstance(child,dict)or'combine'in child for child in children):raise ValueError('Invalid portable combined dynamic leaves')
             for child in children:validate_portable_dynamics([child])
             continue
         if (not isinstance(control,dict) or set(control)-{'control','minimum','jitter','strength','fade','curve','randomStream','randomSource','period','periodic'}

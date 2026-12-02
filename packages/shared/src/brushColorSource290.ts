@@ -6,8 +6,11 @@ export function hasPixelColorSource290Scope(value:unknown):boolean {
  const t=value.tip,b=value.behavior,r=b.rendering,s=b.colorSource
  if(!['round','procedural','bitmap'].includes(String(t.kind))||['color','material','animation','autoNoise','autoShape','alphaThreshold'].some(k=>t[k]!==undefined))return false
  if(['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>value[k]!==undefined))return false
- if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision'].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation)))return false
- // Krita applies Darken and HSV after selectColor; those combinations are not admitted here.
- if([b.dynamics,b.modulations].some(m=>m!==undefined&&(!obj(m)||['hue','saturation','brightness'].some(k=>m[k]!==undefined))))return false
+ const uniform=obj(s)&&(s.kind==='uniformRandom'||s.kind==='gradient')
+ if(b.colorAdjustment!==undefined&&(!obj(b.colorAdjustment)||!Object.keys(b.colorAdjustment).length))return false
+ if(Object.keys(b).some(k=>!['version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision',...(uniform?['colorAdjustment','colorOrder']:[])].includes(k))||!obj(r)||r.blendMode!=='normal'||!['directOver','alphaDarken'].includes(String(r.accumulation)))return false
+ // Krita applies Darken, then HSV, after selectColor; only uniform sources are transformed.
+ if([b.dynamics,b.modulations].some(m=>m!==undefined&&(!obj(m)||['hue','saturation','brightness'].some(k=>m[k]!==undefined&&!(uniform&&m===b.dynamics&&k==='brightness')))))return false
+ if(uniform&&obj(b.dynamics)&&b.dynamics.brightness!==undefined&&!(obj(b.dynamics.brightness)&&obj(b.dynamics.brightness.combine)&&b.dynamics.brightness.combine.policy==='native-darken-v1'))return false
  return isBrushColorSource(s)
 }

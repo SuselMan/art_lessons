@@ -704,7 +704,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if(maskRoot!==undefined||d.model!=='stamp'||d.paperInteraction!==0||!record(t197)||!record(b197)||!record(b197.colorMix)||!record(b197.rendering)
         ||b197.rendering.blendMode!=='normal'||b197.rendering.accumulation!=='alphaDarken'&&b197.rendering.accumulation!=='directOver'
         ||['color','material','animation','imageSampling'].some(k=>t197[k]!==undefined)
-        ||['dual','timing','wetMix','erase','colorAdjustment'].some(k=>b197[k]!==undefined)
+        ||['dual','timing','wetMix','erase'].some(k=>b197[k]!==undefined)
         ||['wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined))return false
     }
     const cloneRadialAA200=d.version===200

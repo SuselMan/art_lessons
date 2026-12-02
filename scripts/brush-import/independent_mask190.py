@@ -85,7 +85,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         if ((parent is not None and not owns_pixel_precision_child(parent, d))
                 or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision'])):
             raise ValueError('Invalid native190/195 precision scope')
-    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision'}:raise ValueError('Unknown190 behavior field')
+    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorOrder','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision'}:raise ValueError('Unknown190 behavior field')
     # Generic leaf/compound validator retains native curve/constant ordering.
     if any(key not in d for key in('sizeByPressure','flowByPressure','opacityByPressure')):raise ValueError('Missing190 pressure curve')
     for key in('sizeByPressure','flowByPressure','opacityByPressure'):
