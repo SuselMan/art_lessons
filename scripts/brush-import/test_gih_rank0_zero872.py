@@ -271,6 +271,15 @@ class Rank0Zero872(unittest.TestCase):
   self.assertEqual(gih(pipe(2,2,'sel:angular dim:1 ncells:2 rank0:2 sel0:pressure'))['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel1:angular sel0:pressure'))['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel:pressure sel0:angular'))['mode'],'angular')
+ def test_multidimensional_headers_apply_ordered_rank_and_selector_writes(self):
+  header = ('rank0:2 sel0:angular dim:2 ncells:6 rank1:2 rank+1:3 '
+            'sel0:pressure sel1:angular sel1:random')
+  parsed = gih(pipe(6, 6, header))
+  self.assertEqual(parsed['dimensions'], [
+      {'mode': 'pressure', 'rank': 2},
+      {'mode': 'random', 'rank': 3},
+      {'mode': 'angular', 'rank': 1},
+  ])
  def test_unknown_sel0_keeps_every_frame_and_the_declared_rank_inert(self):
   # The rank is inert under the constant selection (selectPost keeps index 0),
   # so Krita accepts any rank with an unrecognized sel0.

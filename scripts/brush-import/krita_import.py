@@ -357,102 +357,83 @@ def gih(data, preserve_color=False):
     header=data[first+1:second].decode('ascii').split()
     try:
         count=int(header[0])
-        pairs=[item.split(':',1) for item in header[1:]]
-        params=dict(pairs)
-        if len(params)!=len(pairs):
-            raise ValueError('Duplicate GIH header parameter')
-        dimensions=None
-        all_constant=False
-        if not 1<=count<=2147483647:
+        dimensions = None
+        all_constant = False
+        if not 1 <= count <= 2147483647:
             raise ValueError('Unsupported GIH declared count')
-        cell_text=params.get('ncells')
-        cells=0 if cell_text is None else max(1, _gih_header_int(cell_text))
-        native_cells=None
-        dim_text=params.get('dim','1')
-        # QStringView::toInt() returns 0 on invalid/overflow input; Krita
-        # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
-        dim_value=_gih_header_int(dim_text)
-        dim=dim_value if 1<=dim_value<=4 else 1
-        if dim_value!=dim and any(re.fullmatch(r'(?:rank|sel)[1-9][0-9]*',key) for key in params):
-            raise ValueError('Unsupported clamped GIH dimension header with extra axes')
-        if dim!=1:
-            names={f'{key}{i}' for i in range(dim) for key in ('rank','sel')}
-            keys=list(params)
-            if any(key.startswith(('rank','sel')) and key not in names for key in params):
-                raise ValueError('Unsupported GIH dimension key')
-            dimension_position=keys.index('dim')
-            dimensions=[]
+        # KisPipeBrushParasite applies fields in order. A dim change affects
+        # subsequent writes, while earlier rank and selector slots survive.
+        dim = 0
+        ranks = [0] * 4
+        selectors = [None] * 4
+        active_angular = False
+        cells = 0
+        cell_text = None
+        for item in header[1:]:
+            fields = [field for field in item.split(':') if field]
+            if len(fields) != 2:
+                continue
+            key, value = fields
+            if key == 'dim':
+                value = _gih_header_int(value)
+                dim = value if 1 <= value <= 4 else 1
+            elif key == 'ncells':
+                cell_text = value
+                cells = max(1, _gih_header_int(value))
+            elif key.startswith('rank'):
+                axis = _gih_header_int(key[4:])
+                if 0 <= axis <= dim and axis < len(ranks):
+                    ranks[axis] = _gih_header_int(value)
+            elif key.startswith('sel'):
+                axis = _gih_header_int(key[3:])
+                if 0 <= axis < dim:
+                    selectors[axis] = value
+                    active_angular |= value == 'angular'
+        native_cells = None
+        if dim > 1:
+            dimensions = []
             for axis in range(dim):
-                selection_key=f'sel{axis}'
-                rank_key=f'rank{axis}'
-                # Before dim is read, the native parser accepts rank0 but
-                # ignores every selector and all other rank slots.
-                mode=params.get(selection_key,'constant')
-                if (mode not in KRITA_GIH_SELECTIONS or
-                        selection_key in params and keys.index(selection_key)<dimension_position):
-                    mode='constant'
-                rank=0
-                if rank_key in params and (axis==0 or keys.index(rank_key)>dimension_position):
-                    rank=_gih_header_int(params[rank_key])
-                # Native stride calculation skips a zero rank. Except for
-                # Random, these axes always contribute zero at rank zero.
-                # Preserve Angular's movement gate with a one-frame axis.
-                if rank==0 and mode!='random':
-                    rank=1
-                    if mode!='angular':
-                        mode='constant'
-                if not 1<=rank<=256:
+                mode = selectors[axis]
+                if mode not in KRITA_GIH_SELECTIONS:
+                    mode = 'constant'
+                rank = ranks[axis]
+                # Native stride skips zero ranks. Except for Random, zero
+                # ranks contribute zero. A unit Angular axis keeps the gate.
+                if rank == 0 and mode != 'random':
+                    rank = 1
+                    if mode != 'angular':
+                        mode = 'constant'
+                if not 1 <= rank <= 256:
                     raise ValueError('Unsupported GIH dimension rank')
-                dimensions.append({'mode':mode,'rank':rank})
-            all_constant=all(axis['mode']=='constant' for axis in dimensions)
+                dimensions.append({'mode': mode, 'rank': rank})
+            if active_angular and not any(axis['mode'] == 'angular' for axis in dimensions):
+                gate_axis = next((axis for axis in dimensions
+                                  if axis['mode'] == 'constant' and axis['rank'] == 1), None)
+                if gate_axis is not None:
+                    gate_axis['mode'] = 'angular'
+                elif len(dimensions) < 4:
+                    dimensions.append({'mode': 'angular', 'rank': 1})
+                else:
+                    raise ValueError('Unsupported overwritten Angular gate with four active GIH axes')
+            all_constant = all(axis['mode'] == 'constant' for axis in dimensions)
             if all_constant:
-                dimensions=None
+                dimensions = None
             else:
-                product=math.prod(axis['rank'] for axis in dimensions)
-                if product>1024:raise ValueError('GIH dimension product exceeds 1024')
-                if cells//dimensions[0]['rank']!=product//dimensions[0]['rank']:
-                    native_cells=cells
-        # Missing ncells stays 0; explicit ncells:0 is clamped to 1 by Krita.
-        # A positive rank gives zero stride for a missing ncells; for explicit
-        # zero (clamped to one) the rank must exceed one. Pressure/incremental
-        # have neither angular's movement gate nor random's shared RNG effects.
-        rank_text=params.get('rank0','')
-        first_rank=_gih_header_int(rank_text)
-        zero_stride=(dim==1 and params.get('dim')=='1' and params.get('ncells') in (None,'0')
-            and 2<=count<=256 and rank_text.isdecimal()
-            and 1<=first_rank<=256 and cells//first_rank==0
-            and params.get('sel0') in ('pressure','incremental')
-            and [key for key,_ in pairs if key.startswith('sel')]==['sel0']
-            and [key for key,_ in pairs if key.startswith('rank')]==['rank0']
-            and list(params).index('dim')<list(params).index('sel0'))
-        # Krita inits a missing rank0 to 0 (KisPipeBrushParasite::init), not to
-        # ncells; sanitize() then demotes incremental/angular with a zero rank
-        # to constant instead of dividing by zero.
-        rank=first_rank if dim==1 and 'dim' in params else (0 if dim==1 else None)
-        # init() also leaves every selection at Constant, so a header without
-        # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
-        declared_sel0=None
-        active_angular=False
-        if dim==1:
-            # Krita checks startsWith("sel"), then QStringView::toInt() on
-            # the suffix. A failed conversion yields 0, and later entries
-            # overwrite earlier ones. Out-of-range numeric indices are ignored.
-            # The native parasite begins with dim=0 and processes its keys in
-            # order; a selector before dim is ignored, and no dim means that
-            # chooseNextBrush() iterates zero axes and returns frame zero.
-            has_dimension=False
-            for key,value in pairs:
-                if key=='dim':
-                    has_dimension=True
-                    continue
-                if not key.startswith('sel'):continue
-                if not has_dimension:continue
-                index=_gih_header_int(key[3:])
-                if index==0:
-                    declared_sel0=value
-                    active_angular|=value=='angular'
-        else:
-            declared_sel0=params.get('sel0')
+                product = math.prod(axis['rank'] for axis in dimensions)
+                if product > 1024:
+                    raise ValueError('GIH dimension product exceeds 1024')
+                if cells // dimensions[0]['rank'] != product // dimensions[0]['rank']:
+                    native_cells = cells
+        # With no dim, chooseNextBrush iterates zero axes.
+        first_rank = ranks[0] if dim else 0
+        declared_sel0 = selectors[0] if dim else None
+        zero_stride = (dim == 1 and cell_text in (None, '0') and not active_angular
+                       and 2 <= count <= 256 and 1 <= first_rank <= 256
+                       and cells // first_rank == 0
+                       and declared_sel0 in ('pressure', 'incremental'))
+        rank = first_rank if dim <= 1 else None
+        if dim == 0:
+            dim = 1
         sel0='constant' if declared_sel0 is None else declared_sel0
         unknown_selection=None
         if sel0 not in KRITA_GIH_SELECTIONS and sel0!='constant':
