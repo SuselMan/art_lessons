@@ -31,12 +31,15 @@ struct HalftoneChannel {
  vec4 screen;
  float screenInvert;
  vec4 screenColors;
+ vec3 patternRect;
+ vec2 patternDenominator;
 };
 uniform HalftoneChannel u_halftone[3];
 uniform float u_halftoneMode;
 uniform vec4 u_halftoneForeground;
 uniform vec4 u_halftoneBackground;
 uniform vec2 u_halftoneOrigin;
+uniform vec2 u_halftoneAtlasSize;
 
 float quantizeByte(float x){return floor(clamp(x,0.,1.)*255.+.5);}
 vec4 coloredMask(vec4 fg,vec4 bg,float mask){
@@ -112,12 +115,36 @@ float screentoneValue(vec2 p,vec4 settings,float shape){
  float intercept=-contrast*.5*(contrast>0.?slope:1.);
  return clamp(slope*v+intercept+(1.-intercept)*(brightness*2.-1.),0.,1.);
 }
+vec2 halftonePatternTexel(vec2 point,vec3 rect){
+ vec2 texel=mod(point,rect.xy)+vec2(.5,rect.z+.5);
+ vec2 grayAlpha=texture2D(u_nativeNoise,texel/u_halftoneAtlasSize).rg;
+ return vec2(grayAlpha.x*grayAlpha.y,grayAlpha.y);
+}
+vec2 halftonePattern(vec2 point,vec3 rect){
+ vec2 grid=floor(point);
+ vec2 blend=fract(point);
+ vec4 weights=floor(255.*vec4((1.-blend.x)*(1.-blend.y),blend.x*(1.-blend.y),
+  (1.-blend.x)*blend.y,blend.x*blend.y)+.5);
+ vec2 grayAlpha=(halftonePatternTexel(grid,rect)*weights.x
+  +halftonePatternTexel(grid+vec2(1.,0.),rect)*weights.y
+  +halftonePatternTexel(grid+vec2(0.,1.),rect)*weights.z
+  +halftonePatternTexel(grid+vec2(1.),rect)*weights.w)/dot(weights,vec4(1.));
+ return vec2(grayAlpha.y>0.?grayAlpha.x/grayAlpha.y:0.,grayAlpha.y);
+}
 float halftoneValue(float value,HalftoneChannel channel,bool complement){
  if(channel.options.x==0.)return value;
  vec2 generated=channel.solid;
+ vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
+ vec2 world=floor(local)+u_halftoneOrigin;
+ if(channel.options.x==3.){
+  float w=1.+dot(channel.patternDenominator,world);
+  if(w!=0.){
+   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world))/w+channel.translation;
+   generated=halftonePattern(point,channel.patternRect);
+  }else generated=vec2(0.);
+ }
  if(channel.options.x==2.){
-  vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
-  vec2 world=floor(local)+u_halftoneOrigin+channel.translation;
+  world+=channel.translation;
   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
   float coverage=quantizeByte(screentoneValue(point,channel.screen,channel.options.y))/255.;
   if(channel.screenInvert==0.)coverage=1.-coverage;
@@ -362,10 +389,14 @@ export class FilterSmudge147Pass{
    gl.uniform1f(uniform('u_halftoneMode'),filter.channels?2:Number(filter.alpha))
    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
    const channels=filter.channels??[filter]
+   const atlasWidth=Math.max(...channels.map(channel=>channel.pattern?.width??0))
+   const atlasHeight=channels.reduce((height,channel)=>height+(channel.pattern?.height??0),0)
+   const atlas=atlasHeight?new Uint8Array(atlasWidth*atlasHeight*4):undefined
+   let row=0
    channels.forEach((channel,index)=>{
     const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
-    const {screen}=channel
-    gl.uniform4f(field('options'),channel.enabled?(screen?2:1):0,screen?.shape??0,channel.hardness,Number(channel.invert))
+    const {pattern,screen}=channel
+    gl.uniform4f(field('options'),channel.enabled?(pattern?3:screen?2:1):0,screen?.shape??0,channel.hardness,Number(channel.invert))
     gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
     if(screen){
      const [a,b,c,d,x,y]=screen.matrix
@@ -376,7 +407,37 @@ export class FilterSmudge147Pass{
      gl.uniform4f(field('screenColors'),halftoneGray(screen.foreground),screen.foreground[3]/255,
       halftoneGray(screen.background),screen.background[3]/255)
     }
+    if(pattern&&atlas){
+     const [a,b,c,d,x,y]=pattern.matrix
+     gl.uniform4f(field('matrix'),a,b,c,d)
+     gl.uniform2f(field('translation'),x,y)
+     gl.uniform3f(field('patternRect'),pattern.width,pattern.height,row)
+     const [wx,wy]=pattern.denominator??[0,0]
+     gl.uniform2f(field('patternDenominator'),wx,wy)
+     for(let y=0;y<pattern.height;y++){
+      for(let x=0;x<pattern.width;x++){
+       const source=2*(y*pattern.width+x)
+       const target=4*((row+y)*atlasWidth+x)
+       atlas[target]=pattern.values[source]
+       atlas[target+1]=pattern.values[source+1]
+      }
+     }
+     row+=pattern.height
+    }
    })
+   if(atlas){
+    this.filterLookup??=gl.createTexture()??undefined
+    if(!this.filterLookup)throw Error('Halftone pattern texture allocation failed')
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.filterLookup)
+    for(const pname of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,pname,gl.NEAREST)
+    for(const pname of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,pname,gl.CLAMP_TO_EDGE)
+    const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT) as number,flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,0)
+    try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,atlasWidth,atlasHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas)}
+    finally{gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,Number(flip))}
+    gl.uniform1i(uniform('u_nativeNoise'),2)
+    gl.uniform2f(uniform('u_halftoneAtlasSize'),atlasWidth,atlasHeight)
+   }
   }
   const colorDither=filter.kind==='gradientMap'?filter.dither:filter.kind==='palettize'?filter.ordered?.color:undefined
   const alphaDither=filter.kind==='palettize'?filter.ordered?.alpha:undefined

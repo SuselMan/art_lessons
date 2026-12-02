@@ -119,6 +119,18 @@ def scope192(d,*,clock195=False):
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
                 return False
             screen = channel['screen']
+            if 'pattern' in channel:
+                pattern = channel['pattern']
+                return (screen is None and channel['enabled'] and isinstance(pattern, dict)
+                        and set(pattern) - {'denominator'} == {'matrix', 'width', 'height', 'values'}
+                        and ('denominator' not in pattern or isinstance(pattern['denominator'], list)
+                             and len(pattern['denominator']) == 2 and all(_number(c, -1e10, 1e10) for c in pattern['denominator']))
+                        and isinstance(pattern['matrix'], list) and len(pattern['matrix']) == 6
+                        and all(_number(c, -1e10, 1e10) for c in pattern['matrix'])
+                        and all(type(pattern[key]) is int and 1 <= pattern[key] <= 256 for key in ('width', 'height'))
+                        and isinstance(pattern['values'], list)
+                        and len(pattern['values']) == 2 * pattern['width'] * pattern['height']
+                        and all(type(c) is int and 0 <= c <= 255 for c in pattern['values']))
             return screen is None or (
                 channel['enabled'] and isinstance(screen, dict)
                 and set(screen) - {'shape'} == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
@@ -136,10 +148,10 @@ def scope192(d,*,clock195=False):
             expected.add('channels')
             channels = f['channels']
             if (not isinstance(channels, list) or len(channels) != 3
-                    or any(not isinstance(value, dict) or set(value) != channel_keys or not channel_valid(value)
+                    or any(not isinstance(value, dict) or set(value) - {'pattern'} != channel_keys or not channel_valid(value)
                            for value in channels)):
                 return False
-        if (set(f) != expected or type(f.get('version')) is not int or f['version'] != 3
+        if (set(f) - {'pattern'} != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
                 or not channel_valid(f)):
             return False

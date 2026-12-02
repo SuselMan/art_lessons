@@ -27,6 +27,7 @@ interface HalftoneChannel {
  invert:boolean
  solid:RGBABytes
  screen:HalftoneScreen|null
+ pattern?:{matrix:HalftoneScreen['matrix'];denominator?:[number,number];width:number;height:number;values:number[]}
 }
 type KritaColorTransformFilter =
  | ({version:3;kind:'halftone';alpha:boolean;foreground:RGBABytes;background:RGBABytes;

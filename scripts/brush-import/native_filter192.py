@@ -568,29 +568,109 @@ def _palettize_config(root, resources, resolve_pattern):
     return result
 
 
-def _halftone_config(root):
+def _halftone_pattern(props, settings, number, resolve_pattern):
+    from krita_import import enabled, raster
+
+    if resolve_pattern is None:
+        raise ValueError('Missing Halftone Pattern resolver')
+    raw, filename = resolve_pattern(props.get(settings + 'fileName', ''), pattern=True,
+                                    md5=props.get(settings + 'md5sum', ''),
+                                    name=props.get(settings + 'pattern', 'Grid01.pat'))
+    image = raster(raw, filename)
+    if max(image.size) > 256:
+        raise ValueError('Halftone Pattern exceeds 256 pixels per side')
+
+    def transform(key, default, low=-1e6, high=1e6):
+        return number(settings + 'transform_' + key, default, low, high)
+
+    def toggle(key, default):
+        return enabled(props.get(settings + 'transform_' + key, default))
+
+    def integer(key, default):
+        return _qt_int_strict(props.get(settings + 'transform_' + key, str(default)))
+
+    rx, ry = (math.radians(transform('rotation_' + axis, 0)) for axis in ('x', 'y'))
+    sx = transform('scale_x', 1)
+    sy = sx if toggle('keep_scale_aspect', 'true') else transform('scale_y', 1)
+    hx, hy = transform('shear_x', 0), transform('shear_y', 0)
+    angle = math.radians(transform('rotation_z', 0))
+    cos, sin = math.cos(angle), math.sin(angle)
+    ux, uy = sx * cos + hx * sy * sin, hy * sx * cos + sy * sin
+    vx, vy = -sx * sin + hx * sy * cos, -hy * sx * sin + sy * cos
+    if not (rx or ry) and toggle('align_to_pixel_grid', 'false'):
+        width = image.width * integer('align_to_pixel_grid_x', 1)
+        height = image.height * integer('align_to_pixel_grid_y', 1)
+        if min(width, height) <= 0:
+            raise ValueError('Invalid Halftone Pattern repetition grid')
+        original = [(ux * width, uy * width), (vx * height, vy * height)]
+        aligned = [[math.floor(v + .5) if v >= 0 else math.ceil(v - .5) for v in vector] for vector in original]
+        (ax, ay), (bx, by) = aligned
+        if ax * by == ay * bx and ax * bx + ay * by:
+            def distance(index, dx=0, dy=0):
+                x, y = original[index]
+                u, v = aligned[index]
+                return (x - u - dx) ** 2 + (y - v - dy) ** 2
+
+            index = 0 if distance(0) > distance(1) else 1
+            dx, dy = min(((0, -1), (1, 0), (0, 1), (-1, 0)), key=lambda move: distance(index, *move))
+            aligned[index][0] += dx
+            aligned[index][1] += dy
+        (ax, ay), (bx, by) = aligned
+        ux, uy, vx, vy = ax / width, ay / width, bx / height, by / height
+
+    denominator = None
+    if rx or ry:
+        # QTransform applies translation, then Z/Y/X rotations, scale and shear.
+        cx, cy = math.cos(rx), math.cos(ry)
+        ux, uy = sx * cy * cos + hx * sy * cx * sin, hy * sx * cy * cos + sy * cx * sin
+        vx, vy = -sx * cy * sin + hx * sy * cx * cos, -hy * sx * cy * sin + sy * cx * cos
+        wx = -(math.sin(ry) * cos + math.sin(rx) * sin) / 1024
+        wy = (math.sin(ry) * sin - math.sin(rx) * cos) / 1024
+    det = ux * vy - uy * vx
+    if abs(det) < 1e-12:
+        raise ValueError('Degenerate Halftone Pattern transform')
+    matrix = [vy / det, -vx / det, -uy / det, ux / det, -integer('offset_x', 0), -integer('offset_y', 0)]
+    if rx or ry:
+        denominator = [-(wx * matrix[0] + wy * matrix[2]), -(wx * matrix[1] + wy * matrix[3])]
+    if any(abs(v) > 1e10 for v in matrix + (denominator or [])):
+        raise ValueError('Halftone Pattern transform exceeds supported range')
+
+    linear = [(v / 255 / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4)
+              for v in range(256)]
+    values = []
+    for r, g, b, a in image.convert('RGBA').getdata():
+        gray = .2126 * linear[r] + .7152 * linear[g] + .0722 * linear[b]
+        gray = 12.92 * gray if gray <= .0031308 else 1.055 * gray ** (1 / 2.4) - .055
+        values.extend((round(gray * 255), a))
+    result = dict(matrix=matrix, width=image.width, height=image.height, values=values)
+    if denominator is not None:
+        result['denominator'] = denominator
+    return result
+
+
+def _halftone_config(root, resolve_pattern):
     props = read_root_filter_config(root)
     implicit = root.find('filterconfig') is None
     mode = props.get('mode', 'intensity' if implicit else '')
     if mode == 'independent_channels':
         if props.get('color_model_id', 'RGBA') != 'RGBA':
             raise ValueError('Halftone independent channels require RGBA')
-        channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False)
+        channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
                     for index in (2, 1, 0)]
-        result = _halftone_channel(props, 'alpha_', 'alpha', False)
-        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen')}
+        result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
         raise ValueError('Unsupported Halftone mode: ' + mode)
-    return _halftone_channel(props, mode + '_', mode, implicit)
+    return _halftone_channel(props, mode + '_', mode, implicit, resolve_pattern)
 
 
-def _halftone_channel(props, prefix, mode, implicit):
+def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
     from krita_import import enabled
 
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
-    if generator not in ('screentone', 'color', ''):
+    if generator not in ('screentone', 'color', 'pattern', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
     def number(key, default, low, high):
@@ -650,10 +730,13 @@ def _halftone_channel(props, prefix, mode, implicit):
                       invert=enabled(props.get(settings + 'invert')),
                       foreground=color(settings + 'foreground_color', 0, number(settings + 'foreground_opacity', 100, 0, 100)),
                       background=color(settings + 'background_color', 255, number(settings + 'background_opacity', 100, 0, 100)))
-    return dict(version=3, kind='halftone', alpha=mode == 'alpha', enabled=bool(generator),
+    result = dict(version=3, kind='halftone', alpha=mode == 'alpha', enabled=bool(generator),
                 hardness=number(prefix + 'hardness', 80, 0, 100) / 100,
                 invert=enabled(props.get(prefix + 'invert')), foreground=foreground,
                 background=background, solid=solid_color, screen=screen)
+    if generator == 'pattern':
+        result['pattern'] = _halftone_pattern(props, settings, number, resolve_pattern)
+    return result
 
 
 def _spatial_filter_config(root,filter_id):
@@ -716,7 +799,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if params.get('Filter/id')=='gradientmap':
         f = _gradient_map(root, external if filter_resources is None else filter_resources, resolve_pattern)
     elif params.get('Filter/id')=='halftone':
-        f = _halftone_config(root)
+        f = _halftone_config(root, resolve_pattern)
     elif params.get('Filter/id')=='palettize':
         f = _palettize_config(root, external if filter_resources is None else filter_resources, resolve_pattern)
     elif params.get('Filter/id')=='blur':
@@ -969,7 +1052,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with solid or Screentone; template equalization uses analytic spot coverage.'))
+    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with Solid, Screentone or Pattern; template equalization uses analytic spot coverage.'))
     if f['kind']=='palettize':result['compatibility'].append(compatibility('palettizeFilter','Palettize uses stored palette order and RGB or D50 Lab nearest-color search. Native ICC, quantization and equal-distance tie order may differ.'))
     if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))

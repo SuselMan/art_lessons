@@ -87,11 +87,20 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
-    const channelKeys = ['enabled','hardness','invert','solid','screen']
+    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern']
     const validChannel = (channel:Record<string,unknown>) => {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
-      const screen = channel.screen
+      const {screen,pattern} = channel
+      if ('pattern' in channel) {
+        return screen === null && channel.enabled && obj(pattern) && keys(pattern,['matrix','denominator','width','height','values'])
+          && (!('denominator' in pattern) || Array.isArray(pattern.denominator) && pattern.denominator.length === 2
+            && pattern.denominator.every(c => number(c,-1e10,1e10)))
+          && Array.isArray(pattern.matrix) && pattern.matrix.length === 6 && pattern.matrix.every(c => number(c,-1e10,1e10))
+          && integer(pattern.width,1,256) && integer(pattern.height,1,256)
+          && Array.isArray(pattern.values) && pattern.values.length === 2 * Number(pattern.width) * Number(pattern.height)
+          && pattern.values.every(c => integer(c,0,255))
+      }
       return screen === null || (channel.enabled && obj(screen)
         && keys(screen,['matrix','shape','interpolation','equalize','brightness','contrast','invert','foreground','background'])
         && Array.isArray(screen.matrix) && screen.matrix.length === 6 && screen.matrix.every(c => number(c,-1e10,1e10))
