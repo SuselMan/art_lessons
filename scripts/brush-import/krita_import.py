@@ -1212,13 +1212,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     if application == 2:
                         from krita_tangent_normal import tangent_options
                         animation = tip.get('animation', {})
-                        if ('geometry' in animation or animation.get('mode') not in (
-                                None, 'incremental', 'random', 'pressure', 'velocity')):
-                            raise ValueError('Tangent Lightness GIH requires equal frames and an ordinary selector')
+                        if animation.get('mode') not in (None, 'incremental', 'random', 'pressure', 'velocity'):
+                            raise ValueError('Tangent Lightness GIH requires an ordinary selector')
                         normal = tangent_options(params)
                         descriptor['tangentNormal'] = normal
                         descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
-                        detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha.'
+                        detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha and geometry.'
                     else:
                         detail = 'The selected ImageStamp RGB or mapped Gradient supplies the dab color.'
                     note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')

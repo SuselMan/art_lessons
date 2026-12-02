@@ -165,6 +165,29 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_tangent_lightness_keeps_selected_frame_geometry(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      original = rgba(4, 2)
+      data = pipe([frame(2, 2, bytes((0, 64, 128, 255))), frame(4, 2, original, 4)])
+      c, _ = self.imported(tmp, data, engine='tangentnormal', application=2,
+                           extra='<param name="PaintOpAction">1</param>'
+                                 '<param name="Tangent/directionType">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['version'], 216)
+      self.assertEqual(d['tangentNormal']['direction'], 'rotation')
+      tip = d['tip']
+      selected = tip['animation']['geometry']['frames'][1]
+      self.assertEqual((selected['sourceWidth'], selected['sourceHeight']), (4, 2))
+      alpha = tip['animation']['frames'][1]
+      gray = tip['material']['grayFrames'][1]
+      self.assertEqual(self.source_bytes(c, alpha, 4, 2), original[3::4])
+      self.assertEqual(c.assets[gray]['size'], c.assets[alpha]['size'])
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_explicit_lightness_keeps_opaque_gray_in_an_indexed_only_pixel_pipe(self):
     with tempfile.TemporaryDirectory() as tmp:
       originals = (bytes((0, 64, 128, 255)), bytes((16, 48, 96, 192)))

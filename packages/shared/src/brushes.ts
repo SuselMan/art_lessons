@@ -983,7 +983,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         const hatchGeometry=record(d.hatching)&&[hasHatchingOpaqueWash263Scope,hasHatchingMaskWash265Candidate,hasHatchingTextureWash267Candidate,hasHatchingTimedWash195Scope].some(f=>f({...d,hatching:{...d.hatching as Record<string,unknown>,opaqueBackground:true}}))
         const sensorGeometry=['angular','xtilt','ytilt','dimensions'].includes(String(animation.mode))
         if(!mask190&&!hatchGeometry&&sensorGeometry&&(Number(d.version)<118||frameIds.length<2||record(d.scatter)&&Number(d.scatter.radius)>0||(tip.color!==undefined&&!originalSensorRgba119&&!unequalSensorGradient126)||['material','imageSampling','profile','autoNoise','autoShape'].some(k=>tip[k]!==undefined&&(k!=='material'||!unequalSensorLightness124))))return false
-        if(Number(d.version)<86&&!incrementalFamily||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&k!==incrementalFamily&&!(filter192&&(k==='mixer'||k==='filter')||smudge193&&k==='mixer'||native194&&(k==='sketch'||k==='spray')||hatchGeometry&&k==='hatching'))
+        if(Number(d.version)<86&&!incrementalFamily||!filter192&&!smudge193&&!native194&&d.model!=='stamp'||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&k!==incrementalFamily&&!(filter192&&(k==='mixer'||k==='filter')||smudge193&&k==='mixer'||native194&&(k==='sketch'||k==='spray')||hatchGeometry&&k==='hatching'||unequalSensorLightness124&&k==='tangentNormal'))
           ||d.tip.profile!==undefined||d.tip.imageSampling!==undefined||d.tip.material!==undefined&&!unequalSensorLightness124&&!mask190
           ||record(d.behavior)&&(d.behavior.edgeBleed!==undefined||!mask190&&d.behavior.colorAdjustment!==undefined||record(d.behavior.rendering)&&!!d.behavior.rendering.wetEdges||!mask190&&record(d.behavior.dynamics)&&d.behavior.dynamics.sharpness!==undefined||!mask190&&record(d.behavior.modulations)&&d.behavior.modulations.sharpness!==undefined)
           ||!mask190&&!hatchGeometry&&record(d.behavior)&&d.behavior.dual!==undefined||!record(geometry)
@@ -1118,7 +1118,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if (d.behavior.precision !== undefined && ((maskRoot !== undefined && !precisionChild) || d.model !== (d.filter !== undefined || smudge193 ? 'mixer' : 'stamp')
         || !(d.tangentNormal !== undefined
           ? d.tip.material === undefined ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
-            : [56, 91, 92, 148, 216]
+            : [56, 91, 92, 124, 148, 216]
           : d.clone !== undefined
             ? [54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294]
             : d.filter !== undefined

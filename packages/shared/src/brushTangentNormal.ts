@@ -25,8 +25,7 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   const animation=record(tip)?tip.animation:undefined
   const lightness=record(material)&&material.kind==='lightness'&&material.strength===1&&d.texture===undefined
     &&record(tip)&&tip.kind==='bitmap'&&tip.imageSampling===undefined
-    &&(animation===undefined||record(animation)&&animation.geometry===undefined
-      &&['incremental','random','pressure','velocity'].includes(String(animation.mode)))
+    &&(animation===undefined||record(animation)&&['incremental','random','pressure','velocity'].includes(String(animation.mode)))
     &&record(b)&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
   return isTangentNormalOptions(t,stationary||d.version===209,rotation||textured)
     &&(textured|| (rotation ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation'))
