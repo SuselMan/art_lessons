@@ -39,7 +39,7 @@ class GridWash137(unittest.TestCase):
    c,_=self.native(tmp,extra={'FlowSensor':'not used XML','FlowUseCurve':'true','OpacitySensor':'not used XML','OpacityUseCurve':'true','Grid/gridWidth':'37','Grid/gridHeight':'12','Grid/verticalBorder':'2','Grid/horizontalBorder':'3'});d=c.brushes[0]['descriptor'];self.assertTrue(grid_wash137_scope(d));self.assertEqual(d['grid']['border'],[2,3]);self.assertEqual(d['flowByPressure'],[[0,1],[1,1]]);self.assertEqual(d['opacityByPressure'],[[0,1],[1,1]])
  def test_action2_preserves_dynamic_grid_options(self):
   with tempfile.TemporaryDirectory() as tmp:
-   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true','GridShape/shape':'4','ColorOption/useRandomHSV':'true','ColorOption/fillBackground':'true','ColorOption/mixBgColor':'true'}
+   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true','GridShape/shape':'4','ColorOption/useRandomHSV':'true','ColorOption/fillBackground':'true','ColorOption/mixBgColor':'true','CompositeOp':'multiply'}
    catalog,_=self.native(tmp,extra=extra)
    d=catalog.brushes[0]['descriptor']
    self.assertTrue(grid_wash137_scope(d))
@@ -47,6 +47,7 @@ class GridWash137(unittest.TestCase):
     self.assertIs(d['grid'][key],True)
    self.assertEqual(d['grid']['shape'],4)
    self.assertIn('hsv',d['grid'])
+   self.assertEqual(d['behavior']['rendering']['blendMode'],'multiply')
  def test_action2_outside_scope_is_rejected_before_outputs_not_fallback(self):
   for extra in [{'GridShape/shape':'5'},{'ColorOption/useRandomHSV':'true','ColorOption/hue':'181'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:

@@ -4,6 +4,11 @@ import{grid137,library137}from'./gridWash137.testFixture.js'
 it('Wash admits all shapes and color options with matching mixer source',()=>{
  const library=library137(),brush=library.brushes[0].descriptor,grid=brush.grid!
  grid.shape=4;grid.hsv={hue:.1,saturation:0,value:0};grid.fillBackground=true;grid.mixBackground=true
+ grid.composite='pixelDestinationIn'
+ expect(isBrushLibrary(library)).toBe(true)
+ brush.behavior!.rendering!.blendMode='multiply'
+ expect(isBrushLibrary(library)).toBe(false)
+ delete grid.composite
  expect(isBrushLibrary(library)).toBe(true)
  grid.sampleInput=false
  expect(isBrushLibrary(library)).toBe(false)

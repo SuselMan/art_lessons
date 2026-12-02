@@ -151,6 +151,7 @@ export interface SmudgeContext {
   pinGridDestinations?(target:ILayerBuffer,binding:GridWashBinding,tiles:readonly PaintTarget[]):GridDestinationPinsResult
   assertGridWashPrepared?():void
   borrowRequestWash?():BorrowedGridWash
+  presentGridRequest?(tile:PaintTarget,bounds:GridBounds,original:AccumulationBuffer,request:AccumulationBuffer,brush:BrushDescriptor,opacity:number,seed:number):void
   gridResourcesReleased?():void
   /** targetView replaces the target layer's slot in the captured projection. */
   openProjection?(source:NonNullable<BrushExecutionContext['brushSource']>,target:ILayerBuffer,targetView?:{resolveVisible(rect:WorldRect):PaintTarget[]}):ProjectionReadSession
@@ -907,12 +908,20 @@ export class SmudgePainter {
     if(!cells.length)return undefined
     const grid=brush.grid!,pad=grid.shape===4?6:1
     const backgroundRect=grid.fillBackground?gridBackgroundRect(grid,dab):undefined
-    const bounds=backgroundRect?{...backgroundRect}:{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
+    const bounds=backgroundRect?{minX:backgroundRect.minX-1,minY:backgroundRect.minY-1,maxX:backgroundRect.maxX+1,maxY:backgroundRect.maxY+1}:{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
     for(const c of cells){
       bounds.minX=Math.min(bounds.minX,c.x-c.width/2-pad)
       bounds.maxX=Math.max(bounds.maxX,c.x+c.width/2+pad)
       bounds.minY=Math.min(bounds.minY,c.y-c.height/2-pad)
       bounds.maxY=Math.max(bounds.maxY,c.y+c.height/2+pad)
+    }
+    // Copy and the destination operators also consume transparent pixels
+    // inside the extent of the 64px tiles allocated by the native dab.
+    if(grid.composite==='pixelCopy'||grid.composite==='pixelDestinationIn'||grid.composite==='pixelDestinationAtop'){
+      bounds.minX=Math.floor((bounds.minX+1)/64)*64
+      bounds.minY=Math.floor((bounds.minY+1)/64)*64
+      bounds.maxX=Math.ceil((bounds.maxX-1)/64)*64
+      bounds.maxY=Math.ceil((bounds.maxY-1)/64)*64
     }
     return{cells,bounds,backgroundRect}
   }
@@ -1009,7 +1018,7 @@ export class SmudgePainter {
             batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid,dab.pressure,background,request.backgroundRect)
             const bottom=tile.buffer.height-region.y-region.height;source.clear();entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
             borrowed.kernel.transfer(patch,source,entry.coverage,region,1,1,undefined,true)
-          }borrowed.present(tile,request.bounds,entry,brush,owner.opacity)}
+          }borrowed.present(tile,request.bounds,entry,brush,owner.opacity,state.behavior.seed)}
           target.markContentPainted(request.bounds)
         }catch(error){requestFailed=true;throw error}finally{
           let cleanupFailed=false,first:unknown;for(const buffer of[atlas,patch,source])if(buffer)try{this.releaseScratch(buffer)}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}
@@ -1023,13 +1032,15 @@ export class SmudgePainter {
   private paintGridDab(target:SmudgeLayer,dab:Dab,paint:MixerPaint,state:BrushBehaviorState):void{
     const brush=paint.brush!,g=brush.grid!
     if(g.scale===0)return
-    const geometry=this.gridRequest(brush,dab,state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))
+    const seed=state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9)
+    const geometry=this.gridRequest(brush,dab,seed)
     if(!geometry)throw new GridCellLimitError('Grid request exceeds 4096-cell rendering limit')
     const {cells,bounds,backgroundRect}=geometry
     const background=state.execution?.brushSource?.background
     if((g.fillBackground||g.mixBackground)&&!background)throw Error('Grid requires a captured background')
     const bg=background?.map(v=>v/255)
     const erase=brush.version===291&&brush.behavior?.erase===true
+    const composite=g.composite!==undefined||(brush.behavior?.rendering?.blendMode??'normal')!=='normal'
     const span=Math.max(8,Math.ceil(Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY))+2),rect={minX:Math.floor(bounds.minX)-1,minY:Math.floor(bounds.minY)-1,maxX:0,maxY:0};rect.maxX=rect.minX+span;rect.maxY=rect.minY+span
     const size=g.sampleInput?Math.min(512,span):8,source=this.acquireScratch(size)
     try{
@@ -1037,13 +1048,16 @@ export class SmudgePainter {
       const opacity=clampNum(paint.strength*(paint.pressure?curveAt(paint.curve,dab.pressure):1)*dab.opacity,0,1)
       const batch=this.gridBatch??=new GridCellBatch(this.gl)
       for(const tile of target.resolveForPaint(bounds)){
-        if(!erase&&g.shape!==1&&!g.fillBackground&&!g.mixBackground&&!g.hsv){batch.paint(cells,tile.buffer,tile.originX,tile.originY,source,rect,span,paint.color,g.shape,g.sampleInput,g.randomOpacity,opacity);continue}
         const request=this.acquireScratch(tile.buffer.width,tile.buffer.height)
         try{
           request.clear()
           batch.prepare()
           batch.paintRequest(cells,request,tile.originX,tile.originY,source,rect,span,paint.color,g,dab.pressure,bg,backgroundRect)
-          batch.transfer(request,tile.buffer,opacity,erase)
+          if(composite){
+            if(!this.ctx.presentGridRequest)throw Error('Grid request composite is unavailable')
+            const original=this.acquireScratch(tile.buffer.width,tile.buffer.height)
+            try{this.ctx.presentGridRequest(tile,bounds,original,request,brush,opacity,seed)}finally{this.releaseScratch(original)}
+          }else batch.transfer(request,tile.buffer,opacity,erase)
         }finally{this.releaseScratch(request)}
       }
       target.markContentPainted(bounds)

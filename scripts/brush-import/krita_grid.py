@@ -4,6 +4,7 @@ import io,math,re
 from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
+from krita_particle import PARTICLE_MODES, PARTICLE_COMPOSITE_MODES
 
 
 def grid_preset(data,root,params,name,catalog,external):
@@ -12,8 +13,10 @@ def grid_preset(data,root,params,name,catalog,external):
     if native_wash and any(clock_enabled(params, k)for k in('Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Grid Wash137 eraser/timed input unsupported')
     # EraserMode overrides the configured composite in KisPaintOpSettings.
     composite=params.get('CompositeOp','normal')
-    erase=_native_bool(params,'EraserMode') or composite=='erase'
-    if not erase and composite!='normal':raise ValueError('Grid supports normal or erase compositing only')
+    blend=PARTICLE_MODES.get(composite)
+    operator=PARTICLE_COMPOSITE_MODES.get(composite)
+    erase=_native_bool(params,'EraserMode') or blend=='erase'
+    if not erase and blend is None and operator is None:raise ValueError('Unsupported native Grid composite: '+composite)
     if erase and any(clock_enabled(params,k) for k in ('MaskingBrush/Enabled','AirbrushOption/isAirbrushing')):
         raise ValueError('Grid erase with mask or timed input is unsupported')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Grid timed input is not implemented')
@@ -69,8 +72,9 @@ def grid_preset(data,root,params,name,catalog,external):
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
     d['mixer']={'load':0 if sample else 1,'initialLoad':0,'pickup':1 if sample else 0,'strength':1}
     if sample:d['mixer']['source']='previousCanvas'
-    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}}
+    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal' if erase or operator else blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}}
     d['grid']={'version':1,'width':width,'height':height,'scale':scale,'offset':[number('horizontalOffset',0,-1e9,1e9),number('verticalOffset',0,-1e9,1e9)],'division':int(division),'pressureDivision':_native_bool(params,'Grid/pressureDivision'),'border':[number('verticalBorder',0,0,1000),number('horizontalBorder',0,0,1000)],'randomBorder':_native_bool(params,'Grid/randomBorder'),'shape':int(shape),'sampleInput':sample,'colorPerCell':_native_bool(params,'ColorOption/colorPerParticle'),'randomOpacity':_native_bool(params,'ColorOption/useRandomOpacity')}
+    if not erase and operator:d['grid']['composite']=operator
     for key,native in [('fillBackground','fillBackground'),('mixBackground','mixBgColor')]:
         if _native_bool(params,'ColorOption/'+native):d['grid'][key]=True
     hsv_qt=_native_bool(params,'ColorOption/useRandomHSV')

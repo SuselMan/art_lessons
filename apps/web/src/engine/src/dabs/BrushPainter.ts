@@ -418,14 +418,24 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
   prepareBristleNativeAA142():void{this.behavior.prepareBristleNativeAA142()}
   prepareTangentWashLines():void{this.behavior.prepareTangentWashLines()}
   prepareSketchLines():void{this.behavior.prepareSketchLines()}
-  prepareGridWash():void{
+  private prepareGridComposite(brush:BrushDescriptor|undefined):void{
+    const operator=brush?.grid?.composite
+    if(operator==='dissolve')this.prepareGreaterComposite198()
+    else if(operator){this.prepareCompositeEffects();this.preparePixelModulo(operator)}
+  }
+  prepareGridWash(brush?:BrushDescriptor):void{
     const resources:BrushPreparationResource[]=[{id:'cloud',grain:true,painter:'stamp'},{id:'grit',grain:true,painter:'stamp'}]
     const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))
     let failed=false
-    try{this.behavior.prepareGridWash();for(const resource of resources)if(!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{try{release()}catch(error){if(!failed)throw error}}
+    try{this.prepareGridComposite(brush);this.behavior.prepareGridWash();for(const resource of resources)if(!this.hasPreparedTexture(resource))this.prepareTexture(resources,resource)}catch(error){failed=true;throw error}finally{try{release()}catch(error){if(!failed)throw error}}
   }
   assertGridWashPrepared():void{this.behavior.assertGridWashPrepared()}
   presentColorSmudgeWash(...args:Parameters<BrushBehaviorPainter['presentColorSmudgeWash']>):void{this.behavior.presentColorSmudgeWash(...args)}
+  presentGridRequest(...args:Parameters<BrushBehaviorPainter['presentGridRequest']>):void{
+    this.prepareGridWash(args[4])
+    const borrowed=this.borrowRequestWash()
+    try{this.behavior.presentGridRequest(...args)}finally{borrowed.release()}
+  }
   borrowRequestWash():BorrowedGridWash{
     const resources:BrushPreparationResource[]=[{id:'cloud',grain:true,painter:'stamp'},{id:'grit',grain:true,painter:'stamp'}]
     const release=this.textures.leaseRequired(brushTextureLeasePlan(resources,'stamp'))

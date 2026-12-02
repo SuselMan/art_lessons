@@ -1,7 +1,7 @@
 import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{BRUSH_BLEND_MODES,isBrushBehavior,isNativePressureRateTiming}from'./brushBehavior.js'
-const particleBlendModes: ReadonlySet<unknown> = new Set(
+export const particleBlendModes: ReadonlySet<unknown> = new Set(
   BRUSH_BLEND_MODES.filter(mode => mode !== 'hardMix' && mode !== 'hardMixPhotoshop' && mode !== 'kritaHardMix'),
 )
 const particleRequestOperators = [
@@ -9,8 +9,8 @@ const particleRequestOperators = [
  'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop',
  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
-type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'> | typeof particleRequestOperators[number]
-function isParticleComposite(value:unknown):value is ParticleComposite {
+export type ParticleComposite = Exclude<MarkerComposite,'copy'|'behind'|'greater'> | typeof particleRequestOperators[number]
+export function isParticleComposite(value:unknown):value is ParticleComposite {
  return particleRequestOperators.some(mode=>mode===value)||
    isMarkerComposite(value)&&value!=='copy'&&value!=='behind'&&value!=='greater'
 }

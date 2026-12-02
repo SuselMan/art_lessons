@@ -2856,7 +2856,7 @@ export class PencilEngine implements PencilEngineAPI {
     }else{
       const paint=digitalBrushMixer(candidate.snapshot.opts.pencilType,candidate.snapshot.opts.graphiteColor)
       if(!paint)throw Error('Grid137 mixer metadata missing')
-      if(capability==='deformOld145'){this._smudge.prepareCanvasEffect();prepared=this._smudge.prepareDeformGesture(target,candidate.dabs.find(isGridRenderableDab137)!,this._userId,paint,brushExecutionContext(candidate.seeds,candidate.snapshot.brushSource),runtime)}else{this._brush.prepareGridWash();this._smudge.prepareGrid();prepared=this._smudge.prepareGridGesture(target,candidate.dabs[0],this._userId,paint,brushExecutionContext(candidate.seeds,candidate.snapshot.brushSource),runtime)}
+      if(capability==='deformOld145'){this._smudge.prepareCanvasEffect();prepared=this._smudge.prepareDeformGesture(target,candidate.dabs.find(isGridRenderableDab137)!,this._userId,paint,brushExecutionContext(candidate.seeds,candidate.snapshot.brushSource),runtime)}else{this._brush.prepareGridWash(paint.brush);this._smudge.prepareGrid();prepared=this._smudge.prepareGridGesture(target,candidate.dabs[0],this._userId,paint,brushExecutionContext(candidate.seeds,candidate.snapshot.brushSource),runtime)}
     }
     if(prepared.kind==='notReady'){if(canonicalBeginIsStamp(capability)){candidate.scratch?.destroy();candidate.scratch=undefined}candidate.blocked=prepared;if(prepared.reason==='prefix'&&!this._hasUnrecordedInk(candidate.snapshot.layerId)&&!this._rebuildJobs.has(candidate.snapshot.layerId))this._rebuildLayerOrDefer(candidate.snapshot.layerId);return}
     candidate.binding=runtime.binding;candidate.blocked=undefined;candidate.committed=true
@@ -2902,7 +2902,7 @@ export class PencilEngine implements PencilEngineAPI {
     const capability=this._beginCapability(paint.brush)??'grid137'
     const runtime=this._gridBinding(target,userId,strokeId,capability)
     const outcome:GridWashPaintResult = 'kind'in runtime?{...runtime,acceptedDabs:0}:(()=>{
-      if(capability==='deformOld145')this._smudge.prepareCanvasEffect();else{this._brush.prepareGridWash();this._smudge.prepareGrid()}
+      if(capability==='deformOld145')this._smudge.prepareCanvasEffect();else{this._brush.prepareGridWash(paint.brush);this._smudge.prepareGrid()}
       if(capability==='grid137')this._smudge.markGridDestinationBoundary(target,{userId,strokeId})
       const result=this._smudge.paint(target,dabs,userId,prevDab,strokeId,paint,execution,runtime)
       if(!result)throw Error('Grid137 renderer omitted explicit acceptance')
@@ -3258,6 +3258,7 @@ export class PencilEngine implements PencilEngineAPI {
       gridResourcesReleased:()=>this._wakeGridResources(),
       assertGridWashPrepared:()=>this._brush.assertGridWashPrepared(),
       borrowRequestWash:()=>this._brush.borrowRequestWash(),
+      presentGridRequest:(...args)=>this._brush.presentGridRequest(...args),
       presentColorSmudgeWash:(...args)=>this._brush.presentColorSmudgeWash(...args),
 
       quadBuf: () => this._quadBuf,
@@ -4394,7 +4395,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'filterBrush')this._brush.prepareFilter()
       else if(painter === 'canvasEffect')this._smudge.prepareCanvasEffect()
       else if(painter === 'polygonFill')this._brush.preparePolygon()
-      else if(painter === 'grid'){if(this._isGrid137Brush(descriptor))this._brush.prepareGridWash();this._smudge.prepareGrid()}
+      else if(painter === 'grid'){if(this._isGrid137Brush(descriptor))this._brush.prepareGridWash(descriptor);this._smudge.prepareGrid()}
       else if(painter === 'hatching')this._brush.prepareHatching(descriptor.version===204||descriptor.version===222||descriptor.version===275||descriptor.version===265||descriptor.version===266||descriptor.version===267||!!descriptor.tip.animation?.geometry)
       else if(painter === 'sketchLines'){if(descriptor.tangentNormal?.alphaDarken)this._brush.prepareTangentWashLines();else if(descriptor.bristle?.version===2)this._brush.prepareBristleInk(descriptor.bristle.ink,descriptor.bristle.antialias,descriptor.bristle.compositing,descriptor);else if(hasBristleNativePointCoverage(descriptor))this._brush.prepareBristleNativeAA142();else if(descriptor.bristle&&!descriptor.bristle.antialias&&!descriptor.bristle.compositing)this._brush.prepareBristleRequests();else this._brush.prepareSketchLines()}
       else if(painter === 'requestWash')this._brush.prepareParticleWash()

@@ -14,7 +14,7 @@ export interface GridWashRuntime{readonly binding:GridWashBinding}
 export type GridWashPrepareResult={kind:'ready'}|GridWashNotReady
 export type GridWashPaintResult={kind:'painted';acceptedDabs:number}|(GridWashNotReady&{acceptedDabs:number})
 export interface GridWashOwnerInfo{readonly target:ILayerBuffer;readonly binding:GridWashBinding;readonly bytes:number;readonly acceptedDabs:number}
-export interface BorrowedGridWash{readonly kernel:Pick<RequestWashBatch,'assertPrepared'|'captureCurrent'|'transfer'>;present(tile:PaintTarget,bounds:GridBounds,entry:RibbonTileScratch,brush:BrushDescriptor,opacity:number):void;release():void}
+export interface BorrowedGridWash{readonly kernel:Pick<RequestWashBatch,'assertPrepared'|'captureCurrent'|'transfer'>;present(tile:PaintTarget,bounds:GridBounds,entry:RibbonTileScratch,brush:BrushDescriptor,opacity:number,seed?:number):void;release():void}
 export interface GridBounds{minX:number;minY:number;maxX:number;maxY:number}
 /** NEW active Grid working-set limit, distinct from texture caches/idle pools. */
 export const GRID_WASH_ACTIVE_BYTES=16*1024*1024

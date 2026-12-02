@@ -446,7 +446,7 @@ export class BrushBehaviorPainter {
     const kernel=this.requestWash
     if(!kernel||!this.composite)throw Error('Grid Wash pipeline was not prepared')
     kernel.assertPrepared();const current=kernel.captureCurrent()
-    return{kernel,present:(tile,bounds,entry,brush,opacity)=>{current();if(!entry.inkLoad)throw Error('Grid Wash ceiling missing');this.presentStrokeTile(tile,bounds,entry.inkLoad,entry.coverage,entry.inkLoad,brush,opacity)}}
+    return{kernel,present:(tile,bounds,entry,brush,opacity,seed)=>{current();if(!entry.inkLoad)throw Error('Grid Wash ceiling missing');this.presentStrokeTile(tile,bounds,entry.inkLoad,entry.coverage,entry.inkLoad,brush,opacity,0,undefined,undefined,undefined,seed)}}
   }
   prepareParticleWash():void{this.prepareRequestWash();this.prepareSprayShapes()}
   prepareBristleWash():void{this.prepareRequestWash();this.prepareSketchLines()}
@@ -766,6 +766,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     this.protectTextures(['g:cloud','g:grit'])
     this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase')
   }
+  presentGridRequest(tile:PaintTarget,bounds:BrushBounds,original:AccumulationBuffer,request:AccumulationBuffer,brush:BrushDescriptor,opacity:number,seed:number):void{
+    const rect=boundsCopyRect(bounds,tile)
+    if(!rect)return
+    tile.buffer.copyRegionInto(original,rect.x,rect.y,rect.x,rect.y,rect.width,rect.height)
+    this.presentStrokeTile(tile,bounds,original,request,request,brush,opacity,0,undefined,undefined,opacity,seed)
+  }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
@@ -774,15 +780,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
-    }else if(brush.particle?.composite){
-      extendedComposite=brush.particle.composite==='dissolve'?this.greaterComposite198:this.extendedComposite
-      if(!extendedComposite)throw Error('Particle request composite not prepared')
+    }else if(brush.particle?.composite||brush.grid?.composite){
+      const operator=brush.particle?.composite??brush.grid?.composite
+      extendedComposite=operator==='dissolve'?this.greaterComposite198:this.extendedComposite
+      if(!extendedComposite)throw Error('Brush request composite not prepared')
     }else if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
       if (extendedComposite && extendedComposite === this.extendedComposite) {
-        const mode = brush.markerComposite ?? brush.particle?.composite ?? render?.blendMode
+        const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
           const table = this.moduloTextures.get(mode)
           if (!table) throw Error('Pixel Modulo table is not prepared')
@@ -803,11 +810,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      const finalMode=nativeMode??brush.particle?.composite??render?.pixelComposite??render?.blendMode
+      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??render?.pixelComposite??render?.blendMode
       const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       gl.uniform1f(c.u_blend,code)
-      if (brush.particle && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
-        // Particle has no flow or pressure-opacity option. Wash projects the
+      if ((brush.particle||brush.grid) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
+        // Particle and Grid have no flow or pressure-opacity option. Wash projects the
         // stroke opacity at merge time, while Build-up applies it per request.
         gl.uniform3f(c.u_rawAlphaControl, opacity, 1, opacity)
       } else if (rawAlphaControl) {
