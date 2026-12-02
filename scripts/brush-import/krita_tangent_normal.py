@@ -5,6 +5,19 @@ import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
+def tangent_options(params):
+    def number(key,default,low,high,integer=False):
+        value=float(params.get('Tangent/'+key,default))
+        if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
+        return int(value)if integer else value
+    direction=number('directionType',0,0,3,True)
+    channels=[number('swizzle'+key,default,0,5,True)for key,default in [('Red',0),('Green',2),('Blue',4)]]
+    elevation=number('elevationSensitivity',100,0,100)/100
+    mix=number('mixValue',50,0,100)/100
+    return {'version':1,'direction':{0:'tilt',1:'direction',2:'rotation',3:'mix'}[direction],
+            'channels':channels,'elevationSensitivity':elevation,'mix':mix}
+
+
 def tangent_normal_preset(data,root,params,name,catalog,external):
     from krita_import import preset,enabled,_qt_guard_text
     from native_timing195 import _native_bool
@@ -17,14 +30,8 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
         raise ValueError('Tangent EraserMode requires an ordinary root or native Wash')
     if textured and not native_wash and params.get('PaintOpAction','1')!='1':
         raise ValueError('Tangent scalar texture requires Build-up or Wash')
-    def number(key,default,low,high,integer=False):
-        value=float(params.get('Tangent/'+key,default))
-        if not math.isfinite(value)or not low<=value<=high or integer and int(value)!=value:raise ValueError('Invalid Tangent '+key)
-        return int(value)if integer else value
-    direction=number('directionType',0,0,3,True)
-    channels=[number('swizzle'+key,default,0,5,True)for key,default in [('Red',0),('Green',2),('Blue',4)]]
-    elevation=number('elevationSensitivity',100,0,100)/100
-    mix=number('mixValue',50,0,100)/100
+    normal=tangent_options(params)
+    direction=normal['direction']
     # Private Pixel conversion can retain timing only as a warning, so reject the
     # new closed Wash scope from original native flags before descriptor lowering.
     if native_wash and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Tangent Wash136 timed painting unsupported')
@@ -62,9 +69,9 @@ def tangent_normal_preset(data,root,params,name,catalog,external):
     d=result['descriptor']
     if d.get('mixer')or d.get('tip',{}).get('material')or d.get('tip',{}).get('color')or d['behavior'].get('dual'):raise ValueError('Tangent requires an alpha mask, without dual/mixer/material colour')
     if d['behavior'].get('colorAdjustment')or any(k in d['behavior'].get('dynamics',{})or k in d['behavior'].get('modulations',{})for k in ('hue','saturation','brightness')):raise ValueError('Tangent foreground colour dynamics unsupported')
-    d.update(version=216 if direction==2 else 148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
+    d.update(version=216 if direction=='rotation' else 148 if any(c.get('combine',{}).get('policy')=='native-scatter-v1' for c in d.get('behavior',{}).get('modulations',{}).get('scatter',[] ) ) else 56,model='stamp',category='paint',paperInteraction=0)
     d.pop('wet',None)
-    d['tangentNormal']={'version':1,'direction':{0:'tilt',1:'direction',2:'rotation',3:'mix'}[direction],'channels':channels,'elevationSensitivity':elevation,'mix':mix}
+    d['tangentNormal']=normal
     rendering=d['behavior'].setdefault('rendering',{})
     rendering.update(mode='buildUp',accumulation='directOver')
     note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation is captured per gesture. Canvas mirroring is not supported; no normal-vector renormalization of composited layers.')

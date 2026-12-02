@@ -20,11 +20,19 @@ export function isTangentNormalDescriptor(d:Record<string,unknown>,policy?:Brush
   if(d.version===273||record(t)&&t.version===274)return hasTangentNormalWash136Scope(d,policy)
   const rotation=d.version===216||d.version===217
   const textured=d.version===295||stationary&&d.texture!==undefined
+  const tip=d.tip
+  const material=record(tip)?tip.material:undefined
+  const animation=record(tip)?tip.animation:undefined
+  const lightness=record(material)&&material.kind==='lightness'&&material.strength===1&&d.texture===undefined
+    &&record(tip)&&tip.kind==='bitmap'&&tip.imageSampling===undefined
+    &&(animation===undefined||record(animation)&&animation.geometry===undefined
+      &&['incremental','random','pressure','velocity'].includes(String(animation.mode)))
+    &&record(b)&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
   return isTangentNormalOptions(t,stationary||d.version===209,rotation||textured)
     &&(textured|| (rotation ? record(t)&&t.direction==='rotation' : !record(t)||t.direction!=='rotation'))
     &&(!textured||hasTangentTexture295Scope(d))&&d.model==='stamp'&&d.paperInteraction===0
     &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet'].every(k=>d[k]===undefined)
-    &&record(d.tip)&&d.tip.color===undefined&&d.tip.material===undefined
+    &&record(tip)&&tip.color===undefined&&(material===undefined||lightness)
     &&record(b)&&b.version===2&&b.dual===undefined&&b.wetMix===undefined&&b.colorAdjustment===undefined
     &&['hue','saturation','brightness'].every(k=>!record(b.dynamics)||b.dynamics[k]===undefined)
     &&['hue','saturation','brightness'].every(k=>!record(b.modulations)||b.modulations[k]===undefined)

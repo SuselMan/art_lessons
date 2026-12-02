@@ -139,6 +139,32 @@ class VariableGihTests(unittest.TestCase):
         self.assertEqual(self.source_bytes(c, plane, 2, 2), bytes(255 - v for v in coverage))
       self.assertIn('tangentColorGih', {note['feature'] for note in brush['compatibility']})
 
+ def test_tangent_build_up_maps_lightness_to_the_generated_normal(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      coverage = bytes((0, 64, 128, 255))
+      original = rgba(2, 2)
+      data = pipe([frame(2, 2, coverage), frame(2, 2, original, 4)])
+      c, _ = self.imported(tmp, data, engine='tangentnormal', application=2,
+                           extra='<param name="PaintOpAction">1</param>'
+                                 '<param name="Tangent/directionType">1</param>'
+                                 '<param name="Tangent/swizzleRed">1</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['tangentNormal']['direction'], 'direction')
+      self.assertEqual(d['tangentNormal']['channels'], [1, 2, 4])
+      tip = d['tip']
+      self.assertEqual(tip['material']['strength'], 1)
+      self.assertEqual(tip['animation']['mode'], 'incremental')
+      alpha = tip['animation']['frames']
+      self.assertEqual(self.source_bytes(c, alpha[0], 2, 2), bytes([255] * 4))
+      self.assertEqual(self.source_bytes(c, alpha[1], 2, 2), original[3::4])
+      self.assertEqual(self.source_bytes(c, tip['material']['grayFrames'][0], 2, 2),
+                       bytes(255 - v for v in coverage))
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_explicit_lightness_keeps_opaque_gray_in_an_indexed_only_pixel_pipe(self):
     with tempfile.TemporaryDirectory() as tmp:
       originals = (bytes((0, 64, 128, 255)), bytes((16, 48, 96, 192)))

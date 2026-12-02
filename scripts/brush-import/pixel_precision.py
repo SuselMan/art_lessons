@@ -38,7 +38,9 @@ def supports_pixel_precision(descriptor, policy):
         from color_smudge193 import scope193
         accepted_version = scope193(descriptor, clock195=version == 195)
     elif tangent is not None:
-        accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
+        tangent_versions = ((56, 91, 92, 148, 216) if isinstance(tip, dict) and 'material' in tip
+                            else (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
+        accepted_version = isinstance(tangent, dict) and version in tangent_versions
     elif clone is not None:
         accepted_version = (isinstance(clone, dict) and isinstance(descriptor.get('cloneSourceOrigin'), dict) and not variable_frame
                             and version in (54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294))

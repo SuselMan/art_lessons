@@ -1117,7 +1117,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
           || stationaryComponent && resolveStationary195Role(maskRoot)?.family === 'pixel')
       if (d.behavior.precision !== undefined && ((maskRoot !== undefined && !precisionChild) || d.model !== (d.filter !== undefined || smudge193 ? 'mixer' : 'stamp')
         || !(d.tangentNormal !== undefined
-          ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
+          ? d.tip.material === undefined ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
+            : [56, 91, 92, 148, 216]
           : d.clone !== undefined
             ? [54, 149, 152, 195, 200, 213, 218, 219, 220, 221, 294]
             : d.filter !== undefined

@@ -1169,21 +1169,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 pipe = gih(resource(filename, brush=True), preserve_color=True)
                 application = brush_application(definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
                 del pipe
-                if application in (1, 3):
+                if application in (1, 2, 3):
                     from native_ignored_options import strip_unused_native_flow
                     from native_mask190 import png_preset
                     flags = ('EraserMode', 'Krita/erase', 'Texture/Pattern/Enabled', 'MaskingBrush/Enabled',
                              'PaintOpSettings/isAirbrushing', 'AirbrushOption/isAirbrushing', 'PressureRatio',
                              'PressureSoftness', 'PressureSharpness', 'PressureDarken', 'PressureGradient',
-                             'Pressureh', 'Pressures', 'Pressurev')
+                             'Pressureh', 'Pressures', 'Pressurev', 'PressureLightnessStrength')
                     captured = {node.get('name'): _qt_guard_text(node) for node in root.findall('param')
                                 if node.get('name') in (*flags, 'CompositeOp', 'ColorSource/Type')}
                     if (captured.get('CompositeOp', 'normal') != 'normal'
                             or captured.get('ColorSource/Type', 'plain') != 'plain'
                             or any(_native_bool(captured, key) for key in flags)):
                         raise ValueError('Tangent color GIH requires ordinary Build-up compositing')
-                    # The cache uses frame RGB or the canvas gradient in these
-                    # modes. Its computed normal is only the input solid color.
+                    # Reuse the native GIH selector and frame packing. The
+                    # normal contributes solid color only for Lightness.
                     root.set('paintopid', 'paintbrush')
                     for node in list(root):
                         if node.get('name') in ('paintop', 'PaintOpAction'):
@@ -1199,17 +1199,29 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     finally:
                         _SOURCE_SCOPE.reset(token)
                     descriptor = result['descriptor']
-                    color = descriptor['tip'].get('color', {})
+                    tip = descriptor['tip']
+                    pigment = (tip.get('material', {}).get('kind') == 'lightness' if application == 2
+                               else ('planes' if application == 1 else 'gradient') in tip.get('color', {}))
                     rendering = descriptor['behavior']['rendering']
-                    if (('planes' if application == 1 else 'gradient') not in color
+                    if (not pigment
                             or rendering.get('accumulation') != 'directOver'
                             or any(note['status'] == 'unsupported' for note in result['compatibility'])):
                         raise ValueError('Unsupported Tangent color GIH dab policy')
                     result['compatibility'] = [note for note in result['compatibility']
                                                if note['feature'] != 'kritaEngine']
-                    note = compatibility('tangentColorGih',
-                                         'Native Tangent Build-up uses the selected ImageStamp RGB or mapped Gradient '
-                                         'instead of its computed normal. Source filtering and ICC may differ.')
+                    if application == 2:
+                        from krita_tangent_normal import tangent_options
+                        animation = tip.get('animation', {})
+                        if ('geometry' in animation or animation.get('mode') not in (
+                                None, 'incremental', 'random', 'pressure', 'velocity')):
+                            raise ValueError('Tangent Lightness GIH requires equal frames and an ordinary selector')
+                        normal = tangent_options(params)
+                        descriptor['tangentNormal'] = normal
+                        descriptor['version'] = 216 if normal['direction'] == 'rotation' else max(56, descriptor['version'])
+                        detail = 'The selected Lightness frame adjusts the generated normal and supplies dab alpha.'
+                    else:
+                        detail = 'The selected ImageStamp RGB or mapped Gradient supplies the dab color.'
+                    note = compatibility('tangentColorGih', detail + ' Source filtering and ICC may differ.')
                     result['compatibility'].append(note)
                     result['warnings'] = [n['feature'] + ': ' + n['detail'] for n in result['compatibility']
                                           if n['status'] != 'supported']
