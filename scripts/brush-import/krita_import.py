@@ -485,10 +485,16 @@ def gih(data, preserve_color=False):
             raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
         sensor=dim==1 and sel0 in ('pressure','velocity','xtilt','ytilt','angular')
         if dim==1 and sel0!='constant' and not 0<=rank<=2147483647:raise ValueError('GIH selector rank exceeds native int range')
-        if sensor and (rank>(2147483647 if sel0=='pressure' else 256) or rank< (2 if sel0 in ('angular','xtilt','ytilt') else 1)):
+        if sensor and not 1<=rank<=(2147483647 if sel0=='pressure' else 256):
             raise ValueError('Unsupported GIH '+sel0+' declared rank')
         sensor_stride=sensor and not zero_stride and cells//rank!=1
         if sensor_stride:native_cells=cells
+        if sensor and rank==1 and sel0 in ('angular','xtilt','ytilt'):
+            # A trailing Constant axis of rank one preserves the native stride.
+            # Angular still gates on movement; Tilt can select other frames
+            # because its signed index is not clamped to the declared rank.
+            dimensions=[{'mode':sel0,'rank':1},{'mode':'constant','rank':1}]
+            product=1
         if zero_stride:
             sel0='constant'
     except (IndexError,ValueError) as error:
