@@ -17,10 +17,10 @@ def definition(name):return '<Brush type="gbr_brush" filename="'+name+'" scale="
 def accepted():return kpp(definition('shared.gbr'))
 def failed_sketch():return kpp(definition('failed.gbr'),engine='sketchbrush',resources='<param name="PressureRotation">true</param><param name="RotationUseCurve">true</param><param name="RotationSensor">malformed ACTIVE XML</param>')
 def failed_nested():
- params={'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':definition('failed.gbr'),'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationUseCurve':'true','MaskingBrush/Preset/RotationSensor':'malformed ACTIVE XML'}
+ params={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':definition('failed.gbr'),'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationUseCurve':'true','MaskingBrush/Preset/RotationSensor':'malformed ACTIVE XML'}
  return kpp(definition('failed.gbr'),resources=''.join('<param name="'+key+'"><![CDATA['+value+']]></param>'for key,value in params.items()))
 def failed_shared_and_new():
- params={'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':definition('failed.gbr'),'MaskingBrush/Preset/Texture/Pattern/Enabled':'true','MaskingBrush/Preset/Texture/Pattern/PatternFileName':'missing.png'}
+ params={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':definition('failed.gbr'),'MaskingBrush/Preset/Texture/Pattern/Enabled':'true','MaskingBrush/Preset/Texture/Pattern/PatternFileName':'missing.png'}
  return kpp(definition('shared.gbr'),resources=''.join('<param name="'+key+'"><![CDATA['+value+']]></param>'for key,value in params.items()))
 def bundle(path):
  with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED)as z:

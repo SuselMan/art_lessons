@@ -49,7 +49,7 @@ class GeneratorDomDouble872(unittest.TestCase):
    self.assertEqual(brush['descriptor']['behavior']['dual']['brush']['tip']['generatorSize'],{'version':1,'authoredDiameter':0})
  def test_zero_child_preserves_native_master_coefficient(self):
   with tempfile.TemporaryDirectory() as tmp:
-   resources=('<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/UseMasterSize">true</param>'
+   resources=('<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/UseMasterSize">true</param>'
     '<param name="MaskingBrush/MasterSizeCoeff">2</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA['+fixtures.generator(radius='0')+']]></param>')
    brush=fixtures.imported(tmp,fixtures.generator(diameter='20'),resources)
    child=brush['descriptor']['behavior']['dual']['brush']

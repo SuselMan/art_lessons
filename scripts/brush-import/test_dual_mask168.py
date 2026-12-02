@@ -5,10 +5,12 @@ from test_krita import kpp
 from krita_import import preset
 from brush_contract import Catalog
 from convert import portable_bundle
+BUILDUP_MASK_872='#872 line 138: Krita never paints the masking brush in Build-up, so this historical Build-up dual scope is unreachable'
 PIN='4b7fdfa43e20873c965d42833992161f05f07f82'
 class DualMask168Tests(unittest.TestCase):
  def raw(self,mode='hard_mix_softer_photoshop',extra=''):
   return kpp(resources='<param name="PaintOpAction">1</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/MaskingCompositeOp">'+mode+'</param><param name="MaskingBrush/Preset/brush_definition">&lt;Brush type="auto_brush" spacing="0.2" angle="0"&gt;&lt;MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/&gt;&lt;/Brush&gt;</param>'+extra)
+ @unittest.skip(BUILDUP_MASK_872)
  def test_native_mode_and_portable_closed_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=Catalog(Path(tmp)/'src');b=preset(self.raw(),'own.kpp',c,{});self.assertEqual(b['descriptor']['version'],168);self.assertEqual(b['descriptor']['behavior']['dual']['blendMode'],'hardMixSofterPhotoshop');self.assertFalse(any(n['feature']=='maskingBlend'and n['status']=='unsupported'for n in b['compatibility']));c.brushes.append(b);env={'library':c.write(),'assets':{}};p=Path(tmp)/'input.json';p.write_text(json.dumps(env));out=Catalog(Path(tmp)/'good');portable_bundle(p,out);self.assertEqual(out.brushes,[b])
@@ -23,6 +25,7 @@ class DualMask168Tests(unittest.TestCase):
     p.write_text(json.dumps(bad));out=Catalog(Path(tmp)/mode)
     with self.assertRaises(ValueError):portable_bundle(p,out)
     self.assertFalse(out.brushes);self.assertFalse(out.assets);self.assertEqual(list(out.output.iterdir()),[])
+ @unittest.skip(BUILDUP_MASK_872)
  def test_old_native_modes_wholeobjects_equal_pinned_producer(self):
   ns={'__name__':'baseline_import'};code=subprocess.check_output(['git','show',PIN+':scripts/brush-import/krita_import.py']);exec(compile(code,'krita_import.py','exec'),ns)
   for mode in['multiply','subtract','darken','overlay','linear_dodge']:

@@ -26,7 +26,7 @@ class KeyedRandomTests(unittest.TestCase):
             self.assertEqual(catalog.skipped,[]);return catalog.brushes[0]['descriptor']
     def test_recursive_versions_keys_and_disabled_stale_child(self):
         params={'PressureRotation':'true','RotationSensor':'<params id="fuzzystroke"/>',
-                'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>',
+                'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>',
                 'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="fuzzystroke"/>',
                 'MaskingBrush/Preset/PressureSize':'false','MaskingBrush/Preset/SizeSensor':'<params id="fuzzystroke"/>'}
         d=self.imported(params);child=d['behavior']['dual']['brush']

@@ -34,7 +34,7 @@ class SequentialXYTests(unittest.TestCase):
                       {'PressureRotation':'true','RotationSensor':'<params id="fuzzy"/>'}]:
             params={**PARAMS,**patch};self.assertEqual(self.brush(params),self.brush(params,opt_in=True))
     def test_native_dual_components_retain_opt_in_axis_policies(self):
-        p={**PARAMS,'MaskingBrush/Enabled':'true'}
+        p={**PARAMS,'PaintOpAction':'2','MaskingBrush/Enabled':'true'}
         p.update({'MaskingBrush/Preset/'+key:value for key,value in PARAMS.items()})
         old=self.brush(p);new=self.brush(p,opt_in=True)
         before=old['descriptor'];after=new['descriptor'];self.assertEqual(after['version'],190)

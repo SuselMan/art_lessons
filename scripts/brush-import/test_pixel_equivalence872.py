@@ -20,6 +20,6 @@ class PixelEquivalence872(unittest.TestCase):
     for typed in (False,True):
      with self.subTest(key=key,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
       text=base64.b64encode(value.encode()).decode() if typed else value;attr=' type="bytearray"' if typed else ''
-      p=Path(tmp)/'x.kpp';p.write_bytes(kpp(mode='equivalence',resources='<param name="'+key+'"'+attr+'>'+text+'</param>'));c=Catalog(Path(tmp)/'out');convert_krita(p,c)
+      p=Path(tmp)/'x.kpp';p.write_bytes(kpp(mode='equivalence',resources=('<param name="PaintOpAction">2</param>' if key=='MaskingBrush/Enabled' else '')+'<param name="'+key+'"'+attr+'>'+text+'</param>'));c=Catalog(Path(tmp)/'out');convert_krita(p,c)
       self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
 if __name__=='__main__':unittest.main()

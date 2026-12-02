@@ -28,7 +28,7 @@ class PixelEraserModeTest(unittest.TestCase):
                 self.assertFalse(any(n['feature']=='blendMode' and n['status']=='unsupported' for n in actual.brushes[0]['compatibility']))
 
     def test_mask_and_noncanonical_timer_are_rejected(self):
-        for extra in ('<param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>',
+        for extra in ('<param name="PaintOpAction">2</param><param name="EraserMode">true</param><param name="MaskingBrush/Enabled">true</param>',
                       '<param name="EraserMode">true</param><param name="AirbrushOption/isAirbrushing">true</param>'):
             with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
                 result=self.imported(tmp,'normal',extra)

@@ -149,6 +149,14 @@ def xml(data):
             action=definitions['PaintOpAction']
             action.text=qt_paintop_action(_qt_guard_text(action),bytearray=action.get('type')=='bytearray')
             action.attrib.pop('type',None)
+        mask=definitions.get('MaskingBrush/Enabled')
+        scope=_SOURCE_SCOPE.get()
+        if (engine=='paintbrush' and mask is not None and mask.text=='true'
+                and (scope is None or scope[0]=='paintbrush' and scope[1]!='2')
+                and ('PaintOpAction' not in definitions or definitions['PaintOpAction'].text=='1')):
+            # Krita creates the masking renderer only for indirect (Wash) painting;
+            # a Build-up Pixel stroke never paints the child.
+            mask.text='false'
         # Text is a QString even when saved as QByteArray. Decode the effective
         # slot once so that private texture, timing and mask adapters see the
         # same Unicode string as the public reader.

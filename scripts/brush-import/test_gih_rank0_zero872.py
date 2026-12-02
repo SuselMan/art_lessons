@@ -93,7 +93,7 @@ class Rank0Zero872(unittest.TestCase):
     for typed in (False,True):
      with self.subTest(key=key,value=value,typed=typed),tempfile.TemporaryDirectory() as tmp:
       text=base64.b64encode(value.encode()).decode() if typed else value;flag='<param name="'+key+'"'+(' type="bytearray"' if typed else '')+'>'+text+'</param>'
-      p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=flag));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
+      p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=('<param name="PaintOpAction">2</param>' if key=='MaskingBrush/Enabled' else '')+flag));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':raw})
       self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
  def test_demoted_incremental_is_reported(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -267,7 +267,7 @@ class Rank0Zero872(unittest.TestCase):
    data={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode() for aid,a in c.assets.items()}};p=Path(tmp)/'overwritten.json';p.write_text(json.dumps(data));restored=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,restored);self.assertEqual(restored.brushes,c.brushes)
   for key in ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing'):
    with self.subTest(key=key),tempfile.TemporaryDirectory() as tmp:
-    p=Path(tmp)/'own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources='<param name="'+key+'">yes</param>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(2,2,head)});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
+    p=Path(tmp)/'own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=('<param name="PaintOpAction">2</param>' if key=='MaskingBrush/Enabled' else '')+'<param name="'+key+'">yes</param>'));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe(2,2,head)});self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped)
   # Angular seen before dim or on another axis was never active in Krita.
   self.assertEqual(gih(pipe(2,2,'sel:angular dim:1 ncells:2 rank0:2 sel0:pressure'))['mode'],'pressure')
   self.assertEqual(gih(pipe(2,2,'dim:1 ncells:2 rank0:2 sel1:angular sel0:pressure'))['mode'],'pressure')

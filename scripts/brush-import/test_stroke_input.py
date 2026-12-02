@@ -9,6 +9,7 @@ import convert
 from krita_import import convert_krita
 from stroke_input import validate_policy
 from test_krita_size_strength import authored
+BUILDUP_MASK_872='#872 line 138: Krita never paints the masking brush in Build-up, so this historical Build-up dual scope is unreachable'
 
 PARAMS={'PressureRotation':'true','RotationUseCurve':'true','RotationSensor':'<params id="drawingangle"/>'}
 POLICY={'version':1,'initialDirection':'cursorHistory'}
@@ -151,9 +152,10 @@ class StrokeInputTests(unittest.TestCase):
         self.assertEqual(curved['version'],61)
         self.assertEqual(curved['behavior']['strokeInput'],POLICY)
         self.assertIn('absolute',curved['behavior']['rotation']['composition'])
+    @unittest.skip(BUILDUP_MASK_872)
     def test_checked_pair120_and_malformed_child_keeps_unsupported_gap(self):
         for childsensor in ('<params id="drawingangle"/>',):
-            p={**PARAMS,'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>','MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':childsensor}
+            p={**PARAMS,'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>','MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':childsensor}
             b=self.brush(p,stroke_input=True);self.assertEqual(b['descriptor']['behavior']['strokeInput'],POLICY)
             if childsensor=='<params id="drawingangle"/>':
                 self.assertEqual(b['descriptor']['version'],120)
@@ -161,8 +163,9 @@ class StrokeInputTests(unittest.TestCase):
                 self.assertTrue(any(n['feature']=='masking.strokeInput'and n['status']=='supported'for n in b['compatibility']))
             p['MaskingBrush/Enabled']='false';b=self.brush(p,stroke_input=True)
             self.assertFalse(any(n['feature']=='masking.strokeInput' for n in b['compatibility']))
+    @unittest.skip(BUILDUP_MASK_872)
     def test_invalid_child_fan_is_reported_for_file_and_bundle(self):
-        child={'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>','MaskingBrush/Preset/PressureRotation':'true'}
+        child={'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>','MaskingBrush/Preset/PressureRotation':'true'}
         bad={**PARAMS,**child,'MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" fanCornersEnabled="1" fanCornersStep="91"/>'}
         good={**PARAMS,**child,'MaskingBrush/Preset/RotationSensor':'<params id="drawingangle"/>'}
         for opts in ({},{'timed_input':False}):

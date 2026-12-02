@@ -66,7 +66,7 @@ class KritaTests(unittest.TestCase):
         self.assertEqual([p.text for p in root], ['<curve>0,0;1,1;</curve>'])
 
     def test_legacy_resource_policy_survives_adapters_and_is_reset(self):
-        mask='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
+        mask='<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
         cases=[('paintbrush',''),('paintbrush','<param name="PaintOpSettings/isAirbrushing">true</param>'),('paintbrush',mask),('duplicate',''),('spraybrush','<param name="Spray/diameter">100</param><param name="Spray/particleCount">12</param><param name="SprayShape/enabled">true</param><param name="SprayShape/width">6</param><param name="SprayShape/height">4</param>')]
         invalid='<resources><resource filename="x.gbr" md5sum="invalid">AA==</resource></resources>'
         for engine,extra in cases:
@@ -404,7 +404,7 @@ class KritaTests(unittest.TestCase):
             import xml.etree.ElementTree as E
             original=Image.open(io.BytesIO(kpp()));root=E.fromstring(original.info['preset'])
             child='<Brush type="auto_brush" spacing="0.5"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>'
-            for name,value in [('MaskingBrush/Enabled','true'),('MaskingBrush/MasterSizeCoeff','0.5'),('MaskingBrush/Preset/brush_definition',child)]:E.SubElement(root,'param',{'name':name}).text=value
+            for name,value in [('PaintOpAction','2'),('MaskingBrush/Enabled','true'),('MaskingBrush/MasterSizeCoeff','0.5'),('MaskingBrush/Preset/brush_definition',child)]:E.SubElement(root,'param',{'name':name}).text=value
             meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',E.tostring(root,encoding='unicode'))
             p=Path(tmp)/'Mask.kpp';Image.new('RGB',(2,2)).save(p,format='PNG',pnginfo=meta)
             c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c)

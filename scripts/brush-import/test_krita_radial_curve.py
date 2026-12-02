@@ -119,7 +119,7 @@ class RadialTests(unittest.TestCase):
         self.assertEqual(c.skipped,[]);return c
     def test_static_gate_child_resolution_and_recursive_version(self):
         with tempfile.TemporaryDirectory() as tmp:
-            params={'brush_definition':definition(600),'MaskingBrush/Enabled':'true','MaskingBrush/MasterSizeCoeff':'.1','MaskingBrush/Preset/brush_definition':definition(110)}
+            params={'brush_definition':definition(600),'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/MasterSizeCoeff':'.1','MaskingBrush/Preset/brush_definition':definition(110)}
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush']
             self.assertEqual((d['version'],child['version']),(190,190))
             self.assertEqual(d['tip']['profile']['resolution'],2400);self.assertEqual(child['tip']['profile']['resolution'],440)

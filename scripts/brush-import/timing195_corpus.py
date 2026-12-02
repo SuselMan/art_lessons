@@ -54,7 +54,7 @@ def corpus195():
     add('render-size-time','paintbrush',{'PressureSize':'true','SizeUseCurve':'true','SizeSensor':'<params id="time" duration="100" periodic="1"><curve>0,0;1,1;</curve></params>'})
     for modern in('false','true'):
         add('dulling-wash-source-'+modern,'colorsmudge',{'PaintOpAction':'2','SmudgeRateUseNewEngine':modern,'SmudgeRateMode':'1','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusValue':'.41','SmudgeRadiusVersion':'2'})
-    add('pixel-independent-child-time','paintbrush',{'MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.75','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':TIP,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'true','MaskingBrush/Preset/SizeSensor':'<params id="time" duration="100"><curve>0,0;1,1;</curve></params>'})
+    add('pixel-independent-child-time','paintbrush',{'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.75','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':TIP,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'true','MaskingBrush/Preset/SizeSensor':'<params id="time" duration="100"><curve>0,0;1,1;</curve></params>'})
     # Reuse independently authored native fixtures, retaining their actual mask,
     # texture, filter and feedback settings; only add the genuine host flag.
     from test_filter_mask192 import fixtures192

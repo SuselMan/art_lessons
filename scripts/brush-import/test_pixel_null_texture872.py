@@ -21,7 +21,7 @@ class NullTexture872(unittest.TestCase):
  def test_qt_true_mask_flags_do_not_use_root_null_fallback(self):
   for flag in ('yes','no','true','1'):
    with self.subTest(flag=flag):
-    c=self.convert('<param name="MaskingBrush/Enabled">'+flag+'</param>')
+    c=self.convert('<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">'+flag+'</param>')
     for row in c.brushes:self.assertFalse(any(n['feature']=='nullTexture' for n in row['compatibility']))
  def test_duplicate_mask_flags_rejected_at_public_boundary(self):
   c=self.convert('<param name="MaskingBrush/Enabled">false</param><param name="MaskingBrush/Enabled">yes</param>')

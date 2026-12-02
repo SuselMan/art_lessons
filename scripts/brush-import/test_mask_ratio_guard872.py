@@ -87,7 +87,7 @@ class MaskRatioGuard872Tests(unittest.TestCase):
     def test_typed_enabled_mask_cannot_bypass_coefficient_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            for action in ('1','2'):
+            for action in ('2',):
                 with self.subTest(action=action):
                     data=authored({**BASE,'PaintOpAction':action,'MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'bogus'})
                     image=Image.open(io.BytesIO(data));text=image.info['preset']

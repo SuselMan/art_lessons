@@ -77,7 +77,7 @@ class LegacyRadius872Tests(unittest.TestCase):
         UseMasterSize=false the child keeps its own absolute diameter, which
         the importer carries in dual.sizePolicy.
         """
-        resources=('<param name="MaskingBrush/Enabled">true</param>'
+        resources=('<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param>'
                    '<param name="MaskingBrush/UseMasterSize">false</param>'
                    '<param name="MaskingBrush/Preset/brush_definition"><![CDATA['
                    +generator(**child_attributes)+']]></param>')

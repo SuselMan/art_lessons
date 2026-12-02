@@ -25,7 +25,7 @@ class LightnessStrengthTests(unittest.TestCase):
 
  def test_masking_child_rejects_lightness_strength_outside_native_ui(self):
   with tempfile.TemporaryDirectory()as tmp:
-   settings='<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>]]></param><param name="MaskingBrush/Preset/PressureLightnessStrength">true</param><param name="MaskingBrush/Preset/LightnessStrengthValue">.5</param>'
+   settings='<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>]]></param><param name="MaskingBrush/Preset/PressureLightnessStrength">true</param><param name="MaskingBrush/Preset/LightnessStrengthValue">.5</param>'
    root=Path(tmp);path=root/'Input.kpp';definition='<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>';path.write_bytes(kpp(definition,resources=settings));image=io.BytesIO();Image.new('RGBA',(2,2),(100,140,180,128)).save(image,format='PNG');c=convert.Catalog(root/'out');convert_krita(path,c,{'tip.png':image.getvalue()});self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(len(c.skipped),1);self.assertIn('Active option outside native masking UI: PressureLightnessStrength',c.skipped[0]['reasons'][0])
 
  def test_portable_target_roundtrip_validates_complete_cas_before_writes(self):

@@ -21,7 +21,7 @@ def data(engine, option, sensor=None, checked=True, custom='false', child=False)
         return authored({**fields, 'PaintOpAction': '1'})
     props = '<param name="PaintOpAction">1</param>'
     if child:
-        props += '<param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
+        props += '<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1" hfade="1" vfade="1"/></Brush>]]></param>'
     props += ''.join(f'<param name="{key}"><![CDATA[{value}]]></param>' for key, value in fields.items())
     return kpp(engine=engine, resources=props)
 
