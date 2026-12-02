@@ -1513,12 +1513,28 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if rank_zero_gate:
                 pipe={**pipe,'mode':'dimensions','dimensions':[{'mode':'angular','rank':1},{'mode':'constant','rank':1}],'frames':pipe['frames'][:1]}
             from filter_mask192 import FILTER192,image_coverage192
-            if FILTER192.get():
-                native_application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
-                if native_application not in(0,1):raise ValueError('Filter UI excludes HSL brush applications')
-                if native_application==1:
-                    pipe['frames']=[image_coverage192(frame)for frame in pipe['frames']];pipe['coloured']=False
-                    definition.set('brushApplication','0');definition.set('ColorAsMask','1')
+            source_engine = (_SOURCE_SCOPE.get() or ('',))[0]
+            alpha8_image_pipe = not depth and source_engine in ('duplicate', 'hatchingbrush')
+            if FILTER192.get() or alpha8_image_pipe:
+                native_application = brush_application(
+                    definition, pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
+                if FILTER192.get() and native_application not in (0, 1):
+                    raise ValueError('Filter UI excludes HSL brush applications')
+                if native_application == 1:
+                    # These engines use the ImageStamp dab as an Alpha8
+                    # selection. Indexed GBR contains inverse opaque gray.
+                    pipe['frames'] = [
+                        ImageChops.invert(frame) if frame.mode == 'L' else image_coverage192(frame)
+                        for frame in pipe['frames']
+                    ]
+                    pipe['coloured'] = False
+                    definition.set('brushApplication', '0')
+                    definition.set('ColorAsMask', '1')
+                    notes.append(compatibility(
+                        'gihImageStampAlpha8',
+                        'ImageStamp frames become selection coverage from gray times opacity. '
+                        'Uses default sRGB and converts before resampling; native ICC and resampling order may differ.',
+                        'approximate'))
             adjustment_active=any(frame.mode=='RGBA' for frame in pipe['frames'])
             application=brush_application(definition,pipe['frames'], resource_has_color=pipe.get('resourceHasColor'))
             if application==0 and adjustment_active:
