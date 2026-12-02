@@ -38,9 +38,13 @@ def text_resource(definition,external):
     if len(family)>256 or any(ord(c)<32 for c in family):raise ValueError('Invalid serialized font family')
     try:weight=int(fields[4])if len(fields)>4 else 50;style=int(fields[5])if len(fields)>5 else 0
     except ValueError:raise ValueError('Invalid serialized font weight/style')
+    # QFont::fromString reads OpenType weights in the 16/17-field format.
+    # Older descriptions carry Qt 5 weights, where 50 is regular.
+    bold = weight >= (600 if len(fields) >= 16 else 63)
+    light = weight <= 300 if len(fields) >= 16 else weight < 38
     underline=len(fields)>6 and fields[6]=='1';strike=len(fields)>7 and fields[7]=='1'
-    pattern=family.replace('\\','\\\\').replace(':','\\:')+(':weight=bold'if weight>=63 else':weight=light'if weight<38 else':weight=regular')+(':slant=italic'if style==1 else':slant=oblique'if style==2 else':slant=roman')
-    suffix='-BoldOblique'if weight>=63 and style in(1,2)else'-Bold'if weight>=63 else'-Oblique'if style in(1,2)else''
+    pattern=family.replace('\\','\\\\').replace(':','\\:')+(':weight=bold'if bold else':weight=light'if light else':weight=regular')+(':slant=italic'if style==1 else':slant=oblique'if style==2 else':slant=roman')
+    suffix='-BoldOblique'if bold and style in(1,2)else'-Bold'if bold else'-Oblique'if style in(1,2)else''
     fallback='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';fallback_family='DejaVu Sans'
     for filename,name in [('DejaVuSans','DejaVu Sans'),('DejaVuSansMono','DejaVu Sans Mono'),('DejaVuSerif','DejaVu Serif')]:
         candidate='/usr/share/fonts/truetype/dejavu/'+filename+suffix+'.ttf'
@@ -52,10 +56,10 @@ def text_resource(definition,external):
     except(OSError,subprocess.SubprocessError):pass
     face=ImageFont.truetype(font_path,round(px))
     face_style=face.getname()[1].casefold()
-    if (style in(1,2)and not any(name in face_style for name in('italic','oblique'))or weight>=63 and'bold'not in face_style)and font_path!=fallback:
+    if (style in(1,2)and not any(name in face_style for name in('italic','oblique'))or bold and'bold'not in face_style)and font_path!=fallback:
         font_path=fallback;actual_family=fallback_family;face=ImageFont.truetype(font_path,round(px))
     final_style=face.getname()[1].casefold()
-    missing_style=style in(1,2)and not any(name in final_style for name in('italic','oblique'))or weight>=63 and'bold'not in final_style
+    missing_style=style in(1,2)and not any(name in final_style for name in('italic','oblique'))or bold and'bold'not in final_style
     substituted=missing_style or family.casefold()not in [name.strip().casefold()for name in actual_family.split(',')]
     frames=[];glyphs={};total_bytes=0
     for part in parts:

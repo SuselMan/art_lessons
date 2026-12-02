@@ -9,6 +9,19 @@ from test_krita import kpp
 
 FONT='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
 class PixelTextTip872(unittest.TestCase):
+ def test_qt6_open_type_regular_weight_matches_qt5_regular(self):
+  import xml.etree.ElementTree as ET
+  from native_mask190 import text_resource
+  descriptions = (FONT, 'DejaVu Sans,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1',
+                  'DejaVu Sans,12,-1,5,700,0,0,0,0,0,0,0,0,0,0,1')
+  rasters = []
+  for font in descriptions:
+   external = {}
+   text_resource(ET.Element('Brush', {'text': 'Grafetto', 'font': font}), external)
+   rasters.append(next(iter(external.values())))
+  self.assertEqual(rasters[0], rasters[1])
+  self.assertNotEqual(rasters[1], rasters[2])
+
  def test_shared_helper_ignores_predefined_fields_and_uses_native_spacing(self):
   import xml.etree.ElementTree as ET
   from native_mask190 import text_resource
