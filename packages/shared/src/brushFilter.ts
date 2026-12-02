@@ -7,6 +7,7 @@ export type ColorBalanceBrushFilter={version:3;kind:'colorBalance';shadows:[numb
 type RGBBytes = [number, number, number]
 type LevelCurve = [number, number, number, number, number]
 type KritaColorTransformFilter =
+ | {version:3;kind:'gradientMap';rgba:number[]}
  | {version:3;kind:'channelCurves';relative:boolean;rows:Array<number[]|null>;drivers:number[]}
  | {version:3;kind:'levels';curves:LevelCurve[];logarithmic:boolean}
  | {version:3;kind:'dodgeBurn';burn:boolean;exposure:number;tone:0|1|2}
