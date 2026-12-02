@@ -46,6 +46,12 @@ def generator(**attributes):
 
 
 class LegacyRadius872Tests(unittest.TestCase):
+    def test_empty_ratio_is_not_imported_as_a_visible_tip(self):
+        for ratio in ('0', '-0', 'invalid'):
+            with self.subTest(ratio=ratio), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(AssertionError, r'empty Krita auto-generator'):
+                    imported(tmp, generator(diameter='30', ratio=ratio))
+
     def test_radius_only_is_read_as_the_generator_diameter(self):
         with tempfile.TemporaryDirectory() as tmp:
             brush=imported(tmp,generator(radius='30'))

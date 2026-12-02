@@ -1615,6 +1615,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         vertical_fade = dom_double(generator.get('vfade', '0.0'), 0)
         hardness = clamp((horizontal_fade + vertical_fade) / 2)
         authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
+        if authored_ratio == 0:
+            # KisMaskGenerator::init marks this tip empty at every diameter.
+            # An aspect clamp would instead import a visible, paintable tip.
+            raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
         if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
             raise ValueError('Thin auto-mask ratio below Krita UI minimum')
         if math.isfinite(authored_ratio) and .01<=authored_ratio<.0625:
