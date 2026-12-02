@@ -67,7 +67,7 @@ export function useCanvasViewport(
       const { x, y } = viewCentreWorld(el.clientWidth, el.clientHeight, vp, pageW, pageH)
       const nz = backingStoreZoom(infinite, el.clientWidth, el.clientHeight)
       // Input history uses the authored CSS zoom, independently of rounded backing pixels.
-      engineRef.current?.setInfiniteCamera(x, y, vp.zoom / nz, vp.angle, vp.zoom)
+      engineRef.current?.setInfiniteCamera(x, y, vp.zoom / nz, vp.angle, vp.zoom, vp.mirror)
     }
   }, [vp, vpRef, engineEpoch])
 

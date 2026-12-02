@@ -393,6 +393,8 @@ export const ru: Dictionary = {
   'room.zoom': 'Масштаб — тяните вверх/вниз, щелчок возвращает к 100%',
   'room.rotation': 'Поворот — тяните вверх/вниз, чтобы вращать холст, щелчок — на четверть оборота  ({hotkey} — сброс)',
   'room.rotationLock': 'Зафиксировать поворот холста',
+  'room.mirrorHorizontal': 'Зеркалировать холст по горизонтали',
+  'room.mirrorVertical': 'Зеркалировать холст по вертикали',
   'room.rotationUnlock': 'Снять фиксацию поворота',
   'room.rotationLockedHint': 'Поворот зафиксирован на {angle}°',
   'room.fitCanvas': 'Вписать холст',

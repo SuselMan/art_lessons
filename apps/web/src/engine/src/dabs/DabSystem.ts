@@ -305,6 +305,7 @@ export class DabSystem {
    * there — the conversion cannot alter a mark that was not already wrong.
    */
   cameraAngle = 0
+  cameraMirror = 0
   private _buf: ControlPoint[]
   private _remainder: number
   /**
@@ -617,6 +618,7 @@ export class DabSystem {
     fork._spacingAxes = this._spacingAxes ? { ...this._spacingAxes } : undefined
     fork._pathAngle = this._pathAngle
     fork.cameraAngle = this.cameraAngle
+    fork.cameraMirror = this.cameraMirror
     fork._buf = this._buf.map(p => ({ ...p }))
     fork._remainder = this._remainder
     // #478: and the step owed from the last real dab, for the same reason the
@@ -663,7 +665,7 @@ export class DabSystem {
     this._buf = [{ ...canonicalPenInput(pen),x, y, pressure: p, tiltX, tiltY,...(this.strokeInput || this.captureSourceTime ? {time} : {}),...(normalizedSpeed===undefined?{}:{normalizedSpeed}) }]
     // ds = 0: nothing has been dragged yet, so a bent-nib profile leaves this
     // dab round rather than pointing it along the placeholder angle below.
-    const initialAngle = this.strokeInput||this.brushExecution?.maskRole190 ? this.initialDirection : 0
+    const initialAngle = this.strokeInput||this.brushExecution?.maskRole190||this.brushExecution?.brushSource?.normalRotation!==undefined ? this.initialDirection : 0
     const first = this._makeDab(x, y, p, tiltX, tiltY, baseSize, initialAngle, 0, normalizedSpeed,pen,time)
     if(this.captureSourceTime){first.sourceTime=time;first.t=time}
     if (this.strokeInput || this.inputKnots) {
@@ -749,7 +751,7 @@ export class DabSystem {
     const fork=this.forkForPreview()
     fork._speed=speed
     const before=this._buf.at(-2)
-    const angle=this.strokeInput && this._sourcePrevious ? sourceDrawingDirection(this._sourcePrevious,last,this._sourcePrevious.angle) : before ? Math.atan2(last.y-before.y,last.x-before.x) : this._pathAngle
+    const angle=this.strokeInput && this._sourcePrevious ? sourceDrawingDirection(this._sourcePrevious,last,this._sourcePrevious.angle) : before ? (this.brushExecution?.brushSource?.normalRotation!==undefined ? sourceDrawingDirection(before,last,this._pathAngle) : Math.atan2(last.y-before.y,last.x-before.x)) : this._pathAngle
     const dab=fork._makeDab(last.x,last.y,last.pressure,last.tiltX,last.tiltY,baseSize,angle,0,last.normalizedSpeed,last,last.time)
     if(this.strokeInput || this.captureSourceTime)dab.t=last.time ?? 0
     if(this.captureSourceTime)dab.sourceTime=last.time??0
@@ -1289,7 +1291,7 @@ export class DabSystem {
     const dab:Dab={
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
       size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
-      ...(this.brushExecution?.brushSource?.normalRotation===undefined?{}:{normalRotation:Math.atan2(Math.sin(this.cameraAngle),Math.cos(this.cameraAngle))}),
+      ...(this.brushExecution?.brushSource?.normalRotation===undefined?{}:{normalRotation:Math.atan2(Math.sin(this.cameraAngle),Math.cos(this.cameraAngle)),...(this.cameraMirror?{normalMirror:this.cameraMirror}:{})}),
       ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
       ...(this.captureMarker258 || this.captureThinPixelSize ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
       ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),

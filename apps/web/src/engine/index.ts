@@ -974,7 +974,7 @@ export interface PencilEngineAPI {
   // no fixed canvas rect to recenter around here). Also updates pointer input.
   // Optional cssZoom is the viewport's nominal CSS/image scalar before backing
   // store integer rounding; new source cursor-history policies use that resource.
-  setInfiniteCamera(wx: number, wy: number, zoom: number, angle: number, cssZoom?: number): void
+  setInfiniteCamera(wx: number, wy: number, zoom: number, angle: number, cssZoom?: number, mirror?: number): void
   // Resizes the canvas backing buffer itself — the canvas element IS the
   // viewport, so it must track the viewport container's size. (#470) Both
   // kinds of room: a bounded room's canvas used to be its sheet, fixed for
@@ -1343,6 +1343,7 @@ interface AuthorStartSnapshot {
   initialDirection: number
   sourceZoom?: number
   cameraAngle: number
+  cameraMirror?: number
   nibAngle: number
   nibAnchor: NibAnchor
   tiltResponse: TiltResponse
@@ -1354,8 +1355,9 @@ interface TimedAuthorSession {
   input: PointerData
   lastTime: number
   cameraAngle: number
+  cameraMirror?: number
   ended: boolean
-  hold?: { times: number[]; input: PointerData; cameraAngle:number }
+  hold?: { times: number[]; input: PointerData; cameraAngle:number; cameraMirror:number }
 }
 
 // One peer's live-stroke reveal state (#37 follow-up v2, see
@@ -2729,7 +2731,7 @@ export class PencilEngine implements PencilEngineAPI {
     const recordedPenBrush=snapshot.opts.tool==='digitalBrush'?digitalBrushFromPreset(snapshot.opts.pencilType):undefined
     if(recordedPenBrush)execution=mask190RootExecution(recordedPenBrush,execution)
     sampler.recordedPen188=recordedPenBrush&&assertRecordedPen188Brush(recordedPenBrush)?recordedPenBrush:undefined
-    sampler.cameraAngle=snapshot.cameraAngle;sampler.brushExecution=execution
+    sampler.cameraMirror=snapshot.cameraMirror??0;sampler.cameraAngle=snapshot.cameraAngle;sampler.brushExecution=execution
     sampler.setShaping(shapingForTool(
       snapshot.opts.tool, snapshot.opts.pencilType,
       { angle: snapshot.nibAngle, anchor: snapshot.nibAnchor },
@@ -4728,11 +4730,12 @@ export class PencilEngine implements PencilEngineAPI {
   /** See PencilEngineAPI's doc comment. The pointer transform is the exact
    *  inverse of the composite's world->screen math — see
    *  Camera.pointerTransform. */
-  setInfiniteCamera(wx: number, wy: number, zoom: number, angle: number, cssZoom?: number): void {
+  setInfiniteCamera(wx: number, wy: number, zoom: number, angle: number, cssZoom?: number, mirror = 0): void {
     if(cssZoom!==undefined && (!Number.isFinite(cssZoom)||cssZoom<=0))throw Error('Invalid source input CSS zoom')
     this._inputUsesCamera=true
     this._sourceNominalZoom=cssZoom
-    this._camera.set(wx, wy, zoom, angle)
+    this._camera.set(wx, wy, zoom, angle, mirror)
+    this._dabs.cameraMirror = mirror
     // #482: the frame the device's tilt reading has to be converted out of —
     // see DabSystem.cameraAngle. Assigned here rather than at stroke start so
     // it tracks a canvas rotated with the pen still down.
@@ -7674,16 +7677,17 @@ export class PencilEngine implements PencilEngineAPI {
       if(this._authorProducer!==session || session.ended || this._destroyed || this._contextLost || this.gl.isContextLost())return
       const time=this._captureAuthorTime(session,performance.now())
       const cameraAngle=session.snapshot.brushSource?.normalRotation===undefined?session.cameraAngle:this._authorCameraAngle
-      if(session.hold?.cameraAngle===cameraAngle)session.hold.times.push(time)
+      const cameraMirror=this._camera.pose.mirror??0
+      if(session.hold?.cameraAngle===cameraAngle && session.hold.cameraMirror===cameraMirror)session.hold.times.push(time)
       else {
-        const hold={times:[time],input:timing?.version===2?{...session.input,speed:0,viewSpeed:0,normalizedSpeed:0}:{...session.input},cameraAngle};session.hold=hold
+        const hold={times:[time],input:timing?.version===2?{...session.input,speed:0,viewSpeed:0,normalizedSpeed:0}:{...session.input},cameraAngle,cameraMirror};session.hold=hold
         const owner=this
         this._authorInput.enqueue(function*(){
           try {
             let consumed=0
             while(consumed<hold.times.length){
               const target=hold.times[consumed++]
-              yield* owner._paintTimedInput(hold.input,target,0,hold.cameraAngle)
+              yield* owner._paintTimedInput(hold.input,target,0,hold.cameraAngle,'hold',hold.cameraMirror)
               if(consumed>=1024){hold.times.splice(0,consumed);consumed=0}
             }
           } finally {if(session.hold===hold)session.hold=undefined}
@@ -7733,7 +7737,7 @@ export class PencilEngine implements PencilEngineAPI {
     }
     return {brushSource,opts:{...this._opts,graphiteColor:[...this._opts.graphiteColor],deskColor:[...this._opts.deskColor]},layerId,
       initialDirection:sourceZoom===undefined?0:startCursorDirection(this._sourceCursorHistory,e,sourceZoom,e.pointerType==='touch'),sourceZoom,
-      cameraAngle:this._authorCameraAngle,nibAngle:this._nibAngleRadians,nibAnchor:this._nibAnchor,tiltResponse:this._tiltResponse,
+      cameraAngle:this._authorCameraAngle,cameraMirror:this._camera.pose.mirror,nibAngle:this._nibAngleRadians,nibAnchor:this._nibAnchor,tiltResponse:this._tiltResponse,
       extraLayerIds:[...this._eraseThroughIds],dispatchNow:now}
   }
   private _onStart(e:PointerData):void {
@@ -7789,8 +7793,8 @@ export class PencilEngine implements PencilEngineAPI {
     const now=e.dispatchTime ?? performance.now(),session=this._authorProducer
     if(!session){this._executeAuthorMove(e);return}
     if(session.ended)return
-    const input={...e,...this._snapPoint(e.x,e.y)},time=this._captureAuthorTime(session,now),cameraAngle=this._authorCameraAngle
-    session.hold=undefined;session.input=input;session.cameraAngle=cameraAngle
+    const input={...e,...this._snapPoint(e.x,e.y)},time=this._captureAuthorTime(session,now),cameraAngle=this._authorCameraAngle,cameraMirror=this._camera.pose.mirror??0
+    session.hold=undefined;session.input=input;session.cameraAngle=cameraAngle;session.cameraMirror=cameraMirror
     if(this._dabs.timing?.version===2)this._scheduleAirbrush(true)
     this._handlers.pointer?.(input)
     this._airbrushInput={...input}
@@ -7800,8 +7804,9 @@ export class PencilEngine implements PencilEngineAPI {
         if(owner._haptic){owner._haptic.sample(owner._hapticX,owner._hapticY,input.x,input.y);owner._hapticX=input.x;owner._hapticY=input.y}
         owner._lastPointerX=input.x;owner._lastPointerY=input.y;owner._lastPointerPressure=input.pressure
         owner._lastPointerTiltX=input.tiltX;owner._lastPointerTiltY=input.tiltY
-        yield* owner._paintTimedInput(input,time,input.speed,cameraAngle,'real')
+        yield* owner._paintTimedInput(input,time,input.speed,cameraAngle,'real',cameraMirror)
       }else {
+        owner._dabs.cameraMirror=cameraMirror
         owner._dabs.cameraAngle=cameraAngle
         owner._executeAuthorMove(input,true)
       }
@@ -7818,13 +7823,16 @@ export class PencilEngine implements PencilEngineAPI {
     if(this._authorInputError!==undefined)return
     const now=e.dispatchTime ?? performance.now(),session=this._authorProducer
     if(!session){this._executeAuthorEnd(e);this._wakeGridResources();return}
-    const time=this._captureAuthorTime(session,now),input={...e},held={...session.input},cameraAngle=this._authorCameraAngle
+    const time=this._captureAuthorTime(session,now),input={...e},held={...session.input},cameraAngle=this._authorCameraAngle,cameraMirror=this._camera.pose.mirror??0
     session.ended=true;session.hold=undefined
     this._stopAirbrush()
     const owner=this,endingGrid=this._gridAuthor
     this._authorInput.enqueue(function*(){
-      if(owner._dabs.timing && owner._dabs.timing.version!==2 && !input.cancelled)yield* owner._paintTimedInput(held,time,0,session.cameraAngle)
-      if(session.snapshot.brushSource?.normalRotation!==undefined)owner._dabs.cameraAngle=cameraAngle
+      if(owner._dabs.timing && owner._dabs.timing.version!==2 && !input.cancelled)yield* owner._paintTimedInput(held,time,0,session.cameraAngle,'hold',session.cameraMirror)
+      if(session.snapshot.brushSource?.normalRotation!==undefined){
+        owner._dabs.cameraAngle=cameraAngle
+        owner._dabs.cameraMirror=cameraMirror
+      }
       owner._executeAuthorEnd(input,time,true)
       owner._wakeGridResources()
       if(!endingGrid||!owner._authorInput.isParked){
@@ -7833,12 +7841,13 @@ export class PencilEngine implements PencilEngineAPI {
       }
     })
   }
-  private *_paintTimedInput(input:PointerData,time:number,speed:number,cameraAngle:number,role:'real'|'hold'='hold'):Generator<void,void,void> {
+  private *_paintTimedInput(input:PointerData,time:number,speed:number,cameraAngle:number,role:'real'|'hold'='hold',cameraMirror=0):Generator<void,void,void> {
     if(!this._strokeLayerId)return
     const stream=this._dabs.continueTimedStroke(input.x,input.y,input.pressure,input.tiltX,input.tiltY,this._physicalSize,speed,this._normalizedBrushSpeed(input),time,role,captureLatchedRecordedPenInput(this._dabs.recordedPen188,input))
     let batch:Dab[]=[]
     try {
       while(true){
+        this._dabs.cameraMirror=cameraMirror
         this._dabs.cameraAngle=cameraAngle
         const step=stream.next();if(step.done)break
         const dab=step.value
@@ -7913,6 +7922,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (joinedTouch) this._wcJoinedTouchLease = oldJob
     else if (oldJob && !this._wcAsyncFinish) this._completeSettle()
     this._strokeLayerId = layerId
+    this._dabs.cameraMirror=snapshot.cameraMirror??0
     this._dabs.cameraAngle=snapshot.cameraAngle
     this._strokeTool    = snapshot.opts.tool
     // (#520) The eraser's cross-layer mode, resolved once here for the whole
@@ -11291,7 +11301,7 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     const cam = this._camera.pose
-    const key = `${cam.wx},${cam.wy},${cam.zoom},${cam.angle},${canvas.width},${canvas.height}`
+    const key = `${cam.wx},${cam.wy},${cam.zoom},${cam.angle},${cam.mirror??0},${canvas.width},${canvas.height}`
     const partial = this._paperPartialOK && this._paperDamage && key === this._paperCacheKey ? this._paperDamage : null
     this._paperPartialOK = false
     this._paperDamage = null

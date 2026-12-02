@@ -17,7 +17,7 @@ import type { Dab } from '@grafetto/shared'
 
 import type { WorldRect } from '../buffers/tileMath'
 import type { CameraFrame } from './cameraFrame'
-import { composeMatrix, scaleRotateMatrix, translationMatrix, type Matrix3 } from './matrix'
+import { composeMatrix, scaleMatrix, scaleRotateMatrix, translationMatrix, type Matrix3 } from './matrix'
 
 /** The world point at screen centre, the zoom and the rotation. Replaced
  *  whole on every set, never mutated — a reader may keep the reference. */
@@ -26,6 +26,7 @@ export interface CameraPose {
   readonly wy: number
   readonly zoom: number
   readonly angle: number
+  readonly mirror?: number
 }
 
 /** The part of a DOMRect the pointer transform reads. */
@@ -94,8 +95,8 @@ export class Camera {
     return this._pose
   }
 
-  set(wx: number, wy: number, zoom: number, angle: number): void {
-    this._pose = { wx, wy, zoom, angle }
+  set(wx: number, wy: number, zoom: number, angle: number, mirror = 0): void {
+    this._pose = mirror ? { wx, wy, zoom, angle, mirror } : { wx, wy, zoom, angle }
   }
 
   /** (#155 follow-up) `canvas.getBoundingClientRect()`, cached — a real
@@ -156,7 +157,7 @@ export class Camera {
    *  already does, composed with the inverse camera rotation/zoom on top. */
   pointerTransform(): PointerTransform {
     const canvas = this._canvas
-    const { wx, wy, zoom, angle } = this._pose
+    const { wx, wy, zoom, angle, mirror = 0 } = this._pose
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
     // hw/hh must be read live inside the closure (like the composite does),
@@ -176,7 +177,10 @@ export class Camera {
       const hh = canvas.height / 2
       const sx = (screenX - hw) / zoom
       const sy = (screenY - hh) / zoom
-      return { x: wx + sx * cos + sy * sin, y: wy - sx * sin + sy * cos }
+      return {
+        x: mirror & 1 ? wx - (sx * cos + sy * sin) : wx + sx * cos + sy * sin,
+        y: mirror & 2 ? wy - (-sx * sin + sy * cos) : wy - sx * sin + sy * cos,
+      }
     }
   }
 
@@ -326,14 +330,19 @@ export class Camera {
    *  — which is the point, since doing both here means one resample instead
    *  of two. At or below zoom 1 the residual is exactly 1 and this reduces
    *  to the pure rotation it has always been. */
+  private inverseViewTransform(scale: number): Matrix3 {
+    const { angle, mirror = 0 } = this._pose
+    const rotation = scaleRotateMatrix(scale, -angle)
+    return mirror ? composeMatrix(scaleMatrix(mirror & 1 ? -1 : 1, mirror & 2 ? -1 : 1), rotation) : rotation
+  }
+
   rotateMatrixInv(): Matrix3 {
     const canvas = this._canvas
-    const { angle } = this._pose
     const { padX, padY } = this.assemblyPad()
     return composeMatrix(
       translationMatrix(canvas.width / 2 + padX, canvas.height / 2 + padY),
       composeMatrix(
-        scaleRotateMatrix(1 / this.residualScale(), -angle),
+        this.inverseViewTransform(1 / this.residualScale()),
         translationMatrix(-canvas.width / 2, -canvas.height / 2),
       ),
     )
@@ -356,10 +365,10 @@ export class Camera {
    *  that shader's own comment for why doing it after is the whole point. */
   screenToWorldMatrix(): Matrix3 {
     const canvas = this._canvas
-    const { wx, wy, zoom, angle } = this._pose
+    const { wx, wy, zoom } = this._pose
     return composeMatrix(
       translationMatrix(wx, wy),
-      composeMatrix(scaleRotateMatrix(1 / zoom, -angle), translationMatrix(-canvas.width / 2, -canvas.height / 2)),
+      composeMatrix(this.inverseViewTransform(1 / zoom), translationMatrix(-canvas.width / 2, -canvas.height / 2)),
     )
   }
 }

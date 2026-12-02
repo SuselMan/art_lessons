@@ -463,6 +463,8 @@ export const en = {
   // (#458) The lock beside the rotation readout, and what that readout says
   // for itself once it is no longer a control.
   'room.rotationLock': 'Lock canvas rotation',
+  'room.mirrorHorizontal': 'Mirror canvas horizontally',
+  'room.mirrorVertical': 'Mirror canvas vertically',
   'room.rotationUnlock': 'Unlock canvas rotation',
   'room.rotationLockedHint': 'Rotation locked at {angle}°',
   'room.fitCanvas': 'Fit canvas',
