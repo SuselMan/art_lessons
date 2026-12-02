@@ -122,6 +122,16 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertEqual(list(image.crop((1, 0, 4, 1)).getdata()),
                    [(0, 128, 0, 255), (0, 0, 255, 255), (0, 0, 0, 255)])
 
+ def test_stylesheet_matches_universal_and_attribute_presence(self):
+  data = (b'<svg width="4" height="2"><style>'
+          b'*{fill:red}.paint{fill:blue}*[id]{fill:green}rect[xml\\:id]{fill:purple}'
+          b'</style><rect width="1" height="2"/>'
+          b'<rect class="paint" x="1" width="1" height="2"/>'
+          b'<rect id="paint" class="paint" x="2" width="1" height="2"/></svg>')
+  image = captured_svg(data, 'captured-image-v1')
+  self.assertEqual(list(image.crop((0, 0, 3, 1)).getdata()),
+                   [(255, 0, 0, 255), (0, 0, 255, 255), (128, 0, 128, 255)])
+
  def test_stylesheet_matches_qualified_local_id_used_by_svg_reference(self):
   data = (b'<svg width="4" height="2"><style>.paint{fill:blue}'
           b'rect#shape.paint.bright{fill:red}</style>'

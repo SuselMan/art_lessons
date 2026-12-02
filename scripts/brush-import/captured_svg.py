@@ -67,8 +67,9 @@ def _style_declarations(text):
 
 
 CSS_NAME = r'[A-Za-z_][A-Za-z0-9_-]*'
-CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')')
-CSS_SELECTOR = re.compile(r'([A-Za-z][A-Za-z0-9]*)?((?:[.#]' + CSS_NAME + r')*)')
+CSS_ATTRIBUTE = r'\[(id|xml\\:id|class)\]'
+CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')|' + CSS_ATTRIBUTE)
+CSS_SELECTOR = re.compile(r'(\*|[A-Za-z][A-Za-z0-9]*)?((?:[.#]' + CSS_NAME + r'|' + CSS_ATTRIBUTE + r')*)')
 CSS_RELATIONS = {'>': 'parent', '+': 'previous', '~': 'earlier'}
 CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
 
@@ -98,10 +99,12 @@ def _read_style_rules(node, rules):
                     raise ValueError('Unsupported SVG stylesheet selector')
                 tag, qualifier_text = selector.groups()
                 qualifiers = CSS_QUALIFIER.findall(qualifier_text)
-                ids = tuple(name for sigil, name in qualifiers if sigil == '#')
-                classes = {name for sigil, name in qualifiers if sigil == '.'}
-                parts.append((tag.lower() if tag else None, ids, classes, relation))
-                specificity += (tag is not None) + sum(256 if sigil == '#' else 16 for sigil, _ in qualifiers)
+                ids = tuple(name for sigil, name, _ in qualifiers if sigil == '#')
+                classes = {name for sigil, name, _ in qualifiers if sigil == '.'}
+                attributes = {name.replace('\\:', ':') for _, _, name in qualifiers if name}
+                tag = tag.lower() if tag not in (None, '*') else None
+                parts.append((tag, ids, classes, relation, attributes))
+                specificity += (tag is not None) + sum(256 if sigil == '#' else 16 for sigil, _, _ in qualifiers)
                 relation = 'ancestor'
             if not parts or len(parts) > 16 or relation != 'ancestor':
                 raise ValueError('Unsupported SVG stylesheet selector')
@@ -112,7 +115,7 @@ def _read_style_rules(node, rules):
 
 
 def _matches_selector(parts, context, visits):
-    for index, (tag, ids, required_classes, _) in enumerate(parts):
+    for index, (tag, ids, required_classes, _, attributes) in enumerate(parts):
         if index:
             relation = parts[index - 1][3]
             context = context[4] if relation in ('previous', 'earlier') else context[3]
@@ -125,7 +128,8 @@ def _matches_selector(parts, context, visits):
             current_tag, node_id, classes, parent, previous = context
             if ((tag is None or tag == current_tag)
                     and (not ids or ids == (node_id,))
-                    and required_classes.issubset(classes)):
+                    and required_classes.issubset(classes)
+                    and all(classes if attr == 'class' else node_id for attr in attributes)):
                 break
             context = parent if relation == 'ancestor' else previous if relation == 'earlier' else None
         if context is None:
@@ -209,7 +213,8 @@ def sanitize_svg(data,policy):
         depths[node] = depths.get(parent, -1) + 1
         if depths[node] > 64:
             raise ValueError('Cyclic/deep SVG references')
-        classes = set(raw.pop('class', '').split(' '))
+        class_text = raw.pop('class', '')
+        classes = set(class_text.split(' ')) if class_text else set()
         style = raw.pop('style', '')
         # Qt SVG resolves styles in document order, between attributes and inline style.
         # Gradient stops are represented by detached dummy nodes in Qt SVG.
