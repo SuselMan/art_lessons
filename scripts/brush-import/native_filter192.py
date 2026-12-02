@@ -174,16 +174,81 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
     return table
 
 
-def _embedded_gradient_map(root):
+def _linked_svg_gradient(props, resources):
+    import hashlib
+    from pathlib import PurePosixPath
+    from krita_import import _ArchiveResource, xml
+
+    digest = props.get('md5sum', '').lower()
+    name = props.get('gradientName', '')
+    matches = {}
+    for key, value in (resources or {}).items():
+        path = PurePosixPath(key)
+        if path.suffix.lower() != '.svg' or 'gradients' not in path.parts[:-1]:
+            continue
+        if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
+            continue
+        raw = value() if callable(value) else value
+        if len(raw) > 1024 * 1024:
+            continue
+        checksum = hashlib.md5(raw).hexdigest()
+        if digest == checksum:
+            return _svg_gradient_stops(raw, xml)[0]
+        if name:
+            try:
+                stops, gradient_id = _svg_gradient_stops(raw, xml)
+            except (ValueError, ET.ParseError):
+                continue
+            if name in (gradient_id, path.stem):
+                matches[checksum] = stops
+    if len(matches) == 1:
+        return next(iter(matches.values()))
+    raise ValueError('Missing or ambiguous linked Gradient Map SVG')
+
+
+def _svg_gradient_stops(raw, xml):
+    def tag(node):
+        return node.tag.rsplit('}', 1)[-1]
+
+    svg = xml(raw.decode('utf-8-sig'))
+    gradient = next((node for child in svg for node in
+                     (list(child) if tag(child) == 'defs' else [child])
+                     if tag(node) in ('linearGradient', 'radialGradient')), None)
+    if tag(svg) != 'svg' or gradient is None:
+        raise ValueError('Invalid linked Gradient Map SVG')
+    stops = []
+    for stop in gradient:
+        if tag(stop) != 'stop':
+            continue
+        style = dict(pair.split(':', 1) for pair in stop.get('style', '').split(';') if ':' in pair)
+        style = {k.strip(): v.strip() for k, v in style.items()}
+        color = _qcolor_rgb(style.get('stop-color', stop.get('stop-color', 'black')))
+        if color is None:
+            raise ValueError('Unsupported linked Gradient Map color')
+        rgb, opaque = color
+        alpha = float(stop.get('stop-opacity', style.get('stop-opacity', '1')))
+        offset = stop.get('offset', '0').strip()
+        offset = float(offset[:-1]) / 100 if offset.endswith('%') else float(offset)
+        if not (0 <= offset <= 1 and 0 <= alpha <= 1):
+            raise ValueError('Invalid linked Gradient Map stop')
+        stops.append((offset, rgb, alpha if opaque else 0))
+    return stops, gradient.get('id', '')
+
+
+def _gradient_map(root, resources):
     from krita_import import xml
     from krita_cdl_color import cdl_channels_to_srgb
 
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
     mode = props.get('colorMode', '0')
-    if config is None or config.get('version') != '2' or mode not in ('0', '1'):
-        raise ValueError('Gradient Map requires embedded v2 Blend or Nearest')
+    if config is None or mode not in ('0', '1'):
+        raise ValueError('Gradient Map requires Blend or Nearest')
     nearest = mode == '1'
+    if config.get('version', '1') == '1':
+        return _gradient_stop_table(_linked_svg_gradient(props, resources), nearest)
+    if config.get('version') != '2':
+        raise ValueError('Unsupported Gradient Map configuration version')
     gradient = xml(props.get('gradientXML') or '<missing/>')
     if gradient.tag != 'gradient':
         raise ValueError('Invalid embedded Gradient Map')
@@ -202,6 +267,10 @@ def _embedded_gradient_map(root):
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid Gradient Map stop')
         stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha))
+    return _gradient_stop_table(stops, nearest)
+
+
+def _gradient_stop_table(stops, nearest):
     if not 1 <= len(stops) <= 256:
         raise ValueError('Gradient Map requires 1..256 stops')
     stops.sort(key=lambda stop: stop[0])
@@ -288,7 +357,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     for key,value in values.items():
         if key.startswith('Filter/')or key in('brush_definition','CompositeOp','EraserMode'):ET.SubElement(kernel,'param',name=key).text=value
     if params.get('Filter/id')=='gradientmap':
-        f = _embedded_gradient_map(root)
+        f = _gradient_map(root, external)
     elif params.get('Filter/id')=='blur':
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
