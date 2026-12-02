@@ -24,7 +24,8 @@ class KritaSpeedTests(unittest.TestCase):
             self.assertEqual(control['control'],'speed')
             self.assertEqual(control['curve']['samples'][0],1)
             self.assertEqual(control['curve']['samples'][-1],0)
-            self.assertTrue(any('approximates' in n['detail'] and 'estimator' in n['detail'] for n in brush['compatibility']))
+            # b06a061ed: live speed uses the Krita history estimator, not the Grafetto EMA.
+            self.assertTrue(any('Krita default history estimator' in n['detail'] for n in brush['compatibility']))
 
 
 if __name__=='__main__':unittest.main()

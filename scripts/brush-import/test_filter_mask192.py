@@ -119,8 +119,8 @@ Name: Two segments
         stops, name = _svg_gradient_stops(raw, xml)
         self.assertEqual(name, 'opacity')
         offset = struct.unpack('=f', struct.pack('=f', .6))[0]
-        self.assertEqual(stops, [(offset, (255, 0, 0), 77 / 255),
-                                 (offset, (0, 0, 255), 128 / 255)])
+        self.assertEqual(stops, [(offset, [255, 0, 0], 77 / 255),
+                                 (offset, [0, 0, 255], 128 / 255)])
         with self.assertRaisesRegex(ValueError, 'at least two stops'):
             _svg_gradient_stops(b'<svg><linearGradient><stop/></linearGradient></svg>', xml)
 

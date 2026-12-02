@@ -45,16 +45,21 @@ class KritaStorage872(unittest.TestCase):
             root = Path(tmp)
             first = root/'first.bundle'
             second = root/'second.bundle'
+            third = root/'third.bundle'
+            # Krita versions entries by QFileInfo::baseName within one storage,
+            # so the same-basename decoy lives in its own storage.
             write_bundle(first, [
-                ('brushes/tip.gbr', gbr(other)),
                 ('brushes/nested/tip.gbr', gbr(desired)),
             ])
             write_bundle(second, [
                 ('brushes/nested/tip.gbr', gbr(other)),
                 ('brushes/unlisted.gbr', gbr(other)),
             ], unlisted=('brushes/unlisted.gbr',))
+            write_bundle(third, [
+                ('brushes/tip.gbr', gbr(other)),
+            ])
             resources = _BundleResources({})
-            for path in (first, second):
+            for path in (third, first, second):
                 register_krita_bundle(resources, stack.enter_context(zipfile.ZipFile(path)), path.name)
             self.assertNotIn('second.bundle/brushes/unlisted.gbr', resources)
             source = root/'preset.kpp'

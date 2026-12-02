@@ -123,7 +123,9 @@ class RadialTests(unittest.TestCase):
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush']
             self.assertEqual((d['version'],child['version']),(190,190))
             self.assertEqual(d['tip']['profile']['resolution'],2400);self.assertEqual(child['tip']['profile']['resolution'],440)
-            self.assertAlmostEqual(child['sizeByPressure'][0][1],.1)
+            # a92e8681a: the coefficient moves to the capped master policy instead of the child curve.
+            self.assertEqual(d['behavior']['dual']['sizePolicy'],{'kind':'master260','coefficient':.1,'maxDiameter':3000})
+            self.assertAlmostEqual(child['sizeByPressure'][0][1],1)
             params['brush_definition']='<Brush type="auto_brush"><MaskGenerator id="default" type="circle" diameter="60" ratio="1"/></Brush>'
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor']
             child=d['behavior']['dual']['brush'];self.assertEqual((d['version'],child['version']),(190,190))

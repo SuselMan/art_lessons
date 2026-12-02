@@ -12,7 +12,10 @@ class CloneTests(unittest.TestCase):
     def test_rejections(self):
         for key in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'):
             with self.assertRaises(ValueError):self.convert('<param name="'+key+'">true</param>')
-        with self.assertRaisesRegex(ValueError,'OVER'):self.convert(mode='multiply')
+        # 71fa50e09: native Clone merges non-OVER composites at indirect merge.
+        self.assertEqual(self.convert(mode='multiply')['descriptor']['cloneSourceOrigin']['composite'],'multiply')
+        with self.assertRaisesRegex(ValueError,'Unsupported Clone merge composite'):self.convert(mode='bogus_mode')
+        with self.assertRaisesRegex(ValueError,'Unsupported Clone merge composite'):self.convert('<param name="MaskingBrush/Enabled">true</param>',mode='multiply')
 
     def test_pinned_native_perspective_flag_is_ignored_without_changing_three_clone_laws(self):
         for extra,version in [('',54),('<param name="Duplicateop/CloneFromProjection">true</param>',149),('<param name="Duplicateop/Healing">true</param>',152)]:

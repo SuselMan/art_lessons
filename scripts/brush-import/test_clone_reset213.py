@@ -20,10 +20,11 @@ class CloneReset213(unittest.TestCase):
      with self.subTest(value=value,label=label),self.assertRaises(ValueError):portable_bundle(p,Catalog(root/(str(index)+label)))
  def test_unsupported_true_combination_rejected(self):
   # 37904d0a0: reset combined with Healing/projection keeps that family and records the reset in cloneSourceOrigin.
+  # 42aec792b: like native sourceNode(), non-projection Healing records the picked source layer.
   for extra,version in (('<param name="Duplicateop/Healing">true</param>',152),('<param name="Duplicateop/CloneFromProjection">true</param>',149)):
    with self.subTest(version=version),tempfile.TemporaryDirectory() as tmp:
     raw=kpp(engine='duplicate',resources='<param name="Duplicateop/ResetSourcePoint">true</param>'+extra);p=Path(tmp)/'x.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'out');convert_krita(p,c);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
-    self.assertEqual(d['version'],version);self.assertNotIn('resetSourcePoint',d['clone']);self.assertEqual(d['cloneSourceOrigin'],{'offsetX':0,'offsetY':0,'reset':True})
+    self.assertEqual(d['version'],version);self.assertNotIn('resetSourcePoint',d['clone']);self.assertEqual(d['cloneSourceOrigin'],{'offsetX':0,'offsetY':0,'reset':True,**({} if version==149 else {'sourceLayerPolicy':'picked-layer-v1'})})
     env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};bundle=Path(tmp)/'x.json'
     bundle.write_text(json.dumps(env));out=Catalog(Path(tmp)/'portable');portable_bundle(bundle,out);self.assertEqual(out.brushes,c.brushes)
     # The recorded reset is only valid on a moving source.

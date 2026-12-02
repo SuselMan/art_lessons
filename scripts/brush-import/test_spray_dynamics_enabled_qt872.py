@@ -134,7 +134,9 @@ class SprayDynamicsEnabledQt872(unittest.TestCase):
   base={'ShapeDynamicsVersion':'3','ShapeDynamics/enabled':'yes','ShapeDynamics/fixedRotation':'yes','ShapeDynamics/fixedAngle':'-1','SprayShape/enabled':'true','SprayShape/width':'6','SprayShape/height':'4','PaintOpSettings/isAirbrushing':'true'}
   for flag,weight in (('randomRotation','randomRotationWeight'),('followCursor','followCursorWeigth'),('followDrawingAngle','followDrawingAngleWeigth')):
    with self.subTest(flag=flag),tempfile.TemporaryDirectory() as tmp:
-    root=Path(tmp);p=root/'bad.kpp';p.write_bytes(native194('spraybrush',params={**base,'ShapeDynamics/'+flag:'true','ShapeDynamics/'+weight:'.25'}));c=Catalog(root/'out');convert_krita(p,c);self.assertFalse(c.brushes);self.assertTrue(c.skipped)
+    # f24de3dfd: Krita interpolates raw radians, so complete quint16 turns stay unreduced.
+    root=Path(tmp);p=root/'turns.kpp';p.write_bytes(native194('spraybrush',params={**base,'ShapeDynamics/'+flag:'true','ShapeDynamics/'+weight:'.25'}));c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(c.skipped,[])
+    d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertAlmostEqual(d['spray']['dynamics']['fixedAngle'],math.radians(65535))
  def test_timed_drawing_angle_qt_flags_capture_source_direction(self):
   import copy,json,convert
   from brush_contract import finalize_identity

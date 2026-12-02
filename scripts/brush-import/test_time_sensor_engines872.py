@@ -56,11 +56,17 @@ class TimeSensorEngines872(unittest.TestCase):
             catalog = convert(tmp, 'deformbrush', sensor('Rotation', pressure), 'p')
             self.assertNotIn('"time"', json.dumps(catalog.brushes[0]['descriptor']))
 
-    def test_deform_rotation_rejects_unsupported_sensor(self):
+    def test_deform_rotation_keeps_speed_and_rejects_unknown_sensor(self):
+        # a4611f82c: Deform keeps whole Rotation sensor groups, not only the clock.
         with tempfile.TemporaryDirectory() as tmp:
             speed = '<params id="speed"><curve>0,0;1,1;</curve></params>'
             catalog = convert(tmp, 'deformbrush', sensor('Rotation', speed), 's')
+            scaling = catalog.brushes[0]['descriptor']['behavior']['rotation']['composition']['scaling']
+            self.assertEqual([item['control'] for item in scaling], ['speed'])
+            bogus = '<params id="bogus"><curve>0,0;1,1;</curve></params>'
+            catalog = convert(tmp, 'deformbrush', sensor('Rotation', bogus), 'b')
             self.assertEqual(catalog.brushes, [])
+            self.assertTrue(catalog.skipped)
 
 
 if __name__ == '__main__':
