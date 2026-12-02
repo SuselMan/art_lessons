@@ -544,6 +544,12 @@ vec3 moduloBlend(vec3 dst, vec3 src) {
    gl_FragColor=vec4((base.a>0.0?mix(b,pigment,weight):pigment)*outAlpha,outAlpha);
    return;
  }
+ // KoCompositeOpCopyChannel interpolates one straight RGB component and retains destination alpha.
+ if(u_blend>=121.0&&u_blend<=123.0){
+   vec3 channel=u_blend==121.0?vec3(1.0,0.0,0.0):u_blend==122.0?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0);
+   gl_FragColor=vec4(base.rgb+channel*(pigment*base.a-base.rgb)*alpha,base.a);
+   return;
+ }
  // Destination In and Atop receive precisely one dab rectangle.
  if(u_blend==117.0){gl_FragColor=base*alpha;return;}
  if(u_blend==118.0){gl_FragColor=vec4((base.rgb+pigment*(1.0-base.a))*alpha,alpha);return;}
