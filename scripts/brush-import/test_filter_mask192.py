@@ -180,6 +180,7 @@ Name: Two segments
           <stop offset=".25" stop-color="rgb(50%, 64, 100%) icc-color(unavailable, 0, 0, 0)" stop-opacity=".5"/>
         </linearGradient></defs></svg>"""
         stops, name = _svg_gradient_stops(raw, xml)
+        self.assertEqual(_svg_gradient_stops(raw.decode().encode('utf-16'), xml), (stops, name))
         self.assertEqual(name, 'opacity')
         offset = struct.unpack('=f', struct.pack('=f', .6))[0]
         self.assertEqual(stops, [(offset, [255, 0, 0], 77 / 255),

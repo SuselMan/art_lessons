@@ -310,7 +310,7 @@ def _svg_gradient_stops(raw, xml):
     def tag(node):
         return node.tag.rsplit('}', 1)[-1]
 
-    svg = xml(raw.decode('utf-8-sig'))
+    svg = xml(_decode_gradient_text(raw))
     gradient = next((node for child in svg for node in
                      (list(child) if tag(child) == 'defs' else [child])
                      if tag(node) in ('linearGradient', 'radialGradient')), None)
@@ -327,9 +327,12 @@ def _svg_gradient_stops(raw, xml):
         style_opacity = style.get('stop-opacity', '0') if not explicit_color else '0'
         alpha = float(stop.get('stop-opacity') or style_opacity)
         offset = stop.get('offset', '0').strip()
-        offset = float(offset[:-1]) / 100 if offset.endswith('%') else float(offset)
-        if not (0 <= offset <= 1 and 0 <= alpha <= 1):
+        percent = offset.endswith('%')
+        offset = float(offset[:-1] if percent else offset)
+        if not (0 <= offset <= (100 if percent else 1) and 0 <= alpha <= 1):
             raise ValueError('Invalid linked Gradient Map stop')
+        if percent:
+            offset = struct.unpack('=f', struct.pack('=f', offset))[0] / 100
         # KoStopGradient stores the SVG offset as float and rounds opacity
         # to U8 on the stop, before the filter interpolates between stops.
         offset = struct.unpack('=f', struct.pack('=f', offset))[0]
@@ -341,15 +344,19 @@ def _svg_gradient_stops(raw, xml):
     return stops, gradient.get('id', '')
 
 
-def _ggr_gradient_stops(raw):
-    # KoSegmentGradient sets UTF-8 and enables QTextStream BOM detection.
+def _decode_gradient_text(raw):
     if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
         encoding = 'utf-32'
     elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         encoding = 'utf-16'
     else:
         encoding = 'utf-8-sig'
-    lines = raw.decode(encoding).splitlines()
+    return raw.decode(encoding)
+
+
+def _ggr_gradient_stops(raw):
+    # KoSegmentGradient sets UTF-8 and enables QTextStream BOM detection.
+    lines = _decode_gradient_text(raw).splitlines()
     if len(lines) < 3 or lines[0] != 'GIMP Gradient':
         raise ValueError('Invalid linked Gradient Map GGR')
     name = lines[1][6:] if lines[1].startswith('Name: ') else ''
