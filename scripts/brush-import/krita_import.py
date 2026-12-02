@@ -2008,10 +2008,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:
             abr_image=None
             if resolved_tip is None:
-                # Qt computes the sample MD5 from its own PNG encoding. Do not
-                # guess equality from PIL output or ignore linked checksums.
-                if any('md5' in key.lower() and value for key,value in definition.attrib.items()) or embedded_resources:
-                    raise ValueError('ABR sample checksum/resource linkage requires Qt PNG identity') from None
                 from native_abr_samples import krita_abr_named_sample, krita_abr_sample
 
                 sample_name = PurePosixPath(filename).name
@@ -2039,7 +2035,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                             abr_image = candidate
                 if abr_image is None:
                     raise ValueError('Missing Krita ABR sample')
-                notes.append(compatibility('abrNativeSample', 'Krita 8-bit ABR sample resolved by stored name or collection and ordinal; Qt PNG MD5 and native pixels not verified.'))
+                notes.append(compatibility('abrNativeSample', 'Krita 8-bit ABR sample resolved by stored name or collection and ordinal.'))
+                if definition.get('md5sum'):
+                    notes.append(compatibility(
+                        'abrSampleChecksum',
+                        'Krita bestMatch falls back to filename when no resource matches the MD5. '
+                        'ABR per-sample Qt PNG hashes are unavailable, so an MD5 match to another ABR sample may take precedence in Krita.',
+                        'approximate',
+                    ))
                 payload=b''
             captured_svg_source=kind=='svg_brush'and not payload.startswith(b'\x89PNG\r\n\x1a\n')
             rgb16_png=(kind=='png_brush' and filename.lower().endswith('.png') and len(payload)>=26

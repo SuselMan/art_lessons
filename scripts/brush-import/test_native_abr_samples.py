@@ -122,7 +122,7 @@ class NativeAbrKpp(unittest.TestCase):
             root=Path(tmp);path=root/'x.kpp';path.write_bytes(kpp('<Brush type="abr_brush" filename="own_2.png"/>'))
             catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.abr':fixture()})
             self.assertEqual(catalog.brushes,[])
-    def test_checksum_is_rejected(self):
+    def test_checksum_can_fall_back_to_filename(self):
         import tempfile
         from pathlib import Path
         from brush_contract import Catalog
@@ -132,4 +132,4 @@ class NativeAbrKpp(unittest.TestCase):
             root=Path(tmp);path=root/'x.kpp'
             path.write_bytes(kpp('<Brush type="abr_brush" filename="own_2" md5sum="'+('a'*32)+'"/>'))
             catalog=Catalog(root/'out');convert_krita(path,catalog,{'own.abr':fixture()})
-            self.assertEqual(catalog.brushes,[]);self.assertIn('Qt PNG identity',catalog.skipped[0]['reasons'][0])
+            self.assertEqual(len(catalog.brushes), 1);self.assertEqual(catalog.skipped, [])
