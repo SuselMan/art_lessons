@@ -8,5 +8,6 @@ def curve_wash227_scope(d):
  if 'timing'in b and d['version']==227:
   from curve_timer167 import curve_host_timer167_scope
   if not curve_host_timer167_scope(d):return False
+ from krita_curve import CURVE_BLENDS
  r=b.get('rendering')
- return isinstance(r,dict) and r.get('mode')=='buildUp' and r.get('blendMode')=='normal' and r.get('accumulation')=='alphaDarken' and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0
+ return isinstance(r,dict) and r.get('mode')=='buildUp' and (r.get('blendMode')=='normal' or isinstance(r.get('blendMode'),str) and r['blendMode'] in CURVE_BLENDS and 'erase' not in b) and r.get('accumulation')=='alphaDarken' and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0

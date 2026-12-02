@@ -1059,14 +1059,17 @@ def portable_bundle(path,catalog):
                 or type(trace.get('opacity')) not in (int,float) or not 0<=trace['opacity']<=1
                 or d.get('model')!='stamp' or d.get('tip',{}).get('kind')!='round' or d.get('paperInteraction')!=0):
                 raise ValueError('Invalid portable native Curve pen')
+            from krita_curve import CURVE_BLENDS
             behavior=d.get('behavior',{})
+            blend=behavior.get('rendering',{}).get('blendMode')
             tip=d.get('tip',{})
             response=d.get('sizeByPressure')
             if (tip.get('aspect')!=1 or not isinstance(response,list) or len(response)<2
                 or any(not isinstance(p,list) or len(p)!=2 or p[1]!=1 for p in response)
                 or any(k in d for k in ('spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','clone','filter','mypaint','tangentNormal'))
                 or any(k in behavior for k in ('dual','wetMix','taper')) or behavior.get('version')!=2
-                or behavior.get('rendering',{}).get('accumulation') not in (('directOver','alphaDarken') if d.get('version') in (195,227) else ('directOver',)) or behavior.get('rendering',{}).get('blendMode')!='normal'
+                or behavior.get('rendering',{}).get('accumulation') not in (('directOver','alphaDarken') if d.get('version') in (195,227) else ('directOver',))
+                or (blend!='normal' and (not isinstance(blend,str) or blend not in CURVE_BLENDS or 'erase' in behavior))
                 or d.get('version') not in (195,167,227) and 'timing' in behavior):
                 raise ValueError('Invalid portable native Curve rendering configuration')
             dynamics=trace.get('dynamics',{})

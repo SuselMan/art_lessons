@@ -68,6 +68,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in ('particle','grid'):
             from krita_particle import PARTICLE_BLENDS, valid_particle_composite
             valid_blend=isinstance(blend,str) and blend in PARTICLE_BLENDS
+        elif family=='curveTrace':
+            from krita_curve import CURVE_BLENDS
+            valid_blend=blend=='normal' or (isinstance(blend,str) and blend in CURVE_BLENDS and 'erase' not in b)
         elif family=='experiment':
             from krita_experiment import EXPERIMENT_BLENDS
             valid_blend=blend=='normal' or (isinstance(blend,str) and blend in EXPERIMENT_BLENDS and 'erase' not in b)

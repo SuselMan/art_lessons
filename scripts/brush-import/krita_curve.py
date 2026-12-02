@@ -4,6 +4,9 @@ import base64,io,math,re
 import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
+from color_smudge193 import BLENDS, NATIVE_MODES
+
+CURVE_BLENDS = frozenset(BLENDS) - {'hardMix', 'hardMixPhotoshop', 'kritaHardMix'}
 
 
 def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_input=False,source_clock=False):
@@ -27,8 +30,14 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
         raise ValueError('Unsupported Curve EraserMode encoding')
     erase_flag=enabled(erase_text)
-    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
-    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Curve supports normal or erase compositing only')
+    composite = params.get('CompositeOp','normal')
+    native_blend = NATIVE_MODES.get(composite)
+    erase = erase_flag or native_blend == 'erase'
+    blend = 'normal' if erase else native_blend
+    if composite == 'soft_light' and not erase:
+        blend = None  # The Photoshop variant uses a separate shader operator.
+    if blend not in CURVE_BLENDS or blend != 'normal' and (not root_brush or timer and not TIMING195.get()):
+        raise ValueError('Unsupported Curve composite: '+str(params.get('CompositeOp')))
     # Native195 owns the host timer; Build-up erase stays a per-dab composite.
     if erase and not wash and any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('MaskingBrush/Enabled','Krita/erase')+(() if TIMING195.get() else ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Curve Erase225 requires ordinary root')
     def number(key,default,lo,hi):
@@ -58,7 +67,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
         value=_qt_guard_text(node)
         return value is not None and value.lower() not in ('','0','false')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
-    if erase:
+    if erase or blend != 'normal':
         for node in transformed.findall('param'):
             if node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
             if node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
@@ -97,7 +106,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     for key in ('scatter','texture','wet'):d.pop(key,None)
     for key in ('rotation','scatter','spacing'):d['behavior'].pop(key,None)
     d['sizeByPressure']=[[0,1],[1,1]]
-    d['behavior']['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
+    d['behavior']['rendering']={'mode':'buildUp','blendMode':blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     # KisCurveOpOptionData::read uses getDouble without an explicit default.
     trace={'version':3 if width==0 or history==1 else 2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}

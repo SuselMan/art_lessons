@@ -1,5 +1,5 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
-import {isBrushBehavior,type BrushDynamic}from'./brushBehavior.js'
+import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode,type BrushDynamic}from'./brushBehavior.js'
 /** History-derived quadratic/cubic paths, distinct from scalar sensor curves. */
 export interface BrushCurveTrace {
  version:1|2|3
@@ -34,6 +34,12 @@ export function hasCurveHostTimer167Scope(v:unknown,policy?:BrushStructurePolicy
 }
 export function curveHostInterval167(nativeRate:number):number{if(!Number.isFinite(nativeRate)||nativeRate<=0||nativeRate>1000)throw RangeError('Curve167 native rate');const interval=Math.max(1,Math.floor(500/nativeRate));if(!Number.isSafeInteger(interval)||interval>320000000000)throw RangeError('Curve167 interval outside existing81 clock bound');return interval}
 
+function isCurveBlend(blend: unknown, erase: unknown): boolean {
+ return blend === 'normal' || erase === undefined &&
+  BRUSH_BLEND_MODES.includes(blend as BrushBlendMode) &&
+  !['hardMix', 'hardMixPhotoshop', 'kritaHardMix'].includes(String(blend))
+}
+
 /** Shared family structure; only explicit195 mode lifts its timing clause. */
 export function isCurveTraceDescriptor(d:Record<string,unknown>,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(d,policy)
@@ -42,7 +48,7 @@ export function isCurveTraceDescriptor(d:Record<string,unknown>,policy?:BrushStr
  if(record(d.curveTrace)&&d.curveTrace.version===3&&![167,195,215,225,227,259].includes(Number(d.version)))return false
  if(d.version===259&&(!record(d.curveTrace)||d.curveTrace.version!==3))return false
  if(!record(d.tip))return false
- return !(!isBrushCurveTrace(d.curveTrace)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||(!stationary&&d.behavior.timing!==undefined&&!hasCurveHostTimer167Scope(d,policy))||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasCurveWash227Scope(d)||d.behavior.rendering.blendMode!=='normal')
+ return !(!isBrushCurveTrace(d.curveTrace)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.bristle!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||(!stationary&&d.behavior.timing!==undefined&&!hasCurveHostTimer167Scope(d,policy))||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||d.behavior.rendering.accumulation!=='directOver'&&!hasCurveWash227Scope(d)||!isCurveBlend(d.behavior.rendering.blendMode,d.behavior.erase))
 }
 
 /** Curve source-over request coverage can be composited as an eraser. */
@@ -60,5 +66,5 @@ export function hasCurveWash227Scope(v:unknown):boolean {
  const b=v.behavior,r=b.rendering as Record<string,unknown>
  if(v.version===195&&(!obj(b.timing)||b.timing.version!==2))return false
  if(v.version===227&&b.timing!==undefined&&!hasCurveHostTimer167Scope(v))return false
- return !['spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)&&!['dual','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
+ return !['spray','sketch','bristle','scatter','mixer','texture','wet','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)&&!['dual','wetMix','taper','grain','edgeBleed','colorAdjustment','colorMix','mirror'].some(k=>b[k]!==undefined)&&r.mode==='buildUp'&&isCurveBlend(r.blendMode,b.erase)&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }

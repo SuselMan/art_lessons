@@ -1073,7 +1073,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
   }
   private paintBristleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,pressure:BrushPressureSettings,accepted:()=>void,sketchMask?:ReturnType<typeof prepareSketchMask>,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
-    const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',kernel=direct194?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(!program194||program194!==this.nativeComposite194)throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
+    const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',directCurve=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='directOver',directRequest=direct194||directCurve,kernel=directRequest?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(direct194&&(!program194||program194!==this.nativeComposite194))throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
     for(const dab of dabs){
@@ -1126,7 +1126,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           }
         }
         const opacity=clamp(digitalBrushCeiling(brush,dab.pressure,pressure.opacity)*(stamps[0].opacityScale??1))
-        const step=direct194?undefined:advanceWashOpacity(working.washOpacity??={average:0,maximum:0},opacity)
+        const step=directRequest?undefined:advanceWashOpacity(working.washOpacity??={average:0,maximum:0},opacity)
         const placed=stamps.map(stamp=>({...stamp,radius:stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5,flow:stamp.flowScale,ceiling:1,pressure:dab.pressure}))
         if(!brush.curveTrace)commit()
         for(const tile of tiles){
@@ -1138,17 +1138,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               this.bristleRequests!.paint(placed,request.buffer,curveRequest!.buffer,region.originX,region.originY,ink?{antialias:hairs.antialias,compositing:hairs.compositing}:undefined)
             }else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??hairs?.antialias??true,hairs?!hairs.compositing:false,hairs?8192:4097)
             const bottom=tile.buffer.height-region.y-region.height
-            if(direct194){
+            if(directRequest){
               tile.buffer.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
               request.buffer.copyRegionInto(entry.coverage,0,request.buffer.height-region.height,region.x,bottom,region.width,region.height)
               const patch={minX:region.originX,minY:region.originY,maxX:region.originX+region.width,maxY:region.originY+region.height}
-              this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,secondaryState,this.nativeComposite194,opacity*state.opacity)
+              this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,secondaryState,direct194?program194:undefined,opacity*state.opacity,state.seed)
             }else{
               entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
               kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch||ink?undefined:color)
             }
           }
-          if(!direct194)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
+          if(!directRequest)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
         }
         target.markContentPainted(bounds)
         if(brush.curveTrace)commit()
@@ -1317,7 +1317,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
     if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     if(textureWash171)assertTextureLightnessWash171Planes(brush)
-    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush)&&!(brush.version===195&&brush.behavior.erase===true&&brush.behavior.rendering?.accumulation==='directOver'))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
+    if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!(brush.version===195&&brush.behavior.timing.version===2)&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush)&&!(brush.version===195&&brush.behavior.erase===true&&brush.behavior.rendering?.accumulation==='directOver'))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(!mask190&&assertPixelAlphaDual170Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual170 erase is outside scope')
     if(!mask190&&assertPixelAlphaDual168Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual168 erase is outside scope')
     const canvasPattern=brush.experiment?.fill!==undefined
@@ -1368,8 +1368,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Bristle Wash135 scope')
     const curveWash=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='alphaDarken'
+    const curveRequestComposite=!!brush.curveTrace&&brush.behavior?.rendering?.blendMode!=='normal'
+    const curveRequestPipeline=curveWash||curveRequestComposite
     if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Curve Wash227 scope')
-    if(bristleWash||sketchWash||curveWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
+    if(bristleWash||sketchWash||curveRequestPipeline){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
     const particleWash=!!brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(particleWash&&(!(hasParticleWash134Scope(brush)||privateParticle212Stage&&hasParticleMask212Candidate(brush))||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Particle Wash134 scope')
     if(particleWash){if(!this.requestWash||!this.sprayBatch)throw Error('Particle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sprayBatch.assertPrepared()}
@@ -1388,7 +1390,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // Gesture state stays on the same scratch; endpoint/finish belong to the last slice.
     const tangentLine195=(brush.version===195||brush.version===209||brush.version===273)&&!!brush.tangentNormal?.sharpnessChecked
     const directDynaComposite=brush.version===278&&!!brush.dyna&&brush.behavior?.rendering?.accumulation==='directOver'&&brush.behavior.rendering.blendMode!=='normal'
-    const requestBatch=directDynaComposite?1:curveWash?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone||brush.experiment?1:4
+    const requestBatch=directDynaComposite?1:curveRequestPipeline?Infinity:tangentLine195||usesNativeSketchSpray(brush)||brush.particle||brush.clone||brush.experiment?1:4
     if((tangentLine195||brush.clone||brush.filter||brush.spray||brush.sketch||brush.bristle||brush.curveTrace||brush.particle||brush.experiment||brush.dyna) && dabs.length>requestBatch){
       for(let i=0;i<dabs.length;i+=requestBatch){const last=i+requestBatch>=dabs.length;this.paint(target,dabs.slice(i,i+requestBatch),preset,brush,pressure,color,scratch,finish&&last,last?endpoint:undefined,execution,effectiveErase,runtime,undefined,undefined,maskResourceRoot190,privateParticle212Stage)}
       return
@@ -1520,7 +1522,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       return
     }
 
-    if(curveWash){
+    if(curveRequestPipeline){
       if(!(target instanceof TiledLayerBuffer))throw Error('Curve Wash requires its tiled stroke target')
       const key=JSON.stringify({dabs,finish}),trace=state.curveTrace??={points:[],ordinal:0}
       if(state.curveWashPending){if(state.curveWashPending.poisoned){if(this.ctx.recoverCurveWash?.(target,'rollback'))return;throw Error('Curve Wash partial draw requires replay from stroke start')}if(state.curveWashPending.key!==key)throw Error('Curve Wash pending input must be retried before accepting another batch')}
