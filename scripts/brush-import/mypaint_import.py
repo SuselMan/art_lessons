@@ -73,20 +73,37 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if not isinstance(doc,dict)or doc.get('version')!=3 or not isinstance(doc.get('settings'),dict):raise ValueError('Expected MyPaint version3 settings')
     if surface_policy not in(None,'krita-legacy-v1'):raise ValueError('Unknown MyPaint surface policy')
     if type(embedded)is not bool or embedded and surface_policy!='krita-legacy-v1':raise ValueError('Invalid MyPaint source context')
+    native_krita = surface_policy == 'krita-legacy-v1'
+    malformed_settings = 0
     values=[];ignored_paint=False;ignored_lock_alpha=False;ignored_constant_mappings=False;unknown_settings=0;successful_settings=0;partial_inputs=0;rate_inputs=None
     for key,setting in doc['settings'].items():
         if key not in SETTINGS:
             unknown_settings+=1
             continue
-        if not isinstance(setting,dict):raise ValueError('Invalid MyPaint setting: '+key)
-        meta=SETTINGS[key];base=setting.get('base_value');inputs=setting.get('inputs')
-        if type(base)not in(int,float)or not math.isfinite(base)or not meta['min']<=base<=meta['max']or not isinstance(inputs,dict):raise ValueError('Invalid MyPaint setting: '+key)
-        mappings=[];partial=False
-        for control,points in inputs.items():
+        if not isinstance(setting,dict) or setting.get('base_value') is None:
+            if not native_krita:
+                raise ValueError('Invalid MyPaint setting: '+key)
+            # libmypaint rejects this setting before writing the base.
+            malformed_settings += 1
+            continue
+        meta=SETTINGS[key];base=setting['base_value'];inputs=setting.get('inputs')
+        if type(base)not in(int,float)or not math.isfinite(base)or not meta['min']<=base<=meta['max']:
+            raise ValueError('Invalid MyPaint setting: '+key)
+        mappings=[]
+        partial = not isinstance(inputs, dict)
+        if partial:
+            if not native_krita or inputs is not None:
+                raise ValueError('Invalid MyPaint setting: '+key)
+            # A missing/null inputs field fails after writing the base.
+            malformed_settings += 1
+        for control,points in (inputs or {}).items():
             if control not in INPUTS:
-                # libmypaint applies the base and earlier mappings immediately,
-                # then stops this setting at the first unrecognized input.
+                # Earlier mapping writes survive rejection of this setting.
                 partial=True;partial_inputs+=1;break
+            if native_krita and not isinstance(points, list):
+                partial = True
+                malformed_settings += 1
+                break
             if not isinstance(points,list)or not(len(points)==0 or 2<=len(points)<=64):raise ValueError('Invalid MyPaint sensor: '+control)
             previous=-math.inf
             for p in points:
@@ -115,8 +132,10 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     # Krita ignores the parser's false result when applying embedded KPP
     # settings to its already-defaulted brush, but rejects standalone MYB.
     if not successful_settings and not embedded:raise ValueError('MyPaint standalone requires a known setting processed completely')
-    raw_krita=surface_policy=='krita-legacy-v1' and not embedded
-    radius_base=doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default'])
+    raw_krita=native_krita and not embedded
+    parsed_bases = {setting['id']: setting['base'] for setting in values}
+    radius_setting = SETTINGS['radius_logarithmic']
+    radius_base = parsed_bases.get(radius_setting['id'], radius_setting['default'])
     if raw_krita:
         recovered={SETTINGS[name]['id'] for name in ('radius_logarithmic','opaque','hardness')}
         for setting in values:
@@ -139,8 +158,7 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if ignored_paint:
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
-    rate=doc['settings'].get('dabs_per_second',{})
-    if rate.get('base_value',0)>0 or rate_inputs:
+    if parsed_bases.get(SETTINGS['dabs_per_second']['id'],0)>0 or rate_inputs:
         d['behavior']['timing']={'version':1,'rate':60,'ignoreDistanceSpacing':False}
     if preview is not None:
         im=Image.open(io.BytesIO(preview));im.load();thumbnail=preset_preview(im)
@@ -154,6 +172,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         notes.append(compatibility('mypaintConstantMappings','Pinned libmypaint reads these constant settings via their base values; validated sensor mappings are inert in the Grafetto bridge.','supported'))
     if unknown_settings:
         notes.append(compatibility('mypaintUnknownSettings',f'{unknown_settings} unknown settings ignored by the pinned libmypaint 1.6.1 parser; newer engines may interpret them.','approximate'))
+    if malformed_settings:
+        notes.append(compatibility('mypaintPartialSettings', f'{malformed_settings} malformed settings were skipped or stopped at the first unreadable field. Earlier native writes were retained.', 'approximate'))
     if partial_inputs:
         notes.append(compatibility('mypaintUnknownInput',f'{partial_inputs} settings stopped at an unknown input; their base and earlier mappings were retained, and later inputs were not applied as in pinned libmypaint 1.6.1.','approximate'))
     if ignored_lock_alpha:
@@ -162,7 +182,8 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
         from mypaint_sampling257 import apply_krita_sampling
         # loadFromDevice derives EraserMode from the libmypaint float base.
         # The KPP path reads its outer EraserMode independently.
-        eraser_base=doc['settings'].get('eraser',{}).get('base_value',SETTINGS['eraser']['default'])
+        eraser_setting = SETTINGS['eraser']
+        eraser_base = parsed_bases.get(eraser_setting['id'], eraser_setting['default'])
         if struct.unpack('f',struct.pack('f',eraser_base))[0]>=0.5:
             d['version']=255
             d['mypaint'].pop('surfacePolicy',None)

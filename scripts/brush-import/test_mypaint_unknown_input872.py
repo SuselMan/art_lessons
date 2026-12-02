@@ -4,7 +4,7 @@ from pathlib import Path
 from brush_contract import Catalog, finalize_identity
 from convert import portable_bundle
 from krita_import import preset
-from mypaint_import import mypaint_preset
+from mypaint_import import SETTINGS, could_register_raw_myb, mypaint_preset
 from test_krita import kpp
 
 def raw(settings):
@@ -91,3 +91,23 @@ class MyPaintUnknownInput872(unittest.TestCase):
      # MyPaintStrokePainter emits grafetto_mapping(..., 0) for the explicit
      # empty array; omitted pressure leaves from_defaults' mapping untouched.
      self.assertEqual(row['inputs'],expected)
+
+ def test_krita_continues_after_malformed_setting_and_keeps_prior_writes(self):
+  settings = {
+      'radius_logarithmic': False,
+      'dabs_per_second': {'base_value': 1},
+      'hardness': {'base_value': .5, 'inputs': {'pressure': [[0, 0], [1, .2]], 'speed1': 'invalid'}},
+      'opaque': {'base_value': .25, 'inputs': {}},
+  }
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = Catalog(Path(tmp))
+   for record in (embedded(raw(settings), catalog)[0],
+                  mypaint_preset(raw(settings), 'own.myb', catalog, surface_policy='krita-legacy-v1')):
+    rows = {row['id']: row for row in record['descriptor']['mypaint']['settings']}
+    self.assertNotIn(SETTINGS['radius_logarithmic']['id'], rows)
+    self.assertEqual(rows[SETTINGS['dabs_per_second']['id']]['base'], 1)
+    self.assertEqual(len(rows[SETTINGS['hardness']['id']]['inputs']), 1)
+    self.assertEqual(rows[SETTINGS['opaque']['id']]['base'], .25)
+    self.assertIn('timing', record['descriptor']['behavior'])
+  self.assertTrue(could_register_raw_myb(raw(settings)))
+  self.assertFalse(could_register_raw_myb(raw({'dabs_per_second': {'base_value': 1}})))
