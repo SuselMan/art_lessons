@@ -49,6 +49,7 @@ it('retains absolute angle as an offset for size-like controls',()=>{
  const c=combined('product',[])
  c.combine!.absolute={locked:false,angleOffset:0,curve:[[0,0],[1,1]]}
  expect(evaluate(c)).toBe(.5)
+ expect(brushDynamicValue(c,{...dab,sourceAngle:Math.PI},beginBrushBehavior(dab),.4)).toBe(1)
  expect(brushDynamicValue(c,{...dab,sourceAngle:Math.PI/2},beginBrushBehavior(dab),.4)).toBe(.75)
  c.combine!.absolute.locked=true
  const state=beginBrushBehavior({...dab,angle:Math.PI/4})

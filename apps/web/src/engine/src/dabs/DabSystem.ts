@@ -1166,7 +1166,7 @@ export class DabSystem {
     const history=native&&state.worldDistancePoint?{...state,worldDistancePoint:undefined}:state
     const factor=this.stationary195?.ignoreRate?1:this.timing?.rateDynamics?.reduce((value,control)=>{
       const strength=native?(control.combine?.constant??1):1
-      return value*strength*brushDynamicValue(control,dab,history,0,native?'native-size-absolute187-v1':undefined)
+      return value*strength*brushDynamicValue(control,dab,history,0)
     },1)??1
     return sourceTimingInterval(this.timing!.rate,this.stationary195&&this.timing!.rate===0?0:factor)
   }
@@ -1312,7 +1312,7 @@ export class DabSystem {
     if(marker&&marker.kind==='circleBand'&&marker.sizeDynamics){
       const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
       state.markerRandom=true
-      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0,'native-size-absolute187-v1'),dab.markerSourceScale!)
+      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0),dab.markerSourceScale!)
       dab.markerSourceScale=Math.min(1,Math.max(0,scale))
     }
     return dab

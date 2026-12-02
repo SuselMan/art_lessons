@@ -48,9 +48,9 @@ it('follows Krita HSV composition: size-like saturation, rotation-like hue with 
  const dab={...dabs[0],pressure:.5,angle:Math.PI/2}
  const state=beginBrushBehavior(dab)
  // (1-s)/2 + s*clamp(s*scaling)
- expect(brushDynamicValue(value,dab,state,0,undefined,'value')).toBeCloseTo(.2+.6*.3,12)
+ expect(brushDynamicValue(value,dab,state,0,'value')).toBeCloseTo(.2+.6*.3,12)
  // wrap(2*offset) with offset .75 -> -.5 -> normalized .25
- expect(brushDynamicValue(hue,dab,state,0,undefined,'hue')).toBeCloseTo(.25,12)
+ expect(brushDynamicValue(hue,dab,state,0,'hue')).toBeCloseTo(.25,12)
 })
 describe('v2 logical brush state', () => {
   it('retains native single-sensor scatter strength five and replays its placement',()=>{

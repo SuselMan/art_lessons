@@ -110,7 +110,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
-  const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index),brush.tip.profile?.kind==='circleBand'?'native-size-absolute187-v1':undefined),1) ?? 1
+  const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
   if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
     const diameter=input.markerSourceSize!*input.markerSourceScale!
     const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
@@ -350,7 +350,7 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
   const p=state.worldDistancePoint
   return (state.worldDistance??0)+(p?Math.hypot(dab.x-p.x,dab.y-p.y):0)
 }
-export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number,absolutePolicy?:'native-size-absolute187-v1', tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
+export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number, tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
   if (!d)
     return 1
   if(state.markerRandom && d.control==='random'){
@@ -362,14 +362,15 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){
     const c=d.combine,seed=Math.floor(clamp(random)*4294967295)>>>0
-    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),absolutePolicy,'scaling'))
+    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),'scaling'))
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
-    const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),absolutePolicy)-1,0)):1
+    const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i))-1,0)):1
     const constant=c.constant??1,a=c.absolute
     const direction=(a?.locked?state.firstAngle:dab.sourceAngle??dab.angle)/(2*Math.PI)+(a?.angleOffset??0)/360
-    const identity187=absolutePolicy==='native-size-absolute187-v1'&&a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
+    const identity=a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
+    // Krita skips the transfer for identity curves and preserves the exact upper endpoint.
     const rawAbsolute=.5+direction
-    const absolute=identity187?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
+    const absolute=identity?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
     // KisDarkenOption: darken amount is 1 - computeSizeLikeValue().
     if(c.policy==='native-darken-v1')return 1-clamp(constant*absolute*scaling*additive)
     // KisHSVOption: saturation/value use sizeLikeValue, hue rotationLikeValue.
@@ -432,7 +433,7 @@ export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescrip
   if(!profile)return 0
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const additive=profile.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0000+i))-1,0)
-  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),undefined,'scaling'))??[]
+  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),'scaling'))??[]
   const factor=!values.length?1:values.length===1?values[0]:profile.scalingMode==='sum'?values.reduce((a,b)=>a+b,0):profile.scalingMode==='max'?Math.max(...values):profile.scalingMode==='min'?Math.min(...values):profile.scalingMode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
   const scaling=values.length?2*factor-1:0
   const absolute=profile.absolute
@@ -692,7 +693,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const directionalDab = { ...dab, angle: direction }
   const seed = brushDabSeed(dab.x, dab.y, dab.pressure)
   const rand = (i: number): number => brushDabRandom(seed, i)
-  const dynamic = (target: BrushDynamicTarget, i: number, source = behavior): number => brushDynamicValue(source?.dynamics?.[target], directionalDab, state, rand(i),((brush.version===187||brush.version===189)&&target==='size'||mask190Role(brush,state.execution)!==undefined)?'native-size-absolute187-v1':undefined) * (source?.modulations?.[target] ?? []).reduce((factor, control, index) => factor * brushDynamicValue(control, directionalDab, state, rand(i + 67 + index),((brush.version===187||brush.version===189)&&target==='size'||mask190Role(brush,state.execution)!==undefined)?'native-size-absolute187-v1':undefined), 1)
+  const dynamic = (target: BrushDynamicTarget, i: number, source = behavior): number => brushDynamicValue(source?.dynamics?.[target], directionalDab, state, rand(i)) * (source?.modulations?.[target] ?? []).reduce((factor, control, index) => factor * brushDynamicValue(control, directionalDab, state, rand(i + 67 + index)), 1)
   // Native Pixel queries this option once per logical dab before deposition.
   const lightness = brush.version>=90 && brush.model==='stamp' && brush.tip.material && (behavior?.dynamics?.lightnessStrength || behavior?.modulations?.lightnessStrength?.length)
     ? clamp(brush.tip.material.strength*dynamic('lightnessStrength',0x65000)) : undefined
@@ -781,7 +782,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   // KisBrushOpResources: Darken transforms the selected colour, then HSV.
   const darkenFirst=behavior?.colorOrder==='darkenBeforeHsv'&&!!adjustment
   if(darkenFirst&&!options.geometryOnly){const shade=dynamic('brightness',28);sourceColor=sourceColor.map(v=>clamp(v*shade)) as [number,number,number]}
-  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),undefined,key)-1 : 0) as [number,number,number]) : sourceColor
+  const adjustedColor=adjustment ? hsvAdjustColor(sourceColor,...(['hue','saturation','value'] as const).map((key,i)=>adjustment[key] ? 2*brushDynamicValue(adjustment[key],directionalDab,state,rand(0xc0000+i),key)-1 : 0) as [number,number,number]) : sourceColor
   const tangentPoint=brush.version===209||brush.version===273&&brush.tangentNormal?.sharpnessChecked?(state.tangentPoint209??=tangentConstructorIsPoint195(brush,dab.sourceSize??dab.size)):brush.version===195&&!!mask190&&tangentConstructorIsPoint195(brush,dab.sourceSize!)
   if(brush.tangentNormal&&state.previous&&tangentPoint){
     const previous=state.previous,dx=dab.x-previous.x,dy=dab.y-previous.y,length=Math.hypot(dx,dy),group=state.dabSequence??0

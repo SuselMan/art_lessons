@@ -227,10 +227,10 @@ it('retains signed degree-axis input through combination and applies the limit a
  expect(brushDynamicValue(axis,tilted,state,0)).toBe(0)
  // strength=.5, sensor=.5 => (1-.5)/2 + .5*clamp(.5*.5) = .375.
  for(const target of ['saturation','value'] as const){
-  expect(brushDynamicValue({...axis,strength:.5},{...tilted,tiltX:30},state,0,undefined,target)).toBe(.375)
-  expect(brushDynamicValue({...axis,strength:.5},tilted,state,0,undefined,target)).toBe(.25)
+  expect(brushDynamicValue({...axis,strength:.5},{...tilted,tiltX:30},state,0,target)).toBe(.375)
+  expect(brushDynamicValue({...axis,strength:.5},tilted,state,0,target)).toBe(.25)
  }
- expect(brushDynamicValue({...axis,strength:.25},tilted,state,0,undefined,'hue')).toBe(.25)
- expect(brushDynamicValue({...axis,curve:{kind:'uniform',samples:[.25,1],preserveInputSign:true}},tilted,state,0,undefined,'scaling')).toBe(-.25)
+ expect(brushDynamicValue({...axis,strength:.25},tilted,state,0,'hue')).toBe(.25)
+ expect(brushDynamicValue({...axis,curve:{kind:'uniform',samples:[.25,1],preserveInputSign:true}},tilted,state,0,'scaling')).toBe(-.25)
  expect(brushDynamicValue({...axis,control:'kritaDeclination'},tilted,state,0)).toBe(0)
 })
