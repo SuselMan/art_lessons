@@ -1139,8 +1139,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
             && (stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
         || ['taper', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
         || d.behavior.mirror !== undefined
-          && ((d.tip.angle !== 0 && !(record(d.tip.animation) && d.tip.animation.geometry !== undefined))
-            || d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)
+          && (d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)
         || ['autoNoise', 'generatorSize'].some(k => record(d.tip) && d.tip[k] !== undefined))) return false
       if(d.behavior.clockRead!==undefined&&!mask190)return false
       if(!mask190&&d.behavior.dual&&(d.behavior.dual.brush.behavior?.clockRead!==undefined||d.behavior.dual.brush.version>=132&&hasTimeControl132(d.behavior.dual.brush.behavior))&&!isIndependentChildClock132Pair(d))return false

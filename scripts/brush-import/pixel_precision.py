@@ -60,8 +60,7 @@ def supports_pixel_precision(descriptor, policy):
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
         and not any(key in tip for key in _UNSUPPORTED_TIP)
         and ('mirror' not in behavior or
-             ((tip.get('angle') == 0 or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
-              and (rotation is None or isinstance(rotation, dict) and not any(rotation.get(axis) for axis in ('flipX', 'flipY')))))
+             rotation is None or isinstance(rotation, dict) and not any(rotation.get(axis) for axis in ('flipX', 'flipY')))
     )
 
 
