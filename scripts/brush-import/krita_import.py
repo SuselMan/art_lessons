@@ -3437,11 +3437,15 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         if any(n['status']=='unsupported'for n in result['compatibility'])or m.get('paintThickness')and m.get('colorRateComposite')=='erase'or m.get('algorithm')and d.get('behavior',{}).get('rendering',{}).get('blendMode')!='normal':raise ValueError('Whole native Color Smudge193 required')
         return result
     try:return _native_preset_transaction(catalog,legacy)
-    except ValueError:
-        if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise
+    except ValueError as error:legacy_error=error
+    timed=any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
     from native_smudge193 import lower_smudge193
     defaults=dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None,_hatching_source_capture=None,_sketch_source_capture=None);defaults.update(options)
-    return _native_preset_transaction(catalog,lambda:lower_smudge193(data,name,catalog,external,_preset_impl,defaults))
+    try:return _native_preset_transaction(catalog,lambda:lower_smudge193(data,name,catalog,external,_preset_impl,defaults))
+    except ValueError as error:
+        # Only timed Wash reaches Smudge193; other timers keep the legacy diagnosis.
+        if timed and str(error)=='Smudge193 excludes new timer families and non-native dual':raise legacy_error from None
+        raise
 
 
 

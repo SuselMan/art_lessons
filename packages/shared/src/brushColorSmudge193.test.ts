@@ -1,5 +1,5 @@
 import {describe,it,expect}from'vitest'
-import{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
+import{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,COLOR_SMUDGE193_WASH_COMPOSITES,resolveStationary195Role,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
 import{BRUSH_BLEND_MODES,type BrushBlendMode}from'./brushBehavior.js'
 import{filter147}from'./filterSmudge147.testFixture.js'
 import{library192,FILTER192_MASK,FILTER192_FRAME}from'./filterMask192.testFixture.js'
@@ -58,16 +58,26 @@ describe('#872 saved Color Smudge Wash',()=>{
   const legacy=wash();delete legacy.mixer!.algorithm;expect(isBrushLibrary(library192(legacy))).toBe(true)
   const plain=smudge(true);expect(isColorSmudge193Wash(plain)).toBe(false)
  })
- it('rejects overlay source, stamp colour, Lightness, erase and mismatched colour-rate ops',()=>{
+ it('admits overlay source, stamp colour and preset merge ops outside BrushBlendMode',()=>{
+  const overlay=wash('multiply');overlay.mixer!.source='projectionCanvas';expect(isBrushLibrary(library192(overlay))).toBe(true);expect(isColorSmudge193Wash(overlay)).toBe(true)
+  const stamp=wash();stamp.mixer!.algorithm='krita-stamp';stamp.tip={kind:'bitmap',hardness:1,aspect:1,angle:0,rotation:'fixed',mask:FILTER192_MASK,maskBounds:{x:0,y:0,width:1,height:1},color:{planes:[FILTER192_MASK,FILTER192_MASK,FILTER192_MASK]}};expect(isBrushLibrary(library192(stamp))).toBe(true)
+  for(const op of COLOR_SMUDGE193_WASH_COMPOSITES){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true);expect(isColorSmudge193Wash(d),op).toBe(true)}
+ })
+ it('admits airbrushed Wash as the stationary195 Smudge role',()=>{
+  const d=wash('screen');d.version=195;d.behavior!.timing={version:2,rate:20,hostRate:20,updateSpacingBetweenDabs:false,ignoreDistanceSpacing:false}
+  expect(resolveStationary195Role(d)).toMatchObject({family:'smudge'});expect(isBrushLibrary(library192(d))).toBe(true);expect(isColorSmudge193Wash(d)).toBe(true)
+ })
+ it('rejects Lightness, erase flag, misplaced merge ops and mismatched colour-rate ops',()=>{
   const edits:Array<(d:BrushDescriptor)=>void>=[
-   d=>{d.mixer!.source='projectionCanvas'},
    d=>{d.mixer!.algorithm='krita-stamp'},
    d=>{d.mixer!.paintThickness={value:.5,mode:'overlay'}},
    d=>{d.behavior!.erase=true},
    d=>{d.mixer!.colorRateComposite='normal'},
    d=>{d.behavior!.rendering!.accumulation='directOver'},
+   d=>{d.mixer!.washComposite='grainMerge';d.behavior!.rendering!.blendMode='multiply'},
+   d=>{d.mixer!.washComposite='dodge' as never},
+   d=>{d.mixer!.washComposite='erase';d.mixer!.colorRateComposite='normal';d.behavior!.rendering!.accumulation='directOver'},
   ]
   for(const[i,edit]of edits.entries()){const d=wash();edit(d);expect(isBrushLibrary(library192(d)),String(i)).toBe(false)}
  })
 })
-

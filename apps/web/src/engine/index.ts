@@ -3250,7 +3250,7 @@ export class PencilEngine implements PencilEngineAPI {
       brushMipCache: this._brushMipCache,
       createBrushScratch:()=>new RibbonStrokeScratch(this._ribbonScratchPool,false),
       paintBrushMask:(...args)=>this._brush.paintMask(...args),
-      openProjection:(source,target)=>this._openProjectionSource(source,target),
+      openProjection:(source,target,targetView)=>this._openProjectionSource(source,target,targetView),
       openGridBegin:(target,binding)=>this._openGridBegin(target,binding),
       openCanonicalBegin:(target,binding,capability)=>this._openCanonicalBegin(target,binding,capability),
       pinGridDestinations:(target,binding,tiles)=>this._pinGridDestinations(target,binding,tiles),
@@ -6071,13 +6071,13 @@ export class PencilEngine implements PencilEngineAPI {
     this._smudge.dropReplayChunks(buf, { userId: this._userId, strokeId: this._strokeId })
   }
 
-  private _openProjectionSource(source:BrushSourceContext,target:ILayerBuffer):ProjectionReadSession {
+  private _openProjectionSource(source:BrushSourceContext,target:ILayerBuffer,targetView?:{resolveVisible(rect:WorldRect):PaintTarget[]}):ProjectionReadSession {
     if(!source.projection)throw Error('Missing captured projection sources')
     const historical=this._projectionReadScope
     const targetId=historical?.layerId ?? [...this._layers].find(([,buffer])=>buffer===target)?.[0]
     const scope=historical ?? {beforeSeq:this._log.entries.length+1,target,layerId:targetId ?? '',store:{cache:new Map<string,HistoricalProjectionEntry>(),bytes:0}}
     return {layers:source.projection.map(item=>({opacity:item.opacity,buffer:{resolveVisible:rect=>{
-      if(item.id===targetId)return target.resolveVisible(rect)
+      if(item.id===targetId)return (targetView??target).resolveVisible(rect)
       // A source deleted after pen-down still belongs to this captured view;
       // reconstruct it within the same room instead of dropping its pixels.
       const buffer=historical ? this._historicalProjectionLayer(scope,item.id) : this._layers.get(item.id) ?? this._historicalProjectionLayer(scope,item.id)

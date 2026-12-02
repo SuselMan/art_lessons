@@ -723,12 +723,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   /** #872 Color Smudge Wash merge. Only the merge composite of the preset is kept;
    * the scratch already holds the alpha-darkened smudge result (physical ink). */
   presentColorSmudgeWash(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,source:BrushDescriptor,opacity:number):void{
-    const blendMode=source.behavior?.rendering?.blendMode??'normal'
-    const brush:BrushDescriptor={...source,markerComposite:undefined,wet:undefined,screentonePx:undefined,tangentNormal:undefined,sketch:undefined,spray:undefined,behavior:{...source.behavior!,dual:undefined,erase:false,rendering:{mode:'buildUp',accumulation:'alphaDarken',blendMode,wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+    const blendMode=source.behavior?.rendering?.blendMode??'normal',op=source.mixer?.washComposite
+    // Preset ops outside BrushBlendMode merge through the marker composite programs; erase is u_erase.
+    const marker=op&&op!=='erase'?op:undefined
+    const brush:BrushDescriptor={...source,markerComposite:marker,wet:undefined,screentonePx:undefined,tangentNormal:undefined,sketch:undefined,spray:undefined,behavior:{...source.behavior!,dual:undefined,erase:false,rendering:{mode:'buildUp',accumulation:'alphaDarken',blendMode,wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
     let extended:{program:WebGLProgram;uniforms:Uniforms;position:number}|undefined
-    if(blendMode==='hardMixPhotoshop'||blendMode==='kritaHardMix'){this.prepareCompositeEffects();extended=this.extendedComposite}
+    if(marker)this.prepareCompositeEffects(markerCompositeProgram(marker)==='native194')
+    else if(blendMode==='hardMixPhotoshop'||blendMode==='kritaHardMix'){this.prepareCompositeEffects();extended=this.extendedComposite}
     this.protectTextures(['g:cloud','g:grit'])
-    this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,false)
+    this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase')
   }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */

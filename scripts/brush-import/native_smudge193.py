@@ -14,7 +14,8 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     from brush_contract import compatibility,finalize_identity
     image=Image.open(io.BytesIO(data));image.load();root=xml(image.info['preset']);params={p.get('name'):p.text or''for p in root.findall('param')}
     if root.get('paintopid')!='colorsmudge':raise ValueError('Smudge193 requires genuine native Color Smudge root')
-    if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','MaskingBrush/Enabled')):raise ValueError('Smudge193 excludes new timer families and non-native dual')
+    if clock_enabled(params,'MaskingBrush/Enabled'):raise ValueError('Smudge193 excludes new timer families and non-native dual')
+    airbrush=any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))
     if numeric(params.get('SmudgeRateMode'),0)not in(0,1):raise ValueError('Unknown native Color Smudge strategy')
     raw_mode=params.get('CompositeOp','normal');composite=NATIVE_MODES.get(raw_mode)
     erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
@@ -26,7 +27,9 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
     from brush_numeric import qt_paintop_action
     wash=action_node is not None and qt_paintop_action(_qt_guard_text(action_node) or '',bytearray=action_node.get('type')=='bytearray')=='2'
-    if wash and composite not in BLENDS:raise ValueError('Saved Color Smudge Wash has no Grafetto merge for composite '+composite)
+    # Timed Wash has no legacy pigment form; the host timer wraps this whole role (lower_timing195).
+    from native_timing195 import TIMING195
+    if airbrush and not(wash and TIMING195.get()):raise ValueError('Smudge193 excludes new timer families and non-native dual')
     # Only the private bridge substitutes foreground composite with normal. It
     # is restored as FOREGROUND ONLY after the existing native strategy parser.
     values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','FlowValue':'1','PressureFlow':'false','PressureSoftness':'false','PressureSharpness':'false','SoftnessValue':'1'}
@@ -58,12 +61,14 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     if m.get('source')not in('previousCanvas','projectionCanvas'):raise ValueError('Smudge193 missing actual canvas strategy')
     m['colorRateComposite']=composite;b['rendering']['blendMode']='normal';b['rendering']['accumulation']='directOver'
     if wash:
-        # Overlay mode samples the image projection, not the stroke device; Lightness and
-        # stamp keep their own layer-coupled transfers.
-        if m.get('source')!='previousCanvas':raise ValueError('Saved Color Smudge Wash with overlay smudge mode is unsupported')
-        if m.get('algorithm')=='krita-stamp'or'material'in d['tip']or'paintThickness'in m:raise ValueError('Saved Color Smudge Wash with stamp colour or Lightness is unsupported')
-        m['colorRateComposite']='alphaDarken';b['rendering']['blendMode']=composite;b['rendering']['accumulation']='alphaDarken'
-    if composite=='erase':b['erase']=True
+        # KisPainterBasedStrokeStrategy drops the interstroke factory for indirect strokes,
+        # so KisColorSmudgeStrategyLightness has no overlay device to read (null in Krita).
+        if'material'in d['tip']or'paintThickness'in m:raise ValueError('Saved Color Smudge Wash with Lightness has no interstroke data in Krita')
+        # Colour rate uses the indirect painter op; the preset op (eraser included) merges the stroke.
+        m['colorRateComposite']='alphaDarken';b['rendering']['accumulation']='alphaDarken'
+        if composite in BLENDS:b['rendering']['blendMode']=composite
+        else:m['washComposite']=composite
+    if composite=='erase'and not wash:b['erase']=True
     b.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
     d['flow']=1;d['flowPer']='stamp';d['flowByPressure']=[[0,1],[1,1]]
     for field in('dynamics','modulations'):

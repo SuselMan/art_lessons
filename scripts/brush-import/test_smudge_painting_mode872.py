@@ -6,8 +6,8 @@ from color_smudge193 import scope193
 class SmudgePaintingMode872Tests(unittest.TestCase):
     brush=foreground_fixture.LegacyForegroundTests.brush
 
-    def imported(self,extra):
-        c=self.brush({'SmudgeRateUseNewEngine':'true',**extra})
+    def imported(self,extra,definition=None):
+        c=self.brush({'SmudgeRateUseNewEngine':'true',**extra},*([definition]if definition else[]))
         if not c.brushes:return None,[r for s in c.skipped for r in s['reasons']]
         b=c.brushes[0]
         return {k:v for k,v in b['descriptor'].items() if k!='id'},[n for n in b['compatibility'] if n['feature']=='colorSmudgePaintingMode']
@@ -30,16 +30,41 @@ class SmudgePaintingMode872Tests(unittest.TestCase):
         self.assertEqual(d['behavior']['rendering']['blendMode'],'multiply')
         plain193,_=self.imported({'CompositeOp':'multiply'})
         self.assertEqual((plain193['mixer']['colorRateComposite'],plain193['behavior']['rendering']['accumulation']),('multiply','directOver'))
-        for edit in (lambda x:x['mixer'].update(colorRateComposite='normal'),lambda x:x['mixer'].update(source='projectionCanvas'),
+        for edit in (lambda x:x['mixer'].update(colorRateComposite='normal'),lambda x:x['mixer'].update(washComposite='grainMerge'),
                      lambda x:x['behavior']['rendering'].update(blendMode='erase'),lambda x:x['behavior'].update(erase=True)):
             bad={**d,'mixer':dict(d['mixer']),'behavior':{**d['behavior'],'rendering':dict(d['behavior']['rendering'])}};edit(bad)
             self.assertFalse(scope193(bad))
         plain193['mixer']['colorRateComposite']='alphaDarken';self.assertFalse(scope193(plain193))
 
-    def test_unrepresented_wash_combinations_are_rejected(self):
-        for extra,reason in (({'MergedPaint':'true'},'overlay'),({'EraserMode':'true'},'erase'),({'CompositeOp':'grain_merge'},'grainMerge')):
+    def test_overlay_erase_and_extra_merge_ops_import(self):
+        for extra,source,blend,op in (({'MergedPaint':'true'},'projectionCanvas','normal',None),({'EraserMode':'true'},'previousCanvas','normal','erase'),
+                                      ({'CompositeOp':'grain_merge'},'previousCanvas','normal','grainMerge'),({'CompositeOp':'negation'},'previousCanvas','normal','negation'),
+                                      ({'CompositeOp':'parallel'},'previousCanvas','normal','parallel'),({'CompositeOp':'behind'},'previousCanvas','normal','behind'),
+                                      ({'CompositeOp':'grain_extract','MergedPaint':'true'},'projectionCanvas','normal','grainExtract')):
             with self.subTest(extra=extra):
-                d,reasons=self.imported({'PaintOpAction':'2',**extra})
-                self.assertIsNone(d);self.assertTrue(any(reason in r for r in reasons),reasons)
+                d,_=self.imported({'PaintOpAction':'2',**extra})
+                self.assertIsNotNone(d)
+                self.assertEqual((d['version'],d['mixer']['source'],d['behavior']['rendering']['blendMode'],d['mixer'].get('washComposite'),d['behavior'].get('erase')),(193,source,blend,op,None))
+                self.assertTrue(scope193(d))
+        # Without Wash the eraser keeps its direct foreground role.
+        d,_=self.imported({'EraserMode':'true'})
+        self.assertEqual((d['mixer']['colorRateComposite'],d['behavior'].get('erase'),'washComposite'in d['mixer']),('erase',True,False))
+
+    def test_stamp_colour_imports_and_lightness_stays_rejected(self):
+        tip=lambda app:'<Brush type="png_brush" filename="tip.png" brushApplication="'+app+'" AdjustmentVersion="2"/>'
+        for app in('1','3'):
+            d,_=self.imported({'PaintOpAction':'2'},tip(app))
+            self.assertEqual((d['version'],d['mixer']['algorithm'],d['mixer']['colorRateComposite'],'color'in d['tip']),(193,'krita-stamp','alphaDarken',True))
+        d,reasons=self.imported({'PaintOpAction':'2'},tip('2'))
+        self.assertIsNone(d);self.assertTrue(any('Lightness has no interstroke data'in r for r in reasons),reasons)
+
+    def test_airbrushed_wash_is_timed_smudge193(self):
+        air={'PaintOpSettings/isAirbrushing':'true','PaintOpSettings/rate':'20'}
+        d,_=self.imported({'PaintOpAction':'2','CompositeOp':'grain_merge',**air})
+        self.assertEqual((d['version'],d['behavior']['timing']['rate'],d['behavior']['rendering']['accumulation'],d['mixer']['washComposite']),(195,20.0,'alphaDarken','grainMerge'))
+        self.assertTrue(scope193(d,clock195=True))
+        # Build-up airbrush keeps its legacy timed form and its legacy diagnosis.
+        d,_=self.imported(air);self.assertEqual((d['version'],d['behavior']['rendering'].get('accumulation')),(195,None))
+        d,reasons=self.imported({'EraserMode':'true',**air});self.assertIsNone(d);self.assertTrue(any('EraserMode with masking or airbrush'in r for r in reasons),reasons)
 
 if __name__=='__main__':unittest.main()

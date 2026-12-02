@@ -4,6 +4,8 @@ import math
 COMPONENT193=ContextVar('native_color_smudge193',default=False)
 BLENDS=('normal','multiply','screen','overlay','darken','lighten','colorBurn','linearBurn','colorDodge','add','subtract','difference','exclusion','softLight','hardLight','divide','linearLight','vividLight','pinLight','hardMix','darkerColor','lighterColor','hue','saturation','color','luminosity','hardMixPhotoshop','kritaHardMix')
 COMPOSITES=(*BLENDS,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind')
+# Wash merge ops outside BLENDS; rendering.blendMode stays normal.
+WASH_COMPOSITES=('grainMerge','grainExtract','negation','parallel','behind','erase')
 NATIVE_MODES={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','soft_light_svg':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix','hard_mix_photoshop':'hardMixPhotoshop','darker color':'darkerColor','lighter color':'lighterColor','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','erase':'erase','destination-out':'erase'}
 NATIVE_MODES['parallel']='parallel'
 NATIVE_MODES['behind']='behind'
@@ -17,8 +19,10 @@ def scope193(d,*,clock195=False):
     # Saved Wash: alpha-darken stroke scratch merged with the preset composite.
     wash=obj(r)and r.get('accumulation')=='alphaDarken'
     if not obj(r)or r.get('mode')!='buildUp'or r.get('blendMode')not in(BLENDS if wash else('normal',))or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('accumulation')not in('directOver','alphaDarken')or r.get('gammaCorrect')is True or r.get('luminance')is True:return False
-    if set(m)-{'load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness'}or m.get('load')!=0 or m.get('initialLoad')!=0 or not unit(m.get('pickup'))or m.get('strength')!=1 or m.get('source')not in('previousCanvas','projectionCanvas')or type(m.get('smearAlpha'))is not bool or m.get('colorRateComposite')not in(('alphaDarken',)if wash else COMPOSITES):return False
-    if wash and(m.get('source')!='previousCanvas'or m.get('algorithm')=='krita-stamp'or'material'in t or'paintThickness'in m or b.get('erase')is True):return False
+    if set(m)-{'load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness','washComposite'}or m.get('load')!=0 or m.get('initialLoad')!=0 or not unit(m.get('pickup'))or m.get('strength')!=1 or m.get('source')not in('previousCanvas','projectionCanvas')or type(m.get('smearAlpha'))is not bool or m.get('colorRateComposite')not in(('alphaDarken',)if wash else COMPOSITES):return False
+    # Lightness stays out: Krita drops interstroke data for indirect strokes.
+    if wash and('material'in t or'paintThickness'in m or b.get('erase')is True):return False
+    if 'washComposite'in m and(not wash or m['washComposite']not in WASH_COMPOSITES or r.get('blendMode')!='normal'):return False
     if 'algorithm'in m and m['algorithm']not in('krita-mask','krita-stamp'):return False
     if m.get('algorithm')=='krita-stamp'and'color'not in t or'color'in t and m.get('algorithm')!='krita-stamp':return False
     if 'material'in t and(not obj(t['material'])or t['material'].get('kind')!='lightness'or t['material'].get('strength')!=1 or m.get('algorithm')!='krita-mask'or m.get('source')!='previousCanvas'or'paintThickness'not in m):return False

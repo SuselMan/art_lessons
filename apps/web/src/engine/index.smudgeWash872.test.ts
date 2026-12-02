@@ -1,18 +1,21 @@
 import {expect,it,vi} from 'vitest'
-import {type BrushDescriptor,type Dab} from '@grafetto/shared'
+import {createBrushRandomStrokeId,createBrushSourceNonce,type BrushDescriptor,type BrushSourceContext,type Dab} from '@grafetto/shared'
+import type {CanvasProjectionSampler,ProjectionSampleLayer} from './src/raster/CanvasProjectionSampler'
+import type {AccumulationBuffer} from './src/buffers/AccumulationBuffer'
 import {digitalBrushFromPreset} from './src/presets/digitalBrushPresets'
 import {installBrushLibrary} from './brushLibrary'
 import {createTestEngine,dab,expectPixelsEqual,fillStroke,makeLayerAdd,makeStroke,paperReady,readLayerPixels,simulateStroke} from './testing/engineTestUtils'
 
 // #872: saved Krita Color Smudge Wash paints through a stroke-local scratch.
 let serial=0x872000
-function brush(wash:boolean,blendMode:'normal'|'multiply'='normal'):BrushDescriptor{
+function brush(wash:boolean,blendMode:'normal'|'multiply'='normal',edit?:(b:BrushDescriptor)=>void):BrushDescriptor{
  const b=structuredClone(digitalBrushFromPreset('hard-round'))
  b.id='imported-'+(++serial).toString(16).padStart(24,'0');b.version=193;b.model='mixer';b.paperInteraction=0
  b.flow=1;b.flowPer='stamp';b.flowByPressure=[[0,1],[1,1]];b.opacityByPressure=[[0,1],[1,1]];b.sizeByPressure=[[0,1],[1,1]]
  b.tip={kind:'procedural',hardness:1,aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:true}}
  b.behavior={version:2,rendering:{mode:'buildUp',accumulation:wash?'alphaDarken':'directOver',blendMode,wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
  b.mixer={load:0,initialLoad:0,pickup:.7,strength:1,source:'previousCanvas',smearAlpha:true,foreground:{rate:.6},algorithm:'krita-mask',colorRateComposite:wash?'alphaDarken':'normal'}
+ edit?.(b)
  installBrushLibrary({schemaVersion:1,brushes:[{name:'Wash872',source:'qa',warnings:[],descriptor:b}],assets:[],skipped:[]})
  return b
 }
@@ -69,4 +72,34 @@ it('live Wash authoring uses its stroke scratch and equals its committed replay'
   for(const o of live.getOperations())peer.appendOperation(o,'remote')
   expectPixelsEqual(readLayerPixels(live,'ink'),readLayerPixels(peer,'ink'))
  }finally{live.destroy();peer.destroy()}
+})
+
+it('overlay Wash reads the target slot as pre-stroke layer plus raw stroke, not the merged layer',async()=>{
+ const e=await setup(),b=brush(true,'multiply',d=>{d.mixer!.source='projectionCanvas'})
+ try{
+  const s=spies(e),reader=e['_smudge'] as unknown as {projectionSampler:CanvasProjectionSampler},seen:AccumulationBuffer[][]=[]
+  vi.spyOn(reader.projectionSampler,'gather').mockImplementation((patch:AccumulationBuffer,rect,layers:readonly ProjectionSampleLayer[])=>{seen.push(layers[0].buffer.resolveVisible(rect).map(t=>t.buffer));patch.clear()})
+  const source:BrushSourceContext={version:1,projection:[{id:'ink',opacity:1}]},seeds={version:1 as const,sequentialSeed:1,strokeSeed:2}
+  const strokeId=createBrushRandomStrokeId(createBrushSourceNonce('wash_overlay_872',source),seeds)
+  e.appendOperation(makeStroke('peer','ink',line().map(d=>({...d,opacity:.4})),{tool:'digitalBrush',preset:preset(b),color:[1,0,0],strokeId,brushRandom:seeds,brushSource:source,strokeEnd:true}),'remote')
+  const layerTiles=new Set(e['_layers'].get('ink')!.resolveVisible({minX:0,minY:0,maxX:64,maxY:64}).map(t=>t.buffer))
+  expect(seen.length).toBeGreaterThan(1)
+  // After the first dab the target slot is an overlay copy, never the merged layer tile.
+  expect(seen.slice(1).flat().some(buffer=>!layerTiles.has(buffer))).toBe(true)
+  const calls=s.present.mock.calls as unknown as [unknown,unknown,unknown,unknown,BrushDescriptor,number][]
+  const overlay=calls.filter(c=>c[4].behavior!.rendering!.blendMode==='normal'),merge=calls.filter(c=>c[4].behavior!.rendering!.blendMode==='multiply')
+  expect(overlay.length).toBeGreaterThan(0);for(const c of overlay)expect(c[5]).toBe(1)
+  expect(merge).toHaveLength(1);expect(merge[0][5]).toBeCloseTo(.4)
+ }finally{e.destroy()}
+})
+it('Wash eraser and merge ops outside BrushBlendMode reach the final stroke composite',async()=>{
+ for(const op of['erase','grainMerge','parallel']as const){
+  const e=await setup(),b=brush(true,'normal',d=>{d.mixer!.washComposite=op})
+  try{
+   const tile=vi.spyOn(e['_brush']['behavior'] as unknown as {presentStrokeTile:(...a:unknown[])=>void},'presentStrokeTile')
+   e.appendOperation(makeStroke('peer','ink',line(),{tool:'digitalBrush',preset:preset(b),color:[1,0,0],strokeId:'wash872',strokeEnd:true}),'remote')
+   expect(tile.mock.calls.length,op).toBeGreaterThan(0)
+   for(const c of tile.mock.calls){expect((c[5] as BrushDescriptor).markerComposite,op).toBe(op==='erase'?undefined:op);expect(c[12],op).toBe(op==='erase')}
+  }finally{e.destroy()}
+ }
 })

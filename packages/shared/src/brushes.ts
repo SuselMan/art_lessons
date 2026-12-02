@@ -38,7 +38,7 @@ import {hasHatchingTexture222Scope,hasHatchingWash223Scope,hasHatchingOpaqueWash
 import{hasSketch194Scope,hasSpray194Scope,isSketchSpray194Component}from'./brushSketchSpray194.js'
 export{hasSketch194Scope,hasSpray194Scope,hasSketchSpray194Scope,isSketchSpray194Component,type SketchSprayComposite194}from'./brushSketchSpray194.js'
 import{hasColorSmudge193Scope,isColorSmudge193Wash}from'./brushColorSmudge193.js'
-export{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,type ColorSmudgeComposite193}from'./brushColorSmudge193.js'
+export{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,COLOR_SMUDGE193_WASH_COMPOSITES,type ColorSmudgeComposite193,type ColorSmudgeWashComposite193}from'./brushColorSmudge193.js'
 import{hasFilterMask192Scope}from'./brushFilterMask192.js'
 export{hasFilterMask192Scope,isFilterMask192Payload,isFilterComposite192,type FilterMask192Policy,type FilterComposite192}from'./brushFilterMask192.js'
 import{isTextureCombinations191Scope,isTextureCombinations191MaskScope,isTextureCombinations191Component}from'./brushTextureCombinations191.js'
@@ -475,6 +475,8 @@ export interface BrushDescriptor {
     algorithm?: 'krita-mask' | 'krita-stamp'
     /** Native foreground-only operation; final canvas transfer remains COPY. */
     colorRateComposite?: import('./brushColorSmudge193.js').ColorSmudgeComposite193
+    /** Color Smudge Wash merge op without a BrushBlendMode. */
+    washComposite?: import('./brushColorSmudge193.js').ColorSmudgeWashComposite193
     /** Uniform previous-canvas area mean. Fixed64 sample cap. */
     sampling?: { mode: 'uniformMean' | 'adaptiveMean' | 'maskMean'; radius: number; radiusDynamics?: BrushDynamic[] }
     /** Source-over foreground added to sampled canvas before masked transfer.

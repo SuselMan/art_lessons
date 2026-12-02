@@ -151,7 +151,8 @@ export interface SmudgeContext {
   assertGridWashPrepared?():void
   borrowRequestWash?():BorrowedGridWash
   gridResourcesReleased?():void
-  openProjection?(source:NonNullable<BrushExecutionContext['brushSource']>,target:ILayerBuffer):ProjectionReadSession
+  /** targetView replaces the target layer's slot in the captured projection. */
+  openProjection?(source:NonNullable<BrushExecutionContext['brushSource']>,target:ILayerBuffer,targetView?:{resolveVisible(rect:WorldRect):PaintTarget[]}):ProjectionReadSession
 
   readonly brushMipCache?: BrushMipCache
   createBrushScratch(): RibbonStrokeScratch
@@ -571,17 +572,33 @@ export class SmudgePainter {
     // the engine's _paintDabs doc comment on this parameter).
     if (paint?.brush) { assertBrushExecutionContext(paint.brush,execution); assertBrushSourceInputs(paint.brush,dabs,undefined,execution); if((usesNativeSmudgeFeatures(paint.brush)||usesNativeSmudgeTexture(paint.brush)&&paint.brush.texture?.application)&&!this.texture191Transfers.has(this.texture191Family(paint.brush)))throw Error('Texture191 transfer was not prepared');if(!usesNativeSmudgeTexture(paint.brush)&&!usesNativeSmudgeFeatures(paint.brush)&&usesColorSmudgeTexture(paint.brush)&&!this.colorSmudgeTextureTransfer)throw Error('Modern texture103 was not prepared') }
     if (target instanceof AccumulationBuffer) return
-    const projectionRead=paint?.brush?.mixer?.source==='projectionCanvas' ? this.ctx.openProjection?.(execution!.brushSource!,target) : undefined
+    // Krita indirect painting: dabs read and write an empty stroke device; the
+    // device is merged once over the pre-stroke layer with the preset composite/opacity.
+    const wash=!!paint?.brush&&isColorSmudge193Wash(paint.brush)
+    if(wash&&(!washScratch||!this.ctx.presentColorSmudgeWash))throw Error('Color Smudge Wash requires its stroke scratch')
+    // Wash overlay mode (KisColorSmudgeStrategyWithOverlay): the image overlay holds the
+    // pre-stroke projection plus this stroke's raw dabs, not the merged stroke.
+    const washOverlays=new Map<AccumulationBuffer,{buffer:AccumulationBuffer;stale:boolean}>()
+    const washView=wash&&paint!.brush!.mixer?.source==='projectionCanvas'?{resolveVisible:(rect:WorldRect)=>target.resolveVisible(rect).map(tile=>{
+      const entry=washScratch!.peek(tile.buffer)
+      if(!entry)return tile
+      let overlay=washOverlays.get(tile.buffer)
+      if(!overlay){overlay={buffer:this.acquireScratch(tile.buffer.width,tile.buffer.height),stale:true};washOverlays.set(tile.buffer,overlay)}
+      if(overlay.stale){
+        const source=paint!.brush!,raw:BrushDescriptor={...source,mixer:{...source.mixer!,washComposite:undefined},behavior:{...source.behavior!,rendering:{...source.behavior!.rendering!,blendMode:'normal'}}}
+        const bounds={minX:tile.originX,minY:tile.originY,maxX:tile.originX+tile.buffer.width,maxY:tile.originY+tile.buffer.height}
+        this.ctx.presentColorSmudgeWash!({...tile,buffer:overlay.buffer},bounds,entry.original,entry.coverage,raw,1)
+        overlay.stale=false
+      }
+      return {...tile,buffer:overlay.buffer}
+    })}:undefined
+    const projectionRead=paint?.brush?.mixer?.source==='projectionCanvas' ? (washView?this.ctx.openProjection?.(execution!.brushSource!,target,washView):this.ctx.openProjection?.(execution!.brushSource!,target)) : undefined
     let releaseTextures:(()=>void)|undefined,failed=false
     try {
     const projection=projectionRead?.layers
     if(paint?.brush?.mixer?.source==='projectionCanvas' && !projection)throw Error('Projection source reader unavailable')
     const materialOwners=new WeakMap<AccumulationBuffer,PaintTarget>()
     const material=!!paint?.brush?.mixer?.paintThickness
-    // Krita indirect painting: dabs read and write an empty stroke device; the
-    // device is merged once over the pre-stroke layer with the preset composite/opacity.
-    const wash=!!paint?.brush&&isColorSmudge193Wash(paint.brush)
-    if(wash&&(!washScratch||!this.ctx.presentColorSmudgeWash))throw Error('Color Smudge Wash requires its stroke scratch')
     const washOpacity=wash&&dabs.length?Math.max(0,Math.min(1,dabs[0].opacity)):1
     if(wash){dabs=dabs.map(dab=>({...dab,opacity:1}));if(prevDab)prevDab={...prevDab,opacity:1}}
     let washDirty:WorldRect|undefined
@@ -589,7 +606,7 @@ export class SmudgePainter {
     const layer:SmudgeLayer=wash ? {
       resolveForPaint:washTiles,
       resolveForRead:washTiles,
-      markContentPainted:rect=>{washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
+      markContentPainted:rect=>{for(const overlay of washOverlays.values())overlay.stale=true;washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
     } : material ? {
       resolveForPaint:rect=>target.resolveForPaint(rect).map(tile=>{
         const color=tile.buffer.ensureColorSmudge().color;materialOwners.set(color,tile)
@@ -634,6 +651,7 @@ export class SmudgePainter {
       let cleanupFailed=false,cleanupError:unknown
       try { releaseTextures?.() } catch(error) { cleanupFailed=true;cleanupError=error }
       try { projectionRead?.release() } catch(error) { if(!cleanupFailed){cleanupFailed=true;cleanupError=error} }
+      for(const overlay of washOverlays.values())try { this.releaseScratch(overlay.buffer) } catch(error) { if(!cleanupFailed){cleanupFailed=true;cleanupError=error} }
       if(!failed&&cleanupFailed)throw cleanupError
     }
   }
