@@ -7,14 +7,17 @@ from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
 
+def root_filter_properties(root):
+    config = root.find('filterconfig')
+    nodes = config.findall('param') if config is not None else []
+    # Qt uses the last occurrence and concatenates descendant text.
+    return {p.get('name', ''): p for p in nodes}
+
+
 def read_root_filter_config(root):
     """Read direct string properties and textual QByteArray values."""
-    config=root.find('filterconfig')
-    nodes=config.findall('param') if config is not None else []
-    # Qt uses the last occurrence and concatenates descendant text.
-    effective = {p.get('name', ''): p for p in nodes}
     properties = {}
-    for key, node in effective.items():
+    for key, node in root_filter_properties(root).items():
         value = ''.join(node.itertext())
         if node.get('type') == 'bytearray':
             try:

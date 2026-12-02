@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
 from filter_mask192 import FILTER192,MODES,validate_filter192
-from krita_filter import read_root_filter_config
+from krita_filter import read_root_filter_config, root_filter_properties
 
 def _qt_int_strict(value):
     if not isinstance(value,str):raise ValueError('Invalid Filter integer')
@@ -861,12 +861,11 @@ def _spatial_filter_config(root,filter_id):
     import base64
     import math
     from brush_numeric import qt_text_int
-    config=root.find('filterconfig')
-    props={} if config is None else {p.get('name'):p for p in config.findall('param')}
+    props = root_filter_properties(root)
+
     def read(key):
-        node=props[key]
-        raw=node.text or ''
-        if len(node):raise ValueError('Nested spatial Filter property: '+key)
+        node = props[key]
+        raw = ''.join(node.itertext())
         if node.get('type')=='bytearray':
             raw=base64.b64decode(''.join(raw.split()),validate=True).partition(b'\0')[0].decode('latin-1')
         return raw,node.get('type')=='bytearray'
