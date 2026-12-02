@@ -123,7 +123,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     validate_behavior190(b,dynamics_validator,native195=native195,wide_deform=wide_deform,marker=native195 and d.get('tip',{}).get('profile',{}).get('kind')=='circleBand')
     if role_validator:profile_validator(d,parent=parent,texture191=True)
     else:profile_validator(d,parent=parent)
-    validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None,native195=native195)
+    validate_descriptor190_primitives(d,asset_sizes,texture191=role_validator is not None or parent is not None,native195=native195)
     animation=tip.get('animation');frames=[tip.get('mask')]
     if animation is not None:
         from gih_dimensions import valid_pipe_cells

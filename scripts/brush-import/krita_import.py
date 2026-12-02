@@ -2654,7 +2654,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         texture_strength_enabled=enabled(params.get('PressureTexture/Strength/'))
         texture_strength=clamp(numeric(params.get('Texture/Strength/Value'),1)) if texture_strength_enabled else 1
         texture_modes={0:'multiply',1:'subtract',4:'darken',5:'overlay',6:'colorDodge',7:'colorBurn',8:'linearDodge',9:'linearBurn',10:'hardMixPhotoshop',11:'hardMixSofterPhotoshop'}
-        if COMPONENT191.get():texture_modes.update({12:'height',13:'linearHeight',14:'heightPhotoshop',15:'linearHeightPhotoshop'})
+        if COMPONENT191.get() or COMPONENT190.get() and _masking_painter:texture_modes.update({12:'height',13:'linearHeight',14:'heightPhotoshop',15:'linearHeightPhotoshop'})
         texture_supported=texture_mode in (0,1)or(engine=='paintbrush'and _allow_texture_material and texture_mode in(2,3))or(engine in('paintbrush','colorsmudge')and texture_mode in texture_modes)
         if texture_supported:
             prefix='Texture/Pattern/'
