@@ -427,7 +427,7 @@ def _spatial_filter_config(root,filter_id):
     return dict(version=3,kind='randomPick',level=bounded('level',50,0,100),opacity=bounded('opacity',100,0,100),
                 windowsize=window,seeds=[integer(key,None) for key in ('seedThreshold','seedH','seedV')])
 
-def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None):
+def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,gradient_resources=None):
     from krita_import import _preset_impl,xml,enabled,numeric
     from krita_filter import _legacy_filter_preset
     from independent_mask190 import COMPONENT190
@@ -446,7 +446,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None)
     for key,value in values.items():
         if key.startswith('Filter/')or key in('brush_definition','CompositeOp','EraserMode'):ET.SubElement(kernel,'param',name=key).text=value
     if params.get('Filter/id')=='gradientmap':
-        f = _gradient_map(root, external, resolve_pattern)
+        f = _gradient_map(root, external if gradient_resources is None else gradient_resources, resolve_pattern)
     elif params.get('Filter/id')=='blur':
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.

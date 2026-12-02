@@ -943,6 +943,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     pattern_external = _pattern_bundle_resources(external)
     archive_external = _archive_resource_keys(external)
     abr_external = _abr_bundle_resources(external)
+    gradient_external = getattr(external, 'gradient_resources', {})
     if COMPONENT190.get():
         def native_resource190(key):
             value=external[key]
@@ -951,6 +952,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     else:resources=dict(external)
     resources = _BundleResources(resources, pattern_external, abr_external)
     resources.archive_keys.update(archive_external)
+    resources.gradient_resources.update(gradient_external)
+    reference_gradients = {}
     reference_resources = {}
     reference_resource_names = {}
     reference_resource_types = {}
@@ -968,6 +971,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         pattern = resource_type == 'patterns'
         pool = {key: value for key, value in external.items() if not resource_type
                 or in_namespace(key, resource_type)}
+        if resource_type == 'gradients':
+            pool = {key: value for key, value in pool.items()
+                    if 'gradients' in PurePosixPath(key).parts[:-1]
+                    and PurePosixPath(key).suffix.lower() in ('.svg', '.ggr')}
+            for key, value in gradient_external.items():
+                pool.setdefault(key, value)
         if pattern:
             # Pattern lookup must not consider a brush, gradient, or other
             # typed bundle member just because it shares the checksum. A
@@ -1039,6 +1048,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # Resource filenames are local to the type, including side-loaded
         # files forwarded to child presets through the external map.
         resource_type = resource.get('type')
+        if resource_type == 'gradients':
+            key = 'gradients/' + PurePosixPath(filename).name
+            if key in reference_gradients and reference_gradients[key] != payload:
+                raise ValueError('Conflicting Krita gradient resource reference: ' + key)
+            reference_gradients[key] = payload
+            resources.gradient_resources[key] = payload
+            continue
         key = filename
         if resource_type in ('patterns', 'brushes') and not filename.startswith(resource_type + '/'):
             key = resource_type + '/' + filename
@@ -1313,7 +1329,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate',source_clock=adapter_source_clock))
     if engine == 'filter':
         from krita_filter import filter_preset
-        return with_resource_notes(filter_preset(data,root,params,name,catalog,external,resolve_pattern=resource))
+        return with_resource_notes(filter_preset(data,root,params,name,catalog,external,resolve_pattern=resource,gradient_resources=resources))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
         return with_resource_notes(deform_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
