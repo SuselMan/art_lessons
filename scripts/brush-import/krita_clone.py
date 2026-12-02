@@ -5,6 +5,14 @@ import xml.etree.ElementTree as ET
 from PIL import Image,PngImagePlugin
 from brush_contract import finalize_identity,compatibility
 
+from color_smudge193 import BLENDS, NATIVE_MODES
+from krita_experiment import EXPERIMENT_RGB_MODES
+
+CLONE_COMPOSITES = (frozenset(BLENDS) | frozenset(EXPERIMENT_RGB_MODES.values())) - {
+    'normal', 'pixelCopy', 'pixelDestinationIn', 'pixelDestinationAtop',
+}
+
+
 def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,source_clock=False):
     from krita_import import preset,enabled,_qt_guard_text
     # KisDuplicateOptionData reads these with QVariant::toBool, including
@@ -25,7 +33,11 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
     projection=source_flag('CloneFromProjection')
     composite=params.get('CompositeOp','normal')
     erase=_native_bool(params,'EraserMode') or composite=='erase'
-    if not erase and composite!='normal':raise ValueError('Clone requires normal OVER or erase')
+    merge_mode = None
+    if not erase and composite != 'normal':
+        merge_mode = EXPERIMENT_RGB_MODES.get(composite, NATIVE_MODES.get(composite))
+        if merge_mode not in CLONE_COMPOSITES or not allow_reset or _native_bool(params,'MaskingBrush/Enabled'):
+            raise ValueError('Unsupported Clone merge composite: '+str(composite))
     if erase and _native_bool(params,'MaskingBrush/Enabled'):
         raise ValueError('Clone erase requires an unmasked source')
     if any(clock_enabled(params, k)for k in ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Clone timers unsupported')
@@ -116,6 +128,7 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
     if any(abs(value)>1e7 for value in offsets):raise ValueError('Clone preset offset exceeds recorded coordinate range')
     ordinary_reset=reset and d['version']==54 and not healing and not TIMING195.get()
     d['cloneSourceOrigin']={'offsetX':offsets[0],'offsetY':offsets[1],**({'reset':True} if reset and not ordinary_reset else {})}
+    if merge_mode:d['cloneSourceOrigin']['composite']=merge_mode
     if healing:
         from clone_healing152 import clone_healing152_scope
         d['version']=221 if texture_candidate else 152;d['clone'].update(sourcePolicy='canonical-begin-v1',healing='lab-ratio-v1')
@@ -134,6 +147,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
     if healing:note=compatibility('cloneHealing152','Immutable local or merged canonical-BEGIN source and destination-guide; one whole integer request Lab16-ratio fixed-edge100 solve, then masked COPY into the temporary stroke before the final layer composite. Native tiny request expands both solve axes by2; original source starts at0,0 and output crops top-left original extent. Expanded solve<=512 plus highp/working-set admission explicit; no native uninitialized scratch carry is reproduced. Functional analytic sRGB/Lab, not ICC or native early-stop byte identity.')
     if texture_candidate:note=compatibility('cloneTexture218','Native scalar pattern modulates Clone coverage before temporary COPY; pattern phase and alpha strength use the existing Pixel texture path. '+timer_note+' Native U8/ICC/sampling identity is not claimed.','supported')
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
+    if merge_mode:
+        note=compatibility('cloneComposite','Masked COPY accumulates the temporary stroke. '+merge_mode+' merges the temporary result against the frozen destination with stroke opacity. '+timer_note)
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this preset uses normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))

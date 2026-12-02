@@ -200,7 +200,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
   if(brush.sketch?.maskSignal==='procedural-standard-v1'||brush.sketch?.maskSignal==='gih-alpha-v1')prepareSketchMask(brush)
   if(usesVariableGih(brush.tip))prepareVariableGih(brush,mask190)
   const capabilities = new Set<'stamp' | 'wet' | 'stampImage' | 'wetImage' | 'stampCircleBand' | 'stampCurve' | 'stampEffects' | 'compositeEffects' | 'greater198' | 'native194'|'nativeSpray194' | 'wetCurve' | 'colorSmudge' | 'colorSmudgeTexture' | 'colorSmudgeForeground' | 'colorSmudgeLegacy' | 'colorSmudgeLegacyMinMax172' | 'colorSmudgeLegacyArithmetic175' | 'colorSmudgeLegacyDodgeBurn176' | 'colorSmudgeMean' | 'projectionCanvas' | 'sprayShapes'|'sprayImages'|'spraySources'|'sprayWash'|'requestWash'|'bristleWash'|'sketchLines'|'hatching'|'grid'|'polygonFill'|'canvasEffect'|'filterBrush'|'cloneBrush'>()
-  const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite
+  const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite
   if(pathComposite)capabilities.add(pathComposite==='dissolve'?'greater198':'compositeEffects')
   if(brush.markerComposite)capabilities.add(markerCompositeProgram(brush.markerComposite))
   if(brush.particle?.composite)capabilities.add(brush.particle.composite==='dissolve'?'greater198':'compositeEffects')

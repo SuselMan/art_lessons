@@ -780,7 +780,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
-    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite
+    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite
     if(brush.markerComposite){
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
@@ -1238,7 +1238,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const temporary=scratch.brushCeiling(tile.buffer)
       const previous=scratch.brushCeilingCopy(tile.buffer)
       this.clonePass!.paintPreparedCopy(tile,rect,mask,patch,{x:rect.minX-tile.originX,y:rect.minY-tile.originY},
-       {original,temporary,previous},staged.opacity,erase)
+       {original,temporary,previous,present:brush.cloneSourceOrigin.composite
+         ? bounds=>this.presentStrokeTile(tile,bounds,original,temporary,temporary,brush,staged.opacity,0,undefined,undefined,staged.opacity,staged.seed)
+         : undefined},staged.opacity,erase)
      }
     }else{
      this.healingPass!.compositePreparedPatch(source,patch,rect,destinations,1)
@@ -2390,7 +2392,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const precision = stamps[0] && clonePrecision?.get(stamps[0])
         const offset = precision ? preciseCloneSourceOffset(precision.rect, precision.hotspot, source, brush.clone.moveSourcePoint)
           : footprint ? nativeCloneSourceOffset(footprint, source, brush.clone.moveSourcePoint) : undefined
-        const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original,erase:cloneErase}:undefined
+        const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original,erase:cloneErase,
+          present:brush.cloneSourceOrigin?.composite
+            ? (bounds:BrushBounds)=>this.presentStrokeTile(tile,bounds,original,ceiling,ceiling,brush,state.opacity,0,undefined,undefined,state.opacity,state.seed)
+            : undefined}:undefined
         ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset,indirect)
         continue
       }

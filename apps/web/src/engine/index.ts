@@ -4391,7 +4391,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'nativeSpray194'){this._brush.prepareSpraySources(false,true);this._brush.prepareSpraySources(true,true)}
       else if(painter === 'compositeEffects'){
         this._brush.prepareCompositeEffects()
-        this._brush.preparePixelModulo(descriptor.markerComposite??descriptor.particle?.composite??descriptor.experiment?.composite??descriptor.curveTrace?.composite??descriptor.behavior?.rendering?.blendMode)
+        this._brush.preparePixelModulo(descriptor.markerComposite??descriptor.particle?.composite??descriptor.experiment?.composite??descriptor.curveTrace?.composite??descriptor.cloneSourceOrigin?.composite??descriptor.behavior?.rendering?.blendMode)
       }
       else if(painter === 'greater198')this._brush.prepareGreaterComposite198()
       else if(painter === 'cloneBrush')this._brush.prepareClone()

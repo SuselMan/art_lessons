@@ -1,3 +1,4 @@
+import {isExperimentComposite, isExperimentCellComposite, type ExperimentComposite} from './brushExperiment.js'
 import {hasPixelBinaryScope, isPixelBinaryMode} from './brushPixelBinary.js'
 import {hasPixelModuloScope, isPixelModuloMode} from './brushPixelModulo.js'
 import {hasPixelHsy254Scope} from './brushPixelHsy254.js'
@@ -143,7 +144,7 @@ export {hasSpraySource146Scope,hasSprayWash133Scope,isBrushSpray} from './brushS
 import { isDabSourceTime } from './dabCodec.js'
 import { isBrushCurve as curve, type BrushCurve } from './brushCurves.js'
 export type { BrushCurve } from './brushCurves.js'
-import { isBrushBehavior, type BrushBehavior, type BrushCompatibility, type BrushDynamic } from './brushBehavior.js'
+import { BRUSH_BLEND_MODES, isBrushBehavior, type BrushBlendMode, type BrushBehavior, type BrushCompatibility, type BrushDynamic } from './brushBehavior.js'
 /** Immutable rendering data shared by built-in brushes, importers and room clients. */
 export type AssetId = `asset:${string}`
 export type TipMaskId = 'chalk' | 'rough' | 'bristle' | 'speckle' | 'grass' | 'leaf' | 'clumps' | AssetId
@@ -396,7 +397,7 @@ export interface BrushDescriptor {
   particle?:BrushParticle
   tangentNormal?:BrushTangentNormal
   mypaint?:BrushMyPaint
-  cloneSourceOrigin?:{offsetX:number;offsetY:number;reset?:true}
+  cloneSourceOrigin?:{offsetX:number;offsetY:number;reset?:true;composite?:BrushBlendMode|ExperimentComposite}
   clone?:BrushClone
   filter?:BrushFilter
   deform?:BrushDeform
@@ -596,7 +597,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const d = b.descriptor
     if(d.cloneSourceOrigin!==undefined){
       const o=d.cloneSourceOrigin,c=d.clone
-      if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
+      if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset','composite'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
+      if(o.composite!==undefined&&(maskRoot!==undefined||!record(d.behavior)||d.behavior.erase!==undefined||d.behavior.dual!==undefined
+        ||o.composite==='normal'||isExperimentCellComposite(o.composite)||!isExperimentComposite(o.composite)&&!BRUSH_BLEND_MODES.includes(o.composite as BrushBlendMode)))return false
     }
     if(d.version===294&&(maskRoot!==undefined||!record(d.cloneSourceOrigin)||d.cloneSourceOrigin.reset!==undefined
       ||!record(d.clone)||Object.keys(d.clone).length!==2||!record(d.behavior)||d.behavior.erase!==true

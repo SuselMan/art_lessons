@@ -185,7 +185,7 @@ export class BrushPainter {
       if(prepare){
         if((brush?.version===195||brush?.version===209||brush?.version===273)&&brush.tangentNormal?.sharpnessChecked){if(brush.tangentNormal.alphaDarken)this.prepareTangentWashLines();else this.prepareSketchLines()}
         if(brush?.markerComposite)this.prepareMarkerComposite(brush.markerComposite)
-        const pathComposite=brush?.experiment?.composite??brush?.curveTrace?.composite
+        const pathComposite=brush?.experiment?.composite??brush?.curveTrace?.composite??brush?.cloneSourceOrigin?.composite
         if(pathComposite==='dissolve')this.prepareGreaterComposite198()
         else if(pathComposite){
           this.prepareCompositeEffects()
@@ -213,6 +213,9 @@ export class BrushPainter {
   /** Existing recorded dispatch calls this BEFORE any gesture/target mutation.
    * Ordinary brushes remain no-op; selected RAF preparation is unchanged. */
   prepareRecordedStampResources(brush:BrushDescriptor):void {
+    const cloneComposite=brush.cloneSourceOrigin?.composite
+    if(cloneComposite==='dissolve')this.prepareGreaterComposite198()
+    else if(cloneComposite){this.prepareCompositeEffects();this.preparePixelModulo(cloneComposite)}
     const curveComposite=brush.curveTrace?.composite
     if(brush.curveTrace&&(curveComposite||brush.behavior?.rendering?.blendMode!=='normal'||brush.behavior?.rendering?.accumulation==='alphaDarken')){
       this.prepareBristleWash()
