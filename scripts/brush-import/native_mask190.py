@@ -44,6 +44,13 @@ def text_resource(definition,external):
     light = weight <= 300 if len(fields) >= 16 else weight < 38
     underline=len(fields)>6 and fields[6]=='1';strike=len(fields)>7 and fields[7]=='1'
     pattern=family.replace('\\','\\\\').replace(':','\\:')+(':weight=bold'if bold else':weight=light'if light else':weight=regular')+(':slant=italic'if style==1 else':slant=oblique'if style==2 else':slant=roman')
+    # Qt 5 and Qt 6 append a requested style name in their longer formats.
+    style_name = fields[-1] if len(fields) in (11, 17) else ''
+    if len(style_name) > 256 or any(ord(char) < 32 for char in style_name):
+        raise ValueError('Invalid serialized font style name')
+    if style_name:
+        escaped_style = style_name.replace('\\', '\\\\').replace(':', '\\:').replace('=', '\\=')
+        pattern += ':style=' + escaped_style
     suffix='-BoldOblique'if bold and style in(1,2)else'-Bold'if bold else'-Oblique'if style in(1,2)else''
     fallback='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';fallback_family='DejaVu Sans'
     for filename,name in [('DejaVuSans','DejaVu Sans'),('DejaVuSansMono','DejaVu Sans Mono'),('DejaVuSerif','DejaVu Serif')]:
@@ -64,11 +71,21 @@ def text_resource(definition,external):
     except (OSError, subprocess.SubprocessError):
         pass
     face = ImageFont.truetype(font_path, round(px), index=face_index)
-    face_style=face.getname()[1].casefold()
-    if (style in(1,2)and not any(name in face_style for name in('italic','oblique'))or bold and'bold'not in face_style)and font_path!=fallback:
-        font_path=fallback;actual_family=fallback_family;face=ImageFont.truetype(font_path,round(px))
-    final_style=face.getname()[1].casefold()
-    missing_style=style in(1,2)and not any(name in final_style for name in('italic','oblique'))or bold and'bold'not in final_style
+    face_style = face.getname()[1].casefold()
+    missing_weight_or_slant = (
+        style in (1, 2) and not any(name in face_style for name in ('italic', 'oblique'))
+        or bold and 'bold' not in face_style
+    )
+    if missing_weight_or_slant and face_style != style_name.casefold() and font_path != fallback:
+        font_path = fallback
+        actual_family = fallback_family
+        face = ImageFont.truetype(font_path, round(px))
+        face_style = face.getname()[1].casefold()
+        missing_weight_or_slant = (
+            style in (1, 2) and not any(name in face_style for name in ('italic', 'oblique'))
+            or bold and 'bold' not in face_style
+        )
+    missing_style = face_style != style_name.casefold() if style_name else missing_weight_or_slant
     substituted=missing_style or family.casefold()not in [name.strip().casefold()for name in actual_family.split(',')]
     frames=[];glyphs={};total_bytes=0
     for part in parts:
@@ -112,7 +129,7 @@ def text_resource(definition,external):
     # TextBrushFactory only consumes text, font, pipe and spacing. Predefined
     # tip transform fields accidentally serialized on Text have no effect.
     lowered=ET.Element('Brush',{'spacing':definition.get('spacing','1.0'),'BrushVersion':'2','scale':'2' if definition.get('BrushVersion','1')=='1' else '1'});lowered.set('type','gbr_brush');lowered.set('filename',filename);lowered.set('brushApplication','0');lowered.set('ColorAsMask','1')
-    return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested bold/italic unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
+    return lowered,('TextBrush font substituted: '+family+' -> '+actual_family+'; 'if substituted else'TextBrush font resolved: '+actual_family+'; ')+('requested font style unavailable; available style substituted; 'if missing_style else'available requested weight/style selected; ')+'offline coverage retains underline/strike and UTF16 pipe positions; no native Qt/font pixel identity claim.'
 
 def native_master_coefficient(root):
     """Read the numeric QString or QByteArray used by Krita's getDouble."""
