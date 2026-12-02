@@ -85,6 +85,18 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
+  if (v.kind === 'halftone') {
+    const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
+    if (v.version !== 3 || !keys(v,[...common,'alpha','enabled','hardness','invert','foreground','background','solid','screen'])
+        || typeof v.alpha !== 'boolean' || typeof v.enabled !== 'boolean' || typeof v.invert !== 'boolean'
+        || !number(v.hardness,0,1) || !rgba(v.foreground) || !rgba(v.background) || !rgba(v.solid)) return false
+    const screen = v.screen
+    return screen === null || (v.enabled && obj(screen)
+      && keys(screen,['matrix','interpolation','equalize','brightness','contrast','invert','foreground','background'])
+      && Array.isArray(screen.matrix) && screen.matrix.length === 6 && screen.matrix.every(c => number(c,-1e10,1e10))
+      && integer(screen.interpolation,0,1) && typeof screen.equalize === 'boolean' && typeof screen.invert === 'boolean'
+      && number(screen.brightness,0,1) && number(screen.contrast,0,1) && rgba(screen.foreground) && rgba(screen.background))
+  }
   if (v.kind === 'palettize') {
     const hasOrdered = Object.prototype.hasOwnProperty.call(v,'ordered')
     const ordered = v.ordered as Record<string,unknown> | undefined

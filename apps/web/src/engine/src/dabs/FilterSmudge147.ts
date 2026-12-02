@@ -22,8 +22,87 @@ import type{CanonicalBeginNotReady}from'./CanonicalBeginRuntime'
 import{FILTER_POINTWISE_GLSL}from'./filterPointwise'
 const key=(t:PaintTarget)=>JSON.stringify([t.originX,t.originY,t.buffer.width,t.buffer.height])
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
+const HALFTONE_GLSL=`
+uniform vec4 u_halftone;
+uniform vec4 u_halftoneForeground;
+uniform vec4 u_halftoneBackground;
+uniform vec2 u_halftoneSolid;
+uniform vec2 u_halftoneOrigin;
+uniform vec4 u_screenMatrix;
+uniform vec2 u_screenTranslation;
+uniform vec4 u_screenSettings;
+uniform float u_screenInvert;
+uniform vec4 u_screenColors;
+
+float quantizeByte(float x){return floor(clamp(x,0.,1.)*255.+.5);}
+vec4 coloredMask(vec4 fg,vec4 bg,float mask){
+ float coverage=fg.a*mask;
+ return vec4(fg.rgb*coverage+bg.rgb*bg.a*(1.-coverage),coverage+bg.a*(1.-coverage));
+}
+float roundScreen(vec2 p){
+ vec2 t=1.-2.*abs(p-floor(p+.5));
+ float v;
+ if(u_screenSettings.x==0.){
+  float r2=dot(t,t)*.25;
+  float r=sqrt(r2);
+  v=r*sqrt(2.);
+  if(u_screenSettings.y>0.){
+   v=3.14159265359*r2;
+   if(r>.5)v-=4.*(r2*acos(.5/r)-.5*sqrt(r2-.25));
+  }
+ }else{
+  vec2 waves=cos(3.14159265359*p);
+  v=.5*dot(waves,waves);
+  if(u_screenSettings.y>0.){
+   v=v<=.5?sqrt(.5)-sqrt((.5469-v)/1.0938):1.-sqrt(.5)+sqrt((v-.4531)/1.0938);
+  }
+ }
+ v=floor(v*10000.+.5)/10000.;
+ float contrast=u_screenSettings.w*2.-1.;
+ float brightness=u_screenSettings.z;
+ if(contrast==1.)return brightness==0.?0.:step(1.-brightness,v);
+ float slope=contrast>0.?1./(1.-contrast):1.+contrast;
+ float intercept=-contrast*.5*(contrast>0.?slope:1.);
+ return clamp(slope*v+intercept+(1.-intercept)*(brightness*2.-1.),0.,1.);
+}
+vec4 halftone(vec4 pixel){
+ if(u_halftone.x==0.)return pixel;
+ vec2 generated=u_halftoneSolid;
+ if(u_halftone.x==2.){
+  vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
+  vec2 world=floor(local)+u_halftoneOrigin+u_screenTranslation;
+  vec2 point=vec2(dot(u_screenMatrix.xy,world),dot(u_screenMatrix.zw,world));
+  float coverage=quantizeByte(roundScreen(point))/255.;
+  if(u_screenInvert==0.)coverage=1.-coverage;
+  float fg=u_screenColors.y*coverage;
+  float bg=u_screenColors.w*(1.-fg);
+  float opacity=fg+bg;
+  generated=vec2(opacity>0.?(u_screenColors.x*fg+u_screenColors.z*bg)/opacity:0.,opacity);
+ }
+ vec3 rgb=pixel.a>0.?clamp(pixel.rgb/pixel.a,0.,1.):vec3(0.);
+ float dst=u_halftone.y==0.?quantizeByte(dot(rgb,vec3(.30,.59,.11))):quantizeByte(pixel.a);
+ if(u_halftone.y>0.&&u_halftone.w==0.)dst=255.-dst;
+ float hardness=u_halftone.z;
+ float noise=quantizeByte(2.-abs(4.*dst/255.-2.)+.99*hardness);
+ float delta=(quantizeByte(generated.x)-128.)*noise*quantizeByte(generated.y)/65025.;
+ float combined=clamp(dst+sign(delta)*floor(abs(delta)),0.,255.);
+ float result=hardness==1.?step(128.,combined):quantizeByte((combined/255.-hardness*.5)/(1.-hardness))/255.;
+ if(u_halftone.y>0.){
+  float alpha=u_halftone.w==0.?1.-result:result;
+  return vec4(rgb*alpha,alpha);
+ }
+ float coverage=u_halftone.w==0.?1.-result:result;
+ return coloredMask(u_halftoneForeground,u_halftoneBackground,coverage)*pixel.a;
+}
+`
+function halftoneGray([r,g,b]:readonly number[]):number{
+ const linear=(byte:number)=>{const channel=byte/255;return channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4}
+ const gray=.2126*linear(r)+.7152*linear(g)+.0722*linear(b)
+ return gray<=.0031308?12.92*gray:1.055*gray**(1/2.4)-.055
+}
 const NEXT=`precision highp float;uniform sampler2D u_source;uniform sampler2D u_previous;uniform vec2 u_sourceResolution;uniform vec2 u_previousResolution;uniform vec4 u_filter;uniform float u_sourceOver;uniform sampler2D u_nativeNoise;uniform vec4 u_noiseRect;uniform sampler2D u_gradientThreshold;uniform vec4 u_gradientRect;uniform float u_gradientSpread;uniform vec4 u_palettize;uniform float u_paletteAlphaIndex;uniform vec4 u_paletteOrdered;${FILTER_POINTWISE_GLSL}
 ${KRITA_COLOR_TRANSFORM_GLSL}
+${HALFTONE_GLSL}
 vec3 paletteSearchColor(vec3 rgb){
  return u_palettize.y==0.?rgb:(alphaFilterLab(rgb)+vec3(0.,128.,128.))/vec3(100.,255.,255.);
 }
@@ -93,6 +172,7 @@ void main(){vec2 pixel=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
   float alpha=min(pixel.a,mapped.a);
   gl_FragColor=vec4(mapped.rgb*alpha,alpha);
  }else if(u_filter.w==22.)gl_FragColor=palettize(pixel);
+ else if(u_filter.w==23.)gl_FragColor=halftone(pixel);
  else gl_FragColor=u_filter.w>=15.?kritaColorTransform(pixel,u_filter.w,u_filter.x):filterPointwise(pixel,u_filter);
 }}`
 type GradientMapDither=NonNullable<Extract<BrushFilter,{kind:'gradientMap'}>['dither']>
@@ -217,6 +297,25 @@ export class FilterSmudge147Pass{
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvAdjust'),filter.hue,filter.saturation/100,filter.value/100)
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_hsvMode'),filter.model,filter.colorize?1:0,filter.legacy?1:0)
   }
+  if(filter.kind==='halftone'){
+   const uniform=(name:string)=>gl.getUniformLocation(this.next!,name)
+   const {screen}=filter
+   const color=(name:string,[r,g,b,a]:readonly number[])=>gl.uniform4f(uniform(name),r/255,g/255,b/255,a/255)
+   gl.uniform4f(uniform('u_halftone'),filter.enabled?(screen?2:1):0,Number(filter.alpha),filter.hardness,Number(filter.invert))
+   color('u_halftoneForeground',filter.foreground)
+   color('u_halftoneBackground',filter.background)
+   gl.uniform2f(uniform('u_halftoneSolid'),halftoneGray(filter.solid),filter.solid[3]/255)
+   if(screen){
+    const [a,b,c,d,x,y]=screen.matrix
+    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
+    gl.uniform4f(uniform('u_screenMatrix'),a,b,c,d)
+    gl.uniform2f(uniform('u_screenTranslation'),x,y)
+    gl.uniform4f(uniform('u_screenSettings'),screen.interpolation,Number(screen.equalize),screen.brightness,screen.contrast)
+    gl.uniform1f(uniform('u_screenInvert'),Number(screen.invert))
+    gl.uniform4f(uniform('u_screenColors'),halftoneGray(screen.foreground),screen.foreground[3]/255,
+     halftoneGray(screen.background),screen.background[3]/255)
+   }
+  }
   const colorDither=filter.kind==='gradientMap'?filter.dither:filter.kind==='palettize'?filter.ordered?.color:undefined
   const alphaDither=filter.kind==='palettize'?filter.ordered?.alpha:undefined
   if(colorDither||alphaDither){
@@ -307,7 +406,7 @@ export class FilterSmudge147Pass{
   if (filter.kind === 'dodgeBurn') {
    gl.uniform3f(gl.getUniformLocation(this.next!,'u_dodgeBurn'),filter.exposure,filter.tone,filter.burn?1:0)
   }
-  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),(filter.kind==='threshold'||filter.kind==='colorToAlpha')?filter.threshold:filter.kind==='channelCurves'?(filter.relative?1:0):filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='palettize'?22:filter.kind==='gradientMap'?(filter.dither?21:20):filter.kind==='channelCurves'?19:filter.kind==='levels'?18:filter.kind==='dodgeBurn'?17:filter.kind==='ascCDL'?15:filter.kind==='colorToAlpha'?16:filter.kind==='hsvAdjustment'?14:filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
+  gl.uniform4f(gl.getUniformLocation(this.next!,'u_filter'),(filter.kind==='threshold'||filter.kind==='colorToAlpha')?filter.threshold:filter.kind==='channelCurves'?(filter.relative?1:0):filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,0,0,filter.kind==='halftone'?23:filter.kind==='palettize'?22:filter.kind==='gradientMap'?(filter.dither?21:20):filter.kind==='channelCurves'?19:filter.kind==='levels'?18:filter.kind==='dodgeBurn'?17:filter.kind==='ascCDL'?15:filter.kind==='colorToAlpha'?16:filter.kind==='hsvAdjustment'?14:filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(this.next!,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
   request.assertCurrent();tile.buffer.copyRegionInto(working,0,0,0,working.height-tile.buffer.height,tile.buffer.width,tile.buffer.height)
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
   tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}

@@ -9,7 +9,20 @@ type LevelCurve = [number, number, number, number, number]
 type GradientMapDither =
  | {spread:number;seed:number}
  | {spread:number;width:number;height:number;values:number[]}
+type RGBABytes = [number, number, number, number]
+export interface HalftoneScreen {
+ matrix:[number,number,number,number,number,number]
+ interpolation:0|1
+ equalize:boolean
+ brightness:number
+ contrast:number
+ invert:boolean
+ foreground:RGBABytes
+ background:RGBABytes
+}
 type KritaColorTransformFilter =
+ | {version:3;kind:'halftone';alpha:boolean;enabled:boolean;hardness:number;invert:boolean;
+    foreground:RGBABytes;background:RGBABytes;solid:RGBABytes;screen:HalftoneScreen|null}
  | {version:3;kind:'palettize';colors:[number,number,number,number][];lab:boolean;alphaMode:number;alphaClip:number;alphaIndex:number;ordered?:{mode:number;scale:number;color:GradientMapDither|null;alpha:GradientMapDither|null}}
  | {version:3;kind:'gradientMap';rgba:number[];nearest:boolean;dither?:GradientMapDither}
  | {version:3;kind:'channelCurves';relative:boolean;rows:Array<number[]|null>;drivers:number[]}
