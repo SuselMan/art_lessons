@@ -41,10 +41,15 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['application'],{'mode':'subtract','soft':True})
             self.assertEqual(t['offset'],{'x':-7,'y':9,'randomX':True,'randomY':False})
 
-    def test_rounded_scale_preserves_grid_ratio_and_reports_filter_approximation(self):
+    def test_rounded_scale_keeps_aspect_ratio_through_qt(self):
         with tempfile.TemporaryDirectory() as tmp:
             b,t,a,raw=self.imported(tmp,{'Texture/Pattern/Scale':'1.5'})
             self.assertEqual(t['patternSize'],{'width':4,'height':3});self.assertEqual(t['periodPx'],4)
+
+    def test_noninteger_mode_uses_native_multiply_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, texture, _, _ = self.imported(tmp, {'Texture/Pattern/TexturingMode':'1.0'})
+            self.assertEqual(texture['application']['mode'],'multiply')
 
     def test_strength_sensor_native_slash_keys(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -949,11 +949,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 value=params.get(flag_name)
                 if isinstance(value,str) and value.lower() not in ('','0','false'):
                     params[flag_name]='true'
-            # Krita reads these five fields with getInt, not getDouble.
+            # Krita reads these fields with getInt, not getDouble.
             # Preserve original bytes for identity while correcting the local
             # QString/QByteArray conversion used by the texture compiler.
             nodes={node.get('name'):node for node in root.findall('param')}
-            for key in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight'):
+            for key in ('OffsetX','OffsetY','CutoffPolicy','CutoffLeft','CutoffRight','TexturingMode'):
                 field='Texture/Pattern/'+key
                 if field in params:
                     params[field]=str(qt_text_int(params[field],bytearray=nodes[field].get('type')=='bytearray'))
@@ -3880,9 +3880,9 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
 def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
     if depth or COMPONENT191.get():return _preset_without_texture191(data,name,catalog,external,depth,**options)
     image=Image.open(io.BytesIO(data));image.load();node=xml(image.info.get('preset',''))
-    keys={'Texture/Pattern/Enabled','Texture/Pattern/TexturingMode'}
-    params={n.get('name'):n.text or''for n in node.findall('param') if n.get('name') in keys}
-    enabled_node=next((n for n in node.findall('param') if n.get('name')=='Texture/Pattern/Enabled'),None)
+    nodes={n.get('name'):n for n in node.findall('param')}
+    enabled_node=nodes.get('Texture/Pattern/Enabled')
+    mode_node=nodes.get('Texture/Pattern/TexturingMode')
     mask_node=next((n for n in node.findall('param') if n.get('name')=='MaskingBrush/Enabled'),None)
     try: decoded_enabled=_qt_guard_text(enabled_node)
     except ValueError: decoded_enabled=None
@@ -3890,9 +3890,10 @@ def _preset_without_smudge193(data,name,catalog,external,depth=0,**options):
     except ValueError: decoded_mask='true'
     ordinary_native=node.get('paintopid') in ('paintbrush','colorsmudge') and (decoded_mask is None or decoded_mask.lower() in ('','0','false'))
     candidate=(node.get('paintopid')in('paintbrush','colorsmudge') and
-               (isinstance(decoded_enabled,str) and decoded_enabled.lower() not in ('','0','false') if ordinary_native else enabled(params.get('Texture/Pattern/Enabled'))))
-    height=candidate and numeric(params.get('Texture/Pattern/TexturingMode'),0)in(12,13,14,15)
-    del image,node,params
+               (isinstance(decoded_enabled,str) and decoded_enabled.lower() not in ('','0','false') if ordinary_native else enabled(enabled_node.text if enabled_node is not None else None)))
+    mode=qt_text_int(_qt_guard_text(mode_node),bytearray=mode_node.get('type')=='bytearray') if candidate and mode_node is not None else 0
+    height=mode in (12,13,14,15)
+    del image,node,nodes
     if not height:
         try:return _native_preset_transaction(catalog,lambda:_preset_without_texture191(data,name,catalog,external,depth,**options))
         except ValueError:
