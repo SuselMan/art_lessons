@@ -1116,7 +1116,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
               ? [52, 95, 99, 117, 147, 153, 159, 169, 179, 186, 192, 195]
               : d.hatching !== undefined
                 ? [47, 67, 94, 195, 215, 222, 223, 224, 263, 267, 275]
-                : [27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 234, 262, 296, 297]).includes(Number(d.version))
+                : [27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 190, 191, 195, 196, 199, 211, 234, 260, 262, 296, 297]).includes(Number(d.version))
         || d.clone !== undefined && (!record(d.cloneSourceOrigin) || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
         || !(d.tip.kind === 'bitmap'
           && ((d.tip.imageSampling !== undefined || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
@@ -1128,7 +1128,10 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || ['mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle',
           'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet'].some(k => d[k] !== undefined
             && !(d.filter !== undefined && (k === 'filter' || k === 'mixer') || d.hatching !== undefined && k === 'hatching'))
-        || ['taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
+        || d.behavior.dual !== undefined
+          && !(d.behavior.dual.sampling === 'independent'
+            && (stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
+        || ['taper', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
         || d.behavior.mirror !== undefined
           && ((d.tip.angle !== 0 && !(record(d.tip.animation) && d.tip.animation.geometry !== undefined))
             || d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)

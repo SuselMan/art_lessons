@@ -79,7 +79,11 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
     tip=d['tip'];b=d['behavior']
     if any(k in tip and tip[k]is None for k in('profile','maskBounds','animation','imageSampling','material','color','autoShape','autoNoise','alphaThreshold')):raise ValueError('Null190 tip metadata')
     if set(tip)-({'kind','mask','hardness','aspect','angle','rotation','profile','maskBounds','animation','imageSampling','material','color','autoShape','autoNoise','alphaThreshold'}|({'sourceGeometry'}if d.get('version')in(193,194,195) and role_validator else set()))or not finite(tip.get('hardness'),0,1)or not finite(tip.get('aspect'),1,100 if tip.get('profile') else 16)or not finite(tip.get('angle'),-2*math.pi,2*math.pi)or tip.get('rotation')not in('fixed','path','travel'):raise ValueError('Invalid190 tip')
-    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual'}:raise ValueError('Unknown190 behavior field')
+    if 'precision' in b:
+        from pixel_precision import supports_pixel_precision, valid_pixel_precision
+        if parent is not None or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision']):
+            raise ValueError('Invalid native190/195 precision scope')
+    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision'}:raise ValueError('Unknown190 behavior field')
     # Generic leaf/compound validator retains native curve/constant ordering.
     if any(key not in d for key in('sizeByPressure','flowByPressure','opacityByPressure')):raise ValueError('Missing190 pressure curve')
     for key in('sizeByPressure','flowByPressure','opacityByPressure'):

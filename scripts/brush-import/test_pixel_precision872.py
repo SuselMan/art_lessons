@@ -30,6 +30,31 @@ class PixelPrecisionTest(unittest.TestCase):
             self.assertEqual(actual, {'level': 4, 'auto': True, 'imprecisePosition': True})
 
 
+    def test_native_airbrush_retains_precision(self):
+        extra = (
+            '<param name="PaintOpSettings/isAirbrushing">true</param>'
+            '<param name="KisPrecisionOption/precisionLevel">2</param>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preset(kpp(resources=extra), 'airbrush.kpp', Catalog(Path(tmp)), {})
+            descriptor = result['descriptor']
+            self.assertEqual(descriptor['version'], 195)
+            self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+
+    def test_independent_mask_keeps_root_precision(self):
+        from test_independent_mask190 import native
+
+        for timer, version in (({}, 190), ({'PaintOpSettings/isAirbrushing': 'true'}, 195)):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                _, catalog = native(tmp, {'KisPrecisionOption/precisionLevel': '2', 'PaintOpAction': '2', **timer})
+                self.assertEqual(catalog.skipped, [])
+                descriptor = catalog.brushes[0]['descriptor']
+                self.assertEqual(descriptor['version'], version)
+                root = descriptor['behavior']
+                self.assertEqual(root['precision']['level'], 2)
+                self.assertEqual(root['dual']['sampling'], 'independent')
+                self.assertNotIn('precision', root['dual']['brush']['behavior'])
+
     def test_tangent_uses_only_base_paintop_position_hints(self):
         extra = (
             '<param name="KisPrecisionOption/AutoPrecisionEnabled">true</param>'

@@ -9,7 +9,7 @@ PRECISION_ENGINES = ('paintbrush', 'tangentnormal', 'duplicate', 'filter', 'hatc
 
 _NON_STAMP = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
               'particle', 'experiment', 'dyna', 'deform', 'filter', 'mypaint', 'wet')
-_UNSUPPORTED_BEHAVIOR = ('taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
+_UNSUPPORTED_BEHAVIOR = ('taper', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
 _UNSUPPORTED_TIP = ('autoNoise', 'generatorSize')
 
 
@@ -26,6 +26,12 @@ def supports_pixel_precision(descriptor, policy):
     hatching = descriptor.get('hatching')
     version = descriptor.get('version')
     rotation = behavior.get('rotation') if isinstance(behavior, dict) else None
+    dual = behavior.get('dual') if isinstance(behavior, dict) else None
+    independent_root = (
+        all(op is None for op in (tangent, clone, filter_op, hatching))
+        and version in (190, 191, 195, 260)
+        and isinstance(dual, dict) and dual.get('sampling') == 'independent'
+    )
     if tangent is not None:
         accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
     elif clone is not None:
@@ -36,7 +42,7 @@ def supports_pixel_precision(descriptor, policy):
     elif hatching is not None:
         accepted_version = isinstance(hatching, dict) and version in (47, 67, 94, 195, 215, 222, 223, 224, 263, 267, 275)
     else:
-        accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 234, 262, 296, 297)
+        accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 190, 191, 195, 196, 199, 211, 234, 260, 262, 296, 297)
     return (
         accepted_version
         and descriptor.get('model') == ('mixer' if filter_op is not None else 'stamp')
@@ -50,6 +56,7 @@ def supports_pixel_precision(descriptor, policy):
                       'curveRectangle', 'curveRectangleSoftness')))
         and isinstance(behavior, dict)
         and not any(key in descriptor for key in _NON_STAMP if not (filter_op is not None and key in ('filter', 'mixer') or hatching is not None and key == 'hatching'))
+        and ('dual' not in behavior or independent_root)
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
         and not any(key in tip for key in _UNSUPPORTED_TIP)
         and ('mirror' not in behavior or
