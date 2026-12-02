@@ -369,14 +369,20 @@ def gih(data, preserve_color=False):
             keys=list(params)
             if any(key.startswith(('rank','sel')) and key not in names for key in params):
                 raise ValueError('Unsupported GIH dimension key')
-            if any(keys.index('dim')>keys.index(key) for key in names if key in params):
-                raise ValueError('GIH dim must precede dimension selectors')
+            dimension_position=keys.index('dim')
             dimensions=[]
             for axis in range(dim):
-                mode=params.get(f'sel{axis}','constant')
-                if mode not in KRITA_GIH_SELECTIONS:
+                selection_key=f'sel{axis}'
+                rank_key=f'rank{axis}'
+                # Before dim is read, the native parser accepts rank0 but
+                # ignores every selector and all other rank slots.
+                mode=params.get(selection_key,'constant')
+                if (mode not in KRITA_GIH_SELECTIONS or
+                        selection_key in params and keys.index(selection_key)<dimension_position):
                     mode='constant'
-                rank=int(params.get(f'rank{axis}','0'))
+                rank=0
+                if rank_key in params and (axis==0 or keys.index(rank_key)>dimension_position):
+                    rank=int(params[rank_key])
                 # Native stride calculation skips a zero rank. Except for
                 # Random, these axes always contribute zero at rank zero.
                 # Preserve Angular's movement gate with a one-frame axis.
