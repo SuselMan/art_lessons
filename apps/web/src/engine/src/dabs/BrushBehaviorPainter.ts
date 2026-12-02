@@ -1280,7 +1280,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(tangentWash&&(brush.tip.kind==='bitmap'?!!brush.tip.imageSampling&&!this.imageStamp:!this.proceduralStamp))throw Error('Tangent Wash mask program was not prepared')
     const sketch194=usesNativeSketchSpray(brush)&&!!brush.sketch,sketchWash=sketch194&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     const bristleWash=!!brush.bristle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
-    if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase))throw Error('Invalid Bristle Wash135 scope')
+    if(bristleWash&&(!hasBristleWash135Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Bristle Wash135 scope')
     const curveWash=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Curve Wash227 scope')
     if(bristleWash||sketchWash||curveWash){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}

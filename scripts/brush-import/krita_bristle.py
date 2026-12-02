@@ -39,7 +39,10 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     erase_flag=enabled(erase_text)
     erase=erase_flag or params.get('CompositeOp','normal')=='erase'
     if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
-    if erase and (params.get('PaintOpAction','1')!='1' or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('HairyInk/enabled','MaskingBrush/Enabled','Krita/erase','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Erase226 requires ordinary unmasked Build-up root without ink')
+    wash=params.get('PaintOpAction','1')=='2'
+    # Wash erase merges the hair request with the eraser op; native195 owns the Wash timer.
+    timer_keys=('AirbrushOption/isAirbrushing',) if wash and TIMING195.get() else ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')
+    if erase and (params.get('PaintOpAction','1') not in ('1','2') or any(str(params.get(k,'')).lower() not in ('','0','false') for k in ('HairyInk/enabled','MaskingBrush/Enabled','Krita/erase')+timer_keys)):raise ValueError('Bristle Erase226 requires ordinary unmasked root without ink')
     aa=enabled(params.get('HairyBristle/antialias'));compositing=enabled(params.get('HairyBristle/useCompositing'))
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_mirror
@@ -189,8 +192,9 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     # admitted late on the completed genuine Bristle descriptor, never on a child.
     if params.get('PaintOpAction','1')=='2':
         from bristle_wash135 import bristle_wash135_scope
-        d['version']=281 if ink_enabled or not aa or effective_scale<0 or len(hairs)>4096 else 203 if compositing else 135;d['behavior']['rendering']['accumulation']='alphaDarken'
-        if enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or not bristle_wash135_scope(d):raise ValueError('Bristle Wash requires supported root request geometry and controls')
+        d['version']=281 if erase or ink_enabled or not aa or effective_scale<0 or len(hairs)>4096 else 203 if compositing else 135;d['behavior']['rendering']['accumulation']='alphaDarken'
+        if erase:d['behavior']['erase']=True
+        if enabled(params.get('Krita/erase'))or not bristle_wash135_scope(d):raise ValueError('Bristle Wash requires supported root request geometry and controls')
         result['compatibility'].append(compatibility('bristleWash','One hair-line request is transferred through common creamy Wash with the selected per-hair composition; captured external stroke opacity is applied once. Hair geometry/seed and first-anchor policy are unchanged; capsule coverage is a functional approximation to native Wu/DDA.'))
         result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
     if soak:
@@ -231,7 +235,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         if upgrade_tilt215(d):
             result['compatibility'].append(compatibility('bristleTilt215','Krita axis tilt normalization is retained for size, opacity and rotation on fixed-hair Bristle. Native device input and hair rasterization require comparison.'))
             result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
-    if erase:
+    if erase and not wash:
         from bristle_erase226 import bristle_erase226_scope
         d['version']=226;d['behavior']['erase']=True
         if not bristle_erase226_scope(d):raise ValueError('Bristle Erase226 requires fixed ordinary hairs')

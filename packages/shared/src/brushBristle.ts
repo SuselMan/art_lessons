@@ -68,7 +68,8 @@ export function isBristleInk(value:unknown):value is BrushBristleInk {
 }
 
 /** Native per-hair request, then common Wash. Whole-library validators
- * still validate dynamics, captured source policies and every ordinary field. */
+ * still validate dynamics, captured source policies and every ordinary field.
+ * Eraser Wash (extended 281/195 only) merges the request with the eraser op. */
 export function hasBristleWash135Scope(value:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(value,policy)
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -81,7 +82,7 @@ export function hasBristleWash135Scope(value:unknown,policy?:BrushStructurePolic
  &&h.hairs.length>0&&(extended?(h.version===2?(!h.ink.useSaturation||!!h.saturationLookup):h.initialization===undefined):h.version===1&&h.hairs.length<=4096&&h.scale>=0&&h.antialias&&h.compositing===(value.version===203))
  &&['mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'].every(k=>value[k]===undefined)
  &&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0&&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))
- &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))
+ &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),...(extended?['erase']:[]),'rendering','modulations','rotation','strokeInput','speedInput'].includes(k))&&(b.erase===undefined||b.erase===true)
  &&(b.speedInput===undefined||obj(b.speedInput)&&Object.keys(b.speedInput).length===4&&b.speedInput.version===1&&b.speedInput.space==='view'&&b.speedInput.maximum===30&&b.speedInput.estimator==='grafettoEMA30ms')
  &&(b.modulations===undefined||obj(b.modulations)&&Object.keys(b.modulations).every(k=>k==='size'||k==='rotation'))
  &&(b.strokeInput===undefined||obj(b.strokeInput)&&b.strokeInput.fanCorners===undefined)
