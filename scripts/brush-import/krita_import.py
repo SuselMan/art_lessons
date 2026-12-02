@@ -1579,6 +1579,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     source_size=None
     wide_random234=False
     source_metric=None
+    empty_spacing_metric=None
     alignment_frames_equal=False
     application=0
     softness_value=1
@@ -1616,9 +1617,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # bitmap coverage path so resizing does not turn it into a visible tip.
         d['tip'] = {'kind':'bitmap','hardness':1,'aspect':1,'angle':0,'rotation':'fixed',
                     'mask':catalog.asset(Image.new('L', (2, 2)), warnings)}
+        spikes = qt_text_int(generator.get('spikes', '2'), narrow=False)
+        # The auto-brush constructor starts at integral dimensions of at
+        # least one pixel and passes them through an identity image transform.
+        native_width = max(1, int(source_size))
+        native_height = 1 if spikes == 2 else native_width
+        if source_size == native_width:
+            empty_spacing_metric = (native_width, native_height)
         notes.append(compatibility('autoGeneratorEmpty',
             'Krita ratio=0 produces a permanently transparent tip. Nominal size is retained; '
-            'degenerate native spacing geometry is not reproduced.'))
+            'native characteristic axes are encoded for integral source diameters.'))
     elif kind == 'auto_brush':
         # KisAutoBrushFactory reads circle literally and uses the rectangle
         # model for any other value. Its default/soft ID checks precede Gaussian.
@@ -1640,6 +1648,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:ratio=clamp(authored_ratio,0.0625,1)
         d['tip'] = {'kind':'round','hardness':hardness,'aspect':1/ratio,'angle':0,'rotation':'fixed'}
         spikes = qt_text_int(generator.get('spikes', '2'), narrow=False)
+        if spikes < 2 and authored_ratio == 1:
+            # Scalar generators fold only for spikes > 2. At ratio one the
+            # otherwise-different native allocation is also square for two.
+            spikes = 2
+            notes.append(compatibility('autoSpikeCount',
+                'Krita spike counts below two use unfolded scalar profiles. '
+                'At ratio one the square allocation matches two spikes.'))
         # Both Soft generators size the lookup from max(width(), height()).
         curve_diameter = max(source_size, source_size*authored_ratio) if spikes==2 else source_size
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
@@ -2325,11 +2340,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if controls: profile['dynamics']=controls
     if isotropic: profile['isotropic']=True
     behavior['spacing']=profile
-    if source_metric is not None:
+    spacing_metric = empty_spacing_metric or source_metric
+    if spacing_metric is not None:
         # Native spacing uses the unpadded characteristic rectangle, including
         # the static brush angle, before applying the dynamic option rotation.
         # maskBounds is a square UV crop and cannot recover these dimensions.
-        width,height=source_metric
+        width,height=spacing_metric
         angle=d['tip']['angle'];c,s=abs(math.cos(angle)),abs(math.sin(angle))
         if width!=height or angle!=0:
             longest=max(width,height)

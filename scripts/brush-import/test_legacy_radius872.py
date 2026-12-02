@@ -53,6 +53,7 @@ class LegacyRadius872Tests(unittest.TestCase):
                 tip=brush['descriptor']['tip']
                 self.assertEqual(tip['kind'], 'bitmap')
                 self.assertEqual(brush['sourceDefaults']['sizePx'], 30)
+                self.assertEqual(brush['descriptor']['behavior']['spacing']['axisScale'],{'x':1,'y':1/30})
                 self.assertEqual((Path(tmp)/'out'/(tip['mask'][6:]+'.bin')).read_bytes(), bytes(4))
 
     def test_empty_ratio_with_sharpness_remains_outside_transparent_tip_scope(self):
