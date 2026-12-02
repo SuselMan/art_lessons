@@ -1,3 +1,4 @@
+import { FIXED_FILTER_KERNELS } from '@grafetto/shared'
 import {PHONG_GLSL} from './kritaPhongFilter'
 import type {EdgeFilter} from './kritaEdgeFilters'
 import {isEdgeFilter,edgeHalfSize,EDGE_GLSL,SHARPEN_GLSL,HIGH_PASS_GLSL} from './kritaEdgeFilters'
@@ -49,7 +50,7 @@ export class FilterGaussian153Pass{
  prepareEdgeFilter(filter:EdgeFilter):void{
   if(filter.kind==='edgeDetection'||filter.kind==='heightToNormal')this.edge??=createProgram(this.gl,VERT,EDGE_GLSL)
   else if(filter.kind==='phongBumpmap')this.phong??=createProgram(this.gl,VERT,PHONG_GLSL)
-  else if(filter.kind==='sharpen')this.sharpen??=createProgram(this.gl,VERT,SHARPEN_GLSL)
+  else if(filter.kind==='sharpen'||filter.kind==='fixedConvolution')this.sharpen??=createProgram(this.gl,VERT,SHARPEN_GLSL)
   else{
    this.highPass??=createProgram(this.gl,VERT,HIGH_PASS_GLSL)
    if(filter.blurAmount>19)this.prepareWideBlur()
@@ -89,13 +90,15 @@ export class FilterGaussian153Pass{
   }else if(isKritaSpatialFilter(f) && f.kind!=='smallTiles'){
    const pixels=filterKritaPatch(f,u.readPixels(),plan,seeds)
    filtered.writePixels(pixels)
-  }else if(f.kind==='edgeDetection'||f.kind==='heightToNormal'||f.kind==='sharpen'||f.kind==='phongBumpmap'){
-   const program=f.kind==='sharpen'?this.sharpen:f.kind==='phongBumpmap'?this.phong:this.edge
+  }else if(f.kind==='edgeDetection'||f.kind==='heightToNormal'||f.kind==='sharpen'||f.kind==='fixedConvolution'||f.kind==='phongBumpmap'){
+   const program=f.kind==='sharpen'||f.kind==='fixedConvolution'?this.sharpen:f.kind==='phongBumpmap'?this.phong:this.edge
    if(!program)throw Error('Edge filter program not prepared')
    filtered.beginReplaceDraw()
    try{
     g.useProgram(program);this.bind(program,[[0,u,'u_source']])
-    if(f.kind==='edgeDetection'||f.kind==='heightToNormal'){
+    if(f.kind==='sharpen'||f.kind==='fixedConvolution'){
+     g.uniform1i(g.getUniformLocation(program,'u_kernel'),f.kind==='sharpen'?0:FIXED_FILTER_KERNELS.indexOf(f.kernel)+1)
+    }else if(f.kind==='edgeDetection'||f.kind==='heightToNormal'){
      const normal=f.kind==='heightToNormal'
      const halfX=edgeHalfSize(f.radiusX),halfY=edgeHalfSize(f.radiusY)
      g.uniform2i(g.getUniformLocation(program,'u_half'),normal?halfY:halfX,normal?halfX:halfY)

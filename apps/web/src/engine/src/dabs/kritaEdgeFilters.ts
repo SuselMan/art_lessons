@@ -1,9 +1,9 @@
 import type {BrushFilter} from '@grafetto/shared'
 import type {WorldRect} from '../buffers/tileMath'
 
-export type EdgeFilter = Extract<BrushFilter, {kind: 'sharpen' | 'edgeDetection' | 'gaussianHighPass' | 'heightToNormal' | 'phongBumpmap'}>
+export type EdgeFilter = Extract<BrushFilter, {kind: 'sharpen' | 'fixedConvolution' | 'edgeDetection' | 'gaussianHighPass' | 'heightToNormal' | 'phongBumpmap'}>
 export function isEdgeFilter(filter: BrushFilter | undefined): filter is EdgeFilter {
-  return filter?.kind === 'sharpen' || filter?.kind === 'edgeDetection' || filter?.kind === 'gaussianHighPass' || filter?.kind === 'heightToNormal' || filter?.kind === 'phongBumpmap'
+  return filter?.kind === 'sharpen' || filter?.kind === 'fixedConvolution' || filter?.kind === 'edgeDetection' || filter?.kind === 'gaussianHighPass' || filter?.kind === 'heightToNormal' || filter?.kind === 'phongBumpmap'
 }
 
 export const edgeHalfSize = (radius: number) => Math.max(1, Math.ceil(.3 * radius + .3))
@@ -32,9 +32,33 @@ export function planEdgeFilter(filter: EdgeFilter, bounds: WorldRect) {
 export const SHARPEN_GLSL = `precision highp float;
 uniform sampler2D u_source;
 uniform vec2 u_resolution;
+uniform int u_kernel;
+vec3 straightRgb(vec4 pixel){return pixel.a>0.?pixel.rgb/pixel.a:vec3(0.);}
 void main(){
   vec2 uv=gl_FragCoord.xy/u_resolution, dx=vec2(1./u_resolution.x,0.), dy=vec2(0.,1./u_resolution.y);
-  vec4 sum=(11.*texture2D(u_source,uv)-2.*(texture2D(u_source,uv+dx)+texture2D(u_source,uv-dx)+texture2D(u_source,uv+dy)+texture2D(u_source,uv-dy)))/3.;
+  vec4 c=texture2D(u_source,uv), l=texture2D(u_source,uv-dx), r=texture2D(u_source,uv+dx);
+  vec4 t=texture2D(u_source,uv+dy), b=texture2D(u_source,uv-dy);
+  vec4 sum;
+  if(u_kernel==0){
+    sum=(11.*c-2.*(l+r+t+b))/3.;
+  }else{
+    vec4 tl=texture2D(u_source,uv-dx+dy), tr=texture2D(u_source,uv+dx+dy);
+    vec4 bl=texture2D(u_source,uv-dx-dy), br=texture2D(u_source,uv+dx-dy);
+    if(u_kernel==1){
+      sum=9.*c-l-r-t-b-tl-tr-bl-br;
+    }else{
+      vec3 center=straightRgb(c);
+      vec3 horizontal=straightRgb(l)+straightRgb(r), vertical=straightRgb(t)+straightRgb(b);
+      vec3 diagonal=straightRgb(tl)+straightRgb(tr)+straightRgb(bl)+straightRgb(br);
+      vec3 emboss;
+      if(u_kernel==2)emboss=4.*center-diagonal;
+      else if(u_kernel==3)emboss=8.*center-horizontal-vertical-diagonal;
+      else if(u_kernel==4)emboss=4.*center-horizontal-vertical;
+      else if(u_kernel==5)emboss=2.*center-vertical;
+      else emboss=2.*center-horizontal;
+      sum=vec4(clamp(emboss+0.5,0.,1.)*c.a,c.a);
+    }
+  }
   float alpha=clamp(sum.a,0.,1.);
   gl_FragColor=vec4(clamp(sum.rgb,0.,alpha),alpha);
 }`

@@ -996,6 +996,8 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
                  diffuse=float(config.get('diffuseReflectivity', '0')) if enabled('diffuseReflectivityIsEnabled') else 0,
                  specular=float(config.get('specularReflectivity', '0')) if enabled('specularReflectivityIsEnabled') else 0,
                  shininess=_qt_int_strict(config.get('shinynessExponent', '0')), lights=lights)
+    elif params.get('Filter/id') in ('mean removal', 'emboss laplascian', 'emboss all directions', 'emboss horizontal and vertical', 'emboss vertical only', 'emboss horizontal only'):
+        f = dict(version=3, kind='fixedConvolution', kernel=params['Filter/id'])
     elif params.get('Filter/id') == 'sharpen':
         f = dict(version=3, kind='sharpen')
     elif params.get('Filter/id') == 'edge detection':
@@ -1175,7 +1177,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
-    if f['kind'] in ('sharpen', 'edgeDetection', 'gaussianHighPass'):
+    if f['kind'] in ('sharpen', 'fixedConvolution', 'edgeDetection', 'gaussianHighPass'):
         result['compatibility'].append(compatibility('edgeFiltersRGBA8','Spatial filtering uses canonical full-resolution RGBA8 dabs. Native device extents, ICC and integer/FFT rounding can differ from Krita.'))
     if f['kind'] in ('heightToNormal', 'phongBumpmap'):
         result['compatibility'].append(compatibility('normalMapFilterRGBA8','Normal maps and Phong lighting use full-resolution RGBA8. Native ICC, hidden RGB and byte rounding can differ from Krita.'))

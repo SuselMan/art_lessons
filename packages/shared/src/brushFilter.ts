@@ -86,6 +86,7 @@ export type NativeEdgeBrushFilter =
  | {version:3;kind:'phongBumpmap';channel:number|null;normalMap:boolean;ambient:number;diffuse:number;specular:number;shininess:number;
     lights:Array<{azimuth:number;inclination:number;color:[number,number,number]}>}
  | {version:3;kind:'sharpen'}
+ | {version:3;kind:'fixedConvolution';kernel:typeof FIXED_FILTER_KERNELS[number]}
  | {version:3;kind:'edgeDetection';radiusX:number;radiusY:number;defaultHaloX:boolean;defaultHaloY:boolean;
     operator:'sobel'|'prewitt'|'simple';output:'pythagorean'|'radian'|'xGrowth'|'xFall'|'yGrowth'|'yFall';transparency:boolean}
  | {version:3;kind:'gaussianHighPass';blurAmount:number;defaultHalo:boolean}
@@ -209,3 +210,5 @@ export function hasFilterHostInitial186Scope(value:unknown):boolean {
  const proxy={...d,version}
  return bitmap?(f.kind==='invert'?hasFilterBitmap169Scope(proxy):hasFilterBitmap179Scope(proxy)):isFilterDescriptor(proxy)
 }
+
+export const FIXED_FILTER_KERNELS = ['mean removal', 'emboss laplascian', 'emboss all directions', 'emboss horizontal and vertical', 'emboss vertical only', 'emboss horizontal only'] as const

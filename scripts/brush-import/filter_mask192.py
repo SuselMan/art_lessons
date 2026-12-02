@@ -73,6 +73,9 @@ def scope192(d,*,clock195=False):
                     or not isinstance(light['color'], list) or len(light['color']) != 3
                     or any(type(value) is not int or not 0 <= value <= 255 for value in light['color'])):
                 return False
+    elif kind == 'fixedConvolution':
+        if set(f) != common | {'kernel'} or type(f.get('version')) is not int or f['version'] != 3 or f.get('kernel') not in ('mean removal', 'emboss laplascian', 'emboss all directions', 'emboss horizontal and vertical', 'emboss vertical only', 'emboss horizontal only'):
+            return False
     elif kind == 'sharpen':
         if set(f) != common or type(f.get('version')) is not int or f['version'] != 3:
             return False

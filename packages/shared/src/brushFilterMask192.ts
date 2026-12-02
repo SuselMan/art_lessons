@@ -1,3 +1,4 @@
+import { FIXED_FILTER_KERNELS } from './brushFilter.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import { BRUSH_BLEND_MODES, isBrushBehavior, type BrushBlendMode } from './brushBehavior.js'
 
@@ -64,6 +65,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && Array.isArray(v.lights) && v.lights.length<=4 && v.lights.every(light=>
       obj(light) && keys(light,['azimuth','inclination','color']) && integer(light.azimuth,-360,360)
       && integer(light.inclination,-360,360) && Array.isArray(light.color) && light.color.length===3 && light.color.every(value=>integer(value,0,255)))
+  if (v.kind === 'fixedConvolution') return v.version === 3 && keys(v,[...common,'kernel']) && FIXED_FILTER_KERNELS.some(id => id === v.kernel)
   if (v.kind === 'sharpen') return v.version === 3 && keys(v,common)
   if (v.kind === 'edgeDetection') return v.version === 3
     && keys(v,[...common,'radiusX','radiusY','operator','output','transparency','defaultHaloX','defaultHaloY'])
