@@ -507,7 +507,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
     if(dims.some(d=>d.rank===1)&&animation.frames.length>256&&(tip.color!==undefined||tip.material!==undefined))throw Error('Rank-one GIH tensor exceeds material bounds')
-    if(product>1024||animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&animation.frames.length>product+dims[0].rank-1||(angular?animation.cursorPolicy!=='first-request-v1'&&!(animation.cursorPolicy==='stroke-origin-v1'&&dims.length===2&&dims[0].mode==='angular'&&dims[0].rank===1&&dims[1].mode==='constant'&&dims[1].rank===1&&animation.frames.length===1):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
+    if(product>1024||animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&animation.frames.length>product+dims[0].rank-1||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
     let stride=animation.nativePipeCells??product,index=0
@@ -533,7 +533,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   }
   if(animation.mode==='angular'){
     const rank=animation.rank
-    if(animation.cursorPolicy!=='first-request-v1'||rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||sourceAngle===undefined||!Number.isFinite(sourceAngle))throw Error('Invalid GIH captured angular input')
+    if((animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1')||rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||sourceAngle===undefined||!Number.isFinite(sourceAngle))throw Error('Invalid GIH captured angular input')
     const turn=2*Math.PI,wrapped=(sourceAngle+3*Math.PI/4)%turn,angle=wrapped<0?wrapped+turn:wrapped
     return ((Math.trunc(angle/turn*rank)*stride)>>>0)%animation.frames.length
   }

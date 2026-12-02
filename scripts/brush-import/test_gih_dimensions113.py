@@ -53,7 +53,7 @@ class Dimensions113(unittest.TestCase):
   for dims,actual in[([('pressure',2),('xtilt',3)],5),([('pressure',2),('velocity',2),('angular',2)],3),([('pressure',2),('xtilt',2),('ytilt',2),('angular',2)],1)]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,dims,actual);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertEqual(d['version'],113);self.assertEqual(a['mode'],'dimensions');self.assertEqual(a['dimensions'],[{'mode':m,'rank':r}for m,r in dims]);self.assertEqual(len(a['frames']),actual);self.assertNotIn('rank',a);self.assertNotIn('geometry',a)
-    if any(m=='angular'for m,r in dims):self.assertEqual(a['cursorPolicy'],'first-request-v1');self.assertEqual(d['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'})
+    if any(m=='angular'for m,r in dims):self.assertEqual(a['cursorPolicy'],'stroke-origin-v1');self.assertEqual(d['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'})
     if any(m in('xtilt','ytilt')for m,r in dims):self.assertEqual(a['roundingPolicy'],'qt5-half-up-v1')
  def test_surplus_ncells_equivalent_modulo_actual_frames(self):
   dims=[('pressure',2),('incremental',2)]
