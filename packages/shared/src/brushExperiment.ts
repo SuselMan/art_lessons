@@ -4,7 +4,7 @@ import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
 
 const experimentExtraModes = [
  'kritaHardMix', 'hardMixPhotoshop', 'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue',
- 'pixelCombineNormal', 'pixelTangentNormalMap',
+ 'pixelCombineNormal', 'pixelTangentNormalMap', 'pixelAlphaDarken', 'pixelMarker',
 ] as const
 type ExperimentComposite = Exclude<MarkerComposite, 'copy'> | typeof experimentExtraModes[number]
 

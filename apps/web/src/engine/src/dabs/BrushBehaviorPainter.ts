@@ -823,9 +823,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const legacyCode = brush.version===278 && brush.dyna ?
         finalMode==='grainMerge'?280:finalMode==='grainExtract'?281:finalMode==='parallel'?282:code : code
       gl.uniform1f(c.u_blend,legacyCode)
-      if ((brush.particle||brush.grid) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
-        // Particle and Grid have no flow or pressure-opacity option. Wash projects the
-        // stroke opacity at merge time, while Build-up applies it per request.
+      if ((brush.particle||brush.grid||brush.experiment) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
+        // Final Wash composites use the stroke opacity with full flow.
+        // Particle and Grid Build-up also use full flow for each request.
         gl.uniform3f(c.u_rawAlphaControl, opacity, 1, opacity)
       } else if (rawAlphaControl) {
         gl.uniform3f(c.u_rawAlphaControl, ...rawAlphaControl)
@@ -1555,6 +1555,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const directParticleComposite = !!brush.particle && accumulation === 'directOver' && (brush.particle.composite !== undefined || blendMode !== 'normal')
     const copyBlend = blendMode === 'pixelCopy'
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
+    const experimentRawAlpha=brush.experiment?.composite==='pixelAlphaDarken'||brush.experiment?.composite==='pixelMarker'
     const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
     // Krita Build-up composites each dab into the current layer. Wash instead
     // composites the accumulated temporary layer over the stroke's original.
@@ -1663,7 +1664,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         : brush.curveTrace?.version===3||brush.version===258||timedMarker&&dab.markerSourceSize!==undefined||brush.tip.aspect>16||gihFrames||brush.behavior?.sequentialRandom||usesNativeFilterMask(brush) ? st.size>0 : st.size*placedSizeMultiplier*.5>=.25).map(st => {
         // Native BuildUp OVER consumes the operation opacity per dab. Keeping
         // it for the final composite instead imposes a whole-stroke ceiling.
-        let ceiling=usesNativeSketchSpray(brush)||brush.particle?.composite?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone ? state.opacity : 1))
+        let ceiling=usesNativeSketchSpray(brush)||brush.particle?.composite?1:clamp(opacity*st.opacityScale*(accumulation==='directOver' && !indirectClone && !experimentRawAlpha ? state.opacity : 1))
         let placedFlow=flow*st.flowScale
         let wash
         if(brush.tangentNormal?.alphaDarken){
