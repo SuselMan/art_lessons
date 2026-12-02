@@ -411,10 +411,10 @@ def gih(data, preserve_color=False):
                                   if axis['mode'] == 'constant' and axis['rank'] == 1), None)
                 if gate_axis is not None:
                     gate_axis['mode'] = 'angular'
-                elif len(dimensions) < 4:
-                    dimensions.append({'mode': 'angular', 'rank': 1})
                 else:
-                    raise ValueError('Unsupported overwritten Angular gate with four active GIH axes')
+                    # A trailing unit axis preserves the gate without
+                    # affecting the strides and selectors of the file axes.
+                    dimensions.append({'mode': 'angular', 'rank': 1})
             all_constant = all(axis['mode'] == 'constant' for axis in dimensions)
             if all_constant:
                 dimensions = None

@@ -59,7 +59,7 @@ function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,
  if(!validGihCellCount(a.nativePipeCells,a.mode)||frames[0]!==t.mask||Object.keys(a).some(k=>![...['mode','frames','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy','nativePipeCells'],...(geometry?['geometry']:[])].includes(k)))return false
  const dims=a.mode==='dimensions'?a.dimensions:undefined,integerRank=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=2&&v<=256
  if(a.mode==='dimensions'){
-  if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode))))))return false
+  if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode))))))return false
   const product=dims.reduce((n,v)=>n*Number(v.rank),1)
   const rankOne=dims.some(v=>v.rank===1)
   if(dims.every(v=>v.mode==='constant')||product>(rankOne?1024:256)||a.nativePipeCells===undefined&&frames.length>product+(rankOne?dims[0].rank-1:0))return false

@@ -487,6 +487,7 @@ function dimensionSelector(mode:string,rank:number,pressure?:number,speed?:numbe
   }
   if(mode==='angular'){
     if(angle===undefined||!Number.isFinite(angle))throw Error('Invalid multidimensional source angle')
+    if(rank===1)return 0
     const turn=2*Math.PI,wrapped=(angle+3*Math.PI/4)%turn
     return Math.trunc((wrapped<0?wrapped+turn:wrapped)/turn*rank)
   }
@@ -504,7 +505,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   if(!animation) return undefined
   if(animation.mode==='dimensions'){
     const dims=animation.dimensions
-    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||dims.length>4||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
+    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
     if(dims.some(d=>d.rank===1)&&animation.frames.length>256&&(tip.color!==undefined||tip.material!==undefined))throw Error('Rank-one GIH tensor exceeds material bounds')
     if(product>1024||animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&animation.frames.length>product+dims[0].rank-1||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')

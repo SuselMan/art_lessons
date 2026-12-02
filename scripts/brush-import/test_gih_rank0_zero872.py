@@ -249,6 +249,14 @@ class Rank0Zero872(unittest.TestCase):
    self.assertEqual(parsed['cells'],0)
    self.assertEqual(parsed['mode'],mode)
   self.assertTrue(gih(pipe(2,2,'dim:1 rank0:2 sel:angular sel0:constant'))['overwrittenAngular'])
+ def test_four_axis_overwritten_angular_preserves_strides(self):
+  head='dim:4 ncells:16 rank0:2 rank1:2 rank2:2 rank3:2 sel0:angular sel0:pressure'
+  with tempfile.TemporaryDirectory() as tmp:
+   c=imported(tmp,(16,head))
+   self.assertEqual(c.skipped,[])
+   animation=c.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual(animation['dimensions'],[{'mode':'pressure','rank':2},*([{'mode':'constant','rank':2}]*3),{'mode':'angular','rank':1}])
+   self.assertEqual(animation['cursorPolicy'],'stroke-origin-v1')
  def test_overwritten_angular_keeps_native_movement_gate(self):
   # The last selector chooses the frame; a unit Angular axis preserves the gate.
   for final in ('pressure','incremental','random','velocity','xtilt','ytilt'):
