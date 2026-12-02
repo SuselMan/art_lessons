@@ -20,6 +20,7 @@ MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
+FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g'}
 USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
@@ -215,8 +216,15 @@ def sanitize_svg(data,policy):
         raw.update(_style_declarations(style))
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
-            if key in TEXT_ATTRS and tag in TEXT_TAGS:
-                if key=='font-family' and not FONT_NAME.fullmatch(value):raise ValueError('Unsupported SVG font family')
+            if key in TEXT_ATTRS and tag in FONT_STYLE_TAGS:
+                value = value.strip()
+                if value == 'inherit':
+                    continue  # Both native SVG and the sanitized tree use the parent declaration.
+                if key == 'font-family':
+                    if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
+                        value = value[1:-1]
+                    if not FONT_NAME.fullmatch(value):
+                        raise ValueError('Unsupported SVG font family')
                 if key=='font-size':_length(value)
                 if key=='font-weight' and value not in ('normal','bold','100','200','300','400','500','600','700','800','900'):raise ValueError('Unsupported SVG font weight')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
