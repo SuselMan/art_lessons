@@ -329,6 +329,19 @@ def gbr(data, preserve_color=False):
     return image
 
 
+def _gih_header_int(value):
+    """Match the signed QStringView::toInt used for parasite fields."""
+    if not re.fullmatch(r'[+-]?[0-9]+', value):
+        return 0
+    digits = value.lstrip('+-').lstrip('0')
+    if len(digits) > 10:
+        return 0
+    number = int(digits or '0')
+    if value.startswith('-'):
+        number = -number
+    return number if -2147483648 <= number <= 2147483647 else 0
+
+
 def gih(data, preserve_color=False):
     """Decode bounded GBR frames and retain the GIH parasite's selection law.
 
@@ -353,14 +366,12 @@ def gih(data, preserve_color=False):
         if not 1<=count<=2147483647:
             raise ValueError('Unsupported GIH declared count')
         cell_text=params.get('ncells')
-        raw_cells=int(cell_text) if cell_text and re.fullmatch(r'[+-]?[0-9]+',cell_text) else 0
-        cells=0 if cell_text is None else max(1, raw_cells if -2147483648<=raw_cells<=2147483647 else 0)
+        cells=0 if cell_text is None else max(1, _gih_header_int(cell_text))
         native_cells=None
         dim_text=params.get('dim','1')
         # QStringView::toInt() returns 0 on invalid/overflow input; Krita
         # clamps a dimension outside [1, MaxDim] to 1 while parsing it.
-        dim_value=int(dim_text) if re.fullmatch(r'[+-]?[0-9]+',dim_text) else 0
-        if not -2147483648<=dim_value<=2147483647:dim_value=0
+        dim_value=_gih_header_int(dim_text)
         dim=dim_value if 1<=dim_value<=4 else 1
         if dim_value!=dim and any(re.fullmatch(r'(?:rank|sel)[1-9][0-9]*',key) for key in params):
             raise ValueError('Unsupported clamped GIH dimension header with extra axes')
@@ -382,7 +393,7 @@ def gih(data, preserve_color=False):
                     mode='constant'
                 rank=0
                 if rank_key in params and (axis==0 or keys.index(rank_key)>dimension_position):
-                    rank=int(params[rank_key])
+                    rank=_gih_header_int(params[rank_key])
                 # Native stride calculation skips a zero rank. Except for
                 # Random, these axes always contribute zero at rank zero.
                 # Preserve Angular's movement gate with a one-frame axis.
@@ -406,9 +417,10 @@ def gih(data, preserve_color=False):
         # zero (clamped to one) the rank must exceed one. Pressure/incremental
         # have neither angular's movement gate nor random's shared RNG effects.
         rank_text=params.get('rank0','')
+        first_rank=_gih_header_int(rank_text)
         zero_stride=(dim==1 and params.get('dim')=='1' and params.get('ncells') in (None,'0')
-            and 2<=count<=256 and rank_text.isascii() and rank_text.isdecimal()
-            and 1<=int(rank_text)<=256 and (params.get('ncells') is None or int(rank_text)>1)
+            and 2<=count<=256 and rank_text.isdecimal()
+            and 1<=first_rank<=256 and cells//first_rank==0
             and params.get('sel0') in ('pressure','incremental')
             and [key for key,_ in pairs if key.startswith('sel')]==['sel0']
             and [key for key,_ in pairs if key.startswith('rank')]==['rank0']
@@ -416,7 +428,7 @@ def gih(data, preserve_color=False):
         # Krita inits a missing rank0 to 0 (KisPipeBrushParasite::init), not to
         # ncells; sanitize() then demotes incremental/angular with a zero rank
         # to constant instead of dividing by zero.
-        rank=int(params.get('rank0','0')) if dim==1 and 'dim' in params else (0 if dim==1 else None)
+        rank=first_rank if dim==1 and 'dim' in params else (0 if dim==1 else None)
         # init() also leaves every selection at Constant, so a header without
         # sel0 is a constant pipe in Krita; sanitize() has nothing to demote.
         declared_sel0=None
@@ -435,11 +447,7 @@ def gih(data, preserve_color=False):
                     continue
                 if not key.startswith('sel'):continue
                 if not has_dimension:continue
-                suffix=key[3:]
-                if re.fullmatch(r'[+-]?[0-9]+',suffix):
-                    index=int(suffix)
-                    if not -2147483648<=index<=2147483647:index=0
-                else:index=0
+                index=_gih_header_int(key[3:])
                 if index==0:
                     declared_sel0=value
                     active_angular|=value=='angular'
