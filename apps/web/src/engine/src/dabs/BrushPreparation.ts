@@ -253,7 +253,7 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
     // Source143 is CPU initialization data, never a GPU sampler or lease.
     assertBristleSource143Ready(b)
     if(b.texture?.application&&['colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(b.texture.application.mode)){
-      if(b!==brush||b.version<105)throw Error('Texture105 requires a root prepared brush')
+      if(b.version<105||b!==brush&&!(mask190&&b===brush.behavior?.dual?.brush))throw Error('Texture105 requires a prepared Pixel brush')
       if(usesNativeFilterMask(b)&&mask190){/* Native Filter uses the existing scalar alpha texture shader. */}
       else if(b.model==='mixer')usesColorSmudgeTexture(b)
       else if(!hasCloneTexture218Scope(b)&&!hasTangentTexture295Scope(b)&&!hasHatchingTexture222Scope(b)&&!hasHatchingTextureWash267Candidate(b)&&!hasHatchingMaskWash265Candidate(b)&&(b.model!=='stamp'||b.behavior?.dual&&!mask190||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>b[k as keyof BrushDescriptor]!==undefined)))throw Error('Texture105 requires root Pixel or modern MASK')
@@ -297,7 +297,14 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
           : b.tip.profile?.kind === 'standard' || inline?.tip.profile?.kind === 'standard') capabilities.add(painter)
       }
     }
-    if(usesNativeSketchSpray(b)&&b.sketch){prepareSketchMask(b);add('stamp','cloud',true);add('stamp','grit',true);return}
+    if(usesNativeSketchSpray(b)&&b.sketch){
+      prepareSketchMask(b)
+      add('stamp','cloud',true)
+      add('stamp','grit',true)
+      const dual=b.behavior?.dual
+      if(dual?.sampling==='independent')visit(dual.brush,'stamp')
+      return
+    }
     const frames=b.tip.animation?.frames ?? (brushTipSamplerId(b.tip) ? [brushTipSamplerId(b.tip)!] : [])
     frames.forEach((id,index)=>{
       const gray=b.tip.material?.grayFrames?.[index] ?? b.tip.material?.gray

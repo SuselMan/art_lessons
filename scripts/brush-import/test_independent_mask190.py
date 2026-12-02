@@ -15,6 +15,24 @@ PARAMS={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBru
 def native(tmp,patch=None,external=None):
     params={**PARAMS,**(patch or{})};raw=authored(params);path=Path(tmp)/'Own190.kpp';path.write_bytes(raw);c=convert.Catalog(Path(tmp)/'native');convert_krita(path,c,external);return raw,c
 class IndependentMask190Tests(unittest.TestCase):
+ def test_child_alpha_texture_retains_pressure_strength_and_erase_variant(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  texture=ET.fromstring('<params>'+embedded_texture_params(strength=.65, mode=1, auto_invert=True)+'</params>')
+  params={f"MaskingBrush/Preset/{p.get('name')}":p.text for p in texture}
+  params.update({
+      'MaskingBrush/Preset/Texture/Strength/UseCurve':'true',
+      'MaskingBrush/Preset/Texture/Strength/Sensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>',
+  })
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,params)
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertNotIn('texture',root)
+   child=root['behavior']['dual']['brush']
+   self.assertEqual(child['texture']['application']['mode'],'subtract')
+   self.assertEqual(child['texture']['strength'],.65)
+   self.assertNotEqual(child['texture']['id'],child['texture']['eraseId'])
+   self.assertEqual(child['behavior']['modulations']['grainDepth'][0]['control'],'pressure')
  def test_masking_painter_color_sources_use_their_own_resources(self):
   for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
    with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:

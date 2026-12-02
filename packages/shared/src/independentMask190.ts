@@ -29,10 +29,14 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  if(!isBrushBehavior(b,false,stationary&&record(tip.profile)&&tip.profile.kind==='circleBand'))return false
  if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
  else {
-  if(value.texture!==undefined||value.wet!==undefined||value.paperInteraction!==0)return false
+  const texture=value.texture
+  if(value.wet!==undefined||value.paperInteraction!==0)return false
+  if(texture!==undefined&&(revision===260||!record(texture)||texture.material!==undefined||!record(texture.application)))return false
   if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision']))return false
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
-  for(const k of ['dynamics','modulations'])if(record(b[k])&&!keys(b[k],['size','angle','roundness','scatter','flow','opacity']))return false
+  const targets=['size','angle','roundness','scatter','flow','opacity']
+  if(texture!==undefined)targets.push('grainDepth')
+  for(const k of ['dynamics','modulations'])if(record(b[k])&&!keys(b[k],targets))return false
  }
  const strictControls=(v:unknown):boolean=>{
   if(Array.isArray(v))return v.every(strictControls)

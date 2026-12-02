@@ -3765,13 +3765,15 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
                 raise ValueError('Native master size coefficient outside supported bound')
             master260_candidate=not .01<=coefficient<=8
     native_eraser_mask=needs_mask and _SOURCE_SCOPE.get()==('paintbrush','2') and _pixel_eraser_mode(root)
-    del image,root
     if not needs_mask:return _preset_impl(data,name,catalog,external,depth,**options)
+    child_texture_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Preset/Texture/Pattern/Enabled'),None)
+    child_texture=_native_bool({'value':_qt_guard_text(child_texture_node) or ''},'value')
+    del image,root
     if master260_candidate:
         if TIMING195.get():raise ValueError('Timed master size260 is not supported')
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
-    if TIMING195.get() or native_eraser_mask:
+    if TIMING195.get() or native_eraser_mask or child_texture:
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
     class Needs190(ValueError):pass

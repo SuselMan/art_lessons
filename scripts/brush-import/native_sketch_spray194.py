@@ -10,17 +10,16 @@ def lower_masking_child194(root,params,name,catalog,resources):
  """Lower the native Pixel masking component of a Sketch/Spray Wash pair.
 
  The child reuses the ordinary Pixel component parser under the190 context,
- exactly like the native190 pair; only the whole194 parent is new.  The seven
- masking UI options and the absent child clock are enforced before lowering."""
+ exactly like the native190 pair. The child has no independent airbrush clock."""
  from krita_import import enabled,xml,_preset_impl
  from independent_mask190 import COMPONENT190
  prefix='MaskingBrush/Preset/'
  child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
  if not child_params:raise ValueError('Missing native masking component')
  if _native_bool(child_params,'MaskingBrush/Enabled'):raise ValueError('Nested native masks unsupported')
- options7={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter'}
+ child_options={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter','Texture/Strength/'}
  for key,value in child_params.items():
-  if key.startswith('Pressure')and enabled(value)and key[8:]not in options7:raise ValueError('Active option outside native masking UI: '+key)
+  if key.startswith('Pressure')and enabled(value)and key[8:]not in child_options:raise ValueError('Active option outside supported native masking options: '+key)
  if any(_native_bool(child_params,k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
  node=ET.Element('Preset',{'paintopid':'paintbrush','name':(root.get('name')or name)+' masking component'})
  for key,value in child_params.items():

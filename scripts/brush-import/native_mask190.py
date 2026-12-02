@@ -142,11 +142,11 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
                 if _native_bool(native_values,full)!=enabled(native_values[full]):
                     raise ValueError('Unsupported Qt Hatching masking child flag: '+key)
     if enabled(child_params.get('MaskingBrush/Enabled')):raise ValueError('Nested native masks unsupported')
-    # This is the actual seven-option UI. Active copied foreign options cannot be
-    # silently removed to fit a descriptor probe.
-    options7={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter'}
+    # The native child receives the full prefixed Pixel properties, including
+    # texture Strength saved outside the masking options panel.
+    child_options={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter','Texture/Strength/'}
     for key,value in child_params.items():
-        if key.startswith('Pressure')and enabled(value)and key[8:]not in options7:raise ValueError('Active option outside native masking UI: '+key)
+        if key.startswith('Pressure')and enabled(value)and key[8:]not in child_options:raise ValueError('Active option outside supported native masking options: '+key)
     if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
     components=[];warnings=[];notes=[];resources=ChainMap({},external)
     for child in (False,True):

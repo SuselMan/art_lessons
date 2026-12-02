@@ -18,10 +18,13 @@ def component190(d,root=False,revision=190):
     if not isinstance(tip,dict)or tip.get('kind')not in('round','procedural','bitmap')or isinstance(tip.get('profile'),dict)and tip['profile'].get('kind')=='circleBand'or not isinstance(b,dict)or b.get('version')!=2:return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if not root:
-        if any(k in d for k in('texture','wet'))or d.get('paperInteraction')!=0:return False
+        texture=d.get('texture')
+        if 'wet' in d or d.get('paperInteraction')!=0:return False
+        if 'texture' in d and (revision==260 or not isinstance(texture,dict) or 'material' in texture
+                                or not isinstance(texture.get('application'),dict)):return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision'}or b.get('erase')is True:return False
         for section in('dynamics','modulations'):
-            if section in b and(not isinstance(b[section],dict)or set(b[section])-{'size','angle','roundness','scatter','flow','opacity'}):return False
+            if section in b and(not isinstance(b[section],dict)or set(b[section])-({'size','angle','roundness','scatter','flow','opacity'}|({'grainDepth'} if texture is not None else set()))):return False
     def strict(v):
         if isinstance(v,dict):return ('control'not in v or isinstance(v['control'],str))and all(strict(x)for k,x in v.items()if k!='dual')
         return not isinstance(v,list)or all(strict(x)for x in v)
