@@ -46,7 +46,7 @@ def _xyz_to_srgb(x, y, z):
     return [_byte(12.92*c if c <= .0031308 else 1.055*c**(1/2.4) - .055) for c in linear]
 
 
-def cdl_channels_to_srgb(model):
+def cdl_channels_to_srgb(model, profiles=None):
     name = model.get('space', '')
     unit = (0, 1)
     if model.tag == 'sRGB' or model.tag == 'RGB' and name in (
@@ -83,7 +83,9 @@ def cdl_channels_to_srgb(model):
         mode, values = 'RGB', [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]
     else:
         raise ValueError(f'ASC CDL color model is unavailable on RGBA8: {model.tag}')
-    profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
+    profile = (profiles or {}).get(name)
+    if profile is None:
+        profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
     control = Image.frombytes(mode, (1, 1), bytes(values))
     try:
         converted = ImageCms.profileToProfile(control, profile, ImageCms.createProfile('sRGB'), renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC, outputMode='RGB')

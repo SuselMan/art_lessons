@@ -402,7 +402,6 @@ def _gpl_swatches(raw):
         raise ValueError('Invalid Krita GPL palette')
     name = next((line[5:].strip() for line in lines[1:] if line.startswith('Name:')), '')
     swatches = []
-    seen = set()
     for line in lines[1:]:
         match = re.match(r'^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s|$)', line)
         if not match:
@@ -411,14 +410,92 @@ def _gpl_swatches(raw):
         if max(rgb) > 255:
             raise ValueError('Invalid Krita GPL swatch')
         swatches.append(rgb)
+    if len(swatches) > 65536:
+        raise ValueError('Unsupported Krita GPL palette size')
+    return name, _unique_palette(enumerate(swatches))
+
+
+def _unique_palette(swatches):
     unique = []
-    for index, rgb in enumerate(swatches):
+    seen = set()
+    for index, rgb in swatches:
+        rgb = tuple(rgb)
         if rgb not in seen:
             unique.append([*rgb, index])
             seen.add(rgb)
-    if not 1 <= len(unique) <= 256 or len(swatches) > 65536:
-        raise ValueError('Unsupported Krita GPL palette size')
-    return name, unique
+    if not 1 <= len(unique) <= 256:
+        raise ValueError('Unsupported Krita Palettize palette size')
+    return unique
+
+
+def _kpl_swatches(raw):
+    from io import BytesIO
+    from zipfile import ZipFile, BadZipFile
+    from PIL import ImageCms
+    from krita_cdl_color import cdl_channels_to_srgb
+
+    def read(archive, name):
+        if archive.getinfo(name).file_size > 1024 * 1024:
+            raise ValueError('Krita KPL member exceeds size limit')
+        return archive.read(name)
+
+    def xml(archive, name):
+        data = read(archive, name)
+        if re.search(rb'<!ENTITY|<!DOCTYPE[^>]*\[', data, re.I):
+            raise ValueError('Unsupported Krita KPL declaration')
+        return ET.fromstring(data)
+
+    profiles = {}
+    try:
+        with ZipFile(BytesIO(raw)) as archive:
+            root = xml(archive, 'colorset.xml')
+            if 'profiles.xml' in archive.namelist():
+                for profile in xml(archive, 'profiles.xml').findall('Profile'):
+                    data = read(archive, profile.attrib['filename'])
+                    profiles[profile.attrib['name']] = ImageCms.getOpenProfile(BytesIO(data))
+    except (BadZipFile, ET.ParseError, KeyError, OSError, ImageCms.PyCMSError) as exc:
+        raise ValueError('Invalid Krita KPL resource') from exc
+
+    if root.tag != 'ColorSet':
+        raise ValueError('Invalid Krita KPL colorset')
+    columns = int(root.get('columns', '16')) or 16
+    if not 1 <= columns <= 4096:
+        raise ValueError('Unsupported Krita KPL column count')
+
+    swatches = []
+    offset = 0
+    for group in [root, *root.findall('Group')]:
+        cells = {}
+        next_empty = 0
+        for entry in group.findall('ColorSetEntry'):
+            if not len(entry) or entry[0].tag == 'Position':
+                continue
+            position = entry.find('Position')
+            if position is None:
+                while next_empty in cells:
+                    next_empty += 1
+                cell = next_empty
+            else:
+                row, column = int(position.get('row', '0')), int(position.get('column', '0'))
+                if row < 0 or not 0 <= column < columns:
+                    continue
+                cell = row * columns + column
+            if offset + cell > 65535:
+                raise ValueError('Krita KPL color index exceeds limit')
+            color = entry[0]
+            if root.get('version') == '1.0' and color.tag == 'Lab':
+                color.set('L', str(float(color.get('L', '0')) * 100))
+                for channel in ('a', 'b'):
+                    centered = (float(color.get(channel, '0')) - .5) * 2
+                    color.set(channel, str(centered * (128 if centered <= 0 else 127)))
+            cells[cell] = cdl_channels_to_srgb(color, profiles)
+        rows = int(group.get('rows', '20'))
+        if 'rows' not in group.attrib and cells:
+            rows = min(rows, len(cells) // columns + 1)
+        used_rows = max(cells, default=-1) // columns + 1
+        swatches.extend((offset + cell, rgb) for cell, rgb in sorted(cells.items()))
+        offset += max(rows, used_rows) * columns
+    return root.get('name', ''), _unique_palette(swatches)
 
 
 def _palettize_config(root, resources):
@@ -445,7 +522,8 @@ def _palettize_config(root, resources):
     pool = ChainMap(getattr(resources, 'palette_resources', {}), resources)
     for key, value in pool.items():
         path = PurePosixPath(key)
-        if 'palettes' not in path.parts[:-1] or path.suffix.lower() != '.gpl':
+        parse = {'.gpl': _gpl_swatches, '.kpl': _kpl_swatches}.get(path.suffix.lower())
+        if 'palettes' not in path.parts[:-1] or parse is None:
             continue
         if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
             continue
@@ -454,11 +532,11 @@ def _palettize_config(root, resources):
             continue
         checksum = hashlib.md5(raw).hexdigest()
         if checksum == digest:
-            _, candidate = _gpl_swatches(raw)
+            _, candidate = parse(raw)
             break
         if name:
             try:
-                palette_name, swatches = _gpl_swatches(raw)
+                palette_name, swatches = parse(raw)
             except ValueError:
                 continue
             if name in (palette_name, path.stem):
@@ -466,7 +544,7 @@ def _palettize_config(root, resources):
     if candidate is None and len(matches) == 1:
         candidate = next(iter(matches.values()))
     if candidate is None:
-        raise ValueError('Missing or ambiguous Palettize GPL resource')
+        raise ValueError('Missing or ambiguous Palettize palette resource')
     return dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
                 alphaMode=alpha_mode, alphaClip=clip, alphaIndex=index)
 
