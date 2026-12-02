@@ -854,6 +854,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     params = {p.get('name'): p.text or '' for p in root.findall('param')}
     if len(params) != len(root.findall('param')):
         raise ValueError('Duplicate Krita parameter')
+    # Curve modes are QVariant integers. Keep the serialized preset intact
+    # because the KPP bytes determine resource identity.
+    for node in root.findall('param'):
+        key = node.get('name') or ''
+        if key.endswith('curveMode') and node.get('type') == 'bytearray':
+            try:
+                value = _qt_guard_text(node).split('\x00', 1)[0]
+            except ValueError:
+                value = ''
+            params[key] = str(qt_text_int(value, bytearray=True))
     # All five settings classes use KisPaintingModeOptionData::read() and
     # compare its result to BUILDUP. Resolve the default before selecting the
     # geometry, masking or timing adapter; keep the original KPP for identity.
