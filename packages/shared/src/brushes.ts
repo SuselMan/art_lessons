@@ -1110,7 +1110,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const precisionChild = d.behavior.precision !== undefined && record(maskRoot) && maskRoot.model === 'stamp'
         && record(maskRoot.behavior) && record(maskRoot.behavior.dual)
         && maskRoot.behavior.dual.sampling === 'independent' && maskRoot.behavior.dual.brush === d
-        && (isIndependentMask190Component(maskRoot, d)
+        && (hatching265Child || isIndependentMask190Component(maskRoot, d)
           || maskRoot.version === 191 && isTextureCombinations191Component(maskRoot, d)
           || stationaryComponent && resolveStationary195Role(maskRoot)?.family === 'pixel')
       if (d.behavior.precision !== undefined && ((maskRoot !== undefined && !precisionChild) || d.model !== (d.filter !== undefined ? 'mixer' : 'stamp')
@@ -1121,7 +1121,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
             : d.filter !== undefined
               ? [52, 95, 99, 117, 147, 153, 159, 169, 179, 186, 192, 195]
               : d.hatching !== undefined
-                ? [47, 67, 94, 195, 215, 222, 223, 224, 263, 267, 275]
+                ? [47, 67, 94, 195, 215, 222, 223, 224, 263, 265, 267, 275]
                 : [27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 190, 191, 195, 196, 199, 202, 211, 215, 234, 260, 262, 296, 297]).includes(Number(d.version))
         || d.clone !== undefined && (!record(d.cloneSourceOrigin) || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
         || !(d.tip.kind === 'bitmap'
@@ -1136,7 +1136,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
             && !(d.filter !== undefined && (k === 'filter' || k === 'mixer') || d.hatching !== undefined && k === 'hatching'))
         || d.behavior.dual !== undefined
           && !(d.behavior.dual.sampling === 'independent'
-            && (stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
+            && (hatching265 || stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
         || ['taper', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
         || d.behavior.mirror !== undefined
           && (d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)

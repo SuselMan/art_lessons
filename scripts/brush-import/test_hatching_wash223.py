@@ -20,6 +20,9 @@ class HatchingWash223(unittest.TestCase):
     catalog=Catalog(root/'out');convert_krita(path,catalog,{'tip.png':image.getvalue()})
     self.assertFalse(catalog.skipped);self.assertEqual(len(catalog.brushes),1)
     self.assertEqual(catalog.brushes[0]['descriptor']['hatching']['nativeGeometry'],{'version':2,'width':12,'height':7})
+    behavior=catalog.brushes[0]['descriptor']['behavior']
+    self.assertEqual(behavior['precision']['level'],2)
+    self.assertEqual(behavior['dual']['brush']['behavior']['precision']['level'],3)
     library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']}
     bundle=root/'portable.json';bundle.write_text(json.dumps({'library':library,'assets':assets}));restored=Catalog(root/'restored');portable_bundle(bundle,restored)
     self.assertEqual(restored.brushes,catalog.brushes)
@@ -73,6 +76,8 @@ class HatchingWash223(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'Qt Hatching masking airbrush flag'):
     lower_pair(kpp(engine='hatchingbrush',resources=timed_extra.replace('>true</param><param name="PaintOpSettings/rate"','>yes</param><param name="PaintOpSettings/rate"')),'mask.kpp',Catalog(Path(tmp)/'bad-clock'),{},_preset_impl,options,revision=265,scope=hatching_mask_wash265_candidate,_hatching_candidate=True)
    for i,xml_extra in enumerate((extra,timed_extra)):
+    xml_extra += ('<param name="KisPrecisionOption/precisionLevel">2</param>'
+                  '<param name="MaskingBrush/Preset/KisPrecisionOption/precisionLevel">3</param>')
     path=Path(tmp)/f'public{i}.kpp';path.write_bytes(kpp(engine='hatchingbrush',resources=xml_extra));catalog=Catalog(Path(tmp)/f'public{i}');convert_krita(path,catalog);self.assertEqual(catalog.skipped,[]);self.assertEqual(catalog.brushes[0]['descriptor']['version'],265)
     library=catalog.write();assets={a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in library['assets']};bundle=Path(tmp)/f'public{i}.json';bundle.write_text(json.dumps({'library':library,'assets':assets}));output=Catalog(Path(tmp)/f'roundtrip{i}');portable_bundle(bundle,output);self.assertEqual(output.brushes,catalog.brushes)
     for j,patch in enumerate((lambda x:x['behavior']['dual']['brush'].update(version=27),lambda x:x['behavior']['dual'].update(sampling='joint'),lambda x:x['behavior'].update(speedInput=None),lambda x:x['tip'].update(kind='round'))):

@@ -3312,7 +3312,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             behavior['sequentialRandom']={'version':1,'kind':'qt5Taus88','policy':'scatterAxes'}
         notes.append(compatibility('autoGeneratorZero','Zero authored generator diameter is retained separately from allocation and user resize; renderer support is incomplete.'))
     precision_source = _PRECISION_SOURCE.get()
-    if (precision_source is not None and depth == 0 and engine == 'paintbrush'
+    if (precision_source is not None and depth == 0 and engine in ('paintbrush', 'hatchingbrush')
             and source_metric is not None and d['tip'].get('kind') == 'bitmap'
             and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
         precision_source[_masking_painter, d['tip']['mask']] = source_metric
@@ -3666,7 +3666,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                                                for n in _embedded_kpp_resources(root,source_version)))
     from pixel_precision import PRECISION_ENGINES, PRECISION_KEYS
     mask_prefix = 'MaskingBrush/Preset/'
-    precision_roles = ('', mask_prefix) if engine == 'paintbrush' and enabled(params.get('MaskingBrush/Enabled')) else ('',)
+    precision_roles = ('', mask_prefix) if engine in ('paintbrush', 'hatchingbrush') and enabled(params.get('MaskingBrush/Enabled')) else ('',)
     wants_precision = engine in PRECISION_ENGINES and depth == 0 and any(
         prefix + key in params for prefix in precision_roles for key in PRECISION_KEYS[:2]
     )
@@ -3782,7 +3782,7 @@ def preset(data,name,catalog,external,depth=0,**options):
                 try:
                     controls = {p.get('name')[len(prefix):]: _qt_guard_text(p) for p in root.findall('param')
                                 if p.get('name', '').startswith(prefix) and p.get('name')[len(prefix):] in PRECISION_KEYS}
-                    precision = read_pixel_precision(controls, engine)
+                    precision = read_pixel_precision(controls, 'paintbrush' if is_child else engine)
                 except ValueError as exc:
                     note = compatibility(feature, str(exc), 'unsupported')
                 else:

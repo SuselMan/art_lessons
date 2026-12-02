@@ -28,9 +28,9 @@ def supports_pixel_precision(descriptor, policy):
     rotation = behavior.get('rotation') if isinstance(behavior, dict) else None
     dual = behavior.get('dual') if isinstance(behavior, dict) else None
     independent_root = (
-        all(op is None for op in (tangent, clone, filter_op, hatching))
-        and version in (190, 191, 195, 260)
-        and isinstance(dual, dict) and dual.get('sampling') == 'independent'
+        isinstance(dual, dict) and dual.get('sampling') == 'independent'
+        and (all(op is None for op in (tangent, clone, filter_op, hatching)) and version in (190, 191, 195, 260)
+             or isinstance(hatching, dict) and version == 265)
     )
     if tangent is not None:
         accepted_version = (isinstance(tangent, dict) and version in (56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295))
@@ -40,7 +40,7 @@ def supports_pixel_precision(descriptor, policy):
     elif filter_op is not None:
         accepted_version = isinstance(filter_op, dict) and version in (52, 95, 99, 117, 147, 153, 159, 169, 179, 186, 192, 195)
     elif hatching is not None:
-        accepted_version = isinstance(hatching, dict) and version in (47, 67, 94, 195, 215, 222, 223, 224, 263, 267, 275)
+        accepted_version = isinstance(hatching, dict) and version in (47, 67, 94, 195, 215, 222, 223, 224, 263, 265, 267, 275)
     else:
         accepted_version = version in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 71, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 190, 191, 195, 196, 199, 202, 211, 215, 234, 260, 262, 296, 297)
     return (
@@ -65,9 +65,13 @@ def supports_pixel_precision(descriptor, policy):
 
 
 def owns_pixel_precision_child(parent, child):
-    if not isinstance(parent, dict) or parent.get('version') not in (190, 191, 195, 260):
+    if not isinstance(parent, dict) or parent.get('version') not in (190, 191, 195, 260, 265):
         return False
-    if parent.get('model') != 'stamp' or any(key in parent for key in (*_NON_STAMP, 'clone', 'tangentNormal')):
+    hatching_mask = parent.get('version') == 265 and isinstance(parent.get('hatching'), dict)
+    if parent.get('model') != 'stamp' or any(
+        key in parent for key in (*_NON_STAMP, 'clone', 'tangentNormal')
+        if not (hatching_mask and key == 'hatching')
+    ):
         return False
     behavior = parent.get('behavior')
     dual = behavior.get('dual') if isinstance(behavior, dict) else None
