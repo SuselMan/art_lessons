@@ -1,3 +1,4 @@
+import type {BristleGeometryStamp} from '../presets/brushBristle'
 import {isExperimentCellComposite} from '@grafetto/shared'
 import {isEdgeFilter,planEdgeFilter} from './kritaEdgeFilters'
 import {smallTilesRepeatRect} from './kritaSmallTiles'
@@ -796,7 +797,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
   private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number]):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
-    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite
+    const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite??brush.bristle?.composite
     if(brush.markerComposite){
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
@@ -843,7 +844,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if ((brush.particle||brush.grid||pathComposite) && (finalMode === 'pixelAlphaDarken' || finalMode === 'pixelMarker' || finalMode === 'pixelCopy')) {
         // Final Wash composites use the stroke opacity with full flow.
         // Particle and Grid Build-up also use full flow for each request.
-        const sourceOpacity=brush.curveTrace ? nativeRequestOpacity ?? opacity : opacity
+        const sourceOpacity=nativeRequestOpacity ?? opacity
         gl.uniform3f(c.u_rawAlphaControl, sourceOpacity, 1, sourceOpacity)
       } else if (rawAlphaControl) {
         gl.uniform3f(c.u_rawAlphaControl, ...rawAlphaControl)
@@ -1105,7 +1106,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
   }
   private paintBristleWash(target:TiledLayerBuffer,dabs:readonly Dab[],brush:BrushDescriptor,state:BrushBehaviorState,color:[number,number,number],scratch:BehaviorScratch,sizeMultiplier:number,pressure:BrushPressureSettings,accepted:()=>void,sketchMask?:ReturnType<typeof prepareSketchMask>,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer}):void{
-    const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',directCurve=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='directOver',directRequest=direct194||directCurve,kernel=directRequest?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(direct194&&(!program194||program194!==this.nativeComposite194))throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
+    const direct194=usesNativeSketchSpray(brush)&&brush.behavior?.rendering?.accumulation==='directOver',directCurve=!!brush.curveTrace&&brush.behavior?.rendering?.accumulation==='directOver',directBristle=!!brush.bristle?.composite&&brush.behavior?.rendering?.accumulation==='directOver',directRequest=direct194||directCurve||directBristle,kernel=directRequest?undefined:this.requestWash!,program194=this.nativeComposite194,current=kernel?kernel.captureCurrent():()=>{if(direct194&&(!program194||program194!==this.nativeComposite194))throw Error('Sketch194 composite generation changed')},batch=this.sketchBatch!
     batch.assertPrepared()
     const dimensions=target.coarseWorldSize(1)
     for(const dab of dabs){
@@ -1114,14 +1115,27 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const generated=behaviorStampsForDab(brush,dab,working,color,sketchMask?{sketchMask}:undefined)
       const hairs=brush.bristle
       const ink=hairs?.version===2
-      const nativeRequest=ink||!!hairs&&!hairs.antialias&&!hairs.compositing
+      const nativePoints=directBristle&&hasBristleNativePointCoverage(brush)
+      const nativeRequest=nativePoints||ink||!!hairs&&!hairs.antialias&&!hairs.compositing
       const stamps=ink?generated.map(this.bristleInkMapper(brush,working)):generated
       if(stamps.length>(brush.sketch?4097:hairs&&!ink?8192:4096))throw RangeError('Line Wash request exceeds bounded points')
       const commit=()=>{if(Object.keys(state).length!==keys.length||entries.some(([key,value])=>Reflect.get(state,key)!==value))throw Error('Bristle request state changed before commit');for(const key of keys)if(!Object.prototype.hasOwnProperty.call(working,key))Reflect.deleteProperty(state,key);Object.assign(state,working);accepted()}
       current()
       if(!stamps.some(s=>s.flowScale>0)){commit();continue}
       const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
-      for(const stamp of stamps){const half=(stamp.segmentLength??0)*.5,radius=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)+1,rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius;bounds.minX=Math.min(bounds.minX,stamp.x-rx);bounds.minY=Math.min(bounds.minY,stamp.y-ry);bounds.maxX=Math.max(bounds.maxX,stamp.x+rx);bounds.maxY=Math.max(bounds.maxY,stamp.y+ry)}
+      for(const stamp of stamps){
+        const trajectory=(stamp as BristleGeometryStamp).bristleTrajectory142
+        const half=(stamp.segmentLength??0)*.5,radius=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)+1
+        const rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius
+        const footprint=nativePoints&&trajectory?bristleNativeAA142Bounds(trajectory):{minX:stamp.x-rx,minY:stamp.y-ry,maxX:stamp.x+rx,maxY:stamp.y+ry}
+        bounds.minX=Math.min(bounds.minX,footprint.minX);bounds.minY=Math.min(bounds.minY,footprint.minY)
+        bounds.maxX=Math.max(bounds.maxX,footprint.maxX);bounds.maxY=Math.max(bounds.maxY,footprint.maxY)
+      }
+      if(isExperimentCellComposite(hairs?.composite)){
+        // Krita transfers the extent of the allocated paint-device cells.
+        bounds.minX=Math.floor(bounds.minX/64)*64;bounds.minY=Math.floor(bounds.minY/64)*64
+        bounds.maxX=Math.ceil(bounds.maxX/64)*64;bounds.maxY=Math.ceil(bounds.maxY/64)*64
+      }
       // Recovery may reenter this same Painter, but never with our lease held.
       const tiles=target.resolveForPaint(bounds);current();batch.assertPrepared()
       let request:ReturnType<NonNullable<BrushContext['acquireSprayScratch']>>|undefined,curveRequest:typeof request,curvePath:typeof request,failed=false,drawing=false,failure:unknown
@@ -1143,7 +1157,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         if(nativeRequest){
           curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height)
           curveRequest.assertCurrent()
-          this.bristleRequests!.prepareDimensions(request.buffer.width,request.buffer.height)
+          this.bristleRequests!.prepareDimensions(request.buffer.width,request.buffer.height,nativePoints)
         }
         if(brush.curveTrace){curveRequest=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curvePath=this.ctx.acquireSprayScratch(request.buffer.width,request.buffer.height);curveRequest.assertCurrent();curvePath.assertCurrent()}
         if(brush.curveTrace){
@@ -1167,7 +1181,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else if(nativeRequest){
               curveRequest!.assertCurrent()
               request.buffer.clear()
-              this.bristleRequests!.paint(placed,request.buffer,curveRequest!.buffer,region.originX,region.originY,ink?{antialias:hairs.antialias,compositing:hairs.compositing}:undefined)
+              this.bristleRequests!.paint(placed,request.buffer,curveRequest!.buffer,region.originX,region.originY,ink?{antialias:hairs.antialias,compositing:hairs.compositing}:undefined,nativePoints,brush.version===144)
             }else batch.paintRequest(placed,request.buffer,region.originX,region.originY,brush.sketch?.antialias??hairs?.antialias??true,hairs?!hairs.compositing:false,hairs?8192:4097)
             const bottom=tile.buffer.height-region.y-region.height
             if(directRequest){
@@ -1177,7 +1191,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               this.presentStrokeTile(tile,patch,previous,entry.coverage,previous,brush,state.opacity,0,secondaryState,direct194?program194:undefined,opacity*state.opacity,state.seed)
             }else{
               entry.coverage.copyRegionInto(previous,region.x,bottom,region.x,bottom,region.width,region.height)
-              kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch||ink?undefined:color)
+              kernel!.transfer(request.buffer,previous,entry.coverage,region,opacity,step!.average,brush.sketch||ink||hairs?.hairRgb?undefined:color)
             }
           }
           if(!directRequest)this.presentStrokeTile(tile,bounds,entry.original,entry.coverage,previous,brush,state.opacity,0,secondaryState,undefined,undefined,state.seed)
@@ -1408,7 +1422,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const curveRequestComposite=!!brush.curveTrace&&(!!brush.curveTrace.composite||brush.behavior?.rendering?.blendMode!=='normal')
     const curveRequestPipeline=curveWash||curveRequestComposite
     if(curveWash&&(!hasCurveWash227Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Curve Wash227 scope')
-    if(bristleWash||sketchWash||curveRequestPipeline){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
+    if(bristleWash||brush.bristle?.composite||sketchWash||curveRequestPipeline){if(!this.requestWash||!this.sketchBatch)throw Error('Bristle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sketchBatch.assertPrepared()}
     const particleWash=!!brush.particle&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(particleWash&&(!(hasParticleWash134Scope(brush)||privateParticle212Stage&&hasParticleMask212Candidate(brush))||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Particle Wash134 scope')
     if(particleWash){if(!this.requestWash||!this.sprayBatch)throw Error('Particle Wash pipeline was not prepared');this.requestWash.assertPrepared();this.sprayBatch.assertPrepared()}
@@ -1525,7 +1539,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(imageEraseSignature!==undefined)state.imageErase262Signature=imageEraseSignature
     if(autoGeneratorSignature!==undefined){state.autoGeneratorSignature=autoGeneratorSignature;scratch.autoGeneratorSignature=autoGeneratorSignature}
     if(hatchingSignature!==undefined)state.hatchingWash263Signature=hatchingSignature
-    if(bristleWash||sketch194){
+    if(bristleWash||brush.bristle?.composite||sketch194){
       if(!(target instanceof TiledLayerBuffer))throw Error('Bristle Wash requires its tiled stroke target')
       // A Sketch/Spray194 Wash root owns an independent secondary mask. The
       // child paints its own tile and the primary composite reads it back.

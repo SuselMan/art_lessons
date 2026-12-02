@@ -222,6 +222,12 @@ export class BrushPainter {
       if(curveComposite==='dissolve')this.prepareGreaterComposite198()
       else if(curveComposite){this.prepareCompositeEffects();this.preparePixelModulo(curveComposite)}
     }
+    const bristleComposite=brush.bristle?.composite
+    if(bristleComposite){
+      this.prepareBristleWash()
+      if(bristleComposite==='dissolve')this.prepareGreaterComposite198()
+      else{this.prepareCompositeEffects();this.preparePixelModulo(bristleComposite)}
+    }
     const resources=this.recordedStampResources(brush)
     if(!resources)return
     const streaming=isStreamingMaskBrush(brush)&&resources.length<brushPreparationResources(brush).length

@@ -12,7 +12,8 @@ def valid_ink_scale(h):
     return h.get('version')==2 and _num(factor,1,2) and abs(scale*factor)>10
 
 def geometry_keys(h):
-    optional=set()
+    from krita_bristle import valid_bristle_composite
+    optional={'composite'} if valid_bristle_composite(h.get('composite')) else set()
     if h.get('geometryPolicy')=='native-jitter-v1':optional.add('geometryPolicy')
     colors=h.get('hairRgb')
     if isinstance(colors,list) and isinstance(h.get('hairs'),list) and len(colors)==len(h['hairs']) and not ('initialization' in h or 'soak' in h) and all(isinstance(rgb,list) and len(rgb)==3 and all(type(c) is int and 0<=c<=255 for c in rgb) for rgb in colors):
@@ -30,7 +31,7 @@ def valid_ink_fields(h):
     elif 'saturationLookup'in h:return False
     return True
 
-def bristle_soak139_scope(d):
+def bristle_soak139_scope(d, *, stationary=False):
     if not isinstance(d,dict)or not all(isinstance(d.get(k),dict)for k in('bristle','behavior','tip')):return False
     h,b,t=d['bristle'],d['behavior'],d['tip'];s=h.get('soak');r=b.get('rendering');ink=h.get('ink')
     if not isinstance(s,dict)or set(s)-{'sourcePolicy','initialSide','resizePolicy'}or('resizePolicy'in s and s['resizePolicy']!='mask-population-v1')or s.get('sourcePolicy')!='canonical-begin-v1'or not _int(s.get('initialSide'),1,256):return False
@@ -49,12 +50,12 @@ def bristle_soak139_scope(d):
     return(_int(d.get('version'),139,float('inf'))and d.get('model')=='stamp'and _num(d.get('paperInteraction'),0,0)and _num(d.get('flow'),1,1)and unit(d.get('flowByPressure'))
       and not any(k in d for k in('mixer','spray','particle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx','colorAdjustment'))
       and not set(t)-{'kind','hardness','aspect','rotation','angle'}and t.get('kind')=='round'and _num(t.get('hardness'),1,1)and _num(t.get('aspect'),1,1)and t.get('rotation')=='fixed'and _num(t.get('angle'),0,0)
-      and _int(b.get('version'),2,2)and not set(b)-({'version','rendering','modulations','rotation','strokeInput','speedInput'}|({'dynamics'}if d.get('version') in (205,281) else set()))
+      and _int(b.get('version'),2,2)and not set(b)-({'version','rendering','modulations','rotation','strokeInput','speedInput'}|({'timing'} if stationary else set())|({'dynamics'}if d.get('version') in (205,281) else set()))
       and ('dynamics'not in b or d.get('version') in (205,281) and isinstance(b['dynamics'],dict)and set(b['dynamics'])=={'angle'}and isinstance(b['dynamics']['angle'],dict)and b['dynamics']['angle'].get('control')=='tiltDirection')
       and('modulations'not in b or isinstance(b['modulations'],dict)and not set(b['modulations'])-{'size','rotation'})
       and('strokeInput'not in b or isinstance(b['strokeInput'],dict)and'fanCorners'not in b['strokeInput'])
       and('speedInput'not in b or isinstance(b['speedInput'],dict)and b['speedInput']=={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}and _int(b['speedInput'].get('version'),1,1)and _num(b['speedInput'].get('maximum'),30,30))
-      and isinstance(r,dict)and not set(r)-{'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}and r.get('mode')=='buildUp'and r.get('blendMode')=='normal'and (r.get('accumulation')=='directOver' or d.get('version')==281 and r.get('accumulation')=='alphaDarken')and _num(r.get('wetEdges',0),0,0)and _num(r.get('burntEdges',0),0,0)and r.get('burntEdgesMode','multiply')=='multiply'and r.get('opacityCeiling','uniform')=='uniform')
+      and isinstance(r,dict)and not set(r)-{'mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}and r.get('mode')=='buildUp'and r.get('blendMode')=='normal'and (r.get('accumulation')=='directOver' or (d.get('version')==281 or stationary) and r.get('accumulation')=='alphaDarken')and _num(r.get('wetEdges',0),0,0)and _num(r.get('burntEdges',0),0,0)and r.get('burntEdgesMode','multiply')=='multiply'and r.get('opacityCeiling','uniform')=='uniform')
 
 def validate_bristle_soak139(d,parent=None):
     h=d.get('bristle')if isinstance(d,dict)else None

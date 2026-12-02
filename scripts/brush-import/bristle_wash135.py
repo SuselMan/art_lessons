@@ -18,11 +18,11 @@ def bristle_wash135_scope(d, *, stationary=False):
     extended=d.get('version')==281 or stationary
     # Eraser Wash exists only in the extended contract; 135/203 replay is unchanged.
     if extended:behavior_keys.add('erase')
-    if 'erase'in b and b['erase']is not True:return False
+    if 'erase'in b and (b['erase']is not True or 'composite'in h):return False
     ink=h.get('version')==2
     if extended and ink:
         if not valid_ink_fields(h):return False
-        if 'soak' in h and not stationary:return bristle_soak139_scope(d) and r.get('accumulation')=='alphaDarken'
+        if 'soak' in h:return bristle_soak139_scope(d,stationary=stationary) and r.get('accumulation')=='alphaDarken'
     else:
         if geometry_keys(h)!={'version','hairs','scale','shear','random','mousePressure','threshold','connected','antialias','compositing'} or h.get('version')!=1:return False
     if not extended and (not h.get('antialias') or h.get('compositing') is not (d.get('version')==203)):return False

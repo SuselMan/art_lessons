@@ -1,4 +1,6 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
+import {BRUSH_BLEND_MODES,type BrushBlendMode} from './brushBehavior.js'
+import {isExperimentComposite,type ExperimentComposite} from './brushExperiment.js'
 import type {AssetId} from './brushes.js'
 
 /** Compiler-produced LE bytes in the existing square raw CAS plane.
@@ -24,6 +26,7 @@ export interface BrushBristleInk {
 export interface BrushBristleSoak {sourcePolicy:'canonical-begin-v1';initialSide:number;resizePolicy?:'mask-population-v1'}
 export type BrushBristleInitialization = {sourceSide:number;resizePolicy:'mask-population-v1'} | {sourceSide:number;resizePolicy:'source-area143-v1';sourceMask:AssetId;sourceBounds:{x:number;y:number;width:number;height:number};rotation:[number,number]}
 interface BristleGeometry {
+ composite?: Exclude<BrushBlendMode,'normal'> | ExperimentComposite
  hairs:[number,number,number][]
  hairRgb?:[number,number,number][]
  geometryPolicy?:'native-jitter-v1'
@@ -42,9 +45,10 @@ export function isBrushBristle(value:unknown):value is BrushBristle{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  if(v.hairRgb!==undefined&&(!Array.isArray(v.hairRgb)||!Array.isArray(v.hairs)||v.hairRgb.length!==v.hairs.length||v.initialization!==undefined||v.soak!==undefined||!v.hairRgb.every(rgb=>Array.isArray(rgb)&&rgb.length===3&&rgb.every(c=>Number.isInteger(c)&&c>=0&&c<=255))))return false
+ if(v.composite!==undefined&&(v.composite==='normal'||!BRUSH_BLEND_MODES.includes(v.composite as BrushBlendMode)&&!isExperimentComposite(v.composite)))return false
  if(v.geometryPolicy!==undefined&&v.geometryPolicy!=='native-jitter-v1')return false
  if(v.maskExpansion!==undefined&&(v.version!==2||typeof v.maskExpansion!=='number'||!n(v.maskExpansion,1,2)||typeof v.scale!=='number'||Math.abs(v.scale*v.maskExpansion)<=10))return false
- return Object.keys(v).every(k=>['version','hairs','hairRgb','geometryPolicy','scale','maskExpansion','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak','initialization'].includes(k))&&((v.version===1&&v.ink===undefined&&v.saturationLookup===undefined&&v.soak===undefined&&(v.initialization===undefined||(isBristleInitialization141(v.initialization,v.hairs)||isBristleInitialization143(v.initialization))))||(v.version===2&&v.initialization===undefined&&isBristleInk(v.ink)&&(v.soak===undefined||isBristleSoak139(v.soak,v.hairs))&&(v.saturationLookup===undefined||v.ink.useSaturation&&isBristleSaturationLookup(v.saturationLookup))))&&n(v.scale,-10,10)&&n(v.shear,-10,10)&&n(v.random,-100,100)&&['mousePressure','threshold','connected','antialias','compositing'].every(k=>typeof v[k]==='boolean')&&Array.isArray(v.hairs)&&(v.hairs.length>0||v.version===1&&v.initialization===undefined)&&v.hairs.length<=(v.version===1?8192:4096)&&v.hairs.every(h=>Array.isArray(h)&&h.length===3&&n(h[0],-.5,.5)&&n(h[1],-.5,.5)&&n(h[2],0,1))
+ return Object.keys(v).every(k=>['version','composite','hairs','hairRgb','geometryPolicy','scale','maskExpansion','shear','random','mousePressure','threshold','connected','antialias','compositing','ink','saturationLookup','soak','initialization'].includes(k))&&((v.version===1&&v.ink===undefined&&v.saturationLookup===undefined&&v.soak===undefined&&(v.initialization===undefined||(isBristleInitialization141(v.initialization,v.hairs)||isBristleInitialization143(v.initialization))))||(v.version===2&&v.initialization===undefined&&isBristleInk(v.ink)&&(v.soak===undefined||isBristleSoak139(v.soak,v.hairs))&&(v.saturationLookup===undefined||v.ink.useSaturation&&isBristleSaturationLookup(v.saturationLookup))))&&n(v.scale,-10,10)&&n(v.shear,-10,10)&&n(v.random,-100,100)&&['mousePressure','threshold','connected','antialias','compositing'].every(k=>typeof v[k]==='boolean')&&Array.isArray(v.hairs)&&(v.hairs.length>0||v.version===1&&v.initialization===undefined)&&v.hairs.length<=(v.version===1?8192:4096)&&v.hairs.every(h=>Array.isArray(h)&&h.length===3&&n(h[0],-.5,.5)&&n(h[1],-.5,.5)&&n(h[2],0,1))
 }
 
 export function isBristleSaturationLookup(value:unknown):value is BrushBristleSaturationLookup {
@@ -234,7 +238,7 @@ export function isBristleDescriptor(d:Record<string,unknown>,policy?:BrushStruct
  const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(d.bristle===undefined)return true
  if(!record(d.tip))return false
- return !(!isBrushBristle(d.bristle)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.curveTrace!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasBristleWash135Scope(d,policy))||d.behavior.rendering.blendMode!=='normal')
+ return !(!isBrushBristle(d.bristle)||d.model!=='stamp'||d.spray!==undefined||d.sketch!==undefined||d.curveTrace!==undefined||d.scatter!==undefined||d.mixer!==undefined||!record(d.behavior)||d.behavior.version!==2||d.behavior.dual!==undefined||d.bristle.composite!==undefined&&d.behavior.erase===true||!stationary&&d.behavior.timing!==undefined||d.behavior.wetMix!==undefined||d.behavior.taper!==undefined||d.texture!==undefined||d.wet!==undefined||d.paperInteraction!==0||d.tip.kind!=='round'||d.tip.profile!==undefined||!record(d.behavior.rendering)||(d.behavior.rendering.accumulation!=='directOver'&&!hasBristleWash135Scope(d,policy))||d.behavior.rendering.blendMode!=='normal')
 }
 
 /** Fixed-hair Bristle eraser over any hair AA/compositing variant; resizing and ink stay closed. */

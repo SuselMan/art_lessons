@@ -20,6 +20,10 @@ def _density_draws():
         yield (a ^ b ^ c) / u32
 
 
+def valid_bristle_composite(value):
+    from krita_experiment import EXPERIMENT_RGB_MODES, BLENDS
+    return isinstance(value,str) and value!='normal' and (value in BLENDS or value in EXPERIMENT_RGB_MODES.values())
+
 def bristle_preset(data,root,params,name,catalog,external,*,_allow_initialization=True,source_clock=False):
     from krita_import import preset,enabled,numeric,_qt_guard_text
     if type(_allow_initialization)is not bool:raise ValueError('Private Bristle initialization origin must be boolean')
@@ -30,15 +34,19 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
         params={**params,'PaintOpAction':action}
     ink_enabled=_native_bool(params,'HairyInk/enabled')
     soak=ink_enabled and _native_bool(params,'HairyInk/soak')
-    if soak and(enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires normal untimed input')
+    if soak and(enabled(params.get('Krita/erase'))or enabled(params.get('EraserMode'))or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))):raise ValueError('Bristle Soak139 requires non-eraser input and the native host clock for airbrushing')
     if clock_enabled(params, 'PaintOpSettings/isAirbrushing'):raise ValueError('Bristle timed input is not implemented')
     erase_node=next((p for p in root.findall('param') if p.get('name')=='EraserMode'),None)
     erase_text=_qt_guard_text(erase_node)
     if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):
         raise ValueError('Unsupported Bristle EraserMode encoding')
     erase_flag=enabled(erase_text)
-    erase=erase_flag or params.get('CompositeOp','normal')=='erase'
-    if not erase_flag and params.get('CompositeOp','normal') not in ('normal','erase'):raise ValueError('Bristle supports normal or erase compositing only')
+    from krita_experiment import EXPERIMENT_RGB_MODES, NATIVE_MODES
+    operation=params.get('CompositeOp','normal')
+    erase=erase_flag or NATIVE_MODES.get(operation)=='erase'
+    composite=None if erase or operation=='normal' else EXPERIMENT_RGB_MODES.get(operation,NATIVE_MODES.get(operation))
+    if not erase and operation!='normal' and not valid_bristle_composite(composite):raise ValueError('Unsupported Bristle composite: '+operation)
+    if composite and (not _allow_initialization or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Bristle composite requires an unmasked root preset')
     wash=params.get('PaintOpAction','1')=='2'
     # Wash erase merges the hair request with the eraser op; native195 owns the Wash timer.
     timer_keys=('AirbrushOption/isAirbrushing',) if wash and TIMING195.get() else ('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')
@@ -50,7 +58,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     ignored_mirror=strip_unused_native_mirror(transformed)
     for node in transformed.findall('param'):
         if node.get('name')=='PaintOpAction':node.attrib.pop('type',None);node.text='1'
-        if erase and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
+        if (erase or composite) and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
     original_source={}
@@ -118,6 +126,7 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     if split_expansion:effective_scale=authored_scale
     if not -10<=effective_scale<=10:raise ValueError('Expanded Bristle scale outside bounded range')
     d['bristle']={'version':1,'hairs':hairs,'scale':effective_scale,'shear':number('shear',0,-10,10),'random':number('random',2,-100,100)/expansion,'mousePressure':enabled(params.get('HairyBristle/useMousePressure')),'threshold':enabled(params.get('HairyBristle/threshold')),'connected':enabled(params.get('HairyBristle/isConnected')),'antialias':aa,'compositing':compositing}
+    if composite:d['bristle']['composite']=composite
     if rgb is not None:d['bristle']['hairRgb']=hair_rgb
     if d['bristle']['random']:
         d['bristle']['geometryPolicy']='native-jitter-v1'
@@ -185,6 +194,8 @@ def bristle_preset(data,root,params,name,catalog,external,*,_allow_initializatio
     if ink_enabled and d['bristle']['ink']['useSaturation']:
         result['compatibility']=[dict(n,detail=n['detail'].replace('saturation/soaking remain rejected.','Saturation uses a compiled functional lookup; soaking remains rejected.'))if n['feature']=='bristle'else n for n in result['compatibility']]
         result['compatibility'].append(compatibility('bristleSaturation','Immutable profile compiled once into a trusted bounded CAS lookup. Functional clamped HSL interval transfer; deterministic quality-screen evidence is not a native RGB8/ICC identity or universal error bound. Canvas soaking remains unsupported.'))
+    if composite:
+        result['compatibility'].append(compatibility('bristleComposite','Selected canvas composite is applied per hair-line request in Build-up or once against the original layer in Wash. Transparent-source operators use an extent aligned to native 64-pixel cells; boundary coverage follows the retained hair raster.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_mirror:result['compatibility'].append(compatibility('ignoredNativeMirror','This native paintop does not connect the brush Mirror option to its rendering path. Captured unused Brush Mirror settings do not change rendering; canvas symmetry is separate.','supported'))
     result['warnings']=[n['feature']+': '+n['detail']for n in result['compatibility']if n['status']!='supported']
