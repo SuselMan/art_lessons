@@ -130,9 +130,9 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
             element = node.find(key)
             alpha = float(node.get(key + '-alpha', '1'))
             if (element is None or len(element) != 1 or element[0].tag not in ('RGB', 'sRGB')
-                    or node.get(key + '-type', '0') != '0' or node.get(key + '-bitdepth', 'U8') != 'U8'
-                    or not 0 <= alpha <= 1):
-                raise ValueError('Gradient Map requires fixed RGB8 segment endpoints')
+                    or node.get(key + '-type', '0') not in ('0', '1', '2', '3', '4')
+                    or node.get(key + '-bitdepth', 'U8') not in ('U8', 'U16') or not 0 <= alpha <= 1):
+                raise ValueError('Unsupported Gradient Map segment endpoint color')
             endpoints.append((color_to_srgb(element[0]), alpha))
         segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
     if not 1 <= len(segments) <= 256:
@@ -235,16 +235,19 @@ def _svg_gradient_stops(raw, xml):
             continue
         style = dict(pair.split(':', 1) for pair in stop.get('style', '').split(';') if ':' in pair)
         style = {k.strip(): v.strip() for k, v in style.items()}
-        color = _qcolor_rgb(style.get('stop-color', stop.get('stop-color', 'black')))
+        explicit_color = stop.get('stop-color')
+        color = _qcolor_rgb(explicit_color or style.get('stop-color', 'black'))
         if color is None:
             raise ValueError('Unsupported linked Gradient Map color')
-        rgb, opaque = color
-        alpha = float(stop.get('stop-opacity', style.get('stop-opacity', '1')))
+        rgb, _ = color
+        alpha = float(stop.get('stop-opacity') or (style.get('stop-opacity', '0') if not explicit_color else '0'))
         offset = stop.get('offset', '0').strip()
         offset = float(offset[:-1]) / 100 if offset.endswith('%') else float(offset)
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid linked Gradient Map stop')
-        stops.append((offset, rgb, alpha if opaque else 0))
+        if stops:
+            offset = max(offset, stops[-1][0])
+        stops.append((offset, rgb, alpha))
     return stops, gradient.get('id', '')
 
 
@@ -268,14 +271,14 @@ def _ggr_gradient_stops(raw):
         if not 0 <= start <= midpoint <= end <= 1:
             raise ValueError('Invalid linked Gradient Map segment positions')
         types = tuple(map(int, fields[13:])) or (0, 0)
-        if any(kind not in (0, 2, 4) for kind in types):
-            raise ValueError('Linked Gradient Map requires fixed or transparent GGR endpoints')
+        if any(not 0 <= kind <= 4 for kind in types):
+            raise ValueError('Invalid linked Gradient Map GGR endpoint type')
         for offset, rgba, kind in zip((start, end), (fields[3:7], fields[7:11]), types):
             channels = tuple(map(float, rgba))
             if any(not 0 <= channel <= 1 for channel in channels):
                 raise ValueError('Invalid linked Gradient Map endpoint color')
             rgb = tuple(int(channel * 255 + .5) for channel in channels[:3])
-            stop = (offset, rgb, channels[3] if kind == 0 else 0)
+            stop = (offset, rgb, 0 if kind in (2, 4) else channels[3])
             if not stops or stop != stops[-1]:
                 stops.append(stop)
     return stops, name
@@ -328,15 +331,20 @@ def _gradient_map(root, resources, resolve_pattern):
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
     mode = props.get('colorMode', '0')
-    if config is None or mode not in ('0', '1', '2'):
+    if mode not in ('0', '1', '2'):
         raise ValueError('Unsupported Gradient Map color mode')
     dither = _gradient_dither(props, resolve_pattern) if mode == '2' else None
     nearest = mode != '0'
+    fallback = [(0, (0, 0, 0), 1), (1, (255, 255, 255), 1)]
+    if config is None:
+        return _gradient_stop_table(fallback, nearest, dither)
     if config.get('version', '1') == '1':
         return _gradient_stop_table(_linked_gradient(props, resources), nearest, dither)
     if config.get('version') != '2':
         raise ValueError('Unsupported Gradient Map configuration version')
-    gradient = xml(props.get('gradientXML') or '<missing/>')
+    if not props.get('gradientXML', '').strip():
+        return _gradient_stop_table(fallback, nearest, dither)
+    gradient = xml(props['gradientXML'])
     if gradient.tag != 'gradient':
         raise ValueError('Invalid embedded Gradient Map')
     if gradient.get('type') == 'segment':
@@ -345,9 +353,9 @@ def _gradient_map(root, resources, resolve_pattern):
         raise ValueError('Unsupported embedded Gradient Map type')
     stops = []
     for stop in gradient.findall('stop'):
-        if (len(stop) != 1 or stop.get('stoptype', '0') != '0'
-                or stop.get('bitdepth', 'U8') != 'U8' or stop[0].tag not in ('RGB', 'sRGB')):
-            raise ValueError('Gradient Map requires fixed RGB8 stops')
+        if (len(stop) != 1 or stop.get('stoptype', '0') not in ('0', '1', '2')
+                or stop.get('bitdepth', 'U8') not in ('U8', 'U16') or stop[0].tag not in ('RGB', 'sRGB')):
+            raise ValueError('Unsupported Gradient Map stop color')
         offset = float(stop.get('offset', '0'))
         alpha = float(stop.get('alpha', '1'))
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
@@ -697,7 +705,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Fixed-color stops and segments use a 256-entry sRGB lookup for Blend, Nearest and Dither. Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits.'))
+    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
