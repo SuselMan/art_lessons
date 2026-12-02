@@ -87,7 +87,7 @@ export function isFilterMask192Payload(v: unknown): boolean {
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
-    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient','simplex']
+    const channelKeys = ['enabled','hardness','invert','solid','screen','pattern','gradient','simplex','multigrid']
     const validTemplate = (value:unknown) => obj(value)
       && keys(value,['width','height','values','forward','cells','origin','aligned'])
       && integer(value.width,1,256) && integer(value.height,1,256)
@@ -101,6 +101,18 @@ export function isFilterMask192Payload(v: unknown): boolean {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
       const {screen,pattern} = channel
+      if ('multigrid' in channel) {
+        const {multigrid}=channel
+        const rgb=(value:unknown)=>Array.isArray(value) && value.length===3 && value.every(c=>integer(c,0,255))
+        return screen===null && !('pattern' in channel) && !('gradient' in channel) && !('simplex' in channel)
+          && channel.enabled && obj(multigrid)
+          && keys(multigrid,['rgba','divisions','dimensions','offset','ratios','lineColor','lineWidth','connector','connectorColor','connectorWidth'])
+          && Array.isArray(multigrid.rgba) && multigrid.rgba.length===1024 && multigrid.rgba.every(c=>integer(c,0,255))
+          && integer(multigrid.divisions,0,100) && integer(multigrid.dimensions,3,36) && number(multigrid.offset,0,.5)
+          && Array.isArray(multigrid.ratios) && multigrid.ratios.length===3 && multigrid.ratios.every(c=>number(c,-2,2))
+          && rgb(multigrid.lineColor) && rgb(multigrid.connectorColor) && integer(multigrid.connector,0,5)
+          && integer(multigrid.lineWidth,0,10000) && integer(multigrid.connectorWidth,0,10000)
+      }
       if ('simplex' in channel) {
         const {simplex}=channel
         return screen===null && !('pattern' in channel) && !('gradient' in channel) && channel.enabled && obj(simplex)

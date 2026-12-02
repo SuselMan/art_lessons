@@ -572,6 +572,30 @@ def _palettize_config(root, resources, resolve_pattern):
     return result
 
 
+def _halftone_multigrid(props, settings, number):
+    def integer(key, default, low, high):
+        value = _qt_int_strict(props.get(settings + key, str(default)))
+        if not low <= value <= high:
+            raise ValueError('Invalid Halftone Multigrid parameter: ' + key)
+        return value
+
+    serialized = props.get(settings + 'gradientXML', '')
+    if serialized.strip():
+        rgba = _embedded_gradient_table(serialized, False, None)['rgba']
+    else:
+        rgba = [v for i in range(256) for v in (0, 255 - i, i, 255)]
+    return dict(rgba=rgba, divisions=integer('divisions', 1, 0, 100),
+                dimensions=integer('dimensions', 5, 3, 36),
+                offset=number(settings + 'offset', .2, 0, .5),
+                ratios=[number(settings + key, default, -2, 2) for key, default in
+                        (('colorRatio', 1), ('colorIndex', 0), ('colorIntersect', 0))],
+                lineColor=_cdl_rgb(props.get(settings + 'lineColor'), 0),
+                lineWidth=integer('lineWidth', 1, 0, 10000),
+                connector=integer('connectorType', 0, 0, 5),
+                connectorColor=_cdl_rgb(props.get(settings + 'connectorColor'), 0),
+                connectorWidth=integer('connectorWidth', 1, 0, 10000))
+
+
 def _halftone_simplex(props, settings, number):
     import hashlib
 
@@ -729,7 +753,7 @@ def _halftone_config(root, resolve_pattern):
         channels = [_halftone_channel(props, 'RGBA_channel%d_' % index, 'alpha', False, resolve_pattern)
                     for index in (2, 1, 0)]
         result = _halftone_channel(props, 'alpha_', 'alpha', False, resolve_pattern)
-        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex') if k in c}
+        result['channels'] = [{k: c[k] for k in ('enabled', 'hardness', 'invert', 'solid', 'screen', 'pattern', 'gradient', 'simplex', 'multigrid') if k in c}
                               for c in channels]
         return result
     if mode not in ('intensity', 'alpha'):
@@ -741,7 +765,7 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
     from krita_import import enabled
 
     generator = props.get(prefix + 'generator', 'screentone' if implicit else '')
-    if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', ''):
+    if generator not in ('screentone', 'color', 'pattern', 'gradient', 'simplex_noise', 'multigrid', ''):
         raise ValueError('Unsupported Halftone generator: ' + generator)
 
     def number(key, default, low, high):
@@ -822,6 +846,8 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
         result['gradient'] = _halftone_gradient(props, settings, number)
     if generator == 'simplex_noise':
         result['simplex'] = _halftone_simplex(props, settings, number)
+    if generator == 'multigrid':
+        result['multigrid'] = _halftone_multigrid(props, settings, number)
     return result
 
 

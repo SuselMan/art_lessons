@@ -1,3 +1,4 @@
+import {halftoneMultigrid} from './kritaHalftoneMultigrid'
 import {isEdgeFilter} from './kritaEdgeFilters'
 import {KRITA_COLOR_TRANSFORM_GLSL} from './kritaColorTransform'
 import {isPaintedBlur} from './kritaPaintedBlur'
@@ -267,6 +268,13 @@ float halftoneSimplex(vec2 world,HalftoneChannel channel){
  }
  return .5+.5*simplex4(point,channel.patternRect);
 }
+vec2 halftoneMultigridSample(vec2 world,HalftoneChannel channel){
+ // Multigrid ignores the generator request's top-left in Krita.
+ vec2 position=world/channel.translation;
+ if(any(lessThan(position,vec2(0.)))||any(greaterThanEqual(position,vec2(1.))))return vec2(0.);
+ vec2 texel=floor(position*channel.patternRect.xy)+vec2(.5,channel.patternRect.z+.5);
+ return texture2D(u_nativeNoise,texel/u_halftoneAtlasSize).rg;
+}
 float halftoneValue(float value,HalftoneChannel channel,bool complement){
  if(channel.options.x==0.)return value;
  vec2 generated=channel.solid;
@@ -281,6 +289,7 @@ float halftoneValue(float value,HalftoneChannel channel,bool complement){
  }
  if(channel.options.x==6.) generated=halftoneGradient(world,channel);
  if(channel.options.x==7.) generated=vec2(halftoneSimplex(world,channel),1.);
+ if(channel.options.x==8.) generated=halftoneMultigridSample(world,channel);
  if(channel.options.x==2.||channel.options.x==4.||channel.options.x==5.){
   world+=channel.translation;
   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
@@ -529,7 +538,11 @@ export class FilterSmudge147Pass{
    gl.uniform1f(uniform('u_halftoneMode'),filter.channels?2:Number(filter.alpha))
    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
    const channels=filter.channels??[filter]
-   const sources=channels.map(channel=>channel.pattern??channel.screen?.template??
+   const generatorWidth=Math.ceil(bounds.maxX)-Math.floor(bounds.minX)
+   const generatorHeight=Math.ceil(bounds.maxY)-Math.floor(bounds.minY)
+   const multigrids=channels.map(channel=>channel.multigrid
+    ?halftoneMultigrid(channel.multigrid,generatorWidth,generatorHeight,halftoneGray):undefined)
+   const sources=channels.map((channel,index)=>multigrids[index]??channel.pattern??channel.screen?.template??
     (channel.gradient?{width:256,height:1,values:channel.gradient.rgba}:
      channel.simplex?{width:256,height:1,values:channel.simplex.permutation}:undefined))
    const atlasWidth=Math.max(...sources.map(source=>source?.width??0))
@@ -539,8 +552,9 @@ export class FilterSmudge147Pass{
    channels.forEach((channel,index)=>{
     const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
     const {pattern,screen,gradient,simplex}=channel
+    const multigrid=multigrids[index]
     const template=screen?.template
-    const generator=template?(template.aligned?5:4):pattern?3:screen?2:gradient?6:simplex?7:1
+    const generator=template?(template.aligned?5:4):pattern?3:screen?2:gradient?6:simplex?7:multigrid?8:1
     gl.uniform4f(field('options'),channel.enabled?generator:0,screen?.shape??gradient?.shape??0,channel.hardness,Number(channel.invert))
     gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
     if(screen){
@@ -584,6 +598,7 @@ export class FilterSmudge147Pass{
      gl.uniform4f(field('matrix'),simplex.frequency*simplex.ratioX,simplex.frequency*simplex.ratioY,Number(simplex.looping),0)
      gl.uniform2f(field('translation'),tile.buffer.width,tile.buffer.height)
     }
+    if(multigrid)gl.uniform2f(field('translation'),generatorWidth,generatorHeight)
     if(template){
      gl.uniform4f(field('templateForward'),...template.forward)
      gl.uniform4f(field('templateCellsOrigin'),...template.cells,...template.origin)
@@ -606,8 +621,11 @@ export class FilterSmudge147Pass{
         atlas[target+2]=gradient.rgba[offset+3]
        }else if(simplex){
         atlas[target]=simplex.permutation[pixel]
-       }else{
-        const rank=source.values[pixel]
+       }else if(multigrid){
+        atlas[target]=multigrid.pixels[pixel*4]
+        atlas[target+1]=multigrid.pixels[pixel*4+3]
+       }else if(template){
+        const rank=template.values[pixel]
         atlas[target]=rank>>>8
         atlas[target+1]=rank&255
        }

@@ -36,6 +36,18 @@ export interface HalftoneGradient {
  dither:boolean
  antialias:number
 }
+export interface HalftoneMultigrid {
+ rgba:number[]
+ divisions:number
+ dimensions:number
+ offset:number
+ ratios:[number,number,number]
+ lineColor:[number,number,number]
+ lineWidth:number
+ connector:number
+ connectorColor:[number,number,number]
+ connectorWidth:number
+}
 interface HalftoneChannel {
  enabled:boolean
  hardness:number
@@ -43,6 +55,7 @@ interface HalftoneChannel {
  solid:RGBABytes
  screen:HalftoneScreen|null
  gradient?:HalftoneGradient
+ multigrid?:HalftoneMultigrid
  simplex?:{permutation:number[];frequency:number;ratioX:number;ratioY:number;looping:boolean}
  pattern?:{matrix:HalftoneScreen['matrix'];denominator?:[number,number];width:number;height:number;values:number[]}
 }

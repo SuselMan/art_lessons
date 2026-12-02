@@ -134,6 +134,25 @@ def scope192(d,*,clock195=False):
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
                 return False
             screen = channel['screen']
+            if 'multigrid' in channel:
+                value = channel['multigrid']
+
+                def rgb(color):
+                    return (isinstance(color, list) and len(color) == 3
+                            and all(type(c) is int and 0 <= c <= 255 for c in color))
+
+                return (screen is None and not {'pattern', 'gradient', 'simplex'} & channel.keys() and channel['enabled']
+                        and isinstance(value, dict)
+                        and set(value) == {'rgba', 'divisions', 'dimensions', 'offset', 'ratios', 'lineColor', 'lineWidth',
+                                           'connector', 'connectorColor', 'connectorWidth'}
+                        and isinstance(value['rgba'], list) and len(value['rgba']) == 1024
+                        and all(type(c) is int and 0 <= c <= 255 for c in value['rgba'])
+                        and all(type(value[key]) is int and lo <= value[key] <= hi for key, lo, hi in
+                                (('divisions', 0, 100), ('dimensions', 3, 36), ('lineWidth', 0, 10000),
+                                 ('connector', 0, 5), ('connectorWidth', 0, 10000)))
+                        and _number(value['offset'], 0, .5) and isinstance(value['ratios'], list)
+                        and len(value['ratios']) == 3 and all(_number(c, -2, 2) for c in value['ratios'])
+                        and rgb(value['lineColor']) and rgb(value['connectorColor']))
             if 'simplex' in channel:
                 value = channel['simplex']
                 return (screen is None and not {'pattern', 'gradient'} & channel.keys() and channel['enabled']
@@ -191,10 +210,10 @@ def scope192(d,*,clock195=False):
             expected.add('channels')
             channels = f['channels']
             if (not isinstance(channels, list) or len(channels) != 3
-                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient', 'simplex'} != channel_keys or not channel_valid(value)
+                    or any(not isinstance(value, dict) or set(value) - {'pattern', 'gradient', 'simplex', 'multigrid'} != channel_keys or not channel_valid(value)
                            for value in channels)):
                 return False
-        if (set(f) - {'pattern', 'gradient', 'simplex'} != expected or type(f.get('version')) is not int or f['version'] != 3
+        if (set(f) - {'pattern', 'gradient', 'simplex', 'multigrid'} != expected or type(f.get('version')) is not int or f['version'] != 3
                 or type(f['alpha']) is not bool or not all(rgba(f[key]) for key in ('foreground', 'background'))
                 or not channel_valid(f)):
             return False
