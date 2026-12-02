@@ -1385,6 +1385,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
     if (seen.has(b)) return false
     seen.add(b)
     const v = b.behavior
+    if(b.filter?.kind==='fastColorOverlay'&&b.filter.blend==='dissolve')return true
     if((b.filter?.kind==='randomPick'||b.filter?.kind==='noise'&&b.filter.version===280)&&b.filter.seeds.some(seed=>seed===null))return true
     if(b.mypaint||v?.sequentialRandom||b.tip?.autoNoise||b.tip?.animation?.mode==='dimensions'&&brushAnimationUsesMode(b.tip.animation,'random'))return true
     const controls = brushDynamicInputs(b)

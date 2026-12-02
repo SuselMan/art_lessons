@@ -626,7 +626,11 @@ export class BrushBehaviorPainter {
         const planned=state.prepareRequest(temporaryTiles,spatial);if(planned.kind==='notReady')throw new FilterSmudge147Blocked(planned,accepted);request=planned.request
         let staged=base
         const proxy=new Proxy(scratch,{get:(target,key)=>key==='brushBehavior'?staged:typeof Reflect.get(target,key)==='function'?Reflect.get(target,key).bind(target):Reflect.get(target,key),set:(target,key,value)=>{if(key==='brushBehavior'){staged=value;return true}return Reflect.set(target,key,value)}})
-        const noiseSeeds=f?.kind==='randomPick'||f?.kind==='noise'&&f.version===280?noiseRequestSeeds(f.seeds,execution?.brushRandom,state.acceptedRequests):undefined
+        const configuredSeeds=f?.kind==='randomPick'||f?.kind==='noise'&&f.version===280
+          ? f.seeds
+          : f?.kind==='fastColorOverlay'&&f.blend==='dissolve' ? [null] : undefined
+        const noiseSeeds=configuredSeeds
+          ? noiseRequestSeeds(configuredSeeds,execution?.brushRandom,state.acceptedRequests) : undefined
         this.paint(target,[dab],preset,brush,pressure,color,proxy,finish&&accepted===dabs.length-1,finish?endpoint:undefined,execution,false,runtime,{state,request,tiles,gihFrames:filterFrames,noiseSeeds})
         state.acceptedRequests++
         scratch.brushBehavior=staged;scratch.filterSmudge147State=state;this.bindings.set(scratch,{target,preset,brush,pressure,color,execution,effectiveErase:false,runtime});published=true;accepted++

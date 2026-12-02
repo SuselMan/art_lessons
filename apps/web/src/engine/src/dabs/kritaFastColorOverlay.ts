@@ -20,6 +20,11 @@ vec4 fastOverlay(vec4 pixel,float mode){
     return vec4(rgb*alpha,alpha);
   }
   if(pixel.a==0.0) return pixel;
+  if(mode==-2.0){
+    vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
+    float threshold=texture2D(u_nativeNoise,(local-u_noiseRect.xy)/u_noiseRect.zw).r;
+    return applied>0.0 && threshold<=applied ? vec4(src*pixel.a,pixel.a) : pixel;
+  }
   if(mode==116.0){
     if(pixel.a==1.0||applied==0.0) return pixel;
     float weight=1.0/(1.0+exp(-40.0*(pixel.a-applied)));

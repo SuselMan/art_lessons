@@ -14,7 +14,7 @@ FAST_OVERLAY_MODES = {
     'tangent_normalmap': 'pixelTangentNormalMap', 'behind': 'pixelBehind',
     'destination-atop': 'pixelDestinationAtop', 'destination-in': 'pixelDestinationIn',
     'erase': 'pixelDestinationIn', 'greater': 'pixelGreater',
-    'alphadarken': 'pixelAlphaDarken', 'marker': 'pixelMarker',
+    'alphadarken': 'pixelAlphaDarken', 'marker': 'pixelMarker', 'dissolve': 'dissolve',
 }
 
 COMPOSITES=('copy','erase',*dict.fromkeys((*MODES.values(),'hardMix')))

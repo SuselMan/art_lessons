@@ -64,3 +64,14 @@ export function noiseRectangle(seeds:readonly number[],level:number,gray:boolean
  }
  return result
 }
+
+export function dissolveRectangle(seeds:readonly number[],x:number,y:number,width:number,height:number):Uint8Array<ArrayBuffer>{
+ const [random]=coordinateGenerators(seeds,x,y,width,height)
+ const pixels=new Uint8Array(width*height*4)
+ for(let row=0;row<height;row++){
+  for(let column=0;column<width;column++){
+   pixels[(row*width+column)*4]=Math.min(255,Math.floor(random(column,row)*256))
+  }
+ }
+ return pixels
+}
