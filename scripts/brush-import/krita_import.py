@@ -1607,6 +1607,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
+        shape_attribute = generator.get('type', 'circle')
+        shape = 'circle' if shape_attribute == 'circle' else 'rect'
+        generator_id = generator.get('id', 'default')
+        if shape_attribute not in ('circle', 'rect', 'rct') or generator_id not in ('default', 'soft', 'gauss'):
+            notes.append(compatibility('autoGeneratorFallback',
+                f'Auto-generator ID {generator_id!r}, shape {shape_attribute!r}: '
+                'unknown IDs use Gaussian, and unknown shapes use a rectangle in the pinned Krita preset factory.'))
+        if generator_id not in ('default', 'soft', 'gauss'):
+            generator_id = 'gauss'
         authored_ratio = dom_double(generator.get('ratio', '1.0'), 0)
 
     empty_auto_tip = kind == 'auto_brush' and authored_ratio == 0
@@ -1645,14 +1654,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     elif kind == 'auto_brush':
         # KisAutoBrushFactory reads circle literally and uses the rectangle
         # model for any other value. Its default/soft ID checks precede Gaussian.
-        shape_attribute = generator.get('type', 'circle')
-        shape = 'circle' if shape_attribute == 'circle' else 'rect'
-        generator_id = generator.get('id', 'default')
-        if shape_attribute not in ('circle', 'rect', 'rct') or generator_id not in ('default', 'soft', 'gauss'):
-            notes.append(compatibility('autoGeneratorFallback',
-                'Unknown auto-generator shape or ID resolved with Krita’s rectangle/Gaussian fallback.', 'supported'))
-        if generator_id not in ('default', 'soft', 'gauss'):
-            generator_id = 'gauss'
         horizontal_fade = dom_double(generator.get('hfade', '0.0'), 0)
         vertical_fade = dom_double(generator.get('vfade', '0.0'), 0)
         hardness = clamp((horizontal_fade + vertical_fade) / 2)

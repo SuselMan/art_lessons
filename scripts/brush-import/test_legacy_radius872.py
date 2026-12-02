@@ -204,10 +204,11 @@ class LegacyRadius872Tests(unittest.TestCase):
 
     def test_unknown_generator_and_shape_use_factory_gaussian_rectangle(self):
         with tempfile.TemporaryDirectory() as tmp:
-            fallback = imported(tmp, generator(diameter='30', id='unknown', type='unknown'))
+            fallback = imported(tmp, generator(diameter='30', id='plugin-mask', type='plugin-shape'))
             explicit = imported(tmp, generator(diameter='30', id='gauss', type='rct'))
             self.assertEqual(fallback['descriptor']['tip']['profile'], explicit['descriptor']['tip']['profile'])
-            self.assertTrue(any(note['feature']=='autoGeneratorFallback' for note in fallback['compatibility']))
+            self.assertTrue(any('plugin-mask' in warning and 'plugin-shape' in warning
+                                for warning in fallback['warnings']))
 
     def test_unparsable_legacy_radius_reads_as_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
