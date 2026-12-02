@@ -71,6 +71,12 @@ class CapturedSvgTests(unittest.TestCase):
  def test_local_gradient_clip_and_style(self):
   data=b'<svg width="4" height="2"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><linearGradient id="b" href="#a"/><clipPath id="c"><rect width="2" height="2"/></clipPath></defs><rect width="4" height="2" style="fill:url(#b);clip-path:url(#c)"/></svg>'
   im=captured_svg(data,'captured-image-v1');self.assertEqual(im.getpixel((3,0))[3],0);self.assertEqual(im.getpixel((0,0))[3],255)
+ def test_inline_style_overrides_presentation_attribute(self):
+  data=SVG.replace(b'fill="#ff0000"',b'fill="#ff0000" style="fill:#0000ff"')
+  im=captured_svg(data,'captured-image-v1')
+  self.assertEqual(im.getpixel((0,0)),(0,0,255,255))
+  external=data.replace(b'fill:#0000ff',b'fill:url(https://example.invalid/a)')
+  with self.assertRaises(ValueError):sanitize_svg(external,'captured-image-v1')
  def test_local_use_renders_referenced_geometry_in_both_policies(self):
   data=b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2"><defs><g id="a"><rect width="1" height="2" fill="black"/></g></defs><use href="#a" x="1"/><use xlink:href="#a" x="3"/></svg>'
   im=captured_svg(data,'captured-image-v1')

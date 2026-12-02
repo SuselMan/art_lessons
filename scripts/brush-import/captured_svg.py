@@ -90,11 +90,14 @@ def sanitize_svg(data,policy):
         if tag=='use' and 'href' not in raw:raise ValueError('Missing SVG use href')
         style=raw.pop('style',None)
         if style:
+            declarations={}
             for declaration in style.split(';'):
                 if not declaration.strip():continue
                 key,sep,value=declaration.partition(':');key=key.strip()
-                if not sep or (key not in STYLE and not (tag in TEXT_TAGS and key in TEXT_ATTRS)) or key in raw:raise ValueError('Unsupported SVG style')
-                raw[key]=value.strip()
+                if not sep or (key not in STYLE and not (tag in TEXT_TAGS and key in TEXT_ATTRS)) or key in declarations:raise ValueError('Unsupported SVG style')
+                declarations[key]=value.strip()
+            # Qt SVG applies inline style after presentation attributes.
+            raw.update(declarations)
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
             if key in TEXT_ATTRS and tag in TEXT_TAGS:
