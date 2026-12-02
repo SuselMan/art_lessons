@@ -1667,6 +1667,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('autoSpikeCount',
                 'Krita spike counts below two use unfolded scalar profiles. '
                 'At ratio one the square allocation matches two spikes.'))
+        elif not 2 <= spikes <= 20:
+            # The native editor authors 2..20. Out-of-range XML can still
+            # reach the native generator with a different allocation/fold.
+            notes.append(compatibility('autoSpikeCount',
+                'Authored spike count is outside Krita’s editor range of 2–20. '
+                'Exact mask allocation and folding are unavailable for this preset.', 'unsupported'))
         # Both Soft generators size the lookup from max(width(), height()).
         curve_diameter = max(source_size, source_size*authored_ratio) if spikes==2 else source_size
         spikes_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and math.isfinite(spikes)and spikes==int(spikes)and 3<=spikes<=20
