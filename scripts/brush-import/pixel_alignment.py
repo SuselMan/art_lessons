@@ -14,5 +14,5 @@ def pixel_alignment211_scope(v):
     return (shape and set(q)=={'value','softness','alignment'}and n(q['value'],0,1)and n(q['softness'],0,1)and set(a)=={'width','height'}and n(a['width'],1/2048,1)and n(a['height'],1/2048,1)and max(a['width'],a['height'])==1
       and not any(k in t for k in ('color','material','imageSampling','autoNoise','autoShape'))
       and not any(k in v for k in ('mixer','wet','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal'))
-      and b.get('version')==2 and not set(b)-{'version','speedInput','rendering','spacing','dynamics'}and (dyn is None or obj(dyn)and not set(dyn)-{'angle'})
+      and b.get('version')==2 and not set(b)-{'version','speedInput','rendering','spacing','dynamics','precision'}and (dyn is None or obj(dyn)and not set(dyn)-{'angle'})
       and r.get('mode')=='buildUp'and r.get('blendMode')=='normal'and r.get('accumulation')in('alphaDarken','directOver')and r.get('wetEdges',0)==0 and r.get('burntEdges',0)==0)

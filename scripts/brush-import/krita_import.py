@@ -3783,7 +3783,9 @@ def preset(data,name,catalog,external,depth=0,**options):
                         dimensions = precision_sources.get(tip.get('mask'))
                         if dimensions and all(1 <= side <= 10000 for side in dimensions):
                             precision['bitmapSize'] = {'width': dimensions[0], 'height': dimensions[1]}
-                    if params.get('ColorSource/Type', 'plain') == 'plain' and supports_pixel_precision(descriptor, precision):
+                    if (params.get('ColorSource/Type', 'plain') == 'plain'
+                            and not any(note['feature'] == 'maskThresholdAlignment' and note['status'] == 'unsupported' for note in result['compatibility'])
+                            and supports_pixel_precision(descriptor, precision)):
                         descriptor['behavior']['precision'] = precision
                         finalize_identity(descriptor, data)
                         note = compatibility('pixelPrecision', 'Native cache tolerances and automatic level selection retained for deterministic auto generators and raster tips with captured native dimensions and frame indexes. Placed GPU geometry approximates native integer allocation.')

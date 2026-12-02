@@ -6,9 +6,9 @@ PRECISION_KEYS = ('KisPrecisionOption/precisionLevel', 'KisPrecisionOption/AutoP
                   'PressureMirror', 'PressureScatter', 'PressureRotation', 'Texture/Pattern/Enabled')
 
 _NON_PIXEL = ('mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid',
-              'particle', 'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
-_UNSUPPORTED_BEHAVIOR = ('mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
-_UNSUPPORTED_TIP = ('autoNoise', 'alphaThreshold', 'generatorSize')
+              'particle', 'experiment', 'dyna', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet')
+_UNSUPPORTED_BEHAVIOR = ('taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed')
+_UNSUPPORTED_TIP = ('autoNoise', 'generatorSize')
 
 
 def supports_pixel_precision(descriptor, policy):
@@ -17,7 +17,7 @@ def supports_pixel_precision(descriptor, policy):
     bitmap_size = policy.get('bitmapSize') if isinstance(policy, dict) else None
     has_native_geometry = isinstance(tip, dict) and ('imageSampling' in tip or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
     return (
-        descriptor.get('version') in (27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 262, 296, 297)
+        descriptor.get('version') in (27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297)
         and descriptor.get('model') == 'stamp'
         and isinstance(tip, dict)
         and (tip.get('kind') == 'bitmap' and (has_native_geometry != (bitmap_size is not None))
@@ -30,6 +30,9 @@ def supports_pixel_precision(descriptor, policy):
         and not any(key in descriptor for key in _NON_PIXEL)
         and not any(key in behavior for key in _UNSUPPORTED_BEHAVIOR)
         and not any(key in tip for key in _UNSUPPORTED_TIP)
+        and ('mirror' not in behavior or
+             ((tip.get('angle') == 0 or isinstance(tip.get('animation'), dict) and 'geometry' in tip['animation'])
+              and not any((behavior.get('rotation') or {}).get(axis) for axis in ('flipX', 'flipY'))))
     )
 
 
@@ -52,6 +55,7 @@ def valid_pixel_precision(policy):
         isinstance(policy, dict) and set(policy) - {'bitmapSize'} == {'level', 'auto', 'imprecisePosition'}
         and type(policy['level']) is int and 1 <= policy['level'] <= 5
         and type(policy['auto']) is bool and type(policy['imprecisePosition']) is bool
+        and ('bitmapSize' not in policy or valid_bitmap_size(policy['bitmapSize']))
     )
 
 

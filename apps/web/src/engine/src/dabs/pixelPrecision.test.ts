@@ -36,20 +36,20 @@ describe('native Pixel dab precision', () => {
 
   it('uses the square allocation and preserves axial ratio for spiked dabs', () => {
     const policy = { level: 3 as const, auto: false, imprecisePosition: false }
-    const original = applyPixelPrecision({ ...dab(35, 10), aspect: 2 }, policy, 2, undefined, 5)
+    const original = applyPixelPrecision({ ...dab(35, 10), aspect: 2 }, policy, 2, undefined, { spikes: 5 })
     expect([original.width, original.height]).toEqual([40, 40])
     const current = { ...dab(36, 10), aspect: 2, flipX: -1 }
-    expect(applyPixelPrecision(current, policy, 2, original, 5)).not.toBe(original)
+    expect(applyPixelPrecision(current, policy, 2, original, { spikes: 5 })).not.toBe(original)
   })
 
   it('uses the short side of the transformed raster source for automatic precision', () => {
     const policy = { level: 1 as const, auto: true, imprecisePosition: true }
     const source = { width: 80, height: 20 }
-    const original = applyPixelPrecision(dab(30.125, 40), policy, 1, undefined, undefined, source)
+    const original = applyPixelPrecision(dab(30.125, 40), policy, 1, undefined, { sourceRect: source })
     expect([original.width, original.height]).toEqual([81, 20])
-    expect(applyPixelPrecision(dab(31.875, 40), policy, 1, original, undefined, source)).not.toBe(original)
+    expect(applyPixelPrecision(dab(31.875, 40), policy, 1, original, { sourceRect: source })).not.toBe(original)
     const quarterTurn = { ...dab(30, 40), angle: Math.PI / 2 }
-    const rotated = applyPixelPrecision(quarterTurn, policy, 1, undefined, undefined, source)
+    const rotated = applyPixelPrecision(quarterTurn, policy, 1, undefined, { sourceRect: source })
     expect([rotated.width, rotated.height]).toEqual([20, 80])
   })
 
@@ -60,12 +60,21 @@ describe('native Pixel dab precision', () => {
     expect(applyPixelPrecision(alternate, policy, 1, original)).not.toBe(original)
 
     const frame = { x: 10, y: 10, width: 40, height: 24, subX: .125, subY: 0 }
-    const first = applyPixelPrecision({ ...dab(30.125), frameIndex: 1 }, policy, 1, undefined, undefined, undefined, frame)
+    const first = applyPixelPrecision({ ...dab(30.125), frameIndex: 1 }, policy, 1, undefined, { frame })
     expect(first.height).toBe(24)
     const repeated = { ...dab(31.875), frameIndex: 1 }
-    expect(applyPixelPrecision(repeated, policy, 1, first, undefined, undefined,
-      { ...frame, x: 11, subX: .875 })).toBe(first)
+    expect(applyPixelPrecision(repeated, policy, 1, first,
+      { frame: { ...frame, x: 11, subX: .875 } })).toBe(first)
     expect(repeated.x).toBe(31.125)
+  })
+
+  it('uses the reflected right edge when aligning mirrored cache hits', () => {
+    const policy = { level: 3 as const, auto: false, imprecisePosition: false }
+    const original = applyPixelPrecision({ ...dab(-2.125), flipX: -1 }, policy, 1, undefined, { mirrorX: true })
+    expect(original.subX).toBe(.125)
+    const current = { ...dab(-.875), flipX: -1 }
+    expect(applyPixelPrecision(current, policy, 1, original, { mirrorX: true })).toBe(original)
+    expect(current.x).toBe(-.125)
   })
 
   it('switches auto at a minimum integer allocation of 30 only with a hint', () => {

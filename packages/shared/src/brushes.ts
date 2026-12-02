@@ -1108,7 +1108,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || stationary195 && hasWideStationaryDeformSpacing(d)
       if (!isBrushBehavior(d.behavior,wideDeform,d.version===258||stationaryRole?.variant==='roundMarker')) return false
       if (d.behavior.precision !== undefined && (maskRoot !== undefined || d.model !== 'stamp'
-        || ![27, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 262, 296, 297].includes(Number(d.version))
+        || ![27, 28, 29, 30, 31, 32, 33, 34, 57, 59, 60, 61, 62, 63, 64, 68, 74, 75, 77, 78, 79, 80, 84, 86, 90, 91, 92, 98, 100, 105, 108, 110, 111, 112, 113, 115, 118, 119, 121, 123, 124, 125, 126, 138, 148, 150, 196, 199, 211, 262, 296, 297].includes(Number(d.version))
         || !(d.tip.kind === 'bitmap'
           && ((d.tip.imageSampling !== undefined || record(d.tip.animation) && d.tip.animation.geometry !== undefined)
             !== (d.behavior.precision.bitmapSize !== undefined))
@@ -1116,9 +1116,12 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
             || d.tip.kind === 'procedural' && ['standard', 'radialCurve', 'radialCurveSoftness',
               'gaussian2D', 'curveRectangle', 'curveRectangleSoftness'].includes(String(d.tip.profile.kind))))
         || ['mixer', 'spray', 'sketch', 'bristle', 'curveTrace', 'hatching', 'grid', 'particle',
-          'experiment', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet'].some(k => d[k] !== undefined)
-        || ['mirror', 'taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
-        || ['autoNoise', 'alphaThreshold', 'generatorSize'].some(k => record(d.tip) && d.tip[k] !== undefined))) return false
+          'experiment', 'dyna', 'deform', 'filter', 'clone', 'mypaint', 'tangentNormal', 'wet'].some(k => d[k] !== undefined)
+        || ['taper', 'dual', 'wetMix', 'grain', 'colorSource', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
+        || d.behavior.mirror !== undefined
+          && ((d.tip.angle !== 0 && !(record(d.tip.animation) && d.tip.animation.geometry !== undefined))
+            || d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)
+        || ['autoNoise', 'generatorSize'].some(k => record(d.tip) && d.tip[k] !== undefined))) return false
       if(d.behavior.clockRead!==undefined&&!mask190)return false
       if(!mask190&&d.behavior.dual&&(d.behavior.dual.brush.behavior?.clockRead!==undefined||d.behavior.dual.brush.version>=132&&hasTimeControl132(d.behavior.dual.brush.behavior))&&!isIndependentChildClock132Pair(d))return false
       if(!mask190&&d.behavior.rendering?.blendMode==='hardMixPhotoshop'&&(Number(d.version)<102||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false

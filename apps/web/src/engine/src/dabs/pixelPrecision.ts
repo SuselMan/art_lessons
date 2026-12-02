@@ -11,6 +11,14 @@ export type PixelPrecisionDab = DabShape & {
 
 type FrameAllocation = Pick<PixelPrecisionDab, 'width' | 'height' | 'subX' | 'subY'> & { x: number; y: number }
 
+type PrecisionGeometry = {
+  spikes?: number
+  sourceRect?: { width: number; height: number }
+  frame?: FrameAllocation
+  mirrorX?: boolean
+  mirrorY?: boolean
+}
+
 const epsilon = 1e-6
 const degree = Math.PI / 180
 const tolerances = [
@@ -29,9 +37,9 @@ function allocation(extent: number, subpixel: number): number {
 }
 
 /** Reuse the last generated footprint at the current integer origin. */
-export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, spikes?: number, sourceRect?: { width: number; height: number }, frame?: FrameAllocation): PixelPrecisionDab {
+export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, tipAspect: number, last?: PixelPrecisionDab, geometry: PrecisionGeometry = {}): PixelPrecisionDab {
   const { angle, radius, size, aspect, softnessScale, lightnessStrength, color, flipX, flipY, frameIndex } = stamp
-  const { x, y, subX, subY, width, height } = frame ?? standardAllocation(stamp, spikes, sourceRect)
+  const { x, y, subX, subY, width, height } = geometry.frame ?? standardAllocation(stamp, geometry)
   const level = policy.auto ? policy.imprecisePosition && Math.min(width, height) >= 30 ? 3 : 5 : policy.level
   const [rotation, sizeFraction, subpixel, softness, lightness, ratio] = tolerances[level - 1]
   if (last && frameIndex === last.frameIndex
@@ -58,7 +66,7 @@ export function applyPixelPrecision(stamp: BehaviorPlaced, policy: Precision, ti
   }
 }
 
-function standardAllocation(stamp: BehaviorPlaced, spikes?: number, sourceRect?: { width: number; height: number }): FrameAllocation {
+function standardAllocation(stamp: BehaviorPlaced, { spikes, sourceRect, mirrorX, mirrorY }: PrecisionGeometry): FrameAllocation {
   const footprint = autoSpikeAllocation(stamp.radius, stamp.aspect, spikes)
   const cos = Math.abs(Math.cos(stamp.angle))
   const sin = Math.abs(Math.sin(stamp.angle))
@@ -69,11 +77,16 @@ function standardAllocation(stamp: BehaviorPlaced, spikes?: number, sourceRect?:
   const heightAxis = 2 * footprint.radius * sourceHeight / longest
   const extentX = widthAxis * cos + heightAxis * sin
   const extentY = widthAxis * sin + heightAxis * cos
-  const left = stamp.x - Math.max(1, extentX) / 2
-  const top = stamp.y - Math.max(1, extentY) / 2
-  const x = Math.floor(left)
-  const y = Math.floor(top)
-  const subX = left - x
-  const subY = top - y
-  return { x, y, subX, subY, width: allocation(extentX, subX), height: allocation(extentY, subY) }
+  const x = placementAxis(stamp.x, extentX, mirrorX)
+  const y = placementAxis(stamp.y, extentY, mirrorY)
+  return { x: x.origin, y: y.origin, subX: x.phase, subY: y.phase, width: x.size, height: y.size }
+}
+
+function placementAxis(center: number, extent: number, mirror = false) {
+  const hotspot = Math.max(1, extent) / 2
+  const edge = mirror ? -(center + hotspot) : center - hotspot
+  const whole = Math.floor(edge)
+  const phase = edge - whole
+  const size = allocation(extent, phase)
+  return { origin: mirror ? -whole - size : whole, phase, size }
 }

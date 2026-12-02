@@ -1537,8 +1537,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const precision = behavior.precision
     if (precision) for (const stamp of incoming) {
       const frame = gihFrames ? variableGihStamp(brush, gihFrames, stamp) : undefined
-      state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect,
-        state.pixelPrecisionDab, brush.tip.autoShape?.spikes, brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize, frame)
+      state.pixelPrecisionDab = applyPixelPrecision(stamp, precision, brush.tip.aspect, state.pixelPrecisionDab, {
+        frame,
+        spikes: brush.tip.autoShape?.spikes,
+        sourceRect: brush.tip.imageSampling?.sourceRect ?? precision.bitmapSize,
+        mirrorX: behavior.mirror?.horizontal && stamp.flipX < 0,
+        mirrorY: behavior.mirror?.vertical && stamp.flipY < 0,
+      })
     }
     if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
     const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
