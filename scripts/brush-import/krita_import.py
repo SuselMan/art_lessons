@@ -1595,11 +1595,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             raise ValueError('Auto-generator diameter outside supported 0..10000')
         if legacy_radius_generator(generator):
             notes.append(compatibility('legacyRadius','Krita 2.2 "radius" attribute is the generator diameter and takes precedence over "diameter". Bounded German-locale decimal and grouping syntax is handled after the C-decimal path; other parsing and native output remain qualified.','supported'))
-        shape = generator.get('type', 'circle')
-        # Older authored bundles contain rct; Krita reads non-circle shapes as rectangular.
-        if shape == 'rct': shape = 'rect'
-        if shape not in ('circle', 'rect'):
-            raise ValueError('Unsupported Krita auto-brush shape: '+shape)
+        # KisAutoBrushFactory reads circle literally and uses the rectangle
+        # model for any other value. Its default/soft ID checks precede Gaussian.
+        shape_attribute = generator.get('type', 'circle')
+        shape = 'circle' if shape_attribute == 'circle' else 'rect'
+        generator_id = generator.get('id', 'default')
+        if shape_attribute not in ('circle', 'rect', 'rct') or generator_id not in ('default', 'soft', 'gauss'):
+            notes.append(compatibility('autoGeneratorFallback',
+                'Unknown auto-generator shape or ID resolved with Krita’s rectangle/Gaussian fallback.', 'supported'))
+        if generator_id not in ('default', 'soft', 'gauss'):
+            generator_id = 'gauss'
         hardness = clamp((numeric(generator.get('hfade'),1)+numeric(generator.get('vfade'),1))/2)
         authored_ratio=numeric(generator.get('ratio'),1)
         if math.isfinite(authored_ratio) and 0<authored_ratio<.01:
@@ -1616,8 +1621,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         noise_active=noise_density!=1 or noise_randomness!=0
         noise_supported=(engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))
         noise_representable=not noise_active or noise_supported
-        gaussian=generator.get('id')=='gauss' and shape=='circle' and(spikes==2 or spikes_supported)
-        gaussian_softness_noop=generator.get('id')=='gauss'and (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and enabled(params.get('PressureSoftness'))
+        gaussian=generator_id=='gauss' and shape=='circle' and(spikes==2 or spikes_supported)
+        gaussian_softness_noop=generator_id=='gauss'and (engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and enabled(params.get('PressureSoftness'))
         gaussian_aa=enabled(generator.get('antialiasEdges'))
         try:
             hf=float(generator.get('hfade','0'));vf=float(generator.get('vfade','0'))
@@ -1659,13 +1664,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and not enabled(params.get('Texture/Pattern/Enabled'))
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
         radial_aa297=(engine=='paintbrush' and depth==0 and _allow_texture_material and not COMPONENT190.get()
-            and generator.get('id')=='soft' and shape=='circle' and (spikes==2 or spikes_supported)
+            and generator_id=='soft' and shape=='circle' and (spikes==2 or spikes_supported)
             and enabled(generator.get('antialiasEdges'))
             and (enabled(params.get('PressureSoftness')) or (spikes_supported and noise_active))
             and not any(enabled(params.get(key)) for key in ('MaskingBrush/Enabled','PressureSharpness','Texture/Pattern/Enabled'))
             and params.get('CompositeOp','normal') in ('normal','erase')
             and not clock_enabled(params,'PaintOpSettings/isAirbrushing'))
-        soft=(generator.get('id')=='soft' and shape=='circle' and(spikes==2 or spikes_supported)
+        soft=(generator_id=='soft' and shape=='circle' and(spikes==2 or spikes_supported)
               and ((FILTER192.get()or MASK_RADIAL190.get() or (COMPONENT193.get()or COMPONENT194.get()))or radial_aa196 or radial_aa199 or radial_aa297 or not enabled(generator.get('antialiasEdges'))) and noise_representable)
         if soft:
             curve=generator.get('softness_curve','0,0;1,1')
@@ -1704,9 +1709,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('softCurveGenerator','Static256px source curve fallback; active softness or threshold combinations are outside radialCurve capability.','unsupported'))
             if engine!='colorsmudge' and enabled(params.get('PressureSoftness'))and not dynamic_soft:
                 notes.append(compatibility('softnessDynamics','Native softness transforms interior curve knots per dab; static base curve retained.','unsupported'))
-        if (generator.get('id','default') != 'default' and not gaussian and not soft) or (spikes!=2 and not spikes_supported) or(noise_active and not noise_supported):
+        if (generator_id != 'default' and not gaussian and not soft) or (spikes!=2 and not spikes_supported) or(noise_active and not noise_supported):
             notes.append(compatibility('autoBrush','Gaussian/curve generator, spikes, randomness and density are not reproduced.','unsupported'))
-        default_generator=generator.get('id','default')=='default'
+        default_generator=generator_id=='default'
         softness_checked=engine!='colorsmudge' and enabled(params.get('PressureSoftness'))
         constant_softness=(not softness_checked or
             (not enabled(params.get('SoftnessUseCurve','true')) and numeric(params.get('SoftnessValue'),1)==1))
@@ -1738,10 +1743,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             mask=Image.new('L',(256,256),255)
             d['tip']['kind']='bitmap';d['tip']['mask']=catalog.asset(mask,warnings)
         rectangle_profile=None
-        new_gaussian=((engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))and generator.get('id')=='gauss'and(spikes==2 or spikes_supported)and noise_representable and valid_fade and(shape=='rect'or ratio!=1 and not spikes_supported))
+        new_gaussian=((engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))and generator_id=='gauss'and(spikes==2 or spikes_supported)and noise_representable and valid_fade and(shape=='rect'or ratio!=1 and not spikes_supported))
         if new_gaussian:
             rectangle_profile={'kind':'gaussian2D','shape':'rectangle'if shape=='rect'else'ellipse','horizontalFade':hf,'verticalFade':vf,'antialias':gaussian_aa}
-        new_curve=((engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))and generator.get('id')=='soft'and shape=='rect'and(spikes==2 or spikes_supported)and noise_representable and not enabled(params.get('PressureSharpness')))
+        new_curve=((engine=='paintbrush'or (COMPONENT193.get()or COMPONENT194.get()))and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))and generator_id=='soft'and shape=='rect'and(spikes==2 or spikes_supported)and noise_representable and not enabled(params.get('PressureSharpness')))
         if new_curve:
             curve=generator.get('softness_curve','0,0;1,1')
             if not enabled(params.get('PressureSoftness')):

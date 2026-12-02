@@ -10,9 +10,9 @@ from PIL import Image
 
 def standard_circle(definition, side):
     generator = definition.find('MaskGenerator')
-    if generator is None or generator.get('id', 'default') != 'default' or generator.get('type', 'circle') not in ('circle','rect','rct'):
+    if generator is None or generator.get('id', 'default') != 'default':
         raise ValueError('Bristle procedural source requires a standard circular or rectangular generator')
-    rectangle = generator.get('type', 'circle') in ('rect','rct')
+    rectangle = generator.get('type', 'circle') != 'circle'
     def number(node, key, default):
         value = float(node.get(key, default))
         if not math.isfinite(value):
