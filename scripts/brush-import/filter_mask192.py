@@ -111,8 +111,26 @@ def scope192(d,*,clock195=False):
             if not isinstance(curve, list) or len(curve) != 5 or any(not _number(value, 0, 1) for value in (*curve[:2], *curve[3:])) or not _number(curve[2], 0, 100):
                 return False
     elif kind == 'gradientMap':
-        if (set(f) != common | {'rgba', 'nearest'} or type(f.get('version')) is not int or f['version'] != 3
-                or type(f['nearest']) is not bool or not isinstance(f['rgba'], list) or len(f['rgba']) != 256 * 4
+        dither = f.get('dither')
+        expected = common | {'rgba', 'nearest'}
+        if 'dither' in f:
+            expected.add('dither')
+            if not isinstance(dither, dict) or not _number(dither.get('spread'), 0, 1) or not dither['spread']:
+                return False
+            if 'seed' in dither:
+                if set(dither) != {'spread', 'seed'} or type(dither['seed']) is not int or not -(2**31) <= dither['seed'] < 2**31:
+                    return False
+            else:
+                if set(dither) != {'spread', 'width', 'height', 'values'}:
+                    return False
+                width, height, values = (dither[key] for key in ('width', 'height', 'values'))
+                if (type(width) is not int or type(height) is not int or not 1 <= min(width, height)
+                        or max(width, height) > 256 or not isinstance(values, list) or len(values) != width * height
+                        or any(type(value) is not int or not 0 <= value <= 510 for value in values)):
+                    return False
+        if (set(f) != expected or type(f.get('version')) is not int or f['version'] != 3
+                or type(f['nearest']) is not bool or dither and not f['nearest']
+                or not isinstance(f['rgba'], list) or len(f['rgba']) != 256 * 4 * (3 if dither else 1)
                 or any(type(channel) is not int or not 0 <= channel <= 255 for channel in f['rgba'])):
             return False
     elif kind == 'dodgeBurn':

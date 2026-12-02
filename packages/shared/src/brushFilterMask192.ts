@@ -73,9 +73,23 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
-  if (v.kind === 'gradientMap') return v.version === 3 && keys(v,[...common,'rgba','nearest']) && typeof v.nearest === 'boolean'
-    && Array.isArray(v.rgba) && v.rgba.length === 256 * 4
-    && v.rgba.every(channel => integer(channel,0,255))
+  if (v.kind === 'gradientMap') {
+    const hasDither = Object.prototype.hasOwnProperty.call(v,'dither')
+    if (v.version !== 3 || !keys(v,[...common,'rgba','nearest',...(hasDither ? ['dither'] : [])])
+        || typeof v.nearest !== 'boolean' || !Array.isArray(v.rgba)
+        || v.rgba.length !== 256 * 4 * (hasDither ? 3 : 1)
+        || !v.rgba.every(channel => integer(channel,0,255))) return false
+    if (!hasDither) return true
+    const d = v.dither
+    if (!v.nearest || !d || typeof d !== 'object' || Array.isArray(d)) return false
+    const data = d as Record<string,unknown>
+    if (!number(data.spread,0,1) || data.spread === 0) return false
+    if ('seed' in data) return keys(data,['spread','seed']) && integer(data.seed,-2147483648,2147483647)
+    return keys(data,['spread','width','height','values']) && typeof data.width === 'number' && typeof data.height === 'number'
+      && integer(data.width,1,256) && integer(data.height,1,256)
+      && Array.isArray(data.values) && data.values.length === data.width * data.height
+      && data.values.every(value => integer(value,0,510))
+  }
   if (v.kind === 'dodgeBurn') return v.version === 3 && keys(v,[...common,'burn','exposure','tone'])
     && typeof v.burn === 'boolean' && number(v.exposure,0,1) && integer(v.tone,0,2)
   if (v.kind === 'ascCDL' || v.kind === 'colorToAlpha') {

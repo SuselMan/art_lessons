@@ -114,8 +114,7 @@ def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
     return [*(round(channel * 255) for channel in rgb), round(alpha * 255)]
 
 
-def _gradient_segment_table(gradient, nearest, color_to_srgb):
-    import math
+def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
     import sys
 
     segments = []
@@ -140,14 +139,20 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
         raise ValueError('Gradient Map requires 1..256 segments')
 
     table = []
+    endpoints_table = []
     epsilon = sys.float_info.epsilon
     for sample in range(256):
         position = sample / 255
         segment = next((entry for entry in segments if entry[0] - epsilon < position < entry[2] + epsilon), None)
         if segment is None:
             table.extend((0, 0, 0, 0))
+            endpoints_table.append(((0, 0, 0, 0), (0, 0, 0, 0), 0))
             continue
         start, middle, end, interpolation, color_interpolation, ((left, left_alpha), (right, right_alpha)) = segment
+        if dither:
+            t = (position - start) / (end - start) if end > start else 1
+            endpoints_table.append(((*left, round(left_alpha * 255)), (*right, round(right_alpha * 255)), t))
+            continue
         if nearest:
             rgb, alpha = (left, left_alpha) if position - start < end - position else (right, right_alpha)
             table.extend((*rgb, round(alpha * 255)))
@@ -172,7 +177,7 @@ def _gradient_segment_table(gradient, nearest, color_to_srgb):
                                            clockwise=color_interpolation == 2))
         else:
             table.extend(_gradient_mix(left, left_alpha, right, right_alpha, fraction))
-    return table
+    return _gradient_payload(table, nearest, dither, endpoints_table)
 
 
 def _linked_gradient(props, resources):
@@ -276,7 +281,47 @@ def _ggr_gradient_stops(raw):
     return stops, name
 
 
-def _gradient_map(root, resources):
+def _gradient_dither(props, resolve_pattern):
+    from krita_import import raster
+
+    threshold = _qt_int_strict(props.get('dither/thresholdMode', '0'))
+    spread = float(props.get('dither/spread', '0'))
+    if not math.isfinite(spread) or not 0 <= spread <= 1:
+        raise ValueError('Unsupported Gradient Map dither spread')
+    if not spread:
+        return None
+    if threshold == 1:
+        return dict(spread=spread, seed=_qt_int_strict(props.get('dither/noiseSeed', '0')))
+    digest, name = props.get('dither/md5sum', ''), props.get('dither/pattern', '')
+    if threshold != 0 or not (digest or name):
+        return None
+    if resolve_pattern is None:
+        raise ValueError('Missing Gradient Map dither pattern resolver')
+    raw, filename = resolve_pattern('', pattern=True, md5=digest, name=name)
+    image = raster(raw, filename)
+    if max(image.size) > 256:
+        raise ValueError('Gradient Map dither pattern exceeds 256 pixels per side')
+    values = list(image.convert('RGBA').getdata())
+    lightness = [min(red, green, blue) + max(red, green, blue) for red, green, blue, _ in values]
+    alpha = [2 * pixel[3] for pixel in values]
+    mode = _qt_int_strict(props.get('dither/patternValueMode', '0'))
+    use_alpha = mode == 2 or mode == 0 and max(alpha) - min(alpha) > max(lightness) - min(lightness)
+    return dict(spread=spread, width=image.width, height=image.height, values=alpha if use_alpha else lightness)
+
+
+def _gradient_payload(rgba, nearest, dither, entries):
+    if dither is None:
+        return dict(version=3, kind='gradientMap', rgba=rgba, nearest=nearest)
+    left = [channel for a, _, _ in entries for channel in a]
+    right = [channel for _, b, _ in entries for channel in b]
+    fractions = []
+    for _, _, t in entries:
+        quantized = round(min(1, max(0, t)) * 65535)
+        fractions.extend((quantized >> 8, quantized & 255, 0, 255))
+    return dict(version=3, kind='gradientMap', rgba=left + right + fractions, nearest=True, dither=dither)
+
+
+def _gradient_map(root, resources, resolve_pattern):
     from krita_import import xml
     from krita_cdl_color import cdl_channels_to_srgb
 
@@ -285,26 +330,17 @@ def _gradient_map(root, resources):
     mode = props.get('colorMode', '0')
     if config is None or mode not in ('0', '1', '2'):
         raise ValueError('Unsupported Gradient Map color mode')
-    if mode == '2':
-        threshold = _qt_int_strict(props.get('dither/thresholdMode', '0'))
-        spread = float(props.get('dither/spread', '0'))
-        if not math.isfinite(spread):
-            raise ValueError('Invalid Gradient Map dither spread')
-        if spread != 0 and (threshold == 1 or
-                            threshold == 0 and (props.get('dither/md5sum') or props.get('dither/pattern'))):
-            raise ValueError('Gradient Map spatial dither needs a native threshold source')
-        # With a constant .5 threshold, Dither and Nearest select the same endpoints.
+    dither = _gradient_dither(props, resolve_pattern) if mode == '2' else None
     nearest = mode != '0'
     if config.get('version', '1') == '1':
-        return _gradient_stop_table(_linked_gradient(props, resources), nearest)
+        return _gradient_stop_table(_linked_gradient(props, resources), nearest, dither)
     if config.get('version') != '2':
         raise ValueError('Unsupported Gradient Map configuration version')
     gradient = xml(props.get('gradientXML') or '<missing/>')
     if gradient.tag != 'gradient':
         raise ValueError('Invalid embedded Gradient Map')
     if gradient.get('type') == 'segment':
-        return dict(version=3, kind='gradientMap', nearest=nearest,
-                    rgba=_gradient_segment_table(gradient, nearest, cdl_channels_to_srgb))
+        return _gradient_segment_payload(gradient, nearest, cdl_channels_to_srgb, dither)
     if gradient.get('type') != 'stop':
         raise ValueError('Unsupported embedded Gradient Map type')
     stops = []
@@ -317,36 +353,39 @@ def _gradient_map(root, resources):
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid Gradient Map stop')
         stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha))
-    return _gradient_stop_table(stops, nearest)
+    return _gradient_stop_table(stops, nearest, dither)
 
 
-def _gradient_stop_table(stops, nearest):
+def _gradient_stop_table(stops, nearest, dither):
     if not 1 <= len(stops) <= 256:
         raise ValueError('Gradient Map requires 1..256 stops')
     stops.sort(key=lambda stop: stop[0])
     table = []
+    entries = []
     right = 1
     for sample in range(256):
         position = sample / 255
-        if position <= stops[0][0]:
-            _, rgb, alpha = stops[0]
-            table.extend((*rgb, round(alpha * 255)))
-            continue
-        if position >= stops[-1][0]:
-            _, rgb, alpha = stops[-1]
-            table.extend((*rgb, round(alpha * 255)))
+        if position <= stops[0][0] or position >= stops[-1][0]:
+            _, rgb, alpha = stops[0] if position <= stops[0][0] else stops[-1]
+            color = (*rgb, round(alpha * 255))
+            table.extend(color)
+            if dither:
+                entries.append((color, color, 0))
             continue
         while position > stops[right][0]:
             right += 1
         left_pos, left_rgb, left_alpha = stops[right - 1]
         right_pos, right_rgb, right_alpha = stops[right]
         fraction = (position - left_pos) / (right_pos - left_pos)
-        if nearest:
+        if dither:
+            entries.append(((*left_rgb, round(left_alpha * 255)),
+                            (*right_rgb, round(right_alpha * 255)), fraction))
+        elif nearest:
             rgb, alpha = (left_rgb, left_alpha) if fraction < .5 else (right_rgb, right_alpha)
             table.extend((*rgb, round(alpha * 255)))
-            continue
-        table.extend(_gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction))
-    return dict(version=3, kind='gradientMap', rgba=table, nearest=nearest)
+        else:
+            table.extend(_gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction))
+    return _gradient_payload(table, nearest, dither, entries)
 
 
 def _spatial_filter_config(root,filter_id):
@@ -388,7 +427,7 @@ def _spatial_filter_config(root,filter_id):
     return dict(version=3,kind='randomPick',level=bounded('level',50,0,100),opacity=bounded('opacity',100,0,100),
                 windowsize=window,seeds=[integer(key,None) for key in ('seedThreshold','seedH','seedV')])
 
-def lower_filter192(data,root,params,name,catalog,external):
+def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None):
     from krita_import import _preset_impl,xml,enabled,numeric
     from krita_filter import _legacy_filter_preset
     from independent_mask190 import COMPONENT190
@@ -407,7 +446,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     for key,value in values.items():
         if key.startswith('Filter/')or key in('brush_definition','CompositeOp','EraserMode'):ET.SubElement(kernel,'param',name=key).text=value
     if params.get('Filter/id')=='gradientmap':
-        f = _gradient_map(root, external)
+        f = _gradient_map(root, external, resolve_pattern)
     elif params.get('Filter/id')=='blur':
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
@@ -658,7 +697,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops and segments use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked and dither gradients are outside this scope.'))
+    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Fixed-color stops and segments use a 256-entry sRGB lookup for Blend, Nearest and Dither. Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))

@@ -6,8 +6,11 @@ type PointwiseBrushFilter={version:2;kind:'invert'}|{version:2;kind:'desaturate'
 export type ColorBalanceBrushFilter={version:3;kind:'colorBalance';shadows:[number,number,number];midtones:[number,number,number];highlights:[number,number,number];preserveLuminosity:boolean}
 type RGBBytes = [number, number, number]
 type LevelCurve = [number, number, number, number, number]
+type GradientMapDither =
+ | {spread:number;seed:number}
+ | {spread:number;width:number;height:number;values:number[]}
 type KritaColorTransformFilter =
- | {version:3;kind:'gradientMap';rgba:number[];nearest:boolean}
+ | {version:3;kind:'gradientMap';rgba:number[];nearest:boolean;dither?:GradientMapDither}
  | {version:3;kind:'channelCurves';relative:boolean;rows:Array<number[]|null>;drivers:number[]}
  | {version:3;kind:'levels';curves:LevelCurve[];logarithmic:boolean}
  | {version:3;kind:'dodgeBurn';burn:boolean;exposure:number;tone:0|1|2}

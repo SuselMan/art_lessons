@@ -1313,7 +1313,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate',source_clock=adapter_source_clock))
     if engine == 'filter':
         from krita_filter import filter_preset
-        return with_resource_notes(filter_preset(data,root,params,name,catalog,external))
+        return with_resource_notes(filter_preset(data,root,params,name,catalog,external,resolve_pattern=resource))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
         return with_resource_notes(deform_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
