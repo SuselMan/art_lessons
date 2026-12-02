@@ -121,7 +121,8 @@ def scope192(d,*,clock195=False):
             screen = channel['screen']
             return screen is None or (
                 channel['enabled'] and isinstance(screen, dict)
-                and set(screen) == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
+                and set(screen) - {'shape'} == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
+                and type(screen.get('shape', 0)) is int and 0 <= screen.get('shape', 0) <= 9
                 and isinstance(screen['matrix'], list) and len(screen['matrix']) == 6
                 and all(_number(c, -1e10, 1e10) for c in screen['matrix'])
                 and type(screen['interpolation']) is int and screen['interpolation'] in (0, 1)

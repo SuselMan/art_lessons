@@ -43,24 +43,67 @@ vec4 coloredMask(vec4 fg,vec4 bg,float mask){
  float coverage=fg.a*mask;
  return vec4(fg.rgb*coverage+bg.rgb*bg.a*(1.-coverage),coverage+bg.a*(1.-coverage));
 }
-float roundScreen(vec2 p,vec4 settings){
- vec2 t=1.-2.*abs(p-floor(p+.5));
- float v;
- if(settings.x==0.){
-  float r2=dot(t,t)*.25;
-  float r=sqrt(r2);
-  v=r*sqrt(2.);
-  if(settings.y>0.){
-   v=3.14159265359*r2;
-   if(r>.5)v-=4.*(r2*acos(.5/r)-.5*sqrt(r2-.25));
-  }
- }else{
-  vec2 waves=cos(3.14159265359*p);
-  v=.5*dot(waves,waves);
-  if(settings.y>0.){
-   v=v<=.5?sqrt(.5)-sqrt((.5469-v)/1.0938):1.-sqrt(.5)+sqrt((v-.4531)/1.0938);
-  }
+float triangleSpot(float v){return 1.-2.*abs(v-floor(v+.5));}
+float sineSpot(float v){float wave=cos(3.14159265359*v);return wave*wave;}
+float circularSegment(float radius){
+ if(radius<=.5)return 0.;
+ return radius*radius*acos(.5/radius)-.5*sqrt(radius*radius-.25);
+}
+float ellipseSineCoverage(float v){
+ vec4 polynomial;
+ if(v<=.3)polynomial=vec4(.0008,.6649,.1825,.8795);
+ else if(v<=.4)polynomial=vec4(-1.0937,10.6756,-30.3781,32.0507);
+ else if(v<=.5)polynomial=vec4(-3.0553,19.8992,-39.4726,27.8089);
+ else if(v<=.6)polynomial=vec4(-5.2839,30.6244,-55.6810,35.1490);
+ else if(v<=.7)polynomial=vec4(-7.9322,35.6452,-50.1381,24.3210);
+ else polynomial=vec4(-.6402,3.3748,-2.4792,.7457);
+ return dot(polynomial,vec4(1.,v,v*v,v*v*v));
+}
+float screentoneSpot(vec2 p,float shape,bool wave,bool equalize){
+ float x=triangleSpot(p.x);
+ float y=triangleSpot(p.y);
+ if(shape>=5.){
+  float offset=0.;
+  if(shape==6.)offset=sineSpot(p.x);
+  else if(shape==7.)offset=x;
+  else if(shape==8.){
+   float phase=fract(p.x);
+   offset=.5*min(phase/.9,(1.-phase)/.1);
+  }else if(shape==9.)offset=x*x;
+  return wave&&!equalize?sineSpot(p.y+offset):triangleSpot(p.y+offset);
  }
+ if(shape==2.){
+  float v=(x+y)*.5;
+  if(!equalize)return v;
+  return v<=.5?2.*v*v:1.-2.*(1.-v)*(1.-v);
+ }
+ if(shape==3.){
+  float v=max(x,y);
+  return equalize?v*v:v;
+ }
+ if(shape==1.){
+  return wave?.4*sineSpot(p.x)+.6*sineSpot(p.y):length(vec2(.4*x,.6*y));
+ }
+ if(shape==4.){
+  if(wave){
+   float v=.4*sineSpot(p.x)+.6*sineSpot(p.y);
+   return equalize?ellipseSineCoverage(v):v;
+  }
+  float radius=length(vec2(x,1.25*y))*.5;
+  if(!equalize)return radius*1.25;
+  float minor=.8*radius;
+  return 3.14159265359*radius*minor-1.6*circularSegment(radius)-2.5*circularSegment(minor);
+ }
+ if(wave){
+  float v=(sineSpot(p.x)+sineSpot(p.y))*.5;
+  if(!equalize)return v;
+  return v<=.5?sqrt(.5)-sqrt((.5469-v)/1.0938):1.-sqrt(.5)+sqrt((v-.4531)/1.0938);
+ }
+ float radius=length(vec2(x,y))*.5;
+ return equalize?3.14159265359*radius*radius-4.*circularSegment(radius):radius*sqrt(2.);
+}
+float screentoneValue(vec2 p,vec4 settings,float shape){
+ float v=screentoneSpot(p,shape,settings.x!=0.,settings.y!=0.);
  v=floor(v*10000.+.5)/10000.;
  float contrast=settings.w*2.-1.;
  float brightness=settings.z;
@@ -76,7 +119,7 @@ float halftoneValue(float value,HalftoneChannel channel,bool complement){
   vec2 local=vec2(gl_FragCoord.x,u_sourceResolution.y-gl_FragCoord.y);
   vec2 world=floor(local)+u_halftoneOrigin+channel.translation;
   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
-  float coverage=quantizeByte(roundScreen(point,channel.screen))/255.;
+  float coverage=quantizeByte(screentoneValue(point,channel.screen,channel.options.y))/255.;
   if(channel.screenInvert==0.)coverage=1.-coverage;
   float fg=channel.screenColors.y*coverage;
   float bg=channel.screenColors.w*(1.-fg);
@@ -322,7 +365,7 @@ export class FilterSmudge147Pass{
    channels.forEach((channel,index)=>{
     const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
     const {screen}=channel
-    gl.uniform4f(field('options'),channel.enabled?(screen?2:1):0,0,channel.hardness,Number(channel.invert))
+    gl.uniform4f(field('options'),channel.enabled?(screen?2:1):0,screen?.shape??0,channel.hardness,Number(channel.invert))
     gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
     if(screen){
      const [a,b,c,d,x,y]=screen.matrix

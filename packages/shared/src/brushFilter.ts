@@ -12,6 +12,7 @@ type GradientMapDither =
 type RGBABytes = [number, number, number, number]
 export interface HalftoneScreen {
  matrix:[number,number,number,number,number,number]
+ shape?:number
  interpolation:0|1
  equalize:boolean
  brightness:number

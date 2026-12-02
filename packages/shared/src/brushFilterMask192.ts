@@ -93,9 +93,9 @@ export function isFilterMask192Payload(v: unknown): boolean {
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
       const screen = channel.screen
       return screen === null || (channel.enabled && obj(screen)
-        && keys(screen,['matrix','interpolation','equalize','brightness','contrast','invert','foreground','background'])
+        && keys(screen,['matrix','shape','interpolation','equalize','brightness','contrast','invert','foreground','background'])
         && Array.isArray(screen.matrix) && screen.matrix.length === 6 && screen.matrix.every(c => number(c,-1e10,1e10))
-        && integer(screen.interpolation,0,1) && typeof screen.equalize === 'boolean' && typeof screen.invert === 'boolean'
+        && (!('shape' in screen) || integer(screen.shape,0,9)) && integer(screen.interpolation,0,1) && typeof screen.equalize === 'boolean' && typeof screen.invert === 'boolean'
         && number(screen.brightness,0,1) && number(screen.contrast,0,1) && rgba(screen.foreground) && rgba(screen.background))
     }
     const hasChannels = Object.prototype.hasOwnProperty.call(v,'channels')

@@ -609,8 +609,10 @@ def _halftone_channel(props, prefix, mode, implicit):
     # The solid generator uses fillRect with the opaque KoColor overload.
     solid_color = color(settings + 'color', 0, 100)
     if generator == 'screentone':
-        if any(_qt_int_strict(props.get(settings + key, '0')) != 0 for key in ('pattern', 'shape')):
-            raise ValueError('Unsupported Halftone Screentone shape')
+        pattern = _qt_int_strict(props.get(settings + 'pattern', '0'))
+        shape = _qt_int_strict(props.get(settings + 'shape', '0'))
+        if pattern not in (0, 1) or not 0 <= shape <= 4:
+            raise ValueError('Invalid Halftone Screentone shape')
         interpolation = _qt_int_strict(props.get(settings + 'interpolation', '0'))
         equalization = _qt_int_strict(props.get(settings + 'equalization_mode', '2'))
         if interpolation not in (0, 1) or equalization not in (0, 1, 2):
@@ -642,7 +644,7 @@ def _halftone_channel(props, prefix, mode, implicit):
         else:
             matrix = [cos / sx + shx * sin / sy, -sin / sx + shx * cos / sy,
                       shy * cos / sx + sin / sy, -shy * sin / sx + cos / sy, tx, ty]
-        screen = dict(matrix=matrix, interpolation=interpolation, equalize=equalization != 0,
+        screen = dict(matrix=matrix, shape=pattern * 5 + shape, interpolation=interpolation, equalize=equalization != 0,
                       brightness=number(settings + 'brightness', 50, 0, 100) / 100,
                       contrast=number(settings + 'contrast', 50 if implicit else 95, 0, 100) / 100,
                       invert=enabled(props.get(settings + 'invert')),
@@ -967,7 +969,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity/Alpha with solid or round-dot Screentone; template equalization uses the analytic spot coverage.'))
+    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with solid or Screentone; template equalization uses analytic spot coverage.'))
     if f['kind']=='palettize':result['compatibility'].append(compatibility('palettizeFilter','Palettize uses stored palette order and RGB or D50 Lab nearest-color search. Native ICC, quantization and equal-distance tie order may differ.'))
     if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
