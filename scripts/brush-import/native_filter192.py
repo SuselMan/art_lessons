@@ -1,6 +1,7 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
 import copy
+import math
 from PIL import ImageColor
 import re
 import xml.etree.ElementTree as ET
@@ -282,9 +283,18 @@ def _gradient_map(root, resources):
     config = root.find('filterconfig')
     props = read_root_filter_config(root)
     mode = props.get('colorMode', '0')
-    if config is None or mode not in ('0', '1'):
-        raise ValueError('Gradient Map requires Blend or Nearest')
-    nearest = mode == '1'
+    if config is None or mode not in ('0', '1', '2'):
+        raise ValueError('Unsupported Gradient Map color mode')
+    if mode == '2':
+        threshold = _qt_int_strict(props.get('dither/thresholdMode', '0'))
+        spread = float(props.get('dither/spread', '0'))
+        if not math.isfinite(spread):
+            raise ValueError('Invalid Gradient Map dither spread')
+        if spread != 0 and (threshold == 1 or
+                            threshold == 0 and (props.get('dither/md5sum') or props.get('dither/pattern'))):
+            raise ValueError('Gradient Map spatial dither needs a native threshold source')
+        # With a constant .5 threshold, Dither and Nearest select the same endpoints.
+    nearest = mode != '0'
     if config.get('version', '1') == '1':
         return _gradient_stop_table(_linked_gradient(props, resources), nearest)
     if config.get('version') != '2':
