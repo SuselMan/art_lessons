@@ -396,6 +396,81 @@ def _gradient_stop_table(stops, nearest, dither):
     return _gradient_payload(table, nearest, dither, entries)
 
 
+def _gpl_swatches(raw):
+    lines = raw.decode('utf-8-sig').splitlines()
+    if not lines or lines[0].strip() != 'GIMP Palette':
+        raise ValueError('Invalid Krita GPL palette')
+    name = next((line[5:].strip() for line in lines[1:] if line.startswith('Name:')), '')
+    swatches = []
+    seen = set()
+    for line in lines[1:]:
+        match = re.match(r'^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s|$)', line)
+        if not match:
+            continue
+        rgb = tuple(map(int, match.groups()))
+        if max(rgb) > 255:
+            raise ValueError('Invalid Krita GPL swatch')
+        swatches.append(rgb)
+    unique = []
+    for index, rgb in enumerate(swatches):
+        if rgb not in seen:
+            unique.append([*rgb, index])
+            seen.add(rgb)
+    if not 1 <= len(unique) <= 256 or len(swatches) > 65536:
+        raise ValueError('Unsupported Krita GPL palette size')
+    return name, unique
+
+
+def _palettize_config(root, resources):
+    import hashlib
+    from pathlib import PurePosixPath
+    from krita_import import _ArchiveResource, enabled
+
+    props = read_root_filter_config(root)
+    config = root.find('filterconfig')
+    digest = props.get('md5sum', '').lower()
+    name = props.get('palette', 'Default' if config is None else '')
+    if enabled(props.get('ditherEnabled')):
+        raise ValueError('Palettize color dither requires native threshold rendering')
+    space = _qt_int_strict(props.get('colorspace', '0'))
+    alpha_on = enabled(props.get('alphaEnabled', 'true' if config is None else 'false'))
+    alpha_mode = _qt_int_strict(props.get('alphaMode', '0')) if alpha_on else 2
+    clip = float(props.get('alphaClip', '0.5' if config is None else '0'))
+    index = _qt_int_strict(props.get('alphaIndex', '0'))
+    if space not in (0, 1) or alpha_mode not in (0, 1, 2) or not 0 <= clip <= 1 or not 0 <= index <= 65535:
+        raise ValueError('Invalid Palettize parameters')
+    candidate = None
+    matches = {}
+    resources = {} if resources is None else resources
+    pool = ChainMap(getattr(resources, 'palette_resources', {}), resources)
+    for key, value in pool.items():
+        path = PurePosixPath(key)
+        if 'palettes' not in path.parts[:-1] or path.suffix.lower() != '.gpl':
+            continue
+        if isinstance(value, _ArchiveResource) and value.archive.getinfo(value.name).file_size > 1024 * 1024:
+            continue
+        raw = value() if callable(value) else value
+        if len(raw) > 1024 * 1024:
+            continue
+        checksum = hashlib.md5(raw).hexdigest()
+        if checksum == digest:
+            _, candidate = _gpl_swatches(raw)
+            break
+        if name:
+            try:
+                palette_name, swatches = _gpl_swatches(raw)
+            except ValueError:
+                continue
+            if name in (palette_name, path.stem):
+                matches[checksum] = swatches
+    if candidate is None and len(matches) == 1:
+        candidate = next(iter(matches.values()))
+    if candidate is None:
+        raise ValueError('Missing or ambiguous Palettize GPL resource')
+    return dict(version=3, kind='palettize', colors=candidate, lab=space == 0,
+                alphaMode=alpha_mode, alphaClip=clip, alphaIndex=index)
+
+
 def _spatial_filter_config(root,filter_id):
     import base64
     import math
@@ -435,7 +510,7 @@ def _spatial_filter_config(root,filter_id):
     return dict(version=3,kind='randomPick',level=bounded('level',50,0,100),opacity=bounded('opacity',100,0,100),
                 windowsize=window,seeds=[integer(key,None) for key in ('seedThreshold','seedH','seedV')])
 
-def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,gradient_resources=None):
+def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,filter_resources=None):
     from krita_import import _preset_impl,xml,enabled,numeric
     from krita_filter import _legacy_filter_preset
     from independent_mask190 import COMPONENT190
@@ -454,7 +529,9 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     for key,value in values.items():
         if key.startswith('Filter/')or key in('brush_definition','CompositeOp','EraserMode'):ET.SubElement(kernel,'param',name=key).text=value
     if params.get('Filter/id')=='gradientmap':
-        f = _gradient_map(root, external if gradient_resources is None else gradient_resources, resolve_pattern)
+        f = _gradient_map(root, external if filter_resources is None else filter_resources, resolve_pattern)
+    elif params.get('Filter/id')=='palettize':
+        f = _palettize_config(root, external if filter_resources is None else filter_resources)
     elif params.get('Filter/id')=='blur':
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
@@ -705,6 +782,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
+    if f['kind']=='palettize':result['compatibility'].append(compatibility('palettizeFilter','Palettize uses stored palette order and RGB or D50 Lab nearest-color search. Native ICC, quantization and equal-distance tie order may differ.'))
     if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))

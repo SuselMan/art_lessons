@@ -128,7 +128,7 @@ def _legacy_filter_preset(data,root,params,name,catalog,external,*,ordinary_wide
     return result
 
 
-def filter_preset(data,root,params,name,catalog,external,resolve_pattern=None,gradient_resources=None):
+def filter_preset(data,root,params,name,catalog,external,resolve_pattern=None,filter_resources=None):
     from krita_import import _native_preset_transaction,enabled
     if not params.get('Filter/id'):
         raise ValueError('Unsupported brush filter: missing Filter/id; Krita produces no dabs')
@@ -142,4 +142,4 @@ def filter_preset(data,root,params,name,catalog,external,resolve_pattern=None,gr
     try:return _native_preset_transaction(catalog,legacy)
     except ValueError:
         from native_filter192 import lower_filter192
-        return _native_preset_transaction(catalog,lambda:lower_filter192(data,root,params,name,catalog,external,resolve_pattern,gradient_resources))
+        return _native_preset_transaction(catalog,lambda:lower_filter192(data,root,params,name,catalog,external,resolve_pattern,filter_resources))

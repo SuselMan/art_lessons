@@ -73,6 +73,11 @@ export function isFilterMask192Payload(v: unknown): boolean {
     && typeof v.logarithmic === 'boolean' && Array.isArray(v.curves) && v.curves.length === 8
     && v.curves.every(curve => Array.isArray(curve) && curve.length === 5
       && curve.every((value,index) => number(value,0,index === 2 ? 100 : 1)))
+  if (v.kind === 'palettize') return v.version === 3 && keys(v,[...common,'colors','lab','alphaMode','alphaClip','alphaIndex'])
+    && typeof v.lab === 'boolean' && integer(v.alphaMode,0,2) && number(v.alphaClip,0,1) && integer(v.alphaIndex,0,65535)
+    && Array.isArray(v.colors) && v.colors.length >= 1 && v.colors.length <= 256
+    && v.colors.every(color => Array.isArray(color) && color.length === 4
+      && color.every((value,index) => integer(value,0,index === 3 ? 65535 : 255)))
   if (v.kind === 'gradientMap') {
     const hasDither = Object.prototype.hasOwnProperty.call(v,'dither')
     if (v.version !== 3 || !keys(v,[...common,'rgba','nearest',...(hasDither ? ['dither'] : [])])

@@ -944,6 +944,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     archive_external = _archive_resource_keys(external)
     abr_external = _abr_bundle_resources(external)
     gradient_external = getattr(external, 'gradient_resources', {})
+    palette_external = getattr(external, 'palette_resources', {})
     if COMPONENT190.get():
         def native_resource190(key):
             value=external[key]
@@ -953,7 +954,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     resources = _BundleResources(resources, pattern_external, abr_external)
     resources.archive_keys.update(archive_external)
     resources.gradient_resources.update(gradient_external)
-    reference_gradients = {}
+    resources.palette_resources.update(palette_external)
+    reference_filter_resources = {}
     reference_resources = {}
     reference_resource_names = {}
     reference_resource_types = {}
@@ -971,11 +973,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         pattern = resource_type == 'patterns'
         pool = {key: value for key, value in external.items() if not resource_type
                 or in_namespace(key, resource_type)}
-        if resource_type == 'gradients':
+        if resource_type in ('gradients', 'palettes'):
+            suffixes = ('.svg', '.ggr') if resource_type == 'gradients' else ('.gpl', '.kpl')
             pool = {key: value for key, value in pool.items()
-                    if 'gradients' in PurePosixPath(key).parts[:-1]
-                    and PurePosixPath(key).suffix.lower() in ('.svg', '.ggr')}
-            for key, value in gradient_external.items():
+                    if resource_type in PurePosixPath(key).parts[:-1] and PurePosixPath(key).suffix.lower() in suffixes}
+            for key, value in (gradient_external if resource_type == 'gradients' else palette_external).items():
                 pool.setdefault(key, value)
         if pattern:
             # Pattern lookup must not consider a brush, gradient, or other
@@ -1048,12 +1050,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # Resource filenames are local to the type, including side-loaded
         # files forwarded to child presets through the external map.
         resource_type = resource.get('type')
-        if resource_type == 'gradients':
-            key = 'gradients/' + PurePosixPath(filename).name
-            if key in reference_gradients and reference_gradients[key] != payload:
-                raise ValueError('Conflicting Krita gradient resource reference: ' + key)
-            reference_gradients[key] = payload
-            resources.gradient_resources[key] = payload
+        if resource_type in ('gradients', 'palettes'):
+            key = resource_type + '/' + PurePosixPath(filename).name
+            if key in reference_filter_resources and reference_filter_resources[key] != payload:
+                raise ValueError('Conflicting Krita filter resource reference: ' + key)
+            reference_filter_resources[key] = payload
+            target = resources.gradient_resources if resource_type == 'gradients' else resources.palette_resources
+            target[key] = payload
             continue
         key = filename
         if resource_type in ('patterns', 'brushes') and not filename.startswith(resource_type + '/'):
@@ -1329,7 +1332,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         return with_resource_notes(clone_preset(data,root,params,name,catalog,external,allow_reset=depth==0 and _allow_texture_material and _SOURCE_SCOPE.get() is not None and _SOURCE_SCOPE.get()[0]=='duplicate',source_clock=adapter_source_clock))
     if engine == 'filter':
         from krita_filter import filter_preset
-        return with_resource_notes(filter_preset(data,root,params,name,catalog,external,resolve_pattern=resource,gradient_resources=resources))
+        return with_resource_notes(filter_preset(data,root,params,name,catalog,external,resolve_pattern=resource,filter_resources=resources))
     if engine == 'deformbrush':
         from krita_deform import deform_preset
         return with_resource_notes(deform_preset(data,root,params,name,catalog,external,source_clock=adapter_source_clock,root_brush=depth==0,native_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY,timed_input=depth==0 and _allow_texture_material and (inherited_timed_input or _default_input_policy==DEFAULT_NATIVE_INPUT_POLICY)))
@@ -4132,6 +4135,7 @@ class _BundleResources(dict):
         self.pattern_resources = dict(patterns or {})
         self.abr_resources = dict(abr or {})
         self.gradient_resources = {}
+        self.palette_resources = {}
         self.archive_keys = set()
 
 
@@ -4229,6 +4233,9 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
         resources.gradient_resources.update({n: _ArchiveResource(archive, n) for n in names
                                              if 'gradients' in PurePosixPath(n).parts[:-1]
                                              and n.lower().endswith(('.svg', '.ggr'))})
+        resources.palette_resources.update({n: _ArchiveResource(archive, n) for n in names
+                                            if 'palettes' in PurePosixPath(n).parts[:-1]
+                                            and n.lower().endswith(('.gpl', '.kpl'))})
         resources.abr_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='brushes' and n.lower().endswith('.abr')})
         resources.pattern_resources.update({n:_ArchiveResource(archive,n) for n in names if len(PurePosixPath(n).parts)>1 and PurePosixPath(n).parts[0].lower()=='patterns' and n.lower().endswith(('.png','.pat','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'))})
         # Explicit prepared SVG bytes (the pinned stock adapter) keep their

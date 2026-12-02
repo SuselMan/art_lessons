@@ -110,6 +110,19 @@ def scope192(d,*,clock195=False):
         for curve in f['curves']:
             if not isinstance(curve, list) or len(curve) != 5 or any(not _number(value, 0, 1) for value in (*curve[:2], *curve[3:])) or not _number(curve[2], 0, 100):
                 return False
+    elif kind == 'palettize':
+        if (set(f) != common | {'colors', 'lab', 'alphaMode', 'alphaClip', 'alphaIndex'}
+                or type(f.get('version')) is not int or f['version'] != 3 or type(f['lab']) is not bool
+                or type(f['alphaMode']) is not int or not 0 <= f['alphaMode'] <= 2
+                or not _number(f['alphaClip'], 0, 1)
+                or type(f['alphaIndex']) is not int or not 0 <= f['alphaIndex'] <= 65535
+                or not isinstance(f['colors'], list) or not 1 <= len(f['colors']) <= 256):
+            return False
+        for color in f['colors']:
+            if (not isinstance(color, list) or len(color) != 4
+                    or any(type(value) is not int or not 0 <= value <= limit
+                           for value, limit in zip(color, (255, 255, 255, 65535)))):
+                return False
     elif kind == 'gradientMap':
         dither = f.get('dither')
         expected = common | {'rgba', 'nearest'}
