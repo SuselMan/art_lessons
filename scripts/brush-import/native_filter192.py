@@ -547,9 +547,10 @@ def _palettize_config(root, resources, resolve_pattern):
     if candidate is None and len(matches) == 1:
         candidate = next(iter(matches.values()))
     if candidate is None and not matches and name == 'Default':
-        # The default GPL palette ships with Krita and may be absent from a KPP.
-        for directory in (Path('/usr/share/krita'), Path('/usr/local/share/krita')):
-            file = directory / 'palettes' / 'default.gpl'
+        # Krita's stock Default palette at the revision in krita-stock-sources.json.
+        stock = Path(__file__).with_name('resources') / 'krita-default.gpl'
+        installed = (Path(root) / 'krita/palettes/default.gpl' for root in ('/usr/share', '/usr/local/share'))
+        for file in (stock, *installed):
             if file.is_file() and file.stat().st_size <= 1024 * 1024:
                 raw = file.read_bytes()
                 if not digest or hashlib.md5(raw).hexdigest() == digest:
