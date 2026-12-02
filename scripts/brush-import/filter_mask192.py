@@ -114,6 +114,21 @@ def scope192(d,*,clock195=False):
         def rgba(data):
             return isinstance(data, list) and len(data) == 4 and all(type(c) is int and 0 <= c <= 255 for c in data)
 
+        def template_valid(value):
+            if (not isinstance(value, dict)
+                    or set(value) != {'width', 'height', 'values', 'forward', 'cells', 'origin', 'aligned'}
+                    or type(value['aligned']) is not bool
+                    or any(type(value[key]) is not int or not 1 <= value[key] <= 256 for key in ('width', 'height'))):
+                return False
+            values = value['values']
+            return (isinstance(values, list) and len(values) == value['width'] * value['height']
+                    and all(type(c) is int and 0 <= c <= 65535 for c in values)
+                    and isinstance(value['forward'], list) and len(value['forward']) == 4
+                    and all(_number(c, -256, 256) for c in value['forward'])
+                    and all(isinstance(value[key], list) and len(value[key]) == 2
+                            and all(type(c) is int and 1 <= c <= bound for c in value[key])
+                            for key, bound in (('cells', 1024), ('origin', 256))))
+
         def channel_valid(channel):
             if (any(type(channel[key]) is not bool for key in ('enabled', 'invert'))
                     or not _number(channel['hardness'], 0, 1) or not rgba(channel['solid'])):
@@ -133,7 +148,8 @@ def scope192(d,*,clock195=False):
                         and all(type(c) is int and 0 <= c <= 255 for c in pattern['values']))
             return screen is None or (
                 channel['enabled'] and isinstance(screen, dict)
-                and set(screen) - {'shape'} == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
+                and set(screen) - {'shape', 'template'} == {'matrix', 'interpolation', 'equalize', 'brightness', 'contrast', 'invert', 'foreground', 'background'}
+                and ('template' not in screen or screen['equalize'] is True and template_valid(screen['template']))
                 and type(screen.get('shape', 0)) is int and 0 <= screen.get('shape', 0) <= 9
                 and isinstance(screen['matrix'], list) and len(screen['matrix']) == 6
                 and all(_number(c, -1e10, 1e10) for c in screen['matrix'])

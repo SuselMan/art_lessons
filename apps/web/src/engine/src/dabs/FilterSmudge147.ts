@@ -33,6 +33,8 @@ struct HalftoneChannel {
  vec4 screenColors;
  vec3 patternRect;
  vec2 patternDenominator;
+ vec4 templateForward;
+ vec4 templateCellsOrigin;
 };
 uniform HalftoneChannel u_halftone[3];
 uniform float u_halftoneMode;
@@ -105,8 +107,7 @@ float screentoneSpot(vec2 p,float shape,bool wave,bool equalize){
  float radius=length(vec2(x,y))*.5;
  return equalize?3.14159265359*radius*radius-4.*circularSegment(radius):radius*sqrt(2.);
 }
-float screentoneValue(vec2 p,vec4 settings,float shape){
- float v=screentoneSpot(p,shape,settings.x!=0.,settings.y!=0.);
+float screentoneValue(float v,vec4 settings){
  v=floor(v*10000.+.5)/10000.;
  float contrast=settings.w*2.-1.;
  float brightness=settings.z;
@@ -131,6 +132,20 @@ vec2 halftonePattern(vec2 point,vec3 rect){
   +halftonePatternTexel(grid+vec2(1.),rect)*weights.w)/dot(weights,vec4(1.));
  return vec2(grayAlpha.y>0.?grayAlpha.x/grayAlpha.y:0.,grayAlpha.y);
 }
+float templateRank(vec2 point,vec3 rect){
+ vec2 texel=mod(point,rect.xy)+vec2(.5,rect.z+.5);
+ return dot(texture2D(u_nativeNoise,texel/u_halftoneAtlasSize).rg,vec2(256.,1.))/257.;
+}
+float screentoneTemplate(vec2 point,HalftoneChannel channel){
+ vec2 cell=mod(point,channel.templateCellsOrigin.xy);
+ vec2 p=vec2(dot(channel.templateForward.xy,cell),dot(channel.templateForward.zw,cell))+channel.templateCellsOrigin.zw;
+ vec2 grid=floor(p);
+ if(channel.options.x==5.)return templateRank(floor(p+.5),channel.patternRect);
+ vec2 f=fract(p);
+ float top=mix(templateRank(grid,channel.patternRect),templateRank(grid+vec2(1.,0.),channel.patternRect),f.x);
+ float bottom=mix(templateRank(grid+vec2(0.,1.),channel.patternRect),templateRank(grid+vec2(1.),channel.patternRect),f.x);
+ return mix(top,bottom,f.y);
+}
 float halftoneValue(float value,HalftoneChannel channel,bool complement){
  if(channel.options.x==0.)return value;
  vec2 generated=channel.solid;
@@ -143,10 +158,12 @@ float halftoneValue(float value,HalftoneChannel channel,bool complement){
    generated=halftonePattern(point,channel.patternRect);
   }else generated=vec2(0.);
  }
- if(channel.options.x==2.){
+ if(channel.options.x==2.||channel.options.x>=4.){
   world+=channel.translation;
   vec2 point=vec2(dot(channel.matrix.xy,world),dot(channel.matrix.zw,world));
-  float coverage=quantizeByte(screentoneValue(point,channel.screen,channel.options.y))/255.;
+  float spot=channel.options.x>=4.?screentoneTemplate(point,channel):
+   screentoneSpot(point,channel.options.y,channel.screen.x!=0.,channel.screen.y!=0.);
+  float coverage=quantizeByte(screentoneValue(spot,channel.screen))/255.;
   if(channel.screenInvert==0.)coverage=1.-coverage;
   float fg=channel.screenColors.y*coverage;
   float bg=channel.screenColors.w*(1.-fg);
@@ -389,14 +406,17 @@ export class FilterSmudge147Pass{
    gl.uniform1f(uniform('u_halftoneMode'),filter.channels?2:Number(filter.alpha))
    gl.uniform2f(uniform('u_halftoneOrigin'),tile.originX,tile.originY)
    const channels=filter.channels??[filter]
-   const atlasWidth=Math.max(...channels.map(channel=>channel.pattern?.width??0))
-   const atlasHeight=channels.reduce((height,channel)=>height+(channel.pattern?.height??0),0)
+   const sources=channels.map(channel=>channel.pattern??channel.screen?.template)
+   const atlasWidth=Math.max(...sources.map(source=>source?.width??0))
+   const atlasHeight=sources.reduce((height,source)=>height+(source?.height??0),0)
    const atlas=atlasHeight?new Uint8Array(atlasWidth*atlasHeight*4):undefined
    let row=0
    channels.forEach((channel,index)=>{
     const field=(name:string)=>uniform(`u_halftone[${index}].${name}`)
     const {pattern,screen}=channel
-    gl.uniform4f(field('options'),channel.enabled?(pattern?3:screen?2:1):0,screen?.shape??0,channel.hardness,Number(channel.invert))
+    const template=screen?.template
+    const generator=template?(template.aligned?5:4):pattern?3:screen?2:1
+    gl.uniform4f(field('options'),channel.enabled?generator:0,screen?.shape??0,channel.hardness,Number(channel.invert))
     gl.uniform2f(field('solid'),halftoneGray(channel.solid),channel.solid[3]/255)
     if(screen){
      const [a,b,c,d,x,y]=screen.matrix
@@ -411,18 +431,31 @@ export class FilterSmudge147Pass{
      const [a,b,c,d,x,y]=pattern.matrix
      gl.uniform4f(field('matrix'),a,b,c,d)
      gl.uniform2f(field('translation'),x,y)
-     gl.uniform3f(field('patternRect'),pattern.width,pattern.height,row)
      const [wx,wy]=pattern.denominator??[0,0]
      gl.uniform2f(field('patternDenominator'),wx,wy)
-     for(let y=0;y<pattern.height;y++){
-      for(let x=0;x<pattern.width;x++){
-       const source=2*(y*pattern.width+x)
+    }
+    if(template){
+     gl.uniform4f(field('templateForward'),...template.forward)
+     gl.uniform4f(field('templateCellsOrigin'),...template.cells,...template.origin)
+    }
+    const source=sources[index]
+    if(source&&atlas){
+     gl.uniform3f(field('patternRect'),source.width,source.height,row)
+     for(let y=0;y<source.height;y++){
+      for(let x=0;x<source.width;x++){
+       const pixel=y*source.width+x
        const target=4*((row+y)*atlasWidth+x)
-       atlas[target]=pattern.values[source]
-       atlas[target+1]=pattern.values[source+1]
+       if(pattern){
+        atlas[target]=pattern.values[pixel*2]
+        atlas[target+1]=pattern.values[pixel*2+1]
+       }else{
+        const rank=source.values[pixel]
+        atlas[target]=rank>>>8
+        atlas[target+1]=rank&255
+       }
       }
      }
-     row+=pattern.height
+     row+=source.height
     }
    })
    if(atlas){

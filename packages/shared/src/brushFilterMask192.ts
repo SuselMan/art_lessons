@@ -88,6 +88,15 @@ export function isFilterMask192Payload(v: unknown): boolean {
   if (v.kind === 'halftone') {
     const rgba = (data:unknown) => Array.isArray(data) && data.length === 4 && data.every(c => integer(c,0,255))
     const channelKeys = ['enabled','hardness','invert','solid','screen','pattern']
+    const validTemplate = (value:unknown) => obj(value)
+      && keys(value,['width','height','values','forward','cells','origin','aligned'])
+      && integer(value.width,1,256) && integer(value.height,1,256)
+      && Array.isArray(value.values) && value.values.length === Number(value.width) * Number(value.height)
+      && value.values.every(c => integer(c,0,65535))
+      && Array.isArray(value.forward) && value.forward.length === 4 && value.forward.every(c => number(c,-256,256))
+      && Array.isArray(value.cells) && value.cells.length === 2 && value.cells.every(c => integer(c,1,1024))
+      && Array.isArray(value.origin) && value.origin.length === 2 && value.origin.every(c => integer(c,1,256))
+      && typeof value.aligned === 'boolean'
     const validChannel = (channel:Record<string,unknown>) => {
       if (typeof channel.enabled !== 'boolean' || typeof channel.invert !== 'boolean'
           || !number(channel.hardness,0,1) || !rgba(channel.solid)) return false
@@ -102,8 +111,9 @@ export function isFilterMask192Payload(v: unknown): boolean {
           && pattern.values.every(c => integer(c,0,255))
       }
       return screen === null || (channel.enabled && obj(screen)
-        && keys(screen,['matrix','shape','interpolation','equalize','brightness','contrast','invert','foreground','background'])
+        && keys(screen,['matrix','shape','template','interpolation','equalize','brightness','contrast','invert','foreground','background'])
         && Array.isArray(screen.matrix) && screen.matrix.length === 6 && screen.matrix.every(c => number(c,-1e10,1e10))
+        && (!('template' in screen) || screen.equalize === true && validTemplate(screen.template))
         && (!('shape' in screen) || integer(screen.shape,0,9)) && integer(screen.interpolation,0,1) && typeof screen.equalize === 'boolean' && typeof screen.invert === 'boolean'
         && number(screen.brightness,0,1) && number(screen.contrast,0,1) && rgba(screen.foreground) && rgba(screen.background))
     }

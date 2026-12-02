@@ -602,20 +602,9 @@ def _halftone_pattern(props, settings, number, resolve_pattern):
         height = image.height * integer('align_to_pixel_grid_y', 1)
         if min(width, height) <= 0:
             raise ValueError('Invalid Halftone Pattern repetition grid')
-        original = [(ux * width, uy * width), (vx * height, vy * height)]
-        aligned = [[math.floor(v + .5) if v >= 0 else math.ceil(v - .5) for v in vector] for vector in original]
-        (ax, ay), (bx, by) = aligned
-        if ax * by == ay * bx and ax * bx + ay * by:
-            def distance(index, dx=0, dy=0):
-                x, y = original[index]
-                u, v = aligned[index]
-                return (x - u - dx) ** 2 + (y - v - dy) ** 2
+        from screentone_template import snap_repetition
 
-            index = 0 if distance(0) > distance(1) else 1
-            dx, dy = min(((0, -1), (1, 0), (0, 1), (-1, 0)), key=lambda move: distance(index, *move))
-            aligned[index][0] += dx
-            aligned[index][1] += dy
-        (ax, ay), (bx, by) = aligned
+        (ax, ay), (bx, by) = snap_repetition((ux * width, uy * width), (vx * height, vy * height))
         ux, uy, vx, vy = ax / width, ay / width, bx / height, by / height
 
     denominator = None
@@ -711,16 +700,23 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
         shy = number(settings + 'shear_y', 0, -20, 20)
         tx = number(settings + 'position_x', 0, -100000, 100000)
         ty = number(settings + 'position_y', 0, -100000, 100000)
-        if enabled(props.get(settings + 'align_to_pixel_grid', 'true')):
-            nx = number(settings + 'align_to_pixel_grid_x', 1, 1, 1000)
-            ny = number(settings + 'align_to_pixel_grid_y', 1, 1, 1000)
-            ux, uy = (cos * sx - sin * sy * shy), (-sin * sx - cos * sy * shy)
-            vx, vy = (-cos * sx * shx + sin * sy), (sin * sx * shx + cos * sy)
-            ux, uy, vx, vy = round(ux * nx) / nx, round(uy * nx) / nx, round(vx * ny) / ny, round(vy * ny) / ny
+        from screentone_template import make_template, qt_round, snap_repetition
+
+        aligned = enabled(props.get(settings + 'align_to_pixel_grid', 'true'))
+        nx = _qt_int_strict(props.get(settings + 'align_to_pixel_grid_x', '1')) if aligned else 1
+        ny = _qt_int_strict(props.get(settings + 'align_to_pixel_grid_y', '1')) if aligned else 1
+        if not (1 <= nx <= 1000 and 1 <= ny <= 1000):
+            raise ValueError('Invalid Halftone Screentone alignment')
+        ux, uy = (cos * sx - sin * sy * shy), (-sin * sx - cos * sy * shy)
+        vx, vy = (-cos * sx * shx + sin * sy), (sin * sx * shx + cos * sy)
+        vectors = snap_repetition((ux * nx, uy * nx), (vx * ny, vy * ny))
+        if aligned:
+            (ax, ay), (bx, by) = vectors
+            ux, uy, vx, vy = ax / nx, ay / nx, bx / ny, by / ny
             det = ux * vy - uy * vx
             if abs(det) < 1e-8:
                 raise ValueError('Degenerate Halftone Screentone grid')
-            matrix = [vy / det, -vx / det, -uy / det, ux / det, round(tx), round(ty)]
+            matrix = [vy / det, -vx / det, -uy / det, ux / det, qt_round(tx), qt_round(ty)]
         else:
             matrix = [cos / sx + shx * sin / sy, -sin / sx + shx * cos / sy,
                       shy * cos / sx + sin / sy, -shy * sin / sx + cos / sy, tx, ty]
@@ -730,6 +726,10 @@ def _halftone_channel(props, prefix, mode, implicit, resolve_pattern):
                       invert=enabled(props.get(settings + 'invert')),
                       foreground=color(settings + 'foreground_color', 0, number(settings + 'foreground_opacity', 100, 0, 100)),
                       background=color(settings + 'background_color', 255, number(settings + 'background_opacity', 100, 0, 100)))
+        if equalization == 2:
+            template = make_template(vectors, nx, ny, screen['shape'], bool(interpolation), aligned)
+            if template is not None:
+                screen['template'] = template
     result = dict(version=3, kind='halftone', alpha=mode == 'alpha', enabled=bool(generator),
                 hardness=number(prefix + 'hardness', 80, 0, 100) / 100,
                 invert=enabled(props.get(prefix + 'invert')), foreground=foreground,
@@ -1052,7 +1052,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with Solid, Screentone or Pattern; template equalization uses analytic spot coverage.'))
+    if f['kind']=='halftone':result['compatibility'].append(compatibility('halftoneFilter','RGBA8 Intensity, Alpha and Independent Channels with Solid, Screentone or Pattern; pixel-ranked templates use 16-bit samples within supported bounds, with analytic fallback for oversized or degenerate templates.'))
     if f['kind']=='palettize':result['compatibility'].append(compatibility('palettizeFilter','Palettize uses stored palette order and RGB or D50 Lab nearest-color search. Native ICC, quantization and equal-distance tie order may differ.'))
     if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Stops and segments use saved colors and a 256-entry sRGB lookup; Krita samples using the temporary device extent. Dither thresholds are quantized to 16 bits. Missing configurations use the native black-to-white fallback for installations without a default gradient resource.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
