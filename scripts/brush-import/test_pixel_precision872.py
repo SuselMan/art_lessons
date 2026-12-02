@@ -44,6 +44,32 @@ class PixelPrecisionTest(unittest.TestCase):
                 self.assertEqual(descriptor['version'], version)
                 self.assertEqual(descriptor['behavior']['precision']['level'], 2)
 
+    def test_recorded_pen_keeps_precision_after_sensor_evaluation(self):
+        from convert import validate_portable_profile
+        from test_recorded_pen188 import authored
+
+        data = authored('Rotation', '<params id="rotation"/>', {'KisPrecisionOption/precisionLevel': '3'})
+        with tempfile.TemporaryDirectory() as tmp:
+            result = preset(data, 'pen.kpp', Catalog(Path(tmp)), {})
+            descriptor = result['descriptor']
+            self.assertEqual(descriptor['version'], 188)
+            self.assertEqual(descriptor['behavior']['precision'],
+                             {'level': 3, 'auto': False, 'imprecisePosition': True})
+            validate_portable_profile(descriptor)
+
+    def test_wash_final_composite_keeps_dab_precision(self):
+        from convert import validate_portable_profile
+
+        extra = ('<param name="PaintOpAction">2</param>'
+                 '<param name="KisPrecisionOption/precisionLevel">2</param>')
+        for mode, version in (('greater', 198), ('dissolve', 201)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                result = preset(kpp(mode=mode, resources=extra), 'wash.kpp', Catalog(Path(tmp)), {})
+                descriptor = result['descriptor']
+                self.assertEqual(descriptor['version'], version)
+                self.assertEqual(descriptor['behavior']['precision']['level'], 2)
+                validate_portable_profile(descriptor)
+
     def test_native_airbrush_retains_precision(self):
         extra = (
             '<param name="PaintOpSettings/isAirbrushing">true</param>'
