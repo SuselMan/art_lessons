@@ -64,7 +64,13 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
         if family in('particle','curveTrace','bristle','hatching','experiment','mypaint','clone','tangentNormal')and d.get('model')!='stamp':raise ValueError('Native195 family requires stamp')
         if family in('deform','grid')and d.get('model')!='mixer':raise ValueError('Native195 family requires mixer')
         if family not in('tangentNormal','clone','hatching')and(t.get('kind')!='round'or t.get('aspect')!=1 or'profile'in t)or any(k in d for k in('wet','scatter'))and family!='tangentNormal' or 'texture'in d and family not in ('clone','tangentNormal'):raise ValueError('Invalid native195 family tip/material')
-        if r.get('blendMode')!='normal'or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching','curveTrace')else('directOver',)):raise ValueError('Invalid native195 family composite')
+        blend=r.get('blendMode')
+        if family=='particle':
+            from krita_particle import PARTICLE_BLENDS
+            valid_blend=isinstance(blend,str) and blend in PARTICLE_BLENDS
+        else:
+            valid_blend=blend=='normal'
+        if not valid_blend or r.get('accumulation')not in(('directOver','alphaDarken')if family in('particle','bristle','grid','tangentNormal','hatching','curveTrace')else('directOver',)):raise ValueError('Invalid native195 family composite')
         if family=='hatching' and r.get('accumulation')=='alphaDarken':
             from hatching_wash223 import hatching_timed_wash195_scope
             if not hatching_timed_wash195_scope(d):raise ValueError('Invalid native195 Hatching Wash scope')

@@ -4,13 +4,24 @@ import io,math
 from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
+from color_smudge193 import NATIVE_MODES
+
+PARTICLE_MODES = {
+    key: value for key, value in NATIVE_MODES.items()
+    if key != 'soft_light' and value not in {
+        'behind', 'parallel', 'grainMerge', 'grainExtract', 'negation',
+        'kritaHardMix', 'hardMixPhotoshop',
+    }
+}
+PARTICLE_BLENDS = frozenset(PARTICLE_MODES.values()) - {'erase'}
 
 
 def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import enabled,numeric,preset_preview
     composite=params.get('CompositeOp','normal')
-    erase=_native_bool(params,'EraserMode') or composite=='erase'
-    if not erase and composite!='normal':raise ValueError('Particle supports normal or erase compositing only')
+    blend=PARTICLE_MODES.get(composite)
+    erase=_native_bool(params,'EraserMode') or blend=='erase'
+    if not erase and blend is None:raise ValueError('Unsupported native Particle composite: '+composite)
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
     action=params.get('PaintOpAction','2')
     if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
@@ -38,7 +49,7 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if wide and (timer or TIMING195.get()):raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
-    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
+    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal' if erase else blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
     if erase:d['behavior']['erase']=True
     if erase and action=='1':
         from particle_erase232 import particle_erase232_scope
@@ -53,7 +64,7 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
         from particle_timer157 import particle_timer157_scope
         d['version']=166 if action=='2'else(163 if rate_controls else 157);d['behavior']['timing']=timing
         if not particle_timer157_scope(d):raise ValueError('Particle157 outside closed scope')
-    note=compatibility('particle','Fixed0.00003 integration, initial absolute next-position, per-particle acceleration, gravity, axis force and iterative bilinear additive deposits retained. No native Size option; Grafetto size does not alter solver. GPU U8/bilinear rounding differs. Negative/unstable forces, airbrush timer, eraser and nonnormal composite rejected.16384 points per input request maximum.')
+    note=compatibility('particle','Fixed0.00003 integration, initial absolute next-position, per-particle acceleration, gravity, axis force and iterative bilinear additive deposits retained. No native Size option; Grafetto size does not alter solver. GPU U8/bilinear rounding differs. Supports up to 16384 points per ordinary input request.')
     if d['version'] in (134,293):note=compatibility('particleWash','Existing additive bilinear solver output is grouped once per logical request, then creamy Wash at unit request opacity; captured external gesture opacity projects once. Native solver/RNG/U8 identity is not claimed.','approximate')
     if d['version']==157:note=compatibility('particleTimer157','Static root native Particle timer uses existing author F64 clock; moving inputs remain one native solver request, stationary inputs use elapsed81 timing. Replay consumes recorded requests without retiming. Source-time/RNG order is functionally qualified, not native sequence identity.','supported')
     if d['version']==163:note=compatibility('particleRate163','Checked native Rate pressure/constant factors and strength use existing author clock81 interval=(1000/baseRate)/factor; zero factor disables painting until native periodic timing refresh. Moving Particle inputs remain one request and do not refresh/spend/reset stationary timing; recorded F64 requests replay without retiming. No fuzzy/combined sensors or native sequence identity claim.','supported')

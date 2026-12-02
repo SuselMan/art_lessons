@@ -1,5 +1,8 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
-import{isNativePressureRateTiming}from'./brushBehavior.js'
+import{BRUSH_BLEND_MODES,isNativePressureRateTiming}from'./brushBehavior.js'
+const particleBlendModes: ReadonlySet<unknown> = new Set(
+  BRUSH_BLEND_MODES.filter(mode => mode !== 'hardMix' && mode !== 'hardMixPhotoshop' && mode !== 'kritaHardMix'),
+)
 export interface BrushParticle{version:1;count:number;iterations:number;gravity:number;weight:number;scaleX:number;scaleY:number}
 export function isBrushParticle(v:unknown,maximum=16384,signed=false):v is BrushParticle{
  if(!v||typeof v!=='object'||Array.isArray(v))return false
@@ -25,7 +28,7 @@ export function isParticleDescriptor(d:Record<string,unknown>,policy?:BrushStruc
  if(d.particle===undefined)return true
  const b=d.behavior,t=d.tip,record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(record(b)&&record(b.rendering)&&b.rendering.accumulation==='alphaDarken')return hasParticleWash134Scope(d,policy)
- return isBrushParticle(d.particle)&&d.model==='stamp'&&['mixer','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&((stationary||b.timing===undefined)||hasParticleTimer157Scope(d,policy))&&b.wetMix===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'
+ return isBrushParticle(d.particle)&&d.model==='stamp'&&['mixer','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(t)&&t.kind==='round'&&t.aspect===1&&t.profile===undefined&&record(b)&&b.version===2&&b.dual===undefined&&((stationary||b.timing===undefined)||hasParticleTimer157Scope(d,policy))&&b.wetMix===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&particleBlendModes.has(b.rendering.blendMode)
 }
 
 export function hasParticleErase232Scope(value:unknown):boolean{
@@ -51,7 +54,7 @@ export function hasParticleWash134Scope(value:unknown,policy?:BrushStructurePoli
  return Number.isInteger(value.version)&&Number(value.version)>=134&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&one(value.flowByPressure)&&one(value.opacityByPressure)
  &&['mixer','spray','bristle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx'].every(k=>value[k]===undefined)
  &&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0&&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))
- &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering',...(erase?['erase']:[])].includes(k))&&obj(r)&&r.mode==='buildUp'&&r.blendMode==='normal'&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
+ &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering',...(erase?['erase']:[])].includes(k))&&obj(r)&&r.mode==='buildUp'&&particleBlendModes.has(r.blendMode)&&r.accumulation==='alphaDarken'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
 }
 
 /** Closed ordinary Particle timer; whole library validates the remaining descriptor schema. */
@@ -64,6 +67,6 @@ export function hasParticleTimer157Scope(value:unknown,policy?:BrushStructurePol
  return Number.isInteger(value.version)&&Number(value.version)>=157&&value.model==='stamp'&&value.paperInteraction===0&&value.flow===1&&value.flowPer==='stamp'&&one(value.flowByPressure)&&one(value.opacityByPressure)
  &&['mixer','spray','bristle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx'].every(k=>value[k]===undefined)
  &&t.kind==='round'&&t.aspect===1&&t.hardness===1&&t.rotation==='fixed'&&t.angle===0&&Object.keys(t).every(k=>['kind','hardness','aspect','rotation','angle'].includes(k))
- &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering','timing'].includes(k))&&obj(r)&&r.mode==='buildUp'&&r.blendMode==='normal'&&(r.accumulation==='directOver'||Number(value.version)>=166&&r.accumulation==='alphaDarken')&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
+ &&b.version===2&&Object.keys(b).every(k=>['version',...(stationary?['timing']:[]),'rendering','timing'].includes(k))&&obj(r)&&r.mode==='buildUp'&&particleBlendModes.has(r.blendMode)&&(r.accumulation==='directOver'||Number(value.version)>=166&&r.accumulation==='alphaDarken')&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0&&!r.gammaCorrect&&!r.luminance
  &&isNativePressureRateTiming(c,Number(value.version)>=163)
 }

@@ -892,6 +892,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const travel=previous?this.ctx.segmentLength(dab,previous,diameter*.5):diameter*Math.max(brush.spacing,.001)
             flow=1-Math.pow(1-flow,Math.min(travel/(diameter*(brush.flowSpan??1)),1))
           }
+          const directComposite = !wash && brush.behavior?.rendering?.blendMode !== 'normal'
           const step=wash&&particle.weight>0?advanceWashOpacity(state.washOpacity??={average:0,maximum:0},1):undefined
           for(const tile of stage.target.resolveForPaint(area)){
             const entry=stage.scratch.getOrCreate(tile.buffer),temporary=stage.scratch.brushCeiling(tile.buffer)
@@ -914,10 +915,16 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
                 }
               }finally{request.release()}
             }else{
+              if (directComposite) entry.coverage.clear()
               const lines=this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())
               lines.paintParticleGroupChunks(particleWidePlacementChunks(plan,flow,ceiling,dab.pressure,state.distance,preset.sizeMultiplier),entry.coverage,temporary,tile.originX,tile.originY,shapes)
             }
-            this.presentStrokeTile(tile,area,entry.original,entry.coverage,temporary,brush,state.opacity)
+            if (directComposite) {
+              const rect = boundsCopyRect(area, tile, 0)
+              if (!rect) continue
+              tile.buffer.copyRegionInto(temporary, rect.x, rect.y, rect.x, rect.y, rect.width, rect.height)
+            }
+            this.presentStrokeTile(tile,area,directComposite?temporary:entry.original,entry.coverage,temporary,brush,state.opacity)
           }
           stage.target.markContentPainted(area)
         }
@@ -1469,6 +1476,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
     const accumulation=behavior.rendering?.accumulation
     const blendMode=behavior.rendering?.blendMode
+    const directParticleComposite = !!brush.particle && accumulation === 'directOver' && blendMode !== 'normal'
     const copyBlend = blendMode === 'pixelCopy'
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
     const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'
@@ -2224,6 +2232,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
         continue
       }
+      if(directParticleComposite)coverage.clear()
       bindStampTarget()
       if(filter147)coverage.clear()
       if(accumulation)drawPhysical(tail.ready)
@@ -2272,6 +2281,12 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           target.markContentPainted(patch)
         }
         continue
+      }
+      if (directParticleComposite) {
+        const rect = boundsCopyRect(bounds, tile, 0)
+        if (!rect) continue
+        tile.buffer.copyRegionInto(ceiling, rect.x, rect.y, rect.x, rect.y, rect.width, rect.height)
+        original = ceiling
       }
       const finalAlphaControl=rawAlpha?[state.opacity,1,state.opacity] as const:undefined
       this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed,brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)

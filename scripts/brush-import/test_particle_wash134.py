@@ -55,11 +55,11 @@ class ParticleWash134(unittest.TestCase):
     elif case=='product':d['particle'].update(count=500,iterations=200)
     elif case=='versionBool':d['particle']['version']=True
     elif case=='mirror':b['mirror']={'horizontal':True,'vertical':False,'value':1}
-    else:b['rendering']['blendMode']='multiply'
+    else:b['rendering']['blendMode']='hardMixPhotoshop'
     path.write_text(json.dumps(bad));out=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(path,out)
     self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
  def test_new_native_Wash_rejects_explicit_eraser_and_foreign_composite_without_published_outputs(self):
-  for extra in[{'Krita/erase':'true'},{'CompositeOp':'multiply'}]:
+  for extra in[{'Krita/erase':'true'},{'CompositeOp':'hard_mix_photoshop'}]:
    with tempfile.TemporaryDirectory()as tmp:
     path=Path(tmp)/'Own.kpp';path.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'negative');convert_krita(path,c);self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(list(c.output.iterdir()),[])

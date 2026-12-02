@@ -1,5 +1,7 @@
 """Closed request-level Particle Wash. No wire/source/resource reads."""
 import math
+from krita_particle import PARTICLE_BLENDS
+
 def particle_wash134_scope(d,maximum=16384,signed=False):
     if not isinstance(d,dict):return False
     b=d.get('behavior');t=d.get('tip');p=d.get('particle')
@@ -14,7 +16,7 @@ def particle_wash134_scope(d,maximum=16384,signed=False):
     return(type(d.get('version'))is int and d['version']>=134 and d.get('model')=='stamp'and num(d.get('paperInteraction'),0,0)and num(d.get('flow'),1,1) and one(d.get('flowByPressure'))and one(d.get('opacityByPressure'))
       and not any(k in d for k in('mixer','spray','bristle','sketch','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet','screentonePx'))
       and t.get('kind')=='round'and num(t.get('aspect'),1,1)and num(t.get('hardness'),1,1) and t.get('rotation')=='fixed'and num(t.get('angle'),0,0) and not set(t)-{'kind','hardness','aspect','rotation','angle'}
-      and b.get('version')==2 and not set(b)-({'version','rendering','erase'} if d['version']==293 else {'version','rendering'})and isinstance(r,dict)and r.get('mode')=='buildUp'and r.get('blendMode')=='normal'and r.get('accumulation')=='alphaDarken'and num(r.get('wetEdges',0),0,0)and num(r.get('burntEdges',0),0,0) and not r.get('gammaCorrect')and not r.get('luminance')
+      and b.get('version')==2 and not set(b)-({'version','rendering','erase'} if d['version']==293 else {'version','rendering'})and isinstance(r,dict)and r.get('mode')=='buildUp'and isinstance(r.get('blendMode'),str) and r['blendMode'] in PARTICLE_BLENDS and r.get('accumulation')=='alphaDarken'and num(r.get('wetEdges',0),0,0)and num(r.get('burntEdges',0),0,0) and not r.get('gammaCorrect')and not r.get('luminance')
       and type(p.get('version'))is int and p.get('version')==1 and type(p.get('count'))is int and 1<=p['count']<=500 and type(p.get('iterations'))is int and 1<=p['iterations']<=300 and p['count']*p['iterations']<=maximum and num(p.get('gravity'),-1 if signed else 0,1)and num(p.get('weight'),0,1)and num(p.get('scaleX'),-10 if signed else 0,10)and num(p.get('scaleY'),-10 if signed else 0,10)and not set(p)-{'version','count','iterations','gravity','weight','scaleX','scaleY'})
 def particle_wide_scope(d):
     if not isinstance(d,dict) or d.get('version') not in (271,272):return False
