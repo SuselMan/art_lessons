@@ -52,8 +52,9 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
         if enabled(use_curve):
             from krita_import import xml
             sensor=xml(params.get('RotationSensor') or '<params id="pressure"/>')
-            if sensor.get('id') not in ('pressure','time') or list(sensor.findall('ChildSensor')):
-                raise ValueError('Deform dynamic Rotation supports only a single pressure or time sensor')
+            # Pen twist is additive in Rotation; only scaling sensors share the proven mapping.
+            if sensor.get('id') not in ('pressure','time','pressurein','perspective','tangentialpressure') or list(sensor.findall('ChildSensor')):
+                raise ValueError('Deform dynamic Rotation supports only a single scaling sensor')
             if numeric(params.get('RotationcurveMode'),0)!=0:
                 raise ValueError('Deform dynamic Rotation supports only product curve mode')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
@@ -86,7 +87,7 @@ def deform_preset(data,root,params,name,catalog,external,*,timed_input=False,roo
     if enabled(raw_rotation) and enabled(params.get('RotationUseCurve','true')):
         rotation=b.get('rotation',{});composition=rotation.get('composition',{})
         scaling=composition.get('scaling',[])
-        if rotation.get('follow')!=0 or rotation.get('random')!='none' or composition.get('additive')!=[] or len(scaling)!=1 or scaling[0].get('control') not in ('pressure','time') or composition.get('absolute') is not None:
+        if rotation.get('follow')!=0 or rotation.get('random')!='none' or composition.get('additive')!=[] or len(scaling)!=1 or scaling[0].get('control') not in ('pressure','time','pressureIn','perspective','tangentialPressure') or composition.get('absolute') is not None:
             raise ValueError('Deform pressure Rotation was not captured in the supported scope')
     b['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     d['deform']={'version':1,'mode':int(mode),'amount':number('Deform/deformAmount',.2,0,1),'counter':enabled(params.get('Deform/useCounter')),'bilinear':enabled(params.get('Deform/bilinear')),'density':min(1,number('Brush/density',1,0,100)),'jitter':number('Brush/jitterMovement',0,0,10)if enabled(params.get('Brush/jitterMovementEnabled'))else 0,'baseScale':scale}

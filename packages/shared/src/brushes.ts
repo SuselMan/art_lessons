@@ -45,8 +45,8 @@ import{isTextureCombinations191Scope,isTextureCombinations191MaskScope,isTexture
 export{isTextureCombinations191Scope,isTextureCombinations191MaskScope,isTextureCombinations191Component,TEXTURE191_APPLICATIONS}from'./brushTextureCombinations191.js'
 import{hasIndependentMask190Scope,isIndependentMask190Component,usesNativeMask190Controls}from'./independentMask190.js'
 export{hasIndependentMask190Scope,isIndependentMask190Component,usesNativeMask190Controls,INDEPENDENT_MASK190_MODES}from'./independentMask190.js'
-import{hasRecordedPen188Scope,usesRecordedPen188Controls}from'./brushRecordedPen188.js'
-export{hasRecordedPen188Scope,usesRecordedPen188Controls}from'./brushRecordedPen188.js'
+import{hasAdapterSensor872Scope,hasRecordedPen188Scope,usesRecordedPen188Controls}from'./brushRecordedPen188.js'
+export{hasAdapterSensor872Scope,hasRecordedPen188Scope,usesRecordedPen188Controls}from'./brushRecordedPen188.js'
 import{hasIndependentChildAbsoluteSize187Scope,hasLockedChildAbsoluteSize189Scope}from'./childAbsoluteSize187.js'
 export{hasIndependentChildAbsoluteSize187Scope,hasLockedChildAbsoluteSize189Scope}from'./childAbsoluteSize187.js'
 import{hasAnimatedAlphaChild184Scope}from'./brushAnimatedAlphaChild184.js'
@@ -760,8 +760,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===191&&!texture191)return false
     const hatching265Child=hasHatchingMaskWash265Candidate(maskRoot)&&record(maskRoot)&&record(maskRoot.behavior)&&record(maskRoot.behavior.dual)&&maskRoot.behavior.dual.brush===d
     const mask190=particle212||particle212Child||hatching265||hatching265Child||native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
-    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&d.version!==258&&!hasPixelPressureIn231Scope(d)||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
-    if(!mask190&&!stationary195&&d.version!==273&&d.version!==258&&(d.version===188||usesRecordedPen188Controls(d.behavior))&&!hasRecordedPen188Scope(d))return false
+    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&d.version!==258&&!hasPixelPressureIn231Scope(d)&&!(maskRoot===undefined&&hasAdapterSensor872Scope(d))||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
+    if(!mask190&&!stationary195&&d.version!==273&&d.version!==258&&(d.version===188||usesRecordedPen188Controls(d.behavior)&&!(maskRoot===undefined&&hasAdapterSensor872Scope(d)))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false
     if(d.version===189&&!hasLockedChildAbsoluteSize189Scope(d))return false
     if(d.version===184||d.version===185){

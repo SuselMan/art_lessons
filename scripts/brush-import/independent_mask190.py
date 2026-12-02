@@ -59,7 +59,8 @@ def validate_independent_mask190(d,parent=None):
     if parent is None and d.get('version')==231:
         from pixel_pressurein231 import pixel_pressurein231_scope
         if pixel_pressurein231_scope(d):return False
-    if d.get('version')in(190,260) or uses_native_mask190_controls(behavior)or isinstance(dual,dict)and 'sizePolicy'in dual:
+    from adapter_sensors872 import adapter_sensor872_scope
+    if d.get('version')in(190,260) or uses_native_mask190_controls(behavior)and not(parent is None and adapter_sensor872_scope(d))or isinstance(dual,dict)and 'sizePolicy'in dual:
         if not active or not independent_mask190_scope(whole)or parent is not None and whole['behavior']['dual']['brush']is not d:raise ValueError('Invalid native independent mask190 role')
     return active and independent_mask190_scope(whole)
 

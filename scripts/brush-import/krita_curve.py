@@ -104,6 +104,11 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
         if not enabled(params.get('Pressure'+option)):continue
         local=[];controls=size_like_controls(params,option,local,allow_time=True)
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Curve '+option+' sensor combination')
+        # KisCurvePaintOp::paintLine never registers distance history, so
+        # KisPaintInformation::maxPressure() falls back to the current pressure.
+        for c in controls:
+            for leaf in [c,*c.get('combine',{}).get('scaling',[])]:
+                if leaf.get('control')=='pressureIn':leaf['control']='pressure'
         value=numeric(params.get(option+'Value'),1)
         if not math.isfinite(value)or not 0<=value<=1:raise ValueError('Curve option value outside0..1')
         if value!=1:controls.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,value],[1,value]]})
@@ -131,7 +136,8 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     handled=set()
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         controls=dynamics.get(key,[])
-        if controls and (TIMING195.get() or all(c.get('control')=='pressure' or source_clock and c.get('control')=='time' for c in controls)):
+        ok=lambda c:c.get('control')in('pressure','perspective','tangentialPressure') or source_clock and c.get('control')=='time'
+        if controls and (TIMING195.get() or all(ok(c) or 'combine' in c and all(ok(x) or x.get('control')=='barrelRotation' for x in c['combine']['scaling']+c['combine']['additive']) for c in controls)):
             handled.add('Pressure'+option)
     if handled:
         for note in result['compatibility']:

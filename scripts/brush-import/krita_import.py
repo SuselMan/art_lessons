@@ -186,6 +186,10 @@ def xml(data):
 _SOURCE_SCOPE = ContextVar('krita_canonical_source_scope', default=None)
 _PRECISION_SOURCE = ContextVar('krita_precision_source', default=None)
 _LEGACY_RESOURCE_POLICY = ContextVar('krita_legacy_resource_policy', default=False)
+# Adapted paintops evaluate the common KisCurveOption sensors from the same
+# KisPaintInformation as Pixel; their root private preset may keep them.
+_ADAPTER_SENSORS = ContextVar('krita_adapter_sensors', default=False)
+ADAPTER_SENSOR_ENGINES = ('duplicate','tangentnormal','hairybrush','deformbrush','hatchingbrush','curvebrush','filter','sketchbrush','spraybrush')
 
 def _embedded_kpp_resources(root, version=None):
     if _LEGACY_RESOURCE_POLICY.get() or version == '2.2':
@@ -652,7 +656,8 @@ def raster(data, name, brush=False, svg_policy=None):
 
 def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_policy=False, allow_recorded_pen=False, allow_pressure_in=False, native_angle_fields=False):
     """Read native sensor groups; preserve legacy products or emit a bounded expression."""
-    allow_recorded_pen=allow_recorded_pen or COMPONENT190.get()
+    allow_recorded_pen=allow_recorded_pen or COMPONENT190.get() or _ADAPTER_SENSORS.get()
+    allow_pressure_in=allow_pressure_in or _ADAPTER_SENSORS.get()
     if not enabled(params.get(option+'UseCurve','true')):
         return []
     sensor_definition=params.get(option+'Sensor') or '<params id="pressure"/>'
@@ -753,7 +758,7 @@ def size_like_controls(params, option, notes, *, allow_time=False):
     """Size-like expression; stylus rotation waits for a recorded twist channel."""
     if not enabled(params.get(option+'UseCurve','true')): return []
     sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
-    if not COMPONENT190.get()and any(node.get('id')=='rotation' for node in sensors):
+    if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and any(node.get('id')=='rotation' for node in sensors):
         notes.append(compatibility(option+'SensorCombination','Stylus rotation requires a recorded twist channel; constant rate retained.','unsupported'))
         return []
     return sensor_controls(params,option,notes,allow_time=allow_time)
@@ -842,7 +847,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             pen_value='<params id="pressure"/>'
         pen_nodes=sensor_nodes(pen_value,xml)
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
-        if not COMPONENT190.get()and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
+        if not COMPONENT190.get()and not(_ADAPTER_SENSORS.get()and not depth)and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled'))):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
     # pattern string itself is base64, hence two layers for bytearray patterns.
     for p in root.findall('param'):
@@ -2302,7 +2307,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true')) and numeric(params.get('RotationcurveMode'),0)in(0,1,2,3,4)
             and -1<=strength<=1 and 1<=len(rotation_sensors)<=16
-            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
+            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
         controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled')))
         if len(controls)==len(rotation_sensors):
             additive=[{**c,**({'control':'tiltDirection'}if node.get('id')=='ascension'else{})} for node,c in zip(rotation_sensors,controls) if node.get('id') in ('fuzzy','fuzzystroke','ascension','rotation')]
@@ -3168,7 +3173,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not pixel_alpha_dual168_scope(d)):raise ValueError('Native Hard Mix Softer masking requires closed root Pixel ALPHAMASK168')
         notes.append(compatibility('masking.alphaHardMixSofter168','Native41bef no-strength GrayA masking applies clamp(3*primaryAlpha-2*(1-secondaryGrayAlpha),0,1) to accumulated primary alpha; parent pigment and independent mask geometry retained. No native U8/Qt sampling identity claim.','supported'))
     from recorded_pen188 import uses_recorded_pen188_controls,recorded_pen188_scope
-    if not COMPONENT190.get()and uses_recorded_pen188_controls(d.get('behavior')):
+    if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and uses_recorded_pen188_controls(d.get('behavior')):
         d['version']=188
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed ordinary root Pixel188')
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
@@ -3216,7 +3221,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if c.get('control')=='pressureIn' or any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))
     ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
-    if (pressurein_controls or pressurein_colors) and not COMPONENT190.get():
+    if (pressurein_controls or pressurein_colors) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
         old_version=d['version'];d['version']=231
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
@@ -3794,6 +3799,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             raise ValueError('Pixel EraserMode requires the canonical native airbrush timer')
     action=_tangent_source_action(root) if engine=='tangentnormal' else ('2' if engine=='paintbrush' and enabled(params.get('MaskingBrush/Enabled')) and _pixel_action_wash(root) else params.get('PaintOpAction'))
     token=_SOURCE_SCOPE.set((engine,action))
+    adapter_token=_ADAPTER_SENSORS.set(engine in ADAPTER_SENSOR_ENGINES and not depth and not enabled(params.get('MaskingBrush/Enabled')))
     resource_token=_LEGACY_RESOURCE_POLICY.set(source_version=='2.2')
     from native_mask190 import TEXT_RESOURCE_NAMES
     text_names=TEXT_RESOURCE_NAMES.set(frozenset(PurePosixPath(n.get('filename') or n.get('name','')).name
@@ -3961,6 +3967,7 @@ def preset(data,name,catalog,external,depth=0,**options):
         TEXT_RESOURCE_NAMES.reset(text_names)
         _LEGACY_RESOURCE_POLICY.reset(resource_token)
         _SOURCE_SCOPE.reset(token)
+        _ADAPTER_SENSORS.reset(adapter_token)
 
 
 def _preset_scoped(data,name,catalog,external,depth=0,**options):

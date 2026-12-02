@@ -33,7 +33,7 @@ export function isDeformDescriptor(d:Record<string,unknown>,policy?:BrushStructu
    if(Math.abs(Math.cos(delta)-1)>1e-9||Math.abs(Math.sin(delta))>1e-9)return false
    if(!record(r)||r.follow!==0||r.random!=='none'||!record(r.composition))return false
    const c=r.composition
-   if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||(c.scaling[0].control!=='pressure'&&c.scaling[0].control!=='time'))return false
+   if(c.absolute!==undefined||!Array.isArray(c.additive)||c.additive.length!==0||!Array.isArray(c.scaling)||c.scaling.length!==1||!record(c.scaling[0])||!['pressure','time','pressureIn','perspective','tangentialPressure'].includes(c.scaling[0].control as string))return false
   }
  }
  return isBrushDeform(d.deform)&&(d.deform.nativeAspect===undefined||record(d.tip)&&d.tip.kind==='round'&&d.tip.aspect===1)&&(d.deform.sourcePolicy===undefined||stationary||(d.version===145||d.version===214)||hasDeformTimer160Scope(d,policy))&&d.model==='mixer'&&record(m)&&m.source==='previousCanvas'&&m.algorithm===undefined&&m.sampling===undefined&&m.foreground===undefined&&m.paintThickness===undefined&&['experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','scatter','texture','wet'].every(k=>d[k]===undefined)&&d.paperInteraction===0&&record(b)&&b.version===2&&(d.deform.sourcePolicy===undefined||b.erase===undefined||usesDeformErase(d))&&b.dual===undefined&&((stationary||b.timing===undefined)||hasDeformTimer160Scope(d,policy))&&b.wetMix===undefined&&b.taper===undefined&&record(b.rendering)&&b.rendering.accumulation==='directOver'&&b.rendering.blendMode==='normal'&&b.rendering.wetEdges===0&&b.rendering.burntEdges===0

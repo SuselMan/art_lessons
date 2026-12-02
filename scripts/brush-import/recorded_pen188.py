@@ -29,4 +29,5 @@ def recorded_pen188_scope(d):
    if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False)for x in c['scaling'])):return False
  return True
 def validate_recorded_pen188(d,depth=0):
- if (d.get('version')==188 or uses_recorded_pen188_controls(d.get('behavior')))and(depth or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed root Pixel188')
+ from adapter_sensors872 import adapter_sensor872_scope
+ if (d.get('version')==188 or uses_recorded_pen188_controls(d.get('behavior'))and(depth or not adapter_sensor872_scope(d)))and(depth or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed root Pixel188')

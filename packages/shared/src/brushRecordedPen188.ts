@@ -6,6 +6,11 @@ const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).
 export function usesRecordedPen188Controls(value:unknown):boolean{
  const seen=new Set<object>();const visit=(v:unknown):boolean=>{if(!v||typeof v!=='object'||seen.has(v))return false;seen.add(v);if(obj(v)&&(v.control==='barrelRotation'||v.control==='tangentialPressure'))return true;return Object.entries(v).some(([key,child])=>key!=='dual'&&visit(child))};return visit(value)
 }
+/** #872: root adapted paintops read pen twist/tangential pressure and PressureIn
+ * from the same paint information as Pixel; no dual pairs. */
+export function hasAdapterSensor872Scope(value:unknown):boolean{
+ return obj(value)&&obj(value.behavior)&&value.behavior.dual===undefined&&['clone','tangentNormal','bristle','curveTrace','hatching','deform','filter','sketch','spray'].some(k=>value[k]!==undefined)
+}
 /** Exact root Pixel first slice; no implied admission for other engines/children. */
 export function hasRecordedPen188Scope(value:unknown):boolean{
  if(!obj(value)||value.version!==188||value.model!=='stamp'||value.paperInteraction!==0||!obj(value.tip)||!obj(value.behavior)||!usesRecordedPen188Controls(value.behavior))return false
