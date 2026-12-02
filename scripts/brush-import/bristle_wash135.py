@@ -16,6 +16,9 @@ def bristle_wash135_scope(d, *, stationary=False):
     behavior_keys={'version','rendering','modulations','rotation','strokeInput','speedInput'}
     if stationary:behavior_keys.add('timing')
     extended=d.get('version')==281 or stationary
+    # Eraser Wash exists only in the extended contract; 135/203 replay is unchanged.
+    if extended:behavior_keys.add('erase')
+    if 'erase'in b and b['erase']is not True:return False
     ink=h.get('version')==2
     if extended and ink:
         if not valid_ink_fields(h):return False

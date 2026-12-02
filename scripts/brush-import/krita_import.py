@@ -3845,7 +3845,7 @@ def preset(data,name,catalog,external,depth=0,**options):
             for flag in ('MaskingBrush/Enabled','AirbrushOption/isAirbrushing'):
                 value=_qt_guard_text(nodes.get(flag))
                 if value is not None and value.lower() not in ('','0','false'):
-                    raise ValueError('Color Smudge EraserMode with masking or airbrush is unsupported')
+                    raise ValueError('Color Smudge EraserMode with masking or the legacy AirbrushOption flag is unsupported')
     if engine=='paintbrush' and _pixel_eraser_mode(root):
         from native_timing195 import _native_bool
         nodes={p.get('name'):p for p in root.findall('param')}
