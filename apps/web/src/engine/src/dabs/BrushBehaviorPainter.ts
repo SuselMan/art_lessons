@@ -645,14 +645,15 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{if(scratch.canonicalSource?.c
 prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:string,paint:{brush:BrushDescriptor;pressure:BrushPressureSettings},execution:BrushExecutionContext|undefined,runtime:CanonicalBeginRuntime,scratch:BehaviorScratch):CanonicalBeginPrepareResult{
  const brush=paint.brush,binding=runtime.binding,healing=hasCloneHealing152Scope(brush),capability=healing?'cloneHealing152':'cloneProjection149'
  execution=mask190RootExecution(brush,execution)
- if(!(healing||hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush))||runtime.capability!==capability||userId!==binding.userId||strokeId!==binding.strokeId||!Number.isFinite(first.size)||first.size<=0)throw Error('Invalid canonical Clone BEGIN identity')
+ if(!(healing||hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush)||brush.cloneSourceOrigin?.sourceLayerPolicy)||runtime.capability!==capability||userId!==binding.userId||strokeId!==binding.strokeId||!Number.isFinite(first.size)||first.size<=0)throw Error('Invalid canonical Clone BEGIN identity')
  assertBrushSourceInputs(brush,[first]);assertBrushExecutionContext(brush,execution);if(scratch.brushBehavior)assertSameBrushExecutionContext(scratch.brushBehavior.execution,execution)
  const existing=scratch.canonicalSource;if(existing){existing.assertCurrent();return existing.target===target&&existing.capability===capability&&canonicalBeginBindingKey(existing.binding)===canonicalBeginBindingKey(binding)?{kind:'ready'}:{kind:'notReady',reason:'prefix',retryKey:binding.prefixKey+':clone'}}
  if(scratch.brushBehavior?.dabSequence)throw Error('Clone capture after accepted request forbidden')
  if(!this.clonePass||!this.ctx.acquireSprayScratch||!this.ctx.reserveCanonicalBeginSource)throw Error('Clone source owner unavailable')
  this.clonePass.assertPrepared();if(healing){if(!this.healingPass)throw Error('Healing152 not prepared');this.healingPass.assertPrepared()}
- const prior=scratch.brushBehavior,merged=brush.clone?.source==='projectionCanvas'
+ const prior=scratch.brushBehavior
  const projection=execution?.brushSource?.projection
+ const merged=brush.clone?.source==='projectionCanvas'||!!brush.cloneSourceOrigin?.sourceLayerPolicy&&projection!==undefined
  if(merged&&!projection)throw Error('Merged Clone requires captured projection')
  const opened=merged?this.ctx.openLayeredCanonicalBegin?.(target,binding,projection!,capability):this.ctx.openCanonicalBegin?.(target,binding,capability)
  if(!opened)throw Error('Clone canonical source provider unavailable')
@@ -1379,10 +1380,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(healing){const source=scratch.canonicalSource;if(!hasCloneHealing152Scope(brush)||effectiveErase&&!cloneErase||runtime?.capability!=='cloneHealing152'||!source||source.capability!=='cloneHealing152'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Healing152 requires prepared canonical BEGIN');source.assertCurrent();if(!this.healingPass)throw Error('Healing152 not prepared');this.healingPass.assertPrepared();if(!healingRequest){this.paintHealing152Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}}
     const sprayRectangleNoise155=hasSprayRectangleNoise155Scope(brush)
     if(brush.spray&&brush.version===155&&(!sprayRectangleNoise155||effectiveErase))throw Error('Invalid Spray rectangle noise155 scope')
-    const clone149=!healing&&!!brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined||brush.clone.localSourcePolicy!==undefined)
+    const clone149=!healing&&!!brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined||brush.clone.localSourcePolicy!==undefined||brush.cloneSourceOrigin?.sourceLayerPolicy!==undefined)
     if(clone149){
       const source=scratch.canonicalSource
-      if(!(hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush))||effectiveErase&&!cloneErase||runtime?.capability!=='cloneProjection149'||!source||source.capability!=='cloneProjection149'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Merged Clone149 requires its prepared canonical BEGIN source')
+      if(!(hasCloneProjection149Scope(brush)||hasCloneResetBeginScope(brush)||brush.cloneSourceOrigin?.sourceLayerPolicy)||effectiveErase&&!cloneErase||runtime?.capability!=='cloneProjection149'||!source||source.capability!=='cloneProjection149'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Merged Clone149 requires its prepared canonical BEGIN source')
       source.assertCurrent();if(!this.clonePass)throw Error('Merged Clone149 program is not prepared');this.clonePass.assertPrepared()
     }
 
@@ -2411,7 +2412,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const offset = precision ? preciseCloneSourceOffset(precision.rect, precision.hotspot, source, brush.clone.moveSourcePoint)
           : footprint ? nativeCloneSourceOffset(footprint, source, brush.clone.moveSourcePoint) : undefined
         const indirect=indirectClone?{temporary:ceiling,previous:scratch.brushCeilingCopy(tile.buffer),original,erase:cloneErase,
-          present:cloneMergeCells ? false : brush.cloneSourceOrigin?.composite
+          present:cloneMergeCells ? false as const : brush.cloneSourceOrigin?.composite
             ? (bounds:BrushBounds)=>this.presentStrokeTile(tile,bounds,original,ceiling,ceiling,brush,state.opacity,0,undefined,undefined,state.opacity,state.seed)
             : undefined}:undefined
         ;(this.clonePass??=new CloneBrushPass(gl)).paint(tile,bounds,coverage,scratch,target,source,dabs[0],brush.clone.moveSourcePoint,state.opacity,clone149?scratch.canonicalSource:undefined,brush.clone.localSourcePolicy!==undefined,offset,indirect)

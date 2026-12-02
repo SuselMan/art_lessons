@@ -888,7 +888,7 @@ export interface PencilEngineAPI {
   /** Canvas gradient resource; omitted uses foreground to white at pen-down.
    * Changes affect the next gesture. Prepare the brush after changing a
    * gradient-map resource to keep its texture upload outside pen input. */
-  requestCloneSourcePick():void
+  requestCloneSourcePick(keepLayer?:boolean):void
   setBrushPattern(pattern?:BrushPattern):void
   setBrushGradient(lut?:string):void
   /** Next-gesture brush background; omitted resets explicit Grafetto white default.
@@ -1785,8 +1785,9 @@ export class PencilEngine implements PencilEngineAPI {
   // along the way as well as on the final op.
   private _strokeBrushRandom?: BrushRandomSeeds
   private _strokeBrushSource?:BrushSourceContext
-  private readonly _clonePresetSources=new Map<string,{picked:{x:number;y:number};offset?:{x:number;y:number}}>()
+  private readonly _clonePresetSources=new Map<string,{picked:{x:number;y:number};layerId?:string;offset?:{x:number;y:number}}>()
   private _clonePickArmed=false
+  private _clonePickKeepLayer=false
   private _cloneSource?:{x:number;y:number}
   private _cloneOffset?:{x:number;y:number}
   private _hatchingBackground?:HatchingRgba8
@@ -2510,6 +2511,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(hasCloneResetBeginScope(brush))return'cloneProjection149'
     if(brush.clone&&'healing'in brush.clone){if(!hasCloneHealing152Scope(brush))throw Error('Invalid healing Clone152 scope');return'cloneHealing152'}
     if(brush.clone&&(brush.clone.source!==undefined||brush.clone.sourcePolicy!==undefined)){if(!hasCloneProjection149Scope(brush))throw Error('Invalid merged Clone149 scope');return'cloneProjection149'}
+    if(brush.cloneSourceOrigin?.sourceLayerPolicy)return'cloneProjection149'
     if(this._isGrid137Brush(brush))return'grid137'
     if(brush.bristle?.version===2&&brush.bristle.soak){if(!hasBristleSoak139Scope(brush))throw Error('Invalid Bristle Soak139 scope');return'bristleSoak139'}
     if(brush.deform?.sourcePolicy==='canonical-begin-v1'){if(!hasDeformOldData145Scope(brush))throw Error('Invalid Deform145 scope');return'deformOld145'}
@@ -4475,7 +4477,7 @@ export class PencilEngine implements PencilEngineAPI {
   // _strokeColor, which gets baked into that stroke's dabs (and its recorded
   // StrokeOperation), so changing it never repaints already-drawn strokes.
   setColor(rgb: [number, number, number]): void { this._opts.graphiteColor = rgb }
-  requestCloneSourcePick():void {this._clonePickArmed=true}
+  requestCloneSourcePick(keepLayer=false):void {this._clonePickArmed=true;this._clonePickKeepLayer=keepLayer}
   setHatchingBackground(rgba?:HatchingRgba8):void {this.setBrushBackground(rgba)}
   setBrushBackground(rgba?:HatchingRgba8):void {
     this._hatchingBackground=rgba===undefined?undefined:captureHatchingBackground(rgba)
@@ -7712,12 +7714,16 @@ export class PencilEngine implements PencilEngineAPI {
     const brush=this._opts.tool==='digitalBrush' ? digitalBrushFromPreset(this._opts.pencilType) : undefined
     const policy=brush?.behavior?.strokeInput
     if((policy||brush?.version===265||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
-    const projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
+    let projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
     const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
     if(brush?.clone&&!brush.cloneSourceOrigin&&!this._cloneSource)return
     let clone:BrushSourceContext['clone']
     if(brush?.clone){
       const origin=brush.cloneSourceOrigin,selected=origin?this._clonePresetSources.get(this._opts.pencilType):undefined
+      const pickedLayer=selected?.layerId
+      if(origin?.sourceLayerPolicy&&pickedLayer&&pickedLayer!==layerId&&this._layers.has(pickedLayer)){
+        projection=[{id:pickedLayer,opacity:1}]
+      }
       const picked=origin?(selected?.picked??{x:0,y:0}):this._cloneSource!,start=this._snapPoint(e.x,e.y)
       const saved=origin?(selected?selected.offset:{x:-origin.offsetX,y:-origin.offsetY}):this._cloneOffset
       const offset=brush.clone.resetSourcePoint||origin?.reset||!saved?{x:picked.x-start.x,y:picked.y-start.y}:saved
@@ -7748,7 +7754,18 @@ export class PencilEngine implements PencilEngineAPI {
     if (this._generatorTransfer264) return
     this._cancelGridAuthorStart()
 
-    if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){const brush=digitalBrushFromPreset(this._opts.pencilType),picked={x:e.x,y:e.y};if(brush.cloneSourceOrigin)this._clonePresetSources.set(this._opts.pencilType,{picked});else{this._cloneSource=picked;this._cloneOffset=undefined}this._clonePickArmed=false;return}
+    if(this._clonePickArmed&&this._opts.tool==='digitalBrush'&&digitalBrushFromPreset(this._opts.pencilType).clone){
+      const preset=this._opts.pencilType,brush=digitalBrushFromPreset(preset),picked={x:e.x,y:e.y}
+      if(brush.cloneSourceOrigin){
+        const previousLayer=this._clonePickKeepLayer?this._clonePresetSources.get(preset)?.layerId:undefined
+        this._clonePresetSources.set(preset,{picked,layerId:previousLayer??this._activeId})
+      }else{
+        this._cloneSource=picked
+        this._cloneOffset=undefined
+      }
+      this._clonePickArmed=false
+      return
+    }
     const now=e.dispatchTime ?? performance.now(),snapshot=this._captureAuthorStart(e,now)
     if(!snapshot)return
     const input={...e,...this._snapPoint(e.x,e.y)}

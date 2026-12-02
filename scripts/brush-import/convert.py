@@ -530,8 +530,10 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     descriptor=sampling_profile(descriptor,parent)
     if 'cloneSourceOrigin' in descriptor:
         origin=descriptor['cloneSourceOrigin'];clone=descriptor.get('clone')
-        if not isinstance(clone,dict) or not isinstance(origin,dict) or set(origin)-{'offsetX','offsetY','reset','composite'} or any(type(origin.get(k)) not in (int,float) or not math.isfinite(origin[k]) or abs(origin[k])>1e7 for k in ('offsetX','offsetY')) or ('reset' in origin and (origin['reset'] is not True or clone.get('moveSourcePoint') is not True or 'resetSourcePoint' in clone)):
+        if not isinstance(clone,dict) or not isinstance(origin,dict) or set(origin)-{'offsetX','offsetY','reset','composite','sourceLayerPolicy'} or any(type(origin.get(k)) not in (int,float) or not math.isfinite(origin[k]) or abs(origin[k])>1e7 for k in ('offsetX','offsetY')) or ('reset' in origin and (origin['reset'] is not True or clone.get('moveSourcePoint') is not True or 'resetSourcePoint' in clone)):
             raise ValueError('Invalid native Clone preset offset')
+        if 'sourceLayerPolicy' in origin and (parent is not None or origin['sourceLayerPolicy'] != 'picked-layer-v1' or 'source' in clone or 'dual' in descriptor.get('behavior',{})):
+            raise ValueError('Invalid native Clone layer policy')
         if 'composite' in origin:
             from krita_clone import CLONE_COMPOSITES
             behavior=descriptor.get('behavior')

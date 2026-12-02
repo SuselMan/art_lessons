@@ -49,6 +49,10 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
   if((brush.version===278&&!!brush.dyna)!==(context?.brushSource?.dynaCanvas!==undefined))throw Error('Dyna canvas does not match brush')
   if(brush.tangentNormal&&context?.brushSource?.normalRotation===undefined)throw Error('Normal brush requires recorded viewport rotation')
   if(brush.clone&&!context?.brushSource?.clone)throw Error('Clone requires a recorded source')
+  if(brush.cloneSourceOrigin?.sourceLayerPolicy&&context?.brushSource?.projection!==undefined){
+    const layers=context.brushSource.projection
+    if(layers.length!==1||layers[0].opacity!==1)throw Error('Clone requires one unattenuated source layer')
+  }
   if(brush.clone?.source==='projectionCanvas'&&!context?.brushSource?.projection)throw Error('Merged Clone149 requires recorded projection sources')
   if(context?.brushSource?.pattern!==undefined&&!hasExperimentCurrentPattern158Scope(brush)&&!brushCapturesColorSourcePattern(brush))throw Error('Captured pattern requires Experiment158 or a pattern colour source')
   if(brushCapturesColorSourcePattern(brush)&&context?.brushSource?.pattern===undefined)throw Error('Pattern colour source requires captured canvas pattern or explicit none')

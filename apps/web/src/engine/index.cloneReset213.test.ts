@@ -62,3 +62,29 @@ it('uses the saved preset offset before picking, then keeps the selected offset 
   expect(capture(20,30)).toEqual({x:3,y:4,offsetX:-7,offsetY:-16})
  }finally{engine.destroy()}
 })
+
+it('records the picked Clone layer across layer changes and keeps it when repicking with the modifier',async()=>{
+ const {engine}=createTestEngine()
+ try{
+  await paperReady(engine)
+  engine.initLayer('source');engine.initLayer('destination')
+  engine.setActiveLayer('source');engine.setTool('digitalBrush')
+  const brush=filter147();delete brush.filter;delete brush.mixer
+  brush.id='imported-054054054054054054054057';brush.version=54;brush.model='stamp'
+  brush.clone={version:1,moveSourcePoint:true}
+  brush.cloneSourceOrigin={offsetX:0,offsetY:0,sourceLayerPolicy:'picked-layer-v1'}
+  installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{name:'Clone layer',source:'own',warnings:[],descriptor:brush}]})
+  engine.setPencil(`brush:${brush.id}@54`)
+  engine.requestCloneSourcePick();engine['_onStart'](pointerSample(3,4))
+  engine.setActiveLayer('destination')
+  const original=engine['_captureAuthorStart'](pointerSample(10,20),0)!.brushSource!
+  expect(original.projection).toEqual([{id:'source',opacity:1}])
+  expect(hasValidBrushSourceContext({tool:'digitalBrush',strokeId:createBrushSourceNonce('clone_012345',original),brushSource:original})).toBe(true)
+  engine.requestCloneSourcePick(true);engine['_onStart'](pointerSample(6,7))
+  const repicked=engine['_captureAuthorStart'](pointerSample(10,20),1)!.brushSource!
+  expect(repicked.projection).toEqual(original.projection)
+  expect(repicked.clone).toEqual({x:6,y:7,offsetX:-4,offsetY:-13})
+  engine.requestCloneSourcePick();engine['_onStart'](pointerSample(8,9))
+  expect(engine['_captureAuthorStart'](pointerSample(10,20),2)!.brushSource!.projection).toBeUndefined()
+ }finally{engine.destroy()}
+})

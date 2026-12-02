@@ -126,6 +126,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
     if any(abs(value)>1e7 for value in offsets):raise ValueError('Clone preset offset exceeds recorded coordinate range')
     ordinary_reset=reset and d['version']==54 and not healing and not TIMING195.get()
     d['cloneSourceOrigin']={'offsetX':offsets[0],'offsetY':offsets[1],**({'reset':True} if reset and not ordinary_reset else {})}
+    if allow_reset and not projection and not _native_bool(params,'MaskingBrush/Enabled'):
+        d['cloneSourceOrigin']['sourceLayerPolicy']='picked-layer-v1'
     if merge_mode:d['cloneSourceOrigin']['composite']=merge_mode
     if healing:
         from clone_healing152 import clone_healing152_scope
@@ -147,6 +149,8 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
     if ordinary_reset:note=compatibility('cloneResetSource','The picked source anchors each new gesture; the per-gesture source offset is recorded for replay. Source pixels are captured from the active layer at canonical stroke BEGIN. Sampling rounds the source point after applying the imported offset or the brush hotspot.'+(' Scalar pattern modulates the mask before source composition.' if texture_candidate else ''))
     if merge_mode:
         note=compatibility('cloneComposite','Masked COPY accumulates the temporary stroke. '+merge_mode+' merges the temporary result against the frozen destination with stroke opacity. '+timer_note)
+    if d['cloneSourceOrigin'].get('sourceLayerPolicy'):
+        result['compatibility'].append(compatibility('cloneSourceLayer','The layer selected when picking the source is captured at stroke BEGIN, with the current layer as fallback when the selected layer is removed.','supported'))
     ignored=[]
     if ignored_auto_invert:ignored.append(compatibility('nativeIgnored.cloneTextureAutoInvert','Native auto-invert only applies under effective erase; this preset uses normal OVER.','supported'))
     if fallback_mode is not None:ignored.append(compatibility('nativeTextureModeFallback','Native Clone does not request Lightness or Gradient texture flags; captured mode '+str(fallback_mode)+' uses Subtract before pattern preprocessing.','supported'))

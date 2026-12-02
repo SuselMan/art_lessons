@@ -1576,7 +1576,7 @@ function RoomEditor() {
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}
           pasteClipboard={() => { void pasteClipboard() }} deleteSelectionContents={deleteSelectionContents}
-          onCloneSourcePick={() => engineRef.current?.requestCloneSourcePick()}
+          onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
         />
         </div>

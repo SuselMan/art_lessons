@@ -397,7 +397,7 @@ export interface BrushDescriptor {
   particle?:BrushParticle
   tangentNormal?:BrushTangentNormal
   mypaint?:BrushMyPaint
-  cloneSourceOrigin?:{offsetX:number;offsetY:number;reset?:true;composite?:BrushBlendMode|ExperimentComposite}
+  cloneSourceOrigin?:{offsetX:number;offsetY:number;reset?:true;composite?:BrushBlendMode|ExperimentComposite;sourceLayerPolicy?:'picked-layer-v1'}
   clone?:BrushClone
   filter?:BrushFilter
   deform?:BrushDeform
@@ -597,7 +597,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const d = b.descriptor
     if(d.cloneSourceOrigin!==undefined){
       const o=d.cloneSourceOrigin,c=d.clone
-      if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset','composite'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
+      if(!record(c)||!record(o)||Object.keys(o).some(k=>!['offsetX','offsetY','reset','composite','sourceLayerPolicy'].includes(k))||!numberIn(o.offsetX,-1e7,1e7)||!numberIn(o.offsetY,-1e7,1e7)||o.reset!==undefined&&(o.reset!==true||c.moveSourcePoint!==true||c.resetSourcePoint!==undefined))return false
+      if(o.sourceLayerPolicy!==undefined&&(o.sourceLayerPolicy!=='picked-layer-v1'||maskRoot!==undefined||c.source!==undefined||record(d.behavior)&&d.behavior.dual!==undefined))return false
       if(o.composite!==undefined&&(maskRoot!==undefined||!record(d.behavior)||d.behavior.erase!==undefined||d.behavior.dual!==undefined
         ||o.composite==='normal'||!isExperimentComposite(o.composite)&&!BRUSH_BLEND_MODES.includes(o.composite as BrushBlendMode)))return false
     }
