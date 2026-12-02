@@ -45,7 +45,7 @@ class IndependentMask190Tests(unittest.TestCase):
       self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
       dual=c.brushes[0]['descriptor']['behavior']['dual']
       if master=='false':self.assertEqual(dual['sizePolicy'],{'kind':'resource','diameter':16.0})
-      else:self.assertNotIn('sizePolicy',dual)
+      else:self.assertEqual(dual['sizePolicy'],{'kind':'master260','coefficient':1.0,'maxDiameter':3000})
  def test_absolute_size_still_validates_mask_composite_and_child_clock(self):
   for patch in ({'MaskingBrush/MaskingCompositeOp':'unknown'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'}):
    with self.subTest(patch=patch),tempfile.TemporaryDirectory() as tmp:

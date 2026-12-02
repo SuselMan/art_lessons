@@ -233,6 +233,9 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
             if not allow_master260 or revision!=190:raise ValueError('Native master size coefficient outside existing.01..8 bound')
             from master_size260 import build_master260_candidate
             master260=build_master260_candidate(parent,child,dual['blendMode'],ratio,data)
+        elif revision==190 and not child['tip'].get('generatorSize'):
+            dual['sizePolicy']={'kind':'master260','coefficient':ratio,'maxDiameter':3000}
+            notes.append(compatibility('masking.masterSize','Uses the default Krita masking size limit of 3000px before the child size sensor.','approximate'))
         else:
             child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
             if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:

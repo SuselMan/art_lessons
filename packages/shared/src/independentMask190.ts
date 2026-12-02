@@ -60,7 +60,10 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
   const rootRendering=value.behavior.rendering,childRendering=child.behavior.rendering
   if(!record(rootRendering)||!record(childRendering)||rootRendering.blendMode!=='normal'||rootRendering.accumulation!=='alphaDarken'||childRendering.blendMode!=='normal'||childRendering.accumulation!=='alphaDarken')return false
  }
- if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260')return false
+ if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260'){
+  const size=dual.sizePolicy, child=dual.brush
+  if(size.maxDiameter!==3000||typeof size.coefficient!=='number'||!(size.coefficient>=.01&&size.coefficient<=8)||!record(child)||!record(child.tip)||child.tip.generatorSize!==undefined)return false
+ }
  return true
 }
 /** Private validator/engine role proof: actual node identity under a valid root,

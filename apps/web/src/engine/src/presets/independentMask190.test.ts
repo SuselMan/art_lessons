@@ -71,6 +71,15 @@ it('inherits unpressured master diameter even at zero parent pressure scale and 
  expect(resource[0].size).toBe(7)
  expect(resource[0].sourceSize).toBe(7)
 })
+it('caps the configured master mask diameter before applying the child size curve',()=>{
+ const {root,child,execution}=pair()
+ root.behavior!.dual!.sizePolicy={kind:'master260',coefficient:2,maxDiameter:3000}
+ child.sizeByPressure=[[0,0],[1,1]]
+ const input={...point(),pressure:.5,sourceSize:2000,sourceScale:1}
+ const [sample]=secondaryBrushDabs(root,child,[input],{remaining:0},true,undefined,execution)
+ expect(sample.sourceSize).toBe(3000)
+ expect(sample.size).toBe(1500)
+})
 it('WIP retains a zero resource generator separately from child allocation',()=>{
  const {root,child,execution}=pair()
  child.tip.generatorSize={version:1,authoredDiameter:0}
