@@ -160,6 +160,27 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_pixel_gradient_wash_preserves_unequal_paired_frames(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      coverage = bytes((0, 64, 128, 255))
+      original = rgba(4, 2)
+      data = pipe([frame(2, 2, coverage), frame(4, 2, original, 4)])
+      c, _ = self.imported(tmp, data, application=3,
+                           extra='<param name="PaintOpAction">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken')
+      tip = d['tip']
+      animation = tip['animation']
+      self.assertEqual(animation['geometry']['frames'][1]['sourceWidth'], 4)
+      self.assertEqual(self.source_bytes(c, animation['frames'][1], 4, 2), original[3::4])
+      gray = tip['color']['gradient']
+      self.assertEqual(self.source_bytes(c, gray['grayFrames'][0], 2, 2), bytes(255 - v for v in coverage))
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_tangent_gradient_wash_retains_selected_frame_alpha_and_gray(self):
     with tempfile.TemporaryDirectory() as tmp:
       coverage = bytes((0, 64, 128, 255))

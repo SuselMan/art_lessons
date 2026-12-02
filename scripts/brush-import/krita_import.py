@@ -2994,7 +2994,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             d['version']=max(d['version'],138)
             if (depth or not _allow_texture_material or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))or not pixel_gradient_wash138_scope(d)
                 or any(catalog.assets.get(a,{}).get('size',513)>512 for a in(d['tip']['mask'],d['tip']['color']['gradient']['gray']))):
-                raise ValueError('Pixel Gradient Wash138 requires closed root static filtered-gray normal scope')
+                raise ValueError('Pixel Gradient Wash138 requires closed root filtered-gray normal scope')
             notes.append(compatibility('pixelGradientWash','Filtered adjusted gray indexes the captured palette; palette alpha multiplies mask alpha once, then existing varying-pigment Wash feedback and one final captured stroke opacity. Functional normalized colour, QImage filtering and ICC/U8 identity are not claimed.'))
         else:
             if behavior.get('dual')or behavior.get('rendering',{}).get('accumulation')!='directOver'or behavior.get('rendering',{}).get('blendMode')!='normal':raise ValueError('Pixel gradient requires independent directOver normal rendering')

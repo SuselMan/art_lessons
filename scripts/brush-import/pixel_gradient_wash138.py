@@ -1,4 +1,4 @@
-"""Closed new static Pixel gradient/Wash; old97/100 paths are not reinterpreted."""
+"""Closed native Pixel gradient/Wash; old97/100 paths are not reinterpreted."""
 import math,re
 
 def pixel_gradient_wash138_scope(d):
@@ -9,11 +9,15 @@ def pixel_gradient_wash138_scope(d):
  if not obj(d)or not obj(d.get('tip'))or not obj(d.get('behavior')):return False
  t=d['tip'];b=d['behavior'];c=t.get('color');r=b.get('rendering')
  if not obj(c)or set(c)!={'gradient'}or not obj(c['gradient']):return False
- g=c['gradient']
+ g=c['gradient'];a=t.get('animation')
+ animated=(obj(a)and a.get('mode')in('incremental','random','pressure','velocity')
+           and isinstance(a.get('frames'),list)and 2<=len(a['frames'])<=256 and a['frames'][0]==t.get('mask')
+           and isinstance(g.get('grayFrames'),list)and len(g['grayFrames'])==len(a['frames'])and g['grayFrames'][0]==g.get('gray'))
+ if 'animation'in t and not animated:return False
  return (integral(d.get('version'))and d['version']>=138 and d.get('model')=='stamp'and type(d.get('paperInteraction'))in(int,float)and d['paperInteraction']==0
   and not any(k in d for k in('mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet','texture','scatter','tangentNormal'))
-  and t.get('kind')=='bitmap'and asset(t.get('mask'))and not set(t)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','color'}
-  and not set(g)-{'gray','sampling'}and asset(g.get('gray'))and g.get('sampling')=='filteredGray-v1'
+  and t.get('kind')=='bitmap'and asset(t.get('mask'))and not set(t)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','color','animation'}
+  and not set(g)-({'gray','sampling','grayFrames'}if animated else{'gray','sampling'})and asset(g.get('gray'))and g.get('sampling')=='filteredGray-v1'
   and integral(b.get('version'))and b['version']==2 and not set(b)-{'version','speedInput','rendering','spacing','rotation','mirror','modulations','dynamics','strokeInput'}
   and ('modulations'not in b or obj(b['modulations'])and not set(b['modulations'])-{'size','opacity','angle'})
   and ('dynamics'not in b or obj(b['dynamics'])and not set(b['dynamics'])-{'size','opacity','angle'})

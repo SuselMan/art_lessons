@@ -1,3 +1,4 @@
+import { hasPixelGradientWash138Scope } from './brushPixelGradientWash138.js'
 import { validGihCellCount } from './gihTilt.js'
 import { isTangentNormalDescriptor, hasTangentNormalWash136Scope } from './brushTangentNormal.js'
 /** Constant-work scope check only, for already prepared logical-dab consumers.
@@ -16,7 +17,7 @@ function hasOriginalSensorRgbaScope(value:unknown,minVersion:number,geometry:boo
  const tangentLightness=lightness&&d.tangentNormal!==undefined&&isTangentNormalDescriptor(d)
  const tangentColorWash=d.tangentNormal!==undefined&&hasTangentNormalWash136Scope(d)
  if(['profile','autoNoise','autoShape','imageSampling',...(lightness?[]:['material'])].some(k=>t[k]!==undefined)||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined&&!(k==='tangentNormal'&&(tangentLightness||tangentColorWash)))||record(d.scatter)&&Number(d.scatter.radius)>0)return false
- if(b.version!==2||['dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'].some(k=>b[k]!==undefined)||b.erase===true||record(b.strokeInput)&&b.strokeInput.fanCorners!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'&&!tangentColorWash||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0)return false
+ if(b.version!==2||['dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'].some(k=>b[k]!==undefined)||b.erase===true||record(b.strokeInput)&&b.strokeInput.fanCorners!==undefined||!record(b.rendering)||b.rendering.blendMode!=='normal'||b.rendering.accumulation!=='directOver'&&!tangentColorWash&&!(gradient&&hasPixelGradientWash138Scope(d))||Number(b.rendering.wetEdges??0)!==0||Number(b.rendering.burntEdges??0)!==0)return false
  return !['dynamics','modulations'].some(section=>record(b[section])&&['hue','saturation','brightness','sharpness'].some(k=>(b[section] as Record<string,unknown>)[k]!==undefined))
 }
 

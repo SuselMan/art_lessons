@@ -1,5 +1,6 @@
 """Revision86 original GIH geometry; no pixel rescale or implicit render fallback."""
 import math
+from pixel_gradient_wash138 import pixel_gradient_wash138_scope
 
 def frame_bounds(width,height,side):
     if type(side)is not int or not 2<=side<=2048 or side&(side-1) or any(type(n)not in(int,float)or not 1<=n<=side or not math.isfinite(n)or n!=int(n)for n in(width,height)):
@@ -53,7 +54,7 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
         tangent_color_wash = tangent_wash136_scope(d)
     if any(k in t for k in('profile','autoNoise','autoShape','imageSampling')+(()if lightness else('material',)))or any(k in d for k in('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal') if k!='tangentNormal'or not(tangent_lightness or tangent_color_wash))or not isinstance(d.get('scatter',{}),dict)or d.get('scatter',{}).get('radius',0)>0:return False
     r=b.get('rendering');source=b.get('strokeInput')
-    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
+    if b.get('version')!=2 or any(k in b for k in('dual','timing','sequentialRandom','wetMix','edgeBleed','colorAdjustment'))or b.get('erase')is True or isinstance(source,dict)and'fanCorners'in source or not isinstance(r,dict)or r.get('blendMode')!='normal'or r.get('accumulation')!='directOver' and not tangent_color_wash and not(gradient and pixel_gradient_wash138_scope(d)) or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0:return False
     return not any(isinstance(b.get(section),dict)and any(k in b[section]for k in('hue','saturation','brightness','sharpness'))for section in('dynamics','modulations'))
 
 def is_sensor_original_rgba119(d):
