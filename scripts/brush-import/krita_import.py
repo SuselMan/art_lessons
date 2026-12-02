@@ -1529,15 +1529,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if application == 1 and (engine == 'colorsmudge' or engine == 'paintbrush' and not eraser):
                 if all(frame.mode == 'RGBA' for frame in pipe['frames']):
                     stamp_images = pipe['frames']
-                elif engine == 'colorsmudge' or native_gbr_colour and pipe['coloured']:
+                elif native_gbr_colour:
                     # Krita loads indexed GBR as opaque gray, inverse to the
                     # file coverage. ImageStamp uses that image verbatim.
                     stamp_images = [
                         frame if frame.mode == 'RGBA' else ImageChops.invert(frame).convert('RGBA')
                         for frame in pipe['frames']
                     ]
-            lightness_supported = (all(frame.mode == 'RGBA' for frame in pipe['frames'])
-                                   or (native_gbr_colour and pipe['coloured']))
+            lightness_supported = native_gbr_colour or all(frame.mode == 'RGBA' for frame in pipe['frames'])
             if ((application == 2 and engine in ('paintbrush', 'colorsmudge') and lightness_supported)
                     or (application == 3 and engine in ('paintbrush', 'colorsmudge'))):
                 planes = [

@@ -113,6 +113,18 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_explicit_lightness_keeps_opaque_gray_in_an_indexed_only_pixel_pipe(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      originals = (bytes((0, 64, 128, 255)), bytes((16, 48, 96, 192)))
+      data = pipe([frame(2, 2, coverage) for coverage in originals])
+      c, _ = self.imported(tmp, data, application=2)
+      self.assertEqual(c.skipped, [])
+      tip = c.brushes[0]['descriptor']['tip']
+      for i, coverage in enumerate(originals):
+        self.assertEqual(self.source_bytes(c, tip['animation']['frames'][i], 2, 2), bytes([255] * 4))
+        gray = tip['material']['grayFrames'][i]
+        self.assertEqual(self.source_bytes(c, gray, 2, 2), bytes(255 - v for v in coverage))
+
  def test_same_size_rgba_descriptor_and_assets_are_exactly_baseline84(self):
     with tempfile.TemporaryDirectory()as tmp:
       data=pipe([frame(4,2,rgba(4,2),4),frame(4,2,rgba(4,2),4)])
