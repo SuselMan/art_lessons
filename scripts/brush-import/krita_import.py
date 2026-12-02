@@ -1561,7 +1561,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             unequal=len({frame.size for frame in frames})!=1
             alignment_frames_equal=not unequal
             unequal_lightness_gih124=bool(unequal and len(frames)>=2 and material_gray and application==2 and pipe['mode']!='constant'and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
-            unequal_gradient_gih126=bool(unequal and len(frames)>=2 and gradient_gray and application==3 and pipe['mode']in('angular','xtilt','ytilt','dimensions')and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
+            unequal_gradient_gih126=bool(unequal and len(frames)>=2 and gradient_gray and application==3 and pipe['mode']!='constant'and all(max(v.size)<=512 for v in pipe['frames'])and _allow_texture_material and engine=='paintbrush'and not depth and not eraser)
             if unequal:
                 if not (COMPONENT193.get()or COMPONENT194.get())and(engine!='paintbrush' or material_gray and not unequal_lightness_gih124 or gradient_gray and not unequal_gradient_gih126 or (pipe['coloured'] and application!=0 and not stamp_images and not unequal_lightness_gih124 and not unequal_gradient_gih126)):
                     raise ValueError('Unequal GIH material/colour combination is unsupported')
@@ -2922,7 +2922,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=max(d['version'],124)
         if not COMPONENT190.get()and (not is_unequal_lightness_gih124(d)):raise ValueError('Unequal Lightness sensor requires124 closed scope')
         notes.append(compatibility('gihUnequalSensorLightness','Original selected LIGHTNESSMAP gray/alpha and118 physical geometry retained under124; existing per-size material groups and required finite readiness reused. Native ICC/filtering and byte projection differ.'))
-    if d['tip'].get('animation',{}).get('mode')in('angular','xtilt','ytilt','dimensions')and 'gradient'in d['tip'].get('color',{}):
+    if 'animation' in d['tip'] and 'gradient' in d['tip'].get('color',{}) and (equal_gradient_gih125 or unequal_gradient_gih126 or d['tip']['animation']['mode'] in ('angular','xtilt','ytilt','dimensions')):
         geometry='geometry'in d['tip']['animation']
         d['version']=max(d['version'],126 if geometry else 125)
         if not COMPONENT190.get()and (not _allow_texture_material or engine!='paintbrush' or depth or not(unequal_gradient_gih126 and is_unequal_gradient_gih126(d)if geometry else equal_gradient_gih125 and is_equal_gradient_gih125(d))):raise ValueError('Gradient sensor requires125 equal or126 unequal closed native Pixel scope')

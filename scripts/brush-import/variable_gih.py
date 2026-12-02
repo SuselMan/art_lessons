@@ -16,7 +16,7 @@ def _is_sensor_original_rgba(d,equal,kind='rgba'):
     """Common metadata eligibility; canonical sizes/padding/selectors validate later."""
     lightness=kind=='lightness';gradient=kind=='gradient'
     modes=('angular','xtilt','ytilt','dimensions')
-    if lightness and not equal:modes+=('incremental','random','pressure','velocity')
+    if gradient or lightness and not equal:modes+=('incremental','random','pressure','velocity')
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']<(125 if gradient and equal else 126 if gradient else 123 if lightness and equal else 124 if lightness else 121 if equal else 119) or d.get('model')!='stamp'or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
     if not isinstance(t,dict)or not isinstance(b,dict):return False

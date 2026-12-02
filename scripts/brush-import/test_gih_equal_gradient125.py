@@ -21,6 +21,23 @@ class EqualGradient125Tests(unittest.TestCase):
     out,_=self.imported(tmp,**kwargs);self.assertFalse(any(b['descriptor']['version']==125 for b in out.brushes))
   with tempfile.TemporaryDirectory()as tmp:
    out,_=self.imported(tmp,[('incremental',3)],actual=1);self.assertEqual(out.skipped,[]);d=out.brushes[0]['descriptor'];self.assertEqual(d['version'],100);self.assertNotIn('animation',d['tip']);self.assertEqual(d['tip']['color']['gradient']['sampling'],'filteredGray-v1')
+ def test_incremental_gradient_pairs_selected_alpha_and_gray_with_original_dimensions(self):
+  for sizes,version in [([(4,2)]*3,125), ([(4,2),(8,6),(4,2)],126)]:
+   with self.subTest(sizes=sizes), tempfile.TemporaryDirectory() as tmp:
+    out,_=self.imported(tmp,[('incremental',3)],sizes=sizes)
+    self.assertEqual(out.skipped,[])
+    d=out.brushes[0]['descriptor'];self.assertGreaterEqual(d['version'],version)
+    tip=d['tip'];animation=tip['animation'];gradient=tip['color']['gradient']
+    self.assertEqual(animation['mode'],'incremental')
+    self.assertEqual(gradient['sampling'],'filteredGray-v1')
+    self.assertEqual(len(set(gradient['grayFrames'])),3)
+    self.assertEqual('geometry' in animation,version==126)
+    for alpha,gray in zip(animation['frames'],gradient['grayFrames']):
+     self.assertEqual(out.assets[alpha]['size'],out.assets[gray]['size'])
+    env={'library':out.write(),'assets':{aid:base64.b64encode((out.output/a['file']).read_bytes()).decode() for aid,a in out.assets.items()}}
+    path=Path(tmp)/'incremental.grafetto-brushes.json';path.write_text(json.dumps(env))
+    result=convert.Catalog(Path(tmp)/'roundtrip');convert.portable_bundle(path,result)
+    self.assertEqual(result.brushes,out.brushes);self.assertEqual(result.assets,out.assets)
  def test_old121_123_application_paths_are_not_reinterpreted(self):
   for app,version in[(1,121),(2,123)]:
    with tempfile.TemporaryDirectory()as tmp:
