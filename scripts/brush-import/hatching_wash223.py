@@ -154,7 +154,7 @@ def hatching_timed_wash195_scope(d):
 
 def hatching_mask_wash265_candidate(d):
  """WIP structural candidate only: not authority to import or paint."""
- from independent_mask190 import component190, MODES
+ from independent_mask190 import component190, MODES, valid_native_mask_size
  if not isinstance(d,dict) or type(d.get('version')) is not int or d['version']!=265:return False
  b=d.get('behavior'); h=d.get('hatching')
  if not isinstance(b,dict) or not isinstance(h,dict):return False
@@ -163,7 +163,7 @@ def hatching_mask_wash265_candidate(d):
  child_tip=dual['brush'].get('tip',{})
  if 'imageSampling' in child_tip and isinstance(child_tip.get('animation'),dict) and 'geometry' in child_tip['animation']:return False
  size=dual.get('sizePolicy')
- if 'sizePolicy' in dual and (not isinstance(size,dict) or set(size)!={'kind','diameter'} or size.get('kind')!='resource' or type(size.get('diameter')) not in (int,float) or not math.isfinite(size['diameter']) or not .01<=size['diameter']<=10000):return False
+ if not valid_native_mask_size(size,dual['brush']):return False
  if 'opaqueBackground' in h and h['opaqueBackground'] is not True:return False
  if 'erase' in b and b['erase'] is not True:return False
  behavior={k:v for k,v in b.items() if k not in ('dual','timing','erase')}

@@ -1,7 +1,7 @@
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import{legacySmudgeTimingCore}from'./legacySmudgeTiming129.js'
 import{isBrushBehavior}from'./brushBehavior.js'
-import{nativeMaskComponentStructure,INDEPENDENT_MASK190_MODES}from'./independentMask190.js'
+import{nativeMaskComponentStructure,validNativeMaskSize,INDEPENDENT_MASK190_MODES}from'./independentMask190.js'
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const own=(v:Record<string,unknown>,keys:readonly string[])=>Object.keys(v).every(k=>keys.includes(k))
 const asset=(v:unknown)=>typeof v==='string'&&/^asset:[a-f0-9]{64}$/.test(v)
@@ -58,7 +58,7 @@ export function isTextureCombinations191Scope(v:unknown):boolean{
  const d=v.behavior.dual
  if(d===undefined)return true
  if(!obj(d)||!own(d,['brush','blendMode','sampling','sizePolicy'])||d.sampling!=='independent'||typeof d.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(d.blendMode)||!nativeMaskComponentStructure(d.brush,false,191))return false
- if(d.sizePolicy!==undefined&&(!obj(d.sizePolicy)||!own(d.sizePolicy,['kind','diameter'])||d.sizePolicy.kind!=='resource'||typeof d.sizePolicy.diameter!=='number'||!Number.isFinite(d.sizePolicy.diameter)||d.sizePolicy.diameter<.01||d.sizePolicy.diameter>10000))return false
+ if(!validNativeMaskSize(d.sizePolicy,d.brush))return false
  return true
 }
 export function isTextureCombinations191MaskScope(v:unknown):boolean{return isTextureCombinations191Scope(v)&&obj(v)&&v.model==='stamp'&&obj(v.behavior)&&obj(v.behavior.dual)}

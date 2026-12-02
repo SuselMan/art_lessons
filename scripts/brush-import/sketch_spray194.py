@@ -18,12 +18,12 @@ def scope194(d,*,clock195=False):
  if 'dual'in b:
   # Krita freehand paints the child mask only for indirect Wash; the component
   # is the ordinary native190 Pixel mask with its own cursor, state and GrayA.
-  from independent_mask190 import component190,MODES
+  from independent_mask190 import component190,MODES, valid_native_mask_size
   dual=b['dual']
   if r.get('accumulation')!='alphaDarken'or not obj(dual)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values():return False
   if not component190(dual.get('brush')):return False
   size=dual.get('sizePolicy')
-  if size is not None and(not obj(size)or set(size)!={'kind','diameter'}or size.get('kind')!='resource'or type(size.get('diameter'))not in(int,float)or not math.isfinite(size['diameter'])or not .01<=size['diameter']<=10000):return False
+  if not valid_native_mask_size(size,dual['brush']):return False
  if d.get('flow')!=1 or d.get('flowPer')!='stamp':return False
  flat=d.get('flowByPressure')
  if not isinstance(flat,list)or len(flat)<2 or any(not isinstance(p,list)or len(p)!=2 or type(p[0])not in(int,float)or not math.isfinite(p[0])or not 0<=p[0]<=1 or type(p[1])not in(int,float)or p[1]!=1 for p in flat):return False

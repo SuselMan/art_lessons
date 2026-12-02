@@ -3,7 +3,7 @@ import {isStationary195Structure,type BrushStructurePolicy} from './brushStructu
 import{isExperimentComposite,type ExperimentComposite}from'./brushExperiment.js'
 import{BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode,type BrushDynamic}from'./brushBehavior.js'
 import{isBrushCurve}from'./brushCurves.js'
-import{INDEPENDENT_MASK190_MODES,nativeMaskComponentStructure}from'./independentMask190.js'
+import{INDEPENDENT_MASK190_MODES,nativeMaskComponentStructure,validNativeMaskSize}from'./independentMask190.js'
 export interface BrushHatching{
  composite?: Exclude<BrushBlendMode | ExperimentComposite,'normal'>
  version:1
@@ -180,7 +180,7 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(Object.keys(mask).some(k=>!['brush','blendMode','sampling','sizePolicy'].includes(k))||mask.sampling!=='independent'||typeof mask.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(mask.blendMode)||!nativeMaskComponentStructure(mask.brush,false,190))return false
  const child=mask.brush as {tip?:{imageSampling?:unknown;animation?:{geometry?:unknown}}}
  if(child.tip?.imageSampling!==undefined&&child.tip.animation?.geometry!==undefined)return false
- if(mask.sizePolicy!==undefined){const size=mask.sizePolicy as Record<string,unknown>;if(!size||typeof size!=='object'||Array.isArray(size)||Object.keys(size).length!==2||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000)return false}
+ if(!validNativeMaskSize(mask.sizePolicy,mask.brush))return false
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
  const {dual:_,timing,erase,...withoutDual}=behavior
  if(erase!==undefined&&erase!==true)return false

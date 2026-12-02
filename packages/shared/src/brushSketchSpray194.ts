@@ -2,7 +2,7 @@ import {isStationary195Structure,type BrushStructurePolicy} from './brushStructu
 import {isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
 import {isBrushSketch} from './brushSketch.js'
 import {isBrushSpray} from './brushSpray.js'
-import {nativeMaskComponentStructure,INDEPENDENT_MASK190_MODES} from './independentMask190.js'
+import {nativeMaskComponentStructure,validNativeMaskSize,INDEPENDENT_MASK190_MODES} from './independentMask190.js'
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k))
@@ -22,8 +22,7 @@ function common(v:unknown,policy?:BrushStructurePolicy):v is Record<string,unkno
  if(b.dual!==undefined){
   const dual=b.dual
   if(r.accumulation!=='alphaDarken'||!obj(dual)||!keys(dual,['brush','blendMode','sampling','sizePolicy'])||dual.sampling!=='independent'||typeof dual.blendMode!=='string'||!(INDEPENDENT_MASK190_MODES as readonly string[]).includes(dual.blendMode)||!nativeMaskComponentStructure(dual.brush,false,190))return false
-  const size=dual.sizePolicy
-  if(size!==undefined&&(!obj(size)||!keys(size,['kind','diameter'])||size.kind!=='resource'||typeof size.diameter!=='number'||!Number.isFinite(size.diameter)||size.diameter<.01||size.diameter>10000))return false
+  if(!validNativeMaskSize(dual.sizePolicy,dual.brush))return false
  }
  if(v.flow!==1||v.flowPer!=='stamp'||!flat(v.flowByPressure)||!['round','procedural','bitmap'].includes(String(t.kind))||t.alphaThreshold!==undefined)return false
  for(const key of ['dynamics','modulations']){const controls=b[key];if(obj(controls)&&!keys(controls,['size','angle','opacity']))return false}

@@ -51,12 +51,16 @@ def independent_mask190_scope(d):
         root_render=d['behavior'].get('rendering');child_render=child['behavior'].get('rendering')
         if not isinstance(root_render,dict)or not isinstance(child_render,dict)or root_render.get('blendMode')!='normal'or root_render.get('accumulation')!='alphaDarken'or child_render.get('blendMode')!='normal'or child_render.get('accumulation')!='alphaDarken':return False
         return isinstance(size,dict)and set(size)=={'kind','coefficient','maxDiameter'}and size.get('kind')=='master260'and type(size.get('coefficient'))in(int,float)and math.isfinite(size['coefficient'])and .000001<=size['coefficient']<=100000 and type(size.get('maxDiameter'))in(int,float)and size['maxDiameter']==3000
+    return valid_native_mask_size(size,dual['brush'])
+
+def valid_native_mask_size(size,child):
     if isinstance(size,dict) and size.get('kind')=='master260':
         coefficient=size.get('coefficient')
         return (set(size)=={'kind','coefficient','maxDiameter'} and type(coefficient) in (int,float)
                 and .01<=coefficient<=8 and size.get('maxDiameter')==3000
-                and 'generatorSize' not in dual['brush']['tip'])
+                and 'generatorSize' not in child['tip'])
     return size is None or isinstance(size,dict)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
+
 def validate_independent_mask190(d,parent=None):
     whole=parent if parent is not None else d
     active=isinstance(whole,dict)and whole.get('version')in(190,260)

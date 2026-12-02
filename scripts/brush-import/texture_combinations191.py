@@ -1,7 +1,7 @@
 """Whole native texture191 roles; primitive validators stay authoritative."""
 from contextvars import ContextVar
 import math,re
-from independent_mask190 import component190,MODES,validate_mask190_portable
+from independent_mask190 import component190,MODES,validate_mask190_portable, valid_native_mask_size
 COMPONENT191=ContextVar('native_texture_component191',default=False)
 APPLICATIONS=('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop')
 def obj(v):return isinstance(v,dict)
@@ -53,7 +53,7 @@ def texture191_scope(d):
  if dual is None:return True
  if not obj(dual)or set(dual)-{'brush','blendMode','sampling','sizePolicy'}or dual.get('sampling')!='independent'or dual.get('blendMode')not in MODES.values()or not component190(dual.get('brush'),False,191):return False
  size=dual.get('sizePolicy')
- return size is None or obj(size)and set(size)=={'kind','diameter'}and size.get('kind')=='resource'and type(size.get('diameter'))in(int,float)and math.isfinite(size['diameter'])and .01<=size['diameter']<=10000
+ return valid_native_mask_size(size,dual['brush'])
 
 def texture191_role(d,parent=None):
  root=parent if parent is not None else d

@@ -160,10 +160,14 @@ def lower194(data,root,params,name,catalog,external,resource,*,source_clock=Fals
    from native_mask190 import native_master_coefficient
    ratio=native_master_coefficient(root)
    if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
-   child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
-   if child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:
-    child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
-    child_result['compatibility'].append(compatibility('zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
+   if not child['tip'].get('generatorSize'):
+    dual['sizePolicy']={'kind':'master260','coefficient':ratio,'maxDiameter':3000}
+    child_result['compatibility'].append(compatibility('masterSize','Uses the default Krita masking size limit of 3000px before the child size sensor.','approximate'))
+   else:
+    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+    if child['tip']['generatorSize']=={'version':1,'authoredDiameter':0}:
+     child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+     child_result['compatibility'].append(compatibility('zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
   else:
    size=child_result.get('sourceDefaults',{}).get('sizePx')
    if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01

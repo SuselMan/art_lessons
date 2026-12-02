@@ -60,11 +60,15 @@ export function hasIndependentMask190Scope(value:unknown):boolean {
   const rootRendering=value.behavior.rendering,childRendering=child.behavior.rendering
   if(!record(rootRendering)||!record(childRendering)||rootRendering.blendMode!=='normal'||rootRendering.accumulation!=='alphaDarken'||childRendering.blendMode!=='normal'||childRendering.accumulation!=='alphaDarken')return false
  }
- if(revision===190&&record(dual.sizePolicy)&&dual.sizePolicy.kind==='master260'){
-  const size=dual.sizePolicy, child=dual.brush
-  if(size.maxDiameter!==3000||typeof size.coefficient!=='number'||!(size.coefficient>=.01&&size.coefficient<=8)||!record(child)||!record(child.tip)||child.tip.generatorSize!==undefined)return false
- }
- return true
+ return revision===260||validNativeMaskSize(dual.sizePolicy,dual.brush)
+}
+export function validNativeMaskSize(size:unknown,child:unknown):boolean {
+ if(size===undefined)return true
+ if(!record(size))return false
+ if(size.kind==='resource')return keys(size,['kind','diameter'])&&typeof size.diameter==='number'&&size.diameter>=.01&&size.diameter<=10000
+ return size.kind==='master260'&&keys(size,['kind','coefficient','maxDiameter'])
+  &&size.maxDiameter===3000&&typeof size.coefficient==='number'&&size.coefficient>=.01&&size.coefficient<=8
+  &&record(child)&&record(child.tip)&&child.tip.generatorSize===undefined
 }
 /** Private validator/engine role proof: actual node identity under a valid root,
  * never a cloned descriptor, permissive public child scope or mutable cache. */
