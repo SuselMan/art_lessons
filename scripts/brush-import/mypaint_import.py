@@ -90,6 +90,12 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     radius=math.exp(doc['settings'].get('radius_logarithmic',{}).get('base_value',SETTINGS['radius_logarithmic']['default']))
     if not .0<radius<=800:raise ValueError('MyPaint base radius outside supported range')
     d={'id':'pending','version':55,'model':'stamp','category':'paint','tip':{'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0},'paperInteraction':0,'spacing':.1,'flow':1,'flowPer':'stamp','sizeByPressure':[[0,1],[1,1]],'flowByPressure':[[0,1],[1,1]],'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1,'behavior':{'version':2,'rendering':{'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}},'mypaint':{'version':1,'kernel':'libmypaint-1.6.1','inputPolicy':'krita-freehand-v2','settings':values,'baseRadius':radius,'erase':erase}}
+    opacity=1
+    if surface_policy=='krita-legacy-v1':
+        d['mypaint']['opacityPolicy']='krita-base-v1'
+        opaque=next((setting['base'] for setting in values if setting['id']==SETTINGS['opaque']['id']),SETTINGS['opaque']['default'])
+        # Keep the recorded/UI scalar in [0,1] even for authored bases above 1.
+        opacity=opaque/(2 if opaque>1 else 1)
     if ignored_paint:
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
@@ -121,4 +127,4 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
             d['mypaint'].update(erase=True,kritaEraseResetBase=True)
             notes.append(compatibility('mypaintExternalErase255','Krita loads the raw eraser as external erase and resets its kernel base. The pressure mappings are retained.','supported'))
         apply_krita_sampling(d,notes)
-    return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':1,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}
+    return {'source':Path(name).name,'name':Path(name).stem,'sourceDefaults':{'sizePx':radius*2,'opacity':opacity,'flow':1},'descriptor':finalize_identity(d,data),'preview':thumbnail,'compatibility':notes,'warnings':[n['feature']+': '+n['detail'] for n in notes if n['status']!='supported']}

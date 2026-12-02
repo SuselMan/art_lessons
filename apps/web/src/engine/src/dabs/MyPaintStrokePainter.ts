@@ -29,10 +29,13 @@ export class MyPaintStrokePainter{
   if(!handle)throw Error('MyPaint brush allocation failed')
   const state:State={mirror:new Map(),handle,execution,opacity:dab.opacity,destroy:()=>{if(state.handle){k.grafetto_destroy(state.handle);state.handle=0;state.mirror.clear()}}}
   try{
-   k.grafetto_base(handle,0,state.opacity)
+   const absoluteOpacity = brush.mypaint.opacityPolicy === 'krita-base-v1'
+   const authoredOpaque = brush.mypaint.settings.find(setting => setting.id === 0)?.base ?? 1
+   const opaqueBase = state.opacity * (absoluteOpacity && authoredOpaque > 1 ? 2 : 1)
+   k.grafetto_base(handle,0,opaqueBase)
    for(const setting of brush.mypaint!.settings){
-    const name=MYPAINT_SCHEMA.settings[setting.id].name,multiplier=name==='opaque'?state.opacity:1
-    k.grafetto_base(handle,setting.id,setting.base*multiplier)
+    const name=MYPAINT_SCHEMA.settings[setting.id].name,multiplier=name==='opaque'&&!absoluteOpacity?state.opacity:1
+    k.grafetto_base(handle,setting.id,name==='opaque'&&absoluteOpacity?opaqueBase:setting.base*multiplier)
     for(const input of setting.inputs){
      const disabled=input.id===0&&(!pressure.size&&name==='radius_logarithmic'||!pressure.opacity&&(name==='opaque'||name==='opaque_multiply'))
      k.grafetto_mapping(handle,setting.id,input.id,disabled?0:input.points.length)

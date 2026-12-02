@@ -248,7 +248,7 @@ export const createToolSlice: StateCreator<ToolSlice> = set => ({
     const resource = brushChange ? importedBrushes().find(b => b.descriptor.id === next) : undefined
     const source = resource?.sourceDefaults
     const remembered = memory[`${toolId}:${next}`]
-    const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 && resource?.descriptor.spray?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
+    const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 && resource?.descriptor.spray?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: resource?.descriptor.mypaint?.opacityPolicy ? source.opacity : toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
     return { brushPreferences: memory, toolSettings: {
       ...state.toolSettings,
       [toolId]: clampToolSize140(toolId,{ ...cfg, [key]: next, ...preference,

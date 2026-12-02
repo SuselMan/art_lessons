@@ -1473,7 +1473,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
         if not external_erase and composite!='normal':
             result['compatibility'].append(compatibility('mypaintSurfaceComposite','Krita MyPaint uses its own surface compositing for this external operator. The preset retains its native surface blending and timer.', 'supported'))
-        if depth:result['descriptor']['mypaint'].pop('inputPolicy')
+        if depth:
+            result['descriptor']['mypaint'].pop('inputPolicy')
+            result['descriptor']['mypaint'].pop('opacityPolicy')
+            result['sourceDefaults']['opacity']=1
         if missing_json:
             result['compatibility'].append(compatibility('mypaintDefaults','Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.'))
             result['warnings'].append('mypaintDefaults: Missing MyPaint JSON uses pinned libmypaint defaults, including its initial pressure-opacity mapping.')

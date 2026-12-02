@@ -21,6 +21,8 @@ def validate_mypaint_legacy156(d,parent=None):
     if not isinstance(m,dict)or not('surfacePolicy'in m or d.get('version')in(156,177)):return
     def fail():raise ValueError('Invalid Krita legacy MyPaint156 policy')
     timer177=mypaint_timer177_header(d)
+    if m.get('opacityPolicy')=='krita-base-v1' and m.get('inputPolicy')=='krita-freehand-v2':
+        m={k:v for k,v in m.items() if k!='opacityPolicy'}
     if parent is not None or type(d.get('version'))is not int or(d['version']!=156 and not timer177) or m.get('surfacePolicy')!='krita-legacy-v1' or (set(m)-({'inputPolicy'} if m.get('inputPolicy') in ('krita-freehand-v1','krita-freehand-v2') else set()))!={'version','kernel','surfacePolicy','settings','baseRadius','erase'}or type(m.get('version'))is not int or m.get('version')!=1 or m.get('kernel')!='libmypaint-1.6.1' or type(m.get('erase'))is not bool:fail()
     radius=m.get('baseRadius')
     if type(radius)not in(int,float)or not math.isfinite(radius)or not 0<radius<=800:fail()
