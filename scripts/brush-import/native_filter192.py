@@ -83,6 +83,71 @@ def _cdl_rgb(value, fallback):
     return cdl_channels_to_srgb(color[0])
 
 
+def _gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction):
+    first = (1 - fraction) * left_alpha
+    second = fraction * right_alpha
+    alpha = first + second
+    return [*(round((a * first + b * second) / alpha) if alpha else 0
+              for a, b in zip(left_rgb, right_rgb)), round(alpha * 255)]
+
+
+def _gradient_segment_table(gradient, nearest, color_to_srgb):
+    import math
+    import sys
+
+    segments = []
+    for node in gradient.findall('segment'):
+        start, middle, end = (float(node.get(key + '-offset', '0')) for key in ('start', 'middle', 'end'))
+        interpolation = _qt_int_strict(node.get('interpolation', '0'))
+        color_interpolation = _qt_int_strict(node.get('color-interpolation', '0'))
+        if not (0 <= start <= middle <= end <= 1 and 0 <= interpolation <= 4
+                and (nearest or color_interpolation == 0)):
+            raise ValueError('Unsupported Gradient Map segment interpolation')
+        endpoints = []
+        for key in ('start', 'end'):
+            element = node.find(key)
+            alpha = float(node.get(key + '-alpha', '1'))
+            if (element is None or len(element) != 1 or element[0].tag not in ('RGB', 'sRGB')
+                    or node.get(key + '-type', '0') != '0' or node.get(key + '-bitdepth', 'U8') != 'U8'
+                    or not 0 <= alpha <= 1):
+                raise ValueError('Gradient Map requires fixed RGB8 segment endpoints')
+            endpoints.append((color_to_srgb(element[0]), alpha))
+        segments.append((start, middle, end, interpolation, endpoints))
+    if not 1 <= len(segments) <= 256:
+        raise ValueError('Gradient Map requires 1..256 segments')
+
+    table = []
+    epsilon = sys.float_info.epsilon
+    for sample in range(256):
+        position = sample / 255
+        segment = next((entry for entry in segments if entry[0] - epsilon < position < entry[2] + epsilon), None)
+        if segment is None:
+            table.extend((0, 0, 0, 0))
+            continue
+        start, middle, end, interpolation, ((left, left_alpha), (right, right_alpha)) = segment
+        if nearest:
+            rgb, alpha = (left, left_alpha) if position - start < end - position else (right, right_alpha)
+            table.extend((*rgb, round(alpha * 255)))
+            continue
+        length = end - start
+        t = min(1, max(0, (position - start) / length)) if length >= epsilon else .5
+        midpoint = (middle - start) / length if length >= epsilon else .5
+        if t <= midpoint:
+            fraction = .5 * t / midpoint if midpoint >= epsilon else 0
+        else:
+            fraction = .5 + .5 * (t - midpoint) / (1 - midpoint) if midpoint <= 1 - epsilon else 1
+        if interpolation == 1:
+            fraction = t ** (math.log(.5) / math.log(min(1 - epsilon, max(epsilon, midpoint))))
+        elif interpolation == 2:
+            fraction = (1 - math.cos(math.pi * fraction)) / 2
+        elif interpolation == 3:
+            fraction = math.sqrt(1 - (fraction - 1) ** 2)
+        elif interpolation == 4:
+            fraction = 1 - math.sqrt(1 - fraction ** 2)
+        table.extend(_gradient_mix(left, left_alpha, right, right_alpha, fraction))
+    return table
+
+
 def _embedded_gradient_map(root):
     from krita_import import xml
     from krita_cdl_color import cdl_channels_to_srgb
@@ -94,8 +159,13 @@ def _embedded_gradient_map(root):
         raise ValueError('Gradient Map requires embedded v2 Blend or Nearest')
     nearest = mode == '1'
     gradient = xml(props.get('gradientXML') or '<missing/>')
-    if gradient.tag != 'gradient' or gradient.get('type') != 'stop':
-        raise ValueError('Gradient Map requires an embedded stop gradient')
+    if gradient.tag != 'gradient':
+        raise ValueError('Invalid embedded Gradient Map')
+    if gradient.get('type') == 'segment':
+        return dict(version=3, kind='gradientMap', nearest=nearest,
+                    rgba=_gradient_segment_table(gradient, nearest, cdl_channels_to_srgb))
+    if gradient.get('type') != 'stop':
+        raise ValueError('Unsupported embedded Gradient Map type')
     stops = []
     for stop in gradient.findall('stop'):
         if (len(stop) != 1 or stop.get('stoptype', '0') != '0'
@@ -130,12 +200,7 @@ def _embedded_gradient_map(root):
             rgb, alpha = (left_rgb, left_alpha) if fraction < .5 else (right_rgb, right_alpha)
             table.extend((*rgb, round(alpha * 255)))
             continue
-        first = (1 - fraction) * left_alpha
-        second = fraction * right_alpha
-        alpha = first + second
-        table.extend(round((a * first + b * second) / alpha) if alpha else 0
-                     for a, b in zip(left_rgb, right_rgb))
-        table.append(round(alpha * 255))
+        table.extend(_gradient_mix(left_rgb, left_alpha, right_rgb, right_alpha, fraction))
     return dict(version=3, kind='gradientMap', rgba=table, nearest=nearest)
 
 
@@ -448,7 +513,7 @@ def lower_filter192(data,root,params,name,catalog,external):
     if f['kind']=='randomPick' and None in f['seeds']:
         result['compatibility'].append(compatibility('randomPickSeeds','Missing threshold, horizontal or vertical seed slots are derived per accepted request from the recorded gesture stream.'))
     if f['kind']=='normalize':result['compatibility'].append(compatibility('normalizeFilter','RGB U8 normal-vector normalization retained; ICC, hidden RGB, low-alpha rounding and native pixels remain approximate.'))
-    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked, segment and dither gradients are outside this scope.'))
+    if f['kind']=='gradientMap':result['compatibility'].append(compatibility('gradientMapFilter','Embedded fixed RGB8 stops and RGB-interpolated segments use a 256-entry sRGB lookup; Krita samples using the temporary device extent. Linked, HSV interpolation and dither gradients are outside this scope.'))
     if f['kind']=='threshold':result['compatibility'].append(compatibility('thresholdFilter','RGB U8 threshold uses native integer intensity weights and strict comparison; ICC, unpremultiplication, low-alpha rounding and native pixels remain approximate.'))
     if f['kind']=='resetTransparent':result['compatibility'].append(compatibility('resetTransparentFilter','Zero U8-alpha pixels reset to transparent in the captured Filter source; color-space conversions, low-alpha rounding and native pixels remain approximate.'))
     if f['kind'] in ('maximize','minimize'):result['compatibility'].append(compatibility('channelExtremaFilter','All RGB U8 channels tied for the extremum keep their byte value; other color channels become zero and alpha is preserved. The premultiplied canvas cannot recover hidden RGB or distinctions lost at low alpha. Native source-over rounding and GPU output require comparison.'))
