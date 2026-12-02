@@ -10,7 +10,7 @@ def pixel_gradient_wash138_scope(d):
  t=d['tip'];b=d['behavior'];c=t.get('color');r=b.get('rendering')
  if not obj(c)or set(c)!={'gradient'}or not obj(c['gradient']):return False
  g=c['gradient'];a=t.get('animation')
- animated=(obj(a)and a.get('mode')in('incremental','random','pressure','velocity')
+ animated=(obj(a)and a.get('mode')in('incremental','random','pressure','velocity','angular','xtilt','ytilt','dimensions')
            and isinstance(a.get('frames'),list)and 2<=len(a['frames'])<=256 and a['frames'][0]==t.get('mask')
            and isinstance(g.get('grayFrames'),list)and len(g['grayFrames'])==len(a['frames'])and g['grayFrames'][0]==g.get('gray'))
  if 'animation'in t and not animated:return False

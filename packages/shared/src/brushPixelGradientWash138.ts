@@ -7,7 +7,7 @@ export function hasPixelGradientWash138Scope(value:unknown):boolean {
  if(!obj(c)||Object.keys(c).length!==1||!obj(c.gradient))return false
  const g=c.gradient
  const a=t.animation
- const animated=obj(a)&&['incremental','random','pressure','velocity'].includes(String(a.mode))
+ const animated=obj(a)&&['incremental','random','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(a.mode))
    &&Array.isArray(a.frames)&&a.frames.length>=2&&a.frames.length<=256&&a.frames[0]===t.mask
    &&Array.isArray(g.grayFrames)&&g.grayFrames.length===a.frames.length&&g.grayFrames[0]===g.gray
  if(a!==undefined&&!animated)return false

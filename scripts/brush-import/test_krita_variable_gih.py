@@ -247,6 +247,21 @@ class VariableGihTests(unittest.TestCase):
       convert.portable_bundle(path, out)
       self.assertEqual(out.brushes, c.brushes)
 
+ def test_pixel_gradient_wash_retains_multidimensional_selection(self):
+    originals = [frame(2, 2, rgba(2, 2), 4), frame(4, 2, rgba(4, 2), 4)]
+    data = b'Own\n2 dim:2 ncells:2 rank0:2 sel0:pressure rank1:1 sel1:constant\n'+b''.join(originals)
+    with tempfile.TemporaryDirectory() as tmp:
+      c, _ = self.imported(tmp, data, application=3,
+                           extra='<param name="PaintOpAction">2</param>')
+      self.assertEqual(c.skipped, [])
+      d = c.brushes[0]['descriptor']
+      self.assertEqual(d['tip']['animation']['mode'], 'dimensions')
+      self.assertEqual(d['behavior']['rendering']['accumulation'], 'alphaDarken')
+      path, _ = self.bundle(c, tmp)
+      out = convert.Catalog(Path(tmp)/'roundtrip')
+      convert.portable_bundle(path, out)
+      self.assertEqual(out.brushes, c.brushes)
+
  def test_tangent_color_preserves_sensor_selector_and_roundtrips(self):
     originals = [frame(2, 2, rgba(2, 2), 4), frame(4, 2, rgba(4, 2), 4)]
     cases = (
