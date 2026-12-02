@@ -1202,12 +1202,21 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         f = dict(version=3, kind='colorToAlpha', target=target, targetVisible=opaque,
                  threshold=threshold)
     elif params.get('Filter/id')=='threshold':
-        config=read_root_filter_config(root)
-        if set(config)-{'threshold'}:raise ValueError('Unknown Threshold setting')
-        raw_threshold=config.get('threshold','0').strip()
-        if not re.fullmatch(r'[+-]?[0-9]+',raw_threshold):raise ValueError('Invalid Threshold parameter')
-        threshold=int(raw_threshold)
-        if not -2147483648<=threshold<=2147483647:raise ValueError('Threshold outside int32')
+        import base64
+        from brush_numeric import qt_text_int
+
+        node = root_filter_properties(root).get('threshold')
+        raw = ''.join(node.itertext()) if node is not None else ''
+        bytearray_property = node is not None and node.get('type') == 'bytearray'
+        if bytearray_property:
+            # QByteArray::fromBase64 skips non-alphabet characters. Its
+            # integer conversion reads the decoded C-string prefix.
+            alphabet = re.sub(r'[^A-Za-z0-9+/]', '', raw)
+            if len(alphabet) % 4 == 1:
+                alphabet = alphabet[:-1]
+            raw = base64.b64decode(alphabet + '=' * (-len(alphabet) % 4))
+            raw = raw.partition(b'\0')[0].decode('latin-1')
+        threshold = qt_text_int(raw, bytearray=bytearray_property)
         # intensity8 is 0..255, so values outside this range are equivalent
         # to the two finite endpoints used by the GPU descriptor.
         f={'version':3,'kind':'threshold','threshold':max(-1,min(255,threshold))}

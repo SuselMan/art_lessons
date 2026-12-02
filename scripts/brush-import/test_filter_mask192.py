@@ -176,8 +176,20 @@ Name: Two segments
                 self.assertTrue(any(n['feature']=='thresholdFilter' and n['status']=='approximate' for n in row['compatibility']))
                 validate_filter192_portable(d,{k:v['size'] for k,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
                 bad=copy.deepcopy(d);bad['filter']['threshold']=256;self.assertFalse(scope192(bad))
-            bad=kpp(engine='filter',resources='<param name="Filter/id">threshold</param><filterconfig><param name="threshold">1_0</param></filterconfig>');path=root/'bad.kpp';path.write_bytes(bad);c=Catalog(root/'bad');convert_krita(path,c);self.assertFalse(c.brushes);self.assertTrue(c.skipped)
-            typed=kpp(engine='filter',resources='<param name="Filter/id">threshold</param><filterconfig><param name="threshold" type="bytearray">1234</param></filterconfig>');path=root/'typed.kpp';path.write_bytes(typed);c=Catalog(root/'typed');convert_krita(path,c);self.assertFalse(c.brushes);self.assertIn('QByteArray',c.skipped[0]['reasons'][0])
+            for params, expected in (
+                ('<param name="threshold">1_0</param>', 0),
+                ('<param name="threshold" type="bytearray">1234</param>', 0),
+                ('<param name="threshold" type="bytearray">M!T!I!4</param>', 128),
+                ('<param name="threshold">4294967424</param>', 128),
+                ('<param name="unused" type="bytearray">1234</param><param name="threshold">128</param>', 128),
+            ):
+                raw = kpp(engine='filter', resources='<param name="Filter/id">threshold</param><filterconfig>'+params+'</filterconfig>')
+                path = root/'threshold-qt.kpp'
+                path.write_bytes(raw)
+                c = Catalog(root/'threshold-qt')
+                convert_krita(path, c)
+                self.assertEqual(c.skipped, [])
+                self.assertEqual(c.brushes[0]['descriptor']['filter']['threshold'], expected)
     def test_reset_transparent_public_import_and_portable_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
