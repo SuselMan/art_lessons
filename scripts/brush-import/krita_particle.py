@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 from PIL import Image
 from brush_contract import descriptor,finalize_identity,compatibility
 from color_smudge193 import NATIVE_MODES
+from pixel_rgb_modes import PIXEL_RGB_MODES
 
 PARTICLE_MODES = {
     key: value for key, value in NATIVE_MODES.items()
@@ -14,14 +15,35 @@ PARTICLE_MODES = {
     }
 }
 PARTICLE_BLENDS = frozenset(PARTICLE_MODES.values()) - {'erase'}
+PARTICLE_RGB_MODES = {
+    key: mode for key, mode in PIXEL_RGB_MODES.items()
+    if key not in ('inverse_subtract', 'equivalence')
+}
+PARTICLE_RGB_MODES.update({
+    'soft_light': 'softLightPhotoshop',
+    'hard mix': 'kritaHardMix',
+    'hard_mix_photoshop': 'hardMixPhotoshop',
+})
+PARTICLE_RGB_COMPOSITES = frozenset(PARTICLE_RGB_MODES.values())
+
+
+def valid_particle_rgb_composite(particle, behavior, rendering):
+    if 'composite' not in particle:
+        return True
+    mode = particle['composite']
+    return (isinstance(mode, str) and mode in PARTICLE_RGB_COMPOSITES
+            and isinstance(rendering, dict) and rendering.get('blendMode') == 'normal'
+            and not behavior.get('erase'))
+
 
 
 def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     from krita_import import enabled,numeric,preset_preview
     composite=params.get('CompositeOp','normal')
     blend=PARTICLE_MODES.get(composite)
+    rgb=PARTICLE_RGB_MODES.get(composite)
     erase=_native_bool(params,'EraserMode') or blend=='erase'
-    if not erase and blend is None:raise ValueError('Unsupported native Particle composite: '+composite)
+    if not erase and blend is None and rgb is None:raise ValueError('Unsupported native Particle composite: '+composite)
     # KisPaintingModeOptionData::read defaults missing PaintOpAction to Wash.
     action=params.get('PaintOpAction','2')
     if action not in ('1','2'):raise ValueError('Unsupported Particle PaintingMode')
@@ -49,8 +71,9 @@ def particle_preset(data,root,params,name,catalog,external,*,timed_input=False):
     if wide and (timer or TIMING195.get()):raise ValueError('Wide Particle timer requires native timed scope')
     d=descriptor(data,'');d.update(version=49,model='stamp',category='line',paperInteraction=0)
     d['tip']={'kind':'round','hardness':1,'aspect':1,'rotation':'fixed','angle':0}
-    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal' if erase else blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
+    d['behavior']={'version':2,'rendering':{'mode':'buildUp','blendMode':'normal' if erase or rgb else blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}};d['particle']=p
     if erase:d['behavior']['erase']=True
+    elif rgb:p['composite']=rgb
     if erase and action=='1':
         from particle_erase232 import particle_erase232_scope
         d['version']=232

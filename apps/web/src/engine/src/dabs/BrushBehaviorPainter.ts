@@ -745,12 +745,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const program=markerCompositeProgram(brush.markerComposite)
       extendedComposite=program==='native194'?this.nativeComposite194:program==='greater198'?this.greaterComposite198:this.extendedComposite
       if(!extendedComposite)throw Error('Round Marker composite not prepared')
+    }else if(brush.particle?.composite){
+      extendedComposite=this.extendedComposite
+      if(!extendedComposite)throw Error('Particle RGB composite not prepared')
     }else if(usesNativeSketchSpray(brush)){if(!this.nativeComposite194)throw Error('Native composite not prepared');extendedComposite=this.nativeComposite194}
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
       if (extendedComposite && extendedComposite === this.extendedComposite) {
-        const mode = brush.markerComposite ?? render?.blendMode
+        const mode = brush.markerComposite ?? brush.particle?.composite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
           const table = this.moduloTextures.get(mode)
           if (!table) throw Error('Pixel Modulo table is not prepared')
@@ -771,7 +774,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      const finalMode=nativeMode??render?.pixelComposite??render?.blendMode
+      const finalMode=nativeMode??brush.particle?.composite??render?.pixelComposite??render?.blendMode
       const code=finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       gl.uniform1f(c.u_blend,code)
       if(rawAlphaControl)gl.uniform3f(c.u_rawAlphaControl,...rawAlphaControl)
@@ -892,7 +895,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const travel=previous?this.ctx.segmentLength(dab,previous,diameter*.5):diameter*Math.max(brush.spacing,.001)
             flow=1-Math.pow(1-flow,Math.min(travel/(diameter*(brush.flowSpan??1)),1))
           }
-          const directComposite = !wash && brush.behavior?.rendering?.blendMode !== 'normal'
+          const directComposite = !wash && (particle.composite !== undefined || brush.behavior?.rendering?.blendMode !== 'normal')
           const step=wash&&particle.weight>0?advanceWashOpacity(state.washOpacity??={average:0,maximum:0},1):undefined
           for(const tile of stage.target.resolveForPaint(area)){
             const entry=stage.scratch.getOrCreate(tile.buffer),temporary=stage.scratch.brushCeiling(tile.buffer)
@@ -1476,7 +1479,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
 
     const accumulation=behavior.rendering?.accumulation
     const blendMode=behavior.rendering?.blendMode
-    const directParticleComposite = !!brush.particle && accumulation === 'directOver' && blendMode !== 'normal'
+    const directParticleComposite = !!brush.particle && accumulation === 'directOver' && (brush.particle.composite !== undefined || blendMode !== 'normal')
     const copyBlend = blendMode === 'pixelCopy'
     const rawAlpha=blendMode==='pixelAlphaDarken'||blendMode==='pixelMarker'
     const destinationBlend=blendMode==='pixelDestinationIn'||blendMode==='pixelDestinationAtop'

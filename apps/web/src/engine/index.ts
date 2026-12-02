@@ -4387,7 +4387,7 @@ export class PencilEngine implements PencilEngineAPI {
       else if(painter === 'nativeSpray194'){this._brush.prepareSpraySources(false,true);this._brush.prepareSpraySources(true,true)}
       else if(painter === 'compositeEffects'){
         this._brush.prepareCompositeEffects()
-        this._brush.preparePixelModulo(descriptor.markerComposite??descriptor.behavior?.rendering?.blendMode)
+        this._brush.preparePixelModulo(descriptor.markerComposite??descriptor.particle?.composite??descriptor.behavior?.rendering?.blendMode)
       }
       else if(painter === 'greater198')this._brush.prepareGreaterComposite198()
       else if(painter === 'cloneBrush')this._brush.prepareClone()
@@ -9472,7 +9472,7 @@ export class PencilEngine implements PencilEngineAPI {
     // Prepare this exact capability before the painter advances gesture state.
     if(hasExperimentCurrentPattern158Scope(stamp.brush)){assertBrushExecutionContext(stamp.brush,execution);this._brush.prepareExperimentPattern(stamp.brush,execution?.brushSource?.pattern)}
     if(brushCapturesColorSourcePattern(stamp.brush)){assertBrushExecutionContext(stamp.brush,execution);this._brush.prepareColorSourcePattern(stamp.brush,execution?.brushSource?.pattern)}
-    this._brush.preparePixelModulo(stamp.brush.behavior?.rendering?.blendMode)
+    this._brush.preparePixelModulo(stamp.brush.particle?.composite??stamp.brush.behavior?.rendering?.blendMode)
     if(isPixelBinaryMode(stamp.brush.behavior?.rendering?.blendMode))this._brush.prepareCompositeEffects()
     this._brush.prepareRecordedStampResources(stamp.brush)
     if(usesNativeSketchSpray(stamp.brush)?brushUsesGradient(stamp.brush):stamp.brush.model==='stamp'&&!stamp.brush.spray&&(stamp.brush.tip.color&&'gradient'in stamp.brush.tip.color||(stamp.brush.version===190||stamp.brush.version===191)&&brushUsesGradient(stamp.brush)))this._brush.preparePixelGradient(stamp.brush,execution)
