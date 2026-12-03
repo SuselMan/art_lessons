@@ -24,6 +24,10 @@ def _installed_profiles(search_path):
             yield path, profile
 
 
+class MissingColorProfile(ValueError):
+    pass
+
+
 @lru_cache(maxsize=32)
 def _profile_by_name(name, search_path):
     for path, profile in _installed_profiles(search_path):
@@ -33,7 +37,7 @@ def _profile_by_name(name, search_path):
             continue
         if name in (description, path.name):
             return profile
-    raise ValueError(f'ASC CDL color profile unavailable: {name}')
+    return None
 
 
 @lru_cache(maxsize=32)
@@ -134,6 +138,8 @@ def cdl_channels_to_srgb(model, profiles=None):
     profile = (profiles or {}).get(name)
     if profile is None:
         profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
+    if profile is None:
+        raise MissingColorProfile(f'ASC CDL color profile unavailable: {name}')
     try:
         return _icc_to_srgb(mode, values, profile)
     except ImageCms.PyCMSError as exc:

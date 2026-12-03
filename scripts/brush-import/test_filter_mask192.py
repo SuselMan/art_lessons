@@ -188,7 +188,8 @@ Name: Two segments
             <end><Lab L="100" a="0" b="0"/></end>
           </segment>
         </gradient>"""
-        for gradient in (stops, segments):
+        for gradient in (stops, segments, stops.replace(
+                'Gray-D50-elle-V2-g10.icc', 'Uninstalled Grafetto test profile')):
             with self.subTest(gradient=gradient):
                 result = _embedded_gradient_table(gradient, True, None)
                 self.assertEqual(result['rgba'][:4], [0, 0, 0, 128])

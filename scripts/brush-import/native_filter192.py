@@ -148,16 +148,28 @@ def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
     return [*(round(channel * 255) for channel in rgb), round(alpha * 255)]
 
 
-def _gradient_xml_color(container, bit_depth, convert):
+def _gradient_xml_color(container, bit_depth):
+    from krita_cdl_color import MissingColorProfile, cdl_channels_to_srgb
+
     # KoColor reads the first child color and optional following metadata.
     if (container is None or not len(container) or bit_depth not in ('U8', 'U16')
             or container[0].tag not in ('RGB', 'sRGB', 'Lab', 'Gray', 'CMYK', 'XYZ', 'YCbCr')
             or any(child.tag != 'metadata' for child in list(container)[1:])):
         raise ValueError('Unsupported Gradient Map color model or depth')
-    return convert(container[0])
+    color = container[0]
+    try:
+        return cdl_channels_to_srgb(color)
+    except MissingColorProfile:
+        if not color.get('space'):
+            raise
+        # KoColor::fromXML clears unavailable profile names before resolving
+        # the default profile for the serialized model and depth.
+        default_color = ET.Element(color.tag, {key: value for key, value in color.attrib.items()
+                                               if key != 'space'})
+        return cdl_channels_to_srgb(default_color)
 
 
-def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
+def _gradient_segment_payload(gradient, nearest, dither):
     segments = []
     for node in gradient.findall('segment'):
         start, middle, end = (float(node.get(key + '-offset', '0')) for key in ('start', 'middle', 'end'))
@@ -172,7 +184,7 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
             alpha = float(node.get(key + '-alpha', '1'))
             if node.get(key + '-type', '0') not in ('0', '1', '2', '3', '4') or not 0 <= alpha <= 1:
                 raise ValueError('Unsupported Gradient Map segment endpoint color')
-            rgb = _gradient_xml_color(element, node.get(key + '-bitdepth', 'U8'), color_to_srgb)
+            rgb = _gradient_xml_color(element, node.get(key + '-bitdepth', 'U8'))
             endpoints.append((rgb, alpha))
         segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
     if len(segments) > 256:
@@ -595,16 +607,14 @@ def _embedded_gradient_table(serialized, nearest, dither):
 
 
 def _embedded_gradient_node(gradient, nearest, dither):
-    from krita_cdl_color import cdl_channels_to_srgb
-
     if gradient.get('type') == 'segment':
-        return _gradient_segment_payload(gradient, nearest, cdl_channels_to_srgb, dither)
+        return _gradient_segment_payload(gradient, nearest, dither)
     stops = []
     for stop in gradient.findall('stop'):
         if stop.get('stoptype', '0') not in ('0', '1', '2'):
             raise ValueError('Unsupported Gradient Map stop color')
         bit_depth = stop.get('bitdepth', 'U8')
-        rgb = _gradient_xml_color(stop, bit_depth, cdl_channels_to_srgb)
+        rgb = _gradient_xml_color(stop, bit_depth)
         offset = float(stop.get('offset', '0'))
         alpha = float(stop.get('alpha', '1'))
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
