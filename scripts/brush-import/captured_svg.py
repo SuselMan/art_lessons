@@ -53,6 +53,27 @@ def _length(value):
     if not math.isfinite(n)or n<=0 or n>4096:raise ValueError('SVG dimension exceeds limit')
     return n
 
+QT_SVG_FONT_SIZES = {
+    'xx-small': 6.9, 'x-small': 8.3, 'small': 10, 'medium': 12,
+    'large': 14.4, 'x-large': 17.3, 'xx-large': 20.7,
+}
+QT_SVG_FONT_UNITS = {'px': 1, 'pc': 1, '%': 1, 'pt': 1.25, 'mm': 3.543307,
+                     'cm': 35.43307, 'in': 90}
+
+
+def _font_size(value):
+    # QSvgHandler converts font-size to default SVG coordinates before rendering.
+    if value in QT_SVG_FONT_SIZES:
+        return str(QT_SVG_FONT_SIZES[value])
+    match = re.fullmatch(r'(.+?)(px|pc|%|pt|mm|cm|in)?', value)
+    if not match or not NUMBER.fullmatch(match[1]):
+        raise ValueError('Unsupported SVG font size')
+    size = float(match[1]) * QT_SVG_FONT_UNITS[match[2] or 'px']
+    if not math.isfinite(size) or not 0 < size <= 4096:
+        raise ValueError('SVG dimension exceeds limit')
+    return str(size)
+
+
 def _style_declarations(text):
     declarations = {}
     for declaration in text.split(';'):
@@ -258,7 +279,10 @@ def sanitize_svg(data,policy):
                         value = value[1:-1]
                     if not FONT_NAME.fullmatch(value):
                         raise ValueError('Unsupported SVG font family')
-                if key=='font-size':_length(value)
+                if key == 'font-size':
+                    if value == 'none':
+                        continue
+                    value = _font_size(value)
                 if key=='font-weight' and value not in ('normal','bold','100','200','300','400','500','600','700','800','900'):raise ValueError('Unsupported SVG font weight')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
