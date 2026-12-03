@@ -63,6 +63,11 @@ export function colorSmudge193Fragment(modern:boolean):string {
   // Krita v6.0.4.1 KoCompositeOpFunctions.h, CFParallel: harmonic mean.
   // Float math approximates Krita's channel-type-specific rounding.
   // #872: other GenericSC/HSL/binary ops reuse the Pixel brushBlend kernels.
+  float rgbMode=u_colorSmudgeComposite-200.0;
+  if(rgbMode>=121.0&&rgbMode<=123.0){
+   vec3 channel=rgbMode==121.0?vec3(1.0,0.0,0.0):rgbMode==122.0?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0);
+   return vec4(d.rgb+channel*(src*d.a-d.rgb)*s.a,d.a);
+  }
   if(u_colorSmudgeComposite>199.5)b=brushBlend(dst,src,u_colorSmudgeComposite-200.0);
   else if(u_colorSmudgeComposite>31.5){
    b=2.0*dst*src/max(dst+src,vec3(0.000001));

@@ -19,6 +19,10 @@ from pixel_modulo import MODULO_MODES
 # Modulo needs the Pixel lookup table and luminosity_sai is KoCompositeOpGenericSCAlpha:
 # neither fits the GenericSC foreground bank, so they are Wash merge ops only.
 FOREGROUND_MODES={k:v for k,v in PIXEL_RGB_MODES.items() if k not in NATIVE_MODES and k not in MODULO_MODES and k!='luminosity_sai'}
+RGB_FOREGROUND_MODES = {
+    'copy_red': 'pixelCopyRed', 'copy_green': 'pixelCopyGreen', 'copy_blue': 'pixelCopyBlue',
+    'combine_normal': 'pixelCombineNormal', 'tangent_normalmap': 'pixelTangentNormalMap',
+}
 WASH_ONLY_MODES={**{m:m for m in MODULO_MODES},'luminosity_sai':'luminositySAI','greater':'greater','dissolve':'dissolve'}
 # Not registered for RGBA8 (HDR ops are float-only; the rest are never registered):
 # KoColorSpace::compositeOp() warns and returns COMPOSITE_OVER.
@@ -26,13 +30,11 @@ from krita_composite_over import OVER_FALLBACK
 REJECTED_MODES={
  **{k:'non-GenericSC alpha op as Color Smudge composite' for k in('alphadarken','destination-in','destination-atop','marker','in','out','bumpmap')},
  'copy':'Copy Wash merges whole 64px temporary cells and Copy foreground replaces alpha; no smudge kernel',
- **{k:'channel copy op has no Color Smudge kernel' for k in('copy_red','copy_green','copy_blue')},
- **{k:'normal-map op has no Color Smudge kernel' for k in('tangent_normalmap','combine_normal')},
 }
-SMUDGE_MODES={**NATIVE_MODES,**FOREGROUND_MODES,**WASH_ONLY_MODES,**{k:'normal' for k in OVER_FALLBACK}}
+SMUDGE_MODES={**NATIVE_MODES,**FOREGROUND_MODES,**RGB_FOREGROUND_MODES,**WASH_ONLY_MODES,**{k:'normal' for k in OVER_FALLBACK}}
 EXTENDED_FOREGROUND=tuple(dict.fromkeys(v for v in FOREGROUND_MODES.values() if v not in BLENDS and v not in COMPOSITES))
-COMPOSITES=(*COMPOSITES,*EXTENDED_FOREGROUND)
-WASH_COMPOSITES=(*WASH_COMPOSITES,*EXTENDED_FOREGROUND,*WASH_ONLY_MODES.values())
+COMPOSITES=(*COMPOSITES,*EXTENDED_FOREGROUND,*RGB_FOREGROUND_MODES.values())
+WASH_COMPOSITES=(*WASH_COMPOSITES,*EXTENDED_FOREGROUND,*RGB_FOREGROUND_MODES.values(),*WASH_ONLY_MODES.values())
 WASH_ONLY=tuple(WASH_ONLY_MODES.values())
 def scope193(d,*,clock195=False):
     obj=lambda v:isinstance(v,dict)

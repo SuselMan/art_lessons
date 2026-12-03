@@ -71,7 +71,7 @@ export {hasValidRecordedPenOperation}from './dabCodec.js'
 
 export * from './brushStructurePolicy.js'
 export {nativeMaskComponentStructure} from './independentMask190.js'
-export {colorSmudge193Structure,isColorSmudgeForeground872,isColorSmudgeWashComposite193,type ColorSmudgeForeground872} from './brushColorSmudge193.js'
+export {colorSmudge193Structure,isColorSmudgeForeground872,isColorSmudgeRgbTransfer,isColorSmudgeWashComposite193,type ColorSmudgeForeground872} from './brushColorSmudge193.js'
 export {filterMask192Structure} from './brushFilterMask192.js'
 export {FIXED_FILTER_KERNELS} from './brushFilter.js'
 export {sketch194Structure,spray194Structure} from './brushSketchSpray194.js'

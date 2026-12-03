@@ -186,9 +186,19 @@ class Smudge872ModesTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 with self.assertRaisesRegex(ValueError,'Build-up composite'):self.lower(raw)
                 d=self.lower(raw,wash=True)['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['mixer']['washComposite'],name)
+    def test_rgb_channel_copy_and_normal_maps(self):
+        for raw,mode in (
+            ('copy_red','pixelCopyRed'),('copy_green','pixelCopyGreen'),('copy_blue','pixelCopyBlue'),
+            ('combine_normal','pixelCombineNormal'),('tangent_normalmap','pixelTangentNormalMap'),
+        ):
+            for wash in (False,True):
+                with self.subTest(raw=raw,wash=wash):
+                    d=self.lower(raw,wash=wash)['descriptor']
+                    self.assertTrue(scope193(d))
+                    self.assertEqual(d['mixer']['washComposite' if wash else 'colorRateComposite'],mode)
     def test_unreachable_ids_keep_explicit_reason(self):
         import re
-        for raw in('copy','copy_red','combine_normal','tangent_normalmap','alphadarken','marker','bumpmap'):
+        for raw in('copy','alphadarken','marker','bumpmap'):
             for wash in(False,True):
                 with self.subTest(raw=raw,wash=wash),self.assertRaisesRegex(ValueError,'Unsupported native Color Smudge composite '+re.escape(raw)+': '):self.lower(raw,wash)
     def test_extended_foreground_names_are_shared_brush_blend_codes(self):

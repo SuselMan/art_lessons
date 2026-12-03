@@ -4,16 +4,23 @@ import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
 import {isPixelModuloMode,type PixelModuloMode} from './brushPixelModulo.js'
 /** #872: other RGBA8 GenericSC/HSL/binary ops reused from the Pixel brushBlend bank.
  * Modulo (lookup table) and SAI (GenericSCAlpha) stay Wash merge ops only. */
-export type ColorSmudgeForeground872 = Exclude<MarkerComposite, PixelModuloMode | 'luminositySAI' | 'softLightPhotoshop' | 'copy' | 'behind' | 'greater' | 'dissolve'>
+const channelAndNormalModes = [
+  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
+] as const
+type ColorSmudgeRgbTransfer = typeof channelAndNormalModes[number]
+export function isColorSmudgeRgbTransfer(value: unknown): value is ColorSmudgeRgbTransfer {
+  return (channelAndNormalModes as readonly unknown[]).includes(value)
+}
+export type ColorSmudgeForeground872 = ColorSmudgeRgbTransfer | Exclude<MarkerComposite, PixelModuloMode | 'luminositySAI' | 'softLightPhotoshop' | 'copy' | 'behind' | 'greater' | 'dissolve'>
 const NOT_FOREGROUND872:readonly string[]=['luminositySAI','softLightPhotoshop','copy','behind','greater','dissolve']
-export function isColorSmudgeForeground872(v:unknown):v is ColorSmudgeForeground872 { return isMarkerComposite(v)&&!isPixelModuloMode(v)&&!NOT_FOREGROUND872.includes(v) }
+export function isColorSmudgeForeground872(v:unknown):v is ColorSmudgeForeground872 { return isColorSmudgeRgbTransfer(v)||isMarkerComposite(v)&&!isPixelModuloMode(v)&&!NOT_FOREGROUND872.includes(v) }
 /** 'alphaDarken' is the Wash-only colour-rate op (Krita's indirect painter op). */
 export type ColorSmudgeComposite193 = BrushBlendMode | 'dodge' | 'burn' | 'grainMerge' | 'grainExtract' | 'negation' | 'erase' | 'parallel' | 'behind' | 'alphaDarken' | ColorSmudgeForeground872
 export const COLOR_SMUDGE193_COMPOSITES:readonly ColorSmudgeComposite193[]=[...BRUSH_BLEND_MODES,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind']
 /** Wash merge ops outside BrushBlendMode; rendering.blendMode stays 'normal'. */
-export type ColorSmudgeWashComposite193='grainMerge'|'grainExtract'|'negation'|'parallel'|'behind'|'erase'|Exclude<MarkerComposite,'copy'|'softLightPhotoshop'>
+export type ColorSmudgeWashComposite193=ColorSmudgeRgbTransfer|'grainMerge'|'grainExtract'|'negation'|'parallel'|'behind'|'erase'|Exclude<MarkerComposite,'copy'|'softLightPhotoshop'>
 /** Krita Copy merges whole temporary cells; the smudge scratch has no cell model. */
-export function isColorSmudgeWashComposite193(v:unknown):v is ColorSmudgeWashComposite193 { return (COLOR_SMUDGE193_WASH_COMPOSITES as readonly unknown[]).includes(v)||isMarkerComposite(v)&&v!=='copy'&&v!=='softLightPhotoshop' }
+export function isColorSmudgeWashComposite193(v:unknown):v is ColorSmudgeWashComposite193 { return isColorSmudgeRgbTransfer(v)||(COLOR_SMUDGE193_WASH_COMPOSITES as readonly unknown[]).includes(v)||isMarkerComposite(v)&&v!=='copy'&&v!=='softLightPhotoshop' }
 export const COLOR_SMUDGE193_WASH_COMPOSITES:readonly ColorSmudgeWashComposite193[]=['grainMerge','grainExtract','negation','parallel','behind','erase']
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k))
