@@ -510,15 +510,12 @@ def gih(data, preserve_color=False):
     mode='constant' if all_constant else 'dimensions' if dimensions is not None else sel0
     if mode not in ('random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'):
         raise ValueError('Unsupported GIH selection mode: '+mode)
-    if mode=='incremental' and rank>256:raise ValueError('Unsupported incremental selector rank above 256')
     frames=[];offset=second+1;pixels=0;coloured=False
     for _ in range(count):
         # Krita loads valid frames until exact EOF, then indexes modulo the
         # actual count. Its official fairy-dust pipe declares4 but contains1.
         if offset==len(data) and frames:
             break
-        if mode=='random' and rank>1024 and frames:
-            raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
         if len(frames)>=(1024 if dim!=1 or mode=='random' else 256):
             raise ValueError('GIH actual frame limit')
         if len(data)-offset<20:
@@ -542,12 +539,24 @@ def gih(data, preserve_color=False):
     if mode in ('random','incremental') and decoded_count>1 and (
             rank!=decoded_count or cells//rank!=1):
         stride=cells//rank
-        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(rank))>MAX_PIXELS:
+        slots=rank
+        if not stride and (rank>256 if mode=='incremental' else rank>1024):
+            slots=1
+        elif mode=='incremental' and rank>256:
+            period=decoded_count//math.gcd(decoded_count,stride)
+            # A shorter cycle is exact only when the native rank resets
+            # at a cycle boundary.
+            if rank%period:
+                raise ValueError('Wide Incremental GIH requires a bounded selector period')
+            slots=period
+        elif mode=='random' and rank>1024:
+            raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
+        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(slots))>MAX_PIXELS:
             raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
         # Legacy application is chosen for the whole loaded pipe, before
         # selecting a frame. The selector can make colored frames unreachable.
         resource_has_color = any(has_color(frame) for frame in frames if frame.mode == 'RGBA')
-        frames=[frames[(stride*i)%decoded_count] for i in range(rank)]
+        frames=[frames[(stride*i)%decoded_count] for i in range(slots)]
     if all_constant:
         resource_has_color = any(has_color(frame) for frame in frames)
         frames = frames[:1]

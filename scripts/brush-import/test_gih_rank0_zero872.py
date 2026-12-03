@@ -72,6 +72,16 @@ class Rank0Zero872(unittest.TestCase):
   head='dim:2 ncells:2 rank0:2147483647 rank1:257 sel0:constant sel1:constant'
   result=gih(pipe(2,2,head))
   self.assertEqual((result['mode'],result['decodedCount'],len(result['frames'])),('constant',2,1))
+ def test_wide_incremental_rank_uses_an_exact_short_cycle(self):
+  head=header(258,'rank0:258 sel0:incremental')
+  result=gih(pipe(258,2,head))
+  self.assertEqual((result['selectorRank'],result['decodedCount'],len(result['frames'])),(258,2,2))
+ def test_wide_zero_stride_pipes_retain_the_first_frame(self):
+  for mode in ('incremental','random'):
+   with self.subTest(mode=mode):
+    head=header(2,f'rank0:2147483647 sel0:{mode}')
+    result=gih(pipe(2,2,head))
+    self.assertEqual((result['mode'],result['decodedCount'],len(result['frames'])),(mode,2,1))
  def test_rank_zero_velocity_uses_first_frame_without_movement_gate(self):
   for extra in ('sel0:velocity','rank0:0 sel0:velocity'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
@@ -108,7 +118,7 @@ class Rank0Zero872(unittest.TestCase):
   # 26c0abf15: a rank that does not divide ncells keeps Krita's native stride instead of failing.
   parsed=gih(pipe(6,2,header(6,'rank0:4 sel0:angular')))
   self.assertEqual((parsed['mode'],parsed['selectorRank'],parsed['cells'],len(parsed['frames'])),('angular',4,6,2))
-  for count,extra in [(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(2,'rank0:257 sel0:incremental')]:
+  for count,extra in [(2,'rank0:0 sel0:random'),(2,'rank0:-1 sel0:incremental'),(257,'rank0:257 sel0:incremental')]:
    with self.subTest(extra=extra),self.assertRaises(ValueError):gih(pipe(count,2,header(count,extra)))
  def test_demoted_angular_is_reported_and_never_claimed_supported(self):
   with tempfile.TemporaryDirectory() as tmp:
