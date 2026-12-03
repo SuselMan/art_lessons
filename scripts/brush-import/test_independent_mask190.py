@@ -87,9 +87,11 @@ class IndependentMask190Tests(unittest.TestCase):
      self.assertIn(source,reason)
   with tempfile.TemporaryDirectory() as tmp:
    _,catalog=native(tmp,{'ColorSource/Type':'pattern','MaskingBrush/Preset/ColorSource/Type':'plain'})
-   reason=catalog.skipped[0]['reasons'][0]
-   self.assertIn('colorSource: Krita color source pattern',reason)
-   self.assertNotIn('masking.colorSource',reason)
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertEqual(root['behavior']['colorSource'],{'version':1,'kind':'pattern'})
+   self.assertNotIn('colorSource',root['behavior']['dual']['brush']['behavior'])
+   self.assertTrue(independent_mask190_scope(root))
  def test_masking_pattern_fallback_mixes_white_with_black(self):
   with tempfile.TemporaryDirectory() as tmp:
    _,catalog=native(tmp,{

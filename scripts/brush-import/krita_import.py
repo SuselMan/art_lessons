@@ -3789,7 +3789,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('colorSourceColorOptions','Krita '+color_source+' ignores HSV and Darken transformations; those options have no effect.','supported'))
         old_version=d['version'];d['version']=290
         from pixel_color_source290 import pixel_color_source290_scope
-        if old_version<188 and not COMPONENT190.get() and pixel_color_source290_scope(d):
+        if COMPONENT190.get():
+            from independent_mask190 import mask_primary_color_source
+            source_supported=not _masking_painter and mask_primary_color_source(d)
+            d['version']=old_version
+        else:
+            source_supported=pixel_color_source290_scope(d)
+        if old_version<188 and source_supported:
             # Krita draws three generate(0,255) values per dab, but syncs resources twice per dab
             # (queue and async job), so its own sequence is not reproducible; the distribution is.
             note=compatibility(*{

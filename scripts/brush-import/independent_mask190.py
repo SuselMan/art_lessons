@@ -12,6 +12,11 @@ OTHER_ENGINES=('mixer','spray','sketch','bristle','curveTrace','hatching','grid'
 def uses_native_mask190_controls(v):
     if isinstance(v,dict):return v.get('control')=='pressureIn'or any(uses_native_mask190_controls(x)for k,x in v.items()if k!='dual')
     return isinstance(v,list)and any(uses_native_mask190_controls(x)for x in v)
+def mask_primary_color_source(d):
+    from pixel_color_source290 import pixel_color_source290_scope
+    pigment={k:v for k,v in d['behavior'].items() if k not in ('dual','strokeInput','sequentialRandom')}
+    return pixel_color_source290_scope({**d,'version':290,'behavior':pigment})
+
 def component190(d,root=False,revision=190):
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=revision or d.get('model')!='stamp'or any(k in d for k in OTHER_ENGINES):return False
     tip=d.get('tip');b=d.get('behavior')
@@ -23,9 +28,11 @@ def component190(d,root=False,revision=190):
         if revision!=190 or not pixel_alignment_tip(tip):return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if 'colorMix' in b and (revision!=190 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
-    if 'colorSource' in b:
+    if root and 'colorSource' in b:
+        if revision!=190 or not mask_primary_color_source(d):return False
+    if not root and 'colorSource' in b:
         source=b['colorSource']
-        if (root or revision!=190 or not isinstance(source,dict) or set(source)!={'version','kind'}
+        if (revision!=190 or not isinstance(source,dict) or set(source)!={'version','kind'}
                 or type(source['version']) is not int or source['version']!=1
                 or source['kind'] not in ('uniformRandom','totalRandom') or 'colorMix' in b
                 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
@@ -142,7 +149,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
                    and 'dual' not in b and isinstance(b.get('spacing'), dict)
                    and set(b['spacing']) == {'mode','coefficient','isotropic'}
                    and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
-    if 'colorSource' in b and (parent is None or d['version']!=190 or not component190(d)):
+    if 'colorSource' in b and (d['version']!=190 or not component190(d,root=parent is None)):
         raise ValueError('Invalid native masking colour source')
     if 'colorMix' in b:
         mix=b['colorMix']

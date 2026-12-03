@@ -1,3 +1,4 @@
+import {hasPixelColorSource290Scope} from './brushColorSource290.js'
 import {hasPixelAlignmentTip} from './brushPixelAlignment.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBrushBehavior} from './brushBehavior.js'
@@ -31,7 +32,14 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  if(typeof tip.kind!=='string'||!['round','procedural','bitmap'].includes(tip.kind)||!stationary&&record(tip.profile)&&tip.profile.kind==='circleBand')return false
  if(!isBrushBehavior(b,false,stationary&&record(tip.profile)&&tip.profile.kind==='circleBand'))return false
  if(b.colorMix!==undefined&&(revision!==190||['color','material','animation','imageSampling'].some(k=>tip[k]!==undefined)))return false
- if(b.colorSource!==undefined&&(root||revision!==190||!record(b.colorSource)
+ if(root&&b.colorSource!==undefined){
+  const pigment={...b}
+  delete pigment.dual
+  delete pigment.strokeInput
+  delete pigment.sequentialRandom
+  if(revision!==190||!hasPixelColorSource290Scope({...value,version:290,behavior:pigment}))return false
+ }
+ if(!root&&b.colorSource!==undefined&&(revision!==190||!record(b.colorSource)
    ||!['uniformRandom','totalRandom'].includes(String(b.colorSource.kind))||b.colorMix!==undefined
    ||['color','material','animation','imageSampling'].some(k=>tip[k]!==undefined)))return false
  if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}

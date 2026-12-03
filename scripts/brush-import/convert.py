@@ -1219,9 +1219,10 @@ def portable_bundle(path,catalog):
         source290=d.get('behavior') if isinstance(d,dict) else None
         if isinstance(d,dict) and (d.get('version')==290 or isinstance(source290,dict) and 'colorSource' in source290):
             from pixel_color_source290 import pixel_color_source290_scope
-            if depth and d.get('version')==190:
-                from independent_mask190 import component190
-                if not component190(d):raise ValueError('Invalid native masking colour source')
+            if d.get('version')==190:
+                from independent_mask190 import component190, independent_mask190_scope
+                if not (component190(d) if depth else independent_mask190_scope(d)):
+                    raise ValueError('Invalid native masking colour source')
             elif depth or not pixel_color_source290_scope(d):
                 raise ValueError('Invalid Pixel ColorSource290 scope')
             mix=source290['colorSource'].get('mix')
