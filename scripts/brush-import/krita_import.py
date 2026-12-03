@@ -35,7 +35,7 @@ from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finaliz
 from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
 from sensor_curves import sensor_nodes, effective_curves, sensor_flag, ordered_sensor_controls
-from curve_transfer import native_transfer,scaled_curve
+from curve_transfer import native_sensor_transfer,native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import drawing_angle_flag, drawing_angle_offset
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
@@ -755,7 +755,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
             limit = 1000000 if name == 'fade' else 2147483647
             if not 1 <= period <= limit:
                 notes.append(compatibility(option+'Sensor','Invalid or out-of-range '+name+' duration/length; sensor unsupported.','unsupported'));continue
-        transfer=native_transfer(curve)
+        transfer=native_sensor_transfer(curve)
         if len(controls)>=(16 if compound or option=='Rotation' else 4):
             notes.append(compatibility(option+'Sensor','More than four active supported sensors; excess controls unsupported.','unsupported'));continue
         source_ids.append(name)
@@ -2651,7 +2651,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and sensor_curve_mode(params.get('RotationcurveMode'))==0 and -1<=strength<=1):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
-        transfer=native_transfer(curve)
+        transfer=native_sensor_transfer(curve)
         transform=lambda value:.5+strength*(value-.5)
         if isinstance(transfer,list): mapped=[[x,transform(y)] for x,y in transfer]
         else:
@@ -2666,7 +2666,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and sensor_curve_mode(params.get('RotationcurveMode'))==0):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
-        if native_transfer(curve)==[[0,0],[1,1]] and not drawing_angle_flag(node,'lockedAngleMode')and not(COMPONENT190.get()and drawing_angle_flag(node,'fanCornersEnabled')):
+        if native_sensor_transfer(curve)==[[0,0],[1,1]] and not drawing_angle_flag(node,'lockedAngleMode')and not(COMPONENT190.get()and drawing_angle_flag(node,'fanCornersEnabled')):
             offset=drawing_angle_offset(node)
             if -360<=offset<=360:
                 d['tip']['angle']=math.remainder(d['tip']['angle']+math.radians(offset),2*math.pi)
@@ -3105,7 +3105,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if stroke_input:
             child_params={key[len(prefix):]:value for key,value in params.items() if key.startswith(prefix)}
             try:
-                if stroke_input_policy(child_params,xml,native_transfer) is not None:
+                if stroke_input_policy(child_params,xml,native_sensor_transfer) is not None:
                     notes.append(compatibility('masking.strokeInput','Independent child input law is not executed; source policy not emitted.','unsupported'))
             except ValueError as error:
                 notes.append(compatibility('masking.strokeInput',str(error),'unsupported'))
@@ -3114,8 +3114,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # identity/unlocked/no-fan DrawingAngle. Never invent a root carrier.
         child_params={key[len(prefix):]:value for key,value in params.items()if key.startswith(prefix)}
         try:
-            root_policy=stroke_input_policy(params,xml,native_transfer)
-            child_policy=stroke_input_policy(child_params,xml,native_transfer)
+            root_policy=stroke_input_policy(params,xml,native_sensor_transfer)
+            child_policy=stroke_input_policy(child_params,xml,native_sensor_transfer)
         except ValueError:
             root_policy=child_policy=None
         identity_policy={'version':1,'initialDirection':'cursorHistory'}
@@ -3224,7 +3224,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     d['behavior']=behavior
     if stroke_input:
         try:
-            input_policy=stroke_input_policy(params,xml,native_transfer)
+            input_policy=stroke_input_policy(params,xml,native_sensor_transfer)
             if input_policy is not None:
                 # Do not opt in when the existing rendering lowering did not retain this source sensor.
                 if behavior.get('rotation') != {'follow':1,'random':'none'}:
@@ -3237,7 +3237,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # GIH selection uses DrawingAngle even without an active Rotation sensor.
         # Enable the existing author capture by default, never a test-only CLI opt-in.
         if not COMPONENT190.get()and enabled(params.get('PressureRotation')):
-            policy=stroke_input_policy(params,xml,native_transfer)
+            policy=stroke_input_policy(params,xml,native_sensor_transfer)
             if policy is None or policy.get('fanCorners') or behavior.get('rotation')!={'follow':1,'random':'none'}:raise ValueError('Angular GIH active rotation requires identity unlocked DrawingAngle without fan')
         behavior.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
         notes.append(compatibility('gihAngular','Captured DrawingAngle chooses floor(normalize(angle+135deg)/360deg*rank), modulo actual frames. Movement >=.5 is measured per logical attempt, including rejected attempts. The recorded cursor policy controls the first request; input interpolation and float-vector threshold rounding may differ.','supported'))

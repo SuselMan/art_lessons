@@ -34,6 +34,15 @@ class CommonSensorCurves(unittest.TestCase):
         self.assertEqual([c['control'] for c in controls], ['speed', 'pressure'])
         self.assertEqual([c['curve'] for c in controls], [native_transfer('0,1;1,0;')] * 2)
 
+    def test_malformed_sensor_coordinates_restore_identity_but_singular_knots_fail(self):
+        for curve in ('0,0;.5;1,1;', '0,0;not-a-number,.5;1,1;'):
+            with self.subTest(curve=curve):
+                params = {'SizeSensor': f'<params id="pressure"><curve>{curve}</curve></params>'}
+                self.assertEqual(sensor_controls(params, 'Size', [])[0]['curve'], [[0,0],[1,1]])
+        params = {'SizeSensor': '<params id="pressure"><curve>0,0;0,1;</curve></params>'}
+        with self.assertRaises(ValueError):
+            sensor_controls(params, 'Size', [])
+
     def test_empty_list_loads_pressure_with_legacy_curve_and_roundtrips(self):
         settings = ('<param name="PaintOpAction">1</param><param name="PressureThickness">true</param>'
                     '<param name="ThicknessSensor"><![CDATA[<params id="sensorslist"/>]]></param>'

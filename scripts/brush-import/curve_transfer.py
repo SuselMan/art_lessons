@@ -8,6 +8,10 @@ import bisect
 import math
 
 
+class _MalformedCurvePoint(ValueError):
+    """A missing or unreadable coordinate triggers Krita’s identity fallback."""
+
+
 def natural_run(points):
     count=len(points)
     if count==1:
@@ -40,8 +44,11 @@ def native_transfer(text, sample_count=256):
     points=[];corners=[]
     for record in records:
         if len(record)<2:
-            raise ValueError('Invalid Krita curve point')
-        x,y=map(float,record[:2])
+            raise _MalformedCurvePoint('Missing Krita curve coordinate')
+        try:
+            x,y=map(float,record[:2])
+        except ValueError as error:
+            raise _MalformedCurvePoint('Unreadable Krita curve coordinate') from error
         if not math.isfinite(x) or not math.isfinite(y) or not 0<=x<=1 or not 0<=y<=1 or (points and x<=points[-1][0]):
             raise ValueError('Invalid or unordered Krita curve point')
         if points and x-points[-1][0]<1e-12:
@@ -64,6 +71,14 @@ def native_transfer(text, sample_count=256):
             raise ValueError('Nonfinite Krita spline transfer')
         samples.append(max(0,min(1,value)))
     return {'kind':'uniform','samples':samples,'endpointEpsilon':1e-6,'preserveInputSign':True}
+
+
+def native_sensor_transfer(text):
+    """Compile the active sensor response, including KisCubicCurve recovery."""
+    try:
+        return native_transfer(text)
+    except _MalformedCurvePoint:
+        return [[0,0],[1,1]]
 
 
 def scaled_curve(curve,factor):
