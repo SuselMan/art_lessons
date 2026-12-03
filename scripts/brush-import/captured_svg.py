@@ -447,7 +447,7 @@ def _scale_glyph_stroke(node, style, scale):
     node.set('stroke-dashoffset', str(offset))
 
 
-def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions):
+def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions, font_lookups):
     glyph_count = 0
     glyph_bytes = 0
     occurrences = 0
@@ -459,7 +459,7 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
     def inherit(node, style):
         result = {**style, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
         if 'font-family' in node.attrib:
-            family = node.get('font-family')
+            family = font_lookups[node]
             # Qt binds an embedded font when parsing the declaration.
             result['embedded-font'] = family if family in fonts and fonts[family][2] < positions[node] else None
         return result
@@ -614,6 +614,7 @@ def sanitize_svg(data,policy):
     selector_nodes = {}
     last_sibling = {}
     selector_visits = [0]
+    font_lookups = {}
     depths = {}
     image_pixels = {}
     normalized_image_size = 0
@@ -701,10 +702,14 @@ def sanitize_svg(data,policy):
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
             if key in TEXT_ATTRS and tag in FONT_STYLE_TAGS:
+                original_value = value
                 value = value.strip()
                 if value == 'inherit':
                     continue  # Both native SVG and the sanitized tree use the parent declaration.
                 if key == 'font-family':
+                    # QSvgHandler looks up the SVG font before trimming its presentation value.
+                    if fonts:
+                        font_lookups[node] = original_value
                     if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
                         value = value[1:-1]
                     if not FONT_NAME.fullmatch(value):
@@ -771,7 +776,7 @@ def sanitize_svg(data,policy):
         graph[node].append(target)
     if fonts:
         patterns = dict.fromkeys(ids[ref] for _, ref, kind in refs if kind == 'paint' and ids[ref].tag == 'pattern')
-        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions)
+        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions, font_lookups)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
         if any(target not in graph for node, target in use_targets.items() if node in graph):
