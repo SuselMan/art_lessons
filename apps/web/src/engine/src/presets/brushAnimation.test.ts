@@ -106,6 +106,14 @@ describe('revision91 native pipe selectors',()=>{
       expect(brushAnimationIndex(b.tip,123,19,0,pressure)).toBe(expected)
     }
   })
+  it('uses the full native int range for a short velocity pipe', () => {
+    const b = brush()
+    for (const rank of [257, 2147483647]) {
+      b.tip.animation = {mode:'velocity', frames, rank, nativePipeCells:rank}
+      // The native cap of 3 saturates at the declared rank before EOF modulo.
+      expect(brushAnimationIndex(b.tip, 0, 0, 0, 1, 1)).toBe(rank % frames.length)
+    }
+  })
   it('represents a four-cell rank-two pressure pipe with native strided frames',()=>{
     const b=selected('pressure',2), selectedCells=[0,2]
     b.tip.animation!.frames=frames.slice(0,2)

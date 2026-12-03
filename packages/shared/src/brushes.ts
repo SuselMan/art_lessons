@@ -981,7 +981,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || (animation.mode==='xtilt'||animation.mode==='ytilt') && (Number(d.version)<112||animation.roundingPolicy!=='qt5-half-up-v1'||!numberIn(animation.rank,2,256)||!Number.isInteger(animation.rank))
         || animation.mode!=='dimensions'&&animation.mode!=='xtilt'&&animation.mode!=='ytilt'&&animation.roundingPolicy!==undefined
         || animation.mode!=='dimensions'&&animation.mode!=='angular' && animation.cursorPolicy!==undefined
-        || (animation.mode==='dimensions'||animation.mode==='angular'||animation.mode==='xtilt'||animation.mode==='ytilt' ? false : animation.mode==='pressure'||animation.mode==='velocity' ? !numberIn(animation.rank,1,animation.mode==='velocity'?256:2147483647)||!Number.isInteger(animation.rank) : animation.rank!==undefined)
+        || (animation.mode==='dimensions'||animation.mode==='angular'||animation.mode==='xtilt'||animation.mode==='ytilt' ? false : animation.mode==='pressure'||animation.mode==='velocity' ? !numberIn(animation.rank,1,2147483647)||!Number.isInteger(animation.rank) : animation.rank!==undefined)
         || !Array.isArray(animation.frames) || animation.frames.length < (animation.mode==='dimensions'||animation.mode==='angular'?1:2) || animation.frames.length > (animation.mode==='dimensions'||animation.mode==='random'?1024:256)
         || !animation.frames.every(ref) || animation.frames[0] !== d.tip.mask) return false
       if(animation.mode==='dimensions'){

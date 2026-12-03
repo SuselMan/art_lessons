@@ -552,7 +552,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   }
   if(animation.mode==='velocity'){
     const rank=animation.rank
-    if(!Number.isInteger(rank)||rank===undefined||rank<1||rank>256||normalizedSpeed===undefined||!Number.isFinite(normalizedSpeed)||normalizedSpeed<0||normalizedSpeed>1)throw Error('Invalid GIH captured velocity input')
+    if(!Number.isInteger(rank)||rank===undefined||rank<1||rank>2147483647||normalizedSpeed===undefined||!Number.isFinite(normalizedSpeed)||normalizedSpeed<0||normalizedSpeed>1)throw Error('Invalid GIH captured velocity input')
     const index=gihVelocityIndex(normalizedSpeed,rank)
     return ((index*stride)>>>0)%animation.frames.length
   }

@@ -148,7 +148,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
             if dims is not None or'randomPolicy'in animation:raise ValueError('Unexpected190 flat tensor metadata')
             rank=animation.get('rank')
             if mode in('pressure','velocity','angular','xtilt','ytilt'):
-                if type(rank)is not int or not(2 if mode in('angular','xtilt','ytilt')else 1)<=rank<=(2147483647 if mode=='pressure'else 256):raise ValueError('Invalid190 rank')
+                if type(rank)is not int or not(2 if mode in('angular','xtilt','ytilt')else 1)<=rank<=(2147483647 if mode in ('pressure','velocity') else 256):raise ValueError('Invalid190 rank')
             elif rank is not None:raise ValueError('Unexpected190 rank')
         if ('angular'in modes and animation.get('cursorPolicy')not in('first-request-v1','stroke-origin-v1'))or('angular'not in modes and'cursorPolicy'in animation):raise ValueError('Invalid190 angular cursor')
         if (any(x in modes for x in('xtilt','ytilt'))and animation.get('roundingPolicy')!='qt5-half-up-v1')or(not any(x in modes for x in('xtilt','ytilt'))and'roundingPolicy'in animation):raise ValueError('Invalid190 tilt rounding')

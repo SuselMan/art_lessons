@@ -39,6 +39,16 @@ class Rank0Zero872(unittest.TestCase):
     self.assertNotIn('selectorRank',result)
     self.assertEqual(result['rankZeroDemotion']['declaredMode'],extra.split('sel0:')[1])
     self.assertEqual(result['rankZeroDemotion']['declaredRank'],0)
+ def test_velocity_rank_is_independent_of_actual_frame_count(self):
+  for rank in (257, 2147483647):
+   with self.subTest(rank=rank), tempfile.TemporaryDirectory() as tmp:
+    head=header(rank,f'rank0:{rank} sel0:velocity')
+    result=gih(pipe(rank,2,head))
+    self.assertEqual((result['mode'],result['decodedCount']),('velocity',2))
+    catalog=imported(tmp,(rank,head))
+    self.assertEqual(catalog.skipped,[])
+    animation=catalog.brushes[0]['descriptor']['tip']['animation']
+    self.assertEqual((animation['rank'],len(animation['frames'])),(rank,2))
  def test_rank_zero_velocity_uses_first_frame_without_movement_gate(self):
   for extra in ('sel0:velocity','rank0:0 sel0:velocity'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
