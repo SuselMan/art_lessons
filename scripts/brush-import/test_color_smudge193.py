@@ -181,10 +181,10 @@ class Smudge872ModesTests(unittest.TestCase):
                     r=self.lower(raw,wash);d=r['descriptor']
                     self.assertEqual(d['mixer']['colorRateComposite'],'alphaDarken'if wash else'normal');self.assertEqual(d['behavior']['rendering']['blendMode'],'normal');self.assertNotIn('washComposite',d['mixer'])
                     self.assertIn('compositeOverFallback',[n['feature']for n in r['compatibility']])
-    def test_wash_only_merge_ops(self):
-        for raw,name in(('modulo','modulo'),('luminosity_sai','luminositySAI'),('greater','greater'),('dissolve','dissolve')):
+    def test_modulo_and_dissolve_composites(self):
+        for raw,name in(('modulo','modulo'),('dissolve','dissolve')):
             with self.subTest(raw=raw):
-                with self.assertRaisesRegex(ValueError,'Build-up composite'):self.lower(raw)
+                self.assertEqual(self.lower(raw)['descriptor']['mixer']['colorRateComposite'],name)
                 d=self.lower(raw,wash=True)['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['mixer']['washComposite'],name)
     def test_rgb_channel_copy_and_normal_maps(self):
         for raw,mode in (
@@ -196,11 +196,21 @@ class Smudge872ModesTests(unittest.TestCase):
                     d=self.lower(raw,wash=wash)['descriptor']
                     self.assertTrue(scope193(d))
                     self.assertEqual(d['mixer']['washComposite' if wash else 'colorRateComposite'],mode)
-    def test_unreachable_ids_keep_explicit_reason(self):
-        import re
-        for raw in('copy','alphadarken','marker','bumpmap'):
-            for wash in(False,True):
-                with self.subTest(raw=raw,wash=wash),self.assertRaisesRegex(ValueError,'Unsupported native Color Smudge composite '+re.escape(raw)+': '):self.lower(raw,wash)
+    def test_alpha_and_luminance_composites(self):
+        for raw,mode,merge in (
+            ('copy','pixelCopy','pixelCopy'),('in','pixelIn','pixelIn'),
+            ('out','pixelOut','pixelOut'),('bumpmap','pixelBumpmap','pixelBumpmap'),
+            ('destination-in','pixelDestinationIn','pixelDestinationIn'),
+            ('destination-atop','pixelDestinationAtop','pixelDestinationAtop'),
+            ('alphadarken','pixelAlphaDarken','pixelAlphaDarken'),
+            ('marker','pixelMarker','pixelMarker'),
+            ('soft_light','softLightPhotoshop','softLightPhotoshop'),
+            ('greater','pixelGreater','greater'),
+            ('luminosity_sai','luminositySAI','luminositySAI'),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.lower(raw)['descriptor']['mixer']['colorRateComposite'],mode)
+                self.assertEqual(self.lower(raw,wash=True)['descriptor']['mixer']['washComposite'],merge)
     def test_extended_foreground_names_are_shared_brush_blend_codes(self):
         import re
         from color_smudge193 import EXTENDED_FOREGROUND

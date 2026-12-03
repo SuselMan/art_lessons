@@ -778,7 +778,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     else if(marker)this.prepareCompositeEffects(markerCompositeProgram(marker)==='native194')
     else if(rgbTransfer||blendMode==='hardMixPhotoshop'||blendMode==='kritaHardMix'){this.prepareCompositeEffects();extended=this.extendedComposite}
     this.protectTextures(['g:cloud','g:grit'])
-    this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase')
+    const rawAlpha=op==='pixelCopy'||op==='pixelIn'||op==='pixelOut'||op==='pixelBumpmap'||op==='pixelAlphaDarken'||op==='pixelMarker'
+    this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase',rawAlpha?[opacity,1,opacity]:undefined)
   }
   private presentCloneCells(target:BrushTarget,dirty:BrushBounds,scratch:BehaviorScratch,brush:BrushDescriptor,opacity:number,seed:number):void{
     // Krita merges the temporary device region, including transparency

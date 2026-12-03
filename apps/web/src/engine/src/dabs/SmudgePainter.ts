@@ -602,11 +602,29 @@ export class SmudgePainter {
     const washOpacity=wash&&dabs.length?Math.max(0,Math.min(1,dabs[0].opacity)):1
     if(wash){dabs=dabs.map(dab=>({...dab,opacity:1}));if(prevDab)prevDab={...prevDab,opacity:1}}
     let washDirty:WorldRect|undefined
+    const washOp=paint?.brush?.mixer?.washComposite
+    const sparseWash=washOp==='pixelCopy'||washOp==='pixelDestinationIn'||washOp==='pixelDestinationAtop'||washOp==='pixelIn'
+    const washCells=new Map<string,WorldRect>()
+    const markWashPainted=(rect:WorldRect):void=>{
+      if(sparseWash){
+        const cell=64
+        for(let y=Math.floor(rect.minY/cell)*cell;y<rect.maxY;y+=cell){
+          for(let x=Math.floor(rect.minX/cell)*cell;x<rect.maxX;x+=cell){
+            washCells.set(`${x},${y}`,{minX:x,minY:y,maxX:x+cell,maxY:y+cell})
+          }
+        }
+        return
+      }
+      washDirty=washDirty?{
+        minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),
+        maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY),
+      }:{...rect}
+    }
     const washTiles=(rect:WorldRect)=>target.resolveForPaint(rect).map(tile=>({...tile,buffer:washScratch!.getOrCreate(tile.buffer).coverage}))
     const layer:SmudgeLayer=wash ? {
       resolveForPaint:washTiles,
       resolveForRead:washTiles,
-      markContentPainted:rect=>{washDirty=washDirty?{minX:Math.min(washDirty.minX,rect.minX),minY:Math.min(washDirty.minY,rect.minY),maxX:Math.max(washDirty.maxX,rect.maxX),maxY:Math.max(washDirty.maxY,rect.maxY)}:{...rect}},
+      markContentPainted:markWashPainted,
     } : material ? {
       resolveForPaint:rect=>target.resolveForPaint(rect).map(tile=>{
         const color=tile.buffer.ensureColorSmudge().color;materialOwners.set(color,tile)
@@ -637,12 +655,12 @@ export class SmudgePainter {
       else this.applyDab(layer, dab, 0, userId, paint)
       prev = dab
     }
-    if(wash&&washDirty){
-      for(const tile of target.resolveForPaint(washDirty)){
+    for(const bounds of washDirty?[washDirty]:washCells.values()){
+      for(const tile of target.resolveForPaint(bounds)){
         const entry=washScratch!.peek(tile.buffer)
-        if(entry)this.ctx.presentColorSmudgeWash!(tile,washDirty,entry.original,entry.coverage,paint!.brush!,washOpacity)
+        if(entry)this.ctx.presentColorSmudgeWash!(tile,bounds,entry.original,entry.coverage,paint!.brush!,washOpacity)
       }
-      target.markContentPainted(washDirty)
+      target.markContentPainted(bounds)
     }
     } catch(error) { failed=true;throw error }
     finally {
@@ -1812,6 +1830,9 @@ export class SmudgePainter {
     }
     if(brush&&usesNativeSmudgeFeatures(brush)&&wet){
       const profile=brush.tip.profile,ry=(wet.sourceRadius??radius)*(wet.maskScale??1),rx=ry*(wet.sourceAspect??wet.stamp.aspect)
+      if(brush.mixer?.colorRateComposite==='dissolve'){
+        gl.uniform3f(u.u_smudgeDissolve,tile.originX,tile.originY,brushDabSeed(dab.x,dab.y,dab.pressure)%4093)
+      }
       gl.uniform1f(u.u_generatorAngle193,wet.sourceAngle??wet.stamp.angle)
       gl.uniform2f(u.u_generatorCenter193,dab.x-tile.originX,dab.y-tile.originY)
       gl.uniform4f(u.u_tipSoftnessBasis,...brushTipSoftnessBasisUniforms(brush.tip))

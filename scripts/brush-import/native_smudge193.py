@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
-from color_smudge193 import BLENDS,COMPONENT193,SMUDGE_MODES,REJECTED_MODES,WASH_ONLY,validate_smudge193
+from color_smudge193 import BLENDS,COMPONENT193,SMUDGE_MODES,WASH_MERGE_ALIASES,validate_smudge193
 
 def lower_smudge193(data,name,catalog,external,impl,options):
     from krita_import import xml,enabled,numeric,preset_preview,_qt_guard_text
@@ -22,7 +22,6 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     erase_text=_qt_guard_text(erase_node)
     if erase_text is not None and erase_text.lower() not in ('','0','false','1','true'):raise ValueError('Unsupported Color Smudge EraserMode encoding')
     if enabled(erase_text)or enabled(params.get('Krita/erase')):composite='erase'
-    if composite is None and raw_mode in REJECTED_MODES:raise ValueError('Unsupported native Color Smudge composite '+raw_mode+': '+REJECTED_MODES[raw_mode])
     if composite is None:raise ValueError('Unknown native Color Smudge composite: '+raw_mode)
     # KisBrushBasedPaintOpSettings::paintIncremental(): any present non-BUILDUP action is Wash.
     action_node=next((p for p in root.findall('param') if p.get('name')=='PaintOpAction'),None)
@@ -61,7 +60,6 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     d=result['descriptor'];d['version']=193;m=d.get('mixer',{});b=d['behavior']
     if m.get('source')not in('previousCanvas','projectionCanvas'):raise ValueError('Smudge193 missing actual canvas strategy')
     m['colorRateComposite']=composite;b['rendering']['blendMode']='normal';b['rendering']['accumulation']='directOver'
-    if composite in WASH_ONLY and not wash:raise ValueError('Unsupported native Color Smudge Build-up composite '+raw_mode+': modulo/SAI/greater/dissolve are not GenericSC foreground ops')
     if wash:
         # KisPainterBasedStrokeStrategy drops the interstroke factory for indirect strokes,
         # so KisColorSmudgeStrategyLightness has no overlay device to read (null in Krita).
@@ -69,7 +67,7 @@ def lower_smudge193(data,name,catalog,external,impl,options):
         # Colour rate uses the indirect painter op; the preset op (eraser included) merges the stroke.
         m['colorRateComposite']='alphaDarken';b['rendering']['accumulation']='alphaDarken'
         if composite in BLENDS:b['rendering']['blendMode']=composite
-        else:m['washComposite']=composite
+        else:m['washComposite']=WASH_MERGE_ALIASES.get(composite,composite)
     if composite=='erase'and not wash:b['erase']=True
     b.setdefault('strokeInput',{'version':1,'initialDirection':'cursorHistory'})
     d['flow']=1;d['flowPer']='stamp';d['flowByPressure']=[[0,1],[1,1]]
@@ -88,8 +86,8 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     result['compatibility'].append(compatibility('colorSmudge193','Whole native Color Smudge keeps existing legacy/modern/unshaded-height feedback. Captured composite applies only to foreground Color Rate; final transfer is unchanged. Native Pixel Flow/Softness/Sharpness are ignored. Original tip geometry, per-request selectors and captured source inputs remain independent. Qt/ICC/U8/native RNG identity is not claimed.','supported'))
     if wash:
         result['compatibility'].append(compatibility('colorSmudgePaintingMode','Saved Wash: dabs smudge an empty stroke-local scratch with alpha-darken colour rate and unit dab opacity; the scratch is merged once with the preset composite and opacity, as Krita does.','supported'))
-    if composite in WASH_ONLY:
-        result['compatibility'].append(compatibility('smudgeWashMerge','Wash merges the smudge scratch with the existing '+composite+' Pixel composite; native integer rounding'+(' and dissolve RNG' if composite=='dissolve' else '')+' identity is not claimed.'))
+    if composite=='dissolve':
+        result['compatibility'].append(compatibility('smudgeDissolve','Dissolve uses a replay-stable coordinate hash for native byte-probability replacement. Krita RNG identity is not claimed.'))
     if composite=='parallel':
         result['compatibility'].append(compatibility('smudgeParallel','Parallel foreground uses the harmonic-mean blend in the existing shader; native integer rounding and colour-space identity are not claimed.'))
     if 'sourceGeometry'in d['tip']:
