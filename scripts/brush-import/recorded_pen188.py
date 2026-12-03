@@ -48,16 +48,28 @@ def recorded_pen188_scope(d):
   return control in (('barrelRotation','tiltDirection') if additive else
                      ('pressure','off','tangentialPressure','perspective','kritaXTiltDegrees',
                       'kritaYTiltDegrees','kritaDeclination')+(('pressureIn',) if pressure_history else ()))
+ def valid_absolute(absolute):
+  from portable_dynamics import validate_portable_dynamics
+  if not isinstance(absolute, dict):
+   return False
+  try:
+   validate_portable_dynamics([{'control':'off','minimum':0,'jitter':0,'combine':{
+       'mode':'product','scaling':[],'additive':[],'absolute':absolute}}])
+  except (ValueError, KeyError):
+   return False
+  return True
  def response(v):
   if not isinstance(v,dict):return False
   if 'combine'not in v:return leaf(v,False,pressure_history=True)
   c=v['combine']
   return (set(v)=={'control','minimum','jitter','combine'} and v['control']=='off'
           and v['minimum']==0 and v['jitter']==0 and isinstance(c,dict)
-          and not set(c)-{'mode','scaling','additive','constant'}
+          and not set(c)-{'mode','scaling','additive','constant','absolute'}
           and c.get('mode') in ('product','sum','max','min','difference')
           and isinstance(c.get('scaling'),list) and isinstance(c.get('additive'),list)
-          and 1<=len(c['scaling'])+len(c['additive'])<=10
+          and 0<=len(c['scaling'])+len(c['additive'])<=10
+          and (bool(c['scaling'] or c['additive']) or 'absolute' in c)
+          and ('absolute' not in c or valid_absolute(c['absolute']))
           and all(leaf(x,False,pressure_history=True) for x in c['scaling'])
           and sum(x.get('control')=='pressureIn' for x in c['scaling'])<=1
           and all(leaf(x,True) for x in c['additive'])
@@ -75,22 +87,20 @@ def recorded_pen188_scope(d):
    c=rot['composition']
    if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode','absolute'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False,pressure_history=True)for x in c['scaling'])or sum(x.get('control')=='pressureIn' for x in c['scaling'])>1):return False
  composition = b.get('rotation', {}).get('composition', {})
- absolute = composition.get('absolute')
+ rotation_absolute = 'absolute' in composition
+ size_like_absolute = any('absolute' in control.get('combine', {})
+                          for controls in b.get('modulations', {}).values() for control in controls)
+ if rotation_absolute and not valid_absolute(composition['absolute']):
+  return False
  input_policy = b.get('strokeInput')
- if 'strokeInput' in b or 'absolute' in composition:
+ if 'strokeInput' in b or rotation_absolute or size_like_absolute:
   if (not isinstance(input_policy, dict) or set(input_policy) - {'version','initialDirection','fanCorners'}
       or type(input_policy.get('version')) is not int or input_policy['version'] != 1
-      or input_policy.get('initialDirection') != 'cursorHistory' or absolute is None):
+      or input_policy.get('initialDirection') != 'cursorHistory' or not (rotation_absolute or size_like_absolute)):
    return False
   fan = input_policy.get('fanCorners')
-  if 'fanCorners' in input_policy and (not isinstance(fan, dict) or set(fan) != {'stepDegrees'}
+  if 'fanCorners' in input_policy and (not rotation_absolute or not isinstance(fan, dict) or set(fan) != {'stepDegrees'}
       or type(fan['stepDegrees']) is not int or not 5 <= fan['stepDegrees'] <= 90):
-   return False
-  from portable_dynamics import validate_portable_dynamics
-  try:
-   validate_portable_dynamics([{'control':'off','minimum':0,'jitter':0,'combine':{
-       'mode':'product','scaling':[],'additive':[],'absolute':absolute}}])
-  except (ValueError, KeyError):
    return False
  return True
 def validate_recorded_pen188(d,depth=0):

@@ -114,6 +114,23 @@ class RecordedPen188Tests(unittest.TestCase):
    del behavior['sequentialRandom']
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_size_preserves_drawing_angle_with_recorded_pen(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="drawingangle" angleOffset="15" lockedAngleMode="1"/>'
+            '<ChildSensor id="rotation"/><ChildSensor id="pressurein"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', sensor)
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   behavior = descriptor['behavior']
+   self.assertEqual(behavior['strokeInput'], {'version': 1, 'initialDirection': 'cursorHistory'})
+   size = behavior['modulations']['size'][0]['combine']
+   self.assertEqual(size['absolute'], {'locked': True, 'angleOffset': 15, 'curve': [[0, 0], [1, 1]]})
+   self.assertEqual([x['control'] for x in size['scaling']], ['pressureIn'])
+   self.assertEqual([x['control'] for x in size['additive']], ['barrelRotation'])
+   del behavior['strokeInput']
+   self.assertFalse(recorded_pen188_scope(descriptor))
+
  def test_size_preserves_widget_speed_with_recorded_pen(self):
   sensor = ('<params id="sensorslist"><ChildSensor id="speed"/>'
             '<ChildSensor id="rotation"/></params>')

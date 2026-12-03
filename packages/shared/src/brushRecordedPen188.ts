@@ -34,14 +34,18 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
    const supported=additive?['barrelRotation','tiltDirection']:['pressure','off','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination',...(b.speedInput===undefined?[]:['speed'])]
    return (supported.includes(v.control)||!additive&&pressureHistory&&v.control==='pressureIn')&&isBrushBehavior({version:2,dynamics:{size:v}})
  }
- const response=(v:unknown):boolean=>{if(!obj(v))return false;if(v.combine===undefined)return leaf(v,false,true);const c=v.combine;return keys(v,['control','minimum','jitter','combine'])&&v.control==='off'&&v.minimum===0&&v.jitter===0&&obj(c)&&keys(c,['mode','scaling','additive','constant'])&&typeof c.mode==='string'&&['product','sum','max','min','difference'].includes(c.mode)&&Array.isArray(c.scaling)&&Array.isArray(c.additive)&&c.scaling.length+c.additive.length>=1&&c.scaling.length+c.additive.length<=10&&c.scaling.every(x=>leaf(x,false,true))&&c.scaling.filter(x=>obj(x)&&x.control==='pressureIn').length<=1&&c.additive.every(x=>leaf(x,true))&&(c.constant===undefined||typeof c.constant==='number'&&Number.isFinite(c.constant)&&c.constant>=0&&c.constant<=1)}
+ const response=(v:unknown):boolean=>{if(!obj(v))return false;if(v.combine===undefined)return leaf(v,false,true);const c=v.combine;return keys(v,['control','minimum','jitter','combine'])&&v.control==='off'&&v.minimum===0&&v.jitter===0&&obj(c)&&keys(c,['mode','scaling','additive','constant','absolute'])&&typeof c.mode==='string'&&['product','sum','max','min','difference'].includes(c.mode)&&Array.isArray(c.scaling)&&Array.isArray(c.additive)&&(c.scaling.length+c.additive.length>=1||c.absolute!==undefined)&&c.scaling.length+c.additive.length<=10&&c.scaling.every(x=>leaf(x,false,true))&&c.scaling.filter(x=>obj(x)&&x.control==='pressureIn').length<=1&&c.additive.every(x=>leaf(x,true))&&(c.constant===undefined||typeof c.constant==='number'&&Number.isFinite(c.constant)&&c.constant>=0&&c.constant<=1)}
  const hsv=(k:string,v:unknown):boolean=>{if(!obj(v)||!obj(v.combine))return false;const c=v.combine;return keys(v,['control','minimum','jitter','combine'])&&v.control==='off'&&v.minimum===0&&v.jitter===0&&keys(c,['mode','scaling','additive','constant','policy'])&&c.policy===(k==='hue'?'native-hue-v1':'native-hsv-strength-v1')&&typeof c.mode==='string'&&['product','sum','max','min','difference'].includes(c.mode)&&Array.isArray(c.scaling)&&Array.isArray(c.additive)&&c.scaling.length+c.additive.length>=1&&c.scaling.length+c.additive.length<=10&&c.scaling.every(x=>leaf(x,false))&&c.additive.every(x=>leaf(x,true))&&typeof c.constant==='number'&&c.constant>=0&&c.constant<=1}
  if(b.colorAdjustment!==undefined&&(!obj(b.colorAdjustment)||!Object.entries(b.colorAdjustment).every(([k,v])=>hsv(k,v))))return false
  if(b.spacing!==undefined&&(!obj(b.spacing)||b.spacing.dynamics!==undefined))return false
  if(b.modulations!==undefined&&(!obj(b.modulations)||!keys(b.modulations,['size','opacity','flow'])||!Object.values(b.modulations).every(v=>Array.isArray(v)&&v.length>=1&&v.length<=3&&v.every(response))))return false
  if(b.rotation!==undefined){const rot=b.rotation;if(!obj(rot)||!keys(rot,['follow','random','composition'])||rot.follow!==0||rot.random!=='none')return false;if(rot.composition!==undefined){const c=rot.composition;if(!obj(c)||!keys(c,['strength','additive','scaling','scalingMode','absolute'])||!Array.isArray(c.additive)||!c.additive.every(x=>leaf(x,true))||c.scaling!==undefined&&(!Array.isArray(c.scaling)||!c.scaling.every(x=>leaf(x,false,true))||c.scaling.filter(x=>obj(x)&&x.control==='pressureIn').length>1))return false}}
- // Absolute Drawing Angle can share the captured dab with pen twist and pressure.
- if (b.strokeInput !== undefined && (!obj(b.rotation) || !obj(b.rotation.composition)
-   || b.rotation.composition.absolute === undefined)) return false
+ const rotationAbsolute = obj(b.rotation) && obj(b.rotation.composition)
+   && b.rotation.composition.absolute !== undefined
+ const sizeLikeAbsolute = obj(b.modulations) && Object.values(b.modulations)
+   .some(controls => Array.isArray(controls)
+     && controls.some(control => obj(control) && obj(control.combine) && control.combine.absolute !== undefined))
+ if ((b.strokeInput !== undefined) !== (rotationAbsolute || sizeLikeAbsolute)
+   || obj(b.strokeInput) && b.strokeInput.fanCorners !== undefined && !rotationAbsolute) return false
  return isBrushBehavior(b) && (!ordered || isBrushSequentialOpacityFlowCompatible(value as unknown as BrushDescriptor))
 }
