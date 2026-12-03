@@ -20,6 +20,12 @@ vec4 filterSelection(vec4 current,vec4 filtered,float mask){
  if(u_filterComposite< -.5)return mix(current,filtered,mask);
  float alpha=filtered.a*mask;vec3 pigment=filtered.a>0.?filtered.rgb/filtered.a:vec3(0.);
  vec3 base=current.a>0.?current.rgb/current.a:vec3(0.);
+ // Luminosity/Shine (SAI) applies source coverage to straight RGB before union alpha.
+ if(u_filterComposite==100.){
+   float sourceAlpha=floor(alpha*255.+.5)/255.;
+   float outAlpha=sourceAlpha+current.a*(1.-sourceAlpha);
+   return vec4(roundLightenU8(base+pigment*sourceAlpha)*outAlpha,outAlpha);
+ }
  vec3 source=mix(pigment,brushBlend(base,pigment,u_filterComposite),current.a);
  return vec4(source*alpha+current.rgb*(1.-alpha),alpha+current.a*(1.-alpha));
 }`
