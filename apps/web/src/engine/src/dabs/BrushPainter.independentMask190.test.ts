@@ -12,9 +12,10 @@ import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{PencilPreset}from'../presets/pencilPresets'
 function pair(){const root=childSize187(),child=root.behavior!.dual!.brush;root.version=child.version=190;root.tip={kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'};child.tip={...root.tip};child.behavior!.modulations=undefined;child.sizeByPressure=[[0,1],[1,1]];return root}
-it.each(['plain','rootGradient','childGradient','erase','rootGradientErase','rootTexture105','childTextureErase','texture191GradientMask','texture191GradientMaskErase'])('actual public190 %s paint retains the validated whole resource owner through child recursion and releases both required leases',mode=>{
+it.each(['plain','childTotalRandom','rootGradient','childGradient','erase','rootGradientErase','rootTexture105','childTextureErase','texture191GradientMask','texture191GradientMaskErase'])('actual public190 %s paint retains the validated whole resource owner through child recursion and releases both required leases',mode=>{
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),painter=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),root=pair(),child=root.behavior!.dual!.brush
  if(mode.startsWith('texture191GradientMask')){root.version=child.version=191;installBrushPixels(gray138,new Uint8Array(16).fill(127));installBrushPixels(alpha138,new Uint8Array(16).fill(255));root.texture={id:gray138,strength:.75,periodPx:4,patternSize:{width:4,height:4},material:{kind:'gradient',alpha:alpha138}};root.tip=gradient138().tip;child.tip=gradient138().tip}
+ if(mode==='childTotalRandom')child.behavior!.colorSource={version:1,kind:'totalRandom'}
  const gradient=mode.startsWith('texture191GradientMask')||mode==='rootGradient'||mode==='childGradient'||mode==='rootGradientErase'
  if(gradient){installBrushPixels(alpha138,new Uint8Array(16).fill(255));installBrushPixels(gray138,new Uint8Array(16).fill(127));(mode==='childGradient'?child:root).tip=gradient138().tip}
  if(mode==='rootTexture105'){installBrushPixels(gray138,new Uint8Array(16).fill(127));root.texture={id:gray138,strength:.75,periodPx:4,patternSize:{width:4,height:4},application:{mode:'colorDodge',soft:true}}}
@@ -48,7 +49,9 @@ it.each(['plain','rootGradient','childGradient','erase','rootGradientErase','roo
   expect(childScratch.brushBehavior?.execution?.maskRole190?.role).toBe('child')
   expect(lease.mock.calls.length).toBeGreaterThanOrEqual(2)
   expect(cache['leases'].size).toBe(before)
-  expect(upload).not.toHaveBeenCalled();expect(erases).toEqual([0,root.behavior!.erase?1:0]);one.mockRestore();four.mockRestore()
+  if(mode==='childTotalRandom')expect(upload.mock.calls.some(args=>args[3]===256&&args[4]===256)).toBe(true)
+  else expect(upload).not.toHaveBeenCalled()
+  expect(erases).toEqual([0,root.behavior!.erase?1:0]);one.mockRestore();four.mockRestore()
   draw.mockRestore();upload.mockRestore();lease.mockRestore()
  }finally{painter.destroy()}
 })

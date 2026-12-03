@@ -1513,7 +1513,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if(sourcePattern)assertBrushExecutionContext(brush,execution)
     const pattern=canvasPattern||sourcePattern?execution?.brushSource?.pattern:undefined
     const pixelSource=brushPixelColorSource(brush,pattern)
-    if(pixelSource&&(brush.hatching||mask190))throw Error('Pixel colour source is outside its closed scope')
+    const maskTotalRandom=pixelSource==='totalRandom'&&brush.version===190&&mask190Role(brush,execution)==='child'
+    if(pixelSource&&(brush.hatching||mask190&&!maskTotalRandom))throw Error('Pixel colour source is outside its closed scope')
     if(canvasPattern){assertBrushExecutionContext(brush,execution);this.sketchBatch?.assertPatternPrepared();if(!this.sketchBatch)throw Error('Pattern programs are not prepared')}
     const leaseGradientLut=mask190&&execution?.maskRole190?.needGradient?execution.brushSource?.gradient:gradientLut
     // Krita's white GrayA painter still reads the outer canvas erase state
