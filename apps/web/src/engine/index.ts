@@ -2775,6 +2775,7 @@ export class PencilEngine implements PencilEngineAPI {
     sampler.timing=spacingBrush?.behavior?.timing
     const stationary195=sampler.brushExecution?.maskRole190?.stationary195
     sampler.stationary195=stationary195?{...stationary195,updateSpacingBetweenDabs:sampler.timing?.version===2&&sampler.timing.updateSpacingBetweenDabs,ignoreRate:!!spacingBrush?.mypaint}:undefined
+    sampler.mypaintNativeSpacing=spacingBrush?.mypaint?.inputPolicy==='krita-freehand-v2'
     sampler.mypaintTiming177=hasMyPaintTimer177Scope(spacingBrush)?spacingBrush!:undefined
     sampler.deformTiming160=hasDeformTimer160Scope(spacingBrush)?spacingBrush!:undefined
     sampler.sketchTiming161=hasSketchTimer161Scope(spacingBrush)?spacingBrush!:undefined

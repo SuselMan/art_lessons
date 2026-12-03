@@ -181,6 +181,7 @@ export class DabSystem {
   captureSourceAngle = false
   recordedPen188?:BrushDescriptor
   mypaintTiming177?:BrushDescriptor
+  mypaintNativeSpacing = false
   deformTiming160?:BrushDescriptor
   sketchTiming161?:BrushDescriptor
   curvePenWidth?:number
@@ -193,7 +194,7 @@ export class DabSystem {
   private _timingPoint?: SourcePaintInformation
   private _timingInterval?: number
   private _timingStreamActive=false
-  private _mypaintDiameter177?:number
+  private _mypaintStrokeDiameter?:number
   strokeInput?: NonNullable<BrushDescriptor['behavior']>['strokeInput']
   initialDirection = 0
   private _sourcePrevious?: SourcePaintInformation
@@ -605,6 +606,7 @@ export class DabSystem {
     fork.captureSourceAngle=this.captureSourceAngle
     fork.recordedPen188=this.recordedPen188
     fork.mypaintTiming177=this.mypaintTiming177
+    fork.mypaintNativeSpacing=this.mypaintNativeSpacing
     fork.deformTiming160=this.deformTiming160
     fork.sketchTiming161=this.sketchTiming161
     fork.curvePenWidth=this.curvePenWidth
@@ -616,7 +618,7 @@ export class DabSystem {
     fork._timingState=this._timingState.clone()
     fork._timingPoint=this._timingPoint?{...this._timingPoint}:undefined
     fork._timingInterval=this._timingInterval
-    fork._mypaintDiameter177=this._mypaintDiameter177
+    fork._mypaintStrokeDiameter=this._mypaintStrokeDiameter
     fork.strokeInput = this.strokeInput ? structuredClone(this.strokeInput) : undefined
     fork.initialDirection = this.initialDirection
     fork._sourcePrevious = this._sourcePrevious ? { ...this._sourcePrevious } : undefined
@@ -659,13 +661,15 @@ export class DabSystem {
     if(this.recordedPen188)assertRecordedPen188Inputs(this.recordedPen188,[pen])
     canonicalPenInput(pen) // Validate optional ABI before author state changes.
     if(this._timingStreamActive)throw Error('Cannot start before source input completes')
-    if(!this.stationary195&&this.mypaintTiming177&&(!Number.isFinite(baseSize)||baseSize<=0||!hasMyPaintTimer177Scope(this.mypaintTiming177)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.mypaintTiming177.behavior!.timing)))throw Error('Invalid author MyPaint timer177')
+    const usesMyPaintSpacing = this.mypaintNativeSpacing || !!this.mypaintTiming177
+    if(usesMyPaintSpacing&&(!Number.isFinite(baseSize)||baseSize<=0))throw Error('Invalid MyPaint constructor diameter')
+    if(!this.stationary195&&this.mypaintTiming177&&(!hasMyPaintTimer177Scope(this.mypaintTiming177)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.mypaintTiming177.behavior!.timing)))throw Error('Invalid author MyPaint timer177')
     if(this.deformTiming160&&(!hasDeformTimer160Scope(this.deformTiming160)||!this.captureSourceTime||this.inputKnots||JSON.stringify(this.timing)!==JSON.stringify(this.deformTiming160.behavior!.timing)))throw Error('Invalid author Deform timer160')
     if(this.sketchTiming161&&(!hasSketchTimer161Scope(this.sketchTiming161)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.sketchTiming161.behavior!.timing)))throw Error('Invalid author Sketch timer161')
     if(this.particleTiming157&&(!hasParticleTimer157Scope(this.particleTiming157)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.particleTiming157.behavior!.timing)))throw Error('Invalid author Particle timer157')
     if(this.curveHostTiming167&&(!hasCurveHostTimer167Scope(this.curveHostTiming167)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.curveHostTiming167.behavior!.timing)))throw Error('Invalid author Curve host timer167')
     this._reset()
-    this._mypaintDiameter177=this.mypaintTiming177?baseSize:undefined
+    this._mypaintStrokeDiameter=usesMyPaintSpacing?baseSize:undefined
     this._speed = speed
     // Seeds the filter (a no-op for every profile without one) — the first
     // sample of a stroke is taken at face value, exactly as the tilt filter
@@ -1026,9 +1030,10 @@ export class DabSystem {
       this._spacingAxes={x:.5,y:.5,angle:0}
       return .5
     }
-    if(this.mypaintTiming177){
-      const diameter=this._mypaintDiameter177
-      if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint177 constructor diameter')
+    if(this.mypaintTiming177||this.mypaintNativeSpacing){
+      // Krita uses the diameter captured when the paint operation is constructed.
+      const diameter=this._mypaintStrokeDiameter
+      if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint constructor diameter')
       const spacing=Math.max(.5,diameter<1?diameter:Math.sqrt(diameter))
       this._spacingAxes={x:spacing,y:spacing,angle:0}
       return spacing

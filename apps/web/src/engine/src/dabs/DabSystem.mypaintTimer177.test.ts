@@ -8,3 +8,14 @@ it('rate0 isLONG_TIME; spacingoff discardsmovementonly but stillinterpolateshost
 it('fork preservesconstructorclock independently; malformedprestartdoesnotresetacceptedstate',()=>{const d=author();d.startStroke(0,0,1,0,0,64);const f=d.forkForPreview();expect(f.continueStroke(0,0,1,0,0,64,0,0,100).map(x=>x.sourceTime)).toEqual([50,100]);expect(d.continueStroke(0,0,1,0,0,64,0,0,49)).toEqual([]);expect(()=>d.startStroke(0,0,1,0,0,NaN)).toThrow('MyPaint');expect(d.continueStroke(0,0,1,0,0,64,0,0,50).map(x=>x.sourceTime)).toEqual([50]);expect(()=>d.continueStroke(0,0,1,0,0,64,0,0,40)).toThrow('backwards')})
 it('256 timed external erase keeps the same recorded host clock and spacing',()=>{const d=author(),b=d.mypaintTiming177!;b.version=256;b.mypaint!.erase=true;b.mypaint!.kritaEraseResetBase=true;d.startStroke(0,0,1,0,0,64);expect(d.continueStroke(0,0,1,0,0,64,0,0,150).map(x=>x.sourceTime)).toEqual([50,100,150])})
 it('256 ignoreSpacing suppresses spatial requests but retains clock deadlines',()=>{const d=author(20,true),b=d.mypaintTiming177!;b.version=256;b.mypaint!.erase=true;b.mypaint!.kritaEraseResetBase=true;d.startStroke(0,0,1,0,0,64);expect(d.continueStroke(16,0,1,0,0,64,0,0,49)).toEqual([]);expect(d.continueStroke(16,0,1,0,0,64,0,0,50).map(x=>x.sourceTime)).toEqual([50])})
+
+it('uses the same constructor spacing for Krita MyPaint without an airbrush clock', () => {
+  const sampler = new DabSystem()
+  sampler.mypaintNativeSpacing = true
+  sampler.inputKnots = true
+  sampler.captureSourceTime = true
+  sampler.startStroke(0, 0, 0.3, 0, 0, 64)
+  const preview = sampler.forkForPreview()
+  expect(sampler.continueStroke(0, 0, 0.3, 0, 0, 64, 0, 0, 100)).toEqual([])
+  expect(preview.continueStroke(16, 0, 0.3, 0, 0, 4, 0, 0, 100).map(dab => dab.x)).toEqual([8, 16])
+})
