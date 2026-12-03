@@ -125,6 +125,20 @@ class RecordedPen188Tests(unittest.TestCase):
    fade['period'] = 0
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_periodic_distance_composes_with_recorded_pen_size(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="distance" length="21" periodic="1"/>'
+            '<ChildSensor id="rotation"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', sensor)
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   size = descriptor['behavior']['modulations']['size'][0]['combine']
+   distance = size['scaling'][0]
+   self.assertEqual((distance['control'], distance['period'], distance['periodic']), ('distance', 21, True))
+   del distance['periodic']
+   self.assertFalse(recorded_pen188_scope(descriptor))
+
  def test_portable_whole_equality_and_new_scope_preoutput_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp);lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};f=Path(tmp)/'x.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'positive');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
