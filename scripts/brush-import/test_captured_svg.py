@@ -299,6 +299,10 @@ class CapturedSvgTests(unittest.TestCase):
   sanitized, _ = sanitize_svg(raw, 'krita-mask-v1')
   self.assertIn(b'<g stroke-width="200.0" transform="translate(2.0 12.0) scale(0.01 -0.01)">', sanitized)
 
+  dashed = raw.replace(b'stroke-width="2"', b'stroke-width="2" stroke-dasharray="4,2" stroke-dashoffset="1"')
+  sanitized, _ = sanitize_svg(dashed, 'krita-mask-v1')
+  self.assertIn(b'<g stroke-width="200.0" stroke-dasharray="400.0 200.0" stroke-dashoffset="100.0"', sanitized)
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')

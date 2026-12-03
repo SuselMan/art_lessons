@@ -394,13 +394,36 @@ def _take_svg_fonts(root):
     return fonts
 
 
+def _scale_glyph_stroke(node, style, scale):
+    # QSvgFont changes the QPen width in glyph coordinates. The relative
+    # dash pattern in QPen follows that width, so SVG lengths scale together.
+    width = _qt_svg_length(style.get('stroke-width', '1'), convert_units=False) / scale
+    if not math.isfinite(width) or not 0 < width <= 1e7:
+        raise ValueError('Unsupported embedded SVG glyph stroke width')
+    node.set('stroke-width', str(width))
+    dasharray = style.get('stroke-dasharray', 'none').strip()
+    if dasharray == 'none':
+        return
+    lengths = [_font_number(length) / scale for length in re.split(r'[\s,]+', dasharray)]
+    if not all(0 <= length <= 1e7 for length in lengths):
+        raise ValueError('Unsupported embedded SVG glyph dash array')
+    if not any(lengths):
+        node.set('stroke-dasharray', 'none')
+        return
+    offset = _qt_svg_length(style.get('stroke-dashoffset', '0'), convert_units=False) / scale
+    if not math.isfinite(offset) or abs(offset) > 1e7:
+        raise ValueError('Unsupported embedded SVG glyph dash offset')
+    node.set('stroke-dasharray', ' '.join(map(str, lengths)))
+    node.set('stroke-dashoffset', str(offset))
+
+
 def _outline_svg_fonts(root, fonts, use_targets):
     # Referenced text could inherit a different font or size at each use.
     if any(any(node.tag in TEXT_TAGS for node in target.iter()) for target in use_targets.values()):
         raise ValueError('Embedded SVG font with referenced text is unsupported')
     glyph_count = 0
     glyph_bytes = 0
-    inherited_keys = TEXT_ATTRS | {'stroke', 'fill', 'stroke-width', 'stroke-dasharray'}
+    inherited_keys = TEXT_ATTRS | {'stroke', 'fill', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
 
     def visit(node, inherited):
         nonlocal glyph_count, glyph_bytes
@@ -419,14 +442,7 @@ def _outline_svg_fonts(root, fonts, use_targets):
         units, glyphs = font
         scale = float(style['font-size']) / units
         if stroke != 'none':
-            if style.get('stroke-dasharray', 'none') != 'none':
-                raise ValueError('Unsupported embedded SVG glyph dash array')
-            # QSvgFont divides the QPen width by the glyph scale so the
-            # outline retains its original width in text coordinates.
-            width = _qt_svg_length(style.get('stroke-width', '1'), convert_units=False) / scale
-            if not math.isfinite(width) or not 0 < width <= 1e7:
-                raise ValueError('Unsupported embedded SVG glyph stroke width')
-            node.set('stroke-width', str(width))
+            _scale_glyph_stroke(node, style, scale)
         x = _qt_svg_length(node.attrib.pop('x', '0'))
         y = _qt_svg_length(node.attrib.pop('y', '0'))
         chars = _utf16_units(' '.join(''.join(node.itertext()).split()))
