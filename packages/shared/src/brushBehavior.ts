@@ -161,9 +161,9 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false, 
     if(!keys(timing,fields)||!n(timing.rate,0,1000)||typeof timing.ignoreDistanceSpacing!=='boolean')return false
     if(timing.hostOnly!==undefined&&(timing.version!==2||timing.hostOnly!==true||timing.rate!==0||timing.rateDynamics!==undefined))return false
     // Native UI caps the positive rate; zero is its disabled/sentinel value.
-    // Nonzero QTimer intervals must remain representable by native signed int.
+    // Nonzero paintop intervals must remain representable by native signed int.
+    // hostRate never becomes an interval: the Krita host tick is always 1 ms.
     if(timing.version===2&&(!n(timing.hostRate,0,1000)||typeof timing.updateSpacingBetweenDabs!=='boolean'
-      ||timing.hostRate!==0&&Math.floor(500/Number(timing.hostRate))>2147483647
       ||timing.rate!==0&&Math.floor(1000/Number(timing.rate))>2147483647))return false
     const factors=timing.rateDynamics
     const rateLeaf=(d:unknown):boolean=>obj(d)&&d.jitter===0&&(['pressure','off'].includes(String(d.control))||d.control==='random'&&obj(d.randomSource)&&d.randomSource.kind==='grafettoSourceTime-v1')

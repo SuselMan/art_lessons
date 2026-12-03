@@ -85,9 +85,11 @@ def _number(params,key,default):
 
 
 def validate_native_intervals(timing):
-    # Native host uses floor(.5*1000/rate); engine interval is1000/rate.
-    # Keep exact finite int32 conversion bounds, including fractional endpoints.
-    for key,factor in(('rate',1000),('hostRate',500)):
+    # Engine interval is1000/rate; keep exact finite int32 conversion bounds,
+    # including fractional endpoints. hostRate never becomes an interval:
+    # KisResourcesSnapshot::airbrushingInterval() is a bool, so the host tick
+    # is always qMax(1,qFloor(.5))=1 ms.
+    for key,factor in(('rate',1000),):
         value=timing[key]
         if value:
             interval=factor/value

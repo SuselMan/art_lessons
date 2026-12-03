@@ -162,7 +162,9 @@ describe('native timing2 strict numeric and control contract', () => {
     expect(isBrushBehavior(b)).toBe(true)
     b.timing!.rate = 0
     expect(isBrushBehavior(b)).toBe(true)
-    for (const [key, value] of [['hostRate', 500 / 2147483648], ['rate', 1000 / 2147483648], ['hostRate', Infinity], ['updateSpacingBetweenDabs', 0], ['ignoreDistanceSpacing', 'false']] as const) {
+    b.timing!.hostRate = 500 / 2147483648
+    expect(isBrushBehavior(b)).toBe(true)
+    for (const [key, value] of [['rate', 1000 / 2147483648], ['hostRate', Infinity], ['updateSpacingBetweenDabs', 0], ['ignoreDistanceSpacing', 'false']] as const) {
       b.timing = timing()
       Reflect.set(b.timing, key, value)
       expect(isBrushBehavior(b), key).toBe(false)

@@ -13,10 +13,16 @@ Previously stored descriptors are not rewritten.
 updateSpacingBetweenDabs, rateDynamics?, hostOnly?}`. Canonical `PaintOpSettings/rate`, when
 present, sets both rates. When absent, the native settings host resolves1Hz and
 `KisAirbrushOptionData::read` resolves20Hz. `updateSpacingBetweenDabs` defaults to
-false. Rates are finite0..1000; positive `floor(1000/rate)` and
-`floor(500/hostRate)` must fit signed32 milliseconds. Host rate0 represents the
-native LONG_TIME case and schedules no stationary callback. The same bounds and
-strict booleans apply to portable records.
+false. Rates are finite0..1000; positive `floor(1000/rate)` must fit signed32
+milliseconds. `hostRate` is provenance only and never becomes an interval:
+`KisResourcesSnapshot::airbrushingInterval()` returns the bool
+`preset && settings && settings->airbrushInterval()`, so
+`KisToolFreehandHelper::computeAirbrushTimerInterval()` is
+`qMax(1, qFloor(1 * AIRBRUSH_INTERVAL_FACTOR))` = 1 ms for every checked
+airbrush, host rate0 (LONG_TIME) included. The author scheduler therefore ticks
+at 1 ms (browser nested-timer clamping, about 4 ms, only coarsens wall-clock
+delivery; each callback still carries the captured elapsed time). The same
+bounds and strict booleans apply to portable records.
 
 Legacy Deform `useMovementPaint` without an explicit `isAirbrushing` enables
 only the host timer. `hostOnly:true` records that policy with paintop rate0 and

@@ -14,6 +14,7 @@ import{usesRecordedPen188Controls}from'@grafetto/shared'
 
 
 import{hasCurveHostTimer167Scope,dynaHostInterval}from'@grafetto/shared'
+import{airbrushHostInterval}from'./src/dabs/airbrushHostInterval'
 import{isColorSmudge193Wash}from'@grafetto/shared'
 import{hasSketchTimer161Scope}from'@grafetto/shared'
 import{hasDeformTimer160Scope}from'@grafetto/shared'
@@ -7682,7 +7683,7 @@ export class PencilEngine implements PencilEngineAPI {
     const timing=brush?.behavior?.timing
     const dynaInterval=dynaHostInterval(brush)
     if(restart&&(timing?.version===2||dynaInterval!==undefined)&&this._airbrushTimer!==null){clearTimeout(this._airbrushTimer);this._airbrushTimer=null}
-    if(timing?.version===2&&timing.hostRate===0)return
+    // v2 host tick: see airbrushHostInterval (Krita 1 ms for any hostRate).
 
     if(this._airbrushTimer!==null || !session || session.ended)return
     this._airbrushTimer=setTimeout(()=>{
@@ -7707,7 +7708,7 @@ export class PencilEngine implements PencilEngineAPI {
         })
       }
       this._scheduleAirbrush()
-    },dynaInterval??(timing?.version===2?Math.max(1,Math.floor(500/timing.hostRate)):brush?.mypaint?16:1))
+    },airbrushHostInterval(brush))
   }
   private _captureAuthorTime(session:TimedAuthorSession,now:number):number {
     session.lastTime=Math.max(session.lastTime,Math.floor(now-session.snapshot.dispatchNow))

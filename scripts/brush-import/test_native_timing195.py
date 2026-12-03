@@ -101,7 +101,8 @@ class NativeTiming195Tests(unittest.TestCase):
         from stationary195 import validate_timing195
         from convert import validate_portable_dynamics
         base={'version':2,'rate':20,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False}
-        for key,factor in(('rate',1000),('hostRate',500)):
+        for value in(500/2147483648,1e-30):validate_timing195({**base,'hostRate':value},validate_portable_dynamics)
+        for key,factor in(('rate',1000),):
             accepted={**base,key:factor/(2147483647+.5)};validate_timing195(accepted,validate_portable_dynamics)
             for value in(factor/2147483648,1e-30):
                 with self.subTest(key=key,value=value),self.assertRaises(ValueError):validate_timing195({**base,key:value},validate_portable_dynamics)
