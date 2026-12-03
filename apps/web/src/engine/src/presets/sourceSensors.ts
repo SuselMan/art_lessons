@@ -39,6 +39,11 @@ export function kritaTiltDirection(xTilt: number, yTilt: number, offset = 0): nu
   }
   return direction / (2 * Math.PI) + .5
 }
+/** Native Drawing Angle before its optional transfer. */
+export function kritaDrawingAngle(angle: number, offset = 0): number {
+  const value = .5 + angle / (2 * Math.PI) + offset / 360
+  return value > 1 ? value - 1 : value
+}
 /** Scalar native value(info) laws. No curves or random draws in this layer.
  * Transcendental qreal libm conformance is bounded by the recorded CPU fixture;
  * browser input normalization/Qt pen packet interpretation is a separate law. */
@@ -52,11 +57,7 @@ export function sourceSensorValue(law: SourceSensorLaw, input: SourceSensorInput
     case 'xTilt': return 1 - Math.abs(input.xTilt) / 60
     case 'yTilt': return 1 - Math.abs(input.yTilt) / 60
     case 'perspective': return input.perspective
-    case 'drawingAngle': {
-      let result = .5 + (law.lockedAngle ? input.lockedDrawingAngle : input.drawingAngle) / (2 * Math.PI) + (law.angleOffset ?? 0) / 360
-      if (result > 1) result -= 1
-      return result
-    }
+    case 'drawingAngle': return kritaDrawingAngle(law.lockedAngle ? input.lockedDrawingAngle : input.drawingAngle, law.angleOffset)
     case 'tiltDirection': return -1 + 2 * kritaTiltDirection(input.xTilt, input.yTilt, input.tiltDirectionOffset)
     case 'tiltElevation': {
       const x = bound(input.xTilt / 60), y = bound(input.yTilt / 60)

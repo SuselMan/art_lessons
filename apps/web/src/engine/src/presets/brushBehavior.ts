@@ -1,4 +1,5 @@
-import { kritaTiltDirection } from './sourceSensors'
+import { kritaDrawingAngle, kritaTiltDirection } from './sourceSensors'
+import { sourceWrap } from './sourceOption'
 import {hasHatchingWashGihScope,sampleBrushGradient} from '@grafetto/shared'
 import {capturesThinPixelGeometry,hasAdapterSensor872Scope,hasPixelThin233Scope} from '@grafetto/shared'
 import {masterMask260Diameter} from './masterMask260'
@@ -414,11 +415,7 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
     const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),undefined,sequentialDraw)-1,0)):1
     const constant=c.constant??1,a=c.absolute
-    const direction=(a?.locked?state.firstAngle:dab.sourceAngle??dab.angle)/(2*Math.PI)+(a?.angleOffset??0)/360
-    const identity=a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
-    // Krita skips the transfer for identity curves and preserves the exact upper endpoint.
-    const rawAbsolute=.5+direction
-    const absolute=identity?(rawAbsolute>1?rawAbsolute-1:rawAbsolute):a?((curveAt(a.curve,((direction%1)+1)%1)+.5)%1):1
+    const absolute=a ? drawingAngleParameter(a, dab, state) : 1
     // KisDarkenOption: darken amount is 1 - computeSizeLikeValue().
     if(c.policy==='native-darken-v1')return 1-clamp(constant*absolute*scaling*additive)
     // KisHSVOption: saturation/value use sizeLikeValue, hue rotationLikeValue.
@@ -475,6 +472,15 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
   const controlled = d.strength === undefined ? value : d.strength >= 0 ? 1 - d.strength + d.strength * value : 1 + d.strength * value
   return clamp((d.minimum + (1 - d.minimum) * controlled) * (1 - d.jitter * random))
 }
+function drawingAngleParameter(control: { locked: boolean; angleOffset?: number; curve: NonNullable<BrushDynamic['curve']> }, input: Dab, state: BrushBehaviorState): number {
+  const angle = control.locked ? state.firstAngle : input.sourceAngle ?? input.angle
+  const raw = kritaDrawingAngle(angle, control.angleOffset)
+  const { curve } = control
+  // Krita skips the transfer for identity curves, preserving the exact upper endpoint.
+  if (Array.isArray(curve) && curve.length === 2 && curve[0][0] === 0 && curve[0][1] === 0
+    && curve[1][0] === 1 && curve[1][1] === 1) return raw
+  return sourceWrap(curveAt(curve, sourceWrap(raw + .5, 0, 1)) + .5, 0, 1)
+}
 /** Native-style signed additive minus scaling angle, in physical radians.
  * Periodic wrap may be deferred to trig; this preserves the exact direction. */
 export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['rotation']>['composition'],input:Dab,state:BrushBehaviorState,sequentialDraw?:()=>number):number {
@@ -485,8 +491,7 @@ export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescrip
   const factor=!values.length?1:values.length===1?values[0]:profile.scalingMode==='sum'?values.reduce((a,b)=>a+b,0):profile.scalingMode==='max'?Math.max(...values):profile.scalingMode==='min'?Math.min(...values):profile.scalingMode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
   const scaling=values.length?2*factor-1:0
   const absolute=profile.absolute
-  const direction=(absolute?.locked?state.firstAngle:input.sourceAngle??input.angle)/(2*Math.PI)+(absolute?.angleOffset??0)/360
-  const base=absolute?2*Math.PI*curveAt(absolute.curve,((direction%1)+1)%1):-Math.PI
+  const base=absolute ? 2 * Math.PI * sourceWrap(drawingAngleParameter(absolute, input, state) - .5, 0, 1) : -Math.PI
   return base+Math.PI*profile.strength*(additive-scaling)
 }
 /** RGB/HSV conversion on CPU, before rasterisation, shared by all participants. */
