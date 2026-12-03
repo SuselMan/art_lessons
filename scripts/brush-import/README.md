@@ -224,7 +224,7 @@ SMEARING mode0, effective ColorRate0. Absent engine/mode use native false/0
 respectively. Dulling/new-engine/foreground paint keeps approximate carried
 pigment. SmudgeRate sensor curves remain unsupported and are reported when
 active. This creates new immutable IDs; older catalogs must not be rewritten.
-Offline `krita_texture.py` remains independent and is not applied by import.
+Version8 did not apply `krita_texture.py`; since version10 import compiles texture tone with it (see below).
 
 Krita version9 retains enabled SmudgeRate curves as `mixer.pickupDynamics`,
 using the common bounded (maximum4) product sensor controls and native LUTs.
@@ -233,9 +233,10 @@ and unknown/excess sensors retain explicit unsupported reports. Version8
 curve limitations above describe historical resources, which remain immutable.
 
 Krita version10 compiles multiply/subtract texture tone offline, preserving
-native rounded rectangular pattern grid in top-left POT padding, fixed/random
-phase flags and product strength sensors. Native Qt smooth scale is approximated
-with PIL bilinear; scaled grids above2048 are explicitly reported/downsampled
+native pattern grid in top-left POT padding, fixed/random phase flags and
+product strength sensors. The scaled size and smooth filter use Qt itself
+(QTransform::mapRect, 2x2 floor, KeepAspectRatio, ARGB32 SmoothTransformation,
+see `krita_texture.py`); scaled grids above2048 are explicitly reported/downsampled
 with native world period retained (periods above8192 rejected). Other texture
 application modes retain explicitly unsupported legacy grain approximation.
 New application modifies dab alpha BEFORE flow/opacity, not a pressure threshold.
