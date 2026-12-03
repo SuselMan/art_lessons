@@ -2366,7 +2366,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('alphaMaskAdjustments','Native image-type gray adjustment is compiled once before inverse-gray times original alpha; MASK resources ignore these controls.','supported'))
     else:
         raise ValueError('Unsupported Krita brush definition: '+str(kind))
-    d['spacing']=clamp(numeric(definition.get('spacing'),0.1),0.000001,2)
+    # KisPredefinedBrushFactory uses 0.25 when the preset omits spacing.
+    default_spacing=0.25 if kind in ('png_brush','gbr_brush','svg_brush','abr_brush') else 0.1
+    d['spacing']=clamp(numeric(definition.get('spacing'),default_spacing),0.000001,2)
     # Native brush angles are counterclockwise: pyramid negates the sum,
     # and auto brushes rotate destination coordinates back into the mask.
     d['tip']['angle']=math.remainder(-numeric(definition.get('angle')),2*math.pi)

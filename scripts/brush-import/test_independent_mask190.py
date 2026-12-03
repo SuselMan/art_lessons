@@ -86,6 +86,17 @@ class IndependentMask190Tests(unittest.TestCase):
    self.assertNotIn('dynamics',root['behavior']['spacing'])
    self.assertEqual(child['behavior']['spacing']['dynamics'][0]['control'],'pressure')
    self.assertAlmostEqual(child['behavior']['spacing']['coefficient'],.075)
+ def test_predefined_child_uses_native_spacing_when_omitted(self):
+  from test_krita_variable_gih import frame
+  brush='<Brush type="gbr_brush" filename="own.gbr" scale="1"{}/>'
+  for attribute,expected in (('',.25),(' spacing=".1"',.1)):
+   with self.subTest(attribute=attribute),tempfile.TemporaryDirectory() as tmp:
+    _,catalog=native(tmp,{'MaskingBrush/Preset/brush_definition':brush.format(attribute)},
+                     {'own.gbr':frame(3,3,bytes([128])*9)})
+    self.assertFalse(catalog.skipped)
+    child=catalog.brushes[0]['descriptor']['behavior']['dual']['brush']
+    self.assertEqual(child['spacing'],expected)
+    self.assertEqual(child['behavior']['spacing']['coefficient'],expected)
  def test_masking_painter_color_sources_use_their_own_resources(self):
   for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
    with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
