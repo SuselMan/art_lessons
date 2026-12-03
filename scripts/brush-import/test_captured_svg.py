@@ -196,6 +196,13 @@ class CapturedSvgTests(unittest.TestCase):
    with self.subTest(href=href), self.assertRaises(ValueError):
     sanitize_svg(data, 'krita-mask-v1')
 
+ def test_krita_svg_symbol_viewbox_supplies_unspecified_dimensions(self):
+  data = (b'<svg width="4" height="2"><defs><symbol id="tip" viewBox="0 0 2 2">'
+          b'<rect width="2" height="2"/></symbol></defs>'
+          b'<use href="#tip" width="1" height="1"/></svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'<use href="#tip" width="2.0" height="2.0"', sanitized)
+
  def test_svg_text_inherits_local_group_font(self):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'
          b'<g class="words"><text x="2" y="19" font-size="inherit">Ink</text></g></svg>')

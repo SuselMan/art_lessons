@@ -69,16 +69,21 @@ def _view_box(value):
 
 
 def _krita_symbol_size(symbol):
-    width = _length(symbol.get('width', ''))
-    height = _length(symbol.get('height', ''))
+    view_box = symbol.get('viewBox')
+    box = _view_box(view_box) if view_box else None
+    # Qt leaves the corresponding scale at 1 when a symbol dimension is absent.
+    width = _length(symbol.get('width', str(box[2]) if box else ''))
+    height = _length(symbol.get('height', str(box[3]) if box else ''))
     for axis in ('x', 'y'):
         value = symbol.get(axis, '0').strip().removesuffix('px')
         if not NUMBER.fullmatch(value) or float(value) != 0:
             raise ValueError('Unsupported Krita SVG symbol origin')
-    view_box = symbol.get('viewBox')
-    box = _view_box(view_box) if view_box else [0, 0, width, height]
-    if box[:2] != [0, 0] or width * box[3] != height * box[2]:
-        raise ValueError('Unsupported Krita SVG symbol viewBox')
+    if box is None:
+        box = [0, 0, width, height]
+    if box[:2] != [0, 0]:
+        raise ValueError('Unsupported Krita SVG symbol viewBox origin')
+    if symbol.get('preserveAspectRatio') != 'none' and width * box[3] != height * box[2]:
+        raise ValueError('Unsupported Krita SVG symbol aspect ratio')
     symbol.set('viewBox', ' '.join(map(str, box)))
     return (str(width), str(height))
 
