@@ -65,8 +65,9 @@ def opacity_flow_compatible(brush):
         return False
     procedural = tip.get('kind') == 'procedural' and (
         profile.get('kind') == 'standard' and profile.get('shape') in ('ellipse', 'rectangle')
-        or profile.get('kind') in ('radialCurveSoftness', 'curveRectangleSoftness'))
-    gaussian = tip.get('kind') == 'round' and profile.get('kind') == 'gaussian' and not profile.get('antialias')
+        or profile.get('kind') in ('radialCurveSoftness', 'curveRectangleSoftness', 'radialCurve', 'curveRectangle'))
+    gaussian = (tip.get('kind') == 'round' and profile.get('kind') == 'gaussian'
+                or tip.get('kind') == 'procedural' and profile.get('kind') == 'gaussian2D')
     if (type(brush.get('version')) is not int or brush['version'] < 33 or brush.get('model') != 'stamp' or not exact_number(brush.get('paperInteraction'), 0)
             or not (procedural or gaussian) or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'):
         return False

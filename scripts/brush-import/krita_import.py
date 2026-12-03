@@ -3881,7 +3881,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
         precision_source[_masking_painter, d['tip']['mask']] = source_metric
     gaussian_softness_draws = []
-    if (gaussian_softness_noop and d['tip'].get('profile', {}).get('kind') == 'gaussian'
+    if (gaussian_softness_noop and d['tip'].get('profile', {}).get('kind') in ('gaussian', 'gaussian2D')
             and sensor_flag(params.get('SoftnessUseCurve', 'true'))
             and any(node.get('id') == 'fuzzy' for node in sensor_nodes(params, 'Softness', xml))):
         softness_notes = []

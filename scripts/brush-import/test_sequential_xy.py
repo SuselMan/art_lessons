@@ -139,19 +139,26 @@ class SequentialXYTests(unittest.TestCase):
                 validate_policy(descriptor)
 
     def test_gaussian_fuzzy_softness_advances_stream_without_mask_response(self):
-        descriptor = self.brush({
-            'brush_definition': PARAMS['brush_definition'],
-            'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
-            'SoftnessSensor': '<params id="fuzzy"/>',
-            'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
-            'SpacingSensor': '<params id="fuzzy"/>',
-        })['descriptor']
-        behavior = descriptor['behavior']
-        self.assertEqual(descriptor['tip']['profile']['kind'], 'gaussian')
-        self.assertNotIn('softness', behavior)
-        self.assertEqual(behavior['modulations']['softness'][0]['control'], 'random')
-        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
-        validate_policy(descriptor)
+        for shape, antialias, profile in (
+                ('circle', '0', 'gaussian'), ('circle', '1', 'gaussian'),
+                ('rect', '0', 'gaussian2D'), ('rect', '1', 'gaussian2D')):
+            with self.subTest(shape=shape, antialias=antialias):
+                definition = (PARAMS['brush_definition'].replace('type="circle"', f'type="{shape}"')
+                              .replace('antialiasEdges="0"', f'antialiasEdges="{antialias}"'))
+                descriptor = self.brush({
+                    'brush_definition': definition,
+                    'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
+                    'SoftnessSensor': '<params id="fuzzy"/>',
+                    'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
+                    'SpacingSensor': '<params id="fuzzy"/>',
+                })['descriptor']
+                behavior = descriptor['behavior']
+                self.assertEqual(descriptor['tip']['profile']['kind'], profile)
+                self.assertEqual(descriptor['tip']['profile']['antialias'], antialias == '1')
+                self.assertNotIn('softness', behavior)
+                self.assertEqual(behavior['modulations']['softness'][0]['control'], 'random')
+                self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+                validate_policy(descriptor)
 
     def test_fuzzy_spacing_uses_request_stream_with_updates_disabled(self):
         params = {

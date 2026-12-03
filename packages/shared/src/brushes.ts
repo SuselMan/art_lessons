@@ -814,7 +814,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       const softnessModulation = record(d.behavior.modulations) && d.behavior.modulations.softness !== undefined
       const visualSoftness = d.behavior.softness !== undefined || record(d.behavior.dynamics) && d.behavior.dynamics.softness !== undefined
       const softnessProfile = record(d.tip.profile) ? d.tip.profile.kind : undefined
-      const orderedGaussian = !visualSoftness && softnessProfile === 'gaussian' &&
+      const orderedGaussian = !visualSoftness && (softnessProfile === 'gaussian' || softnessProfile === 'gaussian2D') &&
         record(d.behavior.sequentialRandom) && d.behavior.sequentialRandom.policy === 'opacityFlow'
       if ((visualSoftness || softnessModulation) && (d.model !== 'stamp' ||
           !['standard', 'radialCurveSoftness', 'curveRectangleSoftness'].includes(String(softnessProfile)) && !orderedGaussian)) return false
@@ -1435,8 +1435,10 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
   const procedural = tip.kind === 'procedural' &&
-    (tip.profile?.kind === 'standard' || tip.profile?.kind === 'radialCurveSoftness' || tip.profile?.kind === 'curveRectangleSoftness')
-  const gaussian = tip.kind === 'round' && tip.profile?.kind === 'gaussian' && !tip.profile.antialias
+    (tip.profile?.kind === 'standard' || tip.profile?.kind === 'radialCurveSoftness' || tip.profile?.kind === 'curveRectangleSoftness' ||
+      tip.profile?.kind === 'radialCurve' || tip.profile?.kind === 'curveRectangle')
+  const gaussian = tip.kind === 'round' && tip.profile?.kind === 'gaussian' ||
+    tip.kind === 'procedural' && tip.profile?.kind === 'gaussian2D'
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
       (!procedural && !gaussian) || tip.aspect !== 1 || tip.rotation !== 'fixed') return false
   if (['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
