@@ -16,7 +16,7 @@ import{hasPixelGradientWash138Scope,hasTangentNormalWash136Scope,hasOriginalRgba
 import{assertSketchDistanceOpacityPolicy,prepareSketchMask,type SketchMaskView}from'./sketchMask'
 import {sourceTimeRandomValue} from './sourceTimeRandom'
 import {autoMaskNoiseKey} from '../raster/autoMaskNoise'
-import{brushUsesDistanceControl,brushAnimationUsesMode,gihTiltIndex,isIndependentDrawingAnglePair}from'@grafetto/shared'
+import{brushUsesDistanceControl,brushAnimationUsesMode,gihTiltIndex,isIndependentDrawingAnglePair,validGihCellCount}from'@grafetto/shared'
 import type{DeformState}from'./brushDeform'
 import{experimentStamps,type ExperimentState,type PolygonGeometry}from'./brushExperiment'
 import{particleStamps,type ParticleState}from'./brushParticle'
@@ -515,12 +515,13 @@ function dimensionSelector(mode:string,rank:number,pressure?:number,speed?:numbe
 export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, ordinal: number, stream = 0, pressure?: number, normalizedSpeed?: number, sourceAngle?: number, tiltX?:number,tiltY?:number,strokeSeed?:number): number | undefined {
   const animation=tip.animation
   if(!animation) return undefined
+  if(!validGihCellCount(animation.nativePipeCells,animation.mode))throw Error('Invalid GIH cell count')
   if(animation.mode==='dimensions'){
     const dims=animation.dimensions
-    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=256&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
+    if(animation.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(d=>['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(d.mode)&&Number.isInteger(d.rank)&&d.rank>=1&&d.rank<=2147483647&&(d.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(d.mode)))||dims.every(d=>d.mode==='constant'))throw Error('Invalid multidimensional pipe')
     const product=dims.reduce((n,d)=>n*d.rank,1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
     if(dims.some(d=>d.rank===1)&&animation.frames.length>256&&(tip.color!==undefined||tip.material!==undefined))throw Error('Rank-one GIH tensor exceeds material bounds')
-    if(product>1024||animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&animation.frames.length>product+dims[0].rank-1||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
+    if(animation.frames.length<1||animation.frames.length>1024||animation.nativePipeCells===undefined&&(product>1024||animation.frames.length>product+dims[0].rank-1)||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))throw Error('Invalid multidimensional product/policy')
     const random=brushAnimationUsesMode(animation,'random')
     if((random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined)||random&&(strokeSeed===undefined||!Number.isInteger(strokeSeed)||strokeSeed<0||strokeSeed>4294967295)||!Number.isSafeInteger(ordinal)||ordinal<0)throw Error('Invalid multidimensional random policy/seed/ordinal')
     let stride=animation.nativePipeCells??product,index=0

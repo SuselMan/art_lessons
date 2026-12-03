@@ -79,16 +79,23 @@ class Dimensions113(unittest.TestCase):
     bad=copy.deepcopy(data);edit(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad));o=convert.Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(p,o)
     self.assertEqual(list(o.output.iterdir()),[])
- def test_rejects_unknown_selectors_bad_product_and_incomplete_headers(self):
+ def test_normalizes_selectors_and_rejects_incomplete_frames(self):
   # bffc45cae/44f1d4c9e: Krita maps unknown selectors to Constant, drops axes beyond dim
-  # and clamps an out-of-range dim to 1; only malformed ranks, products and frames fail.
+  # and clamps an out-of-range dim to 1; malformed frames still fail.
   for mode in['future','unknown']:
    self.assertEqual(gih(pipe([(mode,2),('pressure',2)]))['dimensions'],[{'mode':'constant','rank':2},{'mode':'pressure','rank':2}])
   data=pipe([('pressure',2),('xtilt',3)],3)
   self.assertEqual(gih(data.replace(b'sel1:xtilt',b'sel2:xtilt'))['dimensions'],[{'mode':'pressure','rank':2},{'mode':'constant','rank':3}])
   clamped=gih(data.replace(b'dim:2',b'dim:5'));self.assertEqual((clamped['mode'],clamped.get('dimensions')),('pressure',None))
-  for bad in[data+b'X',data[:-1],pipe([('pressure',257),('xtilt',3)],3),pipe([('pressure',64),('xtilt',32)],3)]:
+  for bad in[data+b'X',data[:-1]]:
    with self.assertRaises(ValueError):gih(bad)
+ def test_wide_dimensions_keep_only_actual_frames(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c=self.imported(tmp,[('pressure',64),('xtilt',32)],3)
+   self.assertEqual(c.skipped,[])
+   animation=c.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual(animation['nativePipeCells'],2048)
+   self.assertEqual(len(animation['frames']),3)
  def test_private_foreign_origins_do_not_claim_tensor_support(self):
   for engine,extra in[('hatchingbrush',''),('hairybrush',''),('sketchbrush','<param name="Sketch/simpleMode">true</param>'),('curvebrush','<param name="Curve/lineWidth">4</param>')]:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:

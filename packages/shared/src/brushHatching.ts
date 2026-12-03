@@ -81,10 +81,10 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
   let angular=a.mode==='angular'
   if(a.mode==='dimensions'){
    const dims=a.dimensions
-   if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='mode,rank'&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(x.mode)&&Number.isInteger(x.rank)&&x.rank>=1&&x.rank<=256)||dims.every(x=>x.mode==='constant'))return false
+   if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='mode,rank'&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(x.mode)&&Number.isInteger(x.rank)&&x.rank>=1&&x.rank<=2147483647)||dims.every(x=>x.mode==='constant'))return false
    const product=dims.reduce((p,x)=>p*x.rank,1),tilt=dims.some(x=>x.mode==='xtilt'||x.mode==='ytilt'),random=dims.some(x=>x.mode==='random')
    angular=dims.some(x=>x.mode==='angular')
-   if(product>1024||a.nativePipeCells===undefined&&a.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?(a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1'):a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
+   if(a.nativePipeCells===undefined&&(product>1024||a.frames.length>Math.min(1024,product+dims[0].rank-1))||(angular?(a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1'):a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
   }else{
    if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
    if(a.mode==='angular'?((a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1')||!Number.isInteger(a.rank)||!n(a.rank,2,2147483647)):a.cursorPolicy!==undefined)return false

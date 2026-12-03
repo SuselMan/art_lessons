@@ -102,7 +102,7 @@ export{hasLegacySmudgeTiming129Scope}from'./legacySmudgeTiming129.js'
 import{isOriginalRgbaGih119,isEqualOriginalRgbaGih121,isEqualLightnessGih123,isEqualGradientGih125,isUnequalGradientGih126,isUnequalLightnessGih124}from'./gihOriginalRgba119.js'
 export{isOriginalRgbaGih119,hasOriginalRgbaGih119Scope,isEqualOriginalRgbaGih121,hasEqualOriginalRgbaGih121Scope,isEqualLightnessGih123,hasEqualLightnessGih123Scope,isEqualGradientGih125,hasEqualGradientGih125Scope,isUnequalGradientGih126,hasUnequalGradientGih126Scope,isUnequalLightnessGih124,hasUnequalLightnessGih124Scope}from'./gihOriginalRgba119.js'
 import{gihTiltIndex,validGihCellCount}from'./gihTilt.js'
-export{gihTiltIndex}from'./gihTilt.js'
+export{gihTiltIndex,validGihCellCount}from'./gihTilt.js'
 import{isTangentNormalDescriptor,hasTangentNormalWash136Scope,hasTangentTexture295Scope,type BrushTangentNormal}from'./brushTangentNormal.js'
 export type{BrushTangentNormal}from'./brushTangentNormal.js'
 import{isMyPaintDescriptor,hasMyPaintTilt244Scope,type BrushMyPaint}from'./brushMyPaint.js'
@@ -986,10 +986,10 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || !animation.frames.every(ref) || animation.frames[0] !== d.tip.mask) return false
       if(animation.mode==='dimensions'){
         const dims=animation.dimensions
-        if(Number(d.version)<113||animation.rank!==undefined||animation.geometry!==undefined&&Number(d.version)<118||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(v=>record(v)&&Object.keys(v).every(k=>k==='mode'||k==='rank')&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&numberIn(v.rank,1,256)&&Number.isInteger(v.rank)&&(v.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode)))))return false
+        if(Number(d.version)<113||animation.rank!==undefined||animation.geometry!==undefined&&Number(d.version)<118||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(v=>record(v)&&Object.keys(v).every(k=>k==='mode'||k==='rank')&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&numberIn(v.rank,1,2147483647)&&Number.isInteger(v.rank)&&(v.rank!==1||['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode)))))return false
         const product=dims.reduce((n,v)=>n*Number(v.rank),1),angular=brushAnimationUsesMode(animation,'angular'),tilt=brushAnimationUsesMode(animation,'xtilt')||brushAnimationUsesMode(animation,'ytilt')
         if(dims.some(v=>v.rank===1)&&animation.frames.length>256&&(d.tip.color!==undefined||d.tip.material!==undefined))return false
-        if(product>1024||animation.nativePipeCells===undefined&&animation.frames.length>Math.min(1024,product+dims[0].rank-1)||dims.every(v=>v.mode==='constant')||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))return false
+        if(animation.nativePipeCells===undefined&&(product>1024||animation.frames.length>Math.min(1024,product+dims[0].rank-1))||dims.every(v=>v.mode==='constant')||(angular?(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1'):animation.cursorPolicy!==undefined)||(tilt?animation.roundingPolicy!=='qt5-half-up-v1':animation.roundingPolicy!==undefined))return false
         const random=brushAnimationUsesMode(animation,'random'),sequence=random||brushAnimationUsesMode(animation,'incremental')
         if(sequence&&Number(d.version)<115||(random?animation.randomPolicy!=='grafetto-dim-stream-v1':animation.randomPolicy!==undefined))return false
       }else if(animation.dimensions!==undefined||animation.randomPolicy!==undefined)return false

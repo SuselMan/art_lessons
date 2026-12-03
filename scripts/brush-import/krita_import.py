@@ -423,12 +423,10 @@ def gih(data, preserve_color=False):
             if all_constant:
                 dimensions = None
             else:
-                if any(axis['rank'] > 256 for axis in dimensions):
-                    raise ValueError('Unsupported GIH dimension rank')
                 product = math.prod(axis['rank'] for axis in dimensions)
-                if product > 1024:
-                    raise ValueError('GIH dimension product exceeds 1024')
-                if cells // dimensions[0]['rank'] != product // dimensions[0]['rank']:
+                # Explicit native cells bound index arithmetic without allocating
+                # by the logical product of the selector ranks.
+                if product > 1024 or cells // dimensions[0]['rank'] != product // dimensions[0]['rank']:
                     native_cells = cells
         # With no dim, chooseNextBrush iterates zero axes.
         first_rank = ranks[0] if dim else 0
@@ -495,13 +493,13 @@ def gih(data, preserve_color=False):
             dimensions=[{'mode':sel0,'rank':1},{'mode':'constant','rank':1}]
             product=1
         if overwritten_angular and sel0 != 'constant':
-            if not 1 <= rank <= 256:
+            if not 1 <= rank <= 2147483647:
                 raise ValueError('GIH overwritten Angular selector exceeds dimension rank limit')
             # The trailing unit-rank Angular axis adds zero to the index and
             # retains the movement gate without changing the original stride.
             dimensions = [{'mode': sel0, 'rank': rank}, {'mode': 'angular', 'rank': 1}]
             product = rank
-            if cells // rank != 1:
+            if rank > 1024 or cells // rank != 1:
                 native_cells = cells
         if zero_stride:
             sel0='constant'
