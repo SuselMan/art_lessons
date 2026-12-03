@@ -3883,7 +3883,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
             and 'sequentialRandom' not in behavior
             and not any(note['status'] == 'unsupported' for note in notes)
-            and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor')
+            and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor')
                         and 'fuzzy' in value for key, value in params.items()
                         if isinstance(key, str) and isinstance(value, str))):
         previous_version = d['version']

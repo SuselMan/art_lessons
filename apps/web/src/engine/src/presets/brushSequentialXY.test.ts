@@ -4,7 +4,7 @@ import { beginBrushBehavior, behaviorStampsForDab, brushSourceSpacingAxes } from
 import { brushExecutionContext } from './brushExecutionContext'
 import { digitalBrushFromPreset } from './digitalBrushPresets'
 import { KritaRandomSource } from './nativeRandom'
-import { brushRequestGeometry } from './brushRequestGeometry'
+import { brushRequestGeometry, placeBrushRequest } from './brushRequestGeometry'
 const seeds={version:1 as const,sequentialSeed:123456,strokeSeed:98765}
 const brush:BrushDescriptor={...digitalBrushFromPreset('hard-round'),
   tip:{kind:'round',aspect:1,hardness:1,angle:0,rotation:'fixed',profile:{kind:'gaussian',fade:1e-6,antialias:false}},
@@ -230,6 +230,32 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stamp.y).toBe(input.y + along)
     expect(stamp.opacityScale).toBe(random.generateNormalized())
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
+  })
+
+  it('samples Rotation after Size and before Scatter and deposition', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:33,
+      behavior:{
+        ...brush.behavior!,
+        rotation:{follow:0, random:'none', composition:{strength:1, additive:[fuzzy]}},
+        modulations:{size:[fuzzy], opacity:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = dab()
+    const replay = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const size = random.generateNormalized()
+    const angle = brush.tip.angle - Math.PI + Math.PI * (2 * random.generateNormalized() - 1)
+    const geometry = brushRequestGeometry(input.sourceSize!, input.sourceScale! * size, angle)
+    const expected = placeBrushRequest(geometry,input.x,input.y,brush.scatter!.radius,random.snapshot())
+    const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
+    expect(stamp.angle).toBeCloseTo(angle)
+    expect(stamp.x).toBeCloseTo(expected.x)
+    expect(stamp.y).toBeCloseTo(expected.y)
+    expect(stamp.opacityScale).toBe(KritaRandomSource.restore(expected.snapshot).generateNormalized())
   })
 
   it('uses the same Size and deposition draws for author spacing and replay', () => {

@@ -72,7 +72,7 @@ def opacity_flow_compatible(brush):
         return False
     if any(key in tip for key in ('mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry')):
         return False
-    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput'}:
+    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'}:
         return False
     rendering, spacing = behavior.get('rendering'), behavior.get('spacing', {})
     if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
@@ -101,10 +101,28 @@ def opacity_flow_compatible(brush):
                 or not exact_number(placement.get('countJitter'), 0)
                 or not exact_number(placement.get('roundnessJitter', 0), 0)):
             return False
-    modulation = behavior.get('modulations')
+    modulation = behavior.get('modulations', {})
     if not isinstance(modulation, dict):
         return False
     draws = 0
+    rotation = behavior.get('rotation')
+    if 'rotation' in behavior:
+        if (not isinstance(rotation, dict) or not exact_number(rotation.get('follow'), 0)
+                or rotation.get('random') != 'none'
+                or any(rotation.get(key) for key in ('azimuth', 'projection', 'flipX', 'flipY'))):
+            return False
+        composition = rotation.get('composition')
+        if (not isinstance(composition, dict) or composition.get('absolute') is not None and stroke_input is None
+                or not isinstance(composition.get('additive'), list)
+                or not isinstance(composition.get('scaling', []), list)):
+            return False
+        leaves = composition['additive'] + composition.get('scaling', [])
+        if any(not isinstance(leaf, dict) or 'combine' in leaf or not exact_number(leaf.get('jitter'), 0)
+               or leaf.get('control') == 'random' and 'randomSource' in leaf for leaf in leaves):
+            return False
+        draws = sum(leaf.get('control') == 'random' for leaf in leaves)
+        if draws > 1:
+            return False
     for target, controls in modulation.items():
         if target not in ('size', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
             return False

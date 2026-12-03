@@ -1422,7 +1422,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 }
 
 
-/** Static round Pixel requests share a stream across Size, Scatter, Opacity and Flow. */
+/** Static round Pixel requests share a stream across Size, Rotation, Scatter, Opacity and Flow. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
@@ -1433,7 +1433,7 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
     .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
-  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput'].includes(key))) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key))) return false
   if (behavior.rendering?.blendMode !== 'normal' ||
       (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
   const input = behavior.strokeInput
@@ -1450,6 +1450,17 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
         placement.countJitter !== 0 || (placement.roundnessJitter ?? 0) !== 0) return false
   }
   let draws = 0
+  const rotation = behavior.rotation
+  if (rotation) {
+    const composition = rotation.composition
+    if (!composition || rotation.follow !== 0 || rotation.random !== 'none' ||
+        rotation.azimuth || rotation.projection || rotation.flipX || rotation.flipY ||
+        composition.absolute && !input) return false
+    const leaves = [...composition.additive, ...(composition.scaling ?? [])]
+    if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
+    draws = leaves.filter(leaf => leaf.control === 'random').length
+    if (draws > 1) return false
+  }
   for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
     if ((target !== 'size' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine

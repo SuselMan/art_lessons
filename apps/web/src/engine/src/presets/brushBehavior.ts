@@ -439,11 +439,11 @@ export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: 
 }
 /** Native-style signed additive minus scaling angle, in physical radians.
  * Periodic wrap may be deferred to trig; this preserves the exact direction. */
-export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['rotation']>['composition'],input:Dab,state:BrushBehaviorState):number {
+export function brushRotationOffset(profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['rotation']>['composition'],input:Dab,state:BrushBehaviorState,sequentialDraw?:()=>number):number {
   if(!profile)return 0
   const seed=brushDabSeed(input.x,input.y,input.pressure)
-  const additive=profile.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0000+i))-1,0)
-  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),'scaling'))??[]
+  const additive=profile.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0000+i),undefined,sequentialDraw)-1,0)
+  const values=profile.scaling?.map((control,i)=>brushDynamicValue(control,input,state,brushDabRandom(seed,0xe0100+i),'scaling',sequentialDraw))??[]
   const factor=!values.length?1:values.length===1?values[0]:profile.scalingMode==='sum'?values.reduce((a,b)=>a+b,0):profile.scalingMode==='max'?Math.max(...values):profile.scalingMode==='min'?Math.min(...values):profile.scalingMode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
   const scaling=values.length?2*factor-1:0
   const absolute=profile.absolute
@@ -729,7 +729,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const penAngle = tilt > 0.001 ? pen.azimuth : direction
   const rotationAngle = rotation ? brush.tip.angle + (rotation.azimuth ? penAngle : direction * rotation.follow) + (rotation.random === 'none' ? 0 : randomRotation * Math.PI * 2) : dab.angle
   const angleDynamic = behavior?.dynamics?.angle
-  const angle = rotationAngle + brushRotationOffset(rotation?.composition,directionalDab,state) + (angleDynamic ? angleDynamic.control === 'off' ? (rand(13) - 0.5) * 2 * Math.PI * angleDynamic.jitter : (dynamic('angle', 13) - 1) * Math.PI * 2 : 0)
+  let angle = rotationAngle + (opacityFlow ? 0 : brushRotationOffset(rotation?.composition,directionalDab,state)) + (angleDynamic ? angleDynamic.control === 'off' ? (rand(13) - 0.5) * 2 * Math.PI * angleDynamic.jitter : (dynamic('angle', 13) - 1) * Math.PI * 2 : 0)
   let taper = 1
   const t = behavior?.taper
   if (t && t.start > 0)
@@ -756,7 +756,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
-    const geometry=brush.tip.generatorSize
+    let geometry=brush.tip.generatorSize
       ? brushRequestGeometry(1,dab.generatorSourceScale!*sizeScale,angle)
       : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
@@ -764,6 +764,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       if(opacityFlow)state.dabSequence=(state.dabSequence??0)+1
       state.previous={...dab}
       return []
+    }
+    if (opacityFlow && rotation?.composition) {
+      angle += brushRotationOffset(rotation.composition,directionalDab,state,()=>nextSequentialRandom(state))
+      geometry = brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle)
     }
     if (opacityFlow && !options.geometryOnly && brush.scatter) {
       const {radius} = brush.scatter
