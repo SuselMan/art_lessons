@@ -447,14 +447,27 @@ def _scale_glyph_stroke(node, style, scale):
     node.set('stroke-dashoffset', str(offset))
 
 
-def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions, font_lookups):
+def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions,
+                       font_lookups, image_pixels):
     glyph_count = 0
     glyph_bytes = 0
     occurrences = 0
     text_styles = {}
-    text_uses = {}
+    original_targets = dict(use_targets)
+    original_hrefs = {node: node.get('href') for node in original_targets}
     inherited_keys = {'font-family', 'font-size', 'text-anchor',
                       'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
+    paint_refs = {}
+    for node, ref, kind in refs:
+        if kind != 'use':
+            paint_refs.setdefault(node, []).append((ref, kind))
+    text_reachability = {}
+    checking = set()
+    variants = {}
+    copies = None
+    copy_serial = 0
+    copied_bytes = 0
+    copied_nodes = 0
 
     def inherit(node, style):
         result = {**style, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
@@ -464,29 +477,73 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
             result['embedded-font'] = family if family in fonts and fonts[family][2] < positions[node] else None
         return result
 
-    def visit(node, inherited, depth=0, referenced=False, text_use=None):
+    def reaches_text(node, depth):
+        if depth > 64 or node in checking:
+            raise ValueError('Cyclic/deep SVG references')
+        if node not in text_reachability:
+            checking.add(node)
+            children = [child for child in node if child.tag not in ('defs', 'pattern', 'symbol')]
+            if node in original_targets:
+                children.append(original_targets[node])
+            text_reachability[node] = node.tag == 'text' or any(
+                reaches_text(child, depth + 1) for child in children)
+            checking.remove(node)
+        return text_reachability[node]
+
+    def specialize(target, style, depth):
+        nonlocal copies, copy_serial, copied_bytes, copied_nodes
+        key = (target, tuple(sorted(style.items())))
+        if key in variants:
+            return variants[key]
+        subtree = list(target.iter())
+        copied_bytes += len(ET.tostring(target, encoding='utf-8'))
+        copied_nodes += len(subtree)
+        if copied_bytes > MAX_EXPANDED_BYTES or copied_nodes > MAX_EXPANDED_ELEMENTS:
+            raise ValueError('Embedded SVG text variant expansion limit')
+        duplicate = deepcopy(target)
+        duplicate.tail = None
+        for source, child in zip(subtree, duplicate.iter()):
+            child.attrib.pop('id', None)
+            refs.extend((child, ref, kind) for ref, kind in paint_refs.get(source, ()))
+            if source in image_pixels:
+                image_pixels[child] = image_pixels[source]
+            if source in original_targets:
+                child.set('href', original_hrefs[source])
+                use_targets[child] = original_targets[source]
+        while True:
+            copy_serial += 1
+            new_id = f'grafetto-font-{copy_serial}'
+            if new_id not in ids:
+                break
+        duplicate.set('id', new_id)
+        if copies is None:
+            copies = ET.SubElement(root, 'defs')
+        copies.append(duplicate)
+        ids[new_id] = duplicate
+        variants[key] = duplicate
+        visit(target, duplicate, style, depth, referenced=True)
+        return duplicate
+
+    def visit(source, output, inherited, depth=0, referenced=False):
         nonlocal occurrences
-        if node.tag == 'defs' or (node.tag in ('pattern', 'symbol') and not referenced):
+        if source.tag == 'defs' or (source.tag in ('pattern', 'symbol') and not referenced):
             return
         occurrences += 1
         if depth > 64 or occurrences > MAX_EXPANDED_ELEMENTS:
             raise ValueError('Embedded SVG text reference expansion limit')
-        style = inherit(node, inherited)
-        if node.tag == 'text':
-            outline_style = style if style.get('embedded-font') is not None else None
-            if text_use is not None:
-                uses = text_uses.setdefault(node, {})
-                if uses.setdefault(text_use, outline_style) != outline_style:
-                    raise ValueError('Embedded SVG text depends on nested use context')
-            elif text_styles.setdefault(node, outline_style) != outline_style:
-                raise ValueError('Embedded SVG text depends on use context')
-        for child in node:
-            visit(child, style, depth + 1)
-        if node in use_targets:
-            target = use_targets[node]
-            visit(target, style, depth + 1, referenced=True, text_use=node if target.tag == 'text' else None)
+        style = inherit(source, inherited)
+        if source.tag == 'text' and style.get('embedded-font') is not None:
+            text_styles[output] = style
+        for source_child, output_child in zip(list(source), list(output)):
+            visit(source_child, output_child, style, depth + 1)
+        if source in original_targets:
+            target = original_targets[source]
+            if reaches_text(target, depth + 1):
+                duplicate = specialize(target, style, depth + 1)
+                output.set('href', '#' + duplicate.get('id'))
+                use_targets[output] = duplicate
 
-    visit(root, {})
+    visit(root, root, {})
     for pattern in patterns:
         # QSvgPattern renders into a separate painter, applying the pattern
         # and its XML ancestors' styles instead of the referencing fill's.
@@ -498,49 +555,7 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
         inherited = {}
         for ancestor in reversed(ancestors):
             inherited = inherit(ancestor, inherited)
-        visit(pattern, inherited, depth=len(ancestors), referenced=True)
-    copies = None
-    copy_serial = 0
-    copied_bytes = 0
-    copied_nodes = 0
-    paint_refs = {}
-    for node, ref, kind in refs:
-        if kind != 'use':
-            paint_refs.setdefault(node, []).append((ref, kind))
-    for target, uses in text_uses.items():
-        first = text_styles.setdefault(target, next(iter(uses.values())))
-        variants = {}
-        subtree = list(target.iter())
-        encoded_size = len(ET.tostring(target, encoding='utf-8'))
-        for use, style in uses.items():
-            if style == first:
-                continue
-            key = None if style is None else tuple(sorted(style.items()))
-            if key not in variants:
-                copied_bytes += encoded_size
-                copied_nodes += len(subtree)
-                if copied_bytes > MAX_EXPANDED_BYTES or copied_nodes > MAX_EXPANDED_ELEMENTS:
-                    raise ValueError('Embedded SVG text variant expansion limit')
-                if copies is None:
-                    copies = ET.SubElement(root, 'defs')
-                duplicate = deepcopy(target)
-                duplicate.tail = None
-                for source, child in zip(subtree, duplicate.iter()):
-                    child.attrib.pop('id', None)
-                    refs.extend((child, ref, kind) for ref, kind in paint_refs.get(source, ()))
-                while True:
-                    copy_serial += 1
-                    new_id = f'grafetto-font-{copy_serial}'
-                    if new_id not in ids:
-                        break
-                duplicate.set('id', new_id)
-                copies.append(duplicate)
-                ids[new_id] = duplicate
-                text_styles[duplicate] = style
-                variants[key] = duplicate
-            duplicate = variants[key]
-            use.set('href', '#' + duplicate.get('id'))
-            use_targets[use] = duplicate
+        visit(pattern, pattern, inherited, depth=len(ancestors), referenced=True)
     for node, style in text_styles.items():
         if style is None:
             continue
@@ -776,7 +791,8 @@ def sanitize_svg(data,policy):
         graph[node].append(target)
     if fonts:
         patterns = dict.fromkeys(ids[ref] for _, ref, kind in refs if kind == 'paint' and ids[ref].tag == 'pattern')
-        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions, font_lookups)
+        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions,
+                           font_lookups, image_pixels)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
         if any(target not in graph for node, target in use_targets.items() if node in graph):

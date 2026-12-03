@@ -314,6 +314,20 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertIn(b'scale(0.024 -0.024)', captured)
   self.assertIn(b'href="#grafetto-font-1"', captured)
 
+ def test_krita_nested_uses_inherit_font_from_each_outer_use(self):
+  raw = (b'<svg viewBox="0 0 80 40"><defs>'
+         b'<font id="Local" horiz-adv-x="500"><glyph unicode="A" d="M0 0 L5 5 Z"/></font>'
+         b'<text id="word">A</text><g id="label"><use href="#word"/></g></defs>'
+         b'<use href="#label" font-family="Local" font-size="12"/>'
+         b'<use href="#label" x="30" font-family="Local" font-size="24"/>'
+         b'<use href="#label" x="60" font-family="Local" font-size="12"/></svg>')
+  captured, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertEqual(captured.count(b'scale(0.012 -0.012)'), 1)
+  self.assertEqual(captured.count(b'scale(0.024 -0.024)'), 1)
+  self.assertEqual(captured.count(b'href="#grafetto-font-1"'), 2)
+  self.assertEqual(captured.count(b'id="label"'), 1)
+  self.assertEqual(captured.count(b'id="word"'), 1)
+
  def test_krita_embedded_font_must_be_registered_before_style_declaration(self):
   raw = (b'<svg viewBox="0 0 80 40"><text id="early" font-family="Local" font-size="12">A</text>'
          b'<defs><font id="Local"><glyph unicode="A" d="M0 0 L5 5 Z"/></font></defs>'
