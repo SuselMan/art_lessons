@@ -55,6 +55,20 @@ class SequentialXYTests(unittest.TestCase):
             ['pressure', 'random'],
         )
 
+    def test_fuzzy_opacity_can_follow_deterministic_size_but_not_fuzzy_size(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PressureSize': 'true', 'SizeUseCurve': 'true', 'SizeSensor': '<params id="perspective"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['modulations']['size'][0]['control'], 'perspective')
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        self.assertNotIn('sequentialRandom', self.brush({**params, 'SizeSensor': '<params id="fuzzy"/>'})['descriptor']['behavior'])
+
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
                       {'brush_definition':PARAMS['brush_definition'].replace('antialiasEdges="0"','antialiasEdges="1"')},

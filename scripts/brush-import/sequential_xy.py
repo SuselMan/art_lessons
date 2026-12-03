@@ -89,7 +89,7 @@ def opacity_flow_compatible(brush):
         return False
     draws = 0
     for target, controls in modulation.items():
-        if target not in ('opacity', 'flow') or not isinstance(controls, list) or len(controls) != 1 or not isinstance(controls[0], dict):
+        if target not in ('size', 'opacity', 'flow') or not isinstance(controls, list) or len(controls) != 1 or not isinstance(controls[0], dict):
             return False
         control = controls[0]
         if not exact_number(control.get('jitter'), 0):
@@ -105,7 +105,7 @@ def opacity_flow_compatible(brush):
                or leaf.get('control') == 'random' and 'randomSource' in leaf for leaf in leaves):
             return False
         option_draws = sum(leaf.get('control') == 'random' for leaf in leaves)
-        if option_draws > 1:
+        if option_draws > (0 if target == 'size' else 1):
             return False
         draws += option_draws
     return draws > 0

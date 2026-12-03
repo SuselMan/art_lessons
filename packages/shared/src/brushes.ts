@@ -1438,13 +1438,13 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
       (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
   let draws = 0
   for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
-    if ((target !== 'opacity' && target !== 'flow') || controls.length !== 1) return false
+    if ((target !== 'size' && target !== 'opacity' && target !== 'flow') || controls.length !== 1) return false
     const control = controls[0]
     if (control.jitter !== 0) return false
     const leaves = control.combine ? [...control.combine.scaling, ...control.combine.additive] : [control]
     if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
     const optionDraws = leaves.filter(leaf => leaf.control === 'random').length
-    if (optionDraws > 1) return false
+    if (optionDraws > (target === 'size' ? 0 : 1)) return false
     draws += optionDraws
   }
   return draws > 0
