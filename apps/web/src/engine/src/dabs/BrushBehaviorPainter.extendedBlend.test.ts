@@ -21,10 +21,11 @@ function fixture(tiles=0,selectedBrush:BrushDescriptor=brush,glOverride?:WebGLRe
  const buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto(){}} as unknown as AccumulationBuffer)
  const original=buffer(),coverage=buffer(),ceiling=buffer()
  const scratch={getOrCreate:()=>({original,coverage}),brushCeiling:()=>ceiling,brushCeilingCopy:()=>ceiling,noteBrushEdgePx:()=>0} as unknown as BehaviorScratch
- const target={resolveForPaint:()=>Array.from({length:tiles},(_,i)=>({originX:i*64,originY:0,buffer:buffer(),contentRect:null})),markContentPainted:()=>{}}
+ const requested: {minX:number;minY:number;maxX:number;maxY:number}[] = []
+ const target={resolveForPaint:(rect: typeof requested[number])=>{requested.push(rect);return Array.from({length:tiles},(_,i)=>({originX:i*64,originY:0,buffer:buffer(),contentRect:null}))},markContentPainted:()=>{}}
  const dab=(x:number):Dab=>({x,y:20,size:8,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:x})
  const paint=(points:number[])=>painter.paint(target,points.map(dab),{sizeMultiplier:1}as PencilPreset,selectedBrush,{size:true,opacity:true},[1,0,0],scratch)
- return {painter,scratch,paint}
+ return {painter,scratch,paint,requested}
 }
 it('requires actual extended preflight before state mutation and reuses it until reset',()=>{
  const f=fixture();expect(()=>f.paint([20])).toThrow('Extended composite is not prepared');expect(f.scratch.brushBehavior).toBeUndefined()
@@ -354,4 +355,31 @@ it.each([['hsiColor',70],['hsiHue',71],['hsiSaturation',72],['hsiIncreaseSaturat
 it('rejects invalid Pixel252 before painter effects',()=>{
  const selected=structuredClone(brush);selected.version=252;selected.behavior!.rendering!.blendMode='hsiColor';const f=fixture(0,selected)
  expect(()=>f.paint([20])).toThrow('Invalid PixelHsi252 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
+})
+
+it.each([
+  ['pixelDestinationIn', 'directOver'],
+  ['pixelDestinationAtop', 'alphaDarken'],
+] as const)('includes transparent procedural pixels in %s with %s', (mode, accumulation) => {
+  const descriptor = structuredClone(brush)
+  descriptor.version = 248
+  descriptor.paperInteraction = 0
+  descriptor.tip = {
+    kind: 'procedural', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0,
+    profile: {kind: 'standard', shape: 'ellipse', horizontalFade: 1, verticalFade: 1, antialias: false},
+  }
+  descriptor.behavior!.rendering!.blendMode = mode
+  descriptor.behavior!.rendering!.accumulation = accumulation
+  const f = fixture(1, descriptor)
+  f.painter.prepareCompositeEffects()
+  try {
+    f.paint([6])
+    if (accumulation === 'alphaDarken') {
+      expect(f.requested).toContainEqual({minX: -64, minY: 0, maxX: 0, maxY: 64})
+    } else {
+      expect(f.requested).toContainEqual({minX: -2, minY: 12, maxX: 14, maxY: 28})
+    }
+  } finally {
+    f.painter.destroy()
+  }
 })
