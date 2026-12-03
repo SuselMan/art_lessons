@@ -51,7 +51,7 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
   const targets=['size','angle','roundness','scatter','flow','opacity']
   if(texture!==undefined)targets.push('grainDepth')
-  if(alignment)targets.push('sharpness')
+  if(record(tip.alphaThreshold))targets.push('sharpness')
   for(const k of ['dynamics','modulations'])if(record(b[k])&&!keys(b[k],targets))return false
  }
  const strictControls=(v:unknown):boolean=>{
