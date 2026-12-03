@@ -67,8 +67,13 @@ def _style_declarations(text):
 
 
 CSS_NAME = r'[A-Za-z_][A-Za-z0-9_-]*'
-CSS_ATTRIBUTE = r'\[(id|xml\\:id|class)\]'
-CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')|' + CSS_ATTRIBUTE)
+CSS_ATTRIBUTE_NAME = r'id|xml\\:id|class'
+CSS_ATTRIBUTE_VALUE = r'[A-Za-z0-9_][A-Za-z0-9_-]*'
+CSS_ATTRIBUTE = (
+    rf'\[(?:{CSS_ATTRIBUTE_NAME})'
+    rf"""(?:=(?:{CSS_ATTRIBUTE_VALUE}|"{CSS_ATTRIBUTE_VALUE}"|'{CSS_ATTRIBUTE_VALUE}'))?\]"""
+)
+CSS_QUALIFIER = re.compile(r'([.#])(' + CSS_NAME + r')|(' + CSS_ATTRIBUTE + r')')
 CSS_SELECTOR = re.compile(r'(\*|[A-Za-z][A-Za-z0-9]*)?((?:[.#]' + CSS_NAME + r'|' + CSS_ATTRIBUTE + r')*)')
 CSS_RELATIONS = {'>': 'parent', '+': 'previous', '~': 'earlier'}
 CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
@@ -101,7 +106,13 @@ def _read_style_rules(node, rules):
                 qualifiers = CSS_QUALIFIER.findall(qualifier_text)
                 ids = tuple(name for sigil, name, _ in qualifiers if sigil == '#')
                 classes = {name for sigil, name, _ in qualifiers if sigil == '.'}
-                attributes = {name.replace('\\:', ':') for _, _, name in qualifiers if name}
+                attributes = []
+                for _, _, attribute in qualifiers:
+                    if attribute:
+                        name, operator, value = attribute[1:-1].partition('=')
+                        if value.startswith(('"', "'")):
+                            value = value[1:-1]
+                        attributes.append((name == 'class', value if operator else None))
                 tag = tag.lower() if tag not in (None, '*') else None
                 parts.append((tag, ids, classes, relation, attributes))
                 specificity += (tag is not None) + sum(256 if sigil == '#' else 16 for sigil, _, _ in qualifiers)
@@ -122,14 +133,18 @@ def _matches_selector(parts, context, visits):
         else:
             relation = None
         while context is not None:
-            visits[0] += 1
+            visits[0] += 1 + len(attributes)
             if visits[0] > MAX_SELECTOR_VISITS:
                 raise ValueError('SVG stylesheet matching limit')
-            current_tag, node_id, classes, parent, previous = context
+            current_tag, node_id, classes, parent, previous, class_text = context
             if ((tag is None or tag == current_tag)
                     and (not ids or ids == (node_id,))
                     and required_classes.issubset(classes)
-                    and all(classes if attr == 'class' else node_id for attr in attributes)):
+                    and all(
+                        bool(actual) and (wanted is None or actual == wanted)
+                        for is_class, wanted in attributes
+                        for actual in (class_text if is_class else node_id,)
+                    )):
                 break
             context = parent if relation == 'ancestor' else previous if relation == 'earlier' else None
         if context is None:
@@ -226,7 +241,7 @@ def sanitize_svg(data,policy):
             # gradient properties and stops never enter the sibling list.
             has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs'}
             previous = last_sibling.get(parent) if has_siblings else None
-            context = (css_tag, raw.get('id'), classes, css_parent, previous)
+            context = (css_tag, raw.get('id'), classes, css_parent, previous, class_text)
             selector_nodes[node] = context
             if has_siblings:
                 last_sibling[parent] = context
