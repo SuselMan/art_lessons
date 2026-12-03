@@ -726,7 +726,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     if not sensor_flag(params.get(option+'UseCurve','true')):
         return []
     sensor_definition=params.get(option+'Sensor') or '<params id="pressure"/>'
-    sensors=sensor_nodes(sensor_definition,xml)
+    sensors=sensor_nodes(params, option, xml)
     ids=[node.get('id') for node in sensors]
     mode=sensor_curve_mode(params.get(option+'curveMode'))
     additive_ids=('fuzzy','fuzzystroke','ascension')+(('rotation',)if allow_recorded_pen else())
@@ -797,7 +797,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
 def size_like_controls(params, option, notes, *, allow_time=False):
     """Size-like expression; stylus rotation waits for a recorded twist channel."""
     if not sensor_flag(params.get(option+'UseCurve','true')): return []
-    sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
+    sensors=sensor_nodes(params, option, xml)
     if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and any(node.get('id')=='rotation' for node in sensors):
         notes.append(compatibility(option+'SensorCombination','Stylus rotation requires a recorded twist channel; constant rate retained.','unsupported'))
         return []
@@ -885,7 +885,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if pen_value=='':
             # Krita's sensor pack resolves an empty definition to pressure.
             pen_value='<params id="pressure"/>'
-        pen_nodes=sensor_nodes(pen_value,xml)
+        pen_nodes=sensor_nodes(params, option, xml, definition=pen_value)
         native_source_time |= any(n.get('id')=='time' for n in pen_nodes)
         if not COMPONENT190.get()and not(_ADAPTER_SENSORS.get()and not depth)and any(n.get('id')in('rotation','tangentialpressure')for n in pen_nodes)and(engine!='paintbrush' and not(tangent_flow_wash and pen_key=='FlowSensor')or depth or pen_key[:-6]not in('Size','Opacity','Flow','Rotation','h','s','v')or enabled(params.get('MaskingBrush/Enabled')))and not(engine=='roundmarker' and not depth and pen_key in('SizeSensor','SpacingSensor')):raise ValueError('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only')
     # XML bytearray properties have an outer serialization layer. The embedded
@@ -2531,7 +2531,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         continue
             raise ValueError('Unsupported noncanonical active HSV outside static scope: '+option)
         if not enabled(params.get('Pressure'+option)):continue
-        sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
+        sensors=sensor_nodes(params, option, xml)
         pixel_tilt=engine=='paintbrush' and (_SOURCE_SCOPE.get() or ('',))[0]=='paintbrush'
         has_tilt=pixel_tilt and any(node.get('id') in tilt_sensors for node in sensors)
         single_tilt=has_tilt and len(sensors)==1
@@ -2615,7 +2615,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         rotation_decoded=True;rotation_static=True
         notes.append(compatibility('RotationConstant','Checked Rotation with a disabled sensor curve retains its native constant half-turn; saved sensor data is inactive.','supported'))
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
-        rotation_sensors=sensor_nodes(params.get('RotationSensor') or '',xml)
+        rotation_sensors=sensor_nodes(params, 'Rotation', xml)
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
@@ -3171,7 +3171,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 # skips its sensors unless at least one native axis is enabled.
                 if option=='Mirror' and not (enabled(params.get('HorizontalMirrorEnabled'))or enabled(params.get('VerticalMirrorEnabled'))):continue
                 if not enabled(params.get('Pressure'+option))or not enabled(params.get(option+'UseCurve','true')):continue
-                sensors=sensor_nodes(params.get(option+'Sensor') or '',xml)
+                sensors=sensor_nodes(params, option, xml)
                 if any(node.get('id')=='fuzzy'for node in sensors):refresh_random.append(option)
             rate_notes=[]
             controls=size_like_controls(params,'Rate',rate_notes,allow_time=False) if clock_enabled(params, 'PressureRate') else []

@@ -43,6 +43,21 @@ class CommonSensorCurves(unittest.TestCase):
         with self.assertRaises(ValueError):
             sensor_controls(params, 'Size', [])
 
+    def test_legacy_custom_curve_keeps_constructor_pressure_active(self):
+        params = {
+            'SizeSensor': '<params id="speed"/>',
+            'CustomSize': 'true',
+            'CurveSize': '0,1;1,0;',
+        }
+        for same_curve in ('true', 'false'):
+            with self.subTest(same_curve=same_curve):
+                params['SizeUseSameCurve'] = same_curve
+                controls = sensor_controls(params, 'Size', [])
+                self.assertEqual([c['control'] for c in controls], ['pressure', 'speed'])
+                self.assertEqual([c['curve'] for c in controls], [native_transfer('0,1;1,0;')] * 2)
+        params['SizeSensor'] = '<params id="speed"><curve>0,1;1,0;</curve></params>'
+        self.assertEqual([c['control'] for c in sensor_controls(params, 'Size', [])], ['speed'])
+
     def test_empty_list_loads_pressure_with_legacy_curve_and_roundtrips(self):
         settings = ('<param name="PaintOpAction">1</param><param name="PressureThickness">true</param>'
                     '<param name="ThicknessSensor"><![CDATA[<params id="sensorslist"/>]]></param>'

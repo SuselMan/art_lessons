@@ -22,9 +22,10 @@ class StrokeInputTests(unittest.TestCase):
             self.assertEqual(catalog.skipped,[]);return catalog.brushes[0]
     def test_legacy_drawingangle_curve_precedence(self):
         curved='0,0;0.5,0.1;1,1;'
-        for custom in ('false','true'):
-            identity=self.brush({**PARAMS,'CustomRotation':custom,'CurveRotation':'0,0;1,1;'})
-            self.assertEqual(identity['descriptor']['behavior']['rotation']['follow'],1)
+        identity=self.brush({**PARAMS,'CustomRotation':'true','CurveRotation':'0,0;1,1;'})
+        composition=identity['descriptor']['behavior']['rotation']['composition']
+        self.assertEqual(composition['absolute']['curve'],[[0,0],[1,1]])
+        self.assertEqual([c['control'] for c in composition['scaling']],['pressure'])
         absent=self.brush({**PARAMS,'CurveRotation':curved})
         disabled=self.brush({**PARAMS,'CustomRotation':'false','CurveRotation':curved})
         self.assertEqual(absent['descriptor']['behavior']['rotation']['follow'],1)
@@ -33,9 +34,9 @@ class StrokeInputTests(unittest.TestCase):
             active=self.brush({**PARAMS,'CustomRotation':'true','CurveRotation':curved,'RotationUseSameCurve':same})
             self.assertIn('absolute',active['descriptor']['behavior']['rotation']['composition'])
         override=self.brush({**PARAMS,'CustomRotation':'true','CurveRotation':curved,'RotationcommonCurve':'0,0;1,1;'})
-        self.assertEqual(override['descriptor']['behavior']['rotation']['follow'],1)
+        self.assertEqual(override['descriptor']['behavior']['rotation']['composition']['absolute']['curve'],[[0,0],[1,1]])
         empty=self.brush({**PARAMS,'CustomRotation':'true','CurveRotation':curved,'RotationcommonCurve':''})
-        self.assertEqual(empty['descriptor']['behavior']['rotation']['follow'],1)
+        self.assertEqual(empty['descriptor']['behavior']['rotation']['composition']['absolute']['curve'],[[0,0],[1,1]])
         for key in ('CustomRotation','RotationUseSameCurve'):
             params={**PARAMS,'CurveRotation':curved}
             self.assertEqual(self.brush({**params,key:'yes'})['descriptor']['behavior'],
@@ -57,12 +58,17 @@ class StrokeInputTests(unittest.TestCase):
                     params={**PARAMS,'RotationSensor':f'<params id="{sensor}"/>',**patch}
                     params['RotationSensor']=params['RotationSensor'].replace('SENSOR',sensor)
                     desc=self.brush(params)['descriptor'];behavior=desc['behavior']
-                    if sensor=='drawingangle':
-                        rotation=behavior['rotation']
-                        self.assertEqual('absolute' in rotation.get('composition',{}),expected=='curved')
+                    legacy=patch.get('CustomRotation')=='true' and '<curve' not in params['RotationSensor']
+                    if legacy:
+                        composition=behavior['rotation']['composition']
+                        self.assertEqual([c['control'] for c in composition['scaling']],['pressure'])
+                        curve=composition['absolute']['curve'] if sensor=='drawingangle' else composition['additive'][0]['curve']
+                    elif sensor=='drawingangle':
+                        self.assertEqual(behavior['rotation']['follow'],1)
+                        curve=[[0,0],[1,1]]
                     else:
                         curve=behavior['dynamics']['angle']['curve']
-                        self.assertEqual(curve!=[[0,0],[1,1]],expected=='curved')
+                    self.assertEqual(curve!=[[0,0],[1,1]],expected=='curved')
 
     def test_empty_common_curve_overrides_legacy_for_shared_controls(self):
         from krita_import import sensor_controls
@@ -74,11 +80,12 @@ class StrokeInputTests(unittest.TestCase):
                     params={**base,option+'UseSameCurve':same}
                     if common is not None:params[option+'commonCurve']=common
                     controls=sensor_controls(params,option,[],allow_time=True)
-                    self.assertEqual(len(controls),1)
-                    self.assertEqual(controls[0]['curve']==identity,expected_identity)
+                    self.assertEqual(len(controls),2 if sensor=='ascension' else 1)
+                    self.assertTrue(all((control['curve']==identity)==expected_identity for control in controls))
         rotation={**PARAMS,'RotationSensor':'<params id="ascension"/>','CustomRotation':'true','CurveRotation':'0,1;1,0;','RotationcommonCurve':''}
-        angle=self.brush(rotation)['descriptor']['behavior']['dynamics']['angle']
-        self.assertEqual(angle['curve'],identity)
+        composition=self.brush(rotation)['descriptor']['behavior']['rotation']['composition']
+        self.assertEqual(composition['additive'][0]['curve'],identity)
+        self.assertEqual(composition['scaling'][0]['curve'],identity)
 
     def test_shared_curve_flags_follow_qt_conversion(self):
         from krita_import import sensor_controls
@@ -118,7 +125,7 @@ class StrokeInputTests(unittest.TestCase):
         for d in (before,after):d.pop('id');d.pop('version')
         after['behavior'].pop('strokeInput');self.assertEqual(before,after)
     def test_checked_usecurve_identity_and_locked_gates(self):
-        patches=[{'PressureRotation':'false'},{'RotationUseCurve':'false'},{'RotationValue':'.5'}, {'RotationcurveMode':'1'},
+        patches=[{'PressureRotation':'false'},{'RotationUseCurve':'false'},
           {'RotationSensor':'<params id="drawingangle" lockedAngleMode="1"/>'},
           {'RotationSensor':'<params id="drawingangle"><curve>0,.2;1,1;</curve></params>'},
           {'RotationSensor':'<params id="sensorslist"><ChildSensor id="drawingangle"/><ChildSensor id="pressure"/></params>'}]

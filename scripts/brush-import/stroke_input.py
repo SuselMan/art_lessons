@@ -28,7 +28,7 @@ def source_policy(params, parse_xml, transfer):
     if not sensor_flag(params.get('PressureRotation')) or not sensor_flag(params.get('RotationUseCurve', 'true')):
         return None
     definition = params.get('RotationSensor') or ''
-    nodes = sensor_nodes(definition, parse_xml)
+    nodes = sensor_nodes(params, 'Rotation', parse_xml)
     if len(nodes) != 1 or nodes[0].get('id') != 'drawingangle':
         return None
     node = nodes[0]

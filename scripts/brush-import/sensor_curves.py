@@ -24,17 +24,27 @@ def sensor_flag(value):
     return value is not None and str(value).lower() not in ('', '0', 'false')
 
 
-def sensor_nodes(definition, parse_xml):
+def sensor_nodes(params, option, parse_xml, *, definition=None):
+    if definition is None:
+        definition = params.get(option + 'Sensor') or ''
     root = parse_xml(definition or PRESSURE)
     if 'sensorslist' in definition:
-        nodes = root.findall('ChildSensor')
-        if len(nodes) > 32:
+        children = root.findall('ChildSensor')
+        if len(children) > 32:
             raise ValueError('Krita sensor count limit')
         # KisKritaSensorPack rereads a repeated ID into the same sensor.
         # Keep the last occurrence in XML order for the proposed common curve.
-        last = {node.get('id'): index for index, node in enumerate(nodes)}
-        return [node for index, node in enumerate(nodes) if last[node.get('id')] == index] or [parse_xml(PRESSURE)]
-    return [root]
+        last = {node.get('id'): index for index, node in enumerate(children)}
+        nodes = [node for index, node in enumerate(children) if last[node.get('id')] == index]
+    else:
+        nodes = [root]
+
+    # The legacy Custom path applies the curve to all sensors and skips the
+    # reset loop, retaining the pressure sensor activated by the constructor.
+    legacy_custom = 'curve' not in definition and sensor_flag(params.get('Custom' + option))
+    if not nodes or legacy_custom and not any(node.get('id') == 'pressure' for node in nodes):
+        nodes.insert(0, parse_xml(PRESSURE))
+    return nodes
 
 
 def effective_curves(params, option, definition, nodes):
