@@ -26,7 +26,23 @@
 
 Для запуска в этом окружении потребовались системные `libopengl0` и `libxcb-cursor0`. Их распаковали во временный каталог и добавили в `LD_LIBRARY_PATH`. Использовали `APPIMAGE_EXTRACT_AND_RUN=1` и `QT_QPA_PLATFORM=xcb`, поскольку сборка поставляет платформенные плагины XCB и Wayland.
 
-Поставленная `libmypaint.so` идентифицирована по SHA-256 `76603746ca3aa692436bbe30f8e747c6549a59b8c73fcf0c2b861eb624ac4afc`. SONAME не содержит номера версии. Поимённая выгрузка ID из реестров, версия исходников libmypaint и сравнение мазков остаются открытыми.
+Поставленная `libmypaint.so` идентифицирована по SHA-256 `76603746ca3aa692436bbe30f8e747c6549a59b8c73fcf0c2b861eb624ac4afc`. SONAME не содержит номера версии. [Рецепт сборки зависимостей Krita](https://invent.kde.org/packaging/krita-deps-management/-/blob/44297fe8f348af4ae89e11a54022a1f8e2ab6bdd/ext_mypaint/CMakeLists.txt) закрепляет libmypaint 1.6.1 с патчами KDE. Поставленный бинарник идентифицируем по SHA-256 выше.
+
+### ID из реестров
+
+В отдельном процессе Qt 6.8.0 загрузили библиотеки и плагины из того же AppImage с чистым профилем. Считали ключи из экземпляров `KisPaintOpRegistry`, `KisFilterRegistry` и `KisGeneratorRegistry` после инициализации. Выгрузка отражает регистрацию ID. Применимость фильтра к кисти и совпадение мазков проверяются отдельно.
+
+**Движки кистей (16)**
+
+`colorsmudge`, `curvebrush`, `deformbrush`, `duplicate`, `experimentbrush`, `filter`, `gridbrush`, `hairybrush`, `hatchingbrush`, `mypaintbrush`, `paintbrush`, `particlebrush`, `roundmarker`, `sketchbrush`, `spraybrush`, `tangentnormal`.
+
+**Фильтры (52)**
+
+`asc-cdl`, `autocontrast`, `blur`, `burn`, `colorbalance`, `colortoalpha`, `colortransfer`, `crosschannel`, `desaturate`, `dodge`, `edge detection`, `emboss`, `emboss all directions`, `emboss horizontal and vertical`, `emboss horizontal only`, `emboss laplascian`, `emboss vertical only`, `fastcoloroverlay`, `gaussian blur`, `gaussianhighpass`, `gaussiannoisereducer`, `gradientmap`, `halftone`, `height to normal`, `hsvadjustment`, `indexcolors`, `invert`, `lens blur`, `levels`, `maximize`, `mean removal`, `minimize`, `motion blur`, `noise`, `normalize`, `oilpaint`, `palettize`, `perchannel`, `phongbumpmap`, `pixelize`, `posterize`, `propagatecolors`, `raindrops`, `randompick`, `resettransparent`, `roundcorners`, `sharpen`, `smalltiles`, `threshold`, `unsharp`, `wave`, `waveletnoisereducer`.
+
+**Генераторы (7)**
+
+`color`, `gradient`, `multigrid`, `pattern`, `screentone`, `seexpr`, `simplex_noise`.
 
 ## Воспроизводимый ввод
 
