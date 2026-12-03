@@ -1422,7 +1422,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 }
 
 
-/** Static round Pixel requests share a stream across Scatter, Opacity and Flow. */
+/** Static round Pixel requests share a stream across Size, Scatter, Opacity and Flow. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
@@ -1457,7 +1457,7 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
     const leaves = combine ? [...combine.scaling, ...combine.additive] : controls
     if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
     const optionDraws = leaves.filter(leaf => leaf.control === 'random').length
-    if (optionDraws > (target === 'size' ? 0 : 1)) return false
+    if (optionDraws > 1) return false
     draws += optionDraws
   }
   return draws > 0

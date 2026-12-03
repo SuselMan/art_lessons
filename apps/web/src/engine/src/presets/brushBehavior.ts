@@ -117,10 +117,11 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
     const step=Math.max(.5,distance*coefficient*factor)
     return {x:step,y:step,angle:0}
   }
-  // New request probes are pure: spacing never consumes placement draws or
-  // advances the gesture's previous-point/animation state.
+  // An authoring request needs the same RNG progression as its replay.
+  // Refreshes and other probes operate on a copy of the pre-request state.
   const native = !!brush.behavior?.sequentialRandom
-  const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native})[0]
+  const orderedRequest = brush.behavior?.sequentialRandom?.policy === 'opacityFlow' && commitGeometry
+  const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native && !orderedRequest})[0]
   if (!stamp) return {x:.5,y:.5,angle:pathAngle}
   const diameter=native
     ? stamp.sourceDiameter!*(Math.abs(Math.cos(brush.tip.angle))+Math.abs(Math.sin(brush.tip.angle)))
@@ -664,7 +665,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   // their own recursive paint. Historical non-pair metadata paths stay unchanged.
   const dualIndex=behavior?.dual && !(behavior.dual.sampling==='independent'&&(mask190||behavior.dual.brush.tip.animation?.mode==='pressure'||behavior.dual.brush.tip.animation?.mode==='velocity'||isIndependentDrawingAnglePair(brush))) ? brushAnimationIndex(behavior.dual.brush.tip,state.seed,ordinal,1,dab.pressure,dab.normalizedSpeed) : undefined
   if(!(usesNativeSketchSpray(brush)&&brush.sketch)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))advanceBrushAnimation(brush, state)
-  if(mask190||brush.version===231||hasAdapterSensor872Scope(brush))state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
+  if(mask190||opacityFlow||brush.version===231||hasAdapterSensor872Scope(brush))state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
   if(angular){
     const useOrigin=brush.tip.animation?.cursorPolicy==='stroke-origin-v1'
     const previous=state.angularCursor??(useOrigin?state.strokeOrigin:undefined)
@@ -741,16 +742,16 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const bleed=edge ? clamp(edgeControl(edge.pressure,edge.pressureCurve?curveAt(edge.pressureCurve,dab.pressure):dab.pressure)+edgeControl(edge.tilt,clamp(tilt/(Math.PI/2)))) : 0
   const wetGrade=(behavior?.wetMix?.dynamics?.grade??[]).reduce((value,control,i)=>value*brushDynamicValue(control,directionalDab,state,rand(100+i)),behavior?.wetMix?.grade??0)
   const edgeSoftness=1-(1-bleed)*(1-(behavior?.rendering?.wetEdges ?? 0)*.5)
-  const sizeScale = dynamic('size', 14) * (t ? 1 - t.size * (1 - taper) : 1)
-  if(brush.version!==277 && capturesThinPixelGeometry(brush)){
-    const geometry=thinPixelGeometry(brush,dab)
-    if(Math.min(geometry.width,geometry.height)*sizeScale<.01)return []
-  }
-  const fuzzyResponse = (target: 'scatter' | 'opacity' | 'flow') => {
-    if (options.geometryOnly) return 1
+  const fuzzyResponse = (target: 'size' | 'scatter' | 'opacity' | 'flow') => {
+    if (options.geometryOnly && target !== 'size') return 1
     const draw = () => nextSequentialRandom(state)
     return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
       value * brushDynamicValue(control, directionalDab, state, 0, undefined, draw), 1)
+  }
+  const sizeScale = (opacityFlow ? fuzzyResponse('size') : dynamic('size', 14)) * (t ? 1 - t.size * (1 - taper) : 1)
+  if(brush.version!==277 && capturesThinPixelGeometry(brush)){
+    const geometry=thinPixelGeometry(brush,dab)
+    if(Math.min(geometry.width,geometry.height)*sizeScale<.01)return []
   }
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
@@ -760,6 +761,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
     if(!geometry.admitted) {
+      if(opacityFlow)state.dabSequence=(state.dabSequence??0)+1
       state.previous={...dab}
       return []
     }

@@ -232,4 +232,39 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
   })
 
+  it('uses the same Size and deposition draws for author spacing and replay', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const profile = {mode:'diameter' as const, coefficient:1}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:33,
+      behavior:{
+        ...brush.behavior!,
+        modulations:{size:[fuzzy], opacity:[fuzzy], flow:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = dab()
+    const author = state(input)
+    const replay = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const small = dab(0,0)
+    expect(brushSourceSpacingAxes(pixel,small,author,profile,1,0,undefined,true).x).toBe(.5)
+    expect(behaviorStampsForDab(pixel,small,replay,rgb)).toEqual([])
+    random.generateNormalized()
+    expect(author.sequentialRandom).toEqual(random.snapshot())
+    expect(replay.sequentialRandom).toEqual(author.sequentialRandom)
+    const diameter = 24 * random.generateNormalized()
+    random.generateNormalized()
+    random.generateNormalized()
+    const axes = brushSourceSpacingAxes(pixel,input,author,profile,1,0,undefined,true)
+    const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
+    expect(axes.x).toBe(Math.max(.5,diameter))
+    expect(stamp.sourceDiameter).toBe(diameter)
+    random.generateNormalized()
+    random.generateNormalized()
+    expect(author.sequentialRandom).toEqual(random.snapshot())
+    expect(replay.sequentialRandom).toEqual(author.sequentialRandom)
+  })
+
 })

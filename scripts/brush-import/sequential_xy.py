@@ -56,7 +56,7 @@ def compatible(brush, *, allow_axes=False):
 
 
 def opacity_flow_compatible(brush):
-    """Only Scatter, Opacity and Flow can draw from the per-dab stream in this scope."""
+    """Only Size, Scatter, Opacity and Flow can draw from the per-dab stream in this scope."""
     behavior, tip = brush.get('behavior', {}), brush.get('tip', {})
     if not isinstance(tip, dict) or not isinstance(behavior, dict):
         return False
@@ -124,7 +124,7 @@ def opacity_flow_compatible(brush):
                or leaf.get('control') == 'random' and 'randomSource' in leaf for leaf in leaves):
             return False
         option_draws = sum(leaf.get('control') == 'random' for leaf in leaves)
-        if option_draws > (0 if target == 'size' else 1):
+        if option_draws > 1:
             return False
         draws += option_draws
     return draws > 0
