@@ -298,8 +298,11 @@ RASTER_DATA_URL = {
 def _embedded_raster(value, remaining_pixels, policy):
     header, separator, payload = value.partition(',')
     source_format = RASTER_DATA_URL.get(header + separator)
-    if policy == 'krita-mask-v1' and header + separator == 'data:image/gif;base64,':
-        source_format = 'GIF'
+    if policy == 'krita-mask-v1':
+        source_format = {
+            'data:image/gif;base64,': 'GIF',
+            'data:image/tiff;base64,': 'TIFF',
+        }.get(header + separator, source_format)
     if source_format is None:
         raise ValueError('Unsupported embedded SVG image format')
     try:
@@ -308,10 +311,14 @@ def _embedded_raster(value, remaining_pixels, policy):
             pixels = image.width * image.height
             if pixels > remaining_pixels or max(image.size) > 4096:
                 raise ValueError('Embedded SVG image pixel limit')
-            # QSvgHandler decodes an embedded GIF once with QImage::fromData.
-            # Pillow opens at frame zero too. Do not scan or decode later frames.
-            if source_format != 'GIF' and getattr(image, 'is_animated', False):
+            # QSvgHandler reads one image. Pillow opens GIF/TIFF at index zero.
+            if source_format not in ('GIF', 'TIFF') and getattr(image, 'is_animated', False):
                 raise ValueError('Animated SVG image unsupported')
+            if source_format == 'TIFF':
+                bits = image.tag_v2.get(258, (1,))
+                if (any(bit not in (1, 8) for bit in bits) or image.tag_v2.get(274, 1) != 1
+                        or image.mode not in ('1', 'L', 'P', 'RGB', 'RGBA')):
+                    raise ValueError('Unsupported embedded SVG TIFF layout')
             rgba = image.convert('RGBA')
     except (binascii.Error, Image.DecompressionBombError, OSError, SyntaxError) as exc:
         raise ValueError('Invalid embedded SVG raster') from exc

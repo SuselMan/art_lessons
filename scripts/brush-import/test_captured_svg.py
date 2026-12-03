@@ -182,6 +182,18 @@ class CapturedSvgTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError, 'Unsupported embedded SVG image format'):
    sanitize_svg(data, 'captured-image-v1')
 
+ def test_krita_svg_embedded_tiff_uses_only_the_first_page(self):
+  image = io.BytesIO()
+  first = Image.new('RGB', (2, 1), 'black')
+  second = Image.new('RGB', (2, 1), 'white')
+  first.save(image, 'TIFF', save_all=True, append_images=[second])
+  data = (b'<svg width="2" height="1"><image width="2" height="1" '
+          b'href="data:image/tiff;base64,' + base64.b64encode(image.getvalue()) + b'"/></svg>')
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual(mask.getpixel((250, 250)), (0, 0, 0, 255))
+  with self.assertRaisesRegex(ValueError, 'Unsupported embedded SVG image format'):
+   sanitize_svg(data, 'captured-image-v1')
+
  def test_krita_svg_image_uses_qt_dimensions_and_unscaled_origin(self):
   png = io.BytesIO()
   Image.new('RGBA', (1, 1), 'black').save(png, 'PNG')
