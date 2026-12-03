@@ -696,8 +696,11 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const gray=(index===undefined ? undefined : brush.tip.material?.grayFrames?.[index]) ?? brush.tip.material?.gray
   const dualGray=(dualIndex===undefined ? undefined : behavior?.dual?.brush.tip.material?.grayFrames?.[dualIndex]) ?? behavior?.dual?.brush.tip.material?.gray
   const prev = state.previous
-  if(!angular&&brushUsesDistanceControl(brush)){
-    state.worldDistance=worldDistanceForDab(dab,state)
+  const nextWorldDistance = !angular && brushUsesDistanceControl(brush) ? worldDistanceForDab(dab,state) : undefined
+  if (nextWorldDistance !== undefined) {
+    // KisPaintInformation snapshots the previously registered distance.
+    // The ordered Pixel request registers this segment after all options run.
+    if (!opacityFlow) state.worldDistance=nextWorldDistance
     state.worldDistancePoint={x:dab.x,y:dab.y}
   }
   if (prev&&!angular)
@@ -765,7 +768,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       : brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,mask190)
     sourceDiameter=geometry.width
     if(!geometry.admitted) {
-      if(opacityFlow)state.dabSequence=(state.dabSequence??0)+1
+      if(opacityFlow) {
+        state.dabSequence=(state.dabSequence??0)+1
+        if(nextWorldDistance!==undefined)state.worldDistance=nextWorldDistance
+      }
       state.previous={...dab}
       return []
     }
@@ -938,6 +944,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       distance: state.distance,
     }
   })
+  if(opacityFlow && nextWorldDistance!==undefined)state.worldDistance=nextWorldDistance
   state.previous = { ...dab }
   state.dabSequence = (state.dabSequence ?? 0) + 1
   return out

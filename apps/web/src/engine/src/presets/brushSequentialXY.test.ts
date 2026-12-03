@@ -260,6 +260,26 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stamp.opacityScale).toBe(KritaRandomSource.restore(expected.snapshot).generateNormalized())
   })
 
+  it('reads the previously registered Distance, including requests too small to paint', () => {
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:33,
+      behavior:{
+        ...brush.behavior!,
+        modulations:{
+          size:[{control:'random', minimum:0, jitter:0}],
+          opacity:[{control:'distance', minimum:0, jitter:0, period:20}],
+        },
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const replay = state()
+    expect(behaviorStampsForDab(pixel,dab(0),replay,rgb)[0].opacityScale).toBe(0)
+    expect(behaviorStampsForDab(pixel,dab(1,0),replay,rgb)).toEqual([])
+    expect(behaviorStampsForDab(pixel,dab(2),replay,rgb)[0].opacityScale).toBe(.25)
+    expect(behaviorStampsForDab(pixel,dab(3),replay,rgb)[0].opacityScale).toBe(.5)
+  })
+
   it('uses the same Size and deposition draws for author spacing and replay', () => {
     const fuzzy = {control:'random' as const, minimum:0, jitter:0}
     const profile = {mode:'diameter' as const, coefficient:1, dynamics:[fuzzy]}
