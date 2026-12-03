@@ -12,6 +12,22 @@
 
 В образе есть библиотеки Qt 6 и libmypaint, плагин MyPaint и все семь библиотек штатных генераторов, включая SeExpr с KSeExpr. При общем прогоне запустить сборку с отдельным чистым XDG-профилем и `QT_LOGGING_RULES="krita.plugins.debug=true;krita.registry.debug=true"`. Сохранить сообщения `Loaded plugin` и ошибки загрузки, открыть настройки кистей и генераторов и зафиксировать ID, которые доступны после инициализации реестров. Список фильтров можно получить через `Krita.instance().filters()` в Python-консоли Krita. По каждому образцу MyPaint записать также контрольную сумму поставленной `libmypaint.so`: имя библиотеки в образе не указывает её версию.
 
+### Запуск эталонной сборки
+
+3 декабря 2026 на Ubuntu x86-64 с чистым XDG-профилем и Xvfb AppImage инициализировал `KisPaintOpRegistry`, `KisFilterRegistry` и `KisGeneratorRegistry`. Журнал содержал 107 уникальных успешно загруженных библиотек Krita, включая `kritamypaintop.so`. Загружены все семь поставляемых генераторов:
+
+- `kritacolorgenerator.so`
+- `kritagradientgenerator.so`
+- `kritamultigridpatterngenerator.so`
+- `kritapatterngenerator.so`
+- `kritascreentonegenerator.so`
+- `kritaseexprgenerator.so`
+- `kritasimplexnoisegenerator.so`
+
+Для запуска в этом окружении потребовались системные `libopengl0` и `libxcb-cursor0`. Их распаковали во временный каталог и добавили в `LD_LIBRARY_PATH`. Использовали `APPIMAGE_EXTRACT_AND_RUN=1` и `QT_QPA_PLATFORM=xcb`, поскольку сборка поставляет платформенные плагины XCB и Wayland.
+
+Поставленная `libmypaint.so` идентифицирована по SHA-256 `76603746ca3aa692436bbe30f8e747c6549a59b8c73fcf0c2b861eb624ac4afc`. SONAME не содержит номера версии. Поимённая выгрузка ID из реестров, версия исходников libmypaint и сравнение мазков остаются открытыми.
+
 ## Воспроизводимый ввод
 
 1. Сохранить исходный KPP и нужные ресурсы, контрольные суммы SHA-256, распознанный paintop и настройки импорта. Зафиксировать размер кисти, непрозрачность, поток, цвет, отражение и режим слоя. Для проверки ластика, смешивания или чтения проекции сохранить также исходные пиксели каждого слоя, их порядок и непрозрачность.
