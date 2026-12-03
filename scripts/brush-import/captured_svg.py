@@ -423,7 +423,7 @@ def _outline_svg_fonts(root, fonts, use_targets):
     occurrences = 0
     text_styles = {}
     inherited_keys = {'font-family', 'font-size', 'text-anchor',
-                      'stroke', 'fill', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
+                      'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
 
     def visit(node, inherited, depth=0, referenced=False):
         nonlocal occurrences
@@ -448,9 +448,6 @@ def _outline_svg_fonts(root, fonts, use_targets):
             continue
         font = fonts[style['font-family']]
         stroke = style.get('stroke', 'none').strip()
-        fill = style.get('fill', 'black').strip()
-        if REF.fullmatch(stroke) or REF.fullmatch(fill):
-            raise ValueError('Unsupported embedded SVG glyph paint')
         if 'font-size' not in style:
             raise ValueError('Embedded SVG font requires a font size')
         units, glyphs = font
@@ -476,6 +473,8 @@ def _outline_svg_fonts(root, fonts, use_targets):
             node.remove(child)
         for key in TEXT_ATTRS:
             node.attrib.pop(key, None)
+        # QSvgFont paints each glyph with the inherited brush under its own
+        # translation. A path per glyph keeps the same gradient coordinate space.
         for path, advance in run:
             if path:
                 glyph_count += 1

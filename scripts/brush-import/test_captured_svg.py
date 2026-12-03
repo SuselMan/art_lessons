@@ -303,6 +303,18 @@ class CapturedSvgTests(unittest.TestCase):
   sanitized, _ = sanitize_svg(dashed, 'krita-mask-v1')
   self.assertIn(b'<g stroke-width="200.0" stroke-dasharray="400.0 200.0" stroke-dashoffset="100.0"', sanitized)
 
+ def test_krita_embedded_font_retains_gradient_across_individual_glyphs(self):
+  raw = (b'<svg width="48" height="24"><defs><font id="Local" horiz-adv-x="500">'
+         b'<font-face units-per-em="1000"/><glyph unicode="A" d="M0 0 L400 0 L400 800 Z"/></font>'
+         b'<linearGradient id="paint" gradientUnits="userSpaceOnUse" x1="0" x2="400">'
+         b'<stop offset="0" stop-color="transparent"/><stop offset="1" stop-color="black"/>'
+         b'</linearGradient></defs><text font-family="Local" font-size="12" '
+         b'fill="url(#paint)" stroke="url(#paint)" y="18">AA</text></svg>')
+  captured, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'fill="url(#paint)" stroke="url(#paint)"', captured)
+  self.assertIn(b'd="M0 0 L400 0 L400 800 Z" transform="translate(0 0)"', captured)
+  self.assertIn(b'd="M0 0 L400 0 L400 800 Z" transform="translate(500.0 0)"', captured)
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')
