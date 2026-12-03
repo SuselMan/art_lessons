@@ -466,11 +466,11 @@ export class BrushBehaviorPainter {
     return this.circleStamp
   }
 
-  private colorSourceStamp(procedural:boolean,integerImages:boolean,radialCurves:boolean,autoNoise:boolean):{program:WebGLProgram;uniforms:Uniforms;position:number}{
-    const key=[procedural,integerImages,radialCurves,autoNoise].join()
+  private colorSourceStamp(procedural:boolean,integerImages:boolean,radialCurves:boolean,autoNoise:boolean,gradientTip:boolean):{program:WebGLProgram;uniforms:Uniforms;position:number}{
+    const key=[procedural,integerImages,radialCurves,autoNoise,gradientTip].join()
     let binding=this.colorSourceStamps.get(key)
     if(!binding){
-      const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,colorSourceStampFragment(createBrushStampFragment(procedural,integerImages,radialCurves,autoNoise)))
+      const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,colorSourceStampFragment(createBrushStampFragment(procedural,integerImages,radialCurves,autoNoise),gradientTip))
       binding={program,uniforms:getUniforms(gl,program,[...STAMP_UNIFORMS,...(autoNoise?NOISE_UNIFORMS:[]),'u_colorSource','u_colorSourceRect','u_colorSourceOrigin']),position:gl.getAttribLocation(program,'a_position')}
       this.colorSourceStamps.set(key,binding)
     }
@@ -1871,7 +1871,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
     if(pixelSource&&circleBand)throw Error('Pixel colour source is outside its closed scope')
-    const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects,filteredGradient):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
@@ -1999,7 +1999,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           gl.bindTexture(gl.TEXTURE_2D, tex)
           gl.uniform1i(u[name], unit)
         }
-        if(filteredGradient){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,paper.texture);gl.uniform1i(u.u_gradientPalette,6)}
+        if(filteredGradient&&!pixelSource){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,paper.texture);gl.uniform1i(u.u_gradientPalette,6)}
         const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
         gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
         gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
@@ -2080,7 +2080,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             // state and cannot evict another sampler in this protected group.
             const rgbaView=originalRgba?originalView(currentMask,s.colorPlanes,s.frameIndex):undefined
             if(rgbaView&&(rgbaView.texture===coverage.texture||rgbaView.texture===original.texture||rgbaView.texture===tile.buffer.texture||rgbaView.texture===ceiling.texture))throw Error('Pixel RGBA sampler aliases its paint target')
-            if(filteredGradient){const palette=rgbaView?.palette;if(!palette)throw Error('Filtered gradient palette view is missing');palette.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(palette.texture))throw Error('Gradient palette sampler aliases its paint target');gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,palette.texture)}
+            if(filteredGradient&&!pixelSource){const palette=rgbaView?.palette;if(!palette)throw Error('Filtered gradient palette view is missing');palette.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(palette.texture))throw Error('Gradient palette sampler aliases its paint target');gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,palette.texture)}
             const mainView=rgbaView ? {texture:rgbaView.texture,mode:0} : currentMask ? this.tipView(currentMask,s.gray ?? brush.tip.material?.gray,brush.tip,mainImage) : {texture:paper.texture,mode:0}
             if(rgbaView)gl.uniform4f(u.u_tipBounds,...rgbaView.bounds)
             const mainTexture=mainView.texture

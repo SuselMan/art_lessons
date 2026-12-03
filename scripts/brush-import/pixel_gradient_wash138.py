@@ -18,7 +18,8 @@ def pixel_gradient_wash138_scope(d):
   and not any(k in d for k in('mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet','texture','scatter','tangentNormal'))
   and t.get('kind')=='bitmap'and asset(t.get('mask'))and not set(t)-{'kind','mask','maskBounds','hardness','aspect','rotation','angle','color','animation'}
   and not set(g)-({'gray','sampling','grayFrames'}if animated else{'gray','sampling'})and asset(g.get('gray'))and g.get('sampling')=='filteredGray-v1'
-  and integral(b.get('version'))and b['version']==2 and not set(b)-{'version','speedInput','rendering','spacing','rotation','mirror','modulations','dynamics','strokeInput'}
+  and ('colorSource' not in b or (d['version']==290 and not animated))
+  and integral(b.get('version'))and b['version']==2 and not set(b)-{'version','speedInput','rendering','spacing','rotation','mirror','modulations','dynamics','strokeInput','colorSource'}
   and ('modulations'not in b or obj(b['modulations'])and not set(b['modulations'])-{'size','opacity','angle'})
   and ('dynamics'not in b or obj(b['dynamics'])and not set(b['dynamics'])-{'size','opacity','angle'})
   and ('strokeInput'not in b or obj(b['strokeInput'])and 'fanCorners'not in b['strokeInput'])

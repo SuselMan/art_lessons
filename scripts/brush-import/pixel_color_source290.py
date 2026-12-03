@@ -3,9 +3,14 @@
 def pixel_color_source290_scope(d):
     if not isinstance(d,dict) or d.get('version')!=290 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
-    if not isinstance(t,dict) or t.get('kind') not in ('round','procedural','bitmap') or any(k in t for k in ('color','material','animation','autoNoise','autoShape','alphaThreshold')) or not isinstance(b,dict):return False
+    if not isinstance(t,dict) or t.get('kind') not in ('round','procedural','bitmap') or any(k in t for k in ('material','animation','autoNoise','autoShape','alphaThreshold')) or not isinstance(b,dict):return False
     if any(k in d for k in ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
     r=b.get('rendering');s=b.get('colorSource')
+    if 'color' in t:
+        color=t['color']
+        gradient=color.get('gradient') if isinstance(color,dict) and set(color)=={'gradient'} else None
+        if (t['kind']!='bitmap' or not isinstance(gradient,dict) or gradient.get('sampling')!='filteredGray-v1'
+                or not isinstance(s,dict) or s.get('kind') not in ('totalRandom','pattern','lockedPattern')):return False
     # Uniform sources take Darken, then HSV (KisBrushOpResources::syncResourcesToSeqNo).
     uniform=isinstance(s,dict) and s.get('kind') in ('uniformRandom','gradient')
     if set(b)-{'version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision',*(('colorAdjustment','colorOrder') if uniform else ())} or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation') not in ('directOver','alphaDarken'):return False

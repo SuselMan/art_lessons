@@ -951,7 +951,7 @@ export function createBrushBlendGLSL():string {
 
 /** Per-pixel Krita colour source (pattern or total random): pigment and alpha come
  * from a nearest texel of a repeating rect, indexed by tile pixel plus a per-dab origin. */
-export function colorSourceStampFragment(base:string):string {
+export function colorSourceStampFragment(base:string, gradientTip = false):string {
   let source=base
   const replace=(from:string,to:string):void=>{
     if(source.split(from).length!==2)throw Error('Colour source template replacement must match exactly once')
@@ -965,6 +965,10 @@ export function colorSourceStampFragment(base:string):string {
     vec2 sourcePhase=sourceCell-u_colorSourceRect.zw*floor((sourceCell+0.5)/u_colorSourceRect.zw);
     vec4 sourceTexel=texture2D(u_colorSource,(u_colorSourceRect.xy+sourcePhase+0.5)/u_colorSourceOrigin.z);
     vec3 pigment=sourceTexel.a>0.0?sourceTexel.rgb/sourceTexel.a:u_color;`)
+  if (gradientTip) {
+    replace('if(u_originalRgbaTip>0.5){shape=tipSample.a;pigment=brushOriginalRgbaPigment(tipSample);}',
+      'if(u_originalRgbaTip>0.5){shape=tipSample.a*(1.0-tipSample.r);}')
+  }
   replace('float amount = shape * v_opacity;','float amount = shape * sourceTexel.a * v_opacity;')
   return source
 }

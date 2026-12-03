@@ -61,3 +61,9 @@ it("colour source stamp variant samples a nearest texel and multiplies its alpha
  }
  expect(()=>colorSourceStampFragment("void main() {}")).toThrow()
 })
+
+it('uses inverse filtered gray and tip alpha for the per-pixel source', () => {
+  const source = colorSourceStampFragment(createBrushStampFragment(true, true, true, true), true)
+  expect(source).toContain('shape=tipSample.a*(1.0-tipSample.r)')
+  expect(source).toContain('shape * sourceTexel.a * v_opacity')
+})

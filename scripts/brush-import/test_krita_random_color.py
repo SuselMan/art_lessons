@@ -63,15 +63,18 @@ class RandomOptionTests(unittest.TestCase):
             with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
                 data=kpp(definition,resources='<param name="ColorSource/Type">'+source+'</param>')
                 result=preset(data,'gradient.kpp',convert.Catalog(Path(tmp)),{'tip.png':raw.getvalue()})
-                note=next(n for n in result['compatibility'] if n['feature']=='colorSource')
-                self.assertEqual(note['status'],'approximate' if source in ('gradient','uniform_random') else 'unsupported')
-                self.assertIn('Without a valid gradient' if note['status']=='unsupported' else 'without one',note['detail'])
-                self.assertIn('red fallback',note['detail'])
-                self.assertIn('stroke time',note['detail'])
-                if source in ('pattern','lockedpattern'):
-                    self.assertIn('If no canvas pattern is available, Krita falls back to plain color.',note['detail'])
+                behavior=result['descriptor']['behavior']
+                if source in ('gradient','uniform_random'):
+                    note=next(n for n in result['compatibility'] if n['feature']=='colorSource')
+                    self.assertIn('red fallback',note['detail'])
+                    self.assertNotIn('colorSource',behavior)
                 else:
-                    self.assertNotIn('no canvas pattern',note['detail'])
+                    self.assertEqual(result['descriptor']['version'],290)
+                    self.assertEqual(behavior['colorSource']['kind'],{
+                        'total_random':'totalRandom','pattern':'pattern','lockedpattern':'lockedPattern',
+                    }[source])
+                    self.assertIn('gradient',result['descriptor']['tip']['color'])
+                    self.assertTrue(any(n['feature']=='gradientPixelColorSource' for n in result['compatibility']))
 
     def brush(self,params):
         with tempfile.TemporaryDirectory() as tmp:

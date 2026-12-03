@@ -15,7 +15,8 @@ export function hasPixelGradientWash138Scope(value:unknown):boolean {
  &&['mypaint','clone','filter','deform','experiment','particle','grid','hatching','sketch','spray','bristle','curveTrace','mixer','wet','texture','scatter','tangentNormal'].every(k=>value[k]===undefined)
  &&t.kind==='bitmap'&&asset(t.mask)&&Object.keys(t).every(k=>['kind','mask','maskBounds','hardness','aspect','rotation','angle','color','animation'].includes(k))
  &&Object.keys(g).every(k=>(['gray','sampling'].includes(k)||animated&&k==='grayFrames'))&&asset(g.gray)&&g.sampling==='filteredGray-v1'
- &&b.version===2&&Object.keys(b).every(k=>['version','speedInput','rendering','spacing','rotation','mirror','modulations','dynamics','strokeInput'].includes(k))
+ &&(b.colorSource===undefined||value.version===290&&!animated)
+ &&b.version===2&&Object.keys(b).every(k=>['version','speedInput','rendering','spacing','rotation','mirror','modulations','dynamics','strokeInput','colorSource'].includes(k))
  &&(b.modulations===undefined||obj(b.modulations)&&Object.keys(b.modulations).every(k=>['size','opacity','angle'].includes(k)))
  &&(b.dynamics===undefined||obj(b.dynamics)&&Object.keys(b.dynamics).every(k=>['size','opacity','angle'].includes(k)))
  &&(b.strokeInput===undefined||obj(b.strokeInput)&&b.strokeInput.fanCorners===undefined)
