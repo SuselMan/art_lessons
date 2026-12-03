@@ -171,6 +171,24 @@ Name: Two segments
         with self.assertRaisesRegex(ValueError, 'GGR interpolation'):
             _ggr_gradient_stops(raw.replace(b'.3 4 2 1 4', b'.3 5 2 1 4'))
 
+    def test_versioned_ggr_registration_honors_bom_and_rejects_truncated_versions(self):
+        from krita_import import _ArchiveResource, _link_bundle_resource_versions
+
+        base, current, truncated = ('gradients/Example' + suffix for suffix in
+                                    ('.ggr', '.0001.ggr', '.0002.ggr'))
+        header = 'GIMP Gradient\nName: Example\n'
+        segment = '0 .5 1 1 0 0 1 0 0 1 1 0 0\n'
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w') as archive:
+            archive.writestr(base, (header + '1\n' + segment).encode())
+            archive.writestr(current, (header + '1\n' + segment).encode('utf-16'))
+            archive.writestr(truncated, (header + '2\n' + segment).encode())
+        with zipfile.ZipFile(buffer) as archive:
+            resources = {name: _ArchiveResource(archive, name, registered=True)
+                         for name in (base, current, truncated)}
+            self.assertEqual(_link_bundle_resource_versions(archive, resources), {truncated})
+            self.assertIs(resources[base].current_version, resources[current])
+
     def test_linked_svg_gradient_quantizes_alpha_before_interpolation(self):
         from native_filter192 import _svg_gradient_stops
         from krita_import import xml

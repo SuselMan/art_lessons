@@ -400,7 +400,7 @@ def _decode_gradient_text(raw):
     return raw.decode(encoding)
 
 
-def _ggr_gradient_stops(raw):
+def _ggr_gradient_header(raw):
     # KoSegmentGradient sets UTF-8 and enables QTextStream BOM detection.
     lines = _decode_gradient_text(raw).splitlines()
     if len(lines) < 3 or lines[0] != 'GIMP Gradient':
@@ -408,7 +408,14 @@ def _ggr_gradient_stops(raw):
     name = lines[1][6:] if lines[1].startswith('Name: ') else ''
     count_line = 2 if lines[1].startswith('Name: ') else 1
     count = int(lines[count_line])
-    if not 1 <= count <= 256 or len(lines) <= count_line + count:
+    if count < 1 or len(lines) <= count_line + count:
+        raise ValueError('Invalid linked Gradient Map segment count')
+    return lines, name, count_line, count
+
+
+def _ggr_gradient_stops(raw):
+    lines, name, count_line, count = _ggr_gradient_header(raw)
+    if count > 256:
         raise ValueError('Invalid linked Gradient Map segment count')
 
     # Krita v1 converts the two endpoints of every segment to RGB8 stops.

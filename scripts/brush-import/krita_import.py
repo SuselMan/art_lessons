@@ -4798,8 +4798,9 @@ def _check_bundle_resource_container(resource):
         second = payload.find(b'\n', first+1) if first >= 0 else -1
         if second < 0 or len(payload)-second-1 < 20:
             raise ValueError('Truncated GIH resource')
-    elif suffix == '.ggr' and not payload.startswith(b'GIMP Gradient'):
-        raise ValueError('Invalid GGR header')
+    elif suffix == '.ggr':
+        from native_filter192 import _ggr_gradient_header
+        _ggr_gradient_header(payload)
     elif suffix == '.gpl' and not payload.startswith(b'GIMP Palette'):
         raise ValueError('Invalid GPL header')
     elif suffix == '.kpl' and not zipfile.is_zipfile(io.BytesIO(payload)):
