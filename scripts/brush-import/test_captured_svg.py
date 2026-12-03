@@ -8,6 +8,7 @@ import zipfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from PIL import Image
 from captured_svg import captured_svg,sanitize_svg,MAX_INPUT
 
 SVG=b'<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2" viewBox="0 0 4 2"><rect width="2" height="2" fill="#ff0000"/></svg>'
@@ -157,6 +158,23 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertEqual([captured.getpixel((x, 0))[3] for x in range(4)], [0, 255, 0, 0])
   mask = captured_svg(data, 'krita-mask-v1')
   self.assertEqual([mask.getpixel((x, 50))[0] for x in (125, 375, 625, 875)], [255, 0, 0, 255])
+
+ def test_embedded_png_image_uses_krita_image_rectangle(self):
+  png = io.BytesIO()
+  Image.new('RGBA', (1, 1), (0, 0, 0, 255)).save(png, 'PNG')
+  data = (b'<svg width="4" height="4"><image x="1" width="1" height="3" '
+          b'href="data:image/png;base64,' + base64.b64encode(png.getvalue()) + b'"/></svg>')
+  captured = captured_svg(data, 'captured-image-v1')
+  self.assertEqual(captured.getpixel((1, 0))[3], 0)
+  self.assertEqual(captured.getpixel((1, 1))[3], 255)
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual([mask.getpixel((x, 50))[0] for x in (125, 375, 625, 875)], [255, 0, 255, 255])
+
+ def test_svg_images_reject_external_and_non_png_resources(self):
+  for href in (b'local.png', b'#local', b'data:image/svg+xml;base64,PHN2Zy8+', b'data:image/png;base64,PHN2Zy8+'):
+   data = b'<svg width="4" height="2"><image width="1" height="2" href="' + href + b'"/></svg>'
+   with self.subTest(href=href), self.assertRaises(ValueError):
+    sanitize_svg(data, 'krita-mask-v1')
 
  def test_svg_text_inherits_local_group_font(self):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'

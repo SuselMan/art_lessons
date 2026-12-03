@@ -1,8 +1,10 @@
-"""Bounded captured SVG subset. No filename/path/URL reaches the rasterizer.
+"""Bounded captured SVG subset with local references and inline PNGs.
 
 Policies are explicit: native SVG brush mask (white1000px), or captured image
 RGBA with declared pixel dimensions. Functional librsvg, not Qt/ICC identity.
 """
+import base64
+import binascii
 import io
 import math
 from pathlib import Path
@@ -22,7 +24,7 @@ SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
 FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol'}
-USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol'}
+USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
 REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'clip':{'clipPath'}}
@@ -213,6 +215,32 @@ def _stylesheet_attributes(rules, context, visits):
     return {key: value for key, (_, value) in winners.items()}
 
 
+PNG_DATA_URL = 'data:image/png;base64,'
+
+
+def _embedded_png(value, remaining_pixels):
+    if not value.startswith(PNG_DATA_URL):
+        raise ValueError('SVG image requires embedded PNG')
+    try:
+        raw = base64.b64decode(value[len(PNG_DATA_URL):], validate=True)
+        with Image.open(io.BytesIO(raw), formats=['PNG']) as image:
+            pixels = image.width * image.height
+            if pixels > remaining_pixels or max(image.size) > 4096:
+                raise ValueError('Embedded SVG image pixel limit')
+            if getattr(image, 'is_animated', False):
+                raise ValueError('Animated SVG image unsupported')
+            rgba = image.convert('RGBA')
+    except (binascii.Error, Image.DecompressionBombError, OSError, SyntaxError) as exc:
+        raise ValueError('Invalid embedded SVG PNG') from exc
+    # Forward a single decoded raster without format-specific metadata or URLs.
+    rgba.info.clear()
+    png = io.BytesIO()
+    rgba.save(png, format='PNG')
+    if png.tell() > 512 * 1024:
+        raise ValueError('Embedded SVG PNG exceeds encoded size limit')
+    return PNG_DATA_URL + base64.b64encode(png.getvalue()).decode('ascii'), pixels
+
+
 def sanitize_svg(data,policy):
     if not isinstance(data,bytes)or not data or len(data)>MAX_INPUT:raise ValueError('SVG input exceeds limit')
     # Expat entities/DOCTYPE are disallowed before parsing, including UTF16/32.
@@ -244,6 +272,9 @@ def sanitize_svg(data,policy):
     last_sibling = {}
     selector_visits = [0]
     depths = {}
+    image_pixels = {}
+    normalized_image_size = 0
+    remaining_image_pixels = MAX_PIXELS
     for node in nodes:
         tag=node.tag
         if tag.startswith('{'+SVG+'}'):tag=tag[len(SVG)+2:]
@@ -275,7 +306,19 @@ def sanitize_svg(data,policy):
         if XLINK_HREF in raw:
             if 'href' in raw:raise ValueError('Duplicate SVG href')
             raw['href']=raw.pop(XLINK_HREF)
-        if tag=='use' and 'href' not in raw:raise ValueError('Missing SVG use href')
+        if tag in ('use', 'image') and 'href' not in raw:
+            raise ValueError('Missing SVG ' + tag + ' href')
+        if tag == 'image':
+            if len(node):
+                raise ValueError('Unsupported SVG image children')
+            for attr in ('width', 'height'):
+                raw[attr] = str(_length(raw.get(attr, '')))
+            if policy == 'krita-mask-v1':
+                for attr in ('x', 'y'):
+                    if attr in raw and not NUMBER.fullmatch(raw[attr].strip()):
+                        raise ValueError('Unsupported Krita SVG image coordinates')
+                # QSvgImage draws to the specified rectangle without aspect fit.
+                raw['preserveAspectRatio'] = 'none'
         depths[node] = depths.get(parent, -1) + 1
         if depths[node] > 64:
             raise ValueError('Cyclic/deep SVG references')
@@ -322,6 +365,15 @@ def sanitize_svg(data,policy):
             if key=='id':
                 if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids:raise ValueError('Invalid SVG id')
                 ids[value]=node
+            if key == 'href' and tag == 'image':
+                normalized, pixels = _embedded_png(value, remaining_image_pixels)
+                remaining_image_pixels -= pixels
+                image_pixels[node] = pixels
+                normalized_image_size += len(normalized)
+                if normalized_image_size > MAX_INPUT:
+                    raise ValueError('Embedded SVG image size limit')
+                node.set(key, normalized)
+                continue
             if key=='href':
                 if (tag not in GRADIENT_TAGS and tag!='use') or not re.fullmatch(r'#[A-Za-z_][A-Za-z0-9_.:-]*',value):
                     raise ValueError('External SVG href forbidden')
@@ -356,17 +408,20 @@ def sanitize_svg(data,policy):
         visiting.add(node)
         height=0
         count=1
+        pixels=image_pixels.get(node,0)
         size=sum(len(value.encode('utf-8')) for value in node.attrib.values())
         size+=len((node.text or '').encode('utf-8'))+len((node.tail or '').encode('utf-8'))
         for child in graph[node]:
-            child_height,child_count,child_size=render_cost(child,depth+1)
+            child_height,child_count,child_size,child_pixels=render_cost(child,depth+1)
             height=max(height,1+child_height)
             count+=child_count
             size+=child_size
+            pixels+=child_pixels
+            if pixels>MAX_PIXELS:raise ValueError('SVG image expansion limit')
             if count>MAX_EXPANDED_ELEMENTS or size>MAX_EXPANDED_BYTES:raise ValueError('SVG reference expansion limit')
         visiting.remove(node)
         if height>64:raise ValueError('Cyclic/deep SVG references')
-        costs[node]=(height,count,size)
+        costs[node]=(height,count,size,pixels)
         return costs[node]
     render_cost(root,0)
     view=root.get('viewBox')
