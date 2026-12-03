@@ -42,12 +42,14 @@ class CompositeOverFallback872(unittest.TestCase):
                 self.assertEqual(notes.get('compositeOverFallback'), 'supported')
                 self.assertNotIn('blendMode', notes)
 
-    def test_pixel_registered_unimplemented_ops_stay_unsupported(self):
-        for mode in ('in', 'bumpmap'):
+    def test_pixel_registered_ops_keep_their_own_rgba8_composite(self):
+        for mode, expected in (('in', 'pixelIn'), ('out', 'pixelOut'), ('bumpmap', 'pixelBumpmap')):
             with self.subTest(mode=mode):
                 brush = run('paintbrush', mode).brushes[0]
+                rendering = brush['descriptor']['behavior']['rendering']
+                self.assertEqual(rendering['blendMode'], expected)
                 notes = {n['feature']: n['status'] for n in brush['compatibility']}
-                self.assertEqual(notes.get('blendMode'), 'unsupported')
+                self.assertNotEqual(notes.get('blendMode'), 'unsupported')
                 self.assertNotIn('compositeOverFallback', notes)
 
     def test_native_engine_imports_fallback_and_rejects_real_unimplemented_op(self):
