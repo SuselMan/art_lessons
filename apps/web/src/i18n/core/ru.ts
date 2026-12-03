@@ -43,7 +43,7 @@ export const ru: Dictionary = {
   "gallery.category.charcoal": "Уголь",
 
   "canvasGradient.title": "Градиент кисти",
-  "canvasGradient.default": "От цвета кисти к белому",
+  "canvasGradient.default": "От цвета кисти к прозрачному",
   "canvasGradient.choose": "Выбрать GGR или SVG",
   "canvasGradient.reset": "Вернуть стандартный градиент",
   "canvasGradient.background": "Цвет заднего плана",

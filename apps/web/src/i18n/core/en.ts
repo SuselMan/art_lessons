@@ -54,7 +54,7 @@ export const en = {
   "gallery.category.charcoal": "Charcoal",
 
   "canvasGradient.title": "Brush gradient",
-  "canvasGradient.default": "Foreground to white",
+  "canvasGradient.default": "Foreground to transparent",
   "canvasGradient.choose": "Choose GGR or SVG",
   "canvasGradient.reset": "Use default gradient",
   "canvasGradient.background": "Background color",

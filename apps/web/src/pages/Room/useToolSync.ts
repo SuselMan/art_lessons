@@ -1,4 +1,4 @@
-import {brushUsesGradient,hasExperimentCurrentPattern158Scope,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
+import {brushUsesGradient,hasExperimentCurrentPattern158Scope,makeDefaultBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
 import { useCanvasGradient } from './useCanvasGradient'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
@@ -95,7 +95,7 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   })()
   const canvasGradient = useCanvasGradient(needsGradient && drawingTool === 'digitalBrush', activeColor)
   const gradientPalette = canvasGradient.palette ?? (needsGradient && activeColor
-    ? makeBrushGradient([...activeColor, 1], [1, 1, 1, 1])
+    ? makeDefaultBrushGradient(activeColor)
     : undefined)
   useEffect(() => {
     engineRef.current?.setBrushGradient(canvasGradient.palette)

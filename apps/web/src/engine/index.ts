@@ -39,7 +39,7 @@ import { createCursorHistory, pushCursorHistory, startCursorDirection } from './
 import { brushExecutionContext, assertBrushSourceInputs, assertBrushExecutionContext, type BrushExecutionContext } from './src/presets/brushExecutionContext'
 import { createBrushRandomContext, brushRandomMetadata, assertBrushRandomContext } from './src/oplog/brushRandomContext'
 import { BrushMipCache } from './src/dabs/BrushMipCache'
-import{ copyBrushSourceContext,brushRequiresGeneratorDiameter,strokeMayHaveGeneratorDiameter,brushUsesGradient,isBrushGradient,makeBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
+import{ copyBrushSourceContext,brushRequiresGeneratorDiameter,strokeMayHaveGeneratorDiameter,brushUsesGradient,isBrushGradient,makeDefaultBrushGradient,dependentReadOperations,hasValidStrokeEndSample, createBrushSourceNonce,createBrushRandomStrokeId, type BrushSourceContext,type BrushRandomSeeds }from'@grafetto/shared'
 import { brushCapturesColorSourcePattern } from './src/presets/brushColorSource'
 import { BrushPreparation, assertNativeImageAdmission,bindBrushPattern, bindBrushGradient,brushUsesStampEffects,brushPreparationPlan, brushPreparationBytes,brushPreparationTransientBytes, BRUSH_PREPARATION_BYTES,streamingSmudgeResources,streamingMaskResources, type BrushPreparationOptions, type BrushPreparationResult } from './src/dabs/BrushPreparation'
 import { importedAssetPixels } from './src/presets/importedBrushes'
@@ -4380,7 +4380,7 @@ export class PencilEngine implements PencilEngineAPI {
     const plan=brushPreparationPlan(descriptor),capabilities=plan.capabilities
     const needsGradient = plan.resources.some(resource => resource.gradientMap || resource.gradientPalette)
     const gradient = needsGradient
-      ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor, 1], [1, 1, 1, 1])
+      ? options.gradient ?? this._canvasBrushGradient ?? makeDefaultBrushGradient(this._opts.graphiteColor)
       : undefined
     const pattern=hasExperimentCurrentPattern158Scope(descriptor)||brushCapturesColorSourcePattern(descriptor)?options.pattern??this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const resources=streamingMaskResources(descriptor,streamingSmudgeResources(descriptor,bindBrushPattern(bindBrushGradient(plan.resources,gradient),pattern),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
@@ -7723,7 +7723,7 @@ export class PencilEngine implements PencilEngineAPI {
     const policy=brush?.behavior?.strokeInput
     if((policy||brush?.version===265||brush?.version===260||brush?.version===190||brush?.version===191||brush?.version===192||brush?.version===193||brush?.version===194||brush?.version===195) && sourceZoom===undefined)throw Error('Unsupported source input viewport')
     let projection=brush&&(brush.mixer?.source==='projectionCanvas'||hasCloneProjection149Scope(brush)||(hasCloneHealing152Scope(brush)&&brush.clone?.source==='projectionCanvas')) ? this._compositeOrder.map(item=>({...item})) : undefined
-    const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
+    const gradient=brush&&brushUsesGradient(brush) ? this._canvasBrushGradient ?? makeDefaultBrushGradient(this._opts.graphiteColor) : undefined
     if(brush?.clone&&!brush.cloneSourceOrigin&&!this._cloneSource)return
     let clone:BrushSourceContext['clone']
     if(brush?.clone){
