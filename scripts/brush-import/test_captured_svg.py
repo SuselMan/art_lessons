@@ -291,6 +291,14 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertNotIn(b'ignored.font', sanitized)
   self.assertNotIn(b'<text', sanitized)
 
+ def test_krita_embedded_font_keeps_inherited_stroke_in_text_coordinates(self):
+  raw = (b'<svg width="48" height="24"><defs><font id="Local" horiz-adv-x="500">'
+         b'<font-face units-per-em="1000"/><glyph unicode="A" d="M0 0 L400 800"/></font></defs>'
+         b'<g font-family="Local" font-size="10" stroke="black" stroke-width="2">'
+         b'<text x="2" y="12">A</text></g></svg>')
+  sanitized, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'<g stroke-width="200.0" transform="translate(2.0 12.0) scale(0.01 -0.01)">', sanitized)
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')
