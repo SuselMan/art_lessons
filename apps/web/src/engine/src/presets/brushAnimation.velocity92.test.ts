@@ -10,25 +10,25 @@ const speedInput={version:1 as const,space:'view' as const,maximum:30,estimator:
 function brush(rank=5):BrushDescriptor{return{...digitalBrushFromPreset('hard-round'),id:'imported-abcdefabcdeffedcbafedcba',version:92,tip:{kind:'bitmap',mask:frames[0],animation:{mode:'velocity',rank,frames},hardness:1,aspect:1,angle:0,rotation:'fixed'},scatter:{count:3,radius:.2,scale:1,sizeJitter:.1,angleJitter:.2,flowJitter:0},behavior:{version:2,speedInput}}}
 const dab:Dab={x:20,y:30,pressure:.5,normalizedSpeed:0,size:30,tiltX:0,tiltY:0,aspectRatio:1,angle:0,opacity:1,t:0},color:[number,number,number]=[.2,.4,.6]
 describe('revision92 captured velocity selection',()=>{
- it('matches independent Decimal80 vectors at every selected reachable threshold and adjacent f32, with actual-frame modulo',()=>{
+ it('matches independent Decimal80 vectors at representative reachable thresholds and adjacent f32, with actual-frame modulo',()=>{
   const raw=new Uint32Array(1),f=new Float32Array(raw.buffer)
   for(const[rank,bits,expected]of gihVelocity92Cases){raw[0]=bits
    for(const count of[2,3]){const b=brush(rank);b.tip.animation!.frames=frames.slice(0,count);expect(brushAnimationIndex(b.tip,99,19,0,.9,f[0])).toBe(expected%count)}
   }
  })
- it('uses view pixels per millisecond and wraps the capped index by actual frames',()=>{
+ it('uses normalized drawing speed and wraps the index by actual frames',()=>{
   const b=brush();b.tip.animation!.frames=frames.slice(0,2)
   expect(brushAnimationIndex(b.tip,0,0,0,1,.125)).toBe(0)
   expect(brushAnimationIndex(b.tip,0,0,0,1,1)).toBe(1)
-  const two=brush(2);expect(brushAnimationIndex(two.tip,0,0,0,1,1)).toBe(2)
-  expect(()=>brushAnimationIndex(brush(257).tip,0,0,0,1,1)).toThrow(/captured velocity/)
+  const two=brush(2);expect(brushAnimationIndex(two.tip,0,0,0,1,1)).toBe(0)
+  expect(brushAnimationIndex(brush(257).tip,0,0,0,1,1)).toBe(2)
  })
  it('uses existing speed capture and packed channel, not pressure or t',()=>{
   const b=brush(),v=normalizedBrushSpeed({viewSpeed:3.75},speedInput)
   const input={...dab,normalizedSpeed:v},replayed=unpackDabs(packDabs([input]))[0]
   expect(replayed.normalizedSpeed).toBe(.125)
   expect(brushAnimationIndex(b.tip,1,1,0,0,v)).toBe(brushAnimationIndex(b.tip,1,1,0,1,replayed.normalizedSpeed))
-  expect(behaviorStampsForDab(b,input,beginBrushBehavior(input),color).map(s=>s.mask)).toEqual(Array(3).fill(frames[2]))
+  expect(behaviorStampsForDab(b,input,beginBrushBehavior(input),color).map(s=>s.mask)).toEqual(Array(3).fill(frames[0]))
  })
  it('queries once per logical primary and inline-child, before count duplicates, with unchanged jitter',()=>{
   const b=brush(),child=brush(256);b.behavior={version:2,speedInput,dual:{brush:child,blendMode:'multiply'}}
@@ -46,7 +46,7 @@ describe('revision92 captured velocity selection',()=>{
   const log=vi.spyOn(Math,'log')
   try{const stamps=behaviorStampsForDab(parent,resume,beginBrushBehavior(start),color);expect(log).not.toHaveBeenCalled();expect(stamps.every(s=>s.dualMask===undefined)).toBe(true)
    expect(secondaryBrushDabs(parent,child,[resume],sampling)).toEqual([])
-   expect(behaviorStampsForDab(child,first[0],childState,color)[0].mask).toBe(frames[2]);expect(log).toHaveBeenCalledTimes(1)
+   expect(behaviorStampsForDab(child,first[0],childState,color)[0].mask).toBe(frames[0]);expect(log).toHaveBeenCalledTimes(1)
   }finally{log.mockRestore()}
  })
  it('keeps independent speed interpolation through chunks, wire and gesture forks',()=>{

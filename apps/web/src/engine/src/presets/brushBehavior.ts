@@ -527,8 +527,8 @@ export function hsvAdjustColor(rgb: [number,number,number], hue:number, saturati
   return [sector[0]+m,sector[1]+m,sector[2]+m]
 }
 function gihVelocityIndex(normalizedSpeed:number,rank:number):number {
-  const viewSpeed=Math.fround(normalizedSpeed)*30
-  const scaledSpeed=Math.min(Math.log(1+viewSpeed),3)/3
+  // KisPaintingInformationBuilder stores speed already normalized by its maximum.
+  const scaledSpeed=Math.log(1+Math.fround(normalizedSpeed))/3
   return Math.floor(scaledSpeed*(rank-.5)+.5)
 }
 /** New113 raw signed selector: reduction is deliberately owned by the combined branch. */
