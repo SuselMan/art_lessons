@@ -13,5 +13,5 @@ export function gihTiltIndex(axis:number|undefined,rank:number|undefined,stride=
 /** Krita stores a signed cell count separately from the frames read to EOF. */
 export function validGihCellCount(cells:unknown,mode:unknown):boolean {
   return cells===undefined || (typeof cells==='number' && Number.isInteger(cells)
-    && cells>=0 && cells<=2147483647 && ['pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(mode)))
+    && cells>=0 && cells<=2147483647 && ['pressure','velocity','angular','xtilt','ytilt','random','incremental','dimensions'].includes(String(mode)))
 }

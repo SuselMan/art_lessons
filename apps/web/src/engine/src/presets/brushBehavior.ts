@@ -566,8 +566,11 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
     if(index< -2147483648||index>2147483647||index*stride< -2147483648||index*stride>2147483647)throw Error('GIH pressure selection exceeds native int range')
     return ((index*stride)>>>0)%animation.frames.length
   }
-  return animation.mode==='incremental' ? ordinal%animation.frames.length
-    : Math.min(animation.frames.length-1,Math.floor(brushDabRandom(seed,0x40000+stream*0x10000+ordinal)*animation.frames.length))
+  const rank = animation.rank ?? animation.frames.length
+  const slot = animation.mode === 'incremental'
+    ? ordinal % rank
+    : Math.min(rank - 1, Math.floor(brushDabRandom(seed, 0x40000 + stream * 0x10000 + ordinal) * rank))
+  return (slot * stride) % animation.frames.length
 }
 export function brushAnimationFrame(tip: BrushDescriptor['tip'], seed: number, ordinal: number, stream = 0, pressure?: number, normalizedSpeed?: number, sourceAngle?: number, tiltX?:number,tiltY?:number,strokeSeed?:number): BrushDescriptor['tip']['mask'] {
   const index=brushAnimationIndex(tip,seed,ordinal,stream,pressure,normalizedSpeed,sourceAngle,tiltX,tiltY,strokeSeed)

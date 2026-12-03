@@ -6,7 +6,7 @@ def valid_pipe_cells(animation):
     if 'nativePipeCells' not in animation:
         return True
     cells=animation['nativePipeCells']
-    return type(cells) is int and 0<=cells<=2147483647 and animation.get('mode') in ('dimensions','pressure','velocity','angular','xtilt','ytilt')
+    return type(cells) is int and 0<=cells<=2147483647 and animation.get('mode') in (*MODES[1:], 'dimensions')
 
 def uses_mode(animation,mode):
     return isinstance(animation,dict)and(animation.get('mode')==mode or animation.get('mode')=='dimensions'and isinstance(animation.get('dimensions'),list)and any(isinstance(d,dict)and d.get('mode')==mode for d in animation['dimensions']))

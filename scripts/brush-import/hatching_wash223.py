@@ -91,7 +91,7 @@ def hatching_opaque_wash263_scope(d):
     if not isinstance(m,dict) or set(m)!={'x','y','width','height'} or not all(n(m[k],0,1) for k in m) or m['width']<1/2048 or m['height']<1/2048 or m['x']+m['width']>1 or m['y']+m['height']>1:return False
    native=h.get('nativeGeometry')
    if native is not None and (native['version']!=2 or native['width']!=g['frames'][0]['sourceWidth'] or native['height']!=g['frames'][0]['sourceHeight']):return False
-  if a['mode'] in ('pressure','velocity'):
+  if a['mode'] in ('pressure','velocity') or a['mode'] in ('random','incremental') and 'nativePipeCells' in a:
    if type(a.get('rank')) is not int or not 1<=a['rank']<=2147483647:return False
   elif mode not in ('angular','xtilt','ytilt') and 'rank' in a:return False
  if not n(tip.get('hardness'),0,1) or not n(tip.get('aspect'),1,100 if tip.get('profile') else 16) or not n(tip.get('angle'),-2*math.pi,2*math.pi) or tip.get('rotation') not in ('fixed','path','travel'):return False

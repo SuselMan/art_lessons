@@ -15,6 +15,13 @@ const dabs: Dab[] = Array.from({ length: 20 }, (_, index) => ({ x: 10 + index * 
 const color: [number, number, number] = [.2, .4, .6]
 
 describe('bitmap pipe frame selection', () => {
+  it('uses the declared sequence before applying stride and actual frame modulo', () => {
+    const source = brush()
+    source.tip.animation = { mode: 'incremental', frames, rank: 257, nativePipeCells: 514 }
+    expect([255, 256, 257, 258].map(ordinal => brushAnimationIndex(source.tip, 0, ordinal)))
+      .toEqual([0, 2, 0, 2])
+  })
+
   it('advances incremental frames once per logical dab, before scatter count', () => {
     const source = brush(), state = beginBrushBehavior(dabs[0])
     for (const [index, dab] of dabs.entries()) {

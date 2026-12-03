@@ -147,7 +147,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         else:
             if dims is not None or'randomPolicy'in animation:raise ValueError('Unexpected190 flat tensor metadata')
             rank=animation.get('rank')
-            if mode in('pressure','velocity','angular','xtilt','ytilt'):
+            if mode in('pressure','velocity','angular','xtilt','ytilt') or mode in ('random','incremental') and 'nativePipeCells' in animation:
                 if type(rank)is not int or not(2 if mode in('angular','xtilt','ytilt')else 1)<=rank<=2147483647:raise ValueError('Invalid190 rank')
             elif rank is not None:raise ValueError('Unexpected190 rank')
         if ('angular'in modes and animation.get('cursorPolicy')not in('first-request-v1','stroke-origin-v1'))or('angular'not in modes and'cursorPolicy'in animation):raise ValueError('Invalid190 angular cursor')

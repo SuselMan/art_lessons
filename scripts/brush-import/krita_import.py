@@ -539,24 +539,23 @@ def gih(data, preserve_color=False):
     if mode in ('random','incremental') and decoded_count>1 and (
             rank!=decoded_count or cells//rank!=1):
         stride=cells//rank
+        limit=256 if mode=='incremental' else 1024
         slots=rank
-        if not stride and (rank>256 if mode=='incremental' else rank>1024):
-            slots=1
-        elif mode=='incremental' and rank>256:
+        if rank>limit:
             period=decoded_count//math.gcd(decoded_count,stride)
-            # A shorter cycle is exact only when the native rank resets
-            # at a cycle boundary.
-            if rank%period:
-                raise ValueError('Wide Incremental GIH requires a bounded selector period')
-            slots=period
-        elif mode=='random' and rank>1024:
-            raise ValueError('Wide random GIH selector exceeds 1024 while multiple frames remain')
-        if sum(frames[(stride*i)%decoded_count].width*frames[(stride*i)%decoded_count].height for i in range(slots))>MAX_PIXELS:
-            raise ValueError('GIH expanded selector exceeds cumulative pixel limit')
-        # Legacy application is chosen for the whole loaded pipe, before
-        # selecting a frame. The selector can make colored frames unreachable.
-        resource_has_color = any(has_color(frame) for frame in frames if frame.mode == 'RGBA')
-        frames=[frames[(stride*i)%decoded_count] for i in range(slots)]
+            if not stride or mode=='incremental' and rank%period==0:
+                slots=period
+            else:
+                native_cells=cells
+        if native_cells is None:
+            indices=[(stride*i)%decoded_count for i in range(slots)]
+            if sum(frames[i].width*frames[i].height for i in indices)>MAX_PIXELS:
+                native_cells=cells
+            else:
+                # The full decoded pipe sets the default application even
+                # when the selector cannot reach some of its colored frames.
+                resource_has_color = any(has_color(frame) for frame in frames if frame.mode == 'RGBA')
+                frames=[frames[i] for i in indices]
     if all_constant:
         resource_has_color = any(has_color(frame) for frame in frames)
         frames = frames[:1]
@@ -2031,7 +2030,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             angular_cursor_policy = 'stroke-origin-v1' if use_stroke_origin else 'first-request-v1'
             if len(assets)>1 or pipe['mode']in('angular','dimensions'):
                 d['tip']['animation']={'mode':pipe['mode'],'frames':[asset[0] for asset in assets]}
-                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt'):d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
+                if pipe['mode']in('pressure','velocity','angular','xtilt','ytilt') or pipe['mode'] in ('random','incremental') and 'nativePipeCells' in pipe:
+                    d['tip']['animation']['rank']=pipe.get('selectorRank',pipe['declaredCount'])
                 if 'nativePipeCells' in pipe:d['tip']['animation']['nativePipeCells']=pipe['nativePipeCells']
                 if pipe['mode']=='angular':d['tip']['animation']['cursorPolicy']=angular_cursor_policy
                 if pipe['mode']=='dimensions':
@@ -2085,6 +2085,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     notes.append(compatibility('gihRankZeroSelection','Declared rank0 is 0 or absent, so Krita sanitize() demotes the incremental selection to constant to avoid a divide by zero; both Krita and Grafetto then retain the first frame.','approximate'))
             selection_note=('Tilt selection collapses to the single actual EOF frame; no selector policy is emitted.'if pipe['mode']in('xtilt','ytilt')and len(frames)==1 else'Captured degree-axis F32 chooses Qt5 half-up round(tilt/2*rank)+integer(rank/2), uint32 then actual frame modulo; explicit qt5-half-up-v1, not normalized or native-device precision identity.'if pipe['mode']in('xtilt','ytilt')else'All pipe frames retained; random selection uses deterministic Grafetto per-dab randomness rather than Krita RNG.' if pipe['mode']=='random' else 'Incremental pipe selection uses dab sequence modulo actual frame count.' if pipe['mode']=='incremental' else 'Constant pipe selection retains the first frame.' if pipe['mode']=='constant' else 'Pressure pipe selection uses captured float32 pressure, native signed-int truncation and uint32 modulo actual frame count; declared rank is retained. Native input precision is not claimed.' if pipe['mode']=='pressure' else 'Angular pipe selection uses captured DrawingAngle and explicit per-attempt movement policy; see gihAngular qualification.' if pipe['mode']=='angular' else 'Velocity pipe selection uses captured float32 speed converted back to view pixels/ms and round(min(log(1+speed),3)/3*(declared rank-.5)), modulo actual frames; declared rank uses the native positive int range. Live input uses the Krita default history estimator with browser event timestamps.')
             if pipe['mode']=='dimensions':selection_note='Versioned row-major GIH dimensions use signed raw sensor indices, uint32 sum and one final actual-EOF modulo; explicit Angular movement and Qt5 tilt policies retained. Incremental axes share the logical attempt ordinal (LCM correlation, not odometer); random axes use captured strokeSeed with dimension salts under grafetto-dim-stream-v1, not native RNG sequence identity. Native first-point/filter/input rounding remains qualified.'
+            if 'nativePipeCells' in pipe and pipe['mode'] in ('random','incremental'):
+                selection_note = ('Declared selector rank and integer cell stride select from the actual decoded frames.'
+                                  + (' Random slots use the recorded Grafetto stream.' if pipe['mode']=='random' else ''))
             notes.append(compatibility('gihSelection',selection_note))
             if pipe['mode']=='dimensions' and any(x['mode']=='velocity' and x['rank']==1 for x in pipe['dimensions']):notes.append(compatibility('gihRankOneVelocity','Rank-one velocity selects 1 at the native logarithmic speed cap and 0 below it. Grafetto input smoothing differs from Krita.','approximate'))
             if pipe['coloured'] and application!=0 and not material_gray and not gradient_gray and not stamp_images:
