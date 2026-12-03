@@ -18,8 +18,16 @@ describe('bitmap pipe frame selection', () => {
   it('uses the declared sequence before applying stride and actual frame modulo', () => {
     const source = brush()
     source.tip.animation = { mode: 'incremental', frames, rank: 257, nativePipeCells: 514 }
-    expect([255, 256, 257, 258].map(ordinal => brushAnimationIndex(source.tip, 0, ordinal)))
-      .toEqual([0, 2, 0, 2])
+    const state = beginBrushBehavior(dabs[0])
+    // Krita's KisImagePipeBrush applies seqNo % rank, then stride 2,
+    // then modulo the three physical frames, even after the rank wraps.
+    for (let ordinal = 0; ordinal < 255; ordinal++) {
+      advanceBrushAnimation(source, state)
+    }
+    const selectedMasks = dabs.slice(0, 4).map(dab =>
+      behaviorStampsForDab(source, dab, state, color).map(stamp => stamp.mask),
+    )
+    expect(selectedMasks).toEqual([0, 2, 0, 2].map(index => Array(3).fill(frames[index])))
   })
 
   it('advances incremental frames once per logical dab, before scatter count', () => {
