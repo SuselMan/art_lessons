@@ -51,7 +51,10 @@ class NativeTiming195Tests(unittest.TestCase):
                 if name.startswith('host-default-'):self.assertEqual((t['rate'],t['hostRate']),(20,1),name)
             self.assertEqual(records['host-rate-zero']['descriptor']['behavior']['timing']['hostRate'],0)
             self.assertNotIn('rateDynamics',records['mypaint-ignored-rate']['descriptor']['behavior']['timing'])
-            self.assertTrue(records['spacing-refresh']['descriptor']['behavior']['timing']['updateSpacingBetweenDabs'])
+            refresh = records['spacing-refresh']['descriptor']['behavior']
+            self.assertTrue(refresh['timing']['updateSpacingBetweenDabs'])
+            self.assertNotIn('sequentialRandom', refresh)
+            self.assertEqual(refresh['modulations']['size'][0]['randomSource']['kind'], 'grafettoSourceTime-v1')
             for sensor in('pressure','fuzzy','fuzzystroke','xtilt','declination','time','speed','distance','rotation','tangentialpressure'):
                 t=records['rate-'+sensor]['descriptor']['behavior']['timing'];self.assertIn('rateDynamics',t,sensor)
             self.assertEqual(records['rate-fuzzy']['descriptor']['behavior']['timing']['rateDynamics'][0]['randomSource']['kind'],'grafettoSourceTime-v1')

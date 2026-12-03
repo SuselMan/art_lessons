@@ -4037,8 +4037,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         controls = size_like_controls(params, 'Softness', softness_notes, allow_time=timed_input)
         if not any(note['status'] == 'unsupported' for note in softness_notes):
             gaussian_softness_draws = controls
+    # The timed Filter bridge uses the host's source-time randomness.
+    timed_filter_bridge = TIMING195.get() and (_SOURCE_SCOPE.get() or ('',))[0] == 'filter'
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
-            and 'sequentialRandom' not in behavior
+            and not timed_filter_bridge and 'sequentialRandom' not in behavior
             and ordered_random_allowed(gaussian_softness_draws)):
         previous_version = d['version']
         capture_scatter_angle = (behavior.get('scatter', {}).get('placement') in ('pathUniform', 'normalUniform')
