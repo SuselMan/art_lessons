@@ -99,14 +99,57 @@ QT_SVG_FONT_UNITS = {'px': 1, 'pc': 1, '%': 1, 'pt': 1.25, 'mm': 3.543307,
 def _font_weight(value, policy):
     if value in ('normal', 'bold'):
         return value
+    if policy == 'krita-mask-v1' and value in ('bolder', 'lighter'):
+        return value
     if policy == 'krita-mask-v1' and re.fullmatch(r'[+-]?[0-9]{1,10}', value):
         weight = int(value)
         if -(2**31) <= weight < 2**31:
-            # Qt SVG passes the integer to QFont after clamping Thin to Black.
-            return str(max(100, min(900, weight)))
+            # Qt stores the raw weight for inheritance and clamps only QFont.
+            return {1: 'bolder', -1: 'lighter'}.get(weight, str(weight))
     if value in ('100','200','300','400','500','600','700','800','900'):
         return value
     raise ValueError('Unsupported SVG font weight')
+
+
+def _resolve_relative_weights(root, use_targets):
+    # Resolve each rendered occurrence before writing explicit weights. One
+    # referenced definition can be drawn under multiple inherited font weights.
+    resolved = {}
+
+    def visit(node, inherited, referenced=False):
+        if node.tag == 'defs' or (node.tag == 'symbol' and not referenced):
+            return
+        value = node.get('font-weight')
+        weight = inherited
+        if value in ('bolder', 'lighter'):
+            step = inherited + (100 if value == 'bolder' else -100)
+            if not -(2**31) <= step < 2**31:
+                raise ValueError('Krita SVG relative font weight overflows')
+            weight = min(900, step) if value == 'bolder' else max(100, step)
+            display_weight = max(100, min(900, weight))
+            if resolved.setdefault(node, display_weight) != display_weight:
+                raise ValueError('Krita SVG relative font weight depends on use context')
+        elif value == 'normal':
+            weight = 400
+        elif value == 'bold':
+            weight = 700
+        elif value is not None:
+            weight = int(value)
+        for child in node:
+            visit(child, weight)
+        if node in use_targets:
+            visit(use_targets[node], weight, referenced=True)
+
+    visit(root, 400)
+    for node in root.iter():
+        value = node.get('font-weight')
+        if value in ('bolder', 'lighter'):
+            if node in resolved:
+                node.set('font-weight', str(resolved[node]))
+            else:
+                del node.attrib['font-weight']
+        elif value is not None and value not in ('normal', 'bold'):
+            node.set('font-weight', str(max(100, min(900, int(value)))))
 
 
 def _font_size(value):
@@ -423,11 +466,14 @@ def sanitize_svg(data,policy):
             node.set(key,value)
     graph={node:list(node) for node in root.iter()}
     symbol_sizes = {}
+    use_targets = {}
     if policy == 'krita-mask-v1':
         symbol_sizes = {node: _krita_symbol_size(node) for node in graph if node.tag == 'symbol'}
     for node,ref,kind in refs:
         target=ids.get(ref)
         if target is None or target.tag not in REFERENCE_TARGETS[kind]:raise ValueError('Invalid SVG local reference')
+        if kind == 'use':
+            use_targets[node] = target
         if kind == 'use' and target in symbol_sizes:
             # Qt uses the symbol viewport regardless of the use dimensions.
             width, height = symbol_sizes[target]
@@ -459,6 +505,8 @@ def sanitize_svg(data,policy):
         costs[node]=(height,count,size,pixels)
         return costs[node]
     render_cost(root,0)
+    if policy == 'krita-mask-v1' and any('font-weight' in node.attrib for node in graph):
+        _resolve_relative_weights(root, use_targets)
     view=root.get('viewBox')
     if view:
         v = _view_box(view)

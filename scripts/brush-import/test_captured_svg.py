@@ -217,6 +217,18 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertIn(b'<g font-variant="small-caps" font-weight="900">', sanitized)
   self.assertIn(b'<tspan font-weight="100">', sanitized)
 
+ def test_krita_svg_relative_font_weight_uses_native_steps(self):
+  raw = (b'<svg width="48" height="24"><defs><text id="sample" font-weight="bolder">Ink</text></defs>'
+         b'<g font-weight="550"><use href="#sample"/><text font-weight="lighter">Dot</text></g></svg>')
+  sanitized, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'id="sample" font-weight="650"', sanitized)
+  self.assertIn(b'font-weight="450">Dot', sanitized)
+  extreme = raw.replace(b'font-weight="550"', b'font-weight="950"').replace(b'font-weight="lighter"', b'font-weight="-1"')
+  self.assertIn(b'font-weight="850">Dot', sanitize_svg(extreme, 'krita-mask-v1')[0])
+  conflicting = raw.replace(b'</svg>', b'<use href="#sample"/></svg>')
+  with self.assertRaisesRegex(ValueError, 'depends on use context'):
+   sanitize_svg(conflicting, 'krita-mask-v1')
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')
