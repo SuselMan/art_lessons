@@ -232,6 +232,13 @@ class CapturedSvgTests(unittest.TestCase):
   mask = captured_svg(data, 'krita-mask-v1')
   self.assertEqual([mask.getpixel((x, 250))[0] for x in (125, 375, 625, 875)], [255, 255, 0, 0])
 
+ def test_krita_svg_symbol_origin_moves_clip_without_moving_paint(self):
+  data = (b'<svg width="4" height="4"><defs>'
+          b'<symbol id="tip" x="1" width="2" height="2" viewBox="7 9 2 2">'
+          b'<rect width="2" height="2"/></symbol></defs><use x="2" href="#tip"/></svg>')
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual([mask.getpixel((x, 250))[0] for x in (125, 375, 625, 875)], [255, 255, 0, 255])
+
  def test_svg_text_inherits_local_group_font(self):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'
          b'<g class="words"><text x="2" y="19" font-size="inherit">Ink</text></g></svg>')

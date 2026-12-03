@@ -74,19 +74,25 @@ def _krita_symbol_size(symbol):
     # Qt leaves the corresponding scale at 1 when a symbol dimension is absent.
     width = _length(symbol.get('width', str(box[2]) if box else ''))
     height = _length(symbol.get('height', str(box[3]) if box else ''))
-    for axis in ('x', 'y'):
-        value = symbol.get(axis, '0').strip().removesuffix('px')
-        if not NUMBER.fullmatch(value) or float(value) != 0:
-            raise ValueError('Unsupported Krita SVG symbol origin')
+    origin = tuple(_qt_svg_length(symbol.attrib.pop(axis, '0')) for axis in ('x', 'y'))
     if box is None:
         box = [0, 0, width, height]
-    if symbol.get('preserveAspectRatio') != 'none':
+    aspect = symbol.get('preserveAspectRatio', 'xMidYMid meet').split()
+    scale_x, scale_y = width / box[2], height / box[3]
+    if aspect != ['none']:
         if ('width' not in symbol.attrib or 'height' not in symbol.attrib) and width * box[3] != height * box[2]:
             raise ValueError('Unsupported Krita SVG symbol aspect ratio')
-    # Qt uses the viewBox origin when mapping the clip, where it cancels
-    # out. Symbol content scales around zero without subtracting that origin.
-    symbol.set('viewBox', ' '.join(map(str, [0.0, 0.0, *box[2:]])))
-    return (str(width), str(height))
+        scale_x = scale_y = (max if aspect[-1:] == ['slice'] else min)(scale_x, scale_y)
+    if any(origin) and 'transform' in symbol.attrib:
+        raise ValueError('Unsupported transform on displaced Krita SVG symbol')
+    # Qt moves the viewport clip by -origin, leaving the shape origin
+    # untouched. Apply the opposite shift in viewBox coordinates so SVG
+    # rendering cancels the viewport movement for the shape.
+    start = [-coord / scale if coord else 0.0 for coord, scale in zip(origin, (scale_x, scale_y))]
+    if any(not math.isfinite(coord) or abs(coord) > 1e7 for coord in [*start, *origin]):
+        raise ValueError('SVG coordinate exceeds limit')
+    symbol.set('viewBox', ' '.join(map(str, [*start, *box[2:]])))
+    return (str(width), str(height), origin)
 
 
 QT_SVG_FONT_SIZES = {
@@ -608,9 +614,15 @@ def sanitize_svg(data,policy):
             use_targets[node] = target
         if kind == 'use' and target in symbol_sizes:
             # Qt uses the symbol viewport regardless of the use dimensions.
-            width, height = symbol_sizes[target]
+            width, height, origin = symbol_sizes[target]
             node.set('width', width)
             node.set('height', height)
+            if any(origin):
+                for axis, offset in zip(('x', 'y'), origin):
+                    coordinate = _qt_svg_length(node.get(axis, '0')) - offset
+                    if not math.isfinite(coordinate) or abs(coordinate) > 1e7:
+                        raise ValueError('SVG coordinate exceeds limit')
+                    node.set(axis, str(coordinate))
         graph[node].append(target)
     if fonts:
         _outline_svg_fonts(root, fonts, use_targets)
