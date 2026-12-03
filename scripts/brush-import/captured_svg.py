@@ -1,4 +1,4 @@
-"""Bounded captured SVG subset with local references and inline PNGs.
+"""Bounded captured SVG subset with local references and inline raster images.
 
 Policies are explicit: native SVG brush mask (white1000px), or captured image
 RGBA with declared pixel dimensions. Functional librsvg, not Qt/ICC identity.
@@ -216,14 +216,21 @@ def _stylesheet_attributes(rules, context, visits):
 
 
 PNG_DATA_URL = 'data:image/png;base64,'
+RASTER_DATA_URL = {
+    PNG_DATA_URL: 'PNG',
+    'data:image/jpeg;base64,': 'JPEG',
+    'data:image/bmp;base64,': 'BMP',
+}
 
 
-def _embedded_png(value, remaining_pixels):
-    if not value.startswith(PNG_DATA_URL):
-        raise ValueError('SVG image requires embedded PNG')
+def _embedded_raster(value, remaining_pixels):
+    header, separator, payload = value.partition(',')
+    source_format = RASTER_DATA_URL.get(header + separator)
+    if source_format is None:
+        raise ValueError('SVG image requires embedded PNG, JPEG or BMP')
     try:
-        raw = base64.b64decode(value[len(PNG_DATA_URL):], validate=True)
-        with Image.open(io.BytesIO(raw), formats=['PNG']) as image:
+        raw = base64.b64decode(payload, validate=True)
+        with Image.open(io.BytesIO(raw), formats=[source_format]) as image:
             pixels = image.width * image.height
             if pixels > remaining_pixels or max(image.size) > 4096:
                 raise ValueError('Embedded SVG image pixel limit')
@@ -231,7 +238,7 @@ def _embedded_png(value, remaining_pixels):
                 raise ValueError('Animated SVG image unsupported')
             rgba = image.convert('RGBA')
     except (binascii.Error, Image.DecompressionBombError, OSError, SyntaxError) as exc:
-        raise ValueError('Invalid embedded SVG PNG') from exc
+        raise ValueError('Invalid embedded SVG raster') from exc
     # Forward a single decoded raster without format-specific metadata or URLs.
     rgba.info.clear()
     png = io.BytesIO()
@@ -304,8 +311,15 @@ def sanitize_svg(data,policy):
         if not raw.get('id') and xml_id is not None:
             raw['id'] = xml_id
         if XLINK_HREF in raw:
-            if 'href' in raw:raise ValueError('Duplicate SVG href')
-            raw['href']=raw.pop(XLINK_HREF)
+            xlink_href = raw.pop(XLINK_HREF)
+            if policy == 'krita-mask-v1' and tag in ('use', 'image'):
+                # Qt uses xlink:href first and falls back only when it is empty.
+                if xlink_href or 'href' not in raw:
+                    raw['href'] = xlink_href
+            elif 'href' in raw:
+                raise ValueError('Duplicate SVG href')
+            else:
+                raw['href'] = xlink_href
         if tag in ('use', 'image') and 'href' not in raw:
             raise ValueError('Missing SVG ' + tag + ' href')
         if tag == 'image':
@@ -366,7 +380,7 @@ def sanitize_svg(data,policy):
                 if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids:raise ValueError('Invalid SVG id')
                 ids[value]=node
             if key == 'href' and tag == 'image':
-                normalized, pixels = _embedded_png(value, remaining_image_pixels)
+                normalized, pixels = _embedded_raster(value, remaining_image_pixels)
                 remaining_image_pixels -= pixels
                 image_pixels[node] = pixels
                 normalized_image_size += len(normalized)

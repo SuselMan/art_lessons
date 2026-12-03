@@ -170,7 +170,27 @@ class CapturedSvgTests(unittest.TestCase):
   mask = captured_svg(data, 'krita-mask-v1')
   self.assertEqual([mask.getpixel((x, 50))[0] for x in (125, 375, 625, 875)], [255, 0, 255, 255])
 
- def test_svg_images_reject_external_and_non_png_resources(self):
+ def test_krita_svg_xlink_href_takes_precedence(self):
+  data = (b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2">'
+          b'<defs><rect id="tip" width="1" height="2"/></defs>'
+          b'<use href="#ignored" xlink:href="#tip"/></svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'<use href="#tip"', sanitized)
+  fallback, _ = sanitize_svg(data.replace(b'href="#ignored" xlink:href="#tip"', b'href="#tip" xlink:href=""'),
+                             'krita-mask-v1')
+  self.assertIn(b'<use href="#tip"', fallback)
+
+ def test_embedded_jpeg_and_bmp_normalize_to_png(self):
+  for mime, image_format in (('jpeg', 'JPEG'), ('bmp', 'BMP')):
+   raster = io.BytesIO()
+   Image.new('RGB', (1, 1), 'black').save(raster, image_format)
+   data = (b'<svg width="4" height="2"><image width="1" height="2" href="data:image/'
+           + mime.encode() + b';base64,' + base64.b64encode(raster.getvalue()) + b'"/></svg>')
+   with self.subTest(mime=mime):
+    sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+    self.assertIn(b'href="data:image/png;base64,', sanitized)
+
+ def test_svg_images_reject_external_and_mislabeled_resources(self):
   for href in (b'local.png', b'#local', b'data:image/svg+xml;base64,PHN2Zy8+', b'data:image/png;base64,PHN2Zy8+'):
    data = b'<svg width="4" height="2"><image width="1" height="2" href="' + href + b'"/></svg>'
    with self.subTest(href=href), self.assertRaises(ValueError):
