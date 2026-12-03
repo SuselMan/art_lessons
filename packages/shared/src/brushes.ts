@@ -1422,18 +1422,20 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 }
 
 
-/** Static round Pixel requests share a stream across Size, Rotation, Ratio, Scatter, Opacity and Flow. */
+/** Static round Pixel requests share a stream across geometry and deposition controls. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
+  const standard = tip.kind === 'procedural' && tip.profile?.kind === 'standard' && tip.profile.shape === 'ellipse'
+  const gaussian = tip.kind === 'round' && tip.profile?.kind === 'gaussian'
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
-      tip.kind !== 'round' || tip.aspect !== 1 || tip.rotation !== 'fixed' ||
-      tip.profile?.kind !== 'gaussian' || tip.profile.antialias) return false
+      (!standard && !gaussian) || tip.aspect !== 1 || tip.rotation !== 'fixed' ||
+      tip.profile?.antialias) return false
   if (['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
     'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite']
     .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
-  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key))) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key) && !(standard && key === 'softness'))) return false
   if (behavior.rendering?.blendMode !== 'normal') return false
   const input = behavior.strokeInput
   if (input && (brush.version < 34 || input.version !== 1 || input.initialDirection !== 'cursorHistory' ||
@@ -1464,7 +1466,7 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
   if (options.some(([target]) => target === 'spacing')) return false
   if (behavior.spacing?.dynamics?.length) options.push(['spacing', behavior.spacing.dynamics])
   for (const [target, controls] of options) {
-    if ((target !== 'spacing' && target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
+    if ((target !== 'spacing' && target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'softness' && standard) && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine
     const trailing = controls.slice(1)
     if (combine && (controls[0].jitter !== 0 ||

@@ -63,16 +63,18 @@ def opacity_flow_compatible(brush):
     profile = tip.get('profile')
     if not isinstance(profile, dict):
         return False
+    standard = tip.get('kind') == 'procedural' and profile.get('kind') == 'standard' and profile.get('shape') == 'ellipse'
+    gaussian = tip.get('kind') == 'round' and profile.get('kind') == 'gaussian'
     if (type(brush.get('version')) is not int or brush['version'] < 33 or brush.get('model') != 'stamp' or not exact_number(brush.get('paperInteraction'), 0)
-            or tip.get('kind') != 'round' or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'
-            or profile.get('kind') != 'gaussian' or profile.get('antialias')):
+            or not (standard or gaussian) or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'
+            or profile.get('antialias')):
         return False
     if any(key in brush for key in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
                                       'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite')):
         return False
     if any(key in tip for key in ('mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry')):
         return False
-    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'}:
+    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'} - ({'softness'} if standard else set()):
         return False
     rendering, spacing = behavior.get('rendering'), behavior.get('spacing', {})
     if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
@@ -123,7 +125,7 @@ def opacity_flow_compatible(brush):
     if spacing:
         options.append(('spacing', spacing))
     for target, controls in options:
-        if target not in ('spacing', 'size', 'roundness', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
+        if target not in ('spacing', 'size', 'roundness', 'opacity', 'flow') and not (target == 'softness' and standard) and not (target == 'scatter' and scatter is not None):
             return False
         if not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
             return False

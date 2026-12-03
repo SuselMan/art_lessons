@@ -748,7 +748,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const bleed=edge ? clamp(edgeControl(edge.pressure,edge.pressureCurve?curveAt(edge.pressureCurve,dab.pressure):dab.pressure)+edgeControl(edge.tilt,clamp(tilt/(Math.PI/2)))) : 0
   const wetGrade=(behavior?.wetMix?.dynamics?.grade??[]).reduce((value,control,i)=>value*brushDynamicValue(control,directionalDab,state,rand(100+i)),behavior?.wetMix?.grade??0)
   const edgeSoftness=1-(1-bleed)*(1-(behavior?.rendering?.wetEdges ?? 0)*.5)
-  const fuzzyResponse = (target: 'size' | 'roundness' | 'scatter' | 'opacity' | 'flow') => {
+  const fuzzyResponse = (target: 'size' | 'roundness' | 'scatter' | 'opacity' | 'flow' | 'softness') => {
     if (options.geometryOnly && target !== 'size') return 1
     const draw = () => nextSequentialRandom(state)
     return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
@@ -804,6 +804,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
+  const sequentialSoftness = opacityFlow ? fuzzyResponse('softness') : undefined
   const sourceSpacingFactor = opacityFlow && behavior?.spacing?.dynamics?.length
     ? behavior.spacing.dynamics.reduce((value,control) => value * brushDynamicValue(
       control, directionalDab, state, 0, undefined, () => nextSequentialRandom(state)), 1)
@@ -930,7 +931,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       ...(sourceAlpha === undefined ? {} : { sourceAlpha }),
       opacityScale, grainDepth: dynamic('grainDepth', 23 + i * 8),
       ...((brush.tip.profile?.kind==='standard'||brush.tip.profile?.kind==='radialCurveSoftness'||brush.tip.profile?.kind==='curveRectangleSoftness') && (behavior?.softness!==undefined || behavior?.modulations?.softness?.length || behavior?.dynamics?.softness)
-        ? {softnessScale:clamp((behavior?.softness??1)*dynamic('softness',0x61000+i*16))}:{}),
+        ? {softnessScale:clamp((behavior?.softness??1)*(sequentialSoftness ?? dynamic('softness',0x61000+i*16)))}:{}),
       ...(behavior?.dual?.sampling!=='independent' && (behavior?.dual?.brush.tip.profile?.kind==='standard'||behavior?.dual?.brush.tip.profile?.kind==='radialCurveSoftness') && (behavior.dual.brush.behavior?.softness!==undefined || behavior.dual.brush.behavior?.modulations?.softness?.length || behavior.dual.brush.behavior?.dynamics?.softness)
         ? {dualSoftnessScale:clamp((behavior.dual.brush.behavior?.softness??1)*dynamic('softness',0x62000+i*16,behavior.dual.brush.behavior))}:{}),
       ...(behavior?.dynamics?.sharpness || behavior?.modulations?.sharpness?.length

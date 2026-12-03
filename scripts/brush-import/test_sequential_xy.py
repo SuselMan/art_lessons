@@ -91,6 +91,18 @@ class SequentialXYTests(unittest.TestCase):
         self.assertEqual(behavior['modulations']['roundness'][0]['combine']['additive'][0]['control'], 'random')
         validate_policy(descriptor)
 
+    def test_standard_circle_fuzzy_softness_uses_request_stream(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'].replace('id="gauss"', 'id="default"'),
+            'PressureSoftness': 'true', 'SoftnessUseCurve': 'true', 'SoftnessValue': '.8',
+            'SoftnessSensor': '<params id="fuzzy"/>',
+        })['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(descriptor['tip']['profile']['kind'], 'standard')
+        self.assertEqual(behavior['softness'], .8)
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+
     def test_fuzzy_spacing_uses_request_stream_with_updates_disabled(self):
         params = {
             'brush_definition': PARAMS['brush_definition'],

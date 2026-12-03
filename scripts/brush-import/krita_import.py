@@ -3885,6 +3885,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and not sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs'))
             and not any(note['status'] == 'unsupported' for note in notes)
             and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor', 'SpacingSensor')
+                        and not (key == 'SoftnessSensor' and behavior.get('modulations', {}).get('softness'))
                         and 'fuzzy' in value for key, value in params.items()
                         if isinstance(key, str) and isinstance(value, str))):
         previous_version = d['version']

@@ -260,6 +260,35 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stamp.opacityScale).toBe(KritaRandomSource.restore(expected.snapshot).generateNormalized())
   })
 
+  it('samples standard mask Softness after Flow and before Spacing', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:64,
+      tip:{...brush.tip, kind:'procedural', profile:{
+        kind:'standard', shape:'ellipse', horizontalFade:.5, verticalFade:.5, antialias:false,
+      }},
+      scatter:undefined,
+      behavior:{
+        ...brush.behavior!,
+        scatter:undefined,
+        softness:.8,
+        spacing:{mode:'diameter', coefficient:1, dynamics:[fuzzy]},
+        modulations:{opacity:[fuzzy], flow:[fuzzy], softness:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = dab()
+    const replay = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
+    expect(stamp.opacityScale).toBe(random.generateNormalized())
+    expect(stamp.flowScale).toBe(random.generateNormalized())
+    expect(stamp.softnessScale).toBe(.8 * random.generateNormalized())
+    expect(stamp.sourceSpacingFactor).toBe(random.generateNormalized())
+    expect(replay.sequentialRandom).toEqual(random.snapshot())
+  })
+
   it('reads the previously registered Distance, including requests too small to paint', () => {
     const pixel: BrushDescriptor = {
       ...brush,
