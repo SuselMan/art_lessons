@@ -809,7 +809,15 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(record(d.filter)&&(d.filter.smudgeMode!==undefined||d.filter.sourcePolicy!==undefined)&&!hasFilterSmudge147Scope(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
     if(record(d.experiment)&&(d.experiment.fill!==undefined||d.experiment.patternPolicy!==undefined)&&!hasExperimentCurrentPattern158Scope(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
     if(!isTangentNormalDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isMyPaintDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isCloneDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isFilterDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isDeformDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isGridDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!particle212&&!isParticleDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined)||!isExperimentDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
-    if(record(d.behavior)&&(d.behavior.softness!==undefined||record(d.behavior.dynamics)&&d.behavior.dynamics.softness!==undefined||record(d.behavior.modulations)&&d.behavior.modulations.softness!==undefined)&&!(d.model==='stamp'&&record(d.tip.profile)&&['standard','radialCurveSoftness','curveRectangleSoftness'].includes(String(d.tip.profile.kind))))return false
+    if (record(d.behavior)) {
+      const softnessModulation = record(d.behavior.modulations) && d.behavior.modulations.softness !== undefined
+      const visualSoftness = d.behavior.softness !== undefined || record(d.behavior.dynamics) && d.behavior.dynamics.softness !== undefined
+      const softnessProfile = record(d.tip.profile) ? d.tip.profile.kind : undefined
+      const orderedGaussian = !visualSoftness && softnessProfile === 'gaussian' &&
+        record(d.behavior.sequentialRandom) && d.behavior.sequentialRandom.policy === 'opacityFlow'
+      if ((visualSoftness || softnessModulation) && (d.model !== 'stamp' ||
+          !['standard', 'radialCurveSoftness', 'curveRectangleSoftness'].includes(String(softnessProfile)) && !orderedGaussian)) return false
+    }
     if(!hatching265&&!isHatchingDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
     if(!isCurveTraceDescriptor(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
     if(record(d.bristle)&&d.bristle.initialization!==undefined&&!hasBristleResize141Scope(d,stationary195?STATIONARY195_STRUCTURE:undefined)&&!hasBristleSource143Scope(d,stationary195?STATIONARY195_STRUCTURE:undefined))return false
@@ -1465,7 +1473,7 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
   if (options.some(([target]) => target === 'spacing')) return false
   if (behavior.spacing?.dynamics?.length) options.push(['spacing', behavior.spacing.dynamics])
   for (const [target, controls] of options) {
-    if ((target !== 'spacing' && target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'softness' && standard) && !(target === 'scatter' && scatter)) || !controls.length) return false
+    if ((target !== 'spacing' && target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && target !== 'softness' && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine
     const trailing = controls.slice(1)
     if (combine && (controls[0].jitter !== 0 ||

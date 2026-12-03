@@ -111,6 +111,21 @@ class SequentialXYTests(unittest.TestCase):
                 self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
                 validate_policy(descriptor)
 
+    def test_gaussian_fuzzy_softness_advances_stream_without_mask_response(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'],
+            'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
+            'SoftnessSensor': '<params id="fuzzy"/>',
+            'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
+            'SpacingSensor': '<params id="fuzzy"/>',
+        })['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(descriptor['tip']['profile']['kind'], 'gaussian')
+        self.assertNotIn('softness', behavior)
+        self.assertEqual(behavior['modulations']['softness'][0]['control'], 'random')
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+
     def test_fuzzy_spacing_uses_request_stream_with_updates_disabled(self):
         params = {
             'brush_definition': PARAMS['brush_definition'],

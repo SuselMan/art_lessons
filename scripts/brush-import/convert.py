@@ -1464,7 +1464,11 @@ def portable_bundle(path,catalog):
         for section in ('dynamics','modulations'):
             controls=behavior.get(section,{}) if isinstance(behavior,dict) else {}
             if isinstance(controls,dict) and 'softness' in controls:
-                if d.get('model')!='stamp'or tip.get('profile',{}).get('kind')not in('standard','radialCurveSoftness','curveRectangleSoftness'):raise ValueError('Softness response requires standard mask')
+                ordered_gaussian = (section == 'modulations' and tip.get('profile', {}).get('kind') == 'gaussian'
+                                    and behavior.get('sequentialRandom', {}).get('policy') == 'opacityFlow')
+                if d.get('model') != 'stamp' or (not ordered_gaussian and
+                        tip.get('profile', {}).get('kind') not in ('standard', 'radialCurveSoftness', 'curveRectangleSoftness')):
+                    raise ValueError('Softness response requires a compatible mask or ordered Gaussian request')
                 validate_portable_dynamics([controls['softness']]if section=='dynamics'else controls['softness'])
             if isinstance(controls,dict) and 'sharpness' in controls:
                 if 'alphaThreshold' not in tip: raise ValueError('Sharpness response requires alpha threshold')

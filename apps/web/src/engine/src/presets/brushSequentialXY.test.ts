@@ -289,6 +289,30 @@ describe('sequential Pixel opacity and flow', () => {
     expect(replay.sequentialRandom).toEqual(random.snapshot())
   })
 
+  it('consumes Gaussian Softness without changing the mask', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:33,
+      scatter:undefined,
+      behavior:{
+        ...brush.behavior!,
+        scatter:undefined,
+        spacing:{mode:'diameter', coefficient:1, dynamics:[fuzzy]},
+        modulations:{softness:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = dab()
+    const replay = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    random.generateNormalized()
+    const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
+    expect(stamp.softnessScale).toBeUndefined()
+    expect(stamp.sourceSpacingFactor).toBe(random.generateNormalized())
+    expect(replay.sequentialRandom).toEqual(random.snapshot())
+  })
+
   it('reads the previously registered Distance, including requests too small to paint', () => {
     const pixel: BrushDescriptor = {
       ...brush,

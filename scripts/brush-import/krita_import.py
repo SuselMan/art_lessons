@@ -3880,12 +3880,20 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and source_metric is not None and d['tip'].get('kind') == 'bitmap'
             and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
         precision_source[_masking_painter, d['tip']['mask']] = source_metric
+    gaussian_softness_draws = []
+    if (gaussian_softness_noop and d['tip'].get('profile', {}).get('kind') == 'gaussian'
+            and sensor_flag(params.get('SoftnessUseCurve', 'true'))
+            and any(node.get('id') == 'fuzzy' for node in sensor_nodes(params, 'Softness', xml))):
+        softness_notes = []
+        controls = size_like_controls(params, 'Softness', softness_notes, allow_time=timed_input)
+        if not any(note['status'] == 'unsupported' for note in softness_notes):
+            gaussian_softness_draws = controls
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
             and 'sequentialRandom' not in behavior
             and not sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs'))
             and not any(note['status'] == 'unsupported' for note in notes)
             and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor', 'SpacingSensor')
-                        and not (key == 'SoftnessSensor' and behavior.get('modulations', {}).get('softness'))
+                        and not (key == 'SoftnessSensor' and (gaussian_softness_draws or behavior.get('modulations', {}).get('softness')))
                         and 'fuzzy' in value for key, value in params.items()
                         if isinstance(key, str) and isinstance(value, str))):
         previous_version = d['version']
@@ -3894,10 +3902,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if capture_scatter_angle:
             behavior['strokeInput'] = {'version': 1, 'initialDirection': 'cursorHistory'}
         d['version'] = max(previous_version, 34 if 'strokeInput' in behavior else 33)
+        if gaussian_softness_draws:
+            behavior.setdefault('modulations', {})['softness'] = gaussian_softness_draws
         if opacity_flow_compatible(d):
             behavior['sequentialRandom'] = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
         else:
             d['version'] = previous_version
+            if gaussian_softness_draws:
+                behavior['modulations'].pop('softness')
+                if not behavior['modulations']:
+                    behavior.pop('modulations')
             if capture_scatter_angle:
                 behavior.pop('strokeInput')
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}

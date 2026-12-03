@@ -124,7 +124,7 @@ def opacity_flow_compatible(brush):
     if spacing:
         options.append(('spacing', spacing))
     for target, controls in options:
-        if target not in ('spacing', 'size', 'roundness', 'opacity', 'flow') and not (target == 'softness' and standard) and not (target == 'scatter' and scatter is not None):
+        if target not in ('spacing', 'size', 'roundness', 'opacity', 'flow') and target != 'softness' and not (target == 'scatter' and scatter is not None):
             return False
         if not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
             return False
