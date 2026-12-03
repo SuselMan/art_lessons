@@ -439,13 +439,20 @@ class CapturedSvgTests(unittest.TestCase):
   import xml.etree.ElementTree as ET
   from krita_spray_image import capture_spray_image
   definition,size,(filename,payload)=capture_spray_image('particle.svg',lambda name:SVG);self.assertEqual(size,(4,2));self.assertEqual(ET.fromstring(definition).get('brushApplication'),'1');self.assertTrue(filename.endswith('.png'));self.assertTrue(payload.startswith(b'\x89PNG'))
- def test_svg_brush_integration_is_mask_not_color(self):
-  import base64
-  from PIL import Image,PngImagePlugin
+ def test_svg_brush_keeps_explicit_application_on_opaque_gray_source(self):
   from brush_contract import Catalog
   from krita_import import preset
-  xml='<Preset paintopid="paintbrush" name="Own SVG"><param name="brush_definition">&lt;Brush type="svg_brush" filename="own.svg" scale="1" ratio="1" brushApplication="1"/&gt;</param></Preset>'
-  info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',xml);data=io.BytesIO();Image.new('RGBA',(2,2)).save(data,format='PNG',pnginfo=info)
-  with tempfile.TemporaryDirectory()as tmp:
-   d=preset(data.getvalue(),'own.kpp',Catalog(Path(tmp)),{'own.svg':SVG})['descriptor'];self.assertNotIn('color',d['tip']);self.assertIn('mask',d['tip'])
+  from test_krita import kpp
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = Catalog(Path(tmp))
+   for attributes, field in [('', 'mask'), ('brushApplication="1"', 'color'),
+                             ('brushApplication="2"', 'material'), ('brushApplication="3"', 'color')]:
+    with self.subTest(attributes=attributes):
+     raw = kpp(f'<Brush type="svg_brush" filename="own.svg" BrushVersion="2" {attributes}/>')
+     tip = preset(raw, 'own.kpp', catalog, {'own.svg': SVG})['descriptor']['tip']
+     self.assertIn(field, tip)
+     if not attributes:
+      self.assertNotIn('color', tip)
+     if attributes.endswith('"3"'):
+      self.assertEqual(tip['color']['gradient']['sampling'], 'filteredGray-v1')
 if __name__=='__main__':unittest.main()

@@ -10,7 +10,7 @@ it('retains gray under transparent alpha and discriminates filtering before mapp
  expect(lut[1]).toBe(0);expect(lut[255*4+1]).toBe(0)
 })
 it('rejects malformed palettes and unequal or oversized source planes',()=>{
- expect(()=>pixelGradientPalettePixels('bad')).toThrow();expect(()=>pixelGradientSourcePixels(new Uint8Array(1),new Uint8Array(2))).toThrow();expect(()=>pixelGradientSourcePixels(new Uint8Array(512*512+1),new Uint8Array(512*512+1))).toThrow()
+ expect(()=>pixelGradientPalettePixels('bad')).toThrow();expect(()=>pixelGradientSourcePixels(new Uint8Array(1),new Uint8Array(2))).toThrow();expect(()=>pixelGradientSourcePixels(new Uint8Array(2048*2048+1),new Uint8Array(2048*2048+1))).toThrow()
 })
 it('uploads exact nearest rectangular palette with explicit straight unpack and restores distinct ambient state on undefined failure',()=>{
  for(const fail of[false,true]){

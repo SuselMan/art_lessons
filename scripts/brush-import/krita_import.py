@@ -1871,7 +1871,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     elif kind in ('gbr_brush', 'png_brush', 'svg_brush', 'abr_brush'):
         filename = definition.get('filename','')
         image_erase262=False
-        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;gray_png_mask=False;packed_image=False
+        material_gray=[]; gradient_gray=[];stamp_images=[];variable_gih_bounds=None;equal_gradient_gih125=False;unequal_gradient_gih126=False;unadjusted_mask=False;packed_image=False
         resolved_tip = None
         abr_image = None
         abr_pool = {}
@@ -2195,12 +2195,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('gray16PngTransparency','Gray16 samples and PNG transparency key are captured before Qt-style 8-bit conversion. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             from filter_mask192 import FILTER192,image_coverage192
             if FILTER192.get():
-                native_application=brush_application(definition,[image])
+                native_application=brush_application(definition,[image],resource_has_color=False if kind=='svg_brush' else None)
                 if native_application not in(0,1):raise ValueError('Filter UI excludes HSL brush applications')
                 if native_application==1:
                     image=image_coverage192(image);definition.set('brushApplication','0');definition.set('ColorAsMask','1')
-            adjustment_active=image.mode=='RGBA' if filename.lower().endswith('.gbr') else has_color(image) or image.convert('RGBA').getchannel('A').getextrema()[0]<255
-            application=0 if captured_svg_source else brush_application(definition,[image])
+            svg_mask = kind == 'svg_brush'
+            adjustment_active = not svg_mask and (
+                image.mode == 'RGBA' if filename.lower().endswith('.gbr')
+                else has_color(image) or image.convert('RGBA').getchannel('A').getextrema()[0] < 255
+            )
+            application = brush_application(definition, [image], resource_has_color=False if svg_mask else None)
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
@@ -2220,11 +2224,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         or not TIMING195.get() and any(_native_bool(params,k) for k in clock_flags)):
                     raise ValueError('Unsupported IMAGESTAMP erase source scope')
                 image_erase262=True
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
-            gray_png_mask=kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
-            if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or gray_png_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
-                if gray_png_mask:
-                    # KisPngBrush classifies opaque gray PNG as MASK. An explicit
+            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or svg_mask or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
+            unadjusted_mask=svg_mask or kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
+            if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or unadjusted_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
+                if unadjusted_mask:
+                    # SVG and opaque gray PNG are MASK resources. An explicit
                     # LIGHTNESSMAP or GRADIENTMAP still reaches its dab path, but
                     # KisColorfulBrush ignores adjustments for MASK resources.
                     # Qt5 draws an opaque Grayscale16 image and converts the
@@ -2232,7 +2236,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     # I-to-L conversion saturates almost all 16-bit values.
                     # Limit this to actual gray16 PNG without a transparency
                     # chunk; colored/alpha formats have different Qt paths.
-                    gray16=(len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
+                    gray16=(not svg_mask and len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
                             and payload[24:26]==b'\x10\x00' and image.mode in ('I','I;16','I;16B','I;16L')
                             and 'transparency' not in image.info)
                     if gray16:
@@ -2305,11 +2309,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             gray_assets=[predefined_plane(gray) for gray in gradient_gray]
             if any(bounds!=(variable_gih_bounds[index]if variable_gih_bounds is not None else d['tip'].get('maskBounds'))for index,(asset,bounds)in enumerate(gray_assets)):raise ValueError('Gradient/alpha plane bounds mismatch')
             d['tip']['color']={'gradient':{'gray':gray_assets[0][0]}}
-            if not COMPONENT194.get()and engine=='paintbrush' and (len(gray_assets)!=1 and not(equal_gradient_gih125 or unequal_gradient_gih126) or not packed_image and any(catalog.assets[asset]['size']>512 for asset,bounds in gray_assets)):raise ValueError('Pixel gradient requires one bitmap frame with side<=512')
+            if not COMPONENT194.get()and engine=='paintbrush' and (len(gray_assets)!=1 and not(equal_gradient_gih125 or unequal_gradient_gih126) or len(gray_assets)>1 and any(catalog.assets[asset]['size']>512 for asset,bounds in gray_assets)):raise ValueError('Animated Pixel gradient requires a supported GIH and frames with side<=512')
             if engine=='paintbrush':d['tip']['color']['gradient']['sampling']='filteredGray-v1'
             if len(gray_assets)>1:d['tip']['color']['gradient']['grayFrames']=[asset for asset,bounds in gray_assets]
             gradient_note='Independent adjusted gray and alpha are filtered before lookup in the captured 256-sample canvas palette; palette alpha is multiplied once by filtered source alpha. Native QImage filtering kernel, ICC and colour-space rounding may differ.' if engine=='paintbrush' else 'Adjusted gray and alpha retained;256-sample captured canvas palette is packed once per frame into premultiplied RGBA. Native maps the filtered gray dab, whereas Grafetto filters the mapped resource; nonlinear gradients and colour-space rounding may differ.'
-            if gray_png_mask:gradient_note=gradient_note.replace('adjusted gray','unadjusted gray').replace('Adjusted gray','Unadjusted gray')
+            if unadjusted_mask:gradient_note=gradient_note.replace('adjusted gray','unadjusted gray').replace('Adjusted gray','Unadjusted gray')
             notes.append(compatibility('gradientTip',gradient_note))
         elif material_gray:
             gray_assets=[predefined_plane(gray) for gray in material_gray]

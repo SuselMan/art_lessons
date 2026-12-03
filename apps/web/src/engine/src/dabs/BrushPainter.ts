@@ -523,7 +523,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
         return packedImage ? packedTipPixels(packedImage, pixels) : pixels
       }
       const alpha = plane(resource.id), side = Math.sqrt(alpha.length)
-      if(resource.gradientMap && !packedImage && side>512)throw Error('Pixel gradient side exceeds512')
+      if(resource.gradientMap && !packedImage && side>(resource.gradientSource ? 2048 : 512))throw Error('Pixel gradient side exceeds its sampling limit')
       const pixels = resource.gradientSource
         ? pixelGradientSourcePixels(alpha, plane(resource.colorPlanes[0]), packedImage !== undefined)
         : resource.gradientMap
