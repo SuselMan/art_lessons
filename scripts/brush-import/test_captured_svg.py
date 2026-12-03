@@ -303,6 +303,17 @@ class CapturedSvgTests(unittest.TestCase):
   sanitized, _ = sanitize_svg(dashed, 'krita-mask-v1')
   self.assertIn(b'<g stroke-width="200.0" stroke-dasharray="400.0 200.0" stroke-dashoffset="100.0"', sanitized)
 
+ def test_krita_direct_uses_can_choose_different_embedded_font_sizes(self):
+  raw = (b'<svg viewBox="0 0 80 40"><defs>'
+         b'<font id="Local" horiz-adv-x="500"><glyph unicode="A" d="M0 0 L5 5 Z"/></font>'
+         b'<text id="word">A</text></defs>'
+         b'<use href="#word" font-family="Local" font-size="12"/>'
+         b'<use href="#word" x="30" font-family="Local" font-size="24"/></svg>')
+  captured, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'scale(0.012 -0.012)', captured)
+  self.assertIn(b'scale(0.024 -0.024)', captured)
+  self.assertIn(b'href="#grafetto-font-1"', captured)
+
  def test_krita_pattern_font_uses_definition_styles(self):
   raw = (b'<svg viewBox="0 0 80 40"><defs font-family="Local" font-size="12">'
          b'<font id="Local" horiz-adv-x="500"><glyph unicode="A" d="M0 0 L5 5 Z"/></font>'
