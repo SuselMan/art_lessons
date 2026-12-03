@@ -21,8 +21,8 @@ MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
-FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g'}
-USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use'}
+FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol'}
+USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
 REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'clip':{'clipPath'}}
@@ -52,6 +52,34 @@ def _length(value):
     n=float(text)
     if not math.isfinite(n)or n<=0 or n>4096:raise ValueError('SVG dimension exceeds limit')
     return n
+
+def _view_box(value):
+    parts = re.split(r'[\s,]+', value.strip())
+    if len(parts) != 4:
+        raise ValueError('Invalid SVG viewBox')
+    try:
+        box = list(map(float, parts))
+    except ValueError as exc:
+        raise ValueError('Invalid SVG viewBox') from exc
+    if not all(math.isfinite(coord) for coord in box) or min(box[2:]) <= 0:
+        raise ValueError('Invalid SVG viewBox')
+    return box
+
+
+def _krita_symbol_size(symbol):
+    width = _length(symbol.get('width', ''))
+    height = _length(symbol.get('height', ''))
+    for axis in ('x', 'y'):
+        value = symbol.get(axis, '0').strip().removesuffix('px')
+        if not NUMBER.fullmatch(value) or float(value) != 0:
+            raise ValueError('Unsupported Krita SVG symbol origin')
+    view_box = symbol.get('viewBox')
+    box = _view_box(view_box) if view_box else [0, 0, width, height]
+    if box[:2] != [0, 0] or width * box[3] != height * box[2]:
+        raise ValueError('Unsupported Krita SVG symbol viewBox')
+    symbol.set('viewBox', ' '.join(map(str, box)))
+    return (str(width), str(height))
+
 
 QT_SVG_FONT_SIZES = {
     'xx-small': 6.9, 'x-small': 8.3, 'small': 10, 'medium': 12,
@@ -236,6 +264,8 @@ def sanitize_svg(data,policy):
         text_chars+=(len(node.text or '') if tag in TEXT_TAGS else 0)+(len(node.tail or '') if parent_is_text else 0)
         if text_chars>MAX_TEXT_CHARS:raise ValueError('SVG text limit')
         if tag=='use' and len(node):raise ValueError('Unsupported SVG use children')
+        if policy == 'krita-mask-v1' and tag == 'use' and parent.tag == 'symbol':
+            raise ValueError('Unsupported Krita SVG use inside symbol')
         if len(node.attrib)>64:raise ValueError('SVG attribute limit')
         raw=dict(node.attrib);node.attrib.clear()
         # QSvgHandler::someId prefers the unqualified id when present.
@@ -260,7 +290,7 @@ def sanitize_svg(data,policy):
             css_tag = 'unknown' if tag == 'stop' else tag.lower()
             # Qt SVG exposes siblings only below structure nodes. Styles,
             # gradient properties and stops never enter the sibling list.
-            has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs'}
+            has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs', 'symbol'}
             previous = last_sibling.get(parent) if has_siblings else None
             context = (css_tag, raw.get('id'), classes, css_parent, previous, class_text)
             selector_nodes[node] = context
@@ -305,9 +335,17 @@ def sanitize_svg(data,policy):
             if key in NUMERIC_ATTRS and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
             node.set(key,value)
     graph={node:list(node) for node in root.iter()}
+    symbol_sizes = {}
+    if policy == 'krita-mask-v1':
+        symbol_sizes = {node: _krita_symbol_size(node) for node in graph if node.tag == 'symbol'}
     for node,ref,kind in refs:
         target=ids.get(ref)
         if target is None or target.tag not in REFERENCE_TARGETS[kind]:raise ValueError('Invalid SVG local reference')
+        if kind == 'use' and target in symbol_sizes:
+            # Qt uses the symbol viewport regardless of the use dimensions.
+            width, height = symbol_sizes[target]
+            node.set('width', width)
+            node.set('height', height)
         graph[node].append(target)
     # A short tree can reference the same subtree many times. Count its cost
     # at every reference while memoizing each subtree's own expansion.
@@ -333,11 +371,7 @@ def sanitize_svg(data,policy):
     render_cost(root,0)
     view=root.get('viewBox')
     if view:
-        parts=re.split(r'[\s,]+',view.strip())
-        if len(parts)!=4:raise ValueError('Invalid SVG viewBox')
-        try:v=list(map(float,parts))
-        except ValueError as e:raise ValueError('Invalid SVG viewBox')from e
-        if not all(math.isfinite(x)for x in v)or min(v[2:])<=0:raise ValueError('Invalid SVG viewBox')
+        v = _view_box(view)
     else:
         v=[0,0,_length(root.get('width','')),_length(root.get('height',''))];root.set('viewBox',' '.join(map(str,v)))
     # Explicit dimensions with unresolved CSS units are never silently ignored.

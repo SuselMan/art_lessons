@@ -148,6 +148,16 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertEqual([im.getpixel((x,0))[3]for x in range(4)],[0,255,0,255])
   mask=captured_svg(data,'krita-mask-v1')
   self.assertEqual([mask.getpixel((x,50))[0]for x in (125,375,625,875)],[255,0,255,0])
+ def test_local_symbol_uses_its_own_viewport_for_krita_mask(self):
+  data = (b'<svg width="4" height="2"><defs>'
+          b'<symbol id="tip" width="2" height="2" viewBox="0 0 1 1">'
+          b'<rect width="1" height="1" fill="black"/></symbol>'
+          b'</defs><use href="#tip" x="1" width="1" height="1"/></svg>')
+  captured = captured_svg(data, 'captured-image-v1')
+  self.assertEqual([captured.getpixel((x, 0))[3] for x in range(4)], [0, 255, 0, 0])
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual([mask.getpixel((x, 50))[0] for x in (125, 375, 625, 875)], [255, 0, 0, 255])
+
  def test_svg_text_inherits_local_group_font(self):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'
          b'<g class="words"><text x="2" y="19" font-size="inherit">Ink</text></g></svg>')
