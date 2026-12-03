@@ -47,11 +47,17 @@ class SharpnessAlignment872Tests(unittest.TestCase):
                         if name=='auto':
                             with self.assertRaises(ValueError):portable_bundle(file,Catalog(root/'bad'))
 
-    def test_dynamic_sharpness_alignment_stays_unsupported(self):
-        for definition in (PNG,AUTO):
-            with self.subTest(definition=definition[:20]),tempfile.TemporaryDirectory() as tmp:
-                b=self.convert(Path(tmp),definition,sharpness(curve='true')).brushes[0]
-                self.assertNotEqual(b['descriptor']['version'],211)
-                self.assertTrue(any(n['feature']=='maskThresholdAlignment'and n['status']=='unsupported'for n in b['compatibility']))
+    def test_dynamic_sharpness_alignment_with_mirror_and_texture(self):
+        mirror=('<param name="PressureMirror">true</param><param name="MirrorUseCurve">false</param>'
+                '<param name="HorizontalMirrorEnabled">true</param>')
+        params=sharpness(curve='true')+'<param name="SharpnessSensor">&lt;params id="pressure"/&gt;</param>'+mirror+TEXTURE
+        with tempfile.TemporaryDirectory() as tmp:
+            b=self.convert(Path(tmp),PNG,params).brushes[0]
+            d=b['descriptor']
+            self.assertEqual(d['version'],211)
+            self.assertEqual(d['behavior']['modulations']['sharpness'][0]['control'],'pressure')
+            self.assertTrue(d['behavior']['mirror']['horizontal'])
+            self.assertIn('texture',d)
+            self.assertFalse(any(n['feature']=='maskThresholdAlignment' and n['status']=='unsupported' for n in b['compatibility']))
 
 if __name__=='__main__':unittest.main()

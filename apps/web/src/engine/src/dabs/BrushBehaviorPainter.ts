@@ -1756,7 +1756,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
         }
         const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
-        const aligned=alignment?alignPixelMask(st.x,st.y,st.size*placedSizeMultiplier,st.angle,brush.tip.alphaThreshold!.value,alignment,st.aspect):undefined
+        const aligned = alignment ? alignPixelMask(st.x, st.y, st.size * placedSizeMultiplier, st.angle,
+          brushAlphaThresholdValue(brush.tip.alphaThreshold, st.sharpnessScale), alignment, st.aspect) : undefined
+        if (aligned) {
+          // Krita recalculates the placement from the original cursor on mirrored axes.
+          if (behavior.mirror?.horizontal && st.flipX < 0) aligned.x = st.x
+          if (behavior.mirror?.vertical && st.flipY < 0) aligned.y = st.y
+        }
         return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:st.cosmeticPen ? .5 : (brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
           ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
       })
