@@ -744,6 +744,8 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
     # Native Rate applies strength and clamps only after composing all sensor responses.
     compound = compound or (option == 'Rate' and COMPONENT190.get() and len(sensors) > 1)
     compound = compound or (allow_pressure_in and option in ('Size','Opacity','Flow') and 'pressurein' in ids and len(ids)>1)
+    if option != 'Rotation' and allow_recorded_pen and 'tangentialpressure' in ids:
+        compound = compound or any(sensor in ids for sensor in ('xtilt', 'ytilt', 'declination'))
     curves=effective_curves(params,option,sensor_definition,sensors)
     controls=[]
     source_ids=[]
@@ -3592,6 +3594,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     from recorded_pen188 import uses_recorded_pen188_controls,recorded_pen188_scope
     if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and uses_recorded_pen188_controls(d.get('behavior')):
         d['version']=188
+        from krita_tilt215 import OLD, controls as tilt_controls
+        native_tilt = dict(zip(OLD, ('kritaXTiltDegrees', 'kritaYTiltDegrees', 'kritaDeclination')))
+        for control in tilt_controls(behavior, OLD):
+            control['control'] = native_tilt[control['control']]
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed ordinary root Pixel188')
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
     if not COMPONENT190.get():validate_variable_gih_descriptor(d,{aid:asset['size']for aid,asset in catalog.assets.items()})

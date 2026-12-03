@@ -636,7 +636,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if((d.version===222||d.version===275)&&(maskRoot!==undefined||!hasHatchingTexture222Scope(d)))return false
     if((d.version===218||d.version===219||d.version===220||d.version===221)&&(maskRoot!==undefined||!hasCloneTexture218Scope(d)))return false
     if((d.version===216||d.version===217)&&(maskRoot!==undefined||!record(d.tangentNormal)||d.tangentNormal.direction!=='rotation'))return false
-    if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)&&!hasFilterTilt192Scope(d)&&!hasCloneTiltScope(d)&&!hasTangentTiltScope(d)&&!hasStationaryRateTiltScope(d)))return false
+    if((d.version===215||hasKritaTilt215Controls(d))&&(maskRoot!==undefined||!hasKritaTilt215Scope(d)&&!hasSketchTilt194Scope(d)&&!hasSmudgeTilt193Scope(d)&&!hasFilterTilt192Scope(d)&&!hasCloneTiltScope(d)&&!hasTangentTiltScope(d)&&!hasStationaryRateTiltScope(d)&&!hasRecordedPen188Scope(d)))return false
     if((d.version===271||d.version===272)&&(maskRoot!==undefined||!hasParticleWideScope(d)))return false
     if(d.version===270&&(maskRoot!==undefined||!hasDeformTimer160Scope(d)))return false
     if(d.version===214&&(maskRoot!==undefined||!hasDeformWide214Scope(d)))return false
