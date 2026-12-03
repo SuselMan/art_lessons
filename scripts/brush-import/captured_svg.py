@@ -33,8 +33,35 @@ MASK_ATTRS = {'maskUnits', 'maskContentUnits'}
 MARKER_ATTRS = {'markerUnits', 'markerWidth', 'markerHeight', 'refX', 'refY', 'orient', 'overflow'}
 MARKER_PROPERTIES = {'marker-start', 'marker-mid', 'marker-end'}
 MARKER_SHAPES = {'line', 'path', 'polygon', 'polyline'}
-LOCAL_EFFECTS = {'clip-path': 'clip', 'mask': 'mask', **dict.fromkeys(MARKER_PROPERTIES, 'marker')}
-REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'},'mask':{'mask'},'marker':{'marker'}}
+FILTER_ATTRS = {
+    'filter': {'filterUnits', 'primitiveUnits'},
+    'feMerge': set(),
+    'feMergeNode': set(),
+    'feColorMatrix': {'type', 'values'},
+    'feGaussianBlur': {'stdDeviation', 'edgeMode'},
+    'feOffset': {'dx', 'dy'},
+    'feComposite': {'in2', 'operator', 'k1', 'k2', 'k3', 'k4'},
+    'feFlood': {'flood-color', 'flood-opacity'},
+    'feBlend': {'in2', 'mode'},
+}
+IGNORED_FILTER_PRIMITIVES = {
+    'feComponentTransfer', 'feConvolveMatrix', 'feDiffuseLighting', 'feDisplacementMap',
+    'feDropShadow', 'feFuncA', 'feFuncB', 'feFuncG', 'feFuncR', 'feImage', 'feMorphology',
+    'feSpecularLighting', 'feTile', 'feTurbulence',
+}
+FILTER_ENUMS = {
+    'filterUnits': ('objectBoundingBox', 'userSpaceOnUse'),
+    'primitiveUnits': ('objectBoundingBox', 'userSpaceOnUse'),
+    'type': ('matrix', 'saturate', 'hueRotate', 'luminanceToAlpha'),
+    'edgeMode': ('duplicate', 'wrap', 'none'),
+    'operator': ('over', 'in', 'out', 'atop', 'xor', 'lighter', 'arithmetic'),
+    'mode': ('normal', 'multiply', 'screen', 'darken', 'lighten'),
+}
+FILTER_NUMBERS = {'values', 'stdDeviation', 'dx', 'dy', 'k1', 'k2', 'k3', 'k4', 'flood-opacity'}
+FILTER_BOUNDS = {'x', 'y', 'width', 'height'}
+
+LOCAL_EFFECTS = {'clip-path': 'clip', 'mask': 'mask', 'filter': 'filter', **dict.fromkeys(MARKER_PROPERTIES, 'marker')}
+REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'},'mask':{'mask'},'marker':{'marker'},'filter':{'filter'}}
 TEXT_ATTRS={'font-family','font-size','font-weight','font-style','font-variant','text-anchor'}
 FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
 XLINK_HREF='{http://www.w3.org/1999/xlink}href'
@@ -214,7 +241,7 @@ def _font_size(value):
 def _style_declarations(text, policy):
     allowed = STYLE | TEXT_ATTRS
     if policy == 'krita-mask-v1':
-        allowed |= {'mask'} | MARKER_PROPERTIES
+        allowed |= {'mask', 'filter', 'flood-color', 'flood-opacity', 'color-interpolation-filters'} | MARKER_PROPERTIES
     declarations = {}
     for declaration in text.split(';'):
         if not declaration.strip():
@@ -636,6 +663,24 @@ def _marker_repetitions(node):
     return 2
 
 
+def _filter_attribute(key, value):
+    if key in FILTER_ENUMS and value not in FILTER_ENUMS[key]:
+        raise ValueError('Unsupported Krita SVG filter mode')
+    if key in {'in', 'in2', 'result'} and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]{0,63}', value):
+        raise ValueError('Invalid SVG filter buffer name')
+    if key in FILTER_NUMBERS | FILTER_BOUNDS:
+        parts = re.split(r'[ ,]+', value)
+        limit = {'values': 20, 'stdDeviation': 2}.get(key, 1)
+        if len(parts) > limit:
+            raise ValueError('Invalid SVG filter parameters')
+        for part in parts:
+            number = part.removesuffix('%') if key in FILTER_BOUNDS else part
+            if (not NUMBER.fullmatch(number) or not math.isfinite(float(number))
+                    or abs(float(number)) > (128 if key == 'stdDeviation' else 4096)):
+                raise ValueError('SVG filter parameter exceeds limit')
+    return value
+
+
 def sanitize_svg(data,policy):
     if not isinstance(data,bytes)or not data or len(data)>MAX_INPUT:raise ValueError('SVG input exceeds limit')
     # Expat entities/DOCTYPE are disallowed before parsing, including UTF16/32.
@@ -659,6 +704,16 @@ def sanitize_svg(data,policy):
         for child in list(parent):
             if child.tag in {'title','desc','metadata','{'+SVG+'}title','{'+SVG+'}desc','{'+SVG+'}metadata'}:
                 parent.remove(child)
+    disabled_filters = set()
+    if policy == 'krita-mask-v1':
+        for parent in list(root.iter()):
+            for child in list(parent):
+                if _svg_tag(child) == 'filter' and (
+                    not len(child) or any(_svg_tag(item) in IGNORED_FILTER_PRIMITIVES for item in child)
+                ):
+                    # Qt rejects the whole filter when a direct primitive is unsupported.
+                    disabled_filters.add(child.get('id') or child.get('{http://www.w3.org/XML/1998/namespace}id'))
+                    parent.remove(child)
     positions = {node: i for i, node in enumerate(root.iter())} if policy == 'krita-mask-v1' else {}
     fonts = _take_svg_fonts(root, positions) if positions else {}
     nodes=list(root.iter())
@@ -684,8 +739,18 @@ def sanitize_svg(data,policy):
             _read_style_rules(node, rules, policy)
             parent.remove(node)
             continue
-        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag in ('pattern', 'mask', 'marker')):
+        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag in ('pattern', 'mask', 'marker', *FILTER_ATTRS)):
             raise ValueError('Unsupported SVG element: '+tag)
+        if tag in FILTER_ATTRS:
+            if tag == 'filter':
+                if parent is None or parent.tag not in ('defs', 'g', 'svg') or len(node) > 16:
+                    raise ValueError('Unsupported SVG filter placement or size')
+            else:
+                required_parent = 'feMerge' if tag == 'feMergeNode' else 'filter'
+                if parent is None or parent.tag != required_parent or (len(node) and tag != 'feMerge'):
+                    raise ValueError('Unsupported SVG filter structure')
+                if tag == 'feMerge' and len(node) > 16:
+                    raise ValueError('SVG filter merge limit')
         node.tag=tag
         if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
             raise ValueError('Unsupported SVG text structure')
@@ -754,6 +819,14 @@ def sanitize_svg(data,policy):
             raw.update(_stylesheet_attributes(rules, context, selector_visits))
         raw.update(_style_declarations(style, policy))
         if policy == 'krita-mask-v1':
+            # Qt composes QImage channels directly in sRGB.
+            raw.pop('color-interpolation-filters', None)
+            if tag == 'filter':
+                node.set('color-interpolation-filters', 'sRGB')
+            if 'filter' in raw:
+                filter_ref = REF.fullmatch(raw['filter'].strip())
+                if filter_ref and filter_ref.group(1) in disabled_filters:
+                    raw.pop('filter')
             if tag not in MARKER_SHAPES:
                 raw = {key: value for key, value in raw.items() if key not in MARKER_PROPERTIES}
             elif tag in ('polygon', 'polyline') and raw.get('marker-mid', 'none') != 'none':
@@ -784,9 +857,13 @@ def sanitize_svg(data,policy):
                     raise ValueError('Unsupported SVG font variant')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
-            elif policy == 'krita-mask-v1' and (key == 'mask' or key in MARKER_PROPERTIES):
+            elif policy == 'krita-mask-v1' and (key in ('mask', 'filter') or key in MARKER_PROPERTIES):
                 if value.strip() != 'none' and not REF.fullmatch(value.strip()):
                     raise ValueError('External SVG reference forbidden')
+            elif tag in FILTER_ATTRS and key in (
+                FILTER_ATTRS[tag] | FILTER_BOUNDS | ({'in', 'result'} if tag != 'filter' else set())
+            ):
+                value = _filter_attribute(key, value.strip())
             elif tag == 'marker' and key in MARKER_ATTRS:
                 value = _krita_marker_attribute(key, value.strip())
             elif tag == 'mask' and key in MASK_ATTRS:
@@ -797,7 +874,7 @@ def sanitize_svg(data,policy):
             if len(value)>512*1024:raise ValueError('Unsupported SVG attribute')
             if any(ch in value for ch in ('\\','\x00'))or any(ord(ch)<32 and ch not in '\t\r\n'for ch in value):raise ValueError('Unsafe SVG attribute')
             if key=='id':
-                if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids:raise ValueError('Invalid SVG id')
+                if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids or value in disabled_filters:raise ValueError('Invalid SVG id')
                 ids[value]=node
             if key == 'href' and tag == 'image':
                 normalized, pixels = _embedded_raster(value, remaining_image_pixels, policy)
@@ -870,20 +947,25 @@ def sanitize_svg(data,policy):
         height=0
         count=1
         pixels=image_pixels.get(node,0)
+        # Each primitive can retain a full-size intermediate. Count definitions
+        # and repeated references against a separate render budget.
+        filters = int(node.tag in FILTER_ATTRS and node.tag != 'filter')
         size=sum(len(value.encode('utf-8')) for value in node.attrib.values())
         size+=len((node.text or '').encode('utf-8'))+len((node.tail or '').encode('utf-8'))
         for child in graph[node]:
-            child_height,child_count,child_size,child_pixels=render_cost(child,depth+1)
+            child_height,child_count,child_size,child_pixels,child_filters=render_cost(child,depth+1)
             height=max(height,1+child_height)
             repetitions=reference_counts.get((node,child),1)
             count+=child_count*repetitions
             size+=child_size*repetitions
             pixels+=child_pixels*repetitions
+            filters+=child_filters*repetitions
+            if filters > 64:raise ValueError('SVG filter expansion limit')
             if pixels>MAX_PIXELS:raise ValueError('SVG image expansion limit')
             if count>MAX_EXPANDED_ELEMENTS or size>MAX_EXPANDED_BYTES:raise ValueError('SVG reference expansion limit')
         visiting.remove(node)
         if height>64:raise ValueError('Cyclic/deep SVG references')
-        costs[node]=(height,count,size,pixels)
+        costs[node]=(height,count,size,pixels,filters)
         return costs[node]
     render_cost(root,0)
     if policy == 'krita-mask-v1' and any('font-weight' in node.attrib for node in graph):

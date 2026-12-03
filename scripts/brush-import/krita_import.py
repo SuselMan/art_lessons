@@ -2277,7 +2277,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     d['tip']['imageSampling']=sampling
                     notes.append(compatibility('integerImagePyramid','Opaque grayscale source grid uses integer pyramid levels and separate quantized brightness and alpha at transformed edges. Qt scanline coordinate and SIMD rounding may differ.'))
             if kind=='svg_brush':
-                notes.append(compatibility('svgRasterizer','Captured SVG mask rasterized on white at1000px by bounded librsvg policy; Qt edge/indexed-gray rounding may differ. Local use and simple text are supported. Text uses installed fonts. External resources and filters are rejected.'if captured_svg_source else'Pinned official stock SVG rasterized on white at native1000px using librsvg; Qt SVG edge antialiasing may differ. General SVG uploads remain unsupported.'))
+                notes.append(compatibility('svgRasterizer','Captured SVG mask rasterized on white at1000px by bounded librsvg policy; Qt edge/indexed-gray rounding may differ. Local use and simple text are supported. Text uses installed fonts. Bounded local filters are supported. External resources are rejected.'if captured_svg_source else'Pinned official stock SVG rasterized on white at native1000px using librsvg; Qt SVG edge antialiasing may differ. General SVG uploads remain unsupported.'))
         # The predefined factory doubles the model scale; fromXMLLoadResult
         # doubles the resulting resource scale again on the live brush.
         legacy_scale=4 if definition.get('BrushVersion','1')=='1' else 1
