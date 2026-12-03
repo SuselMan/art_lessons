@@ -1,6 +1,6 @@
 """Native Filter-only lowering, original KPP remains the identity authority."""
 from native_timing195 import clock_enabled
-from brush_numeric import qt_base64_int, qt_text_int
+from brush_numeric import qt_base64_bytes, qt_base64_int, qt_text_int
 import codecs
 import copy
 import hashlib
@@ -21,6 +21,31 @@ def _qt_int_strict(value):
     number=int(text)
     if not -2147483648<=number<=2147483647:raise ValueError('Filter integer outside int32')
     return number
+
+def _blur_property_text(node):
+    if node is None:
+        return '', False
+    value = ''.join(node.itertext())
+    if node.get('type') == 'bytearray':
+        return qt_base64_bytes(value).decode('latin-1'), True
+    return value, False
+
+
+def _blur_property_int(node, default=0, *, unsigned=False):
+    if node is None:
+        return default
+    value, bytearray = _blur_property_text(node)
+    if bytearray:
+        value = value.partition('\0')[0]
+    if not unsigned:
+        return qt_text_int(value, bytearray=bytearray)
+    value = value.strip(' \t\n\v\f\r') if bytearray else value.strip()
+    if not re.fullmatch(r'\+?[0-9]+', value):
+        return 0
+    digits = value.lstrip('+').lstrip('0')
+    number = int(digits or '0') if len(digits) <= 20 else 2**64
+    return number % 2**32 if number < 2**64 else 0
+
 
 def _levels_filter(root):
     config = read_root_filter_config(root)
@@ -1183,39 +1208,39 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         # KisFilterOpSettings::fromXML overwrites the nested property with a
         # freshly constructed configuration read from the root filterconfig.
         # When the root is absent, Blur reads its own native defaults instead.
-        config=read_root_filter_config(root)
-        if set(config)-{'halfWidth','halfHeight','shape','rotate','strength','lockAspect'}:raise ValueError('Unknown Blur setting')
-        radius_x = _qt_int_strict(config.get('halfWidth', '5'))
-        radius_y = _qt_int_strict(config.get('halfHeight', '5'))
-        strength = _qt_int_strict(config.get('strength', '0'))
-        angle = _qt_int_strict(config.get('rotate', '0')) % 180
-        shape = 'rectangle' if _qt_int_strict(config.get('shape', '0')) == 1 else 'ellipse'
+        config = root_filter_properties(root)
+        radius_x = _blur_property_int(config.get('halfWidth'), 5, unsigned=True)
+        radius_y = _blur_property_int(config.get('halfHeight'), 5, unsigned=True)
+        strength = _blur_property_int(config.get('strength'), unsigned=True)
+        angle = _blur_property_int(config.get('rotate')) % 180
+        shape = 'rectangle' if _blur_property_int(config.get('shape')) == 1 else 'ellipse'
         if not (0 <= radius_x <= 100 and 0 <= radius_y <= 100 and 0 <= strength <= 100):
             raise ValueError('Blur radius or strength exceeds the supported range')
         f = dict(version=3, kind='nativeBlur', radiusX=radius_x, radiusY=radius_y,
                  strength=strength, angle=angle, shape=shape)
     elif params.get('Filter/id') in ('lens blur', 'motion blur'):
-        config = read_root_filter_config(root)
+        config = root_filter_properties(root)
         if params['Filter/id'] == 'motion blur':
-            if set(config) - {'blurLength', 'blurAngle'}:
-                raise ValueError('Unknown Motion Blur setting')
-            length = _qt_int_strict(config.get('blurLength', '5'))
-            if not 0 <= length <= 200:
+            length = abs(_blur_property_int(config.get('blurLength'), 5))
+            if length > 200:
                 raise ValueError('Motion Blur length outside supported range')
-            f = dict(version=3, kind='motionBlur', length=length, angle=_qt_int_strict(config.get('blurAngle', '0')) % 180)
+            f = dict(version=3, kind='motionBlur', length=length, angle=_blur_property_int(config.get('blurAngle')) % 180)
         else:
-            if set(config) - {'irisShape', 'irisRadius', 'irisRotation', 'halfWidth', 'halfHeight'}:
-                raise ValueError('Unknown Lens Blur setting')
             shapes = ('Triangle', 'Quadrilateral (4)', 'Pentagon (5)', 'Hexagon (6)', 'Heptagon (7)', 'Octagon (8)')
-            shape = config.get('irisShape')
+            shape_node = config.get('irisShape')
+            shape, _ = _blur_property_text(shape_node)
             sides = shapes.index(shape) + 3 if shape in shapes else 0
-            radius = _qt_int_strict(config.get('irisRadius', '0'))
-            half_width = _qt_int_strict(config.get('halfWidth', '5'))
-            half_height = _qt_int_strict(config.get('halfHeight', '5'))
+            # getIrisPolygon reuses one QVariant; missing fields leave it untouched.
+            radius_node = config.get('irisRadius', shape_node)
+            rotation_node = config.get('irisRotation', radius_node)
+            radius = _blur_property_int(radius_node, unsigned=True)
+            half_width = _blur_property_int(config.get('halfWidth'), 5, unsigned=True)
+            half_height = _blur_property_int(config.get('halfHeight'), 5, unsigned=True)
             if not all(0 <= size <= 100 for size in (radius, half_width, half_height)):
                 raise ValueError('Lens Blur radius or halo outside supported range')
             f = dict(version=3, kind='lensBlur', sides=sides, radius=radius,
-                     angle=max(0, _qt_int_strict(config.get('irisRotation', '0'))) % 360, halfWidth=half_width, halfHeight=half_height)
+                     angle=_blur_property_int(rotation_node, unsigned=True) % 360,
+                     halfWidth=half_width, halfHeight=half_height)
     elif params.get('Filter/id') == 'height to normal':
         config = read_root_filter_config(root)
         operator = config.get('type', '')

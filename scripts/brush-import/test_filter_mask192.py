@@ -398,6 +398,12 @@ Name: Two segments
             ('motion blur', {'blurLength': 19, 'blurAngle': -25},
              dict(version=3, kind='motionBlur', length=19, angle=155)),
             ('motion blur', {}, dict(version=3, kind='motionBlur', length=5, angle=0)),
+            ('lens blur', {'irisShape': 'Triangle', 'irisRadius': 14},
+             dict(version=3, kind='lensBlur', sides=3, radius=14, angle=14, halfWidth=5, halfHeight=5)),
+            ('motion blur', {'blurLength': '-19', 'blurAngle': 'invalid', 'unrelated': '1'},
+             dict(version=3, kind='motionBlur', length=19, angle=0)),
+            ('blur', {'halfWidth': '-1', 'strength': 'invalid', 'shape': '4294967297'},
+             dict(version=3, kind='nativeBlur', radiusX=0, radiusY=5, strength=0, angle=0, shape='rectangle')),
         )
         with tempfile.TemporaryDirectory() as tmp:
             for index, (filter_id, params, expected) in enumerate(cases):
