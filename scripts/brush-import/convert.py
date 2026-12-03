@@ -1557,7 +1557,7 @@ def portable_bundle(path,catalog):
                 raise ValueError('Invalid packed tip image dimensions')
             area = image['width'] * image['height']
             side = asset_sizes.get(tip.get('mask'))
-            if max(image.values()) <= 2048 or side is None or not (side // 2)**2 < area <= side**2:
+            if max(image.values()) < 2048 or side is None or not (side // 2)**2 < area <= side**2:
                 raise ValueError('Packed tip image dimensions differ from its asset')
         if 'maskBounds' in tip:
             bounds=tip['maskBounds']

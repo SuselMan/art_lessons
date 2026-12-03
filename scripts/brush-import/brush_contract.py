@@ -72,7 +72,7 @@ class Catalog:
         if image.mode != 'L':
             raise ValueError('Packed tip plane must contain 8-bit grayscale pixels')
         area = image.width * image.height
-        if not 2048 < max(image.size) <= 10000 or area > 2048**2:
+        if not 2048 <= max(image.size) <= 10000 or area > 2048**2:
             raise ValueError(f'Native tip {image.width}×{image.height} exceeds packed plane limits')
         # The square is only transport padding. The renderer interprets each
         # row using the dimensions recorded in the brush descriptor.

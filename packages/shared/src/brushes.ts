@@ -933,7 +933,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
           !numberIn(image.height, 1, 10000) || !Number.isInteger(image.height)) return false
       const area = image.width * image.height
       const side = assetSizes.get(String(d.tip.mask))
-      if (Math.max(image.width, image.height) <= 2048 || side === undefined ||
+      if (Math.max(image.width, image.height) < 2048 || side === undefined ||
           area > side * side || area <= (side / 2) ** 2) return false
     }
     if (d.tip.maskBounds !== undefined) {

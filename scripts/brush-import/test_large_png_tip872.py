@@ -12,7 +12,7 @@ from test_krita import kpp
 
 class LargePngTip872(unittest.TestCase):
     def test_pixel_image_keeps_both_dimensions_and_rightmost_texel(self):
-        for width, height in ((2049, 2), (3000, 4), (2, 2049)):
+        for width, height in ((2049, 2), (3000, 4), (2, 2049), (2048, 3), (3, 2048)):
             with self.subTest(width=width, height=height), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 source = root / 'brush.kpp'

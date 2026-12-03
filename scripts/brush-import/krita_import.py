@@ -2218,7 +2218,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 mask=stamp_images[0].getchannel('A')
             else:
                 mask=image if filename.lower().endswith('.gbr') and image.mode=='L' or FILTER192.get()and native_application==1 else image_coverage(image,application)
-            packed_image = kind == 'png_brush' and filename.lower().endswith('.png') and max(mask.size) > 2048
+            longest = max(mask.size)
+            needs_rectangular_plane = longest > 2048 or (longest == 2048 and min(mask.size) % 2 != 0)
+            packed_image = kind == 'png_brush' and filename.lower().endswith('.png') and needs_rectangular_plane
             if packed_image:
                 if engine != 'paintbrush' or depth or not _allow_texture_material or COMPONENT190.get():
                     raise ValueError('Large PNG tips require a standalone Pixel brush')
