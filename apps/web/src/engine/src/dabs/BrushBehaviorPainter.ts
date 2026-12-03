@@ -1985,6 +1985,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(brush.clone||usesNativeSketchSpray(brush)&&accumulation==='directOver')coverage.clear()
       if(usesNativeSketchSpray(brush)&&accumulation==='directOver'){tile.buffer.copyRegionInto(ceiling,0,0,0,0,tile.buffer.width,tile.buffer.height);original=ceiling}
       const u = selected.uniforms
+      const tipBounds = brush.tip.packedImage ? packedTipBounds(brush.tip.packedImage) : brush.tip.maskBounds
+      const dualBounds = secondary?.tip.packedImage ? packedTipBounds(secondary.tip.packedImage) : secondary?.tip.maskBounds
       const bindStampTarget=()=>{
         coverage.beginDraw()
         gl.useProgram(selected.program)
@@ -2017,8 +2019,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
         gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
         gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
-        const tipBounds = brush.tip.packedImage ? packedTipBounds(brush.tip.packedImage) : brush.tip.maskBounds
-        const dualBounds = secondary?.tip.packedImage ? packedTipBounds(secondary.tip.packedImage) : secondary?.tip.maskBounds
         gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
         gl.uniform4f(u.u_dualBounds,dualBounds?.x ?? 0,dualBounds?.y ?? 0,dualBounds?.width ?? 1,dualBounds?.height ?? 1)
         gl.uniform1f(u.u_tipPacking,mainView.mode);gl.uniform1f(u.u_dualTipPacking,dualView.mode)
