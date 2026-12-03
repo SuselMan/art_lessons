@@ -170,13 +170,15 @@ def _gradient_xml_color(container, bit_depth):
             if channel in color.attrib:
                 color.set(channel, str(_gradient_float_channel(color.attrib[channel], float_format)))
     try:
-        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format))
+        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format),
+                                    gradient_bit_depth=bit_depth)
     except MissingColorProfile:
         if not color.get('space'):
             raise
         # KoColor::fromXML resolves the model's default when the name is missing.
         del color.attrib['space']
-        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format))
+        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format),
+                                    gradient_bit_depth=bit_depth)
 
 
 def _gradient_float_channel(value, float_format):

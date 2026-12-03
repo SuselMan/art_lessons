@@ -114,7 +114,7 @@ def _xyz_to_srgb(x, y, z):
     return [_srgb_from_linear(channel) for channel in linear]
 
 
-def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False):
+def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False, gradient_bit_depth=None):
     name = model.get('space', '')
     unit = (0, 1)
     if model.tag == 'RGB' and (name in ('sRGB-elle-V2-g10.icc', 'sRGB-elle-V4-g10.icc')
@@ -124,10 +124,12 @@ def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False):
             '', 'sRGB IEC61966-2.1', 'sRGB-elle-V2-srgbtrc.icc', 'sRGB-elle-V4-srgbtrc.icc'):
         return [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]
     if model.tag == 'XYZ':
-        if name and not name.startswith('XYZ-D50-Identity-elle-'):
+        values = _values(model, 'xyz', (unit,)*3)
+        if not name or name.startswith('XYZ-D50-Identity-elle-'):
+            return _xyz_to_srgb(*values)
+        if gradient_bit_depth in (None, 'U8'):
             raise ValueError(f'ASC CDL XYZ profile unavailable: {name}')
-        return _xyz_to_srgb(*_values(model, 'xyz', (unit,)*3))
-    if model.tag == 'Lab':
+    elif model.tag == 'Lab':
         lightness, a, b = _values(model, 'Lab', ((0, 100), (-128, 127), (-128, 127)))
         if not name or name.startswith('Lab-D50-Identity-elle-'):
             fy = (lightness + 16) / 116
@@ -137,21 +139,21 @@ def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False):
                 return t**3 if t > 6/29 else 3*(6/29)**2 * (t - 4/29)
 
             return _xyz_to_srgb(.96422 * inverse(fx), inverse(fy), .82521 * inverse(fz))
-        mode, values = 'LAB', [_byte(lightness/100), _byte((a+128)/255), _byte((b+128)/255)]
+        mode, values = 'LAB', [lightness, a, b]
     elif model.tag == 'Gray':
         gray, = _values(model, 'g', (unit,))
         if not name or name.startswith('Gray-D50-elle-') and name.endswith('-g10.icc'):
             return _xyz_to_srgb(.96422 * gray, gray, .82521 * gray)
-        mode, values = 'L', [_byte(gray)]
+        mode, values = 'L', [gray]
     elif model.tag == 'CMYK':
-        mode, values = 'CMYK', [_byte(c) for c in _values(model, 'cmyk', (unit,)*4)]
+        mode, values = 'CMYK', _values(model, 'cmyk', (unit,)*4)
         name = name or 'Chemical proof'
     elif model.tag == 'YCbCr':
         mode = 'YCbCr'
-        values = [_byte(c) for c in _values(model, ('Y', 'Cb', 'Cr'), (unit,)*3)]
+        values = _values(model, ('Y', 'Cb', 'Cr'), (unit,)*3)
         name = name or 'ITU-R BT.709-6 YCbCr ICC V4 profile'
     elif model.tag == 'RGB':
-        mode, values = 'RGB', [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]
+        mode, values = 'RGB', _values(model, 'rgb', (unit,)*3)
     else:
         raise ValueError(f'ASC CDL color model is unavailable on RGBA8: {model.tag}')
     profile = (profiles or {}).get(name)
@@ -159,8 +161,13 @@ def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False):
         profile = _profile_by_name(name, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
     if profile is None:
         raise MissingColorProfile(f'ASC CDL color profile unavailable: {name}')
+    if gradient_bit_depth not in (None, 'U8'):
+        from krita_gradient_icc import gradient_icc_to_srgb
+        return gradient_icc_to_srgb(model.tag, values, profile, gradient_bit_depth)
+    if mode == 'LAB':
+        values = [lightness/100, (a+128)/255, (b+128)/255]
     try:
-        return _icc_to_srgb(mode, values, profile)
+        return _icc_to_srgb(mode, [_byte(value) for value in values], profile)
     except ImageCms.PyCMSError as exc:
         raise ValueError(f'ASC CDL color profile incompatible with {model.tag}: {name}') from exc
 
