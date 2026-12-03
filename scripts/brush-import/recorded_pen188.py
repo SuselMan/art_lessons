@@ -16,7 +16,7 @@ def recorded_pen188_scope(d):
   if type(v.get('minimum')) not in (int,float) or v['minimum']!=0 or type(v.get('jitter')) not in (int,float) or v['jitter']!=0:
    return False
   control=v.get('control')
-  if not additive and control in ('dabProgress', 'distance'):
+  if not additive and control in ('dabProgress', 'distance', 'time'):
    return ('randomSource' not in v and type(v.get('period')) is int
            and 1 <= v['period'] <= 2147483647 and type(v.get('periodic')) is bool)
   if 'period' in v or 'periodic' in v:

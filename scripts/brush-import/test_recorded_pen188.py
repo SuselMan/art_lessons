@@ -139,6 +139,19 @@ class RecordedPen188Tests(unittest.TestCase):
    del distance['periodic']
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_periodic_time_composes_with_recorded_pen_without_airbrush(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="time" duration="720" periodic="1"/>'
+            '<ChildSensor id="rotation"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', sensor)
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   behavior = descriptor['behavior']
+   self.assertNotIn('timing', behavior)
+   time = behavior['modulations']['size'][0]['combine']['scaling'][0]
+   self.assertEqual((time['control'], time['period'], time['periodic']), ('time', 720, True))
+
  def test_portable_whole_equality_and_new_scope_preoutput_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp);lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};f=Path(tmp)/'x.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'positive');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)
