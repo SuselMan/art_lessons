@@ -1480,7 +1480,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # KisMyPaintSurface only reads the external operator for COMPOSITE_ERASE.
         # It calculates each pixel itself and writes with its own COPY painter.
         external_erase=reset_eraser or composite=='erase'
-        result=mypaint_preset(mypaint_json.encode('utf-8'),name,catalog,data,external_erase,surface_policy='krita-legacy-v1',embedded=True)
+        result=mypaint_preset(
+            mypaint_json.encode('utf-8'),name,catalog,data,external_erase,
+            surface_policy='krita-legacy-v1',embedded=True,
+            native_host_clock=_default_input_policy==DEFAULT_NATIVE_INPUT_POLICY or TIMING195.get(),
+        )
         if not external_erase and composite!='normal':
             result['compatibility'].append(compatibility('mypaintSurfaceComposite','Krita MyPaint uses its own surface compositing for this external operator. The preset retains its native surface blending and timer.', 'supported'))
         if depth:
@@ -4997,7 +5001,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
             if path.suffix.lower()=='.myb' and not raw.startswith(b'\x89PNG\r\n\x1a\n'):
                 from mypaint_import import mypaint_preset
                 preview=path.with_name(path.stem+'_prev.png')
-                result=_native_preset_transaction(catalog,lambda:mypaint_preset(raw,path.name,catalog,preview.read_bytes() if preview.exists() else None,surface_policy='krita-legacy-v1'))
+                result=_native_preset_transaction(catalog,lambda:mypaint_preset(raw,path.name,catalog,preview.read_bytes() if preview.exists() else None,surface_policy='krita-legacy-v1',native_host_clock=default_policy==DEFAULT_NATIVE_INPUT_POLICY))
             else:
                 result=_native_preset_transaction(catalog,lambda:preset(raw,path.name,catalog,external if external is not None else {}, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy))
             catalog.brushes.append(result)
@@ -5024,7 +5028,7 @@ def convert_krita(path, catalog, external=None, *, sequential_xy=False, stroke_i
                     else:
                         from mypaint_import import mypaint_preset
                         preview=str(PurePosixPath(name).with_suffix(''))+'_prev.png'
-                        catalog.brushes.append(_native_preset_transaction(catalog,lambda:mypaint_preset(raw,name,catalog,archive.read(preview)if preview in archive_names else None,surface_policy='krita-legacy-v1')))
+                        catalog.brushes.append(_native_preset_transaction(catalog,lambda:mypaint_preset(raw,name,catalog,archive.read(preview)if preview in archive_names else None,surface_policy='krita-legacy-v1',native_host_clock=default_policy==DEFAULT_NATIVE_INPUT_POLICY)))
                 else:
                     catalog.brushes.append(_native_preset_transaction(catalog,lambda:preset(archive.read(name),name,catalog,resources, sequential_xy=sequential_xy,stroke_input=stroke_input,timed_input=timed_input,_default_input_policy=default_policy)))
             except (ValueError, ET.ParseError, OSError, Image.DecompressionBombError, zipfile.BadZipFile) as error:

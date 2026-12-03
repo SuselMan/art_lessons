@@ -89,10 +89,13 @@ selects external erase while keeping the kernel base. Both profiles replay
 their recorded choice. The native lock-alpha argument is ignored. Grafetto
 still uses the Q15 tiled rasterizer for normal and colorize coverage.
 
-Preset opacity at unit host opacity reaches the kernel as authored. Grafetto's
-opacity control scales both opaque base and mapping ordinates, and its pressure
-switches can suppress selected pressure mappings. Krita's interactive opacity
-setter replaces the base. Raw MYB loading also round-trips the radius, hardness
-and opacity options through Krita's option writer, which can round curve points.
-These interactive controls and option serialization are separate from the
-setting-ID and mapping-input transfer documented here.
+New Krita imports apply opacity as an absolute kernel base and preserve the
+mapping ordinates. Earlier profiles scale both the base and the ordinates.
+Grafetto's pressure switches can suppress selected pressure mappings. Raw MYB
+loading also round-trips the radius, hardness and opacity options through
+Krita's option writer, which can round curve points.
+
+A new Krita import schedules stationary host requests only when the KPP enables
+its airbrush. The kernel still uses the saved `dabs_per_second` base and mappings
+to generate internal dabs over the elapsed time between host requests. Saved
+descriptors with a synthetic 60 Hz clock keep their recorded timing.

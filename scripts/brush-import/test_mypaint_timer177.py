@@ -2,7 +2,7 @@ import unittest,json,base64,tempfile,copy
 from pathlib import Path
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import convert_krita,preset
 from convert import portable_bundle,validate_portable_profile
 from mypaint_import import mypaint_preset
 from mypaint_timer177 import mypaint_timer177_header
@@ -58,6 +58,23 @@ class MyPaintTimer177(unittest.TestCase):
     self.assertEqual({key:value for key,value in d['mypaint'].items() if key!='inputPolicy'},saved['mypaint'])
     self.assertEqual(d['version'],saved['version']);self.assertEqual(d['behavior'],saved['behavior'])
     self.assertEqual(d['behavior']['timing']['rate'],60)
+ def test_default_import_keeps_internal_dabs_without_a_host_timer(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   kpp_path=root/'Untimed.kpp'
+   kpp_path.write_bytes(self.raw(flag='false'))
+   myb_path=root/'Untimed.myb'
+   myb_path.write_text(json.dumps(self.document()))
+   for source in (kpp_path,myb_path):
+    with self.subTest(source=source):
+     catalog=Catalog(root/source.suffix[1:])
+     convert_krita(source,catalog)
+     d=catalog.brushes[0]['descriptor']
+     self.assertNotIn('timing',d['behavior'])
+     rate=next(s for s in d['mypaint']['settings'] if s['id']==8)
+     self.assertEqual(rate['base'],30)
+     self.assertEqual(rate['inputs'],[{'id':0,'points':[[0,-10],[1,10]]}])
+     validate_portable_profile(d)
  def test_standalone_MYB_notpromoted_andcanonicalonly_origin(self):
   with tempfile.TemporaryDirectory()as t:
    c=Catalog(Path(t));raw=json.dumps(self.document()).encode()

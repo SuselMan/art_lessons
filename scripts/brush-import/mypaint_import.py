@@ -163,7 +163,7 @@ def could_register_raw_myb(data):
     return False
 
 
-def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False):
+def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=None,embedded=False,native_host_clock=False):
     if len(data)>2*1024*1024:raise ValueError('MyPaint preset too large')
     if surface_policy not in (None, 'krita-legacy-v1'):
         raise ValueError('Unknown MyPaint surface policy')
@@ -273,14 +273,17 @@ def mypaint_preset(data,name,catalog,preview=None,erase=False,*,surface_policy=N
     if ignored_paint:
         d['version']=156;d['mypaint']['surfacePolicy']='krita-legacy-v1'
     from krita_import import preset_preview
-    if parsed_bases.get(SETTINGS['dabs_per_second']['id'],0)>0 or rate_inputs:
+    fallback_timer = not native_host_clock and (parsed_bases.get(SETTINGS['dabs_per_second']['id'],0)>0 or rate_inputs)
+    if fallback_timer:
         d['behavior']['timing']={'version':1,'rate':60,'ignoreDistanceSpacing':False}
     if preview is not None:
         im=Image.open(io.BytesIO(preview));im.load();thumbnail=preset_preview(im)
     else:thumbnail=preset_preview(Image.new('RGBA',(64,64),(0,0,0,0)))
-    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. Internal dwell is sampled at 60 Hz. The legacy stroke call uses normal colour mixing; layer blending uses the tiled renderer.')
+    note=compatibility('mypaint','Original libmypaint1.6.1 WASM dynamics and64px Q15 tiled renderer. Contact inputs, time, seeds and endpoint recorded; canvas commits quantized per input, not per network packet. No Qt/GLib. Native Krita uses a different surface and colour-space rounding. The legacy stroke call uses normal colour mixing; layer blending uses the tiled renderer.')
     if ignored_paint:note=compatibility('mypaintKritaLegacy156','Krita MyPaint uses the legacy stroke/surface API. Captured paint_mode bases and sensor mappings are preserved but native-ignored; this does not enable spectral pigment blending or standalone MyPaint2 semantics.','approximate')
     notes=[note]
+    if fallback_timer:
+        notes.append(compatibility('mypaintInternalDwell','This import policy samples internal dwell through a 60 Hz host clock.'))
     if header_defaults:
         notes.append(compatibility('mypaintDefaults', 'The embedded MyPaint header was rejected before settings were applied. The preset uses libmypaint defaults.'))
     if raw_krita:
