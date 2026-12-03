@@ -1433,15 +1433,21 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
     .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
-  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter'].includes(key))) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput'].includes(key))) return false
   if (behavior.rendering?.blendMode !== 'normal' ||
       (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
+  const input = behavior.strokeInput
+  if (input && (brush.version < 34 || input.version !== 1 || input.initialDirection !== 'cursorHistory' ||
+      input.fanCorners !== undefined)) return false
   const scatter = brush.scatter
   if (scatter || behavior.scatter) {
-    if (!scatter || scatter.count !== 1 || scatter.scale !== 1 ||
+    const placement = behavior.scatter
+    if (!scatter || !placement || scatter.count !== 1 || scatter.scale !== 1 ||
         scatter.sizeJitter !== 0 || scatter.angleJitter !== 0 || scatter.flowJitter !== 0 ||
-        behavior.scatter?.placement !== 'xyUniform' || !behavior.scatter.bothAxes ||
-        behavior.scatter.countJitter !== 0 || (behavior.scatter.roundnessJitter ?? 0) !== 0) return false
+        !['xyUniform','pathUniform','normalUniform'].includes(placement.placement ?? '') ||
+        placement.bothAxes !== (placement.placement === 'xyUniform') ||
+        placement.placement !== 'xyUniform' && !input ||
+        placement.countJitter !== 0 || (placement.roundnessJitter ?? 0) !== 0) return false
   }
   let draws = 0
   for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {

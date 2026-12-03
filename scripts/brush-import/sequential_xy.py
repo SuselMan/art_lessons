@@ -72,7 +72,7 @@ def opacity_flow_compatible(brush):
         return False
     if any(key in tip for key in ('mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry')):
         return False
-    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter'}:
+    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput'}:
         return False
     rendering, spacing = behavior.get('rendering'), behavior.get('spacing', {})
     if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
@@ -84,13 +84,20 @@ def opacity_flow_compatible(brush):
         for control in spacing
     ):
         return False
+    stroke_input = behavior.get('strokeInput')
+    if 'strokeInput' in behavior and (brush['version'] < 34 or not isinstance(stroke_input, dict)
+            or set(stroke_input) != {'version', 'initialDirection'} or type(stroke_input['version']) is not int
+            or stroke_input['version'] != 1 or stroke_input['initialDirection'] != 'cursorHistory'):
+        return False
     scatter = brush.get('scatter')
     if 'scatter' in brush or 'scatter' in behavior:
         placement = behavior.get('scatter')
         if (not isinstance(scatter, dict) or not isinstance(placement, dict)
                 or any(not exact_number(scatter.get(key), value) for key, value in
                        [('count', 1), ('scale', 1), ('sizeJitter', 0), ('angleJitter', 0), ('flowJitter', 0)])
-                or placement.get('placement') != 'xyUniform' or placement.get('bothAxes') is not True
+                or placement.get('placement') not in ('xyUniform', 'pathUniform', 'normalUniform')
+                or placement.get('bothAxes') is not (placement['placement'] == 'xyUniform')
+                or (placement['placement'] != 'xyUniform' and stroke_input is None)
                 or not exact_number(placement.get('countJitter'), 0)
                 or not exact_number(placement.get('roundnessJitter', 0), 0)):
             return False

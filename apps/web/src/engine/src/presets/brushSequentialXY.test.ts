@@ -208,4 +208,28 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
   })
 
+  it('uses the captured axis direction and exactly one placement draw', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:34,
+      behavior:{
+        ...brush.behavior!,
+        strokeInput:{version:1, initialDirection:'cursorHistory'},
+        scatter:{placement:'pathUniform', bothAxes:false, countJitter:0},
+        modulations:{opacity:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = {...dab(), sourceAngle:Math.PI/2}
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const stroke = state(input)
+    const along = Math.fround((2 * random.generateNormalized() - 1) * 24 * brush.scatter!.radius)
+    const [stamp] = behaviorStampsForDab(pixel,input,stroke,rgb)
+    expect(stamp.x).toBeCloseTo(input.x, 14)
+    expect(stamp.y).toBe(input.y + along)
+    expect(stamp.opacityScale).toBe(random.generateNormalized())
+    expect(stroke.sequentialRandom).toEqual(random.snapshot())
+  })
+
 })

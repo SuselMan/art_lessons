@@ -765,9 +765,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     }
     if (opacityFlow && !options.geometryOnly && brush.scatter) {
       const {radius} = brush.scatter
+      const placement = behavior?.scatter?.placement
       const [x,y] = sourceScatter({
         x:dab.x, y:dab.y, angle:direction, width:geometry.maskWidth, height:geometry.maskHeight,
-        checked:true, axisX:true, axisY:true,
+        checked:true, axisX:placement !== 'normalUniform', axisY:placement !== 'pathUniform',
       }, {generateNormalized:() => nextSequentialRandom(state)}, () => radius * fuzzyResponse('scatter'))
       nativePosition = {x,y}
     }

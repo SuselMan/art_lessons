@@ -3887,11 +3887,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         and 'fuzzy' in value for key, value in params.items()
                         if isinstance(key, str) and isinstance(value, str))):
         previous_version = d['version']
-        d['version'] = max(previous_version, 33)
+        capture_scatter_angle = (behavior.get('scatter', {}).get('placement') in ('pathUniform', 'normalUniform')
+                                 and 'strokeInput' not in behavior)
+        if capture_scatter_angle:
+            behavior['strokeInput'] = {'version': 1, 'initialDirection': 'cursorHistory'}
+        d['version'] = max(previous_version, 34 if 'strokeInput' in behavior else 33)
         if opacity_flow_compatible(d):
             behavior['sequentialRandom'] = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
         else:
             d['version'] = previous_version
+            if capture_scatter_angle:
+                behavior.pop('strokeInput')
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:

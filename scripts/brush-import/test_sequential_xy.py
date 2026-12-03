@@ -40,9 +40,11 @@ class SequentialXYTests(unittest.TestCase):
         with_scatter = self.brush({**params, **PARAMS})['descriptor']
         self.assertEqual(with_scatter['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         validate_policy(with_scatter)
-        self.assertNotIn('sequentialRandom', self.brush({
-            **params, **PARAMS, 'Scattering/AxisX': 'false',
-        })['descriptor']['behavior'])
+        for axis in ('X', 'Y'):
+            single_axis = self.brush({**params, **PARAMS, 'Scattering/Axis' + axis: 'false'})['descriptor']
+            self.assertEqual(single_axis['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+            self.assertEqual(single_axis['behavior']['strokeInput'], {'version':1, 'initialDirection':'cursorHistory'})
+            validate_policy(single_axis)
 
     def test_root_pixel_fuzzy_combines_with_pressure_and_fuzzy_stroke(self):
         descriptor = self.brush({
