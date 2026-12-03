@@ -4,7 +4,7 @@ export interface UniformBrushCurve {
   samples: readonly number[]
   /** Snap fractions this close to a table sample; default0. */
   endpointEpsilon?: number
-  /** Restore the input sign after a nonnegative lookup (including negative0). */
+  /** Restore a negative input sign after a nonnegative lookup. Zero keeps the positive sign, as in Krita. */
   preserveInputSign?: boolean
 }
 export type BrushCurve = readonly (readonly [x: number, y: number])[] | UniformBrushCurve
@@ -42,7 +42,7 @@ export function evaluateBrushCurve(curve: BrushCurve, x: number): number {
     const value = fraction < epsilon ? uniform.samples[lower]
       : fraction > 1 - epsilon ? uniform.samples[upper]
         : uniform.samples[lower] + (uniform.samples[upper] - uniform.samples[lower]) * fraction
-    return uniform.preserveInputSign && (x < 0 || Object.is(x,-0)) ? -Math.abs(value) : value
+    return uniform.preserveInputSign && x < 0 ? -Math.abs(value) : value
   }
   if (t <= curve[0][0]) return curve[0][1]
   for (let i = 1; i < curve.length; i++) {
