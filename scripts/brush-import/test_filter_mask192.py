@@ -595,13 +595,27 @@ Name: Two segments
             from filter_mask192 import validate_filter192_portable
             validate_filter192_portable(d,{a:v['size']for a,v in c.assets.items()},convert.validate_portable_profile,convert.validate_portable_dynamics)
 
+    def test_native_rgb_composites_reach_filter_descriptor(self):
+        for native_id, mode in (('soft_light', 'softLightPhotoshop'),
+                                ('soft_light_svg', 'softLight'),
+                                ('grain_merge', 'grainMerge')):
+            with self.subTest(native_id=native_id), tempfile.TemporaryDirectory() as tmp:
+                raw = kpp(engine='filter', mode=native_id,
+                          resources='<param name="Filter/id">invert</param>')
+                result = preset(raw, 'rgb.kpp', Catalog(Path(tmp)), {})
+                self.assertEqual(result['descriptor']['filter']['composite'], mode)
+
     def test_all_canonical_composites_match_shared(self):
         import re
         from filter_mask192 import COMPOSITES,validate_filter192_portable
         shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushBehavior.ts').read_text()
         bank=re.search(r"BRUSH_BLEND_MODES: readonly BrushBlendMode\[\] = \[(.*?)\]",shared).group(1)
         modes=re.findall(r"'([^']+)'",bank)
-        self.assertEqual(set(COMPOSITES),{'copy','erase',*modes});self.assertEqual(len(COMPOSITES),30)
+        from pixel_binary import BINARY_MODES
+        rgb = (Path(__file__).resolve().parents[2]/'packages/shared/src/brushRgbComposite.ts').read_text()
+        rgb_bank = rgb.split('const rgbCodes = {', 1)[1].split('} as const', 1)[0]
+        rgb_modes = re.findall(r'^  (\w+): \d+,$', rgb_bank, flags=re.MULTILINE)
+        self.assertEqual(set(COMPOSITES), {'copy', 'erase', *modes, *rgb_modes, *BINARY_MODES})
         with tempfile.TemporaryDirectory()as tmp:
             c=Catalog(Path(tmp));d=preset(fixtures192()[0][1],'mode.kpp',c,{})['descriptor']
             for mode in COMPOSITES:

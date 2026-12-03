@@ -11,7 +11,7 @@ import struct
 import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
-from filter_mask192 import FILTER192,MODES,validate_filter192
+from filter_mask192 import FILTER192,FILTER_RGB_MODES,validate_filter192
 from krita_filter import read_root_filter_config, root_filter_properties
 
 def _qt_int_strict(value):
@@ -1188,8 +1188,10 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     from brush_contract import finalize_identity,compatibility
     if root.get('paintopid')!='filter':raise ValueError('Filter192 requires genuine native Filter origin')
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Expanded Filter192 timers are a separate unsupported scope')
-    composite='erase'if enabled(params.get('EraserMode'))or params.get('CompositeOp')=='erase'else 'copy'if params.get('CompositeOp','copy')=='copy'else MODES.get(params.get('CompositeOp'))
-    if composite is None:raise ValueError('Unsupported native Filter destination composite')
+    native_composite = params.get('CompositeOp', 'copy')
+    composite = ('erase' if enabled(params.get('EraserMode')) or native_composite == 'erase'
+                 else 'copy' if native_composite == 'copy' else FILTER_RGB_MODES.get(native_composite))
+    if composite is None:raise ValueError('Unsupported native Filter destination composite: '+native_composite)
     # Reuse the exact existing kernel/config parser with a harmless local shape.
     kernel=copy.deepcopy(root)
     values={**params,'brush_definition':'<Brush type="auto_brush" spacing="0.1"><MaskGenerator diameter="16" ratio="1" hfade="1" vfade="1" spikes="2" type="circle" id="default"/></Brush>','Filter/smudgeMode':'false','EraserMode':'false','CompositeOp':'copy','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false'}
