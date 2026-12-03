@@ -99,3 +99,33 @@ A new Krita import schedules stationary host requests only when the KPP enables
 its airbrush. The kernel still uses the saved `dabs_per_second` base and mappings
 to generate internal dabs over the elapsed time between host requests. Saved
 descriptors with a synthetic 60 Hz clock keep their recorded timing.
+
+## Comparison with Krita 6.0.4.1
+
+The Flatpak recipe selects libmypaint 1.6.1, the same source revision as
+Grafetto's WASM. The generated setting and input tables match all 64 settings
+and 18 inputs. The pinned source rebuild with emcc 3.1.6 reproduces the checked-in
+WASM byte for byte. Constants and curves reach the kernel through the same
+schema. The legacy brush API takes pressure, tilt, position and elapsed time.
+Several inputs are computed inside the kernel. Krita applies its paint device
+LOD scale to the host radius. Grafetto renders in document coordinates and
+applies view zoom separately.
+
+Nine authored KPPs exercised the default, pressure to size, pressure to
+opacity, tilt, hardness, dab density, subpixel radius, smudge and erasure in
+native Krita and in Chromium with the real WASM. The default footprint was
+24 px in both. At pressures 0.1, 0.49 and 1, the size curve gave 4/8/24 px in
+Krita and 6/8/24 px in Grafetto. The tilt curve gave 14/30/29 px and 13/30/30 px
+respectively. Both produced a visible density pattern, carried color into a
+transparent strip with smudge, and erased the stroke center. Opacity, hardness
+and erasure changed coverage in both, with visible edge coverage differences.
+The subpixel case at log radius −2 changed two rows above the comparison
+threshold in Krita and zero in Grafetto. The host forwards that base radius.
+Surface coverage at subpixel scale remains an approximation.
+
+Spatial requests in freehand strokes now follow the native spacing law even
+with the airbrush off. That preserves intermediate points and their elapsed
+time on the way to libmypaint without adding stationary ticks. The real WASM
+and host tests covered pressure switching, diameter changes between input
+events, the first event, tilt, subpixel base radius, and the timing and erase
+paths. The focused run passed 27 JavaScript and 11 Python cases.

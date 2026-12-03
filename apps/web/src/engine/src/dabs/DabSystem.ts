@@ -205,6 +205,9 @@ export class DabSystem {
   private get _orderedSpacingRefresh(): boolean {
     return this.autoSpacing?.brush.behavior?.sequentialRandom?.updateSpacingBetweenDabs === true
   }
+  private get _usesSourceScheduling(): boolean {
+    return !!this.timing || this._orderedSpacingRefresh || this.mypaintNativeSpacing
+  }
   private _spacingAxes?: { x: number; y: number; angle: number }
   private _pathAngle = 0
   /**
@@ -694,7 +697,7 @@ export class DabSystem {
     // a segment's curvature limit, because there is no segment yet; the first
     // _splineDabs call re-caps it against its own.
     this._pendingSpacing = this._spacingAfter(first, baseSize, nominalDabSpacing(baseSize, this.spacingFactor))
-    if(this.timing||this._orderedSpacingRefresh){
+    if(this._usesSourceScheduling){
       first.t=time
       if(this.timing||this.captureSourceTime)first.sourceTime=time
       this._timingPoint={...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,t:time,angle:initialAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
@@ -711,7 +714,7 @@ export class DabSystem {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen) // Validate optional ABI before author state changes.
     this._speed = speed
-    if(this.timing||this._orderedSpacingRefresh)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
+    if(this._usesSourceScheduling)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
     // #454: every admitted sample's pressure passes the low-pass first,
     // including the one that only refreshes the last control point below —
     // see _filterPressure on why that case is the whole reason this sits here.
@@ -775,7 +778,7 @@ export class DabSystem {
   endStroke(baseSize: number, speed = 0): Dab[] {
     if(this._timingStreamActive)throw Error('Cannot end before source input completes')
     this._speed = speed
-    if(this.timing||this._orderedSpacingRefresh||this.inputKnots)return []
+    if(this._usesSourceScheduling||this.inputKnots)return []
     const n = this._buf.length
     if (n < 2) return []
 
@@ -1219,7 +1222,7 @@ export class DabSystem {
   *continueTimedStroke(x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,role:'real'|'hold'='hold',pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Generator<Dab,void> {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen)
-    if(!this.timing && !(this._orderedSpacingRefresh && role==='real'))throw Error('Timed source policy required')
+    if(!this.timing && !(this._usesSourceScheduling && role==='real'))throw Error('Timed source policy required')
     if(this._timingStreamActive)throw Error('Cannot interleave source inputs')
     this._timingStreamActive=true
     this._speed=speed
