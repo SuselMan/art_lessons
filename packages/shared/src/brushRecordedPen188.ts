@@ -24,7 +24,7 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
    if(!obj(v)||!keys(v,['control','minimum','jitter','curve','randomSource'])||v.minimum!==0||v.jitter!==0||typeof v.control!=='string')return false
    if(additive&&v.control==='strokeRandom')return v.randomSource!==undefined&&isBrushBehavior({version:2,dynamics:{size:v}})
    if(v.randomSource!==undefined)return false
-   const supported=additive?['barrelRotation','tiltDirection']:['pressure','off','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination']
+   const supported=additive?['barrelRotation','tiltDirection']:['pressure','off','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination',...(b.speedInput===undefined?[]:['speed'])]
    return (supported.includes(v.control)||!additive&&pressureHistory&&v.control==='pressureIn')&&isBrushBehavior({version:2,dynamics:{size:v}})
  }
  const response=(v:unknown):boolean=>{if(!obj(v))return false;if(v.combine===undefined)return leaf(v,false,true);const c=v.combine;return keys(v,['control','minimum','jitter','combine'])&&v.control==='off'&&v.minimum===0&&v.jitter===0&&obj(c)&&keys(c,['mode','scaling','additive','constant'])&&typeof c.mode==='string'&&['product','sum','max','min','difference'].includes(c.mode)&&Array.isArray(c.scaling)&&Array.isArray(c.additive)&&c.scaling.length+c.additive.length>=1&&c.scaling.length+c.additive.length<=10&&c.scaling.every(x=>leaf(x,false,true))&&c.scaling.filter(x=>obj(x)&&x.control==='pressureIn').length<=1&&c.additive.every(x=>leaf(x,true))&&(c.constant===undefined||typeof c.constant==='number'&&Number.isFinite(c.constant)&&c.constant>=0&&c.constant<=1)}

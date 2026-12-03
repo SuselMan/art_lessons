@@ -27,6 +27,8 @@ def recorded_pen188_scope(d):
    return True
   if 'randomSource' in v:
    return False
+  if control == 'speed':
+   return not additive and 'speedInput' in b
   return control in (('barrelRotation','tiltDirection') if additive else
                      ('pressure','off','tangentialPressure','perspective','kritaXTiltDegrees',
                       'kritaYTiltDegrees','kritaDeclination')+(('pressureIn',) if pressure_history else ()))

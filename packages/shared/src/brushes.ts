@@ -1520,8 +1520,12 @@ export function brushRequiresGeneratorDiameter(brush: BrushDescriptor): boolean 
     || !!brush.tip.generatorSize || !!brush.behavior?.dual?.brush.tip.generatorSize
 }
 
+function recordedPenUsesSpeed(brush: BrushDescriptor): boolean {
+  return brush.version === 188 && brushDynamicInputs(brush).some(control => control.control === 'speed')
+}
+
 export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
- return !!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||brushRequiresGeneratorDiameter(brush)||brush.version===258||capturesThinPixelGeometry(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
+ return recordedPenUsesSpeed(brush)||!!brush.hatching?.nativeGeometry||hasHatchingMaskWash265Candidate(brush)||brushRequiresGeneratorDiameter(brush)||brush.version===258||capturesThinPixelGeometry(brush)||hasParticleMask212Candidate(brush)||hasNativePixel202Scope(brush)||hasStationary195Scope(brush)||hasColorSmudge193Scope(brush)||hasFilterMask192Scope(brush)||isTextureCombinations191Scope(brush)||hasIndependentMask190Scope(brush)||hasBristleInitializationScope(brush)||brush.tip.animation?.mode==='dimensions'||brush.tip.animation?.mode==='xtilt'||brush.tip.animation?.mode==='ytilt'||!!brush.behavior?.sequentialRandom||!!brush.behavior?.strokeInput||!!brush.tangentNormal||brushRequiresSourceTime(brush)
   ||brush.tip.animation?.mode==='velocity'||brush.behavior?.dual?.brush.tip.animation?.mode==='velocity'
 }
 
@@ -1545,7 +1549,7 @@ export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly impo
   const animations=[brush.tip.animation,brush.behavior?.dual?.brush.tip.animation].filter((a):a is NonNullable<typeof a>=>a!==undefined)
   const marker=brush.tip.profile?.kind==='circleBand'?brush.tip.profile:undefined
   const markerPen=!!marker&&(usesRecordedPen188Controls(marker.sizeDynamics)||usesRecordedPen188Controls(brush.behavior?.spacing?.dynamics))
-  const velocity=!!marker&&!!brush.behavior?.speedInput||rateInputs?.normalizedSpeed===true||animations.some(a=>brushAnimationUsesMode(a,'velocity'))
+  const velocity=recordedPenUsesSpeed(brush)||!!marker&&!!brush.behavior?.speedInput||rateInputs?.normalizedSpeed===true||animations.some(a=>brushAnimationUsesMode(a,'velocity'))
   if(!brushRequiresSourceInputs(brush))return true
   const pressure=animations.some(a=>a.mode==='dimensions'&&brushAnimationUsesMode(a,'pressure'))
   const validTilt=(d:import('./stroke.js').Dab):boolean=>animations.every(animation=>{
