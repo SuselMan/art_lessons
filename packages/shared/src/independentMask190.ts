@@ -1,3 +1,4 @@
+import {hasPixelAlignmentTip} from './brushPixelAlignment.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {isBrushBehavior} from './brushBehavior.js'
 import {isBrushCurve} from './brushCurves.js'
@@ -22,6 +23,8 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  if(revision===195&&!stationary)return false
  if(!record(value)||value.version!==revision||value.model!=='stamp'||!record(value.tip)||!record(value.behavior)||otherEngines.some(k=>value[k]!==undefined))return false
  const tip=value.tip,b=value.behavior
+ const alignment=record(tip.alphaThreshold)&&tip.alphaThreshold.alignment!==undefined
+ if(alignment&&(revision!==190||!hasPixelAlignmentTip(tip)))return false
  // Canvas texture materials with masking have a separate feedback contract.
  // Tip Lightness/Gradient resources below remain ordinary mask resources.
  if((revision===190||revision===260)&&root&&record(value.texture)&&value.texture.material!==undefined)return false
@@ -36,6 +39,7 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
   const targets=['size','angle','roundness','scatter','flow','opacity']
   if(texture!==undefined)targets.push('grainDepth')
+  if(alignment)targets.push('sharpness')
   for(const k of ['dynamics','modulations'])if(record(b[k])&&!keys(b[k],targets))return false
  }
  const strictControls=(v:unknown):boolean=>{

@@ -60,4 +60,25 @@ class SharpnessAlignment872Tests(unittest.TestCase):
             self.assertIn('texture',d)
             self.assertFalse(any(n['feature']=='maskThresholdAlignment' and n['status']=='unsupported' for n in b['compatibility']))
 
+    def test_independent_child_retains_alignment_in_portable_bundle(self):
+        child_settings = ('<param name="MaskingBrush/Preset/brush_definition"><![CDATA[' + PNG
+                          + ']]></param>' + sharpness(curve='true').replace('name="', 'name="MaskingBrush/Preset/')
+                          + '<param name="MaskingBrush/Preset/SharpnessSensor"><![CDATA[<params id="pressure"/>]]></param>')
+        params = ('<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param>'
+                  + child_settings)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            catalog = self.convert(root, AUTO, params)
+            desc = catalog.brushes[0]['descriptor']
+            self.assertEqual(desc['version'], 190)
+            self.assertNotIn('alphaThreshold', desc['tip'])
+            child = desc['behavior']['dual']['brush']
+            self.assertEqual(child['tip']['alphaThreshold']['alignment'], {'width': 1, 'height': 4/6})
+            self.assertEqual(child['behavior']['modulations']['sharpness'][0]['control'], 'pressure')
+            assets = {aid: base64.b64encode((catalog.output/a['file']).read_bytes()).decode()
+                      for aid,a in catalog.assets.items()}
+            portable = root/'portable.json'
+            portable.write_text(json.dumps({'library': catalog.write(), 'assets': assets}))
+            portable_bundle(portable, Catalog(root/'roundtrip'))
+
 if __name__=='__main__':unittest.main()

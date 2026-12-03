@@ -16,14 +16,22 @@ def component190(d,root=False,revision=190):
     if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=revision or d.get('model')!='stamp'or any(k in d for k in OTHER_ENGINES):return False
     tip=d.get('tip');b=d.get('behavior')
     if not isinstance(tip,dict)or tip.get('kind')not in('round','procedural','bitmap')or isinstance(tip.get('profile'),dict)and tip['profile'].get('kind')=='circleBand'or not isinstance(b,dict)or b.get('version')!=2:return False
+    threshold=tip.get('alphaThreshold')
+    alignment=isinstance(threshold,dict) and 'alignment' in threshold
+    if alignment:
+        from pixel_alignment import pixel_alignment_tip
+        if revision!=190 or not pixel_alignment_tip(tip):return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if not root:
         texture=d.get('texture')
         if 'wet' in d or d.get('paperInteraction')!=0:return False
         if 'texture' in d and (revision==260 or not isinstance(texture,dict) or not any(isinstance(texture.get(key),dict) for key in ('application','material'))):return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision'}or b.get('erase')is True:return False
+        targets={'size','angle','roundness','scatter','flow','opacity'}
+        if texture is not None:targets.add('grainDepth')
+        if alignment:targets.add('sharpness')
         for section in('dynamics','modulations'):
-            if section in b and(not isinstance(b[section],dict)or set(b[section])-({'size','angle','roundness','scatter','flow','opacity'}|({'grainDepth'} if texture is not None else set()))):return False
+            if section in b and(not isinstance(b[section],dict)or set(b[section])-targets):return False
     def strict(v):
         if isinstance(v,dict):return ('control'not in v or isinstance(v['control'],str))and all(strict(x)for k,x in v.items()if k!='dual')
         return not isinstance(v,list)or all(strict(x)for x in v)
@@ -285,7 +293,13 @@ def validate_descriptor190_primitives(d,asset_sizes,*,texture191=False,native195
         if tip['kind']!='bitmap'or 'material'in tip:fail()
         for aid in tip.get('animation',{}).get('frames',[tip.get('mask')]):
             if not ref(aid)or rect['x']+rect['width']>asset_sizes[aid]or rect['y']+rect['height']>asset_sizes[aid]:fail()
-    if 'alphaThreshold'in tip:obj(tip['alphaThreshold'],{'value':finite,'softness':finite})
+    if 'alphaThreshold'in tip:
+        threshold=tip['alphaThreshold']
+        fields={'value':finite,'softness':finite}
+        if isinstance(threshold,dict) and 'alignment'in threshold:
+            from pixel_alignment import pixel_alignment_tip
+            fields['alignment']=lambda _:d['version']==190 and pixel_alignment_tip(tip)
+        obj(threshold,fields)
     profile=tip.get('profile',{})
     if 'lookup'in profile:
         a=profile['lookup'];factor=8 if profile['kind']in('radialCurveSoftness','curveRectangleSoftness')else 4

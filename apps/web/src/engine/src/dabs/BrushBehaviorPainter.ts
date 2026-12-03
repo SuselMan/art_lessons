@@ -1352,7 +1352,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     if((brush.version===236||brush.behavior?.rendering?.blendMode==='allanon')&&(!hasPixelAllanon236Scope(brush,true)||effectiveErase))throw Error('Invalid PixelAllanon236 scope')
     if((brush.version===233||brush.version===277)&&(!hasPixelThin233Scope(brush)||effectiveErase))throw Error('Invalid Pixel233 scope')
     if((brush.version===210||brush.dyna)&&!hasDyna210Scope(brush))throw Error('Invalid DynaDraw210 scope')
-    if((brush.version===211||brush.tip.alphaThreshold?.alignment)&&!hasPixelAlignment211Scope(brush))throw Error('Invalid bitmap alignment211 scope')
     if(execution?.maskRole190?.hatching265Snapshot&&execution.maskRole190.role==='child'){
       if(!maskResourceRoot190)throw Error('Missing Hatching mask265 owner')
       assertHatching265BoundChild(maskResourceRoot190,brush,execution)
@@ -1363,6 +1362,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     execution=mask190RootExecution(brush,execution)
     const mask190=mask190Role(brush,execution)!==undefined
+    if ((brush.version === 211 || brush.tip.alphaThreshold?.alignment)
+      && !(brush.version === 190 && mask190)
+      && !hasPixelAlignment211Scope(brush)) throw Error('Invalid Pixel outline alignment scope')
     if(mask190){if(execution!.maskRole190!.role==='primary')maskResourceRoot190=brush;else if(!maskResourceRoot190||maskResourceRoot190.id!==execution!.maskRole190!.rootId||maskResourceRoot190.behavior?.dual?.brush.id!==brush.id)throw Error('Missing validated whole Mask190 resource owner')}
     if(mask190&&brush.version===190&&maskResourceRoot190)assertWideRandomMask190(maskResourceRoot190)
     assertRecordedPen188Inputs(brush,dabs,endpoint,mask190)
@@ -1755,7 +1757,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }else if(accumulation==='alphaDarken'||rawAlpha&&perDabComposite||directHatchRawAlpha){
           wash=advanceWashOpacity(state.washOpacity??={average:0,maximum:0},ceiling)
         }
-        const alignment=brush.version===211?brush.tip.alphaThreshold?.alignment:undefined
+        const alignment=brush.tip.alphaThreshold?.alignment
         const aligned = alignment ? alignPixelMask(st.x, st.y, st.size * placedSizeMultiplier, st.angle,
           brushAlphaThresholdValue(brush.tip.alphaThreshold, st.sharpnessScale), alignment, st.aspect) : undefined
         if (aligned) {

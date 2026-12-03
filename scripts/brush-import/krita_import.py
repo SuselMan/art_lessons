@@ -3702,10 +3702,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         warnings[:]=[w for w in warnings if w!='blendMode: '+detail]
         note=compatibility('pixelDissolve201','Native opacity becomes binary per pixel with deterministic coordinate noise; Krita uses unseeded thread-local randomness, so the exact speckle pattern differs.') if mode=='dissolve' else compatibility('pixelGreater198','Greater applies the native alpha-dependent soft maximum during the final layer composite. GPU float precision, ICC and native integer rounding may differ.')
         notes.append(note);warnings.append(note['feature']+': '+note['detail'])
-    if (engine=='paintbrush' and depth==0 and not COMPONENT190.get() and d['version']<188 and (source_metric and (alignment_frames_equal or 'animation' not in d['tip']) or d['tip'].get('kind')=='procedural') and enabled(params.get('PressureSharpness')) and enabled(params.get('Sharpness/alignoutline')) and isinstance(d['tip'].get('alphaThreshold'),dict)):
-        from pixel_alignment import pixel_alignment211_scope
+    if (engine=='paintbrush' and depth==0 and (COMPONENT190.get() or d['version']<188) and (source_metric and (alignment_frames_equal or 'animation' not in d['tip']) or d['tip'].get('kind')=='procedural') and enabled(params.get('PressureSharpness')) and enabled(params.get('Sharpness/alignoutline')) and isinstance(d['tip'].get('alphaThreshold'),dict)):
+        from pixel_alignment import pixel_alignment211_scope, pixel_alignment_tip
+        component=COMPONENT190.get()
         old_version=d['version'];d['version']=211;longest=max(source_metric)if source_metric else 1;d['tip']['alphaThreshold']['alignment']={'width':source_metric[0]/longest,'height':source_metric[1]/longest}if source_metric else{'width':1,'height':1}
-        if pixel_alignment211_scope(d):
+        if (pixel_alignment_tip(d['tip']) if component else pixel_alignment211_scope(d)):
+            if component:d['version']=old_version
             notes[:]=[note for note in notes if note['feature']!='maskThresholdAlignment'];warnings[:]=[w for w in warnings if not w.startswith('maskThresholdAlignment:')]
             note=compatibility('maskThresholdAlignment','The transformed original-mask hotspot is aligned toward Qt-rounded coordinates by the per-dab Sharpness response on unmirrored axes. Native image scaling, filtering and byte rounding remain approximate.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
