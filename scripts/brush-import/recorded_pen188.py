@@ -11,11 +11,16 @@ def recorded_pen188_scope(d):
  if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
  def leaf(v,additive,pressure_history=False):
-  if not isinstance(v,dict) or set(v)-{'control','minimum','jitter','curve','randomSource'}:
+  if not isinstance(v,dict) or set(v)-{'control','minimum','jitter','curve','randomSource','period','periodic'}:
    return False
   if type(v.get('minimum')) not in (int,float) or v['minimum']!=0 or type(v.get('jitter')) not in (int,float) or v['jitter']!=0:
    return False
   control=v.get('control')
+  if not additive and control == 'dabProgress':
+   return ('randomSource' not in v and type(v.get('period')) is int
+           and 1 <= v['period'] <= 2147483647 and type(v.get('periodic')) is bool)
+  if 'period' in v or 'periodic' in v:
+   return False
   if additive and control=='strokeRandom':
    from portable_dynamics import validate_portable_dynamics
    if 'randomSource' not in v:

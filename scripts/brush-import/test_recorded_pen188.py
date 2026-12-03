@@ -112,6 +112,19 @@ class RecordedPen188Tests(unittest.TestCase):
    del behavior['speedInput']
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_periodic_fade_composes_with_recorded_pen_rotation(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="fade" length="12" periodic="1"/>'
+            '<ChildSensor id="rotation"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Rotation', sensor)
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   fade = descriptor['behavior']['rotation']['composition']['scaling'][0]
+   self.assertEqual((fade['control'], fade['period'], fade['periodic']), ('dabProgress', 12, True))
+   fade['period'] = 0
+   self.assertFalse(recorded_pen188_scope(descriptor))
+
  def test_portable_whole_equality_and_new_scope_preoutput_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp);lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};f=Path(tmp)/'x.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'positive');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)

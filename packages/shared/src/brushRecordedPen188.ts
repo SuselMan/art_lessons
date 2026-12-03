@@ -21,7 +21,9 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
  if(!keys(b,['version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'])||!obj(r)||!keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])||r.mode!=='buildUp'||r.accumulation!=='directOver'||r.blendMode!=='normal'||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0||(r.burntEdgesMode??'multiply')!=='multiply'||r.opacityCeiling!==undefined&&r.opacityCeiling!=='uniform')return false
  if(b.speedInput!==undefined&&(!obj(b.speedInput)||!keys(b.speedInput,['version','space','maximum','estimator'])||b.speedInput.version!==1||b.speedInput.space!=='view'||b.speedInput.maximum!==30||b.speedInput.estimator!=='grafettoEMA30ms'))return false
  const leaf=(v:unknown,additive:boolean,pressureHistory=false):boolean=>{
-   if(!obj(v)||!keys(v,['control','minimum','jitter','curve','randomSource'])||v.minimum!==0||v.jitter!==0||typeof v.control!=='string')return false
+   if(!obj(v)||!keys(v,['control','minimum','jitter','curve','randomSource','period','periodic'])||v.minimum!==0||v.jitter!==0||typeof v.control!=='string')return false
+   if(!additive&&v.control==='dabProgress')return isBrushBehavior({version:2,dynamics:{size:v}})
+   if(v.period!==undefined||v.periodic!==undefined)return false
    if(additive&&v.control==='strokeRandom')return v.randomSource!==undefined&&isBrushBehavior({version:2,dynamics:{size:v}})
    if(v.randomSource!==undefined)return false
    const supported=additive?['barrelRotation','tiltDirection']:['pressure','off','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination',...(b.speedInput===undefined?[]:['speed'])]
