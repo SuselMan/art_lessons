@@ -67,7 +67,7 @@ def recorded_pen188_scope(d):
           and not set(c)-{'mode','scaling','additive','constant','absolute'}
           and c.get('mode') in ('product','sum','max','min','difference')
           and isinstance(c.get('scaling'),list) and isinstance(c.get('additive'),list)
-          and 0<=len(c['scaling'])+len(c['additive'])<=10
+          and len(c['scaling'])+len(c['additive'])+int('absolute' in c)<=16
           and (bool(c['scaling'] or c['additive']) or 'absolute' in c)
           and ('absolute' not in c or valid_absolute(c['absolute']))
           and all(leaf(x,False,pressure_history=True) for x in c['scaling'])

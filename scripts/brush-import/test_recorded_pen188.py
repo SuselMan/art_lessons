@@ -131,6 +131,22 @@ class RecordedPen188Tests(unittest.TestCase):
    del behavior['strokeInput']
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_full_size_sensor_pack_preserves_each_native_channel(self):
+  from sensor_curves import _SENSOR_ORDER
+  sensors = ''.join(f'<ChildSensor id="{name}"/>' for name in reversed(_SENSOR_ORDER))
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', f'<params id="sensorslist">{sensors}</params>')
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   size = descriptor['behavior']['modulations']['size'][0]['combine']
+   self.assertEqual([x['control'] for x in size['scaling']], [
+       'pressure', 'pressureIn', 'tangentialPressure', 'kritaXTiltDegrees', 'kritaYTiltDegrees',
+       'kritaDeclination', 'speed', 'dabProgress', 'distance', 'time', 'perspective'])
+   self.assertEqual([x['control'] for x in size['additive']], [
+       'tiltDirection', 'barrelRotation', 'random', 'strokeRandom'])
+   self.assertIn('absolute', size)
+
  def test_size_preserves_widget_speed_with_recorded_pen(self):
   sensor = ('<params id="sensorslist"><ChildSensor id="speed"/>'
             '<ChildSensor id="rotation"/></params>')
