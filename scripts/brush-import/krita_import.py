@@ -832,6 +832,17 @@ def size_like_controls(params, option, notes, *, allow_time=False):
 # Public native entry policy; private adapters and explicit legacyFalse stay unchanged.
 DEFAULT_NATIVE_INPUT_POLICY='bounded-root-pixel-timing-v1'
 
+def _legacy_round_smudge_spacing(definition, engine):
+    if (engine != 'colorsmudge' or definition.get('type') != 'auto_brush'
+            or definition.get('BrushVersion', '1') != '1'):
+        return False
+    generator = definition.find('MaskGenerator')
+    return (generator is not None
+            and generator.get('type', 'circle') == 'circle'
+            and dom_double(generator.get('ratio', '1'), 0) == 1
+            and numeric(definition.get('angle'), 0) == 0)
+
+
 def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=False, sequential_xy=False, stroke_input=False, timed_input=False, _allow_texture_material=True, _default_input_policy=None, _native_sampling_candidate=None, _primary_clock_read=False, _bristle_source_capture=None, _hatching_source_capture=None, _sketch_source_capture=None):
     if type(sequential_xy) is not bool: raise ValueError('Sequential XY opt-in must be an explicit boolean')
     if type(stroke_input) is not bool: raise ValueError('Stroke input opt-in must be an explicit boolean')
@@ -2447,6 +2458,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         elif width != longest or height != longest or angle != 0:
             profile['axisScale'] = axes
             if angle!=0: profile['angleOffset']=-angle
+    if _legacy_round_smudge_spacing(definition, engine):
+        # The auto mask uses the authored diameter, but the inherited
+        # characteristic size applies the BrushVersion 1 scale.
+        profile['axisScale'] = {'x': 2, 'y': 2}
     if spacing_checked or isotropic:
         notes.append(compatibility('spacingDynamics','Native spacing strength/response retained after fixed/auto law and before distance floor; update-between-dabs clock, rotated characteristic dimensions and subpixel accumulation still require calibration.'))
     modes={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','soft_light_svg':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix' if engine=='paintbrush' else 'hardMix','hard_mix_photoshop':'hardMixPhotoshop' if engine=='paintbrush' else 'hardMix','darker color':'darkerColor','lighter color':'lighterColor'}
@@ -4568,6 +4583,9 @@ def _preset_entry(data,name,catalog,external,depth=0,**options):
                     from legacy_radius872 import definitely_invalid_ascii
                     revision='auto-generator-invalid-size-v1' if radius is None and definitely_invalid_ascii(raw) else 'auto-generator-german-size-v1'
                     finalize_identity(result['descriptor'],data,identity_revision=revision)
+        if (definition is not None and _legacy_round_smudge_spacing(definition, engine)
+                and result['descriptor'].get('behavior', {}).get('spacing', {}).get('axisScale') == {'x': 2, 'y': 2}):
+            finalize_identity(result['descriptor'], data, identity_revision='legacy-round-smudge-spacing-v1')
         from krita_tilt215 import finalize_native_tilt
         finalize_native_tilt(result['descriptor'])
         if precision_sources is not None:

@@ -12,6 +12,22 @@ import convert
 def native193(*,mode='overlay',modern=True,smudge=0,tip=None,extra='',default_size_sensor=True):
     return kpp(tip or '<Brush type="auto_brush" spacing=".1" density=".8" randomness=".2"><MaskGenerator diameter="16" ratio=".7" type="rect" id="default" hfade=".5" vfade=".7" spikes="5"/></Brush>', '<param name="SmudgeRateUseNewEngine">'+str(modern).lower()+'</param><param name="SmudgeRateMode">'+str(smudge)+'</param><param name="PressureSmudgeRate">true</param><param name="SmudgeRateValue">.5</param><param name="PressureColorRate">true</param><param name="ColorRateValue">.3</param>'+extra, engine='colorsmudge',mode=mode,default_size_sensor=default_size_sensor)
 class Smudge193Tests(unittest.TestCase):
+    def test_legacy_auto_circle_spacing_keeps_mask_diameter(self):
+        for spacing,mode,coefficient in (
+            ('spacing=".15"', 'diameter', .15),
+            ('useAutoSpacing="1" autoSpacingCoeff=".8"', 'kritaAuto', .8),
+        ):
+            for version,legacy in (('', True), ('BrushVersion="1"', True), ('BrushVersion="2"', False)):
+                with self.subTest(spacing=spacing, version=version), tempfile.TemporaryDirectory() as tmp:
+                    tip = (f'<Brush type="auto_brush" {spacing} {version}>'
+                           '<MaskGenerator type="circle" diameter="24" ratio="1"/></Brush>')
+                    row = preset(native193(mode='normal', tip=tip), 'spacing.kpp', Catalog(Path(tmp)), {})
+                    expected = {'mode': mode, 'coefficient': coefficient}
+                    if legacy:
+                        expected['axisScale'] = {'x': 2, 'y': 2}
+                    self.assertEqual(row['descriptor']['behavior']['spacing'], expected)
+                    self.assertEqual(row['sourceDefaults']['sizePx'], 24)
+
     def test_eraser_mode_overrides_composite_with_qt_encodings(self):
         for composite,kind,text in [('normal','string','true'),('multiply','internal','true'),('unknown','bytearray','dHJ1ZQ==')]:
             with self.subTest(composite=composite,kind=kind),tempfile.TemporaryDirectory() as tmp:
