@@ -171,6 +171,29 @@ Name: Two segments
         with self.assertRaisesRegex(ValueError, 'GGR interpolation'):
             _ggr_gradient_stops(raw.replace(b'.3 4 2 1 4', b'.3 5 2 1 4'))
 
+    def test_gradient_map_converts_embedded_gray_and_lab_endpoints_to_rgba8(self):
+        from native_filter192 import _embedded_gradient_table
+
+        stops = """<gradient type="stop">
+          <stop offset="0" bitdepth="U16" alpha=".5">
+            <Gray g="0" space="Gray-D50-elle-V2-g10.icc"/>
+            <metadata name="ignored" type="string" value="native"/>
+          </stop>
+          <stop offset="1" bitdepth="U16"><Lab L="100" a="0" b="0"/></stop>
+        </gradient>"""
+        segments = """<gradient type="segment">
+          <segment start-offset="0" middle-offset=".5" end-offset="1"
+                   start-bitdepth="U16" end-bitdepth="U16" start-alpha=".5">
+            <start><Gray g="0" space="Gray-D50-elle-V2-g10.icc"/></start>
+            <end><Lab L="100" a="0" b="0"/></end>
+          </segment>
+        </gradient>"""
+        for gradient in (stops, segments):
+            with self.subTest(gradient=gradient):
+                result = _embedded_gradient_table(gradient, True, None)
+                self.assertEqual(result['rgba'][:4], [0, 0, 0, 128])
+                self.assertEqual(result['rgba'][-4:], [255, 255, 255, 255])
+
     def test_versioned_ggr_registration_honors_bom_and_rejects_truncated_versions(self):
         from krita_import import _ArchiveResource, _link_bundle_resource_versions
 

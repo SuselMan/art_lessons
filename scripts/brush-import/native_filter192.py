@@ -148,6 +148,15 @@ def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
     return [*(round(channel * 255) for channel in rgb), round(alpha * 255)]
 
 
+def _gradient_xml_color(container, bit_depth, convert):
+    # KoColor reads the first child color and optional following metadata.
+    if (container is None or not len(container) or bit_depth not in ('U8', 'U16')
+            or container[0].tag not in ('RGB', 'sRGB', 'Lab', 'Gray', 'CMYK', 'XYZ', 'YCbCr')
+            or any(child.tag != 'metadata' for child in list(container)[1:])):
+        raise ValueError('Unsupported Gradient Map color model or depth')
+    return convert(container[0])
+
+
 def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
     import sys
 
@@ -163,11 +172,10 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
         for key in ('start', 'end'):
             element = node.find(key)
             alpha = float(node.get(key + '-alpha', '1'))
-            if (element is None or len(element) != 1 or element[0].tag not in ('RGB', 'sRGB')
-                    or node.get(key + '-type', '0') not in ('0', '1', '2', '3', '4')
-                    or node.get(key + '-bitdepth', 'U8') not in ('U8', 'U16') or not 0 <= alpha <= 1):
+            if node.get(key + '-type', '0') not in ('0', '1', '2', '3', '4') or not 0 <= alpha <= 1:
                 raise ValueError('Unsupported Gradient Map segment endpoint color')
-            endpoints.append((color_to_srgb(element[0]), alpha))
+            rgb = _gradient_xml_color(element, node.get(key + '-bitdepth', 'U8'), color_to_srgb)
+            endpoints.append((rgb, alpha))
         segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
     if len(segments) > 256:
         raise ValueError('Gradient Map supports at most 256 segments')
@@ -547,20 +555,21 @@ def _embedded_gradient_node(gradient, nearest, dither):
         return _gradient_segment_payload(gradient, nearest, cdl_channels_to_srgb, dither)
     stops = []
     for stop in gradient.findall('stop'):
-        if (len(stop) != 1 or stop.get('stoptype', '0') not in ('0', '1', '2')
-                or stop.get('bitdepth', 'U8') not in ('U8', 'U16') or stop[0].tag not in ('RGB', 'sRGB')):
+        if stop.get('stoptype', '0') not in ('0', '1', '2'):
             raise ValueError('Unsupported Gradient Map stop color')
+        bit_depth = stop.get('bitdepth', 'U8')
+        rgb = _gradient_xml_color(stop, bit_depth, cdl_channels_to_srgb)
         offset = float(stop.get('offset', '0'))
         alpha = float(stop.get('alpha', '1'))
         if not (0 <= offset <= 1 and 0 <= alpha <= 1):
             raise ValueError('Invalid Gradient Map stop')
         # KoStopGradient::fromXML stores opacity at the stop's own bit
         # depth. The Gradient Map cache converts the stop to the RGB8 device.
-        if stop.get('bitdepth') == 'U16':
+        if bit_depth == 'U16':
             alpha_byte = (math.floor(alpha * 65535 + .5) + 128) // 257
         else:
             alpha_byte = math.floor(alpha * 255 + .5)
-        stops.append((offset, cdl_channels_to_srgb(stop[0]), alpha_byte / 255))
+        stops.append((offset, rgb, alpha_byte / 255))
     return _gradient_stop_table(stops, nearest, dither)
 
 
