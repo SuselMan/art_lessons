@@ -108,7 +108,7 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
  const render=d.behavior.rendering
  if(!render||Object.keys(render).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||render.burntEdgesMode!=='multiply')return false
  if(d.flowSpan!==undefined&&!n(d.flowSpan,.01,1))return false
- const {opaqueBackground:_,...rest}=h as Record<string,unknown>
+ const {opaqueBackground:_,...rest}=h
  const {imageSampling:__,animation:____,...tipWithoutSampling}=t
  const {erase:___,...behavior}=d.behavior
  return hasHatchingWash223Scope({...d,version:223,hatching:rest,tip:tipWithoutSampling,behavior})
@@ -124,7 +124,7 @@ export function hasHatchingNoisyWash266Candidate(v:unknown):boolean {
  const n=noise as Record<string,unknown>
  if(Object.keys(n).sort().join(',')!=='density,randomness,version'||n.version!==1||!['density','randomness'].every(k=>typeof n[k]==='number'&&Number.isFinite(n[k])&&(n[k] as number)>=0&&(n[k] as number)<=1))return false
  const {autoNoise:_,...plain}=t
- return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain,hatching:{...(d.hatching as Record<string,unknown>),opaqueBackground:true}})
+ return hasHatchingOpaqueWash263Scope({...d,version:263,tip:plain,hatching:{...d.hatching,opaqueBackground:true}})
 }
 
 /** Identifies the closed Wash family for the shared GIH sensor selector. */
@@ -155,7 +155,7 @@ export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  if(b.erase!==undefined&&b.erase!==true)return false
  const {erase:__,...normalBehavior}=b
  const normal={...plain,behavior:normalBehavior}
- return hasHatchingOpaqueWash263Scope({...normal,version:263,hatching:{...(normal.hatching as Record<string,unknown>),opaqueBackground:true}})||hasHatchingNoisyWash266Candidate({...normal,version:266})
+ return hasHatchingOpaqueWash263Scope({...normal,version:263,hatching:{...d.hatching,opaqueBackground:true}})||hasHatchingNoisyWash266Candidate({...normal,version:266})
 }
 
 /** WIP: previously rejected 195 Hatching Wash through native host cadence. */
@@ -184,7 +184,7 @@ export function hasHatchingMaskWash265Candidate(v:unknown):boolean {
  if(hatching.opaqueBackground!==undefined&&hatching.opaqueBackground!==true)return false
  const {dual:_,timing,erase,...withoutDual}=behavior
  if(erase!==undefined&&erase!==true)return false
- const root={...d,hatching:{...hatching,opaqueBackground:true},behavior:{...withoutDual,...(erase===true?{erase:true}:{})}}
+ const root: Record<string, unknown> = {...d,hatching:{...hatching,opaqueBackground:true},behavior:{...withoutDual,...(erase===true?{erase:true}:{})}}
  if(timing!==undefined){
   const {texture:__,...plain}=root
   const tip=plain.tip as Record<string,unknown>
