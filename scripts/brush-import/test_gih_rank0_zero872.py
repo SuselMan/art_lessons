@@ -59,6 +59,15 @@ class Rank0Zero872(unittest.TestCase):
     self.assertEqual(catalog.skipped,[])
     animation=catalog.brushes[0]['descriptor']['tip']['animation']
     self.assertEqual((animation['rank'],len(animation['frames'])),(rank,2))
+ def test_tilt_rank_is_independent_of_actual_frame_count(self):
+  for mode in ('xtilt','ytilt'):
+   with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+    rank=2147483647
+    head=header(rank,f'rank0:{rank} sel0:{mode}')
+    catalog=imported(tmp,(rank,head))
+    self.assertEqual(catalog.skipped,[])
+    animation=catalog.brushes[0]['descriptor']['tip']['animation']
+    self.assertEqual((animation['mode'],animation['rank'],len(animation['frames'])),(mode,rank,2))
  def test_constant_dimensions_do_not_allocate_by_rank(self):
   head='dim:2 ncells:2 rank0:2147483647 rank1:257 sel0:constant sel1:constant'
   result=gih(pipe(2,2,head))

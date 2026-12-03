@@ -539,7 +539,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   const stride=animation.nativePipeCells===undefined?1:Math.floor(animation.nativePipeCells/animation.rank!)
   if(animation.mode==='xtilt'||animation.mode==='ytilt'){
     const rank=animation.rank,index=gihTiltIndex(animation.mode==='xtilt'?tiltX:tiltY,rank,stride)
-    if(rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||animation.roundingPolicy!=='qt5-half-up-v1'||animation.cursorPolicy!==undefined||!Array.isArray(animation.frames)||animation.frames.length<2||animation.frames.length>256||index===undefined)throw Error('Invalid GIH captured tilt input')
+    if(rank===undefined||!Number.isInteger(rank)||rank<2||rank>2147483647||animation.roundingPolicy!=='qt5-half-up-v1'||animation.cursorPolicy!==undefined||!Array.isArray(animation.frames)||animation.frames.length<2||animation.frames.length>256||index===undefined)throw Error('Invalid GIH captured tilt input')
     // Qt5.15 qRound: nearest with negative half-ties toward positive infinity.
     // Degrees are NOT normalized; the native unsigned accumulation precedes actual EOF modulo.
     return ((index*stride)>>>0)%animation.frames.length
