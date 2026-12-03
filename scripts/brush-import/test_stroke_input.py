@@ -139,6 +139,21 @@ class StrokeInputTests(unittest.TestCase):
             d=self.brush(p,stroke_input=True)['descriptor']
             self.assertEqual(d['behavior']['strokeInput']['fanCorners'],{'stepDegrees':30 if step is None else step})
             self.assertEqual(d['tip']['angle'],self.brush(p)['descriptor']['tip']['angle'])
+    def test_disabled_rotation_curve_keeps_fan_and_fixed_angle(self):
+        params={**PARAMS,'RotationUseCurve':'false'}
+        baseline=self.brush(params)['descriptor']
+        sensor='<params id="drawingangle" fanCornersEnabled="1" fanCornersStep="20" angleOffset="91"/>'
+        result=self.brush({**params,'RotationSensor':sensor})['descriptor']
+        self.assertEqual(result['tip']['angle'],baseline['tip']['angle'])
+        self.assertEqual(result['behavior']['rotation'],{'follow':0,'random':'none'})
+        self.assertEqual(result['behavior']['strokeInput'],{**POLICY,'fanCorners':{'stepDegrees':20}})
+        locked=sensor.replace('/>',' lockedAngleMode="1"/>')
+        self.assertNotIn('strokeInput',self.brush({**params,'RotationSensor':locked})['descriptor']['behavior'])
+        invalid=sensor.replace('Step="20"','Step="0"')
+        diagnostic=self.brush({**params,'RotationSensor':invalid})
+        self.assertNotIn('strokeInput',diagnostic['descriptor']['behavior'])
+        self.assertTrue(any(note['feature']=='strokeInput' and note['status']=='unsupported' for note in diagnostic['compatibility']))
+
     def test_invalid_active_fan_not_clamped_and_stale_ignored(self):
         for step in ('0','-1','91','30.5','oops'):
             p={**PARAMS,'RotationSensor':f'<params id="drawingangle" fanCornersEnabled="1" fanCornersStep="{step}"/>'}

@@ -19,6 +19,15 @@ def drawing_angle_offset(node):
         return 0.0
 
 
+def drawing_angle_fan(node):
+    if not drawing_angle_flag(node, 'fanCornersEnabled') or drawing_angle_flag(node, 'lockedAngleMode'):
+        return None
+    step = qt_text_int(node.get('fanCornersStep', '30'), narrow=False)
+    if not 5 <= step <= 90:
+        raise ValueError('Active fan step outside supported integer 5..90 degrees; not clamped')
+    return {'stepDegrees': step}
+
+
 def source_policy(params, parse_xml, transfer):
     """Only a checked, unlocked, single identity DrawingAngle source.
 
@@ -33,7 +42,6 @@ def source_policy(params, parse_xml, transfer):
         return None
     node = nodes[0]
     locked = drawing_angle_flag(node, 'lockedAngleMode')
-    fan = drawing_angle_flag(node, 'fanCornersEnabled')
     offset = drawing_angle_offset(node)
     # Strength applies only to additive and scaling contributions. With an
     # absolute-only sensor there is no scaling group for curveMode to combine.
@@ -43,11 +51,9 @@ def source_policy(params, parse_xml, transfer):
     if transfer(curve) != [[0, 0], [1, 1]]:
         return None
     policy = {'version': 1, 'initialDirection': 'cursorHistory'}
-    if fan:
-        step = qt_text_int(node.get('fanCornersStep', '30'), narrow=False)
-        if not 5 <= step <= 90:
-            raise ValueError('Active fan step outside supported integer 5..90 degrees; not clamped')
-        policy['fanCorners'] = {'stepDegrees': step}
+    fan = drawing_angle_fan(node)
+    if fan is not None:
+        policy['fanCorners'] = fan
     return policy
 
 

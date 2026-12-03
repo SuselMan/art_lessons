@@ -37,7 +37,7 @@ from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_
 from sensor_curves import sensor_nodes, effective_curves, sensor_flag, ordered_sensor_controls
 from curve_transfer import native_sensor_transfer,native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
-from stroke_input import drawing_angle_flag, drawing_angle_offset
+from stroke_input import drawing_angle_fan, drawing_angle_flag, drawing_angle_offset
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
 from krita_texture import native_pattern_size, pattern_has_alpha, preprocess_texture, resample_pattern
 from krita_lightness import compile_lightness_planes
@@ -2705,10 +2705,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if mode:composition['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[mode]
             policy={'version':1,'initialDirection':'cursorHistory'}
-            if not _DEFORM_ROTATION.get() and drawing_angle_flag(node,'fanCornersEnabled')and not locked:
-                step=qt_text_int(node.get('fanCornersStep','30'),narrow=False)
-                if not 5<=step<=90:raise ValueError('Invalid DrawingAngle fan step')
-                policy['fanCorners']={'stepDegrees':step}
+            fan = None if _DEFORM_ROTATION.get() else drawing_angle_fan(node)
+            if fan is not None:
+                policy['fanCorners'] = fan
             behavior['rotation']={'follow':0,'random':'none','composition':composition};behavior['strokeInput']=policy
             rotation_decoded=True;notes.extend(local)
             notes.append(compatibility('RotationAbsolute','Drawing-angle curve, offset and locked initial direction combine with additive/scaling groups. Author cursor history and optional raw-angle fan requests are recorded; replay never reads peer cursor/UI state.'))
@@ -3221,6 +3220,22 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:
             behavior['rendering']['accumulation']='alphaDarken'
     d['behavior']=behavior
+    if (rotation_static and root_pixel_pen and not COMPONENT190.get()
+            and 'drawingangle' in (params.get('RotationSensor') or '')
+            and not d['tip'].get('animation') and not behavior.get('timing')):
+        # KisRotationOption configures fanning from the active DrawingAngle
+        # sensor even when UseCurve is off. Keep the static half-turn while
+        # capturing the additional requests at source corners.
+        try:
+            node = next((node for node in sensor_nodes(params, 'Rotation', xml) if node.get('id') == 'drawingangle'), None)
+            fan = drawing_angle_fan(node) if node is not None else None
+        except (ET.ParseError, ValueError) as error:
+            fan = None
+            notes.append(compatibility('strokeInput', str(error), 'unsupported'))
+        if fan is not None:
+            behavior['rotation'] = {'follow': 0, 'random': 'none'}
+            behavior['strokeInput'] = {'version': 1, 'initialDirection': 'cursorHistory', 'fanCorners': fan}
+            notes.append(compatibility('strokeInput', 'Checked Rotation retains fan requests even with its rotation curve disabled.', 'supported'))
     if stroke_input:
         try:
             input_policy=stroke_input_policy(params,xml,native_sensor_transfer)
