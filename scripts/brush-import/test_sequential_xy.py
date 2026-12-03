@@ -111,6 +111,21 @@ class SequentialXYTests(unittest.TestCase):
                 self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
                 validate_policy(descriptor)
 
+    def test_curve_generator_fuzzy_softness_uses_request_stream(self):
+        for shape, profile in [('circle', 'radialCurveSoftness'), ('rect', 'curveRectangleSoftness')]:
+            with self.subTest(shape=shape):
+                definition = (PARAMS['brush_definition'].replace('id="gauss"', 'id="soft"')
+                              .replace('type="circle"', f'type="{shape}"')
+                              .replace('diameter="60"', 'diameter="60" softness_curve="0,1;0.4,0.8;1,0"'))
+                descriptor = self.brush({
+                    'brush_definition': definition,
+                    'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
+                    'SoftnessSensor': '<params id="fuzzy"/>',
+                })['descriptor']
+                self.assertEqual(descriptor['tip']['profile']['kind'], profile)
+                self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+                validate_policy(descriptor)
+
     def test_gaussian_fuzzy_softness_advances_stream_without_mask_response(self):
         descriptor = self.brush({
             'brush_definition': PARAMS['brush_definition'],

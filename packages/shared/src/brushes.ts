@@ -1433,16 +1433,17 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 /** Static round Pixel requests share a stream across geometry and deposition controls. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
-  const standard = tip.kind === 'procedural' && tip.profile?.kind === 'standard'
+  const procedural = tip.kind === 'procedural' &&
+    (tip.profile?.kind === 'standard' || tip.profile?.kind === 'radialCurveSoftness' || tip.profile?.kind === 'curveRectangleSoftness')
   const gaussian = tip.kind === 'round' && tip.profile?.kind === 'gaussian' && !tip.profile.antialias
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
-      (!standard && !gaussian) || tip.aspect !== 1 || tip.rotation !== 'fixed') return false
+      (!procedural && !gaussian) || tip.aspect !== 1 || tip.rotation !== 'fixed') return false
   if (['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
     'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite']
     .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
-  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key) && !(standard && key === 'softness'))) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key) && !(procedural && key === 'softness'))) return false
   if (behavior.rendering?.blendMode !== 'normal') return false
   const input = behavior.strokeInput
   if (input && (brush.version < 34 || input.version !== 1 || input.initialDirection !== 'cursorHistory' ||
