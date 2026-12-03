@@ -8,8 +8,17 @@ def recorded_pen188_scope(d):
  tip=d['tip'];b=d['behavior'];r=b.get('rendering')
  if tip.get('kind')not in('round','procedural','bitmap')or any(k in tip for k in('animation','color','material','autoNoise','autoShape','alphaThreshold')):return False
  if 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'or tip['profile'].get('shape')!='ellipse'):return False
- if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
+ if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput','sequentialRandom'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
+ ordered = 'sequentialRandom' in b
+ if ordered:
+  from sequential_xy import validate_policy
+  if not isinstance(b['sequentialRandom'], dict) or b['sequentialRandom'].get('policy') != 'opacityFlow':
+   return False
+  try:
+   validate_policy(d)
+  except ValueError:
+   return False
  def leaf(v,additive,pressure_history=False):
   if not isinstance(v,dict) or set(v)-{'control','minimum','jitter','curve','randomSource','period','periodic'}:
    return False
@@ -32,6 +41,8 @@ def recorded_pen188_scope(d):
    return True
   if 'randomSource' in v:
    return False
+  if control == 'random':
+   return (additive or pressure_history) and ordered
   if control == 'speed':
    return not additive and 'speedInput' in b
   return control in (('barrelRotation','tiltDirection') if additive else

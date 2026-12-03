@@ -97,6 +97,23 @@ class RecordedPen188Tests(unittest.TestCase):
    self.assertEqual([x['control'] for x in group['additive']], ['tiltDirection','barrelRotation','strokeRandom'])
    self.assertEqual(group['additive'][-1]['randomSource'], {'kind':'qt6Taus88','key':'SizeFuzzyStroke'})
 
+ def test_size_preserves_ordered_fuzzy_with_recorded_pen(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="fuzzy"/>'
+            '<ChildSensor id="rotation"/><ChildSensor id="pressurein"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', sensor, {'PaintOpSettings/updateSpacingBetweenDabs': 'true'})
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   behavior = descriptor['behavior']
+   self.assertEqual(behavior['sequentialRandom'], {
+       'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow', 'updateSpacingBetweenDabs': True})
+   size = behavior['modulations']['size'][0]['combine']
+   self.assertEqual([x['control'] for x in size['scaling']], ['pressureIn'])
+   self.assertEqual([x['control'] for x in size['additive']], ['barrelRotation', 'random'])
+   del behavior['sequentialRandom']
+   self.assertFalse(recorded_pen188_scope(descriptor))
+
  def test_size_preserves_widget_speed_with_recorded_pen(self):
   sensor = ('<params id="sensorslist"><ChildSensor id="speed"/>'
             '<ChildSensor id="rotation"/></params>')

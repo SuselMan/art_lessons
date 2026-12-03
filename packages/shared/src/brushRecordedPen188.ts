@@ -1,3 +1,5 @@
+import type {BrushDescriptor} from './brushes.js'
+import {isBrushSequentialOpacityFlowCompatible} from './brushSequentialOpacityFlow.js'
 import {isBrushBehavior} from './brushBehavior.js'
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k))
@@ -18,14 +20,17 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
  const tip=value.tip,b=value.behavior,r=b.rendering
  if(!['round','procedural','bitmap'].includes(typeof tip.kind==='string'?tip.kind:'')||['animation','color','material','autoNoise','autoShape','alphaThreshold'].some(k=>tip[k]!==undefined))return false
  if(tip.profile!==undefined&&(!obj(tip.profile)||tip.profile.kind!=='standard'||tip.profile.shape!=='ellipse'))return false
- if(!keys(b,['version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'])||!obj(r)||!keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])||r.mode!=='buildUp'||r.accumulation!=='directOver'||r.blendMode!=='normal'||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0||(r.burntEdgesMode??'multiply')!=='multiply'||r.opacityCeiling!==undefined&&r.opacityCeiling!=='uniform')return false
+ if(!keys(b,['version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput','sequentialRandom'])||!obj(r)||!keys(r,['mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'])||r.mode!=='buildUp'||r.accumulation!=='directOver'||r.blendMode!=='normal'||(r.wetEdges??0)!==0||(r.burntEdges??0)!==0||(r.burntEdgesMode??'multiply')!=='multiply'||r.opacityCeiling!==undefined&&r.opacityCeiling!=='uniform')return false
  if(b.speedInput!==undefined&&(!obj(b.speedInput)||!keys(b.speedInput,['version','space','maximum','estimator'])||b.speedInput.version!==1||b.speedInput.space!=='view'||b.speedInput.maximum!==30||b.speedInput.estimator!=='grafettoEMA30ms'))return false
+ const ordered = b.sequentialRandom !== undefined
+ if (ordered && (!obj(b.sequentialRandom) || b.sequentialRandom.policy !== 'opacityFlow')) return false
  const leaf=(v:unknown,additive:boolean,pressureHistory=false):boolean=>{
    if(!obj(v)||!keys(v,['control','minimum','jitter','curve','randomSource','period','periodic'])||v.minimum!==0||v.jitter!==0||typeof v.control!=='string')return false
    if(!additive&&(v.control==='dabProgress'||v.control==='distance'||v.control==='time'))return isBrushBehavior({version:2,dynamics:{size:v}})
    if(v.period!==undefined||v.periodic!==undefined)return false
    if(additive&&v.control==='strokeRandom')return v.randomSource!==undefined&&isBrushBehavior({version:2,dynamics:{size:v}})
    if(v.randomSource!==undefined)return false
+   if (v.control === 'random') return (additive || pressureHistory) && ordered && isBrushBehavior({version:2,dynamics:{size:v}})
    const supported=additive?['barrelRotation','tiltDirection']:['pressure','off','tangentialPressure','perspective','kritaXTiltDegrees','kritaYTiltDegrees','kritaDeclination',...(b.speedInput===undefined?[]:['speed'])]
    return (supported.includes(v.control)||!additive&&pressureHistory&&v.control==='pressureIn')&&isBrushBehavior({version:2,dynamics:{size:v}})
  }
@@ -38,5 +43,5 @@ export function hasRecordedPen188Scope(value:unknown):boolean{
  // Absolute Drawing Angle can share the captured dab with pen twist and pressure.
  if (b.strokeInput !== undefined && (!obj(b.rotation) || !obj(b.rotation.composition)
    || b.rotation.composition.absolute === undefined)) return false
- return isBrushBehavior(b)
+ return isBrushBehavior(b) && (!ordered || isBrushSequentialOpacityFlowCompatible(value as unknown as BrushDescriptor))
 }

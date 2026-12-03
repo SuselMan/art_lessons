@@ -3593,6 +3593,21 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version']=max(d['version'],168)
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not pixel_alpha_dual168_scope(d)):raise ValueError('Native Hard Mix Softer masking requires closed root Pixel ALPHAMASK168')
         notes.append(compatibility('masking.alphaHardMixSofter168','Native41bef no-strength GrayA masking applies clamp(3*primaryAlpha-2*(1-secondaryGrayAlpha),0,1) to accumulated primary alpha; parent pigment and independent mask geometry retained. No native U8/Qt sampling identity claim.','supported'))
+    def ordered_random_allowed(gaussian_softness_draws=()):
+        draw_options = ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor',
+                        'RotationSensor', 'RatioSensor', 'SpacingSensor')
+        return (not any(note['status'] == 'unsupported' for note in notes)
+                and not any(key.endswith('Sensor') and key not in draw_options
+                            and not (key == 'SoftnessSensor' and (gaussian_softness_draws or behavior.get('modulations', {}).get('softness')))
+                            and 'fuzzy' in value for key, value in params.items()
+                            if isinstance(key, str) and isinstance(value, str)))
+
+    def install_ordered_random():
+        policy = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
+        if sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs')):
+            policy['updateSpacingBetweenDabs'] = True
+        behavior['sequentialRandom'] = policy
+
     from recorded_pen188 import uses_recorded_pen188_controls,recorded_pen188_scope
     if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and uses_recorded_pen188_controls(d.get('behavior')):
         d['version']=188
@@ -3600,6 +3615,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         native_tilt = dict(zip(OLD, ('kritaXTiltDegrees', 'kritaYTiltDegrees', 'kritaDeclination')))
         for control in tilt_controls(behavior, OLD):
             control['control'] = native_tilt[control['control']]
+        if (depth == 0 and engine == 'paintbrush' and not _masking_painter
+                and 'sequentialRandom' not in behavior and ordered_random_allowed() and opacity_flow_compatible(d)):
+            install_ordered_random()
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed ordinary root Pixel188')
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
     if not COMPONENT190.get():validate_variable_gih_descriptor(d,{aid:asset['size']for aid,asset in catalog.assets.items()})
@@ -3908,11 +3926,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             gaussian_softness_draws = controls
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
             and 'sequentialRandom' not in behavior
-            and not any(note['status'] == 'unsupported' for note in notes)
-            and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor', 'SpacingSensor')
-                        and not (key == 'SoftnessSensor' and (gaussian_softness_draws or behavior.get('modulations', {}).get('softness')))
-                        and 'fuzzy' in value for key, value in params.items()
-                        if isinstance(key, str) and isinstance(value, str))):
+            and ordered_random_allowed(gaussian_softness_draws)):
         previous_version = d['version']
         capture_scatter_angle = (behavior.get('scatter', {}).get('placement') in ('pathUniform', 'normalUniform')
                                  and 'strokeInput' not in behavior)
@@ -3922,9 +3936,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if gaussian_softness_draws:
             behavior.setdefault('modulations', {})['softness'] = gaussian_softness_draws
         if opacity_flow_compatible(d):
-            behavior['sequentialRandom'] = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
-            if sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs')):
-                behavior['sequentialRandom']['updateSpacingBetweenDabs'] = True
+            install_ordered_random()
         else:
             d['version'] = previous_version
             if gaussian_softness_draws:
