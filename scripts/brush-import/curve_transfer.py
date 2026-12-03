@@ -6,6 +6,18 @@ no vendor implementation is copied. All compilation happens offline.
 """
 import bisect
 import math
+import re
+
+
+_DECIMAL_COORDINATE = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
+_NONFINITE_COORDINATE = re.compile(r'[+-]?(?:inf|nan)', re.IGNORECASE | re.ASCII)
+
+
+def _curve_coordinate(field):
+    value = field.strip()
+    if not (_DECIMAL_COORDINATE.fullmatch(value) or _NONFINITE_COORDINATE.fullmatch(value)):
+        raise ValueError('Unreadable Krita curve coordinate')
+    return float(value)
 
 
 class _MalformedCurvePoint(ValueError):
@@ -46,7 +58,7 @@ def native_transfer(text, sample_count=256):
         if len(record)<2:
             raise _MalformedCurvePoint('Missing Krita curve coordinate')
         try:
-            x,y=map(float,record[:2])
+            x,y=map(_curve_coordinate,record[:2])
         except ValueError as error:
             raise _MalformedCurvePoint('Unreadable Krita curve coordinate') from error
         if not math.isfinite(x) or not math.isfinite(y) or not 0<=x<=1 or not 0<=y<=1 or (points and x<=points[-1][0]):
