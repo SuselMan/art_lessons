@@ -140,6 +140,12 @@ def filter_preset(data,root,params,name,catalog,external,resolve_pattern=None,fi
     # Historical complete imports retain exact descriptors and identities.
     def legacy():
         result=_legacy_filter_preset(data,root,params,name,catalog,external,ordinary_wide_spatial=True)
+        filter_settings=result['descriptor']['filter']
+        if (filter_settings['kind']=='unsharp'
+                and result['descriptor']['version']==52
+                and filter_settings['radiusX']<=16
+                and filter_settings['threshold']==int(filter_settings['threshold'])):
+            raise ValueError('Ordinary Unsharp requires native Lab and alpha sharpening')
         if any(k in result['descriptor'].get('tip',{}) for k in ('autoNoise','autoShape')) or any(enabled(params.get('Pressure'+k))for k in('Opacity','Flow','Scatter','Softness','Sharpness','Ratio'))or enabled(params.get('Texture/Pattern/Enabled'))or enabled(params.get('MaskingBrush/Enabled'))or any(n['status']=='unsupported'for n in result['compatibility']):raise ValueError('Expanded native Filter settings require192')
         return result
     try:return _native_preset_transaction(catalog,legacy)

@@ -8,7 +8,16 @@ import{createModuloTexture}from'../raster/kritaModulo'
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec4 u_rect;void main(){vec2 p=(u_rect.xy+(a_position*.5+.5)*u_rect.zw)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const fragment=(composite:boolean)=>`precision highp float;uniform sampler2D u_source;uniform sampler2D u_noise;uniform vec2 u_resolution;uniform vec2 u_center;uniform vec2 u_sourceCenter;uniform vec2 u_radius;uniform vec2 u_rotation;uniform vec3 u_sourceRect;uniform vec4 u_params;uniform vec2 u_delta;uniform vec3 u_flags;uniform vec2 u_noiseOffset;uniform vec2 u_patchOrigin;
 ${composite?'uniform sampler2D u_original;uniform float u_blend;'+extendedBrushCompositeUniforms+createBrushBlendGLSL():''}
-void main(){vec2 pixel=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y),p=pixel-u_center;float c=u_rotation.x,s=u_rotation.y;vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);float d=dot(q/u_radius,q/u_radius);
+void main(){vec2 pixel=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y);
+// Krita evaluates the mask and transform at integer texel indices.
+float c=u_rotation.x,s=u_rotation.y;
+vec2 dimensions=floor(2.*u_radius);
+vec2 extent=mat2(abs(c),abs(s),abs(s),abs(c))*dimensions;
+vec2 maskSize=floor(extent+.5);
+vec2 maskOrigin=floor(u_center-extent*.5);
+vec2 texel=floor(pixel);
+if(any(lessThan(texel,maskOrigin))||any(greaterThanEqual(texel,maskOrigin+maskSize)))discard;
+vec2 p=texel-u_center-(maskSize-extent)*.5;vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);float d=dot(q/u_radius,q/u_radius);
 vec4 noise=texture2D(u_noise,(pixel+u_noiseOffset)/256.);
 if(d>1.||u_flags.y<=0.||noise.b>u_flags.y){
  // Destination In/Atop write alpha zero even when Krita passes mask alpha zero.

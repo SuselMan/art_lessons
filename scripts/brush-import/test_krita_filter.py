@@ -68,7 +68,7 @@ class FilterTests(unittest.TestCase):
         data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">'+kind+'</param>'+extra)
         with tempfile.TemporaryDirectory()as d:return preset(data,'filter.kpp',Catalog(Path(d)),{})
     def test_factory_defaults(self):
-        blur=self.convert()['descriptor'];sharp=self.convert('unsharp')['descriptor'];self.assertEqual(blur['filter']['radiusX'],5);self.assertEqual(sharp['filter']['radiusX'],1);self.assertEqual(sharp['filter']['amount'],.5);self.assertEqual(blur['mixer']['source'],'previousCanvas');self.assertEqual(blur['version'],52);self.assertEqual(sharp['version'],52);self.assertNotIn('spatialPolicy',sharp['filter'])
+        blur=self.convert()['descriptor'];sharp=self.convert('unsharp')['descriptor'];self.assertEqual(blur['filter']['radiusX'],5);self.assertEqual(sharp['filter']['radiusX'],1);self.assertEqual(sharp['filter']['amount'],.5);self.assertEqual(blur['mixer']['source'],'previousCanvas');self.assertEqual(blur['version'],52);self.assertEqual(sharp['version'],192);self.assertEqual(sharp['filter']['spatialPolicy'],'unsharp-lab-halo-v1');self.assertFalse(sharp['filter']['smudgeMode'])
     def test_config_and_rejections(self):
         extra='<filterconfig><param name="horizRadius">0</param><param name="vertRadius">8</param></filterconfig>'
         f=self.convert(extra=extra)['descriptor']['filter'];self.assertEqual((f['radiusX'],f['radiusY']),(0,8))
