@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from ctypes import CDLL, c_double, c_float, c_int, c_uint16, c_uint32, c_ubyte, c_void_p, create_string_buffer
 from ctypes.util import find_library
 from functools import lru_cache
+import math
 
 
 @lru_cache(maxsize=1)
@@ -46,12 +47,16 @@ def gradient_icc_to_srgb(model, values, profile, bit_depth):
         if not output_profile:
             raise ValueError('Could not create gradient destination profile')
         cleanup.callback(library.cmsCloseProfile, output_profile)
-        if model == 'CMYK' and bit_depth == 'F32':
-            values = _float_cmyk_channels(library, input_profile, values)
-        elif model == 'CMYK':
-            values = [channel * 100 for channel in values]
-        source = (c_float * len(values))(*values)
-        input_format = library.cmsFormatterForColorspaceOfProfile(input_profile, 4, True)
+        if bit_depth == 'U16':
+            source = (c_uint16 * len(values))(*_u16_channels(model, values))
+            input_format = library.cmsFormatterForColorspaceOfProfile(input_profile, 2, False)
+        else:
+            if model == 'CMYK':
+                values = _float_cmyk_channels(library, input_profile, values)
+            source = (c_float * len(values))(*values)
+            if not all(math.isfinite(channel) for channel in source):
+                raise ValueError('Gradient ICC channel exceeds the float range')
+            input_format = library.cmsFormatterForColorspaceOfProfile(input_profile, 4, True)
         output_format = library.cmsFormatterForColorspaceOfProfile(output_profile, 1, False)
         # KoColor's internal conversion uses perceptual intent and black point compensation.
         transform = library.cmsCreateTransform(input_profile, input_format, output_profile,
@@ -61,6 +66,19 @@ def gradient_icc_to_srgb(model, values, profile, bit_depth):
         cleanup.callback(library.cmsDeleteTransform, transform)
         library.cmsDoTransform(transform, source, destination, 1)
     return list(destination)
+
+
+def _u16_channels(model, values):
+    def unit(value):
+        return min(65535, max(0, round(value * 65535)))
+
+    if model != 'Lab':
+        return [unit(value) for value in values]
+    lightness, a, b = values
+    neutral = 0x8080
+    return [unit(lightness * 0.01),
+            *(min(65535, max(0, int(neutral + neutral * value / (128 if value < 0 else 127))))
+              for value in (a, b))]
 
 
 def _float_cmyk_channels(library, profile, values):

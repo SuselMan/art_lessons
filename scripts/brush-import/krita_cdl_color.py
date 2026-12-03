@@ -76,18 +76,22 @@ def svg_profile_to_srgb(profile_id, reference, values):
         profile = _profile_by_file_reference(reference, search_path)
     if profile is None:
         return None
-    color_space = profile.profile.xcolor_space.strip()
-    if color_space == 'Lab':
-        mode = 'LAB'
-        values = [values[0] / 100, (values[1] + 128) / 255, (values[2] + 128) / 255] if len(values) == 3 else ()
-    else:
-        mode = {'RGB': 'RGB', 'GRAY': 'L', 'CMYK': 'CMYK'}.get(color_space)
-    channels = {'RGB': 3, 'L': 1, 'CMYK': 4, 'LAB': 3}.get(mode)
-    if channels != len(values):
+    # KoColor::fromSVG11 chooses U16 for Lab/CMYK and F32 for the
+    # other registered models. XYZ expressly falls back to the SVG color.
+    formats = {'Lab': ('Lab', 3, 'U16'), 'CMYK': ('CMYK', 4, 'U16'),
+               'RGB': ('RGB', 3, 'F32'), 'GRAY': ('Gray', 1, 'F32'),
+               'YCbr': ('YCbCr', 3, 'F32')}
+    color_format = formats.get(profile.profile.xcolor_space.strip())
+    if color_format is None:
         return None
+    model, channels, depth = color_format
+    if len(values) != channels:
+        return None
+    from krita_gradient_icc import gradient_icc_to_srgb
+
     try:
-        return _icc_to_srgb(mode, [_byte(value) for value in values], profile)
-    except ImageCms.PyCMSError:
+        return gradient_icc_to_srgb(model, values, profile, depth)
+    except (ValueError, OSError, ImageCms.PyCMSError):
         return None
 
 
