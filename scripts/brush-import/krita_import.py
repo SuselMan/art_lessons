@@ -41,6 +41,7 @@ from sequential_xy import opacity_flow_compatible
 from stroke_input import drawing_angle_fan, drawing_angle_flag, drawing_angle_offset
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
 from krita_texture import native_pattern_size, pattern_has_alpha, preprocess_texture, resample_pattern
+from texture_qt872 import qt_from_base64
 from krita_lightness import compile_lightness_planes
 from krita_resource_profile import read_profile
 
@@ -2758,10 +2759,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # KisEmbeddedTextureData::read takes QFileInfo::fileName before lookup.
         filename=params.get('Texture/Pattern/PatternFileName','').rsplit('/',1)[-1]
         try:
-            pattern_md5=params.get('Texture/Pattern/PatternMD5Sum','').lower()
+            # Krita matches md5sum case-sensitively against lowercase hex and
+            # decodes PatternMD5 with lenient QByteArray::fromBase64.
+            pattern_md5=params.get('Texture/Pattern/PatternMD5Sum','')
             if not pattern_md5:
-                try:pattern_md5=base64.b64decode(params.get('Texture/Pattern/PatternMD5','')).hex()
-                except (ValueError,TypeError):pattern_md5=''
+                pattern_md5=qt_from_base64(params.get('Texture/Pattern/PatternMD5','')).hex()
             if not re.fullmatch(r'[0-9a-f]{32}',pattern_md5):pattern_md5=''
             payload, resolved_name=resource(filename, pattern=True, md5=pattern_md5, name=params.get('Texture/Pattern/Name',''))
             mask=_texture_raster(payload,resolved_name)
@@ -2781,7 +2783,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 raise
             if len(embedded)>MAX_XML:
                 raise ValueError('Embedded Krita pattern exceeds limit')
-            payload=base64.b64decode(''.join(embedded.split()),validate=True)
+            payload=qt_from_base64(embedded)
             mask=raster(payload,'embedded.png')
         texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0)
         # Native Color Smudge passes textureFlags=None. This substitution is
