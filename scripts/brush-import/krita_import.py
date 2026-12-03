@@ -2831,13 +2831,27 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             missing_link = str(error).startswith((
                 'Missing Krita resource:', 'Unsupported unresolved Krita pattern name:'
             ))
-            if not missing_link or not embedded:
+            if not missing_link:
                 raise
-            if len(embedded)>MAX_XML:
-                raise ValueError('Embedded Krita pattern exceeds limit')
-            payload=qt_from_base64(embedded)
-            embedded_name = 'embedded.pat' if payload[20:24] == b'GPAT' else 'embedded.png'
-            mask = raster(payload, embedded_name)
+            if embedded:
+                if len(embedded)>MAX_XML:
+                    raise ValueError('Embedded Krita pattern exceeds limit')
+                payload=qt_from_base64(embedded)
+                embedded_name = 'embedded.pat' if payload[20:24] == b'GPAT' else 'embedded.png'
+                mask = raster(payload, embedded_name)
+            elif (engine == 'paintbrush' and depth == 0 and _allow_texture_material
+                  and not COMPONENT190.get() and not archive_external
+                  and root.find('resources') is None
+                  and texture_mode == 0 and not clock_enabled(params, 'MaskingBrush/Enabled')
+                  and (filename or params.get('Texture/Pattern/Name'))):
+                # The native stroke keeps painting when KisTextureProperties
+                # cannot resolve a linked pattern and has no embedded fallback.
+                textured = False
+                params['Texture/Pattern/Enabled'] = 'false'
+                notes.append(compatibility('missingTexture', 'Linked Krita pattern unavailable; the Pixel stroke uses an untextured tip.', 'supported'))
+            else:
+                raise
+    if textured and texture_mode in range(16):
         # Native Color Smudge passes textureFlags=None. This substitution is
         # BEFORE preserveAlpha/tone/cutoff selection, not a colour-texture mode.
         if engine=='colorsmudge' and texture_mode in (2,3):

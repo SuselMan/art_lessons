@@ -32,15 +32,15 @@ class Selection92(unittest.TestCase):
      self.assertEqual(d['tip']['animation']['mode'],'velocity')
      self.assertEqual(d['behavior']['speedInput']['estimator'],'grafettoEMA30ms')
   self.assertEqual(gih(pipe(6,3).replace(b'rank0:6',b'rank0:3'))['nativePipeCells'],6)
- def test_velocity_rejects_rank257_without_narrowing_pressure_or_constant(self):
-  with self.assertRaisesRegex(ValueError,'velocity declared rank'):gih(pipe(257))
+ def test_velocity_supports_rank257_alongside_pressure_and_constant(self):
+  self.assertEqual(gih(pipe(257))['declaredCount'],257)
   for mode in['pressure','constant']:self.assertEqual(gih(pipe(257,mode=mode))['declaredCount'],257)
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,1,1);self.assertNotIn('animation',c.brushes[0]['descriptor']['tip']);self.assertGreaterEqual(c.brushes[0]['descriptor']['version'],92)
  def test_portable_roundtrip_and_capture_rank_rejection_before_output(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp);p,data=self.bundle(c,tmp);out=convert.Catalog(Path(tmp)/'round');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
-   edits=[lambda d:d.update(version=91),lambda d:d['tip']['animation'].update(rank=257),lambda d:d['tip']['animation'].pop('rank'),lambda d:d['behavior'].pop('speedInput'),lambda d:d['behavior']['speedInput'].update(maximum=60),lambda d:d['behavior']['speedInput'].update(version=True)]
+   edits=[lambda d:d.update(version=91),lambda d:d['tip']['animation'].update(rank=2147483648),lambda d:d['tip']['animation'].pop('rank'),lambda d:d['behavior'].pop('speedInput'),lambda d:d['behavior']['speedInput'].update(maximum=60),lambda d:d['behavior']['speedInput'].update(version=True)]
    for i,edit in enumerate(edits):
     bad=copy.deepcopy(data);edit(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(p,out)

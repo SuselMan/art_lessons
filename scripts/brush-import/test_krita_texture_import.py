@@ -10,7 +10,7 @@ from test_krita import kpp
 
 
 class TextureImportTests(unittest.TestCase):
-    def imported(self, tmp, extra=None, size=(3,2),engine='paintbrush',rejected=False):
+    def imported(self, tmp, extra=None, size=(3,2),engine='paintbrush',rejected=False,without_texture=False):
         image=Image.new('L',size);image.putdata(([0,64,128,192,255,32]*((image.width*image.height+5)//6))[:image.width*image.height])
         data=io.BytesIO();image.save(data,format='PNG')
         params={'Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':'authored.png','Texture/Strength/UseCurve':'false',**(extra or {})}
@@ -22,7 +22,11 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(c.skipped,[{'name':'Texture','reasons':['Modern texture103 requires root static MASK previousCanvas normal Color Smudge']}])
             return None
         self.assertEqual(c.skipped,[])
-        brush=c.brushes[0];texture=brush['descriptor']['texture']
+        brush, = c.brushes
+        if without_texture:
+            self.assertNotIn('texture', brush['descriptor'])
+            return brush
+        texture=brush['descriptor']['texture']
         asset=c.assets[texture['id']];raw=(c.output/asset['file']).read_bytes()
         return brush,texture,asset,raw
 
@@ -101,17 +105,19 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['strength'],.2)
             self.assertNotIn('grainDepth',b['descriptor']['behavior'].get('modulations',{}))
 
-    def test_unknown_application_keeps_explicit_legacy_fallback(self):
+    def test_unknown_application_leaves_dab_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
             # Pinned Krita enum 12 is HEIGHT; 16 is the first unknown mode.
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'16'})
-            self.assertNotIn('application',t);self.assertNotIn('patternSize',t)
-            self.assertTrue(any(n['feature']=='textureApplication' and n['status']=='unsupported' for n in b['compatibility']))
+            brush = self.imported(tmp, {'Texture/Pattern/TexturingMode': '16'}, without_texture=True)
+            self.assertTrue(any(note['feature'] == 'textureApplication' and note['status'] == 'supported'
+                                for note in brush['compatibility']))
 
     def test_unhandled_texture_strength_remains_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'16','PressureTexture/Strength/':'true'})
-            self.assertTrue(any(n['feature']=='activeDynamics' and 'PressureTexture/Strength/' in n['detail'] for n in b['compatibility']))
+            brush = self.imported(tmp, {'Texture/Pattern/TexturingMode': '16', 'PressureTexture/Strength/': 'true'},
+                                  without_texture=True)
+            self.assertTrue(any(note['feature'] == 'activeDynamics' and 'PressureTexture/Strength/' in note['detail']
+                                for note in brush['compatibility']))
 
     def test_resolution_cap_keeps_world_period(self):
         with tempfile.TemporaryDirectory() as tmp:

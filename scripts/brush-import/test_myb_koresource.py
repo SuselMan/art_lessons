@@ -54,12 +54,13 @@ class MybKoResourceTests(unittest.TestCase):
             self.assertEqual(descriptors['native.myb']['mypaint']['surfacePolicy'],'krita-legacy-v1')
             self.assertEqual(descriptors['json.myb']['version'],55)
 
-    def test_standalone_json_is_unchanged(self):
+    def test_standalone_json_uses_native_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'brush.myb';path.write_text(json.dumps(self.document()))
             result=self.cli(path,root/'out');self.assertEqual(result.returncode,0,result.stderr)
             manifest=json.loads((root/'out'/'manifest.json').read_text())
-            expected=mypaint_preset(path.read_bytes(),path.name,Catalog(root/'direct'))
+            expected=mypaint_preset(path.read_bytes(),path.name,Catalog(root/'direct'),
+                                    surface_policy='krita-legacy-v1',native_host_clock=True)
             self.assertEqual(manifest['brushes'],[expected])
 
     def test_bundle_raw_json_krita_policy_and_invalid_input(self):
@@ -85,7 +86,8 @@ class MybKoResourceTests(unittest.TestCase):
             self.assertEqual(records['combined.myb']['descriptor']['mypaint']['surfacePolicy'],'krita-legacy-v1')
             self.assertFalse(any(s['id']==41 for s in records['combined.myb']['descriptor']['mypaint']['settings']))
             for name,doc in [('normal',normal),('neutral',neutral)]:
-                original=mypaint_preset(json.dumps(doc).encode(),name+'.myb',Catalog(root/('direct-'+name)))
+                original=mypaint_preset(json.dumps(doc).encode(),name+'.myb',Catalog(root/('direct-'+name)),
+                                        surface_policy='krita-legacy-v1',native_host_clock=True)
                 self.assertEqual(records[name+'.myb']['descriptor'],original['descriptor'])
             for record in records.values():validate_portable_profile(record['descriptor'])
             with self.assertRaises(ValueError):

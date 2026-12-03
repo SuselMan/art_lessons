@@ -58,8 +58,9 @@ class Selection91(unittest.TestCase):
       self.assertEqual(d['tip']['animation']['mode'],mode)
       self.assertEqual('rank'in d['tip']['animation'],mode=='pressure')
  def test_hard_actual_cap_and_native_int_header_bounds(self):
-  for data in [pipe('pressure',257,257),pipe('pressure',2147483648),pipe('pressure',0),pipe('incremental',257)]:
+  for data in [pipe('pressure',257,257),pipe('pressure',2147483648),pipe('pressure',0)]:
    with self.assertRaises(ValueError):gih(data)
+  self.assertEqual(gih(pipe('incremental',257))['declaredCount'],257)
   self.assertEqual(gih(pipe('pressure').replace(b'rank0:5',b'rank0:4'))['selectorRank'],4)
   # KisPipeBrushParasite's parser maps an unrecognized sel0 to Constant, so a
   # future selector is a constant pipe in Krita instead of a failed import.

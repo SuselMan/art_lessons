@@ -14,10 +14,20 @@ class NullTexture872(unittest.TestCase):
   for extra in ('','<param name="Texture/Pattern/Pattern">not base64</param>'):
    with self.subTest(extra=extra):
     c=self.convert(extra);self.assertEqual(c.skipped,[]);row=c.brushes[0];self.assertNotIn('texture',row['descriptor']);self.assertTrue(any(n['feature']=='nullTexture' for n in row['compatibility']))
- def test_nonempty_reference_is_not_treated_as_null(self):
-  for field in ('PatternFileName','Name','PatternMD5Sum','PatternMD5'):
+ def test_missing_link_leaves_plain_root_pixel_stroke(self):
+  for field in ('PatternFileName', 'Name'):
    with self.subTest(field=field):
-    c=self.convert('<param name="Texture/Pattern/'+field+'">missing</param>');self.assertEqual(len(c.skipped),1);self.assertEqual(c.brushes,[])
+    catalog = self.convert('<param name="Texture/Pattern/'+field+'">missing</param>')
+    self.assertEqual(catalog.skipped, [])
+    row, = catalog.brushes
+    self.assertNotIn('texture', row['descriptor'])
+    self.assertIn('missingTexture', [note['feature'] for note in row['compatibility']])
+ def test_invalid_checksum_only_is_not_treated_as_null(self):
+  for field in ('PatternMD5Sum', 'PatternMD5'):
+   with self.subTest(field=field):
+    catalog = self.convert('<param name="Texture/Pattern/'+field+'">missing</param>')
+    self.assertEqual(len(catalog.skipped), 1)
+    self.assertEqual(catalog.brushes, [])
  def test_qt_true_mask_flags_do_not_use_root_null_fallback(self):
   for flag in ('yes','no','true','1'):
    with self.subTest(flag=flag):

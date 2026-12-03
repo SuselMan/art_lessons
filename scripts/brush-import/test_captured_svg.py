@@ -62,7 +62,11 @@ def stock_records(case, root):
  source=Image.open(io.BytesIO(raw));info=PngImagePlugin.PngInfo()
  info.add_text('version','5.0');info.add_text('preset',source.info['preset'])
  stream=io.BytesIO();source.save(stream,format='PNG',pnginfo=info);raw=stream.getvalue()
- expected['record']['descriptor']=finalize_identity(expected['record']['descriptor'],raw,identity_revision='predefined-effective-scale-v2')
+ # KisPredefinedBrushFactory uses 0.25 when the source does not specify spacing.
+ current = expected['record']['descriptor']
+ current['spacing'] = 0.25
+ current['behavior']['spacing']['coefficient'] = 0.25
+ expected['record']['descriptor']=finalize_identity(current,raw,identity_revision='predefined-effective-scale-v2')
  return historical, expected, raw, resource
 
 class CapturedSvgTests(unittest.TestCase):
