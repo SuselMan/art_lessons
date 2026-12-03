@@ -106,6 +106,9 @@ export function rgbBlendCode(name: string | undefined): number {
   if (name === 'pixelCombineNormal') return 124
   if (name === 'pixelTangentNormalMap') return 125
   if (name === 'pixelCopy') return 126
+  if (name === 'pixelIn') return 127
+  if (name === 'pixelOut') return 128
+  if (name === 'pixelBumpmap') return 129
   if (isPixelBinaryMode(name)) return 101 + PIXEL_BINARY_MODES.indexOf(name)
   if (isPixelModuloMode(name)) return 92
   if (name && Object.prototype.hasOwnProperty.call(rgbCodes,name)) return rgbCodes[name as keyof typeof rgbCodes]

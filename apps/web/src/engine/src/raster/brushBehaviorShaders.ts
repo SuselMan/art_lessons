@@ -600,6 +600,34 @@ export const extendedBrushCompositeBody = `
    gl_FragColor=vec4(base.rgb+channel*(pigment*base.a-base.rgb)*alpha,base.a);
    return;
  }
+ // The legacy RGB In/Out ops ignore masks and nonzero painter opacity.
+ if(u_blend==127.0||u_blend==128.0){
+   if(u_rawAlphaControl.x*255.0<0.5){gl_FragColor=base;return;}
+   float srcByte=floor(coverage*255.0+0.5);
+   float dstByte=floor(base.a*255.0+0.5);
+   bool inside=u_blend==127.0;
+   float src=srcByte/255.0;
+   float dstAlpha=dstByte/255.0;
+   float partial=inside?src*dstAlpha:1.0-src*dstAlpha;
+   float factor=srcByte==0.0?(inside?0.0:1.0):srcByte==255.0?(inside?1.0:0.0):partial;
+   float outAlpha=floor(dstByte*factor+0.5)/255.0;
+   gl_FragColor=vec4(b*outAlpha,outAlpha);
+   return;
+ }
+ // Bumpmap scales destination straight RGB by source luminance, with alpha locked.
+ if(u_blend==129.0){
+   float srcByte=floor(min(coverage,base.a)*255.0+0.5);
+   float painterByte=floor(u_opacity*255.0+0.5);
+   float applied=floor((srcByte*painterByte+127.0)/255.0);
+   if(applied==0.0){gl_FragColor=base;return;}
+   vec3 src=floor(clamp(pigment,0.0,1.0)*255.0+0.5);
+   vec3 dst=floor(clamp(b,0.0,1.0)*255.0+0.5);
+   float intensity=dot(src,vec3(306.0,601.0,117.0))/1024.0;
+   vec3 darkened=floor(intensity*dst/255.0+0.5);
+   vec3 result=dst-floor((dst-darkened)*applied/255.0);
+   gl_FragColor=vec4(result*(base.a/255.0),base.a);
+   return;
+ }
  // Destination In and Atop receive precisely one dab rectangle.
  if(u_blend==117.0){gl_FragColor=base*alpha;return;}
  if(u_blend==118.0){gl_FragColor=vec4((base.rgb+pigment*(1.0-base.a))*alpha,alpha);return;}

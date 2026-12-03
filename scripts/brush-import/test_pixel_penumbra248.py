@@ -27,6 +27,24 @@ class PixelPenumbra248(unittest.TestCase):
    with self.subTest(native=native),tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp);p=root/'x.kpp';p.write_bytes(kpp(mode=native));c=Catalog(root/'out');convert_krita(p,c)
     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],248);self.assertEqual(d['behavior']['rendering']['blendMode'],mode)
+ def test_legacy_rgb_alpha_modes_round_trip(self):
+  for native,mode in (('in','pixelIn'),('out','pixelOut'),('bumpmap','pixelBumpmap')):
+   for action in ('1','2'):
+    with self.subTest(native=native,action=action),tempfile.TemporaryDirectory() as tmp:
+     root=Path(tmp)
+     preset=root/'legacy.kpp'
+     preset.write_bytes(kpp(mode=native,resources=f'<param name="PaintOpAction">{action}</param>'))
+     catalog=Catalog(root/'out')
+     convert_krita(preset,catalog)
+     self.assertEqual(catalog.skipped,[])
+     descriptor=catalog.brushes[0]['descriptor']
+     self.assertEqual(descriptor['version'],248)
+     self.assertEqual(descriptor['behavior']['rendering']['blendMode'],mode)
+     bundle=root/'legacy.json'
+     bundle.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
+     restored=Catalog(root/'copy')
+     portable_bundle(bundle,restored)
+     self.assertEqual(restored.brushes,catalog.brushes)
  def test_extended_modes_rejected_in_modern_smudge_and_burnt_edges(self):
   from convert import validate_portable_mixer,validate_portable_profile
   from test_krita_color_smudge import ColorSmudgeImportTests

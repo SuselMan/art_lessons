@@ -258,7 +258,7 @@ it('rejects invalid Pixel246 before painter effects',()=>{
  expect(()=>f.paint([20])).toThrow('Invalid PixelInterpolation246 scope');expect(f.scratch.brushBehavior).toBeUndefined();f.painter.destroy()
 })
 
-it.each([['penumbraA',52],['penumbraB',53],['penumbraC',54],['penumbraD',55]] as const)('routes Pixel248 %s through extended composite',async(mode,code)=>{
+it.each([['penumbraA',52],['penumbraB',53],['penumbraC',54],['penumbraD',55],['pixelIn',127],['pixelOut',128],['pixelBumpmap',129]] as const)('routes Pixel248 %s through extended composite',async(mode,code)=>{
  const {isBrushLibrary}=await import('@grafetto/shared')
  const selected=structuredClone(brush);selected.id='imported-aaaaaaaaaaaaaaaa';selected.version=248;selected.paperInteraction=0;selected.tip={kind:'procedural',hardness:1,aspect:1,rotation:'fixed',angle:0,profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false}};selected.behavior!.rendering!.blendMode=mode
  const lib={schemaVersion:1,brushes:[{name:'parallel',source:'x.kpp',warnings:[],descriptor:selected}],assets:[],skipped:[]};expect(isBrushLibrary(lib)).toBe(true)
