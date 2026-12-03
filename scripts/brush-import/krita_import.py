@@ -3443,8 +3443,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if behavior.get('rendering',{}).get('accumulation')=='alphaDarken':
             # New138 is native Pixel-origin only, not a grant to private bridges/children.
             d['version']=max(d['version'],138)
+            max_side = 512 if 'animation' in d['tip'] else 2048
             if (depth or not _allow_texture_material or any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing'))or not pixel_gradient_wash138_scope(d)
-                or any(catalog.assets.get(a,{}).get('size',513)>512 for a in(d['tip']['mask'],d['tip']['color']['gradient']['gray']))):
+                or any(catalog.assets.get(a,{}).get('size',max_side + 1)>max_side for a in(d['tip']['mask'],d['tip']['color']['gradient']['gray']))):
                 raise ValueError('Pixel Gradient Wash138 requires closed root filtered-gray normal scope')
             notes.append(compatibility('pixelGradientWash','Filtered adjusted gray indexes the captured palette; palette alpha multiplies mask alpha once, then existing varying-pigment Wash feedback and one final captured stroke opacity. Functional normalized colour, QImage filtering and ICC/U8 identity are not claimed.'))
         else:

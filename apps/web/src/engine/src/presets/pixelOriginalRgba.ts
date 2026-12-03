@@ -57,7 +57,8 @@ export function pixelOriginalRgbaFrames(brush:BrushDescriptor,mask190=false):rea
   if(!planes||planes.length!==3||planes.some(p=>typeof p!=='string'||!p))throw new RangeError('Missing Pixel original RGB planes')
   if(equalSensor||sensorGradient||gradientWash||originalDual){
    const length=importedAssetPixels(id).length,side=Math.sqrt(length)
-   if(!Number.isInteger(side)||side<2||side>(sensorGradient||gradientWash||originalDual?512:2048)||(side&(side-1))!==0||!unequalGradient&&equalSide!==undefined&&side!==equalSide||planes.some(plane=>importedAssetPixels(plane).length!==length))throw new RangeError('Equal121 physical RGBA plane dimensions differ')
+   const maxSide = sensorGradient || originalDual ? 512 : 2048
+   if(!Number.isInteger(side)||side<2||side>maxSide||(side&(side-1))!==0||!unequalGradient&&equalSide!==undefined&&side!==equalSide||planes.some(plane=>importedAssetPixels(plane).length!==length))throw new RangeError('Equal121 physical RGBA plane dimensions differ')
    equalSide=side
   }
   return Object.freeze({id,planes:Object.freeze([...planes]as [string,string,string])})

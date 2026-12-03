@@ -26,6 +26,23 @@ class PixelGradientWash138(unittest.TestCase):
     c,raw,_=self.native(Path(tmp),action);self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);row=c.brushes[0];d=row['descriptor'];descriptors.append(d);self.assertEqual(d['version'],version);self.assertEqual(d['tip']['color']['gradient']['sampling'],'filteredGray-v1');self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken'if action=='2'else'directOver');self.assertEqual(pixel_gradient_wash138_scope(d),action=='2');self.assertEqual(len(c.assets),2);self.assertTrue(all(a['size']==2 for a in c.assets.values()));self.assertEqual(any(n['feature']=='pixelGradientWash'for n in row['compatibility']),action=='2')
   for k in ['tip','sizeByPressure','flowByPressure','opacityByPressure']:self.assertEqual(descriptors[0][k],descriptors[1][k])
   self.assertNotEqual(descriptors[0]['id'],descriptors[1]['id'])
+ def test_svg_tip_over_512_survives_native_and_portable_wash(self):
+  raw = kpp('<Brush type="svg_brush" filename="tip.svg" brushApplication="3" AdjustmentVersion="2"/>',
+            resources='<param name="PaintOpAction">2</param>')
+  svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><rect width="7" height="5"/></svg>'
+  with tempfile.TemporaryDirectory() as tmp:
+   root = Path(tmp)
+   file = root / 'Own.kpp'
+   file.write_bytes(raw)
+   catalog = convert.Catalog(root / 'out')
+   convert_krita(file, catalog, {'tip.svg': svg})
+   self.assertEqual(catalog.skipped, [])
+   library = catalog.write()
+   self.assertTrue(pixel_gradient_wash138_scope(library['brushes'][0]['descriptor']))
+   self.assertEqual({asset['size'] for asset in library['assets']}, {1024})
+   payload = {a['id']: base64.b64encode((catalog.output / a['file']).read_bytes()).decode()
+              for a in library['assets']}
+   self.assertEqual(self.portable(library, payload), 1)
  def test_portable_whole_positive_old_defaults_and_closed_negatives_before_outputs(self):
   l,payload=self.fixture();self.assertEqual(self.portable(l,payload),1)
   for version in [97,100,138]:
@@ -47,7 +64,7 @@ class PixelGradientWash138(unittest.TestCase):
    elif key=='animation':d['tip']['animation']={'mode':'random','frames':[d['tip']['mask']]}
    elif key=='edge':b['rendering']['wetEdges']=.2
    elif key=='oversize':
-    for a in bad['assets']:a['size']=1024
+    for a in bad['assets']:a['size']=4096
    else:bad['assets'][1]['size']=4
    with self.subTest(key=key),tempfile.TemporaryDirectory()as tmp:
     root=Path(tmp);f=root/'p.json';f.write_text(json.dumps({'library':bad,'assets':payload}));c=convert.Catalog(root/'out')
