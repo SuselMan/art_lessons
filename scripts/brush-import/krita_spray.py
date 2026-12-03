@@ -102,12 +102,19 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
         n=numeric(params.get(key),default)
         if not lo<=n<=hi:raise ValueError('Spray setting outside supported range: '+key)
         return n
-    def weight(key):
+    def weight(key, *, legacy):
         if key not in params:return 0
-        text=params[key].strip()
-        if re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text) is None or not 0<=float(text)<=1:
+        node=nodes.get(key)
+        raw=params[key]
+        text=raw.split('\0',1)[0].strip(' \t\r\n\v\f') if legacy and node is not None and node.get('type')=='bytearray' else raw.strip()
+        if re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',text) is None:
+            # QVariant::toDouble returns zero when a legacy text value cannot be read.
+            if legacy:return 0
             raise ValueError('Invalid active Spray interpolation weight: '+key)
-        return float(text)
+        value=float(text)
+        if not 0<=value<=1:
+            raise ValueError('Invalid active Spray interpolation weight: '+key)
+        return value
     source_flags={key:True for source,key in (('sampleInputColor','sampleInput'),('mixBgColor','mixBackground'),('fillBackground','fillBackground'))if enabled(params.get('ColorOption/'+source))}
     diameter=integer('Spray/diameter') & 0xffff
     if diameter>10000:raise ValueError('Spray diameter exceeds portable limit')
@@ -262,7 +269,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
            'count':int(number('Spray/particleCount',0,0,1024)),'jitter':number('Spray/jitterMoveAmount',0,0,5) if enabled(params.get('Spray/jitterMovement')) else 0,
            'radial':{'maximum':upper,'samples':''.join(format(round(v/upper*65535),'04x') for v in radial_values)},'angular':''.join(format(round(v*65535),'04x') for v in angular_values),
            'particle':{'shape':('tip' if image_shape or not shape else ['ellipse','rectangle','bilinear','pixel'][shape_id]),'width':width,'height':height,'proportional':shape and enabled(params.get('SprayShape/proportional'))},
-           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':weight(prefix+'randomRotationWeight') if flag('randomRotation') else 0,'radialAngle':weight(prefix+'followCursorWeigth') if flag('followCursor') else 0,'pathAngle':weight(prefix+'followDrawingAngleWeigth') if flag('followDrawingAngle') else 0},
+           'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':weight(prefix+'randomRotationWeight',legacy=legacy) if flag('randomRotation') else 0,'radialAngle':weight(prefix+'followCursorWeigth',legacy=legacy) if flag('followCursor') else 0,'pathAngle':weight(prefix+'followDrawingAngleWeigth',legacy=legacy) if flag('followDrawingAngle') else 0},
            'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
     if not shape and params.get('SprayShape/shape','0')!='0':

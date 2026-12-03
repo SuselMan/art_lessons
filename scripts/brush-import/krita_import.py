@@ -919,6 +919,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if p.get('type')=='bytearray':
             from native_timing195 import decode_native_bytearray
             params[p.get('name')]=decode_native_bytearray(engine,p)
+    if engine=='colorsmudge':
+        from native_timing195 import _native_bool
+        for key in ('MergedPaint','SmudgeRateUseNewEngine'):
+            if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     # Native Color Smudge, Sketch and Spray Size sensors use QVariant::toBool:
     # noncanonical yes/no both mean true. Normalize these original root
     # consumers only; the source bytes still own descriptor identity.
@@ -2937,7 +2941,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                                     'initialLoad':color_rate,'smearAlpha':enabled(params.get('SmudgeRateSmearAlpha','true'))}
         # Both pure and foreground canvas paths require this same native
         # canvas ALPHAMASK strategies. Material/interstroke/overlay need separate sources.
-        use_new_engine = enabled(params.get('SmudgeRateUseNewEngine', 'false'))
+        merged_paint = enabled(params.get('MergedPaint'))
+        use_new_engine = enabled(params.get('SmudgeRateUseNewEngine'))
         modern = use_new_engine or 'color' in d['tip'] or 'material' in d['tip']
         foreground_modes={'grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation'}
         legacy_foreground=not modern and mode in('multiply','screen','overlay','darken','lighten','add','linear_dodge','subtract','dodge','burn')
@@ -2945,7 +2950,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                          and (application==0 or 'color' in d['tip'] or 'material' in d['tip'])
                          and (eraser or params.get('CompositeOp','normal')=='normal' or (modern and (mode in modes or mode in foreground_modes)) or legacy_foreground))
         if previous_canvas:
-            d['mixer'].update(source='projectionCanvas' if enabled(params.get('MergedPaint','false')) and 'material' not in d['tip'] else 'previousCanvas',load=0,initialLoad=0)
+            d['mixer'].update(source='projectionCanvas' if merged_paint and 'material' not in d['tip'] else 'previousCanvas',load=0,initialLoad=0)
             if d['mixer']['source']=='projectionCanvas':notes.append(compatibility('mergedPaint','Captured visible-layer order/opacity and historical source reads; a gesture-local RGBA8 overlay retains dab feedback for both Build-up and Wash.'))
             if modern: d['mixer']['algorithm']='krita-stamp' if 'color' in d['tip'] else 'krita-mask'
             if modern and mode=='hard_mix_photoshop':
@@ -2971,7 +2976,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if checked:
                     controls=size_like_controls(params,'PaintThickness',notes,allow_time=timed_input)
                     if controls:d['mixer']['paintThickness']['dynamics']=controls
-                if enabled(params.get('MergedPaint','false')):notes.append(compatibility('materialMergedPaint','Native LIGHTNESSMAP ignores the MergedPaint option and reads its own unshaded layer.','supported'))
+                if merged_paint:notes.append(compatibility('materialMergedPaint','Native LIGHTNESSMAP ignores the MergedPaint option and reads its own unshaded layer.','supported'))
                 notes.append(compatibility('colorSmudgeMaterial','Separate unshaded colour and height persist in tile state, checkpoints and network snapshots; native16-bit colour, height/mask byte rounding and colour profile differ.'))
 
             # Native has no FlowOption in Color Smudge. Opacity is already in
