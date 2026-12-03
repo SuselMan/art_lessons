@@ -72,6 +72,26 @@ class CapturedSvgTests(unittest.TestCase):
  def test_local_gradient_clip_and_style(self):
   data=b'<svg width="4" height="2"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><linearGradient id="b" href="#a"/><clipPath id="c"><rect width="2" height="2"/></clipPath></defs><rect width="4" height="2" style="fill:url(#b);clip-path:url(#c)"/></svg>'
   im=captured_svg(data,'captured-image-v1');self.assertEqual(im.getpixel((3,0))[3],0);self.assertEqual(im.getpixel((0,0))[3],255)
+ def test_krita_svg_uses_local_mask_without_applying_clip_path(self):
+  data = (b'<svg width="4" height="2"><defs>'
+          b'<clipPath id="crop"><rect width="1" height="2"/></clipPath>'
+          b'<mask id="keep" maskUnits="userSpaceOnUse" x="0" y="0" width="4" height="2">'
+          b'<rect width="2" height="2" fill="white"/></mask></defs>'
+          b'<rect width="4" height="2" style="clip-path:url(#crop);mask:url(#keep)"/></svg>')
+  captured, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertNotIn(b'clip-path=', captured)
+  self.assertIn(b'mask="url(#keep)"', captured)
+  image = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual(image.getpixel((375, 245)), (0, 0, 0, 255))
+  self.assertEqual(image.getpixel((750, 245)), (255, 255, 255, 255))
+
+  cyclic = data.replace(b'<mask id="keep"', b'<mask id="keep" mask="url(#keep)"')
+  with self.assertRaisesRegex(ValueError, 'Cyclic/deep'):
+   sanitize_svg(cyclic, 'krita-mask-v1')
+  external = data.replace(b'url(#keep)', b'url(https://example.invalid/mask.svg)')
+  with self.assertRaisesRegex(ValueError, 'External SVG reference'):
+   sanitize_svg(external, 'krita-mask-v1')
+
  def test_inline_style_overrides_presentation_attribute(self):
   data=SVG.replace(b'fill="#ff0000"',b'fill="#ff0000" style="fill:#0000ff"')
   im=captured_svg(data,'captured-image-v1')

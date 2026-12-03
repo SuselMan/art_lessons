@@ -24,12 +24,14 @@ MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
-FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use','defs','pattern'}
+FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use','defs','pattern','mask'}
 USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
 PATTERN_ATTRS = {'patternUnits', 'patternContentUnits', 'patternTransform'}
-REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'}}
+MASK_ATTRS = {'maskUnits', 'maskContentUnits'}
+LOCAL_EFFECTS = {'clip-path': 'clip', 'mask': 'mask'}
+REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'},'mask':{'mask'}}
 TEXT_ATTRS={'font-family','font-size','font-weight','font-style','font-variant','text-anchor'}
 FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
 XLINK_HREF='{http://www.w3.org/1999/xlink}href'
@@ -206,14 +208,14 @@ def _font_size(value):
         raise ValueError('SVG dimension exceeds limit')
     return str(size)
 
-def _style_declarations(text):
+def _style_declarations(text, policy):
     declarations = {}
     for declaration in text.split(';'):
         if not declaration.strip():
             continue
         key, separator, value = declaration.partition(':')
         key = key.strip()
-        if not separator or key not in STYLE | TEXT_ATTRS or key in declarations:
+        if not separator or (key not in STYLE | TEXT_ATTRS and not (key == 'mask' and policy == 'krita-mask-v1')) or key in declarations:
             raise ValueError('Unsupported SVG style')
         declarations[key] = value.strip()
     return declarations
@@ -232,7 +234,7 @@ CSS_RELATIONS = {'>': 'parent', '+': 'previous', '~': 'earlier'}
 CSS_RULE = re.compile(r'([^{}]+)\{([^{}]*)\}')
 
 
-def _read_style_rules(node, rules):
+def _read_style_rules(node, rules, policy):
     if len(node) or set(node.attrib) - {'type'} or node.get('type', 'text/css').lower() != 'text/css':
         raise ValueError('Unsupported SVG stylesheet')
     tail = re.sub(r'/\*.*?\*/', '', node.text or '', flags=re.S).strip()
@@ -242,7 +244,7 @@ def _read_style_rules(node, rules):
             raise ValueError('Unsupported SVG stylesheet')
         if len(rule[0]) > 4096:
             raise ValueError('SVG stylesheet declaration limit')
-        declarations = _style_declarations(rule[2])
+        declarations = _style_declarations(rule[2], policy)
         for item in rule[1].split(','):
             tokens = re.sub(r'\s*([>+~])\s*', r' \1 ', item.strip()).split()
             parts = []
@@ -447,7 +449,7 @@ def _scale_glyph_stroke(node, style, scale):
     node.set('stroke-dashoffset', str(offset))
 
 
-def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions,
+def _outline_svg_fonts(root, fonts, use_targets, definitions, parents, ids, refs, positions,
                        font_lookups, image_pixels):
     glyph_count = 0
     glyph_bytes = 0
@@ -482,7 +484,7 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
             raise ValueError('Cyclic/deep SVG references')
         if node not in text_reachability:
             checking.add(node)
-            children = [child for child in node if child.tag not in ('defs', 'pattern', 'symbol')]
+            children = [child for child in node if child.tag not in ('defs', 'pattern', 'mask', 'symbol')]
             if node in original_targets:
                 children.append(original_targets[node])
             text_reachability[node] = node.tag == 'text' or any(
@@ -526,7 +528,7 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
 
     def visit(source, output, inherited, depth=0, referenced=False):
         nonlocal occurrences
-        if source.tag == 'defs' or (source.tag in ('pattern', 'symbol') and not referenced):
+        if source.tag == 'defs' or (source.tag in ('pattern', 'mask', 'symbol') and not referenced):
             return
         occurrences += 1
         if depth > 64 or occurrences > MAX_EXPANDED_ELEMENTS:
@@ -544,18 +546,17 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, p
                 use_targets[output] = duplicate
 
     visit(root, root, {})
-    for pattern in patterns:
-        # QSvgPattern renders into a separate painter, applying the pattern
-        # and its XML ancestors' styles instead of the referencing fill's.
+    for definition in definitions:
+        # Qt paints patterns and masks with their definition ancestors' styles.
         ancestors = []
-        ancestor = parents.get(pattern)
+        ancestor = parents.get(definition)
         while ancestor is not None:
             ancestors.append(ancestor)
             ancestor = parents.get(ancestor)
         inherited = {}
         for ancestor in reversed(ancestors):
             inherited = inherit(ancestor, inherited)
-        visit(pattern, pattern, inherited, depth=len(ancestors), referenced=True)
+        visit(definition, definition, inherited, depth=len(ancestors), referenced=True)
     for node, style in text_styles.items():
         if style is None:
             continue
@@ -642,10 +643,10 @@ def sanitize_svg(data,policy):
         if tag == 'style' and parent is not None and not parent_is_text:
             if (node.tail or '').strip():
                 raise ValueError('SVG text outside text elements')
-            _read_style_rules(node, rules)
+            _read_style_rules(node, rules, policy)
             parent.remove(node)
             continue
-        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag == 'pattern'):
+        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag in ('pattern', 'mask')):
             raise ValueError('Unsupported SVG element: '+tag)
         node.tag=tag
         if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
@@ -713,7 +714,7 @@ def sanitize_svg(data,policy):
             if has_siblings:
                 last_sibling[parent] = context
             raw.update(_stylesheet_attributes(rules, context, selector_visits))
-        raw.update(_style_declarations(style))
+        raw.update(_style_declarations(style, policy))
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
             if key in TEXT_ATTRS and tag in FONT_STYLE_TAGS:
@@ -739,6 +740,12 @@ def sanitize_svg(data,policy):
                     raise ValueError('Unsupported SVG font variant')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
+            elif policy == 'krita-mask-v1' and key == 'mask':
+                if value.strip() != 'none' and not REF.fullmatch(value.strip()):
+                    raise ValueError('External SVG reference forbidden')
+            elif tag == 'mask' and key in MASK_ATTRS:
+                if value not in ('userSpaceOnUse', 'objectBoundingBox'):
+                    raise ValueError('Unsupported SVG mask units')
             elif key not in ATTRS and not (tag == 'pattern' and key in PATTERN_ATTRS):
                 raise ValueError('Unsupported SVG attribute')
             if len(value)>512*1024:raise ValueError('Unsupported SVG attribute')
@@ -761,8 +768,8 @@ def sanitize_svg(data,policy):
                 refs.append((node,value[1:],'use' if tag=='use' else 'gradient'))
             elif re.search(r'url\s*\(',value,re.I):
                 match=REF.fullmatch(value.strip())
-                if not match or key not in ('fill','stroke','clip-path'):raise ValueError('External SVG reference forbidden')
-                refs.append((node,match.group(1),'clip' if key == 'clip-path' else 'paint'))
+                if not match or key not in ('fill', 'stroke', *LOCAL_EFFECTS):raise ValueError('External SVG reference forbidden')
+                refs.append((node,match.group(1),LOCAL_EFFECTS.get(key, 'paint')))
             if re.search(r'(?:https?:|file:|data:|@import|var\(|expression\(|calc\(|!important)',value,re.I):raise ValueError('Unsafe SVG value')
             # Reject nonfinite/huge numeric coordinates before native parser.
             if (key in NUMERIC_ATTRS or key == 'patternTransform') and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
@@ -790,8 +797,9 @@ def sanitize_svg(data,policy):
                     node.set(axis, str(coordinate))
         graph[node].append(target)
     if fonts:
-        patterns = dict.fromkeys(ids[ref] for _, ref, kind in refs if kind == 'paint' and ids[ref].tag == 'pattern')
-        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions,
+        definitions = dict.fromkeys(ids[ref] for _, ref, kind in refs
+                                    if kind == 'mask' or (kind == 'paint' and ids[ref].tag == 'pattern'))
+        _outline_svg_fonts(root, fonts, use_targets, definitions, parents, ids, refs, positions,
                            font_lookups, image_pixels)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
@@ -837,6 +845,8 @@ def sanitize_svg(data,policy):
         if root.get(attr)is not None:_length(root.get(attr))
     if policy=='krita-mask-v1':
         for node in graph:
+            # QSvgHandler recognizes masks, but has no clip-path property.
+            node.attrib.pop('clip-path', None)
             if node.tag == 'pattern':
                 _krita_pattern_geometry(node, v)
         box_width = _qt_viewbox_extent(v[0], v[2])
