@@ -108,10 +108,16 @@ class PixelTextTip872(unittest.TestCase):
      self.assertEqual(Image.open(io.BytesIO(base64.b64decode(row['preview'].split(',')[1]))).size,(2,2))
      data={'library':c.write(),'assets':{a:base64.b64encode((c.output/v['file']).read_bytes()).decode() for a,v in c.assets.items()}}
      portable=root/(mode+'.json');portable.write_text(json.dumps(data));reopened=Catalog(root/('round'+mode));portable_bundle(portable,reopened);self.assertEqual(reopened.brushes,c.brushes)
- def test_bundle_and_unsupported_texture_do_not_drop_other_presets(self):
+ def test_bundle_keeps_text_presets_with_unavailable_texture(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);p=root/'x.bundle';definition='<Brush type="kis_text_brush" text="AB" font="'+FONT+'"/>'
    with zipfile.ZipFile(p,'w') as z:
-    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/bad.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/Name">Missing</param>'))
-   # A pattern-less enabled texture is a null texture (7f147a08b); a missing named pattern is not.
-   c=Catalog(root/'out');convert_krita(p,c);self.assertEqual(len(c.brushes),1);self.assertEqual(len(c.skipped),1);self.assertIn('pattern',' '.join(c.skipped[0]['reasons']).lower())
+    z.writestr('paintoppresets/ok.kpp',kpp(definition));z.writestr('paintoppresets/missing.kpp',kpp(definition,resources='<param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/Name">Missing</param>'))
+   c=Catalog(root/'out');convert_krita(p,c)
+   self.assertEqual(c.skipped,[])
+   brushes={row['source']:row for row in c.brushes}
+   self.assertEqual(set(brushes),{'ok.kpp','missing.kpp'})
+   for row in brushes.values():
+    self.assertNotIn('texture',row['descriptor'])
+   self.assertTrue(any(note['feature']=='missingTexture' for note in brushes['missing.kpp']['compatibility']))
+   self.assertFalse(any(note['feature']=='missingTexture' for note in brushes['ok.kpp']['compatibility']))

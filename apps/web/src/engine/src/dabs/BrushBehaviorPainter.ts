@@ -1296,6 +1296,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     number,
     number
   ], scratch: BehaviorScratch, finish = false, endpoint?:Dab & {baseSize:number}, execution?:BrushExecutionContext,effectiveErase = !!brush.behavior?.erase,runtime?:CanonicalBeginRuntime,filterRequest?:{noiseSeeds?:number[];dissolveSeed?:number;state:FilterSmudge147State;request:FilterSmudge147Request;tiles:ReturnType<BrushTarget['resolveForPaint']>;gihFrames?:ReturnType<typeof prepareVariableGih>},healingRequest?:{tiles:ReturnType<BrushTarget['resolveForPaint']>;destinations:Array<{tile:ReturnType<BrushTarget['resolveForPaint']>[number];mask:AccumulationBuffer}>},maskResourceRoot190?:BrushDescriptor,privateParticle212Stage=false, generatorSecondaryInput264?:readonly Dab[],maskTextureErase?:boolean): void {
+    const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
+    if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     const wideParticle=brush.version===272||!!brush.particle&&(brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0)
     if(wideParticle&&!privateParticle212Stage||scratch.brushBehavior?.particleWideIdentity!==undefined){
       if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190&&execution.maskRole190.stationary195?.family!=='particle')throw Error('Invalid wide Particle scope')
@@ -1375,8 +1377,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const textureWash180=!usesNativePixelMaterials(brush)&&assertTextureGradientWash180Scope(brush)
     if(textureWash180&&effectiveErase)throw Error('Texture Gradient Wash180 erase is outside scope')
     if(textureWash180){assertBrushExecutionContext(brush,execution);assertTextureGradientWash180Planes(brush)}
-    const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
-    if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     if(textureWash171)assertTextureLightnessWash171Planes(brush)
     if(brush.curveTrace&&brush.behavior?.timing){if(!(mask190&&execution!.maskRole190!.stationary195?.family==='curve')&&!(brush.version===195&&brush.behavior.timing.version===2)&&!hasCurveHostTimer167Scope(brush)&&!hasCurveWash227Scope(brush)||effectiveErase&&!hasCurveWash227Scope(brush)&&!(brush.version===195&&brush.behavior.erase===true&&brush.behavior.rendering?.accumulation==='directOver'))throw Error('Invalid Curve host timer167 scope');assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)}
     if(!mask190&&assertPixelAlphaDual170Scope(brush)&&effectiveErase)throw Error('Pixel alpha dual170 erase is outside scope')
@@ -2301,13 +2301,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         for (const item of list) {
           const rect = copyRectFor(item,ceiling.width,ceiling.height,tile.originX,tile.originY)
           if (!rect) continue
-          gl.activeTexture(gl.TEXTURE7)
-          // Only this quad samples previous ceiling. Keep tile-sized storage
-          // and identical offsets so the shader's gl_FragCoord UV is unchanged.
+          // Copy through the previous-ceiling sampler, preserving the colour source on unit 7.
+          // Keep identical offsets so the shader's gl_FragCoord UV is unchanged.
+          gl.activeTexture(gl.TEXTURE5)
           ceiling.copyRegionInto(copy, rect.x, rect.y, rect.x, rect.y, rect.width, rect.height)
           ceiling.beginReplaceDraw()
-          gl.activeTexture(gl.TEXTURE5)
-          gl.bindTexture(gl.TEXTURE_2D, copy.texture)
           drawStamps([item], true, true)
           ceiling.endDraw()
         }
@@ -2397,10 +2395,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           if((circleBand || item.washFeedback) && copy){
             const rect=copyRectFor(item,coverage.width,coverage.height,tile.originX,tile.originY)
             if(!rect)return
-            gl.activeTexture(gl.TEXTURE7)
+            gl.activeTexture(gl.TEXTURE5)
             coverage.copyRegionInto(copy,rect.x,rect.y,rect.x,rect.y,rect.width,rect.height)
             coverage.beginReplaceDraw()
-            gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,copy.texture)
             fastBound=false
           }else{
             if(!fastBound){
