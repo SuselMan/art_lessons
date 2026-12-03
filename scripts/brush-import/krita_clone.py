@@ -90,6 +90,12 @@ def clone_preset(data,root,params,name,catalog,external,*,allow_reset=False,sour
             if key=='Texture/Pattern/TexturingMode' and value in (2,3):fallback_mode=value;value=1
             if key=='Texture/Pattern/TexturingMode':texture_height=value in (12,13,14,15)
             node.attrib.pop('type',None);node.text=str(value)
+        # Keep the original mode in the bridge for its diagnostic, but the
+        # default native switch branch doesn't require a usable texture.
+        texture_mode_node=nodes.get('Texture/Pattern/TexturingMode')
+        if texture_mode_node is not None and int(texture_mode_node.text) not in range(16):
+            texture_enabled=False
+            ignored_auto_invert=False
     for node in list(transformed):
         if node.get('name')in('CompositeOp','PaintOpAction','paintop','EraserMode') or erase and node.get('name')=='Krita/erase':transformed.remove(node)
     ET.SubElement(transformed,'param',name='CompositeOp').text='normal';ET.SubElement(transformed,'param',name='PaintOpAction').text='1'

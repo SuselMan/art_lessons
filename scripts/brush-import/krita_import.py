@@ -1650,10 +1650,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # All defined modes preserve zero alpha. Height and Linear Height
         # divide by the inverse of strength capped at .99, so zero stays zero.
         # Undefined modes hit KisTextureProperties::apply's default return.
-        texture_can_change_empty_tip = False
         if (depth or not (pixel_source or alpha_adapter)
                 or source_size == 0 or params.get('CompositeOp', 'normal') not in ('normal', 'erase')
-                or sharpness_can_bypass_mask or texture_can_change_empty_tip
+                or sharpness_can_bypass_mask
                 or _native_bool(params, 'MaskingBrush/Enabled')):
             raise ValueError('Unsupported empty Krita auto-generator (ratio=0)')
         # The native mask remains transparent at every scale. Use the ordinary
@@ -2788,7 +2787,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('scatter','Native axis-selected uniform placement and full diameter amplitude retained; deterministic Grafetto RNG and nominal diameter differ from native RNG and integer dab-bbox diameter.'))
         else:
             behavior.get('modulations',{}).pop('scatter',None)
-    if enabled(params.get('Texture/Pattern/Enabled')):
+    texture_mode=qt_text_int(params.get('Texture/Pattern/TexturingMode','0'))
+    textured=enabled(params.get('Texture/Pattern/Enabled'))
+    if textured and texture_mode not in range(16):
+        # The default switch branch leaves the dab unchanged.
+        notes.append(compatibility('textureApplication',f'Native texturing mode {texture_mode} is outside the Krita enum; no texture is applied.','supported'))
+    elif textured:
         # KisEmbeddedTextureData::read takes QFileInfo::fileName before lookup.
         filename=params.get('Texture/Pattern/PatternFileName','').rsplit('/',1)[-1]
         try:
@@ -2818,7 +2822,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 raise ValueError('Embedded Krita pattern exceeds limit')
             payload=qt_from_base64(embedded)
             mask=raster(payload,'embedded.png')
-        texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0)
         # Native Color Smudge passes textureFlags=None. This substitution is
         # BEFORE preserveAlpha/tone/cutoff selection, not a colour-texture mode.
         if engine=='colorsmudge' and texture_mode in (2,3):
@@ -2833,12 +2836,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         texture_modes={0:'multiply',1:'subtract',4:'darken',5:'overlay',6:'colorDodge',7:'colorBurn',8:'linearDodge',9:'linearBurn',10:'hardMixPhotoshop',11:'hardMixSofterPhotoshop'}
         if COMPONENT191.get() or COMPONENT190.get() and _masking_painter:texture_modes.update({12:'height',13:'linearHeight',14:'heightPhotoshop',15:'linearHeightPhotoshop'})
         texture_supported=texture_mode in (0,1)or(engine=='paintbrush'and _allow_texture_material and texture_mode in(2,3))or(engine in('paintbrush','colorsmudge')and texture_mode in texture_modes)
-        # KisTextureOption::apply switches on the raw getInt mode: any value
-        # outside the enum takes the default return and leaves the dab as is.
-        texture_noop=float(texture_mode).is_integer() and not 0<=texture_mode<=15
-        if texture_noop:
-            notes.append(compatibility('textureApplication','Native texturing mode '+str(int(texture_mode))+' is outside the Krita enum; KisTextureProperties::apply returns without changing the dab, so no texture is applied.','supported'))
-        elif texture_supported:
+        if texture_supported:
             prefix='Texture/Pattern/'
             material = texture_mode in (2,3)
             source_has_alpha = material and pattern_has_alpha(mask)

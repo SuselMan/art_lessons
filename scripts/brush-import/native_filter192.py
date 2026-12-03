@@ -1277,13 +1277,14 @@ def _spatial_filter_config(root,filter_id):
 def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,filter_resources=None):
     from krita_import import _preset_impl,xml,enabled,numeric
     from krita_filter import _legacy_filter_preset
+    from native_timing195 import _native_bool
     from independent_mask190 import COMPONENT190
     from texture_combinations191 import COMPONENT191
     from brush_contract import finalize_identity,compatibility
     if root.get('paintopid')!='filter':raise ValueError('Filter192 requires genuine native Filter origin')
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Expanded Filter192 timers are a separate unsupported scope')
     native_composite = params.get('CompositeOp', 'copy')
-    composite = ('erase' if enabled(params.get('EraserMode')) or native_composite == 'erase'
+    composite = ('erase' if _native_bool(params, 'EraserMode') or native_composite == 'erase'
                  else 'copy' if native_composite == 'copy' else FILTER_RGB_MODES.get(native_composite, FILTER_EXTENDED_MODES.get(native_composite)))
     if composite is None:raise ValueError('Unsupported native Filter destination composite: '+native_composite)
     # Reuse the exact existing kernel/config parser with a harmless local shape.
@@ -1528,13 +1529,16 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     for key in list(normal):
         if key.startswith('Pressure')and key[8:]not in kept:normal[key]='false'
         if key.startswith(('HSV','PressureHue','PressureSaturation','PressureValue')):normal.pop(key,None)
-    if numeric(normal.get('Texture/Pattern/TexturingMode'),0)in(2,3):normal['Texture/Pattern/TexturingMode']='1'
+    from brush_numeric import qt_text_int
+    texture_mode=qt_text_int(normal.get('Texture/Pattern/TexturingMode','0'))
+    normal['Texture/Pattern/TexturingMode']=str(1 if texture_mode in (2,3) else texture_mode)
     # FilterOp is a KisBrushBasedPaintOp: KisTextureOption::fillProperties
     # XORs Invert with AutoInvertOnErase when the effective composite is
     # COMPOSITE_ERASE. Filter192 fixes that composite per preset, so fold the
     # additional inversion into the compiled pattern instead of pairing it.
-    if composite=='erase' and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
-        normal['Texture/Pattern/Invert']='false' if enabled(params.get('Texture/Pattern/Invert')) else 'true'
+    invert = _native_bool(params, 'Texture/Pattern/Invert')
+    auto_invert = composite=='erase' and _native_bool(params, 'Texture/Pattern/AutoInvertOnErase')
+    normal['Texture/Pattern/Invert']='true' if invert != auto_invert else 'false'
     normal['Texture/Pattern/AutoInvertOnErase']='false'
     definition=xml(normal.get('brush_definition',''))
     warning=None
@@ -1545,7 +1549,9 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     for key,value in normal.items():
         original=next((p for p in root.findall('param') if p.get('name')==key),None)
         attributes=dict(original.attrib) if original is not None else {'name':key}
-        if key=='brush_definition' and warning is not None:attributes.pop('type',None)
+        if key in ('Texture/Pattern/Invert','Texture/Pattern/AutoInvertOnErase',
+                   'Texture/Pattern/TexturingMode','EraserMode','CompositeOp') or (key=='brush_definition' and warning is not None):
+            attributes.pop('type',None)
         ET.SubElement(node,'param',attributes).text=value
     tokens=[(FILTER192,FILTER192.set(True)),(COMPONENT190,COMPONENT190.set(True)),(COMPONENT191,COMPONENT191.set(True))]
     try:result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_default_input_policy=None)

@@ -14,7 +14,10 @@ from brush_contract import MAX_PIXELS
 
 
 def _float32(value):
-    return struct.unpack('=f', struct.pack('=f', value))[0]
+    try:
+        return struct.unpack('=f', struct.pack('=f', value))[0]
+    except OverflowError:
+        return math.copysign(math.inf, value)
 
 
 def _byte(value):

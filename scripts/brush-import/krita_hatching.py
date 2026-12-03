@@ -103,7 +103,9 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
     texture_qt_scope=family_qt_scope
     raw_texture_enabled=params.get('Texture/Pattern/Enabled')
     texture_enabled=(isinstance(raw_texture_enabled,str) and raw_texture_enabled.lower() not in ('','false','0')) if texture_qt_scope else enabled(raw_texture_enabled) or raw_texture_enabled in ('yes','no')
-    texture_mode=numeric(params.get('Texture/Pattern/TexturingMode'),0) if texture_enabled else None
+    texture_mode_node=next((node for node in root.findall('param') if node.get('name')=='Texture/Pattern/TexturingMode'),None)
+    texture_mode=qt_text_int(params.get('Texture/Pattern/TexturingMode','0'),
+                             bytearray=texture_mode_node is not None and texture_mode_node.get('type')=='bytearray') if texture_enabled else None
     texture_qt_keys=('Texture/Pattern/Invert','Texture/Pattern/UseSoftTexturing','Texture/Pattern/isRandomOffsetX','Texture/Pattern/isRandomOffsetY','Texture/Pattern/AutoInvertOnErase')
     texture_qt_normalized=set()
     texture_qt_ints={}
@@ -131,11 +133,6 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
             if params.get(keyname) in ('yes','no'):params[keyname]='true'
     if texture_mode in (2,3) and not family_qt_scope and any(params.get(key) in ('yes','no') for option in ('Angle','Crosshatching','Thickness') for key in ('Pressure'+option,option+'UseCurve')):
         raise ValueError('Hatching texture fallback with noncanonical family boolean requires ordinary scope')
-    # KisTextureOption::apply has a default return for integers outside the
-    # enum; the Pixel adapter drops that no-op texture. Height modes 12..15
-    # reach the same masking composite factory as the scalar operations.
-    if texture_mode is not None and texture_mode not in range(16) and not float(texture_mode).is_integer():
-        raise ValueError('Hatching texture mode '+str(int(texture_mode))+' is not implemented; only available native scalar alpha operations are supported')
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     from native_ignored_options import strip_unused_native_flow,strip_unused_native_rotation
     ignored_flow=strip_unused_native_flow(transformed)
@@ -146,8 +143,8 @@ def hatching_preset(data,root,params,name,catalog,external,*,source_clock=False)
             node.text='1'
         if (erase or composite) and node.get('name')=='CompositeOp':node.attrib.pop('type',None);node.text='normal'
         if erase and node.get('name')=='EraserMode':node.attrib.pop('type',None);node.text='false'
-        if texture_mode in (2,3) and node.get('name')=='Texture/Pattern/TexturingMode':
-            node.attrib.pop('type',None);node.text='1'
+        if texture_mode is not None and node.get('name')=='Texture/Pattern/TexturingMode':
+            node.attrib.pop('type',None);node.text=str(1 if texture_mode in (2,3) else texture_mode)
         if node.get('name') in texture_qt_normalized:
             node.attrib.pop('type',None);node.text='true'
         if node.get('name') in texture_qt_ints:
