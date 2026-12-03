@@ -27,9 +27,19 @@ function kernelGeometry(filter: PaintedBlur): KernelGeometry {
   }
   const haloX = 2*filter.halfWidth, haloY = 2*filter.halfHeight
   if (!filter.radius || !filter.sides) return {width: 1, height: 1, haloX, haloY}
-  const vertices = Array.from({length: filter.sides}, (_, i) => {
-    const a = angle + i * 2 * Math.PI / filter.sides
-    return {x: filter.radius * Math.cos(a), y: filter.radius * Math.sin(a)}
+  // Krita builds the iris first, then rotates its vertices with QTransform.
+  const cos = filter.angle === 90 || filter.angle === 270 ? 0
+    : filter.angle === 180 ? -1 : Math.cos(angle)
+  const sin = filter.angle === 90 ? 1
+    : filter.angle === 270 ? -1 : filter.angle === 180 ? 0 : Math.sin(angle)
+  const step = 2 * Math.PI / filter.sides
+  const diameter = 2 * filter.radius
+  let a = 0
+  const vertices = Array.from({length: filter.sides}, () => {
+    const x = .5 * Math.cos(a), y = .5 * Math.sin(a)
+    a += step
+    return {x: x * (cos * diameter) - y * (sin * diameter),
+      y: x * (sin * diameter) + y * (cos * diameter)}
   })
   const minX = Math.min(...vertices.map(v => v.x)), maxX = Math.max(...vertices.map(v => v.x))
   const minY = Math.min(...vertices.map(v => v.y)), maxY = Math.max(...vertices.map(v => v.y))
