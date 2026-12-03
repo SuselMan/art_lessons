@@ -34,7 +34,7 @@ from PIL import Image, ImageChops, PngImagePlugin
 from brush_contract import MAX_PIXELS, clamp, compatibility, descriptor, finalize_identity
 from brush_numeric import numeric, qt_text_int, sensor_curve_mode
 from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_generator
-from sensor_curves import sensor_nodes, effective_curves, sensor_flag
+from sensor_curves import sensor_nodes, effective_curves, sensor_flag, ordered_sensor_controls
 from curve_transfer import native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
 from stroke_input import drawing_angle_flag, drawing_angle_offset
@@ -778,8 +778,9 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         if not 0<=constant<=(5 if option=='Scatter'and allow_scatter_policy else 1):
             notes.append(compatibility(option+'SensorCombination','Nonunit option strength with a combined response requires constant-before-clamp execution; not approximated.','unsupported'))
             return []
-        scaling=[control for control,name in zip(controls,source_ids)if name not in additive_ids and name!='drawingangle']
-        additive=[control for control,name in zip(controls,source_ids)if name in additive_ids]
+        ordered = ordered_sensor_controls(source_ids, controls)
+        scaling = [control for name, control in ordered if name not in additive_ids and name != 'drawingangle']
+        additive = [control for name, control in ordered if name in additive_ids]
         notes.append(compatibility(option+'SensorCombination','Native scaling product/sum/max/min/difference and signed additive sum retained; constant applied before the final size-like clamp; external multiplier is retained exactly once.','supported'))
         combine={'mode':{0:'product',1:'sum',2:'max',3:'min',4:'difference'}[int(mode)],'scaling':scaling,'additive':additive,**({'constant':constant}if constant!=1 else {})}
         if option=='Scatter'and allow_scatter_policy:combine.update(policy='native-scatter-v1',constant=constant)
@@ -2677,8 +2678,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
         controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled')))
         if len(controls)==len(rotation_sensors):
-            additive=[{**c,**({'control':'tiltDirection'}if node.get('id')=='ascension'else{})} for node,c in zip(rotation_sensors,controls) if node.get('id') in ('fuzzy','fuzzystroke','ascension','rotation')]
-            scaling=[c for node,c in zip(rotation_sensors,controls) if node.get('id') not in ('fuzzy','fuzzystroke','ascension','rotation')]
+            ordered = ordered_sensor_controls((node.get('id') for node in rotation_sensors), controls)
+            additive = [{**c, **({'control':'tiltDirection'} if name == 'ascension' else {})}
+                        for name, c in ordered if name in ('fuzzy','fuzzystroke','ascension','rotation')]
+            scaling = [c for name, c in ordered if name not in ('fuzzy','fuzzystroke','ascension','rotation')]
             behavior['rotation']={'follow':0,'random':'none','composition':{'strength':strength,'additive':additive,**({'scaling':scaling} if scaling else {})}}
             curve_mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if curve_mode:behavior['rotation']['composition']['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[curve_mode]
@@ -2694,10 +2697,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             offset=drawing_angle_offset(node);locked=drawing_angle_flag(node,'lockedAngleMode')
             if not -360<=offset<=360:raise ValueError('Invalid DrawingAngle offset')
             composition={'strength':strength,'additive':[],'scaling':[],'absolute':{'locked':locked,'angleOffset':offset,'curve':controls[index]['curve']}}
-            for n,c in zip(rotation_sensors,controls):
-                if n.get('id')=='drawingangle':continue
-                additive=n.get('id')in('fuzzy','fuzzystroke','ascension','rotation')
-                composition['additive'if additive else'scaling'].append({**c,**({'control':'tiltDirection'}if n.get('id')=='ascension'else{})})
+            for sensor_name, c in ordered_sensor_controls((node.get('id') for node in rotation_sensors), controls):
+                if sensor_name == 'drawingangle':
+                    continue
+                group = 'additive' if sensor_name in ('fuzzy','fuzzystroke','ascension','rotation') else 'scaling'
+                composition[group].append({**c, **({'control':'tiltDirection'} if sensor_name == 'ascension' else {})})
             mode=sensor_curve_mode(params.get('RotationcurveMode'))
             if mode:composition['scalingMode']={1:'sum',2:'max',3:'min',4:'difference'}[mode]
             policy={'version':1,'initialDirection':'cursorHistory'}

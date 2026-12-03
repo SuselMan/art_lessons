@@ -4,6 +4,21 @@ PRESSURE = '<params id="pressure"/>'
 IDENTITY = '0,0;1,1;'
 
 
+# KisCurveOption::generateSensors order, independent of the order used to read
+# legacy common curves from XML.
+_SENSOR_ORDER = {
+    name: index for index, name in enumerate((
+        'pressure', 'pressurein', 'tangentialpressure', 'drawingangle',
+        'xtilt', 'ytilt', 'ascension', 'declination', 'rotation', 'fuzzy',
+        'fuzzystroke', 'speed', 'fade', 'distance', 'time', 'perspective',
+    ))
+}
+
+
+def ordered_sensor_controls(ids, controls):
+    return sorted(zip(ids, controls), key=lambda pair: _SENSOR_ORDER.get(pair[0], len(_SENSOR_ORDER)))
+
+
 def sensor_flag(value):
     """Match QVariant's boolean conversion for decoded curve properties."""
     return value is not None and str(value).lower() not in ('', '0', 'false')
