@@ -676,20 +676,14 @@ def image_coverage(image, application=0):
 def lightness_planes(image, definition):
     # Native metadata absence matters: explicit AutoAdjustMidPoint=false
     # suppresses the pre-version2 adjustment migration.
-    version_text=definition.get('AdjustmentVersion','1')
-    version_text=version_text.strip()
-    if re.fullmatch(r'[+-]?[0-9]+',version_text):
-        digits=version_text.lstrip('+-').lstrip('0') or '0'
-        version_value=int(digits) if len(digits)<=10 else 2147483649
-        if version_text.startswith('-'):version_value=-version_value
-        if not -2147483648<=version_value<=2147483647:version_value=0
-    else:version_value=0
+    auto_midpoint = definition.get('AutoAdjustMidPoint')
     return compile_lightness_planes(image,
-        midpoint=int(numeric(definition.get('AdjustmentMidPoint'),127)),
-        brightness=numeric(definition.get('BrightnessAdjustment'),0),
-        contrast=numeric(definition.get('ContrastAdjustment'),0),
-        adjustment_version=version_value,
-        auto_midpoint=enabled(definition.get('AutoAdjustMidPoint')) if definition.get('AutoAdjustMidPoint') is not None else None)
+        midpoint=qt_text_int(definition.get('AdjustmentMidPoint', '127'), narrow=False) & 255,
+        brightness=numeric(definition.get('BrightnessAdjustment'), 0),
+        contrast=numeric(definition.get('ContrastAdjustment'), 0),
+        adjustment_version=qt_text_int(definition.get('AdjustmentVersion', '1'), narrow=False),
+        auto_midpoint=None if auto_midpoint is None else bool(qt_text_int(auto_midpoint, narrow=False)))
+
 
 
 def alpha_mask_image(image, definition):
@@ -2194,17 +2188,17 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 image=Image.merge('RGBA',(gray,gray,gray,alpha))
                 notes.append(compatibility('gray16PngTransparency','Gray16 samples and PNG transparency key are captured before Qt-style 8-bit conversion. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             from filter_mask192 import FILTER192,image_coverage192
+            fixed_gray_mask = kind in ('svg_brush', 'abr_brush')
             if FILTER192.get():
-                native_application=brush_application(definition,[image],resource_has_color=False if kind=='svg_brush' else None)
+                native_application=brush_application(definition,[image],resource_has_color=False if fixed_gray_mask else None)
                 if native_application not in(0,1):raise ValueError('Filter UI excludes HSL brush applications')
                 if native_application==1:
                     image=image_coverage192(image);definition.set('brushApplication','0');definition.set('ColorAsMask','1')
-            svg_mask = kind == 'svg_brush'
-            adjustment_active = not svg_mask and (
+            adjustment_active = not fixed_gray_mask and (
                 image.mode == 'RGBA' if filename.lower().endswith('.gbr')
                 else has_color(image) or image.convert('RGBA').getchannel('A').getextrema()[0] < 255
             )
-            application = brush_application(definition, [image], resource_has_color=False if svg_mask else None)
+            application = brush_application(definition, [image], resource_has_color=False if fixed_gray_mask else None)
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
@@ -2224,11 +2218,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                         or not TIMING195.get() and any(_native_bool(params,k) for k in clock_flags)):
                     raise ValueError('Unsupported IMAGESTAMP erase source scope')
                 image_erase262=True
-            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or svg_mask or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
-            unadjusted_mask=svg_mask or kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
+            if application==1 and engine in('paintbrush','colorsmudge') and (not eraser or engine=='colorsmudge' or image_erase262) and(engine=='colorsmudge'or fixed_gray_mask or image.mode in('RGB','RGBA')):stamp_images=[image.convert('RGBA')]
+            unadjusted_mask=fixed_gray_mask or kind=='png_brush' and filename.lower().endswith('.png') and not adjustment_active
             if (application==2 and engine in ('paintbrush','colorsmudge') and (adjustment_active or unadjusted_mask)) or (application==3 and engine in('paintbrush','colorsmudge')):
                 if unadjusted_mask:
-                    # SVG and opaque gray PNG are MASK resources. An explicit
+                    # SVG, ABR and opaque gray PNG are MASK resources. An explicit
                     # LIGHTNESSMAP or GRADIENTMAP still reaches its dab path, but
                     # KisColorfulBrush ignores adjustments for MASK resources.
                     # Qt5 draws an opaque Grayscale16 image and converts the
@@ -2236,7 +2230,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     # I-to-L conversion saturates almost all 16-bit values.
                     # Limit this to actual gray16 PNG without a transparency
                     # chunk; colored/alpha formats have different Qt paths.
-                    gray16=(not svg_mask and len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
+                    gray16=(not fixed_gray_mask and len(payload)>=26 and payload.startswith(b'\x89PNG\r\n\x1a\n')
                             and payload[24:26]==b'\x10\x00' and image.mode in ('I','I;16','I;16B','I;16L')
                             and 'transparency' not in image.info)
                     if gray16:

@@ -109,6 +109,18 @@ class NativeAbrKpp(unittest.TestCase):
                 self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),1)
                 self.assertEqual(catalog.brushes[0]['source'],'test.kpp')
                 self.assertTrue(any(n['feature']=='abrNativeSample' for n in catalog.brushes[0]['compatibility']))
+    def test_abr_mask_also_supports_explicit_lightness_mapping(self):
+        import tempfile
+        from pathlib import Path
+        from brush_contract import Catalog
+        from krita_import import preset
+        from test_krita import kpp
+
+        definition = '<Brush type="abr_brush" filename="own_2" BrushVersion="2" brushApplication="2"/>'
+        with tempfile.TemporaryDirectory() as tmp:
+            imported = preset(kpp(definition), 'tip.kpp', Catalog(Path(tmp)), {'own.abr': fixture()})
+            self.assertEqual(imported['descriptor']['tip']['material']['kind'], 'lightness')
+
     def test_missing_preset_name_uses_kpp_basename(self):
         import io,tempfile
         from pathlib import Path
