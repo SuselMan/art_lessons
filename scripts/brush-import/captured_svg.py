@@ -92,7 +92,7 @@ QT_SVG_FONT_SIZES = {
     'xx-small': 6.9, 'x-small': 8.3, 'small': 10, 'medium': 12,
     'large': 14.4, 'x-large': 17.3, 'xx-large': 20.7,
 }
-QT_SVG_FONT_UNITS = {'px': 1, 'pc': 1, '%': 1, 'pt': 1.25, 'mm': 3.543307,
+QT_SVG_LENGTH_UNITS = {'px': 1, 'pc': 1, '%': 1, 'pt': 1.25, 'mm': 3.543307,
                      'cm': 35.43307, 'in': 90}
 
 
@@ -152,18 +152,22 @@ def _resolve_relative_weights(root, use_targets):
             node.set('font-weight', str(max(100, min(900, int(value)))))
 
 
+def _qt_svg_length(value, *, convert_units=True):
+    match = re.fullmatch(r'(.+?)(px|pc|%|pt|mm|cm|in)?', value.strip())
+    if not match or not NUMBER.fullmatch(match[1]):
+        raise ValueError('Unsupported Qt SVG length')
+    factor = QT_SVG_LENGTH_UNITS[match[2] or 'px'] if convert_units else 1
+    return float(match[1]) * factor
+
+
 def _font_size(value):
     # QSvgHandler converts font-size to default SVG coordinates before rendering.
     if value in QT_SVG_FONT_SIZES:
         return str(QT_SVG_FONT_SIZES[value])
-    match = re.fullmatch(r'(.+?)(px|pc|%|pt|mm|cm|in)?', value)
-    if not match or not NUMBER.fullmatch(match[1]):
-        raise ValueError('Unsupported SVG font size')
-    size = float(match[1]) * QT_SVG_FONT_UNITS[match[2] or 'px']
+    size = _qt_svg_length(value)
     if not math.isfinite(size) or not 0 < size <= 4096:
         raise ValueError('SVG dimension exceeds limit')
     return str(size)
-
 
 def _style_declarations(text):
     declarations = {}
@@ -391,12 +395,18 @@ def sanitize_svg(data,policy):
             if len(node):
                 raise ValueError('Unsupported SVG image children')
             for attr in ('width', 'height'):
-                raw[attr] = str(_length(raw.get(attr, '')))
+                dimension = raw.get(attr, '')
+                if policy == 'krita-mask-v1':
+                    dimension = str(_qt_svg_length(dimension))
+                raw[attr] = str(_length(dimension))
             if policy == 'krita-mask-v1':
+                # Qt parses the image origin with toDouble, without unit conversion.
                 for attr in ('x', 'y'):
-                    if attr in raw and not NUMBER.fullmatch(raw[attr].strip()):
-                        raise ValueError('Unsupported Krita SVG image coordinates')
-                # QSvgImage draws to the specified rectangle without aspect fit.
+                    if attr in raw:
+                        origin = _qt_svg_length(raw[attr], convert_units=False)
+                        if not math.isfinite(origin) or abs(origin) > 1e7:
+                            raise ValueError('SVG coordinate exceeds limit')
+                        raw[attr] = str(origin)
                 raw['preserveAspectRatio'] = 'none'
         depths[node] = depths.get(parent, -1) + 1
         if depths[node] > 64:
