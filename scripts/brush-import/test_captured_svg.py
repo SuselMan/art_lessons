@@ -1,3 +1,4 @@
+import xml.etree.ElementTree as ET
 import io
 import json
 import base64
@@ -315,7 +316,9 @@ class CapturedSvgTests(unittest.TestCase):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'
          b'<g class="words"><text x="2" y="19" font-size="inherit">Ink</text></g></svg>')
   sanitized, _ = sanitize_svg(raw, 'captured-image-v1')
-  self.assertIn(b'<g font-family="DejaVu Sans" font-size="16">', sanitized)
+  group = ET.fromstring(sanitized).find('{http://www.w3.org/2000/svg}g')
+  self.assertEqual(group.get('font-family'), 'DejaVu Sans')
+  self.assertEqual(float(group.get('font-size')), 16)
   self.assertNotIn(b'font-size="inherit"', sanitized)
 
  def test_krita_svg_font_weight_clamps_numeric_values_and_keeps_small_caps(self):

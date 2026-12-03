@@ -834,6 +834,8 @@ def sanitize_svg(data,policy):
                 raw['marker-mid'] = raw.get('marker-start', 'none')
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
+            if policy == 'krita-mask-v1' and tag in SHAPES and key in TEXT_ATTRS:
+                continue  # A leaf shape cannot use or pass on text styles.
             if key in TEXT_ATTRS and tag in FONT_STYLE_TAGS:
                 original_value = value
                 value = value.strip()
