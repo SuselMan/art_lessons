@@ -77,6 +77,27 @@ class IndependentMask190Tests(unittest.TestCase):
    reason=catalog.skipped[0]['reasons'][0]
    self.assertIn('colorSource: Krita color source pattern',reason)
    self.assertNotIn('masking.colorSource',reason)
+ def test_masking_pattern_fallback_mixes_white_with_black(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{
+      'MaskingBrush/Preset/ColorSource/Type':'pattern',
+      'MaskingBrush/Preset/PressureMix':'true',
+      'MaskingBrush/Preset/MixValue':'.25',
+      'MaskingBrush/Preset/MixUseCurve':'false',
+   })
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   child=root['behavior']['dual']['brush']
+   self.assertNotIn('colorMix',root['behavior'])
+   self.assertEqual(child['behavior']['colorMix'],{
+      'version':2,'value':.25,'dynamic':{'control':'off','minimum':0,'jitter':0},
+   })
+   lib=catalog.write()
+   env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+   path=Path(tmp)/'mask-mix.grafetto-brushes.json';path.write_text(json.dumps(env))
+   portable=convert.Catalog(Path(tmp)/'portable')
+   convert.portable_bundle(path,portable)
+   self.assertEqual(portable.brushes,catalog.brushes)
  def test_unused_master_coefficient_does_not_reject_absolute_child_size(self):
   for master in ('false','true'):
    for ratio in ('1','9','0.001'):

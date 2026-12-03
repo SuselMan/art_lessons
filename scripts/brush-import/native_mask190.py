@@ -189,6 +189,7 @@ def lower_pair(data,name,catalog,external,impl,options,*,revision=190,scope=inde
     # The native child receives the full prefixed Pixel properties, including
     # texture Strength saved outside the masking options panel.
     child_options={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter','Texture/Strength/'}
+    if revision==190:child_options.add('Mix')
     for key,value in child_params.items():
         if key.startswith('Pressure')and enabled(value)and key[8:]not in child_options:raise ValueError('Active option outside supported native masking options: '+key)
     if any(enabled(child_params.get(k))for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')

@@ -857,7 +857,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const mix=usesPattern ? undefined : behavior?.colorMix
   let sourceColor=color
   if(mix&&!options.geometryOnly){
-    const background=state.execution?.brushSource?.background
+    const background=mask190Role(brush,state.execution)==='child' ? [0,0,0,255] : state.execution?.brushSource?.background
     if(!background||background[3]!==255)throw Error('Pixel Color Mix requires a captured opaque background')
     // KisMixOption: computeSizeLikeValue(); v1 keeps the pressure-only form.
     const factor=clamp(mix.version===2?mix.value*brushDynamicValue(mix.dynamic,directionalDab,state,rand(0xc2000)):mix.value*curveAt(mix.pressure,dab.pressure))

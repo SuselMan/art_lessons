@@ -633,7 +633,11 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     color_source=mix_behavior.get('colorSource') if isinstance(mix_behavior,dict) else None
     patterned_mix=(mix is not None and descriptor.get('version')==290 and isinstance(color_source,dict)
                    and color_source.get('kind') in ('pattern','lockedPattern'))
-    if mix is not None and descriptor.get('version')!=197 and not patterned_mix:raise ValueError('Color Mix requires Pixel197 or a Pixel290 pattern fallback')
+    from independent_mask190 import validate_independent_mask190
+    masking_mix=(mix is not None and parent is not None and descriptor.get('version')==190
+                 and validate_independent_mask190(descriptor,parent))
+    if mix is not None and descriptor.get('version')!=197 and not patterned_mix and not masking_mix:
+        raise ValueError('Color Mix requires Pixel197, a Pixel290 pattern fallback or a validated masking component')
     if descriptor.get('version')==197 or patterned_mix:
         tip=descriptor.get('tip',{});render=mix_behavior.get('rendering',{}) if isinstance(mix_behavior,dict) else {}
         if (parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or not isinstance(tip,dict)
@@ -704,7 +708,6 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
         for family in ('sketch','spray'):
             config=descriptor.get(family)
             if isinstance(config,dict)and('precision'in config or 'simpleGeometry'in config or 'composite'in config or config.get('maskSignal')=='native-dab-v1'):raise ValueError('Native194 family metadata cannot upgrade historical versions')
-    from independent_mask190 import validate_independent_mask190
     tip_for_alignment=descriptor.get('tip',{});threshold_for_alignment=tip_for_alignment.get('alphaThreshold',{}) if isinstance(tip_for_alignment,dict) else {}
     if descriptor.get('version')==211 or isinstance(threshold_for_alignment,dict) and 'alignment'in threshold_for_alignment:
         from pixel_alignment import pixel_alignment211_scope

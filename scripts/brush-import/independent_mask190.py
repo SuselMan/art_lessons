@@ -22,11 +22,13 @@ def component190(d,root=False,revision=190):
         from pixel_alignment import pixel_alignment_tip
         if revision!=190 or not pixel_alignment_tip(tip):return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
+    if root and 'colorMix' in b:return False
     if not root:
         texture=d.get('texture')
         if 'wet' in d or d.get('paperInteraction')!=0:return False
         if 'texture' in d and (revision==260 or not isinstance(texture,dict) or not any(isinstance(texture.get(key),dict) for key in ('application','material'))):return False
-        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision'}or b.get('erase')is True:return False
+        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision','colorMix'}or b.get('erase')is True:return False
+        if 'colorMix' in b and (revision!=190 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
         targets={'size','angle','roundness','scatter','flow','opacity'}
         if texture is not None:targets.add('grainDepth')
         if alignment:targets.add('sharpness')
@@ -112,7 +114,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         if ((parent is not None and not owns_pixel_precision_child(parent, d))
                 or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision'])):
             raise ValueError('Invalid native190/195 precision scope')
-    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorOrder','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision'}:raise ValueError('Unknown190 behavior field')
+    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorOrder','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision','colorMix'}:raise ValueError('Unknown190 behavior field')
     # Generic leaf/compound validator retains native curve/constant ordering.
     if any(key not in d for key in('sizeByPressure','flowByPressure','opacityByPressure')):raise ValueError('Missing190 pressure curve')
     for key in('sizeByPressure','flowByPressure','opacityByPressure'):
@@ -135,6 +137,18 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
                    and 'dual' not in b and isinstance(b.get('spacing'), dict)
                    and set(b['spacing']) == {'mode','coefficient','isotropic'}
                    and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
+    if 'colorMix' in b:
+        mix=b['colorMix']
+        if (parent is None or d['version']!=190 or not isinstance(mix,dict)
+                or type(mix.get('value')) not in (int,float) or not 0<=mix['value']<=1):
+            raise ValueError('Invalid masking colour Mix')
+        if mix.get('version')==1 and set(mix)=={'version','value','pressure'}:
+            dynamics_validator([{'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
+        elif (mix.get('version')==2 and set(mix)=={'version','value','dynamic'}
+              and isinstance(mix['dynamic'],dict) and 'policy' not in (mix['dynamic'].get('combine') or {})):
+            dynamics_validator([mix['dynamic']])
+        else:
+            raise ValueError('Invalid masking colour Mix control')
     validate_behavior190(b,dynamics_validator,native195=native195,wide_deform=wide_deform,marker=native195 and d.get('tip',{}).get('profile',{}).get('kind')=='circleBand')
     if role_validator:profile_validator(d,parent=parent,texture191=True)
     else:profile_validator(d,parent=parent)

@@ -24,6 +24,13 @@ function pair() {
   return {root,child,primary,execution:mask190ChildExecution(root,primary)!}
 }
 const point=(x=0,y=0):Dab=>({x,y,size:4,sourceSize:4,sourceScale:1,pressure:.5,tiltX:0,tiltY:0,sourceTwist:0,sourceTangentialPressure:.5,sourceAngle:Math.PI/2,normalizedSpeed:.25,aspectRatio:1,angle:0,opacity:1,t:0})
+it('mixes white with mask black independently of the author background',()=>{
+ const {child,execution}=pair()
+ child.behavior!.colorMix={version:2,value:.25,dynamic:{control:'off',minimum:0,jitter:0}}
+ const state=beginBrushBehavior(point(),{...execution,brushSource:{version:1,background:[255,0,0,255]}})
+ const [stamp]=behaviorStampsForDab(child,point(),state,[1,1,1])
+ expect(stamp.color).toEqual([64/255,64/255,64/255])
+})
 it('validates whole roles once and keeps the author hot path independent of descriptor resource scans',()=>{
  const {root,child,primary}=pair()
  expect(hasIndependentMask190Scope(root)).toBe(true)
