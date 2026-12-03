@@ -26,7 +26,7 @@ class CommonSensorCurves(unittest.TestCase):
                 self.assertEqual([c['curve'] for c in controls], [native_transfer("0,1;1,0;"), [[0,0],[1,1]]])
 
     def test_duplicate_sensor_uses_last_value_and_proposes_common_curve(self):
-        definition = ('<params id="sensorslist"><ChildSensor id="pressure"/>'
+        definition = ('<params id="sensorslist">' + '<ChildSensor id="pressure"/>' * 40 +
                       '<ChildSensor id="speed"/><ChildSensor id="pressure">'
                       '<curve>0,1;1,0;</curve></ChildSensor></params>')
         params = {'SizeSensor': definition}

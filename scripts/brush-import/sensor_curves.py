@@ -30,11 +30,11 @@ def sensor_nodes(params, option, parse_xml, *, definition=None):
     root = parse_xml(definition or PRESSURE)
     if 'sensorslist' in definition:
         children = root.findall('ChildSensor')
-        if len(children) > 32:
-            raise ValueError('Krita sensor count limit')
         # KisKritaSensorPack rereads a repeated ID into the same sensor.
         # Keep the last occurrence in XML order for the proposed common curve.
         last = {node.get('id'): index for index, node in enumerate(children)}
+        if len(last) > len(_SENSOR_ORDER):
+            raise ValueError('Krita distinct sensor count limit')
         nodes = [node for index, node in enumerate(children) if last[node.get('id')] == index]
     else:
         nodes = [root]
