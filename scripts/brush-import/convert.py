@@ -1464,7 +1464,7 @@ def portable_bundle(path,catalog):
         for section in ('dynamics','modulations'):
             controls=behavior.get(section,{}) if isinstance(behavior,dict) else {}
             if isinstance(controls,dict) and 'softness' in controls:
-                ordered_gaussian = (section == 'modulations' and tip.get('profile', {}).get('kind') == 'gaussian'
+                ordered_gaussian = (section == 'modulations' and tip.get('profile', {}).get('kind') in ('gaussian', 'gaussian2D')
                                     and behavior.get('sequentialRandom', {}).get('policy') == 'opacityFlow')
                 if d.get('model') != 'stamp' or (not ordered_gaussian and
                         tip.get('profile', {}).get('kind') not in ('standard', 'radialCurveSoftness', 'curveRectangleSoftness')):

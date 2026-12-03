@@ -769,7 +769,8 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===191&&!texture191)return false
     const hatching265Child=hasHatchingMaskWash265Candidate(maskRoot)&&record(maskRoot)&&record(maskRoot.behavior)&&record(maskRoot.behavior.dual)&&maskRoot.behavior.dual.brush===d
     const mask190=particle212||particle212Child||hatching265||hatching265Child||native202||stationaryComponent||hasIndependentMask190Scope(d)||isIndependentMask190Component(maskRoot,d)||isSketchSpray194Component(maskRoot,d)||texture191||native194
-    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&d.version!==258&&!hasPixelPressureIn231Scope(d)&&!(maskRoot===undefined&&(hasAdapterSensor872Scope(d)||hasRecordedPen188Scope(d)))||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
+    const orderedPixel = maskRoot === undefined && record(d.behavior) && record(d.behavior.sequentialRandom) && d.behavior.sequentialRandom.policy === 'opacityFlow'
+    if((d.version===190||d.version===260)&&!mask190||usesNativeMask190Controls(d.behavior)&&!mask190&&!stationary195&&d.version!==258&&!hasPixelPressureIn231Scope(d)&&!orderedPixel&&!(maskRoot===undefined&&(hasAdapterSensor872Scope(d)||hasRecordedPen188Scope(d)))||record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.sizePolicy!==undefined&&!mask190)return false
     if(!mask190&&!stationary195&&d.version!==273&&d.version!==258&&(d.version===188||usesRecordedPen188Controls(d.behavior)&&!(maskRoot===undefined&&hasAdapterSensor872Scope(d)))&&!hasRecordedPen188Scope(d))return false
     if(d.version===187&&!hasIndependentChildAbsoluteSize187Scope(d))return false
     if(d.version===189&&!hasLockedChildAbsoluteSize189Scope(d))return false

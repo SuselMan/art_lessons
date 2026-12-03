@@ -375,6 +375,33 @@ describe('sequential Pixel opacity and flow', () => {
 
 })
 
+it('combines a single Fuzzy rotation draw with the maximum pressure so far', () => {
+  const pixel: BrushDescriptor = {
+    ...brush,
+    version:33,
+    scatter:undefined,
+    behavior:{
+      version:2,
+      rotation:{follow:0, random:'none', composition:{
+        strength:1,
+        additive:[{control:'random', minimum:0, jitter:0}],
+        scaling:[{control:'pressureIn', minimum:0, jitter:0}],
+      }},
+      sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+    },
+  }
+  const inputs = unpackDabs(packDabs([.25, 1, .25].map((pressure,i) => ({...dab(i), pressure}))))
+  let replay = state(inputs[0])
+  const random = new KritaRandomSource(seeds.sequentialSeed)
+  for (const [i, input] of inputs.entries()) {
+    replay = structuredClone(replay)
+    const pressure = i === 0 ? input.pressure : 1
+    const fuzzy = random.generateNormalized()
+    expect(behaviorStampsForDab(pixel,input,replay,rgb)[0].angle).toBeCloseTo(-Math.PI + 2*Math.PI*(fuzzy-pressure))
+    expect(replay.sequentialRandom).toEqual(random.snapshot())
+  }
+})
+
 describe('ordered Pixel spacing refreshes', () => {
   it('records refresh draws on the next request and replays across packed chunks', () => {
     const fuzzy = {control:'random' as const, minimum:0, jitter:0}

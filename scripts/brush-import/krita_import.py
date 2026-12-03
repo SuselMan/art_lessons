@@ -2621,6 +2621,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('ratioDynamics','Native local-Y ratio and independent sensors retained; Grafetto minimum roundness .02 and maximum aspect20 approximate near-zero native ratios.'))
     rotation_decoded=False
     rotation_static=False
+    ordered_rotation_pressure_in = False
     root_pixel_pen = engine == 'paintbrush' and depth == 0 and not enabled(params.get('MaskingBrush/Enabled'))
     if enabled(params.get('PressureRotation'))and not enabled(params.get('RotationUseCurve','true')):
         # Native checked Rotation with UseCurve=false has no sensor components:
@@ -2630,9 +2631,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RotationConstant','Checked Rotation with a disabled sensor curve retains its native constant half-turn; saved sensor data is inactive.','supported'))
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
         rotation_sensors=sensor_nodes(params, 'Rotation', xml)
-        rotation_pressure_in = root_pixel_pen and all(
-            node.get('id') != 'fuzzy' for node in rotation_sensors
-        )
+        rotation_sensor_ids = {node.get('id') for node in rotation_sensors}
+        ordered_rotation_pressure_in = (root_pixel_pen and {'fuzzy', 'pressurein'} <= rotation_sensor_ids
+                                        and not rotation_sensor_ids & {'rotation', 'tangentialpressure'})
+        rotation_pressure_in = root_pixel_pen and ('fuzzy' not in rotation_sensor_ids or ordered_rotation_pressure_in)
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
@@ -3638,14 +3640,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
     pressurein_rotation = any(c.get('control') == 'pressureIn' for c in behavior.get('rotation', {}).get('composition', {}).get('scaling', []))
-    if (pressurein_controls or pressurein_colors or pressurein_rotation and d['version']!=188) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
+    if (pressurein_controls or pressurein_colors or pressurein_rotation and not ordered_rotation_pressure_in and d['version']!=188) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
         old_version=d['version'];d['version']=231
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version
-            if pressurein_rotation and old_version!=188:
+            if pressurein_rotation and not ordered_rotation_pressure_in and old_version!=188:
                 composition = behavior['rotation'].pop('composition')
                 if 'absolute' in composition:
                     behavior.pop('strokeInput', None)
@@ -3922,6 +3924,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     behavior.pop('modulations')
             if capture_scatter_angle:
                 behavior.pop('strokeInput')
+    if (ordered_rotation_pressure_in and pressurein_rotation
+            and behavior.get('sequentialRandom', {}).get('policy') != 'opacityFlow'):
+        composition = behavior['rotation']['composition']
+        composition['scaling'] = [control for control in composition['scaling'] if control['control'] != 'pressureIn']
+        note = compatibility('pressureIn231', 'Fuzzy Rotation can retain PressureIn only in the ordered root Pixel scope.', 'unsupported')
+        notes.append(note)
+        warnings.append(note['feature'] + ': ' + note['detail'])
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:
