@@ -866,7 +866,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.activeTexture(gl.TEXTURE6)
       gl.bindTexture(gl.TEXTURE_2D,hatchCopyMask?.texture ?? secondaryState?.tile(tile.buffer).texture ?? paper.texture)
       gl.uniform1i(c.u_secondaryCoverage,6)
-      gl.uniform1f(c.u_hatchCopyMask,hatchCopyMask?1:0)
+      if (c.u_hatchCopyMask != null) gl.uniform1f(c.u_hatchCopyMask,hatchCopyMask?1:0)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
       gl.uniform1f(c.u_secondaryEnabled,secondaryState?1:0)
       gl.uniform1f(c.u_secondaryGrayA,secondaryState&&(brush.version===190||brush.version===260||brush.version===265||usesNativePixelMaterials(brush)||brush.version===194||brush.version===195||brush.version===212)?1:0)

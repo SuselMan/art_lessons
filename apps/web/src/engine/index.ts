@@ -2456,7 +2456,7 @@ export class PencilEngine implements PencilEngineAPI {
     bakeDabOpacity(baked,input.speed,op.tool,op.preset,settings.opacity,input.baseSize,root.spacingFactor)
     this._paintDabs(target,baked.map(codecDab),op.tool,op.preset,op.color,op.userId,undefined,undefined,op.strokeId,op.washId,op.wet,mottleSeedFromStrokeId(op.strokeId),spreadSettle,input.kind==='end',undefined,brushExecutionContext(op.brushRandom,op.brushSource),childInput)
   }
-  private _captureGeneratorInput264(input: GeneratorInput264): Dab[] {
+  private _captureGeneratorInput264(input: GeneratorInput264): Dab[] | undefined {
     const capture=this._generatorInput264
     const first=this._generatorLiveOffset264===0 ? capture?.snapshot()[0]?.sampler : undefined
     capture?.append(input)
@@ -2477,7 +2477,7 @@ export class PencilEngine implements PencilEngineAPI {
           ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})})
       }
     }
-    return this._generatorChildSampler264?.generatorRawPoint264(input.kind,input.x,input.y,input.pressure,input.tiltX,input.tiltY,input.baseSize,input.speed,input.normalizedSpeed,input.time,{...(input.sourceTwist===undefined?{}:{sourceTwist:input.sourceTwist}),...(input.sourceTangentialPressure===undefined?{}:{sourceTangentialPressure:input.sourceTangentialPressure})})??[]
+    return this._generatorChildSampler264?.generatorRawPoint264(input.kind,input.x,input.y,input.pressure,input.tiltX,input.tiltY,input.baseSize,input.speed,input.normalizedSpeed,input.time,{...(input.sourceTwist===undefined?{}:{sourceTwist:input.sourceTwist}),...(input.sourceTangentialPressure===undefined?{}:{sourceTangentialPressure:input.sourceTangentialPressure})})
   }
   /** (#573) The last dab of the gesture's previous chunk, once
    *  _flushStrokeChunk has emptied _strokeDabs — so the next batch still
@@ -8205,7 +8205,7 @@ export class PencilEngine implements PencilEngineAPI {
     const childMove264=this._captureGeneratorInput264({kind:'move',x,y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:sourceTime,...(normalizedSpeed===undefined?{}:{normalizedSpeed}),...pen})
     const dabs = this._dabs.continueStroke(x, y, e.pressure, e.tiltX, e.tiltY, this._physicalSize, e.speed,normalizedSpeed,sourceTime,pen)
     let painted = false
-    if (dabs.length || childMove264.length) {
+    if (dabs.length || childMove264?.length) {
       const t0 = performance.now()
       this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childMove264)
       painted = true
@@ -8323,7 +8323,7 @@ export class PencilEngine implements PencilEngineAPI {
     const t0 = this._debug ? performance.now() : 0
     const held=this._airbrushInput
     const finalTime=capturedTime??(this._dabs.timing?this._timedElapsed():e.timeStamp-this._strokeStartTimestamp)
-    const childEnd264=!catchupDone && held && !e.cancelled?this._captureGeneratorInput264({kind:'move',x:held.x,y:held.y,pressure:held.pressure,tiltX:held.tiltX,tiltY:held.tiltY,baseSize:this._physicalSize,speed:0,normalizedSpeed:0,time:finalTime,...captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)}):[]
+    const childEnd264=!catchupDone && held && !e.cancelled?this._captureGeneratorInput264({kind:'move',x:held.x,y:held.y,pressure:held.pressure,tiltX:held.tiltX,tiltY:held.tiltY,baseSize:this._physicalSize,speed:0,normalizedSpeed:0,time:finalTime,...captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)}):undefined
     const dabs = !catchupDone && held && !e.cancelled ? this._dabs.continueStroke(held.x,held.y,held.pressure,held.tiltX,held.tiltY,this._physicalSize,0,0,finalTime,captureLatchedRecordedPenInput(this._dabs.recordedPen188,held)) : []
     this._captureGeneratorInput264({kind:'end',x:e.x,y:e.y,pressure:e.pressure,tiltX:e.tiltX,tiltY:e.tiltY,baseSize:this._physicalSize,speed:e.speed,time:finalTime})
     dabs.push(...this._dabs.endStroke(this._physicalSize, e.speed))
@@ -8353,7 +8353,7 @@ export class PencilEngine implements PencilEngineAPI {
       applyWatercolorPooling(dabs, e.speed, ribbonProfileFor('watercolor', this._strokePreset).waterLevel)
       appendWatercolorLift(dabs, this._strokeChunkTail ? [this._strokeChunkTail, ...this._strokeDabs] : this._strokeDabs)
     }
-    if (dabs.length || childEnd264.length) this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childEnd264)
+    if (dabs.length || childEnd264?.length) this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childEnd264)
     const grid=this._gridAuthor
     if(grid?.committed&&this._authorInput.isParked){
       grid.finalizeEnd=()=>this._completeAuthorEnd(e,layerId,dabs,strokeEndSample,t0)
