@@ -639,14 +639,23 @@ def integer_image_sampling(image, application, asset_size):
 def brush_application(definition, images, *, resource_has_color=None):
     """KisPredefinedBrushFactory legacy precedence, independent format reader."""
     colorful = resource_has_color if resource_has_color is not None else any(has_color(image) for image in images)
-    legacy=lambda: 0 if numeric(definition.get('ColorAsMask','1'))!=0 or not colorful else 1
+    def legacy():
+        force_mask = qt_text_int(definition.get('ColorAsMask', '1'), narrow=False)
+        return 0 if force_mask or not colorful else 1
+
+    def dom_int(text):
+        # KisDomUtils retries with QLocale::German after QString::toInt.
+        if re.fullmatch(r'[+-]?[0-9]{1,3}(?:\.[0-9]{3})+', text.strip()):
+            text = text.replace('.', '')
+        return qt_text_int(text, narrow=False)
+
     if definition.get('preserveLightness') is not None:
-        return 2 if numeric(definition.get('preserveLightness'))!=0 else legacy()
+        return 2 if dom_int(definition.get('preserveLightness')) else legacy()
     if definition.get('brushApplication') is not None:
-        value=numeric(definition.get('brushApplication'),-1)
-        if value not in (0,1,2,3):
+        value = dom_int(definition.get('brushApplication'))
+        if value not in (0, 1, 2, 3):
             raise ValueError('Unsupported Krita brush application')
-        return int(value)
+        return value
     if definition.get('ColorAsMask') is not None:
         return legacy()
     return 1 if colorful else 0

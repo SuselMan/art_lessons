@@ -40,6 +40,19 @@ class AlphaMaskTests(unittest.TestCase):
         cases=[({},colored,1),({},gray,0),({'ColorAsMask':'1'},colored,0),({'ColorAsMask':'0'},colored,1),({'ColorAsMask':'0'},gray,0),({'brushApplication':'3'},colored,3),({'preserveLightness':'1','brushApplication':'0','ColorAsMask':'1'},gray,2),({'preserveLightness':'0','brushApplication':'2','ColorAsMask':'1'},colored,0)]
         for attrs,image,expected in cases:
             self.assertEqual(brush_application(ET.Element('Brush',attrs),[image]),expected)
+    def test_application_uses_qt_integers_and_legacy_german_fallback(self):
+        image = Image.new('RGB', (1, 1), (20, 50, 90))
+        cases = [
+            ({'brushApplication': '3e0'}, 0),
+            ({'brushApplication': '4294967299'}, 0),
+            ({'preserveLightness': '0.5', 'ColorAsMask': '0'}, 1),
+            ({'preserveLightness': '1.000'}, 2),
+            ({'ColorAsMask': '1.000'}, 1),
+        ]
+        for attrs, expected in cases:
+            with self.subTest(attrs=attrs):
+                self.assertEqual(brush_application(ET.Element('Brush', attrs), [image]), expected)
+
     def test_gih_applies_mask_semantics_to_every_rgba_frame(self):
         pipe=b'Authored\n2 dim:1 rank0:2 sel0:incremental\n'+rgba_gbr(bytes([255,255,255,255]))+rgba_gbr(bytes([0,0,0,255]))
         with tempfile.TemporaryDirectory() as tmp:
