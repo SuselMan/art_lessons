@@ -352,14 +352,18 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
   const p=state.worldDistancePoint
   return (state.worldDistance??0)+(p?Math.hypot(dab.x-p.x,dab.y-p.y):0)
 }
+function nextSequentialRandom(state: BrushBehaviorState): number {
+  const source = state.sequentialRandom
+    ? KritaRandomSource.restore(state.sequentialRandom)
+    : new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed)
+  const random = source.generateNormalized()
+  state.sequentialRandom = source.snapshot()
+  return random
+}
 export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number, tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
   if (!d)
     return 1
-  if(state.markerRandom && d.control==='random'){
-    const source=state.sequentialRandom?KritaRandomSource.restore(state.sequentialRandom):new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed)
-    random=source.generateNormalized()
-    state.sequentialRandom=source.snapshot()
-  }
+  if(state.markerRandom && d.control==='random') random=nextSequentialRandom(state)
   if(d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')random=sourceTimeRandomValue(d.randomSource,state.execution?.brushRandom?.strokeSeed,dab.sourceTime)
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){
@@ -627,6 +631,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const sensorGeometry=!!brush.tip.animation?.geometry&&(dimensions||brush.tip.animation.mode==='angular'||brush.tip.animation.mode==='xtilt'||brush.tip.animation.mode==='ytilt')
   if(!mask190&&!hatchingGih&&sensorGeometry&&(brush.version<118||brush.tip.animation!.frames.length<2||(brush.scatter?.radius??0)>0||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.imageSampling||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>brush[k as keyof BrushDescriptor]!==undefined&&(k!=='tangentNormal'||!(tangentColorWash||tangentLightnessGih)))||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'&&!tangentColorWash&&!hasPixelGradientWash138Scope(brush)&&!(pixelFrameWash&&behavior.rendering.accumulation==='alphaDarken')||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0))throw Error('Sensor GIH geometry requires118 alpha without positional scatter')
   const native=!!behavior?.sequentialRandom
+  const opacityFlow = behavior?.sequentialRandom?.policy === 'opacityFlow'
   if(native || behavior?.strokeInput || dimensions) {
     assertBrushExecutionContext(brush,state.execution)
     assertBrushSourceInputs(brush,[dab],undefined,state.execution)
@@ -745,7 +750,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       state.previous={...dab}
       return []
     }
-    if(!options.geometryOnly) {
+    if(!options.geometryOnly && !opacityFlow) {
       const snapshot=state.sequentialRandom ?? new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed).snapshot()
       if(behavior?.sequentialRandom?.policy==='scatterAxes') {
         const source=KritaRandomSource.restore(snapshot),placement=behavior.scatter?.placement
@@ -757,7 +762,13 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       }
     }
   }
-  let opacityScale = dynamic('opacity', 15) * (t ? 1 - t.opacity * (1 - taper) : 1)
+  const fuzzyResponse = (target: 'opacity' | 'flow') => {
+    const control = behavior?.modulations?.[target]?.[0]
+    return options.geometryOnly || !control ? 1 : brushDynamicValue(control, directionalDab, state, nextSequentialRandom(state))
+  }
+  const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
+  const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
+  let opacityScale = opacity * (t ? 1 - t.opacity * (1 - taper) : 1)
   const mix=behavior?.colorMix
   let sourceColor=color
   if(mix&&!options.geometryOnly){
@@ -872,7 +883,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const hasColor = behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness
     return {
       ...stamp, ...(mirroredAngleOffset ? { angle: stamp.angle + mirroredAngleOffset } : {}), ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:behavior?.precision&&brush.tip.animation?{frameIndex:index}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
-      flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * dynamic('flow', 22 + i * 8) * Math.exp(-state.distance*(behavior?.falloff??0)*4),
+      flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * (sequentialFlow ?? dynamic('flow', 22 + i * 8)) * Math.exp(-state.distance*(behavior?.falloff??0)*4),
       ...(brush.hatching?{hatching:hatchingPlacement(brush.hatching,Object.fromEntries((['angle','cross','separation','thickness']as const).map((key,j)=>[key,(brush.hatching!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(0xf6000+j*16+i)),1)]))as {angle:number;cross:number;separation:number;thickness:number})}:{}),
       ...(lightness===undefined?{}:{lightnessStrength:lightness}),
       ...(dualLightness===undefined?{}:{dualLightnessStrength:dualLightness}),

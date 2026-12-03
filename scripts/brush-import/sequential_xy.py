@@ -55,6 +55,44 @@ def compatible(brush, *, allow_axes=False):
     return all(isinstance(d,dict) and not d.get('combine') and d.get('control') not in ('random','strokeRandom') and exact_number(d.get('jitter'),0) for d in controls)
 
 
+def opacity_flow_compatible(brush):
+    """Only Opacity and Flow can draw from the per-dab stream in this scope."""
+    behavior, tip = brush.get('behavior', {}), brush.get('tip', {})
+    if not isinstance(tip, dict) or not isinstance(behavior, dict):
+        return False
+    profile = tip.get('profile')
+    if not isinstance(profile, dict):
+        return False
+    if (type(brush.get('version')) is not int or brush['version'] < 33 or brush.get('model') != 'stamp' or not exact_number(brush.get('paperInteraction'), 0)
+            or tip.get('kind') != 'round' or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'
+            or profile.get('kind') != 'gaussian' or profile.get('antialias')):
+        return False
+    if any(key in brush for key in ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid',
+                                      'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite')):
+        return False
+    if any(key in tip for key in ('mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry')):
+        return False
+    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput'}:
+        return False
+    rendering, spacing = behavior.get('rendering'), behavior.get('spacing', {})
+    if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
+        return False
+    spacing = spacing.get('dynamics', [])
+    if not isinstance(spacing, list) or any(
+        not isinstance(control, dict) or control.get('control') not in ('pressure', 'off')
+        or 'combine' in control or not exact_number(control.get('jitter'), 0)
+        for control in spacing
+    ):
+        return False
+    modulation = behavior.get('modulations')
+    return isinstance(modulation, dict) and bool(modulation) and all(
+        target in ('opacity', 'flow') and isinstance(controls, list) and len(controls) == 1
+        and isinstance(controls[0], dict) and controls[0].get('control') == 'random'
+        and not {'randomSource', 'combine'}.intersection(controls[0]) and exact_number(controls[0].get('jitter'), 0)
+        for target, controls in modulation.items()
+    )
+
+
 def validate_policy(brush, depth=0):
     behavior=brush.get('behavior',{})
     if not isinstance(behavior,dict) or 'sequentialRandom' not in behavior: return
@@ -62,6 +100,8 @@ def validate_policy(brush, depth=0):
     if (type(behavior.get('version')) is not int or behavior['version']!=2
             or not isinstance(policy,dict) or set(policy)!={'version','kind','policy'}
             or type(policy.get('version')) is not int or policy['version']!=1
-            or policy.get('kind')!='qt5Taus88' or policy.get('policy')!='scatterXY'
-            or depth!=0 or not compatible(brush)):
-        raise ValueError('Invalid or incompatible portable sequential XY policy')
+            or policy.get('kind')!='qt5Taus88'
+            or depth != 0
+            or not (policy.get('policy') == 'scatterXY' and compatible(brush)
+                    or policy.get('policy') == 'opacityFlow' and opacity_flow_compatible(brush))):
+        raise ValueError('Invalid or incompatible portable sequential random policy')

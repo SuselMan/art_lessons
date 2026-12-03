@@ -27,6 +27,18 @@ class SequentialXYTests(unittest.TestCase):
         normalized=copy.deepcopy(new);normalized['descriptor'].pop('id');normalized['descriptor'].pop('version');normalized['descriptor']['behavior'].pop('sequentialRandom')
         original=copy.deepcopy(old);original['descriptor'].pop('id');original['descriptor'].pop('version')
         self.assertEqual(normalized,original)
+    def test_root_pixel_fuzzy_opacity_and_flow_share_the_request_stream(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PressureFlow': 'true', 'FlowUseCurve': 'true', 'FlowSensor': '<params id="fuzzy"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        self.assertNotIn('sequentialRandom', self.brush({**params, **PARAMS})['descriptor']['behavior'])
+
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
                       {'brush_definition':PARAMS['brush_definition'].replace('antialiasEdges="0"','antialiasEdges="1"')},

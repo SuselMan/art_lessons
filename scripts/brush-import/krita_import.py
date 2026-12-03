@@ -37,6 +37,7 @@ from legacy_radius872 import auto_generator_diameter, dom_double, legacy_radius_
 from sensor_curves import sensor_nodes, effective_curves, sensor_flag, ordered_sensor_controls
 from curve_transfer import native_sensor_transfer,native_transfer,scaled_curve
 from sequential_xy import compatible as sequential_xy_compatible
+from sequential_xy import opacity_flow_compatible
 from stroke_input import drawing_angle_fan, drawing_angle_flag, drawing_angle_offset
 from stroke_input import source_policy as stroke_input_policy,independent_drawing_angle_pair,validate_independent_pair_assets
 from krita_texture import native_pattern_size, pattern_has_alpha, preprocess_texture, resample_pattern
@@ -3865,6 +3866,18 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and source_metric is not None and d['tip'].get('kind') == 'bitmap'
             and 'imageSampling' not in d['tip'] and 'geometry' not in d['tip'].get('animation', {})):
         precision_source[_masking_painter, d['tip']['mask']] = source_metric
+    if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
+            and 'sequentialRandom' not in behavior
+            and not any(note['status'] == 'unsupported' for note in notes)
+            and not any(key.endswith('Sensor') and key not in ('OpacitySensor', 'FlowSensor')
+                        and 'fuzzy' in value for key, value in params.items()
+                        if isinstance(key, str) and isinstance(value, str))):
+        previous_version = d['version']
+        d['version'] = max(previous_version, 33)
+        if opacity_flow_compatible(d):
+            behavior['sequentialRandom'] = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
+        else:
+            d['version'] = previous_version
     result={'descriptor':finalize_identity(d,data),'name':root.get('name') or PurePosixPath(name).stem,'source':PurePosixPath(name).name,'warnings':warnings,'compatibility':notes}
     result['preview'] = author_preview
     if source_size is not None:

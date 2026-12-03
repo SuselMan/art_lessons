@@ -98,3 +98,32 @@ describe('explicit per-request sequential XY',()=>{
     expect(b.sequentialRandom).toBeUndefined()
   })
 })
+
+describe('sequential Pixel opacity and flow', () => {
+  it('uses Opacity then Flow without drawing during spacing probes or rejected requests', () => {
+    const fuzzy = {control:'random', minimum:0, jitter:0} as const
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version: 33,
+      scatter: undefined,
+      behavior: {
+        version: 2,
+        spacing: brush.behavior!.spacing,
+        modulations: {opacity: [fuzzy], flow: [fuzzy]},
+        sequentialRandom: {version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = dab()
+    const stroke = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    brushSourceSpacingAxes(pixel,input,stroke,{mode:'diameter',coefficient:1},1,0)
+    expect(behaviorStampsForDab(pixel,dab(0,0),stroke,rgb)).toEqual([])
+    expect(stroke.sequentialRandom).toBeUndefined()
+    for (let request = 0; request < 2; request++) {
+      const [stamp] = behaviorStampsForDab(pixel,input,stroke,rgb)
+      expect(stamp.opacityScale).toBe(random.generateNormalized())
+      expect(stamp.flowScale).toBe(random.generateNormalized())
+    }
+    expect(stroke.sequentialRandom).toEqual(random.snapshot())
+  })
+})

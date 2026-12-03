@@ -1175,7 +1175,9 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       if(!mask190&&d.behavior.rendering?.blendMode==='hardMixPhotoshop'&&(Number(d.version)<102||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
       if(!mask190&&d.behavior.rendering?.blendMode==='kritaHardMix'&&(Number(d.version)<104||d.model!=='stamp'||d.behavior.dual!==undefined||d.behavior.wetMix!==undefined||d.behavior.erase===true||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>d[k]!==undefined)))return false
       if (!mask190&&d.behavior.sequentialRandom?.policy==='scatterAxes') return false
-      if (!mask190&&d.behavior.sequentialRandom && !isBrushSequentialXYCompatible(d as unknown as BrushDescriptor)) return false
+      if (d.behavior.sequentialRandom?.policy === 'opacityFlow') {
+        if (mask190 || !isBrushSequentialOpacityFlowCompatible(d as unknown as BrushDescriptor)) return false
+      } else if (!mask190 && d.behavior.sequentialRandom && !isBrushSequentialXYCompatible(d as unknown as BrushDescriptor)) return false
       const secondary = d.behavior.dual?.brush
       if(secondary?.version===194)return false
       if(secondary?.behavior?.precision!==undefined)return false
@@ -1183,6 +1185,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         const probe={schemaVersion:1,assets:value.assets,brushes:[{name:'secondary',source:b.source,warnings:[],descriptor:secondary}],skipped:[]}
         if(!isBrushLibraryWithMaskContext(probe,limits,maskRoot??d))return false
       }
+      if (secondary?.behavior?.sequentialRandom?.policy === 'opacityFlow') return false
       if (secondary&&!mask190) {
         if(secondary.behavior?.dual?.blendMode==='hardMixSofterPhotoshop'||secondary.behavior?.dual?.blendMode==='hardMixPhotoshopAlpha')return false
         if(secondary.curveTrace&&secondary.behavior?.timing)return false
@@ -1418,6 +1421,30 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
   return visit(brush)
 }
 
+
+/** Static round Pixel requests share a stream between Opacity and Flow. */
+function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
+  const {tip, behavior} = brush
+  if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
+      tip.kind !== 'round' || tip.aspect !== 1 || tip.rotation !== 'fixed' ||
+      tip.profile?.kind !== 'gaussian' || tip.profile.antialias) return false
+  if (['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid',
+    'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite']
+    .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
+  if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
+    .some(key => tip[key as keyof typeof tip] !== undefined)) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput'].includes(key))) return false
+  if (behavior.rendering?.blendMode !== 'normal' ||
+      (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
+  const modulation = Object.entries(behavior.modulations ?? {})
+  return modulation.length > 0 && modulation.every(([target, controls]) =>
+    (target === 'opacity' || target === 'flow') && controls.length === 1 &&
+    controls[0].control === 'random' && !controls[0].randomSource &&
+    !controls[0].combine && controls[0].jitter === 0)
+}
+function plainPressureControl(control: BrushDynamic): boolean {
+  return (control.control === 'off' || control.control === 'pressure') && !control.combine && control.jitter === 0
+}
 
 /** Semantic prerequisites of the versioned single-source XY request policy.
  * This is not a preset-name gate or a claim of input-path parity with another app. */
