@@ -82,6 +82,9 @@ def tangent_normal_preset(data,root,params,name,catalog,external,*,source_clock=
     rendering.update(mode='buildUp',accumulation='directOver')
     note=compatibility('tangentNormal','RGB normal from stylus tilt, drawing direction or their angular mixture; elevation sensitivity, six swizzles, ordinary mask/size/opacity/scatter. Viewport rotation and mirroring are captured for each dab; no normal-vector renormalization of composited layers.')
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='kritaEngine']+[note]
+    # An undefined TexturingMode is a native no-op; the Pixel adapter then
+    # returns no texture and this stays the ordinary untextured Tangent.
+    textured=textured and 'texture' in d
     if textured and not native_wash:
         d['version']=295
         if not tangent_texture295_scope(d) or any(n['status']=='unsupported' for n in result['compatibility']):

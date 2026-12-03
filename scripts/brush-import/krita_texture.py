@@ -75,14 +75,17 @@ def preprocess_texture(image, *, brightness=0.0, contrast=1.0,
         raise ValueError('Invalid texture pixel budget')
     if min(image.size) <= 0 or image.width * image.height > max_pixels:
         raise ValueError('Texture exceeds pixel budget')
-    for name, value, low, high in [('brightness',brightness,-1,1),
-                                  ('contrast',contrast,0,100),
-                                  ('neutral_point',neutral_point,0,1)]:
-        if not isinstance(value,(int,float)) or not math.isfinite(value) or not low <= value <= high:
+    # KisTextureOptionData::read and KisTextureMaskInfo::recalculateMask do
+    # not range-check these values: the pre-invert clamp and the neutral-point
+    # remap keep any finite tone result in 0..1, cutoff policies other than
+    # 1/2 disable the cutoff, and out-of-range cutoff bounds are just compared.
+    for name, value in [('brightness',brightness),('contrast',contrast),
+                        ('neutral_point',neutral_point)]:
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
             raise ValueError('Invalid '+name)
-    if type(cutoff_policy) is not int or cutoff_policy not in (0,1,2):
+    if type(cutoff_policy) is not int:
         raise ValueError('Invalid cutoff policy')
-    if any(type(x) is not int or not 0 <= x <= 255 for x in (cutoff_left,cutoff_right)):
+    if any(type(x) is not int for x in (cutoff_left,cutoff_right)):
         raise ValueError('Invalid cutoff bounds')
     if type(invert) is not bool or type(preserve_alpha) is not bool:
         raise ValueError('Expected boolean texture options')
@@ -106,7 +109,7 @@ def preprocess_texture(image, *, brightness=0.0, contrast=1.0,
         else:
             value = _float32(.5 + (value-neutral_point) / (2-2*neutral_point))
         outside = value < cutoff_left/255 or value > cutoff_right/255
-        if cutoff_policy and outside:
+        if cutoff_policy in (1,2) and outside:
             alpha = float(cutoff_policy == 2)
             if not use_alpha:
                 value = alpha
