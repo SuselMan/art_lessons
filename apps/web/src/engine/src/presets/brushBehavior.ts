@@ -852,7 +852,9 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     ? sequentialResponse(behavior.spacing.dynamics, directionalDab, state)
     : undefined
   let opacityScale = opacity * (t ? 1 - t.opacity * (1 - taper) : 1)
-  const mix=behavior?.colorMix
+  const sourceKind=behavior?.colorSource?.kind
+  const usesPattern=(sourceKind==='pattern'||sourceKind==='lockedPattern')&&state.execution?.brushSource?.pattern?.kind==='rgba'
+  const mix=usesPattern ? undefined : behavior?.colorMix
   let sourceColor=color
   if(mix&&!options.geometryOnly){
     const background=state.execution?.brushSource?.background
@@ -877,7 +879,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const sample = sampleBrushGradient(source,clamp((m?.value ?? 1)*response))
     sourceColor=sample.color;sourceAlpha=sample.alpha;opacityScale*=sample.alpha
   }
-  const adjustment=behavior?.colorAdjustment
+  const adjustment=usesPattern ? undefined : behavior?.colorAdjustment
   // KisBrushOpResources: Darken transforms the selected colour, then HSV.
   const darkenFirst=behavior?.colorOrder==='darkenBeforeHsv'&&!!adjustment
   if(darkenFirst&&!options.geometryOnly){const shade=dynamic('brightness',28);sourceColor=sourceColor.map(v=>clamp(v*shade)) as [number,number,number]}
@@ -966,7 +968,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const spraySeed=(state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))>>>0
     const colorIndex=spray?.perParticle?i:0
     const sprayColor=spray ? hsvAdjustColor(adjustedColor,spray.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray.value*brushDabRandom(spraySeed,16+colorIndex*16+6)) : adjustedColor
-    const hasColor = behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness
+    const hasColor = !usesPattern && (behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness)
     return {
       ...stamp, ...(mirroredAngleOffset ? { angle: stamp.angle + mirroredAngleOffset } : {}), ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:behavior?.precision&&brush.tip.animation?{frameIndex:index}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(sourceSpacingFactor===undefined ? {} : {sourceSpacingFactor}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
       flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * (sequentialFlow ?? dynamic('flow', 22 + i * 8)) * Math.exp(-state.distance*(behavior?.falloff??0)*4),

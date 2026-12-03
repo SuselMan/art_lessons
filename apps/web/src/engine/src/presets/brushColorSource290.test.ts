@@ -1,7 +1,7 @@
 import {expect,it} from "vitest"
 import {digitalBrushFromPreset} from "./digitalBrushPresets"
 import {beginBrushBehavior,behaviorStampsForDab} from "./brushBehavior"
-import {packDabs,unpackDabs,makeBrushGradient,copyBrushSourceContext,type Dab} from "@grafetto/shared"
+import {packDabs,unpackDabs,makeBrushGradient,copyBrushSourceContext,type Dab,type BrushPattern} from "@grafetto/shared"
 import {colorSourceOrigin,colorSourceNoisePixels,brushPixelColorSource,brushCapturesColorSourcePattern} from "./brushColorSource"
 import {colorSourceStampFragment,createBrushStampFragment} from "../raster/brushBehaviorShaders"
 import {assertBrushExecutionContext,requiresBrushExecutionContext} from "./brushExecutionContext"
@@ -42,6 +42,24 @@ it("pattern sources require a captured pattern or none and fall back to plain wi
  expect(brushPixelColorSource(b,{version:1,kind:"none"})).toBeUndefined()
  const total=brush();total.behavior!.colorSource={version:1,kind:"totalRandom"};expect(brushPixelColorSource(total,undefined)).toBe("totalRandom")
  expect(()=>assertBrushExecutionContext(brush(),{brushSource:copyBrushSourceContext({version:1,pattern:{version:1,kind:"none"}})} as any)).toThrow()
+})
+it("applies plain Mix and HSV only when the captured pattern is missing", () => {
+ const b = brush()
+ b.behavior!.colorSource = {version:1,kind:"lockedPattern"}
+ b.behavior!.colorMix = {version:2,value:0,dynamic:{control:"off",minimum:0,jitter:0}}
+ const asset = `asset:${"a".repeat(64)}` as const
+ const rgba:BrushPattern = {version:1,kind:"rgba",alpha:asset,planes:[asset,asset,asset],
+   side:2,sourceRect:{x:0,y:0,width:2,height:2},sampling:"world-repeat-nearest-v1"}
+ const color = (pattern:BrushPattern) => {
+   const state = beginBrushBehavior(dab)
+   state.execution = {brushSource:copyBrushSourceContext({version:1,pattern,background:[0,0,255,255]})}
+   return behaviorStampsForDab(b,dab,state,[1,0,0])[0].color
+ }
+ const none = {version:1,kind:"none"} as const
+ expect(color(none)).toEqual([0,0,1])
+ b.behavior!.colorAdjustment = {value:{control:"off",minimum:0,jitter:0}}
+ expect(color(none)).toEqual([1,1,1])
+ expect(color(rgba)).toEqual([1,0,0])
 })
 it("anchors locked patterns at the dab rect and unlocked ones by the rounded dab position",()=>{
  const s={x:20.4,y:30.6,radius:5,aspect:1,angle:0}

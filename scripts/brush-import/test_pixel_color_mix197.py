@@ -98,7 +98,7 @@ class PixelColorMix197(unittest.TestCase):
                 with self.subTest(source=value):
                     try:row=imported(value)
                     except ValueError:continue
-                    self.assertNotIn('colorMix',row['descriptor']['behavior'])
+                    self.assertEqual('colorMix' in row['descriptor']['behavior'], value in ('pattern','lockedpattern'))
                     self.assertFalse(any(n['feature']=='nativeColorSourceFallback' for n in row['compatibility']))
     def test_bytearray_id_uses_qt5_string_prefix_in_public_wash(self):
         with tempfile.TemporaryDirectory() as tmp:

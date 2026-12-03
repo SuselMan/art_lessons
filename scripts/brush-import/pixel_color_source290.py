@@ -15,14 +15,15 @@ def pixel_color_source290_scope(d):
         gradient=color.get('gradient') if isinstance(color,dict) and set(color)=={'gradient'} else None
         if (t['kind']!='bitmap' or not isinstance(gradient,dict) or gradient.get('sampling')!='filteredGray-v1'
                 or not isinstance(s,dict) or s.get('kind') not in ('totalRandom','pattern','lockedPattern')):return False
-    # Uniform sources take Darken, then HSV (KisBrushOpResources::syncResourcesToSeqNo).
-    uniform=isinstance(s,dict) and s.get('kind') in ('uniformRandom','gradient')
-    if set(b)-{'version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision',*(('colorAdjustment','colorOrder') if uniform else ())} or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation') not in ('directOver','alphaDarken'):return False
+    # A missing canvas pattern uses the plain source, including its color options.
+    patterned=isinstance(s,dict) and s.get('kind') in ('pattern','lockedPattern')
+    transformable=patterned or isinstance(s,dict) and s.get('kind') in ('uniformRandom','gradient')
+    if set(b)-{'version','rendering','modulations','dynamics','spacing','rotation','speedInput','colorSource','precision',*(('colorAdjustment','colorOrder') if transformable else ()),*(('colorMix',) if patterned else ())} or not isinstance(r,dict) or r.get('blendMode')!='normal' or r.get('accumulation') not in ('directOver','alphaDarken'):return False
     for key in ('dynamics','modulations'):
         m=b.get(key)
-        if key in b and (not isinstance(m,dict) or any(k in m for k in ('hue','saturation','brightness') if not (uniform and key=='dynamics' and k=='brightness'))):return False
+        if key in b and (not isinstance(m,dict) or any(k in m for k in ('hue','saturation','brightness') if not (transformable and key=='dynamics' and k=='brightness'))):return False
     if 'colorAdjustment' in b and not b['colorAdjustment']:return False
-    if uniform and b.get('dynamics',{}).get('brightness') and b['dynamics']['brightness'].get('combine',{}).get('policy')!='native-darken-v1':return False
+    if transformable and b.get('dynamics',{}).get('brightness') and b['dynamics']['brightness'].get('combine',{}).get('policy')!='native-darken-v1':return False
     if not isinstance(s,dict) or s.get('version')!=1:return False
     if s.get('kind') in ('uniformRandom','totalRandom','pattern','lockedPattern'):return set(s)=={'version','kind'}
     if s.get('kind')!='gradient' or set(s)-{'version','kind','mix'}:return False

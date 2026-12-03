@@ -3027,9 +3027,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 notes.append(compatibility('SmudgeRateCurve','Native smudge-rate natural-cubic response compiled to256-sample transfer; sensor normalization remains subject to calibration.'))
     if engine=='colorsmudge' and enabled(params.get('PressureSoftness')):
         notes.append(compatibility('softnessDynamics','Native Color Smudge requests dab softness1.0; saved Pixel Softness controls do not modify its mask.','supported'))
+    source_type=params.get('ColorSource/Type','plain')
+    source_has_plain_fallback=source_type in ('pattern','lockedpattern')
     darken_decoded=False;darken230=None
     # Root230 is closed to other colour options; combinations use the native policy.
-    darken_combined=bool(behavior.get('colorAdjustment')) or params.get('ColorSource/Type','plain') in ('uniform_random','gradient')
+    darken_combined=bool(behavior.get('colorAdjustment')) or source_has_plain_fallback or source_type in ('uniform_random','gradient')
     if engine=='paintbrush' and depth==0 and not COMPONENT190.get() and enabled(params.get('PressureDarken')) and not enabled(params.get('DarkenUseCurve','true')):
         strength=numeric(params.get('DarkenValue'),1)
         if 0<=strength<=1 and not d['tip'].get('color') and not behavior.get('dynamics',{}).get('brightness'):
@@ -3087,11 +3089,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # Plain Pixel Mix selects foreground/background before Darken and HSV.
     # KisColorSourceOptionData::read maps unknown IDs to PLAIN, but known
     # non-plain IDs retain their own behavior and must not enter this gate.
-    source_type=params.get('ColorSource/Type','plain')
     source_known=source_type in ('plain','gradient','uniform_random','total_random','pattern','lockedpattern')
     source_is_plain=source_type=='plain' or not source_known
     if (engine=='paintbrush' and depth==0 and not radial_aa196 and not radial_aa199 and not radial_aa297 and enabled(params.get('PressureMix'))
-            and source_is_plain
+            and (source_is_plain or source_has_plain_fallback)
             and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
@@ -3114,7 +3115,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             active=[k for k in active if k!='PressureMix']
             notes.extend(mix_notes)
             notes.append(compatibility('pixelColorMix197','Foreground/background mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
-            if not source_known:
+            if source_has_plain_fallback:
+                notes.append(compatibility('patternColorSourceFallback','Krita uses plain foreground/background Mix when the canvas pattern is missing.','supported'))
+            elif not source_known:
                 notes.append(compatibility('nativeColorSourceFallback','The unrecognized ColorSource/Type resolves to PLAIN in Krita; the captured foreground/background mix uses this native fallback.','supported'))
     # KisGradientColorSource reads KisMixOption: unchecked means position 1.0.
     gradient_mix290=None;gradient_mix290_ok=True
@@ -3677,7 +3680,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
     if not COMPONENT190.get():validate_variable_gih_descriptor(d,{aid:asset['size']for aid,asset in catalog.assets.items()})
     if behavior['rendering'].get('blendMode') in('hardMixPhotoshop','kritaHardMix') and (d['model']!='stamp' or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True):raise ValueError('Photoshop Hard Mix requires an unpaired Pixel stamp')
-    if behavior.get('colorMix'):
+    if behavior.get('colorMix') and not (source_has_plain_fallback and color_source290):
         if d['version']>=188:raise ValueError('Pixel Color Mix197 does not admit other whole-brush policies')
         d['version']=197
     elif radial_aa297 and d['tip'].get('profile',{}).get('kind') in ('radialCurve','radialCurveSoftness'):
@@ -3765,8 +3768,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if color_source290:
         behavior['colorSource']=color_source290
-        if color_source290['kind'] in ('totalRandom','pattern','lockedPattern') and (behavior.get('colorAdjustment') or behavior.get('dynamics',{}).get('brightness')):
-            # These sources ignore applyColorTransformation, so HSV and Darken are no-ops.
+        if color_source290['kind']=='totalRandom' and (behavior.get('colorAdjustment') or behavior.get('dynamics',{}).get('brightness')):
+            # Total random ignores applyColorTransformation on every dab.
             for key in ('colorAdjustment','colorOrder'):behavior.pop(key,None)
             behavior.get('dynamics',{}).pop('brightness',None)
             if 'dynamics' in behavior and not behavior['dynamics']:del behavior['dynamics']
@@ -3790,6 +3793,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del behavior['colorSource']
+            if source_has_plain_fallback:
+                behavior.pop('colorMix',None)
             note=compatibility('colorSource','Krita color source '+color_source+' outside the closed root290 scope is not retained; the foreground-color approximation is used.','unsupported')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
     if thin_ratio:

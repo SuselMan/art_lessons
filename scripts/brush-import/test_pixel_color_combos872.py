@@ -59,4 +59,18 @@ class PixelColorCombos872Tests(unittest.TestCase):
             b=d['behavior'];self.assertEqual((d['version'],b['colorSource']['kind']),(290,'totalRandom'))
             self.assertFalse({'colorAdjustment','colorOrder','dynamics'}&set(b));self.assertEqual(notes.get('colorSourceColorOptions'),'supported')
 
+    def test_pattern_keeps_plain_color_options_for_missing_canvas_pattern(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out, descriptor, notes = self.convert(
+                root, None, source('lockedpattern') + opt('Mix', 'pressure') + opt('Darken', 'pressure') + opt('h'),
+            )
+            behavior = descriptor['behavior']
+            self.assertEqual(descriptor['version'], 290)
+            self.assertEqual(behavior['colorSource']['kind'], 'lockedPattern')
+            self.assertIn('colorMix', behavior)
+            self.assertEqual(behavior['colorOrder'], 'darkenBeforeHsv')
+            self.assertNotIn('activeDynamics', notes)
+            self.assertEqual(self.portable(root, out).brushes, out.brushes)
+
 if __name__=='__main__':unittest.main()

@@ -630,8 +630,11 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
                 or any(k in mix_behavior for k in ('dual','timing','wetMix','erase','colorAdjustment','colorMix'))):
             raise ValueError('Greater and Dissolve require an ordinary root Pixel profile')
     mix=mix_behavior.get('colorMix') if isinstance(mix_behavior,dict) else None
-    if mix is not None and descriptor.get('version')!=197:raise ValueError('Color Mix requires Pixel197')
-    if descriptor.get('version')==197:
+    color_source=mix_behavior.get('colorSource') if isinstance(mix_behavior,dict) else None
+    patterned_mix=(mix is not None and descriptor.get('version')==290 and isinstance(color_source,dict)
+                   and color_source.get('kind') in ('pattern','lockedPattern'))
+    if mix is not None and descriptor.get('version')!=197 and not patterned_mix:raise ValueError('Color Mix requires Pixel197 or a Pixel290 pattern fallback')
+    if descriptor.get('version')==197 or patterned_mix:
         tip=descriptor.get('tip',{});render=mix_behavior.get('rendering',{}) if isinstance(mix_behavior,dict) else {}
         if (parent is not None or descriptor.get('model')!='stamp' or descriptor.get('paperInteraction')!=0 or not isinstance(tip,dict)
                 or not isinstance(mix,dict) or not (set(mix)=={'version','value','pressure'} and mix.get('version')==1 or set(mix)=={'version','value','dynamic'} and mix.get('version')==2 and isinstance(mix['dynamic'],dict) and 'policy' not in (mix['dynamic'].get('combine') or {}))
