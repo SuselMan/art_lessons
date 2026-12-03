@@ -318,6 +318,122 @@ def _embedded_raster(value, remaining_pixels, policy):
     return PNG_DATA_URL + base64.b64encode(png.getvalue()).decode('ascii'), pixels
 
 
+def _svg_tag(node):
+    return node.tag.removeprefix('{' + SVG + '}')
+
+
+def _font_number(value):
+    if not NUMBER.fullmatch(value) or abs(float(value)) > 1e7:
+        raise ValueError('Invalid embedded SVG font metric')
+    return float(value)
+
+
+def _utf16_units(value):
+    # QSvgFont stores the first QChar of each glyph and iterates QString units.
+    encoded = value.encode('utf-16-le')
+    return [int.from_bytes(encoded[i:i + 2], 'little') for i in range(0, len(encoded), 2)]
+
+
+def _take_svg_fonts(root):
+    fonts = {}
+    for parent in root.iter():
+        for font in list(parent):
+            if _svg_tag(font) != 'font':
+                continue
+            if _svg_tag(parent) != 'defs':
+                raise ValueError('Embedded SVG fonts must be inside defs')
+            font_id = font.get('id', '')
+            if not FONT_NAME.fullmatch(font_id):
+                raise ValueError('Invalid embedded SVG font ID')
+            defaults = _font_number(font.get('horiz-adv-x', '0'))
+            units = 1000
+            names = [font_id]
+            glyphs = {}
+            for child in font:
+                tag = _svg_tag(child)
+                if tag == 'font-face':
+                    names.append(child.get('font-family', font_id))
+                    units = _font_number(child.get('units-per-em', '1000')) or 1000
+                    for entry in child.iter():
+                        entry_tag = _svg_tag(entry)
+                        if entry_tag == 'font-face-name':
+                            names.append(entry.get('name', font_id))
+                        elif entry_tag not in ('font-face', 'font-face-src', 'font-face-uri'):
+                            raise ValueError('Unsupported embedded SVG font face')
+                elif tag == 'hkern' and not len(child):
+                    continue  # QSvgHandler ignores SVG kerning.
+                elif tag in ('glyph', 'missing-glyph') and not len(child):
+                    path = child.get('d', '')
+                    if not re.fullmatch(r'[MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]*', path):
+                        raise ValueError('Invalid embedded SVG glyph path')
+                    for number in NUMBER.findall(path):
+                        _font_number(number)
+                    advance = _font_number(child.get('horiz-adv-x', '-1'))
+                    key = (_utf16_units(child.get('unicode', '')) or [0])[0] if tag == 'glyph' else 0
+                    glyphs[key] = (path, defaults if advance == -1 else advance)
+                else:
+                    raise ValueError('Unsupported embedded SVG font element')
+            if units <= 0 or any(not FONT_NAME.fullmatch(name) or name in fonts for name in names):
+                raise ValueError('Invalid or ambiguous embedded SVG font')
+            for name in names:
+                fonts[name] = (units, glyphs)
+            parent.remove(font)
+    return fonts
+
+
+def _outline_svg_fonts(root, fonts, use_targets):
+    # Referenced text could inherit a different font or size at each use.
+    if any(any(node.tag in TEXT_TAGS for node in target.iter()) for target in use_targets.values()):
+        raise ValueError('Embedded SVG font with referenced text is unsupported')
+    glyph_count = 0
+    glyph_bytes = 0
+    inherited_keys = TEXT_ATTRS | {'stroke', 'fill'}
+
+    def visit(node, inherited):
+        nonlocal glyph_count, glyph_bytes
+        style = {**inherited, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+        font = fonts.get(style.get('font-family'))
+        if node.tag != 'text' or font is None:
+            for child in node:
+                visit(child, style)
+            return
+        if style.get('stroke', 'none') != 'none' or REF.fullmatch(style.get('fill', 'black').strip()):
+            raise ValueError('Unsupported embedded SVG glyph paint')
+        if 'font-size' not in style:
+            raise ValueError('Embedded SVG font requires a font size')
+        units, glyphs = font
+        scale = float(style['font-size']) / units
+        x = _qt_svg_length(node.attrib.pop('x', '0'))
+        y = _qt_svg_length(node.attrib.pop('y', '0'))
+        chars = _utf16_units(' '.join(''.join(node.itertext()).split()))
+        run = [glyphs[key] if key in glyphs else glyphs[0] for key in chars if key in glyphs or 0 in glyphs]
+        width = sum(int(advance) for _, advance in run)
+        anchor = style.get('text-anchor')
+        position = 0
+        if anchor == 'middle':
+            position = -math.trunc(width / 2)
+        elif anchor == 'end':
+            position = -width
+        transform = node.get('transform', '')
+        node.set('transform', f'{transform} translate({x} {y}) scale({scale} {-scale})'.strip())
+        node.tag = 'g'
+        node.text = None
+        for child in list(node):
+            node.remove(child)
+        for key in TEXT_ATTRS:
+            node.attrib.pop(key, None)
+        for path, advance in run:
+            if path:
+                glyph_count += 1
+                glyph_bytes += len(path)
+                if glyph_count > MAX_EXPANDED_ELEMENTS or glyph_bytes > MAX_EXPANDED_BYTES:
+                    raise ValueError('Embedded SVG glyph expansion limit')
+                ET.SubElement(node, 'path', d=path, transform=f'translate({position} 0)', attrib={'fill-rule': 'nonzero'})
+            position += advance
+
+    visit(root, {})
+
+
 def sanitize_svg(data,policy):
     if not isinstance(data,bytes)or not data or len(data)>MAX_INPUT:raise ValueError('SVG input exceeds limit')
     # Expat entities/DOCTYPE are disallowed before parsing, including UTF16/32.
@@ -341,6 +457,7 @@ def sanitize_svg(data,policy):
         for child in list(parent):
             if child.tag in {'title','desc','metadata','{'+SVG+'}title','{'+SVG+'}desc','{'+SVG+'}metadata'}:
                 parent.remove(child)
+    fonts = _take_svg_fonts(root) if policy == 'krita-mask-v1' else {}
     nodes=list(root.iter())
     ids={};refs=[];text_chars=0
     parents={child:parent for parent in nodes for child in parent}
@@ -495,6 +612,13 @@ def sanitize_svg(data,policy):
             node.set('width', width)
             node.set('height', height)
         graph[node].append(target)
+    if fonts:
+        _outline_svg_fonts(root, fonts, use_targets)
+        graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
+                 for node in root.iter()}
+        for node, ref, kind in refs:
+            if kind != 'use' and node in graph:
+                graph[node].append(ids[ref])
     # A short tree can reference the same subtree many times. Count its cost
     # at every reference while memoizing each subtree's own expansion.
     visiting=set();costs={}

@@ -258,6 +258,20 @@ class CapturedSvgTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError, 'depends on use context'):
    sanitize_svg(conflicting, 'krita-mask-v1')
 
+ def test_krita_embedded_font_uses_glyph_advances_and_missing_glyph(self):
+  raw = (b'<svg width="48" height="24"><defs><font id="font" horiz-adv-x="500">'
+         b'<font-face font-family="Local" units-per-em="1000"><font-face-src>'
+         b'<font-face-uri href="file:///ignored.font"/></font-face-src></font-face>'
+         b'<glyph unicode="AB" horiz-adv-x="601" d="M0 0 L400 0 L400 800 Z"/>'
+         b'<missing-glyph d="M0 0 L300 0 L300 500 Z"/></font></defs>'
+         b'<g font-family="Local" font-size="12"><text x="24" y="12" text-anchor="middle">A<tspan>Z</tspan></text></g></svg>')
+  sanitized, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'translate(24.0 12.0) scale(0.012 -0.012)', sanitized)
+  self.assertIn(b'd="M0 0 L400 0 L400 800 Z" transform="translate(-550 0)"', sanitized)
+  self.assertIn(b'd="M0 0 L300 0 L300 500 Z" transform="translate(51.0 0)"', sanitized)
+  self.assertNotIn(b'ignored.font', sanitized)
+  self.assertNotIn(b'<text', sanitized)
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')
