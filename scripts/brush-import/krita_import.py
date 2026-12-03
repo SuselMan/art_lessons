@@ -2625,6 +2625,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     rotation_decoded=False
     rotation_static=False
     ordered_rotation_pressure_in = False
+    single_fuzzy_rotation = None
     root_pixel_pen = engine == 'paintbrush' and depth == 0 and not enabled(params.get('MaskingBrush/Enabled'))
     if enabled(params.get('PressureRotation'))and not enabled(params.get('RotationUseCurve','true')):
         # Native checked Rotation with UseCurve=false has no sensor components:
@@ -2635,8 +2636,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
         rotation_sensors=sensor_nodes(params, 'Rotation', xml)
         rotation_sensor_ids = {node.get('id') for node in rotation_sensors}
-        ordered_rotation_pressure_in = (root_pixel_pen and {'fuzzy', 'pressurein'} <= rotation_sensor_ids
-                                        and not rotation_sensor_ids & {'rotation', 'tangentialpressure'})
+        ordered_rotation_pressure_in = root_pixel_pen and {'fuzzy', 'pressurein'} <= rotation_sensor_ids
         rotation_pressure_in = root_pixel_pen and ('fuzzy' not in rotation_sensor_ids or ordered_rotation_pressure_in)
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
@@ -2680,6 +2680,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             mapped={**transfer,'samples':[transform(value) for value in transfer['samples']]}
             mapped.pop('preserveInputSign',None)
         behavior.setdefault('dynamics',{})['angle']={'control':'random','minimum':0,'jitter':0,'curve':mapped}
+        if root_pixel_pen:
+            single_fuzzy_rotation = {
+                'strength': strength,
+                'additive': [{'control': 'random', 'minimum': 0, 'jitter': 0, 'curve': transfer}],
+            }
         rotation_decoded=True
         notes.append(compatibility('RotationFuzzy','Native per-dab additive random angle and response curve retained; deterministic Grafetto RNG differs from Krita random sequence.'))
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
@@ -3608,6 +3613,26 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             policy['updateSpacingBetweenDabs'] = True
         behavior['sequentialRandom'] = policy
 
+    def prepare_single_fuzzy_rotation():
+        if (single_fuzzy_rotation is None or 'rotation' in behavior
+                or set(behavior.get('dynamics', {})) != {'angle'}):
+            return None
+        legacy_dynamics = behavior.pop('dynamics')
+        behavior['rotation'] = {'follow': 0, 'random': 'none', 'composition': single_fuzzy_rotation}
+        return legacy_dynamics
+
+    def settle_single_fuzzy_rotation(legacy_dynamics, compatible):
+        if legacy_dynamics is None:
+            return
+        if not compatible:
+            behavior['dynamics'] = legacy_dynamics
+            behavior.pop('rotation')
+            return
+        notes[:] = [note for note in notes if note['feature'] != 'RotationFuzzy']
+        warnings[:] = [warning for warning in warnings if not warning.startswith('RotationFuzzy:')]
+        notes.append(compatibility('RotationFuzzy',
+            'The single Fuzzy rotation reads the ordered Pixel dab stream after Size admission, with the native signed curve and RotationValue.', 'supported'))
+
     from recorded_pen188 import uses_recorded_pen188_controls,recorded_pen188_scope
     if not COMPONENT190.get()and not _ADAPTER_SENSORS.get()and uses_recorded_pen188_controls(d.get('behavior')):
         d['version']=188
@@ -3616,8 +3641,12 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         for control in tilt_controls(behavior, OLD):
             control['control'] = native_tilt[control['control']]
         if (depth == 0 and engine == 'paintbrush' and not _masking_painter
-                and 'sequentialRandom' not in behavior and ordered_random_allowed() and opacity_flow_compatible(d)):
-            install_ordered_random()
+                and 'sequentialRandom' not in behavior and ordered_random_allowed()):
+            legacy_fuzzy_dynamics = prepare_single_fuzzy_rotation()
+            ordered = opacity_flow_compatible(d)
+            settle_single_fuzzy_rotation(legacy_fuzzy_dynamics, ordered)
+            if ordered:
+                install_ordered_random()
         if not COMPONENT190.get()and (depth or engine!='paintbrush'or not recorded_pen188_scope(d)):raise ValueError('Recorded pen controls require closed ordinary root Pixel188')
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
     if not COMPONENT190.get():validate_variable_gih_descriptor(d,{aid:asset['size']for aid,asset in catalog.assets.items()})
@@ -3935,7 +3964,10 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         d['version'] = max(previous_version, 34 if 'strokeInput' in behavior else 33)
         if gaussian_softness_draws:
             behavior.setdefault('modulations', {})['softness'] = gaussian_softness_draws
-        if opacity_flow_compatible(d):
+        legacy_fuzzy_dynamics = prepare_single_fuzzy_rotation()
+        ordered = opacity_flow_compatible(d)
+        settle_single_fuzzy_rotation(legacy_fuzzy_dynamics, ordered)
+        if ordered:
             install_ordered_random()
         else:
             d['version'] = previous_version

@@ -114,6 +114,20 @@ class RecordedPen188Tests(unittest.TestCase):
    del behavior['sequentialRandom']
    self.assertFalse(recorded_pen188_scope(descriptor))
 
+ def test_rotation_preserves_ordered_fuzzy_with_twist_and_pressure_history(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="fuzzy"/>'
+            '<ChildSensor id="rotation"/><ChildSensor id="pressurein"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Rotation', sensor)
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   behavior = descriptor['behavior']
+   self.assertEqual(behavior['sequentialRandom']['policy'], 'opacityFlow')
+   rotation = behavior['rotation']['composition']
+   self.assertEqual([x['control'] for x in rotation['additive']], ['barrelRotation', 'random'])
+   self.assertEqual([x['control'] for x in rotation['scaling']], ['pressureIn'])
+
  def test_size_preserves_drawing_angle_with_recorded_pen(self):
   sensor = ('<params id="sensorslist"><ChildSensor id="drawingangle" angleOffset="15" lockedAngleMode="1"/>'
             '<ChildSensor id="rotation"/><ChildSensor id="pressurein"/></params>')

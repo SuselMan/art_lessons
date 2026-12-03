@@ -89,6 +89,18 @@ class SequentialXYTests(unittest.TestCase):
         self.assertEqual(fuzzy_size['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         validate_policy(fuzzy_size)
 
+    def test_single_fuzzy_rotation_uses_the_ordered_request_stream(self):
+        params = dict(PARAMS, PressureScatter='false', PressureRotation='true',
+                      RotationUseCurve='true', RotationValue='0.5',
+                      RotationSensor='<params id="fuzzy"><curve>0,0;.5,.2;1,1;</curve></params>')
+        behavior = self.brush(params)['descriptor']['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        self.assertNotIn('dynamics', behavior)
+        rotation = behavior['rotation']['composition']
+        self.assertEqual(rotation['strength'], .5)
+        self.assertEqual(rotation['additive'][0]['control'], 'random')
+        self.assertLess(rotation['additive'][0]['curve']['samples'][128], .3)
+
     def test_fuzzy_rotation_preserves_pressure_in_with_ordered_requests(self):
         params = {
             'brush_definition': PARAMS['brush_definition'],
