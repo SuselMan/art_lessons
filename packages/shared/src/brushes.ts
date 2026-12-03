@@ -1434,8 +1434,7 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
   if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter','strokeInput','rotation'].includes(key))) return false
-  if (behavior.rendering?.blendMode !== 'normal' ||
-      (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
+  if (behavior.rendering?.blendMode !== 'normal') return false
   const input = behavior.strokeInput
   if (input && (brush.version < 34 || input.version !== 1 || input.initialDirection !== 'cursorHistory' ||
       input.fanCorners !== undefined)) return false
@@ -1461,8 +1460,11 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
     draws = leaves.filter(leaf => leaf.control === 'random').length
     if (draws > 1) return false
   }
-  for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
-    if ((target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
+  const options = Object.entries(behavior.modulations ?? {})
+  if (options.some(([target]) => target === 'spacing')) return false
+  if (behavior.spacing?.dynamics?.length) options.push(['spacing', behavior.spacing.dynamics])
+  for (const [target, controls] of options) {
+    if ((target !== 'spacing' && target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine
     const trailing = controls.slice(1)
     if (combine && (controls[0].jitter !== 0 ||
@@ -1476,10 +1478,6 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
   }
   return draws > 0
 }
-function plainPressureControl(control: BrushDynamic): boolean {
-  return (control.control === 'off' || control.control === 'pressure') && !control.combine && control.jitter === 0
-}
-
 /** Semantic prerequisites of the versioned single-source XY request policy.
  * This is not a preset-name gate or a claim of input-path parity with another app. */
 export function isBrushSequentialXYCompatible(brush: BrushDescriptor): boolean {

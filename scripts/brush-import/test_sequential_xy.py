@@ -91,6 +91,18 @@ class SequentialXYTests(unittest.TestCase):
         self.assertEqual(behavior['modulations']['roundness'][0]['combine']['additive'][0]['control'], 'random')
         validate_policy(descriptor)
 
+    def test_fuzzy_spacing_uses_request_stream_with_updates_disabled(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
+            'SpacingSensor': '<params id="fuzzy"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        updates = self.brush({**params, 'PaintOpSettings/updateSpacingBetweenDabs': 'true'})
+        self.assertNotIn('sequentialRandom', updates['descriptor']['behavior'])
+
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
                       {'brush_definition':PARAMS['brush_definition'].replace('antialiasEdges="0"','antialiasEdges="1"')},

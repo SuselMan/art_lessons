@@ -262,12 +262,13 @@ describe('sequential Pixel opacity and flow', () => {
 
   it('uses the same Size and deposition draws for author spacing and replay', () => {
     const fuzzy = {control:'random' as const, minimum:0, jitter:0}
-    const profile = {mode:'diameter' as const, coefficient:1}
+    const profile = {mode:'diameter' as const, coefficient:1, dynamics:[fuzzy]}
     const pixel: BrushDescriptor = {
       ...brush,
       version:33,
       behavior:{
         ...brush.behavior!,
+        spacing:profile,
         modulations:{size:[fuzzy], opacity:[fuzzy], flow:[fuzzy]},
         sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
       },
@@ -285,9 +286,10 @@ describe('sequential Pixel opacity and flow', () => {
     const diameter = 24 * random.generateNormalized()
     random.generateNormalized()
     random.generateNormalized()
+    const spacingFactor = random.generateNormalized()
     const axes = brushSourceSpacingAxes(pixel,input,author,profile,1,0,undefined,true)
     const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
-    expect(axes.x).toBe(Math.max(.5,diameter))
+    expect(axes.x).toBe(Math.max(.5,diameter*spacingFactor))
     expect(stamp.sourceDiameter).toBe(diameter)
     random.generateNormalized()
     random.generateNormalized()

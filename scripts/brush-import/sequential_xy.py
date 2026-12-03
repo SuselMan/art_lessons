@@ -78,11 +78,7 @@ def opacity_flow_compatible(brush):
     if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
         return False
     spacing = spacing.get('dynamics', [])
-    if not isinstance(spacing, list) or any(
-        not isinstance(control, dict) or control.get('control') not in ('pressure', 'off')
-        or 'combine' in control or not exact_number(control.get('jitter'), 0)
-        for control in spacing
-    ):
+    if not isinstance(spacing, list):
         return False
     stroke_input = behavior.get('strokeInput')
     if 'strokeInput' in behavior and (brush['version'] < 34 or not isinstance(stroke_input, dict)
@@ -102,7 +98,7 @@ def opacity_flow_compatible(brush):
                 or not exact_number(placement.get('roundnessJitter', 0), 0)):
             return False
     modulation = behavior.get('modulations', {})
-    if not isinstance(modulation, dict):
+    if not isinstance(modulation, dict) or 'spacing' in modulation:
         return False
     draws = 0
     rotation = behavior.get('rotation')
@@ -123,8 +119,11 @@ def opacity_flow_compatible(brush):
         draws = sum(leaf.get('control') == 'random' for leaf in leaves)
         if draws > 1:
             return False
-    for target, controls in modulation.items():
-        if target not in ('size', 'roundness', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
+    options = list(modulation.items())
+    if spacing:
+        options.append(('spacing', spacing))
+    for target, controls in options:
+        if target not in ('spacing', 'size', 'roundness', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
             return False
         if not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
             return False

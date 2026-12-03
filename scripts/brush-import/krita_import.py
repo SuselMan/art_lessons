@@ -2376,9 +2376,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         profile={'mode':'kritaAuto' if auto_spacing else 'diameter','coefficient':max(.001,coefficient) if auto_spacing else coefficient}
         if auto_spacing and coefficient<.001:
             notes.append(compatibility('spacingCoefficient','Positive auto coefficient below bounded.001 was raised; native step may differ.','unsupported'))
-        if spacing_checked:
-            controls=size_like_controls(params,'Spacing',notes,allow_time=timed_input)
-            if controls: profile['dynamics']=controls
+    if spacing_checked and (coefficient != 0 or engine == 'paintbrush' and depth == 0 and not _masking_painter):
+        controls=size_like_controls(params,'Spacing',notes,allow_time=timed_input)
+        if controls: profile['dynamics']=controls
     if isotropic: profile['isotropic']=True
     behavior['spacing']=profile
     spacing_metric = empty_spacing_metric or source_metric
@@ -3882,8 +3882,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         precision_source[_masking_painter, d['tip']['mask']] = source_metric
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
             and 'sequentialRandom' not in behavior
+            and not sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs'))
             and not any(note['status'] == 'unsupported' for note in notes)
-            and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor')
+            and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor', 'SpacingSensor')
                         and 'fuzzy' in value for key, value in params.items()
                         if isinstance(key, str) and isinstance(value, str))):
         previous_version = d['version']

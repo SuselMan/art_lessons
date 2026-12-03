@@ -110,7 +110,8 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   if(brush.spray){const diameter=baseDiameter??input.size/Math.max(.000001,curveAt(brush.sizeByPressure,input.pressure));const step=Math.max(.5,diameter*(profile.coefficient>2?profile.coefficient:brush.spacing));return{x:step,y:step,angle:0}}
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
-  const factor=dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
+  const orderedSpacing = brush.behavior?.sequentialRandom?.policy === 'opacityFlow'
+  const factor=orderedSpacing ? 1 : dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
   if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
     const diameter=input.markerSourceSize!*input.markerSourceScale!
     const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
@@ -120,7 +121,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   // An authoring request needs the same RNG progression as its replay.
   // Refreshes and other probes operate on a copy of the pre-request state.
   const native = !!brush.behavior?.sequentialRandom
-  const orderedRequest = brush.behavior?.sequentialRandom?.policy === 'opacityFlow' && commitGeometry
+  const orderedRequest = orderedSpacing && commitGeometry
   const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native && !orderedRequest})[0]
   if (!stamp) return {x:.5,y:.5,angle:pathAngle}
   const diameter=native
@@ -128,7 +129,7 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
     : stamp.size*sizeMultiplier/(1+stamp.edgeSoftness*.15)
   const axis=(value:number):number=>{
     const actual=Math.max(0,value)
-    return Math.max(.5,coefficient*factor*(mode==='diameter' ? actual : actual<1 ? actual : Math.sqrt(actual)))
+    return Math.max(.5,coefficient*(stamp.sourceSpacingFactor ?? factor)*(mode==='diameter' ? actual : actual<1 ? actual : Math.sqrt(actual)))
   }
   if(capturesThinPixelGeometry(brush)){
     const geometry=thinPixelGeometry(brush,input)
@@ -141,7 +142,8 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
     const x=axis(c*width+s*height),y=axis(s*width+c*height)
     return isotropic?{x:Math.max(x,y),y:Math.max(x,y),angle:0}:{x,y,angle:stamp.angle-brush.tip.angle}
   }
-  const x=axis(diameter*stamp.aspect*(axisScale?.x ?? 1)),y=axis(diameter*(brush.tip.autoShape?stamp.aspect:1)*(axisScale?.y ?? 1))
+  const spacingAspect = orderedSpacing ? 1 : stamp.aspect
+  const x=axis(diameter*spacingAspect*(axisScale?.x ?? 1)),y=axis(diameter*(brush.tip.autoShape?stamp.aspect:1)*(axisScale?.y ?? 1))
   return isotropic ? {x:Math.max(x,y),y:Math.max(x,y),angle:0} : {x,y,angle:angleOffset === undefined ? stamp.angle : stamp.angle+angleOffset}
 }
 // The autobrush constructor passes generator dimensions through qint32
@@ -254,6 +256,7 @@ export interface BehaviorStamp extends BrushStamp {
   segmentLength?:number
   /** Native source metric for sampling; not the continuous rendered diameter. */
   sourceDiameter?: number
+  sourceSpacingFactor?: number
   /** Captured input for the unfinished native Hatching rectangle path. */
   hatchingSource?: {size:number;scale:number}
   mask?: BrushDescriptor['tip']['mask']
@@ -795,6 +798,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
+  const sourceSpacingFactor = opacityFlow && behavior?.spacing?.dynamics?.length
+    ? behavior.spacing.dynamics.reduce((value,control) => value * brushDynamicValue(
+      control, directionalDab, state, 0, undefined, () => nextSequentialRandom(state)), 1)
+    : undefined
   let opacityScale = opacity * (t ? 1 - t.opacity * (1 - taper) : 1)
   const mix=behavior?.colorMix
   let sourceColor=color
@@ -909,7 +916,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const sprayColor=spray ? hsvAdjustColor(adjustedColor,spray.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray.value*brushDabRandom(spraySeed,16+colorIndex*16+6)) : adjustedColor
     const hasColor = behavior?.dynamics?.hue || behavior?.dynamics?.saturation || behavior?.dynamics?.brightness
     return {
-      ...stamp, ...(mirroredAngleOffset ? { angle: stamp.angle + mirroredAngleOffset } : {}), ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:behavior?.precision&&brush.tip.animation?{frameIndex:index}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
+      ...stamp, ...(mirroredAngleOffset ? { angle: stamp.angle + mirroredAngleOffset } : {}), ...(brush.hatching?.nativeGeometry&&dab.sourceSize!==undefined&&dab.sourceScale!==undefined?{hatchingSource:{size:dab.sourceSize,scale:dab.sourceScale*sizeScale}}:{}), ...(brush.tip.animation?.geometry?{frameIndex:index,frameCoordinateFlip:mirrorActive&&!!mirror&&(!!mirror.horizontal!==!!mirror.vertical)}:behavior?.precision&&brush.tip.animation?{frameIndex:index}:{}), ...(activeNoise?{autoNoiseKey:autoMaskNoiseKey(noiseSeed!,state.dabSequence??0,i,0)}:{}), ...((brush.spray?.particle.image||usesNativeSketchSpray(brush)&&brush.spray&&brush.tip.color&&'planes'in brush.tip.color)?{sprayImageHsv:[spray!.hue*brushDabRandom(spraySeed,16+colorIndex*16+4),spray!.saturation*brushDabRandom(spraySeed,16+colorIndex*16+5),spray!.value*brushDabRandom(spraySeed,16+colorIndex*16+6)]as const}:{}), ...(colorPlanes ? {colorPlanes} : {}), ...(sourceDiameter===undefined ? {} : {sourceDiameter}), ...(sourceSpacingFactor===undefined ? {} : {sourceSpacingFactor}), ...(gray ? {gray} : {}), ...(dualGray ? {dualGray} : {}), ...(mask ? { mask } : {}), ...(dualMask ? { dualMask } : {}), x, y, bleed, wetGrade, edgeSoftness, size:stamp.size*roundness*(1+edgeSoftness*.15), aspect: clamp(stamp.aspect / roundness / (rotation?.projection ? Math.max(0.1, Math.cos(tilt)) : 1), 0.05, brush.tip.aspect>16 ? 100 : 20),
       flowScale: stamp.flowScale * curveAt(brush.flowByPressure, dab.pressure) * (sequentialFlow ?? dynamic('flow', 22 + i * 8)) * Math.exp(-state.distance*(behavior?.falloff??0)*4),
       ...(brush.hatching?{hatching:hatchingPlacement(brush.hatching,Object.fromEntries((['angle','cross','separation','thickness']as const).map((key,j)=>[key,(brush.hatching!.dynamics?.[key]??[]).reduce((v,c,i)=>v*brushDynamicValue(c,directionalDab,state,rand(0xf6000+j*16+i)),1)]))as {angle:number;cross:number;separation:number;thickness:number})}:{}),
       ...(lightness===undefined?{}:{lightnessStrength:lightness}),
