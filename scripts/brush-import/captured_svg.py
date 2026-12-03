@@ -446,7 +446,7 @@ def _scale_glyph_stroke(node, style, scale):
     node.set('stroke-dashoffset', str(offset))
 
 
-def _outline_svg_fonts(root, fonts, use_targets):
+def _outline_svg_fonts(root, fonts, use_targets, patterns, parents):
     glyph_count = 0
     glyph_bytes = 0
     occurrences = 0
@@ -454,14 +454,17 @@ def _outline_svg_fonts(root, fonts, use_targets):
     inherited_keys = {'font-family', 'font-size', 'text-anchor',
                       'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
 
+    def inherit(node, style):
+        return {**style, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+
     def visit(node, inherited, depth=0, referenced=False):
         nonlocal occurrences
-        if node.tag == 'defs' or (node.tag == 'symbol' and not referenced):
+        if node.tag == 'defs' or (node.tag in ('pattern', 'symbol') and not referenced):
             return
         occurrences += 1
         if depth > 64 or occurrences > MAX_EXPANDED_ELEMENTS:
             raise ValueError('Embedded SVG text reference expansion limit')
-        style = {**inherited, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+        style = inherit(node, inherited)
         if node.tag == 'text':
             outline_style = style if style.get('font-family') in fonts else None
             if text_styles.setdefault(node, outline_style) != outline_style:
@@ -472,6 +475,18 @@ def _outline_svg_fonts(root, fonts, use_targets):
             visit(use_targets[node], style, depth + 1, referenced=True)
 
     visit(root, {})
+    for pattern in patterns:
+        # QSvgPattern renders into a separate painter, applying the pattern
+        # and its XML ancestors' styles instead of the referencing fill's.
+        ancestors = []
+        ancestor = parents.get(pattern)
+        while ancestor is not None:
+            ancestors.append(ancestor)
+            ancestor = parents.get(ancestor)
+        inherited = {}
+        for ancestor in reversed(ancestors):
+            inherited = inherit(ancestor, inherited)
+        visit(pattern, inherited, depth=len(ancestors), referenced=True)
     for node, style in text_styles.items():
         if style is None:
             continue
@@ -701,7 +716,8 @@ def sanitize_svg(data,policy):
                     node.set(axis, str(coordinate))
         graph[node].append(target)
     if fonts:
-        _outline_svg_fonts(root, fonts, use_targets)
+        patterns = dict.fromkeys(ids[ref] for _, ref, kind in refs if kind == 'paint' and ids[ref].tag == 'pattern')
+        _outline_svg_fonts(root, fonts, use_targets, patterns, parents)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
         if any(target not in graph for node, target in use_targets.items() if node in graph):
