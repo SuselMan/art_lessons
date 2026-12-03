@@ -315,6 +315,18 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertIn(b'd="M0 0 L400 0 L400 800 Z" transform="translate(0 0)"', captured)
   self.assertIn(b'd="M0 0 L400 0 L400 800 Z" transform="translate(500.0 0)"', captured)
 
+ def test_krita_svg_local_tile_uses_document_percentages_and_rejects_cycles(self):
+  raw = (b'<svg viewBox="0 0 80 40"><defs><pattern id="grid" patternUnits="userSpaceOnUse" '
+         b'x="5%" width="25%" height="50%" viewBox="0 0 10 5">'
+         b'<rect width="8" height="4"/></pattern></defs>'
+         b'<rect width="80" height="40" fill="url(#grid)"/></svg>')
+  captured, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'x="4.0" width="20.0" height="20.0"', captured)
+  self.assertIn(b'preserveAspectRatio="none"', captured)
+  cyclic = raw.replace(b'width="8" height="4"', b'width="8" height="4" fill="url(#grid)"')
+  with self.assertRaisesRegex(ValueError, 'Cyclic/deep SVG references'):
+   sanitize_svg(cyclic, 'krita-mask-v1')
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')

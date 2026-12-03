@@ -27,7 +27,8 @@ FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use'}
 USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
-REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'clip':{'clipPath'}}
+PATTERN_ATTRS = {'patternUnits', 'patternContentUnits', 'patternTransform'}
+REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'}}
 TEXT_ATTRS={'font-family','font-size','font-weight','font-style','font-variant','text-anchor'}
 FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
 XLINK_HREF='{http://www.w3.org/1999/xlink}href'
@@ -165,6 +166,34 @@ def _qt_svg_length(value, *, convert_units=True):
         raise ValueError('Unsupported Qt SVG length')
     factor = QT_SVG_LENGTH_UNITS[match[2] or 'px'] if convert_units else 1
     return float(match[1]) * factor
+
+
+def _krita_pattern_geometry(pattern, view_box):
+    units = pattern.get('patternUnits', 'objectBoundingBox')
+    if units not in ('objectBoundingBox', 'userSpaceOnUse'):
+        raise ValueError('Unsupported SVG pattern units')
+    if pattern.get('patternContentUnits', 'userSpaceOnUse') not in ('objectBoundingBox', 'userSpaceOnUse'):
+        raise ValueError('Unsupported SVG pattern content units')
+    for axis, extent in zip(('x', 'y', 'width', 'height'), (*view_box[2:], *view_box[2:])):
+        raw = pattern.get(axis, '0')
+        value = _qt_svg_length(raw)
+        if raw.strip().endswith('%'):
+            value *= (extent if units == 'userSpaceOnUse' else 1) / 100
+        if not math.isfinite(value) or abs(value) > 4096:
+            raise ValueError('SVG pattern coordinate exceeds limit')
+        if axis in ('width', 'height') and value < 0.0001:
+            raise ValueError('SVG pattern dimensions below supported bounds')
+        pattern.set(axis, str(value))
+    if pattern.get('viewBox'):
+        box = _view_box(pattern.get('viewBox'))
+        rounded = [_qt_round(box[0]), _qt_round(box[1]),
+                   _qt_viewbox_extent(box[0], box[2]), _qt_viewbox_extent(box[1], box[3])]
+        if min(rounded[2:]) < 1:
+            raise ValueError('Empty Krita SVG pattern viewBox')
+        pattern.set('viewBox', ' '.join(map(str, rounded)))
+        # Qt sets QPainter's window to the tile viewBox, scaling each axis.
+        pattern.set('preserveAspectRatio', 'none')
+
 
 
 def _font_size(value):
@@ -531,7 +560,8 @@ def sanitize_svg(data,policy):
             _read_style_rules(node, rules)
             parent.remove(node)
             continue
-        if tag not in TAGS:raise ValueError('Unsupported SVG element: '+tag)
+        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag == 'pattern'):
+            raise ValueError('Unsupported SVG element: '+tag)
         node.tag=tag
         if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
             raise ValueError('Unsupported SVG text structure')
@@ -620,7 +650,8 @@ def sanitize_svg(data,policy):
                     raise ValueError('Unsupported SVG font variant')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
-            elif key not in ATTRS:raise ValueError('Unsupported SVG attribute')
+            elif key not in ATTRS and not (tag == 'pattern' and key in PATTERN_ATTRS):
+                raise ValueError('Unsupported SVG attribute')
             if len(value)>512*1024:raise ValueError('Unsupported SVG attribute')
             if any(ch in value for ch in ('\\','\x00'))or any(ord(ch)<32 and ch not in '\t\r\n'for ch in value):raise ValueError('Unsafe SVG attribute')
             if key=='id':
@@ -642,10 +673,10 @@ def sanitize_svg(data,policy):
             elif re.search(r'url\s*\(',value,re.I):
                 match=REF.fullmatch(value.strip())
                 if not match or key not in ('fill','stroke','clip-path'):raise ValueError('External SVG reference forbidden')
-                refs.append((node,match.group(1),'clip'if key=='clip-path'else'gradient'))
+                refs.append((node,match.group(1),'clip' if key == 'clip-path' else 'paint'))
             if re.search(r'(?:https?:|file:|data:|@import|var\(|expression\(|calc\(|!important)',value,re.I):raise ValueError('Unsafe SVG value')
             # Reject nonfinite/huge numeric coordinates before native parser.
-            if key in NUMERIC_ATTRS and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
+            if (key in NUMERIC_ATTRS or key == 'patternTransform') and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
             node.set(key,value)
     graph={node:list(node) for node in root.iter()}
     symbol_sizes = {}
@@ -714,6 +745,9 @@ def sanitize_svg(data,policy):
     for attr in ('width','height'):
         if root.get(attr)is not None:_length(root.get(attr))
     if policy=='krita-mask-v1':
+        for node in graph:
+            if node.tag == 'pattern':
+                _krita_pattern_geometry(node, v)
         box_width = _qt_viewbox_extent(v[0], v[2])
         box_height = _qt_viewbox_extent(v[1], v[3])
         if min(box_width, box_height) <= 0:
