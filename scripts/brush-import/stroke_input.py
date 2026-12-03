@@ -1,5 +1,5 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
-from brush_numeric import numeric, qt_text_int, sensor_curve_mode
+from brush_numeric import numeric, qt_text_int
 from sensor_curves import effective_curves, sensor_nodes, sensor_flag
 import math
 import re
@@ -35,11 +35,9 @@ def source_policy(params, parse_xml, transfer):
     locked = drawing_angle_flag(node, 'lockedAngleMode')
     fan = drawing_angle_flag(node, 'fanCornersEnabled')
     offset = drawing_angle_offset(node)
-    try:
-        strength = float(params.get('RotationValue', '1'))
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError('Invalid active DrawingAngle input settings') from error
-    if locked or sensor_curve_mode(params.get('RotationcurveMode')) != 0 or strength != 1 or not math.isfinite(offset) or not -360 <= offset <= 360:
+    # Strength applies only to additive and scaling contributions. With an
+    # absolute-only sensor there is no scaling group for curveMode to combine.
+    if locked or not math.isfinite(offset) or not -360 <= offset <= 360:
         return None
     curve = effective_curves(params, 'Rotation', definition, nodes)[0]
     if transfer(curve) != [[0, 0], [1, 1]]:

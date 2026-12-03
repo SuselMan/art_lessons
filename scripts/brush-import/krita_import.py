@@ -2620,7 +2620,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
         if (not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='ascension'
-                and sensor_curve_mode(params.get('RotationcurveMode'))==0 and -1<=strength<=1):
+                and -1<=strength<=1):
             rotation_notes=[]
             controls=sensor_controls(params,'Rotation',rotation_notes,allow_time=timed_input)
             notes.extend(note for note in rotation_notes if note['status']=='unsupported')
@@ -2648,7 +2648,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true'))
             and not _DEFORM_ROTATION.get() and len(rotation_sensors)==1 and rotation_sensors[0].get('id')=='fuzzy'
-            and sensor_curve_mode(params.get('RotationcurveMode'))==0 and -1<=strength<=1):
+            and -1<=strength<=1):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
         transfer=native_sensor_transfer(curve)
@@ -2662,8 +2662,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RotationFuzzy','Native per-dab additive random angle and response curve retained; deterministic Grafetto RNG differs from Krita random sequence.'))
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true')) and len(rotation_sensors)==1
-            and not _DEFORM_ROTATION.get() and rotation_sensors[0].get('id')=='drawingangle'
-            and sensor_curve_mode(params.get('RotationcurveMode'))==0):
+            and not _DEFORM_ROTATION.get() and rotation_sensors[0].get('id')=='drawingangle'):
         node=rotation_sensors[0]
         curve=single_rotation_curve(node)
         if native_sensor_transfer(curve)==[[0,0],[1,1]] and not drawing_angle_flag(node,'lockedAngleMode')and not(COMPONENT190.get()and drawing_angle_flag(node,'fanCornersEnabled')):

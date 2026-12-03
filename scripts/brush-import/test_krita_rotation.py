@@ -98,6 +98,24 @@ class RotationImportTests(unittest.TestCase):
                 self.assertAlmostEqual(math.cos(d['tip']['angle']+direction),math.cos(direction+math.radians(91)))
             self.assertTrue(any(x['feature']=='RotationDrawingAngle' for x in b['compatibility']))
 
+    def test_absolute_drawing_angle_does_not_use_strength_or_scaling_mode(self):
+        from curve_transfer import native_sensor_transfer
+        from krita_import import xml
+        from stroke_input import source_policy
+
+        sensor = '<params id="drawingangle" angleOffset="15" fanCornersEnabled="1" fanCornersStep="20"/>'
+        for mode, strength in [('1', '0'), ('4', '.3')]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                params = {'PressureRotation': 'true', 'RotationSensor': sensor,
+                          'RotationcurveMode': mode, 'RotationValue': strength}
+                policy = source_policy(params, xml, native_sensor_transfer)
+                self.assertEqual(policy['fanCorners'], {'stepDegrees': 20})
+                brush = self.brush(tmp, strength, '<params id="drawingangle" angleOffset="15"/>',
+                                   {'RotationcurveMode': mode})
+                descriptor = brush['descriptor']
+                self.assertEqual(descriptor['behavior']['rotation'], {'follow': 1, 'random': 'none'})
+                self.assertAlmostEqual(descriptor['tip']['angle'], math.radians(15))
+
     def test_combined_additive_and_scaling_and_keyed_stroke_random(self):
         with tempfile.TemporaryDirectory() as tmp:
             sensor='<params id="sensorslist"><ChildSensor id="fuzzy"><curve>0,0;1,1;</curve></ChildSensor><ChildSensor id="pressure"><curve>0,0;.5,.2;1,1;</curve></ChildSensor></params>'
