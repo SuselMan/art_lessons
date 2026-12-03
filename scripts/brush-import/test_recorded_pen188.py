@@ -47,6 +47,19 @@ class RecordedPen188Tests(unittest.TestCase):
    self.assertEqual([x['control'] for x in rotation['additive']], ['barrelRotation'])
    self.assertEqual([x['control'] for x in rotation['scaling']], ['pressureIn','tangentialPressure'])
 
+ def test_size_preserves_max_pressure_with_native_recorded_pen_group(self):
+  sensor = ('<params id="sensorslist"><ChildSensor id="tangentialpressure"/>'
+            '<ChildSensor id="rotation"/><ChildSensor id="pressurein"/></params>')
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog = self.convert(tmp, 'Size', sensor, {'SizecurveMode': '4'})
+   self.assertEqual(catalog.skipped, [])
+   descriptor = catalog.brushes[0]['descriptor']
+   self.assertTrue(recorded_pen188_scope(descriptor))
+   group = descriptor['behavior']['modulations']['size'][0]['combine']
+   self.assertEqual(group['mode'], 'difference')
+   self.assertEqual([x['control'] for x in group['additive']], ['barrelRotation'])
+   self.assertEqual([x['control'] for x in group['scaling']], ['pressureIn','tangentialPressure'])
+
  def test_portable_whole_equality_and_new_scope_preoutput_negatives(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.convert(tmp);lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};f=Path(tmp)/'x.grafetto-brushes.json';f.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'positive');convert.portable_bundle(f,out);self.assertEqual(out.brushes,c.brushes)

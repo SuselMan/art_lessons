@@ -10,11 +10,21 @@ def recorded_pen188_scope(d):
  if 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'or tip['profile'].get('shape')!='ellipse'):return False
  if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
- def leaf(v,additive,rotation=False):return isinstance(v,dict)and not set(v)-{'control','minimum','jitter','curve'}and type(v.get('minimum'))in(int,float)and v['minimum']==0 and type(v.get('jitter'))in(int,float)and v['jitter']==0 and v.get('control')in(('barrelRotation',)if additive else('pressure','off','tangentialPressure')+(('pressureIn',)if rotation else()))
+ def leaf(v,additive,pressure_history=False):return isinstance(v,dict)and not set(v)-{'control','minimum','jitter','curve'}and type(v.get('minimum'))in(int,float)and v['minimum']==0 and type(v.get('jitter'))in(int,float)and v['jitter']==0 and v.get('control')in(('barrelRotation',)if additive else('pressure','off','tangentialPressure')+(('pressureIn',)if pressure_history else()))
  def response(v):
   if not isinstance(v,dict):return False
-  if 'combine'not in v:return leaf(v,False)
-  c=v['combine'];return set(v)=={'control','minimum','jitter','combine'}and v['control']=='off'and v['minimum']==0 and v['jitter']==0 and isinstance(c,dict)and not set(c)-{'mode','scaling','additive','constant'}and c.get('mode')in('product','sum','max','min','difference')and isinstance(c.get('scaling'),list)and isinstance(c.get('additive'),list)and 1<=len(c['scaling'])+len(c['additive'])<=3 and all(leaf(x,False)for x in c['scaling'])and all(leaf(x,True)for x in c['additive'])and('constant'not in c or type(c['constant'])in(int,float)and 0<=c['constant']<=1)
+  if 'combine'not in v:return leaf(v,False,pressure_history=True)
+  c=v['combine']
+  return (set(v)=={'control','minimum','jitter','combine'} and v['control']=='off'
+          and v['minimum']==0 and v['jitter']==0 and isinstance(c,dict)
+          and not set(c)-{'mode','scaling','additive','constant'}
+          and c.get('mode') in ('product','sum','max','min','difference')
+          and isinstance(c.get('scaling'),list) and isinstance(c.get('additive'),list)
+          and 1<=len(c['scaling'])+len(c['additive'])<=3
+          and all(leaf(x,False,pressure_history=True) for x in c['scaling'])
+          and sum(x.get('control')=='pressureIn' for x in c['scaling'])<=1
+          and all(leaf(x,True) for x in c['additive'])
+          and ('constant' not in c or type(c['constant']) in (int,float) and 0<=c['constant']<=1))
  def hsv(k,v):
   c=v.get('combine')if isinstance(v,dict)else None
   return isinstance(c,dict)and set(v)=={'control','minimum','jitter','combine'}and v['control']=='off'and v['minimum']==0 and v['jitter']==0 and not set(c)-{'mode','scaling','additive','constant','policy'}and c.get('policy')==('native-hue-v1'if k=='hue'else'native-hsv-strength-v1')and c.get('mode')in('product','sum','max','min','difference')and isinstance(c.get('scaling'),list)and isinstance(c.get('additive'),list)and 1<=len(c['scaling'])+len(c['additive'])<=3 and all(leaf(x,False)for x in c['scaling'])and all(leaf(x,True)for x in c['additive'])and type(c.get('constant'))in(int,float)and 0<=c['constant']<=1
@@ -26,7 +36,7 @@ def recorded_pen188_scope(d):
   if not isinstance(rot,dict)or set(rot)-{'follow','random','composition'}or rot.get('follow')!=0 or rot.get('random')!='none':return False
   if 'composition'in rot:
    c=rot['composition']
-   if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode','absolute'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False,rotation=True)for x in c['scaling'])or sum(x.get('control')=='pressureIn' for x in c['scaling'])>1):return False
+   if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode','absolute'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False,pressure_history=True)for x in c['scaling'])or sum(x.get('control')=='pressureIn' for x in c['scaling'])>1):return False
  composition = b.get('rotation', {}).get('composition', {})
  absolute = composition.get('absolute')
  input_policy = b.get('strokeInput')

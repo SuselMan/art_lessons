@@ -3640,7 +3640,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
     pressurein_rotation = any(c.get('control') == 'pressureIn' for c in behavior.get('rotation', {}).get('composition', {}).get('scaling', []))
-    if (pressurein_controls or pressurein_colors or pressurein_rotation and not ordered_rotation_pressure_in and d['version']!=188) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
+    recorded_pressure_history = d['version'] == 188 and recorded_pen188_scope(d)
+    if (pressurein_controls or pressurein_colors or pressurein_rotation and not ordered_rotation_pressure_in) and not recorded_pressure_history and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
         old_version=d['version'];d['version']=231
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
