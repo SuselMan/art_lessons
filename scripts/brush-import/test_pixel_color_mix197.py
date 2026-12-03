@@ -37,6 +37,20 @@ class PixelColorMix197(unittest.TestCase):
             for change in (lambda x:x.update(version=74),lambda x:x.update(texture={}),lambda x:x['behavior'].update(dual={}),lambda x:x['behavior']['colorMix'].update(value=2)):
                 bad=copy.deepcopy(d);change(bad)
                 with self.assertRaises(ValueError):validate_portable_profile(bad)
+    def test_plain_mix_retains_constant_with_curve_disabled(self):
+        options = ('<param name="PressureMix">true</param>'
+                   '<param name="MixUseCurve">false</param>'
+                   '<param name="MixValue">.25</param>')
+        with tempfile.TemporaryDirectory() as tmp:
+            row = preset(kpp(resources=options), 'constant.kpp', Catalog(Path(tmp)), {})
+            descriptor = row['descriptor']
+            self.assertEqual(descriptor['version'], 197)
+            self.assertEqual(descriptor['behavior']['colorMix'], {
+                'version': 2, 'value': .25, 'dynamic': {'control': 'off', 'minimum': 0, 'jitter': 0},
+            })
+            self.assertFalse(any(n['feature'] == 'activeDynamics' for n in row['compatibility']))
+            validate_portable_profile(descriptor)
+
     def test_plain_mixed_pigment_retains_dab_precision(self):
         xml = ('<param name="PaintOpAction">2</param>'
                '<param name="PressureMix">true</param>'

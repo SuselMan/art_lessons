@@ -2985,7 +2985,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     position_controls=size_like_controls(params,'Gradient',notes,allow_time=timed_input)
                     if position_controls:foreground['positionDynamics']=position_controls
                     foreground={'gradient':foreground}
-                    notes.append(compatibility('foregroundGradient','Gradient position and alpha use a gesture-captured256-sample canvas resource before HSV; default Grafetto resource is foreground-to-white, custom native selection is external to KPP.'))
+                    notes.append(compatibility('foregroundGradient','Gradient position and alpha use a gesture-captured 256-sample canvas resource before HSV; the default is Foreground to Transparent. Canvas selection is external to KPP.'))
                 d['mixer']['foreground']=foreground
             if enabled(params.get('PressureGradient')):
                 gradient_decoded=True
@@ -3084,9 +3084,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 and 'PressureLightnessStrength' in active):
             active.remove('PressureLightnessStrength')
             notes.append(compatibility('ignoredMaskLightness','Krita alpha-mask and auto-brush tips do not consume Lightness Strength.','supported'))
-    # Pixel Mix samples foreground/background at each request. Opt in only to
-    # root plain-colour Wash with a single pressure curve; other sources and
-    # sensors remain explicitly unsupported instead of losing their meaning.
+    # Plain Pixel Mix selects foreground/background before Darken and HSV.
     # KisColorSourceOptionData::read maps unknown IDs to PLAIN, but known
     # non-plain IDs retain their own behavior and must not enter this gate.
     source_type=params.get('ColorSource/Type','plain')
@@ -3097,14 +3095,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
             and not any(k in d for k in ('wet','texture','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'))
-            and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))
-            and enabled(params.get('MixUseCurve','true'))):
+            and not any(k in d['tip'] for k in ('color','material','animation','imageSampling'))):
+        use_curve=sensor_flag(params.get('MixUseCurve','true'))
         mix_notes=[];controls=size_like_controls(params,'Mix',mix_notes)
         try:mix_value=float(params.get('MixValue','1'))
         except(ValueError,TypeError):mix_value=float('nan')
-        if (len(controls)==1 and math.isfinite(mix_value) and 0<=mix_value<=1
+        if ((not use_curve or len(controls)==1) and math.isfinite(mix_value) and 0<=mix_value<=1
                 and not any(n['status']=='unsupported' for n in mix_notes)):
-            control=controls[0]
+            # An off control reads 1, so checked Mix with no curve uses its stored strength.
+            control=controls[0] if use_curve else {'control':'off','minimum':0,'jitter':0}
             if set(control)=={'control','minimum','jitter','curve'} and control['control']=='pressure':
                 behavior['colorMix']={'version':1,'value':mix_value,'pressure':control['curve']}
             else:
@@ -3114,7 +3113,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 behavior['colorMix']={'version':2,'value':mix_value,'dynamic':control}
             active=[k for k in active if k!='PressureMix']
             notes.extend(mix_notes)
-            notes.append(compatibility('pixelColorMix197','Foreground/background pressure mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
+            notes.append(compatibility('pixelColorMix197','Foreground/background mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
             if not source_known:
                 notes.append(compatibility('nativeColorSourceFallback','The unrecognized ColorSource/Type resolves to PLAIN in Krita; the captured foreground/background mix uses this native fallback.','supported'))
     # KisGradientColorSource reads KisMixOption: unchecked means position 1.0.
