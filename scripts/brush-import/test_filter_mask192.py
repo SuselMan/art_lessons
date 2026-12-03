@@ -127,17 +127,17 @@ class Filter192Tests(unittest.TestCase):
             self.assertEqual(payload['rgba'][2048:], [0, 0, 0, 255] * 256)
 
     def test_gradient_map_segment_gap_preserves_only_the_blend_cache_color(self):
-        from native_filter192 import _gradient_segment_payload
-        from krita_import import xml
+        from native_filter192 import _embedded_gradient_table
 
-        gradient = xml("""<gradient><segment start-offset=".25" middle-offset=".375" end-offset=".5">
-          <start><sRGB/></start><end><sRGB/></end>
-        </segment></gradient>""")
-        def color(_node):
-            return (255, 0, 0)
+        gradient = """<gradient type="segment">
+          <segment start-offset=".25" middle-offset=".375" end-offset=".5">
+            <start><sRGB r="1" g="0" b="0"/></start>
+            <end><sRGB r="1" g="0" b="0"/></end>
+          </segment>
+        </gradient>"""
 
-        blend = _gradient_segment_payload(gradient, False, color, None)['rgba']
-        nearest = _gradient_segment_payload(gradient, True, color, None)['rgba']
+        blend = _embedded_gradient_table(gradient, False, None)['rgba']
+        nearest = _embedded_gradient_table(gradient, True, None)['rgba']
         self.assertEqual(blend[:4], [0, 0, 0, 0])
         self.assertEqual(blend[-4:], [255, 0, 0, 255])
         self.assertEqual(nearest[-4:], [0, 0, 0, 0])
