@@ -63,11 +63,10 @@ def opacity_flow_compatible(brush):
     profile = tip.get('profile')
     if not isinstance(profile, dict):
         return False
-    standard = tip.get('kind') == 'procedural' and profile.get('kind') == 'standard' and profile.get('shape') == 'ellipse'
-    gaussian = tip.get('kind') == 'round' and profile.get('kind') == 'gaussian'
+    standard = tip.get('kind') == 'procedural' and profile.get('kind') == 'standard' and profile.get('shape') in ('ellipse', 'rectangle')
+    gaussian = tip.get('kind') == 'round' and profile.get('kind') == 'gaussian' and not profile.get('antialias')
     if (type(brush.get('version')) is not int or brush['version'] < 33 or brush.get('model') != 'stamp' or not exact_number(brush.get('paperInteraction'), 0)
-            or not (standard or gaussian) or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'
-            or profile.get('antialias')):
+            or not (standard or gaussian) or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'):
         return False
     if any(key in brush for key in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
                                       'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite')):
