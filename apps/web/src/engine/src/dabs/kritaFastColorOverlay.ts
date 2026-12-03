@@ -53,14 +53,7 @@ vec4 fastOverlay(vec4 pixel,float mode){
   else if(mode>=121.0&&mode<=123.0){
     vec3 channel=mode==121.0 ? vec3(1.,0.,0.) : mode==122.0 ? vec3(0.,1.,0.) : vec3(0.,0.,1.);
     blended=mix(dst,src,channel);
-  }else if(mode==124.0){
-    if(src.b>0.0){
-      vec3 t=2.0*src-vec3(1.0,1.0,0.0);
-      vec3 u=(2.0*dst-1.0)*vec3(-1.0,-1.0,1.0);
-      vec3 r=t*(dot(t,u)/t.z)-u;
-      if(dot(r,r)>0.0) blended=normalize(r)*0.5+0.5;
-    }
-  }else if(mode==125.0) blended=clamp(src+dst-vec3(0.5,0.5,1.0),0.0,1.0);
+  }
   else if(mode==22.0) blended=hsy254SetLight(hsy254SetSat(src,hsy254Sat(dst)),hsy254Light(dst));
   else if(mode==23.0) blended=hsy254SetLight(hsy254SetSat(dst,hsy254Sat(src)),hsy254Light(dst));
   else if(mode==24.0) blended=hsy254SetLight(src,hsy254Light(dst));

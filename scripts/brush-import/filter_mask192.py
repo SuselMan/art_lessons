@@ -13,10 +13,11 @@ FILTER_RGB_MODES = {
     'soft_light_svg': 'softLight',
 }
 
-FILTER_ALPHA_MODES = {
+FILTER_EXTENDED_MODES = {
     'behind': 'pixelBehind', 'greater': 'pixelGreater',
     'destination-in': 'pixelDestinationIn', 'destination-atop': 'pixelDestinationAtop',
     'copy_red': 'pixelCopyRed', 'copy_green': 'pixelCopyGreen', 'copy_blue': 'pixelCopyBlue',
+    'combine_normal': 'pixelCombineNormal', 'tangent_normalmap': 'pixelTangentNormalMap',
 }
 
 FAST_OVERLAY_MODES = {
@@ -30,7 +31,7 @@ FAST_OVERLAY_MODES = {
     'alphadarken': 'pixelAlphaDarken', 'marker': 'pixelMarker', 'dissolve': 'dissolve',
 }
 
-COMPOSITES=('copy','erase',*dict.fromkeys((*FILTER_RGB_MODES.values(),*FILTER_ALPHA_MODES.values(),'hardMix')))
+COMPOSITES=('copy','erase',*dict.fromkeys((*FILTER_RGB_MODES.values(),*FILTER_EXTENDED_MODES.values(),'hardMix')))
 APPLICATIONS=('multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop')
 def image_coverage192(image):
     """Functional default-sRGB GrayA conversion; arbitrary ICC is not identical."""

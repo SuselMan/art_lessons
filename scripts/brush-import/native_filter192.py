@@ -11,7 +11,7 @@ import struct
 import xml.etree.ElementTree as ET
 from collections import ChainMap
 from native_mask190 import png_preset,text_resource
-from filter_mask192 import FILTER192,FILTER_RGB_MODES,FILTER_ALPHA_MODES,validate_filter192
+from filter_mask192 import FILTER192,FILTER_RGB_MODES,FILTER_EXTENDED_MODES,validate_filter192
 from krita_filter import read_root_filter_config, root_filter_properties
 
 def _qt_int_strict(value):
@@ -1190,7 +1190,7 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Expanded Filter192 timers are a separate unsupported scope')
     native_composite = params.get('CompositeOp', 'copy')
     composite = ('erase' if enabled(params.get('EraserMode')) or native_composite == 'erase'
-                 else 'copy' if native_composite == 'copy' else FILTER_RGB_MODES.get(native_composite, FILTER_ALPHA_MODES.get(native_composite)))
+                 else 'copy' if native_composite == 'copy' else FILTER_RGB_MODES.get(native_composite, FILTER_EXTENDED_MODES.get(native_composite)))
     if composite is None:raise ValueError('Unsupported native Filter destination composite: '+native_composite)
     # Reuse the exact existing kernel/config parser with a harmless local shape.
     kernel=copy.deepcopy(root)
