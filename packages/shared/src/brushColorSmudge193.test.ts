@@ -64,8 +64,8 @@ describe('#872 saved Color Smudge Wash',()=>{
   for(const op of COLOR_SMUDGE193_WASH_COMPOSITES){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true);expect(isColorSmudge193Wash(d),op).toBe(true)}
  })
  it('#872 admits other RGBA8 GenericSC foreground ops and marker merge ops, not Copy',()=>{
-  for(const mode of['hsyTint','xor','hardOverlay','pNormA','allanon']as const){const d=smudge(true);d.mixer!.colorRateComposite=mode;expect(hasColorSmudge193Scope(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
-  for(const mode of['modulo','luminositySAI','greater','dissolve','copy']){const d=smudge(true);Object.assign(d.mixer!,{colorRateComposite:mode});expect(hasColorSmudge193Scope(d),mode).toBe(false)}
+  for(const mode of['hsyTint','xor','hardOverlay','pNormA','allanon','modulo','luminositySAI','pixelGreater','dissolve','pixelCopy']as const){const d=smudge(true);d.mixer!.colorRateComposite=mode;expect(hasColorSmudge193Scope(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
+  const foregroundCopy=smudge(true);Object.assign(foregroundCopy.mixer!,{colorRateComposite:'copy'});expect(hasColorSmudge193Scope(foregroundCopy)).toBe(false)
   for(const op of['hsyTint','xor','modulo','luminositySAI','greater','dissolve']as const){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true)}
   const copy=wash();Object.assign(copy.mixer!,{washComposite:'copy'});expect(isBrushLibrary(library192(copy))).toBe(false)
  })

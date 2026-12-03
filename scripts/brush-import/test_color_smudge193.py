@@ -36,6 +36,8 @@ class Smudge193Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as tmp:
             for modern in(False,True):
                 for mode,expected in NATIVE_MODES.items():
+                    if mode == 'soft_light':
+                        expected = 'softLightPhotoshop'
                     for dull in(0,1):
                         with self.subTest(modern=modern,mode=mode,dull=dull):
                             c=Catalog(Path(tmp)/(str(modern)+mode+str(dull)));d=preset(native193(mode=mode,modern=modern,smudge=dull),'Own193.kpp',c,{})['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['mixer']['colorRateComposite'],expected);self.assertEqual(d['behavior']['rendering']['blendMode'],'normal')
@@ -115,7 +117,7 @@ class Smudge193Tests(unittest.TestCase):
                     before=old.preset(raw,'Old.kpp',Catalog(Path(tmp)/('old'+str(modern)+mode+str(dull))),{});after=preset(raw,'Old.kpp',Catalog(Path(tmp)/('new'+str(modern)+mode+str(dull))),{});self.assertEqual(before,after)
     def test_canonical_bank_parity_and_invalid_raw_rates_radius(self):
         import re
-        shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushBehavior.ts').read_text();modes=re.findall(r"'([^']+)'",re.search(r'BRUSH_BLEND_MODES: readonly BrushBlendMode\[\] = \[(.*?)\]',shared).group(1));from color_smudge193 import EXTENDED_FOREGROUND;self.assertEqual(set(COMPOSITES),{*modes,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind',*EXTENDED_FOREGROUND})
+        shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushBehavior.ts').read_text();modes=re.findall(r"'([^']+)'",re.search(r'BRUSH_BLEND_MODES: readonly BrushBlendMode\[\] = \[(.*?)\]',shared).group(1));from color_smudge193 import EXTENDED_FOREGROUND, RGB_FOREGROUND_MODES;self.assertEqual(set(COMPOSITES),{*modes,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind',*EXTENDED_FOREGROUND,*RGB_FOREGROUND_MODES.values()})
         with tempfile.TemporaryDirectory()as tmp:
             for key,value in [('ColorRateValue','NaN'),('SmudgeRateValue','bad'),('SmudgeRadiusValue','bad'),('SmudgeRadiusValue','NaN'),('SmudgeRadiusValue','301'),('SmudgeRadiusVersion','bad'),('SmudgeRadiusVersion','3')]:
                 raw=native193(extra='<param name="'+key+'">'+value+'</param>')
