@@ -1529,7 +1529,6 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
     for key in list(normal):
         if key.startswith('Pressure')and key[8:]not in kept:normal[key]='false'
         if key.startswith(('HSV','PressureHue','PressureSaturation','PressureValue')):normal.pop(key,None)
-    from brush_numeric import qt_text_int
     texture_mode=qt_text_int(normal.get('Texture/Pattern/TexturingMode','0'))
     normal['Texture/Pattern/TexturingMode']=str(1 if texture_mode in (2,3) else texture_mode)
     # FilterOp is a KisBrushBasedPaintOp: KisTextureOption::fillProperties
