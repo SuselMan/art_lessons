@@ -2821,7 +2821,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             if len(embedded)>MAX_XML:
                 raise ValueError('Embedded Krita pattern exceeds limit')
             payload=qt_from_base64(embedded)
-            mask=raster(payload,'embedded.png')
+            embedded_name = 'embedded.pat' if payload[20:24] == b'GPAT' else 'embedded.png'
+            mask = raster(payload, embedded_name)
         # Native Color Smudge passes textureFlags=None. This substitution is
         # BEFORE preserveAlpha/tone/cutoff selection, not a colour-texture mode.
         if engine=='colorsmudge' and texture_mode in (2,3):

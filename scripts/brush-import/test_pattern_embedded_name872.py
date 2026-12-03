@@ -15,6 +15,16 @@ class EmbeddedPatternName872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('',extra))]);self.assertEqual(c.skipped,[])
    row=c.brushes[0];aid=row['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes([0,64,128,255]));self.assertTrue(any(n['feature']=='patternNameLookup' for n in row['compatibility']))
+ def test_failed_link_loads_embedded_gimp_pattern(self):
+  data = pat('Embedded PAT')
+  extra = '<param name="Texture/Pattern/Pattern">' + base64.b64encode(data).decode() + '</param>'
+  with tempfile.TemporaryDirectory() as tmp:
+   result = bundle(Path(tmp), [
+    ('paintoppresets/a.kpp', preset_file('absent.pat', extra)),
+   ])
+   self.assertEqual(result.skipped, [])
+   asset_id = result.brushes[0]['descriptor']['texture']['id']
+   self.assertEqual((result.output / result.assets[asset_id]['file']).read_bytes(), bytes([0,64,128,255]))
  def test_nonpattern_and_unstable_empty_name_are_not_inferred(self):
   with tempfile.TemporaryDirectory() as tmp:
    for i,(data,kind,name) in enumerate(((pat('Target'),'brushes','Target'),(pat(''),'patterns','embedded.pat'))):
