@@ -2465,7 +2465,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         continue
       }
       if(filter147){
-        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
+        this.filterSmudge147!.paint(brush,filterRequest!.state,filterRequest!.request,tile,bounds,coverage,1,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds,state.opacity)
         continue
       }
       if(brush.filter){
@@ -2495,7 +2495,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const cloneBounds=footprintFor(stamps[0],0)
       if(cloneBounds)this.presentCloneCells(target,cloneBounds,scratch,brush,state.opacity,state.seed)
     }
-    if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds)
+    if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds,state.opacity)
     if(!healingRequest&&!sparseRegions&&!perDabComposite)target.markContentPainted(bounds)
     } finally { releaseTextures() }
   }

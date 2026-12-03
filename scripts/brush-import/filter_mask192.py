@@ -14,6 +14,7 @@ FILTER_RGB_MODES = {
 }
 
 FILTER_EXTENDED_MODES = {
+    'alphadarken': 'pixelAlphaDarken', 'marker': 'pixelMarker',
     'behind': 'pixelBehind', 'greater': 'pixelGreater',
     'destination-in': 'pixelDestinationIn', 'destination-atop': 'pixelDestinationAtop',
     'copy_red': 'pixelCopyRed', 'copy_green': 'pixelCopyGreen', 'copy_blue': 'pixelCopyBlue',

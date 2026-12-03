@@ -12,10 +12,11 @@ export function filterComposite192Code(brush:BrushDescriptor):number {
 }
 export function bindFilterComposite192(
  gl:WebGLRenderingContext, program:WebGLProgram, brush:BrushDescriptor,
- moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>,
+ moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>, painterOpacity=1,
 ):void {
  const code=filterComposite192Code(brush)
  gl.uniform1f(gl.getUniformLocation(program,'u_filterComposite'),code)
+ if(code===119||code===120)gl.uniform1f(gl.getUniformLocation(program,'u_filterPainterOpacity'),painterOpacity)
  const filter=brush.filter
  if(code!==92||!filter||!('composite' in filter)||!isPixelModuloMode(filter.composite))return
  const texture=moduloTables?.get(filter.composite)
@@ -28,6 +29,7 @@ export function filterSourceOver192(brush:BrushDescriptor):number {
  return usesNativeFilterMask(brush)&&brush.filter&&'smudgeMode'in brush.filter&&!brush.filter.smudgeMode?0:1
 }
 export const FILTER_COMPOSITE192_GLSL=`uniform float u_filterComposite;
+uniform float u_filterPainterOpacity;
 ${createBrushBlendGLSL()}
 ${MODULO_BLEND_GLSL}
 vec4 filterSelection(vec4 current,vec4 filtered,float mask){
@@ -42,6 +44,16 @@ vec4 filterSelection(vec4 current,vec4 filtered,float mask){
    return vec4(base*outAlpha,outAlpha);
  }
  if(u_filterComposite==118.)return vec4(roundLightenU8(mix(pigment,base,current.a))*applied,applied);
+ // FilterOp keeps the host opacity constant and leaves flow at one.
+ if(u_filterComposite==119.||u_filterComposite==120.){
+   if(applied==0.)return current;
+   float ceiling=floor(u_filterPainterOpacity*255.+.5)/255.;
+   float outAlpha=current.a+applied*max(0.,1.-current.a/max(ceiling,1./255.));
+   outAlpha=floor(outAlpha*255.+.5)/255.;
+   float weight=u_filterComposite==120.&&current.a>0.?min(1.,applied/current.a):applied;
+   vec3 color=current.a==0.?pigment:roundLightenU8(mix(base,pigment,weight));
+   return vec4(color*outAlpha,outAlpha);
+ }
  if(u_filterComposite==115.){
    float visible=applied*(1.-current.a);
    return current+vec4(pigment*visible,visible);

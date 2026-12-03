@@ -28,7 +28,7 @@ const keys = (v: Record<string, unknown>, names: readonly string[]) => Object.ke
 const number = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
 const flat = (v: unknown) => Array.isArray(v) && v.length >= 2 && v.every(p => Array.isArray(p) && p.length === 2 && number(p[0], 0, 1) && p[1] === 1)
 const FILTER_EXTENDED_MODES = [
-  'pixelBehind', 'pixelGreater', 'pixelDestinationIn', 'pixelDestinationAtop',
+  'pixelAlphaDarken', 'pixelMarker', 'pixelBehind', 'pixelGreater', 'pixelDestinationIn', 'pixelDestinationAtop',
   'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
 export function isFilterComposite192(v: unknown): v is FilterComposite192 {
