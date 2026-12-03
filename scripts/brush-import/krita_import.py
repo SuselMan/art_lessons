@@ -2188,17 +2188,24 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 image=Image.merge('RGBA',(gray,gray,gray,alpha))
                 notes.append(compatibility('gray16PngTransparency','Gray16 samples and PNG transparency key are captured before Qt-style 8-bit conversion. Color profiles, other Qt builds and native/GPU pixels remain unverified.','approximate'))
             from filter_mask192 import FILTER192,image_coverage192
-            fixed_gray_mask = kind in ('svg_brush', 'abr_brush')
+            indexed_gbr = filename.lower().endswith('.gbr') and image.mode == 'L'
+            fixed_gray_mask = indexed_gbr or kind in ('svg_brush', 'abr_brush')
+            application = brush_application(definition, [image], resource_has_color=False if fixed_gray_mask else None)
+            native_application = application
             if FILTER192.get():
-                native_application=brush_application(definition,[image],resource_has_color=False if fixed_gray_mask else None)
-                if native_application not in(0,1):raise ValueError('Filter UI excludes HSL brush applications')
-                if native_application==1:
-                    image=image_coverage192(image);definition.set('brushApplication','0');definition.set('ColorAsMask','1')
+                if application not in (0, 1):
+                    raise ValueError('Filter UI excludes HSL brush applications')
+                if application == 1:
+                    image = ImageChops.invert(image) if indexed_gbr else image_coverage192(image)
+                    application = 0
+            elif indexed_gbr and application != 0:
+                # The importer keeps original coverage bytes for ALPHAMASK.
+                # Other applications receive Krita's opaque grayscale image.
+                image = ImageChops.invert(image)
             adjustment_active = not fixed_gray_mask and (
                 image.mode == 'RGBA' if filename.lower().endswith('.gbr')
                 else has_color(image) or image.convert('RGBA').getchannel('A').getextrema()[0] < 255
             )
-            application = brush_application(definition, [image], resource_has_color=False if fixed_gray_mask else None)
             original_sampling_image=image
             if application==0 and adjustment_active:
                 image=alpha_mask_image(image,definition)
