@@ -2707,8 +2707,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and depth==0 and enabled(params.get('PressureRotation'))and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1
             and 1<=len(rotation_sensors)<=16 and sum(node.get('id')=='drawingangle'for node in rotation_sensors)==1
-            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('rotation','tangentialpressure','perspective') if root_pixel_pen else('perspective',))for node in rotation_sensors)):
-        local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input,allow_recorded_pen=root_pixel_pen)
+            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('rotation','tangentialpressure','perspective') if root_pixel_pen else('perspective',))+(('pressurein',) if rotation_pressure_in else ()) for node in rotation_sensors)):
+        local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input,allow_recorded_pen=root_pixel_pen,allow_pressure_in=rotation_pressure_in)
         if len(controls)==len(rotation_sensors)and not any(n['status']=='unsupported'for n in local):
             index=next(i for i,node in enumerate(rotation_sensors)if node.get('id')=='drawingangle');node=rotation_sensors[index]
             offset=drawing_angle_offset(node);locked=drawing_angle_flag(node,'lockedAngleMode')
@@ -3646,7 +3646,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         else:
             d['version']=old_version
             if pressurein_rotation:
-                del behavior['rotation']['composition']
+                composition = behavior['rotation'].pop('composition')
+                if 'absolute' in composition:
+                    behavior.pop('strokeInput', None)
             for key,c in pressurein_controls:
                 group=c.get('combine')
                 if group:

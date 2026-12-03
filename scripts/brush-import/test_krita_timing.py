@@ -79,6 +79,18 @@ class TimingTests(unittest.TestCase):
   self.assertEqual(rotation['additive'],[])
   self.assertEqual([leaf['control'] for leaf in rotation['scaling']],['pressureIn'])
 
+ def test_pixel_rotation_combines_max_pressure_and_recorded_drawing_angle(self):
+  p={'PressureRotation':'true','RotationSensor':(
+   '<params id="sensorslist"><ChildSensor id="pressurein"/>'
+   '<ChildSensor id="drawingangle" fanCornersEnabled="1" fanCornersStep="30"/>'
+   '</params>')}
+  d=self.brush(p)['descriptor']
+  self.assertEqual(d['version'],231)
+  rotation=d['behavior']['rotation']['composition']
+  self.assertEqual(rotation['absolute']['angleOffset'],0)
+  self.assertEqual(d['behavior']['strokeInput']['fanCorners'],{'stepDegrees':30})
+  self.assertEqual([leaf['control'] for leaf in rotation['scaling']],['pressureIn'])
+
  def test_nonpainting_random_refresh_requires_a_source_event_contract(self):
   for option in ('Size','Rotation','Spacing'):
    p={'PaintOpSettings/isAirbrushing':'true','Pressure'+option:'true',option+'Sensor':'<params id="fuzzy"/>'}
