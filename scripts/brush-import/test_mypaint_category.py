@@ -18,11 +18,6 @@ class MyPaintCategoryTests(unittest.TestCase):
     def test_kpp_and_png_myb_erase_values_and_host_timing(self):
         self._erase_values_and_host_timing(lambda outer,timer:not(outer and timer))
 
-    # Public KPP import routes timed MyPaint through the native195 host clock,
-    # whose MyPaint contract (Python and TS) does not yet carry
-    # kritaEraseResetBase, so EraserMode with a timer is refused. Open for the
-    # MyPaint erase owner (#872 line 85).
-    @unittest.expectedFailure
     def test_kpp_and_png_myb_timed_eraser_mode(self):
         self._erase_values_and_host_timing(lambda outer,timer:outer and timer)
 
@@ -46,6 +41,7 @@ class MyPaintCategoryTests(unittest.TestCase):
                                 self.assertEqual(catalog.skipped,[]);self.assertEqual(len(catalog.brushes),1)
                                 d=catalog.brushes[0]['descriptor'];self.assertEqual(d['category'],'paint')
                                 self.assertEqual(d['mypaint']['erase'],outer)
+                                self.assertIs(d['mypaint'].get('kritaEraseResetBase'), True if outer else None)
                                 setting=next(x for x in d['mypaint']['settings'] if x['id']==32)
                                 self.assertEqual(setting['base'],inner);self.assertEqual(setting['inputs'][0]['points'],[[0,0],[1,1]])
                                 self.assertEqual(d['version'],195 if timer else (255 if outer else 244))

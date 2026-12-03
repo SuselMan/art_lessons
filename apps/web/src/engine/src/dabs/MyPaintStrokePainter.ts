@@ -55,8 +55,12 @@ export class MyPaintStrokePainter{
    const sector=delta===0?0:max===color[0]?((color[1]-color[2])/delta+6)%6:max===color[1]?(color[2]-color[0])/delta+2:(color[0]-color[1])/delta+4
    // KoColorConversions::RGBToHSV uses an undefined hue of -1 degree.
    const hue=nativeSettings&&saturation<1e-6?-1/360:sector/6
-   for(const[name,value]of[['color_h',hue],['color_s',saturation],['color_v',max],['eraser',brush.version===255||brush.version===256?(brush.mypaint!.kritaEraseResetBase?0:undefined):(brush.mypaint!.erase?1:undefined)]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
-   if(brush.version===255||brush.version===256)k.grafetto_external_erase(handle)
+   const externalErase = brush.mypaint.kritaEraseResetBase !== undefined
+   const eraserBase = externalErase
+     ? (brush.mypaint.kritaEraseResetBase ? 0 : undefined)
+     : (brush.mypaint.erase ? 1 : undefined)
+   for(const[name,value]of[['color_h',hue],['color_s',saturation],['color_v',max],['eraser',eraserBase]]as const){if(value!==undefined)k.grafetto_base(handle,MYPAINT_SCHEMA.settings.find(x=>x.name===name)!.id,value)}
+   if(externalErase)k.grafetto_external_erase(handle)
    if(brush.mypaint!.kritaSampling)k.grafetto_krita_sampling(handle)
    this.states.set(scratch,state);scratch.brushNative=state;return state
   }catch(e){state.destroy();throw e}

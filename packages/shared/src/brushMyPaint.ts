@@ -41,7 +41,9 @@ export function isMyPaintDescriptor(d:Record<string,unknown>,policy?:BrushStruct
   if(typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!=='krita-legacy-v1'||!isMyPaintTimer177Header(d,policy))return false
   if(!object(b)||!object(b.rendering)||Object.keys(b.rendering).some(k=>!['mode','blendMode','accumulation','wetEdges','burntEdges','burntEdgesMode'].includes(k))||b.rendering.wetEdges!==0||b.rendering.burntEdges!==0||b.rendering.burntEdgesMode!=='multiply')return false
   const t=d.tip;if(!object(t)||Object.keys(t).some(k=>!['kind','hardness','aspect','rotation','angle'].includes(k))||t.kind!=='round'||t.hardness!==1||t.aspect!==1||t.rotation!=='fixed'||t.angle!==0)return false
- }else if(m.kritaEraseResetBase!==undefined)return false
+ }else if(m.kritaEraseResetBase!==undefined){
+  if(!stationary||typeof m.kritaEraseResetBase!=='boolean'||m.erase!==true||m.surfacePolicy!=='krita-legacy-v1')return false
+ }
  const timer177=isMyPaintTimer177Header(d,policy),legacy156=(d.version===156||stationary)&&m.surfacePolicy==='krita-legacy-v1'
  if((d.version===177||d.version===256)&&!timer177)return false
  if(m.surfacePolicy!==undefined&&!legacy156&&!timer177||d.version===156&&!legacy156)return false

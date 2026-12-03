@@ -803,7 +803,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     if descriptor.get('version')==256:
         from mypaint_legacy156 import validate_mypaint_legacy156
         validate_mypaint_legacy156(descriptor,parent)
-    if descriptor.get('version')==255 or has_erase255 and descriptor.get('version')!=256:
+    if descriptor.get('version')==255 or has_erase255 and descriptor.get('version') not in (195,256):
         if (parent is not None or descriptor.get('version')!=255 or not isinstance(mypaint255,dict) or
             type(mypaint255.get('kritaEraseResetBase')) is not bool or mypaint255.get('erase') is not True or
             'surfacePolicy' in mypaint255 or not isinstance(descriptor.get('behavior'),dict)):raise ValueError('Invalid MyPaint external erase255 scope')

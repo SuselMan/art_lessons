@@ -142,7 +142,9 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
 
 
 def validate_mypaint195(v):
-    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'inputPolicy':enum('krita-freehand-v1','krita-freehand-v2'),'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1'),'opacityPolicy':exact('krita-base-v1')})
+    obj(v,{'version':exact(1),'kernel':exact('libmypaint-1.6.1'),'settings':lambda x:isinstance(x,list)and len(x)<=64,'baseRadius':number(.00000001,800),'erase':boolean},{'inputPolicy':enum('krita-freehand-v1','krita-freehand-v2'),'surfacePolicy':exact('krita-legacy-v1'),'kritaSampling':exact('rectangle-v1'),'opacityPolicy':exact('krita-base-v1'),'kritaEraseResetBase':boolean})
+    if 'kritaEraseResetBase' in v and (v['erase'] is not True or v.get('surfacePolicy')!='krita-legacy-v1'):
+        raise ValueError('Invalid native195 MyPaint external erase')
     from mypaint_legacy156 import validate_mypaint_settings
     validate_mypaint_settings(v['settings'])
 

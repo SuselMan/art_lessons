@@ -1498,7 +1498,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             result['descriptor']['behavior']['timing']['ignoreDistanceSpacing']=_native_bool(params,'PaintOpSettings/ignoreSpacing')
             result['compatibility'].append(compatibility('mypaintExternalErase256','Krita external erase applies at each timed MyPaint dab; surface raster, timing jitter and colour-space rounding remain approximate.'))
             result['warnings'].append('mypaintExternalErase256: Native surface raster, timing jitter and colour-space rounding remain approximate.')
-        if external_erase and not depth and not timer177 and result['descriptor']['version'] in (55,156):
+        if external_erase and not depth and TIMING195.get():
+            result['descriptor']['mypaint'].update(
+                surfacePolicy='krita-legacy-v1', kritaEraseResetBase=reset_eraser,
+            )
+        elif external_erase and not depth and not timer177 and result['descriptor']['version'] in (55,156):
             # The same legacy callback ignores paint_mode and applies external erase
             # for both movement and libmypaint's internal dabs_per_second.
             result['descriptor']['mypaint'].pop('surfacePolicy',None)
@@ -4628,7 +4632,7 @@ def _preset_scoped(data,name,catalog,external,depth=0,**options):
         if host_only:
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options,host_only=True))
-        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid') in ('deformbrush','sketchbrush','spraybrush','experimentbrush') else enabled(params.get('PaintOpSettings/isAirbrushing')))
+        modern_timer=(_native_bool(params,'PaintOpSettings/isAirbrushing') if node.get('paintopid') in ('deformbrush','sketchbrush','spraybrush','experimentbrush','mypaintbrush') else enabled(params.get('PaintOpSettings/isAirbrushing')))
         if modern_timer and node.get('paintopid')!='dynabrush':
             del image
             return _native_preset_transaction(catalog,lambda:lower_timing195(data,node,params,name,catalog,external,_preset_without_timing195,options))
