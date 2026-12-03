@@ -1,6 +1,6 @@
 import{it,expect}from'vitest'
 import{isBrushBehavior,brushRequiresSourceTime,brushUsesDistanceControl,type BrushDescriptor,type BrushDynamic,type Dab}from'@grafetto/shared'
-import{beginBrushBehavior,brushDynamicValue,behaviorStampsForDab}from'./brushBehavior'
+import{beginBrushBehavior,brushDynamicValue,behaviorStampsForDab,brushSourceSpacingAxes}from'./brushBehavior'
 import{DIGITAL_BRUSHES}from'./digitalBrushPresets'
 const sensor:BrushDynamic={control:'distance',period:10,periodic:false,minimum:0,jitter:0}
 const brush:BrushDescriptor={...DIGITAL_BRUSHES[0],scatter:undefined,behavior:{version:2,modulations:{opacity:[sensor]}}}
@@ -28,4 +28,14 @@ it('is a geometry sensor without a clock or legacy allocation overhead',()=>{
  expect(state.worldDistancePoint).toBeUndefined()
  expect(isBrushBehavior(brush.behavior)).toBe(true)
  expect(isBrushBehavior({version:2,modulations:{flow:[{...sensor,period:0}]}})).toBe(false)
+})
+
+it('samples registered Pixel distance consistently during paint and spacing',()=>{
+ const profile={mode:'diameter' as const,coefficient:1,dynamics:[sensor]}
+ const imported:BrushDescriptor={...brush,version:231,behavior:{version:2,spacing:profile,modulations:{opacity:[sensor]}}}
+ const points=[point(100,200),point(103,204),point(106,208),point(109,212)]
+ const replay=beginBrushBehavior(points[0])
+ const author=beginBrushBehavior(points[0])
+ expect(points.map(dab=>behaviorStampsForDab(imported,dab,replay,[0,0,0])[0].opacityScale)).toEqual([0,0,.5,1])
+ expect(points.map(dab=>brushSourceSpacingAxes(imported,dab,author,profile,1,0).x)).toEqual([.5,.5,10,20])
 })

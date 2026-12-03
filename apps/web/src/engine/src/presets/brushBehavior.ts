@@ -94,6 +94,10 @@ export function brushSpacingStep(axes:BrushSpacingAxes,pathAngle:number):number 
 }
 /** Common source spacing for the primary sampler and independent masks.
  * This observes pre-advance controls, then advances exactly one geometry dab. */
+function usesRegisteredPixelDistance(brush: BrushDescriptor): boolean {
+  return brush.behavior?.sequentialRandom?.policy === 'opacityFlow' || brush.version === 188 || brush.version === 231
+}
+
 export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:BrushBehaviorState,profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>,sizeMultiplier:number,pathAngle:number,baseDiameter?:number,commitGeometry=false,refresh=false):BrushSpacingAxes {
   if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
   if (brush.deform) {
@@ -111,7 +115,10 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   const {mode,coefficient,dynamics,isotropic,axisScale,angleOffset}=profile
   const seed=brushDabSeed(input.x,input.y,input.pressure)
   const orderedSpacing = brush.behavior?.sequentialRandom?.policy === 'opacityFlow'
-  const factor=orderedSpacing ? 1 : dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},state,brushDabRandom(seed,0xa0000+index)),1) ?? 1
+  const spacingHistory = dynamics?.length && usesRegisteredPixelDistance(brush)
+    ? { ...state, worldDistancePoint: { x: input.x, y: input.y } }
+    : state
+  const factor=orderedSpacing ? 1 : dynamics?.reduce((value,control,index)=>value*brushDynamicValue(control,{...input,angle:pathAngle},spacingHistory,brushDabRandom(seed,0xa0000+index)),1) ?? 1
   if(brush.version===258 || brush.version===195 && brush.tip.profile?.kind==='circleBand' && input.markerSourceSize!==undefined){
     const diameter=input.markerSourceSize!*input.markerSourceScale!
     const distance=mode==='kritaAuto' && diameter>=1 ? Math.sqrt(diameter) : diameter
@@ -730,10 +737,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const dualGray=(dualIndex===undefined ? undefined : behavior?.dual?.brush.tip.material?.grayFrames?.[dualIndex]) ?? behavior?.dual?.brush.tip.material?.gray
   const prev = state.previous
   const nextWorldDistance = !angular && brushUsesDistanceControl(brush) ? worldDistanceForDab(dab,state) : undefined
+  const registerDistanceAfterOptions = nextWorldDistance !== undefined && usesRegisteredPixelDistance(brush)
   if (nextWorldDistance !== undefined) {
     // KisPaintInformation snapshots the previously registered distance.
-    // The ordered Pixel request registers this segment after all options run.
-    if (!opacityFlow) state.worldDistance=nextWorldDistance
+    if (!registerDistanceAfterOptions) state.worldDistance=nextWorldDistance
     state.worldDistancePoint={x:dab.x,y:dab.y}
   }
   if (prev&&!angular)
@@ -975,7 +982,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       distance: state.distance,
     }
   })
-  if(opacityFlow && nextWorldDistance!==undefined)state.worldDistance=nextWorldDistance
+  if(registerDistanceAfterOptions)state.worldDistance=nextWorldDistance
   state.previous = { ...dab }
   state.dabSequence = (state.dabSequence ?? 0) + 1
   return out
