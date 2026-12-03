@@ -77,5 +77,8 @@ class TextureLightness108Tests(unittest.TestCase):
                 im=Image.new(mode,(1,1),(64,64,64)if mode=='RGB'else 64)
                 out=preprocess_texture(im,preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
                 self.assertEqual(out.mode,'L');self.assertEqual(out.tobytes(),bytes([expected_gray]))
+            # KoPattern::hasAlpha scans pixels: opaque RGBA takes the alpha8 path.
             out=preprocess_texture(Image.new('RGBA',(1,1),(64,64,64,255)),preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
-            self.assertEqual(out.tobytes(),bytes([64,64,64,0 if policy==1 else 255]))
+            self.assertEqual(out.mode,'L');self.assertEqual(out.tobytes(),bytes([expected_gray]))
+            out=preprocess_texture(Image.new('RGBA',(1,1),(64,64,64,254)),preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
+            self.assertEqual(out.mode,'RGBA');self.assertEqual(out.getchannel('A').tobytes(),bytes([0 if policy==1 else 255]))

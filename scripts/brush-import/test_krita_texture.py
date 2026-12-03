@@ -49,7 +49,7 @@ class TextureTests(unittest.TestCase):
     def test_preserved_alpha_still_composites_white_and_palette_is_supported(self):
         source=Image.new('RGBA',(1,1),(0,0,0,128))
         self.assertEqual(preprocess_texture(source,preserve_alpha=True).tobytes(),bytes([127,127,127,128]))
-        palette=Image.new('P',(1,1));palette.putpalette([0,0,0]*256);palette.info['transparency']=128
+        palette=Image.new('P',(1,1));palette.putpalette([0,0,0]*256);palette.info['transparency']=0
         self.assertEqual(preprocess_texture(palette,preserve_alpha=True).mode,'RGBA')
         self.assertEqual(preprocess_texture(gray([0]),preserve_alpha=True).mode,'L')
 
