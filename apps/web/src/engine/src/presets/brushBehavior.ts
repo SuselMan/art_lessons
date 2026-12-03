@@ -360,17 +360,20 @@ function nextSequentialRandom(state: BrushBehaviorState): number {
   state.sequentialRandom = source.snapshot()
   return random
 }
-export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number, tiltUse?:'scaling'|'hue'|'saturation'|'value'): number {
+export function brushDynamicValue(d: BrushDynamic | undefined, dab: Dab, state: BrushBehaviorState, random: number, tiltUse?:'scaling'|'hue'|'saturation'|'value', sequentialDraw?: () => number): number {
   if (!d)
     return 1
-  if(state.markerRandom && d.control==='random') random=nextSequentialRandom(state)
+  if(d.control==='random') {
+    if(sequentialDraw && !d.combine) random=sequentialDraw()
+    else if(state.markerRandom) random=nextSequentialRandom(state)
+  }
   if(d.control==='random'&&d.randomSource?.kind==='grafettoSourceTime-v1')random=sourceTimeRandomValue(d.randomSource,state.execution?.brushRandom?.strokeSeed,dab.sourceTime)
   if(d.control==='time' && (dab.sourceTime===undefined || !Number.isFinite(dab.sourceTime) || dab.sourceTime<0))throw Error('Missing or invalid sourceTime')
   if(d.combine){
     const c=d.combine,seed=Math.floor(clamp(random)*4294967295)>>>0
-    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),'scaling'))
+    const values=c.scaling.map((control,i)=>brushDynamicValue(control,dab,state,brushDabRandom(seed,0x51000+i),'scaling',sequentialDraw))
     const scaling=!values.length?1:values.length===1?values[0]:c.mode==='sum'?values.reduce((a,b)=>a+b,0):c.mode==='max'?Math.max(...values):c.mode==='min'?Math.min(...values):c.mode==='difference'?Math.max(...values)-Math.min(...values):values.reduce((a,b)=>a*b,1)
-    const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i))-1,0)):1
+    const additive=c.additive.length ? .5*(1+c.additive.reduce((sum,control,i)=>sum+2*brushDynamicValue(control,dab,state,brushDabRandom(seed,0x52000+i),undefined,sequentialDraw)-1,0)):1
     const constant=c.constant??1,a=c.absolute
     const direction=(a?.locked?state.firstAngle:dab.sourceAngle??dab.angle)/(2*Math.PI)+(a?.angleOffset??0)/360
     const identity=a&&Array.isArray(a.curve)&&a.curve.length===2&&a.curve[0][0]===0&&a.curve[0][1]===0&&a.curve[1][0]===1&&a.curve[1][1]===1
@@ -768,7 +771,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   }
   const fuzzyResponse = (target: 'opacity' | 'flow') => {
     const control = behavior?.modulations?.[target]?.[0]
-    return options.geometryOnly || !control ? 1 : brushDynamicValue(control, directionalDab, state, nextSequentialRandom(state))
+    return options.geometryOnly || !control ? 1 : brushDynamicValue(control, directionalDab, state, 0, undefined, () => nextSequentialRandom(state))
   }
   const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined

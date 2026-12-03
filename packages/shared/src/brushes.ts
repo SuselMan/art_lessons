@@ -1436,11 +1436,18 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
   if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput'].includes(key))) return false
   if (behavior.rendering?.blendMode !== 'normal' ||
       (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
-  const modulation = Object.entries(behavior.modulations ?? {})
-  return modulation.length > 0 && modulation.every(([target, controls]) =>
-    (target === 'opacity' || target === 'flow') && controls.length === 1 &&
-    controls[0].control === 'random' && !controls[0].randomSource &&
-    !controls[0].combine && controls[0].jitter === 0)
+  let draws = 0
+  for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
+    if ((target !== 'opacity' && target !== 'flow') || controls.length !== 1) return false
+    const control = controls[0]
+    if (control.jitter !== 0) return false
+    const leaves = control.combine ? [...control.combine.scaling, ...control.combine.additive] : [control]
+    if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
+    const optionDraws = leaves.filter(leaf => leaf.control === 'random').length
+    if (optionDraws > 1) return false
+    draws += optionDraws
+  }
+  return draws > 0
 }
 function plainPressureControl(control: BrushDynamic): boolean {
   return (control.control === 'off' || control.control === 'pressure') && !control.combine && control.jitter === 0

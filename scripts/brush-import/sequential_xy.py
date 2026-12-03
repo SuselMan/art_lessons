@@ -85,12 +85,30 @@ def opacity_flow_compatible(brush):
     ):
         return False
     modulation = behavior.get('modulations')
-    return isinstance(modulation, dict) and bool(modulation) and all(
-        target in ('opacity', 'flow') and isinstance(controls, list) and len(controls) == 1
-        and isinstance(controls[0], dict) and controls[0].get('control') == 'random'
-        and not {'randomSource', 'combine'}.intersection(controls[0]) and exact_number(controls[0].get('jitter'), 0)
-        for target, controls in modulation.items()
-    )
+    if not isinstance(modulation, dict):
+        return False
+    draws = 0
+    for target, controls in modulation.items():
+        if target not in ('opacity', 'flow') or not isinstance(controls, list) or len(controls) != 1 or not isinstance(controls[0], dict):
+            return False
+        control = controls[0]
+        if not exact_number(control.get('jitter'), 0):
+            return False
+        combine = control.get('combine')
+        if combine is not None:
+            if not isinstance(combine, dict) or not all(isinstance(combine.get(group), list) for group in ('scaling', 'additive')):
+                return False
+            leaves = combine['scaling'] + combine['additive']
+        else:
+            leaves = [control]
+        if any(not isinstance(leaf, dict) or 'combine' in leaf or not exact_number(leaf.get('jitter'), 0)
+               or leaf.get('control') == 'random' and 'randomSource' in leaf for leaf in leaves):
+            return False
+        option_draws = sum(leaf.get('control') == 'random' for leaf in leaves)
+        if option_draws > 1:
+            return False
+        draws += option_draws
+    return draws > 0
 
 
 def validate_policy(brush, depth=0):

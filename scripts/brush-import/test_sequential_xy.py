@@ -39,6 +39,22 @@ class SequentialXYTests(unittest.TestCase):
         validate_policy(descriptor)
         self.assertNotIn('sequentialRandom', self.brush({**params, **PARAMS})['descriptor']['behavior'])
 
+    def test_root_pixel_fuzzy_combines_with_pressure(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true',
+            'OpacitySensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/></params>',
+            'PressureFlow': 'true', 'FlowUseCurve': 'true', 'FlowSensor': '<params id="pressure"/>',
+        })['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        self.assertCountEqual(
+            [leaf['control'] for leaf in behavior['modulations']['opacity'][0]['combine']['scaling']],
+            ['pressure', 'random'],
+        )
+
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
                       {'brush_definition':PARAMS['brush_definition'].replace('antialiasEdges="0"','antialiasEdges="1"')},

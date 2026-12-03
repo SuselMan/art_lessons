@@ -126,4 +126,32 @@ describe('sequential Pixel opacity and flow', () => {
     }
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
   })
+  it('draws once for compound Fuzzy opacity and does not draw for pressure flow', () => {
+    const pressure = {control:'pressure' as const, minimum:0, jitter:0}
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version: 33,
+      scatter: undefined,
+      behavior: {
+        version: 2,
+        spacing: brush.behavior!.spacing,
+        modulations: {
+          opacity: [{control:'off', minimum:0, jitter:0, combine:{
+            mode:'product', scaling:[pressure, fuzzy], additive:[],
+          }}],
+          flow: [pressure],
+        },
+        sequentialRandom: {version:1, kind:'qt5Taus88', policy:'opacityFlow'},
+      },
+    }
+    const input = {...dab(), pressure:.5}
+    const stroke = state(input)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const [stamp] = behaviorStampsForDab(pixel,input,stroke,rgb)
+    expect(stamp.opacityScale).toBe(.5 * random.generateNormalized())
+    expect(stamp.flowScale).toBe(.5)
+    expect(stroke.sequentialRandom).toEqual(random.snapshot())
+  })
+
 })
