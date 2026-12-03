@@ -1,4 +1,5 @@
 import {brushUsesGradient,hasExperimentCurrentPattern158Scope,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
+import { useCanvasGradient } from './useCanvasGradient'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
 import { notifyError } from '../../stores/noticeStore'
@@ -92,9 +93,13 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     try { return brushUsesGradient(digitalBrushFromPreset(digitalBrushPresetName ?? digitalBrushId)) }
     catch { return false }
   })()
-  const gradientPalette = needsGradient && activeColor
+  const canvasGradient = useCanvasGradient(needsGradient && drawingTool === 'digitalBrush', activeColor)
+  const gradientPalette = canvasGradient.palette ?? (needsGradient && activeColor
     ? makeBrushGradient([...activeColor, 1], [1, 1, 1, 1])
-    : undefined
+    : undefined)
+  useEffect(() => {
+    engineRef.current?.setBrushGradient(canvasGradient.palette)
+  }, [canvasGradient.palette, engineEpoch, engineRef])
   const [preparationEpoch, preparationChanged] = useState(0)
   const [preparedKey, setPreparedKey] = useState('')
   const t = useT()
@@ -121,9 +126,9 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   const patternKey=JSON.stringify(pattern)
   useEffect(()=>{engineRef.current?.setBrushPattern(pattern)},[engineRef,engineEpoch,pattern])
   const preparationKey = `${engineEpoch}:${preparationEpoch}:${digitalBrushPresetName ?? digitalBrushId}${gradientPalette ? ':gradient:'+gradientPalette : ''}:pattern:${patternKey}`
-  const brushResourcesReady = drawingTool !== 'digitalBrush' || (preparedKey === preparationKey && digitalBrushPresetName !== undefined && importedBrushAssets(digitalBrushPresetName).every(isBrushAssetReady))
+  const brushResourcesReady = drawingTool !== 'digitalBrush' || (!canvasGradient.pending && preparedKey === preparationKey && digitalBrushPresetName !== undefined && importedBrushAssets(digitalBrushPresetName).every(isBrushAssetReady))
   useEffect(() => {
-    if (drawingTool !== 'digitalBrush' || !digitalBrushPresetName) { setPreparedKey(''); return }
+    if (drawingTool !== 'digitalBrush' || !digitalBrushPresetName || canvasGradient.pending) { setPreparedKey(''); return }
     const engine = engineRef.current
     if (!engine) return
     const controller = new AbortController()
@@ -145,7 +150,7 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
       }
     })
     return () => controller.abort()
-  }, [drawingTool, digitalBrushPresetName, digitalBrushId, preparationKey,gradientPalette,pattern, engineEpoch, engineRef, t])
+  }, [drawingTool, digitalBrushPresetName, digitalBrushId, preparationKey,gradientPalette,pattern, canvasGradient.pending, engineEpoch, engineRef, t])
   // #468 v4 — the whole watercolor mix rides the one preset slot as
   // `response:water:pigment` (watercolorPresetString). Same trick the marker
   // plays with `${nib}:${size}`, and for the same reason: #366 exists to shrink

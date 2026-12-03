@@ -1644,7 +1644,23 @@ def portable_bundle(path,catalog):
 
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('sources',type=Path,nargs='+'); ap.add_argument('--output',type=Path,required=True)
-    args=ap.parse_args(); catalog=Catalog(args.output)
+    ap.add_argument('--canvas-gradient', nargs=2, metavar=('FOREGROUND_RGBA', 'BACKGROUND_RGBA'))
+    args = ap.parse_args()
+    if args.canvas_gradient is not None:
+        from krita_import import xml
+        from native_filter192 import canvas_gradient_palette
+
+        if len(args.sources) != 1 or any(not re.fullmatch(r'[0-9a-fA-F]{8}', color)
+                                         for color in args.canvas_gradient):
+            ap.error('Canvas gradient requires one source and two RGBA hex colors')
+        foreground, background = map(bytes.fromhex, args.canvas_gradient)
+        source = args.sources[0]
+        with source.open('rb') as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        palette = canvas_gradient_palette(raw, source.suffix.lower(), foreground, background, xml)
+        args.output.write_text(palette, encoding='ascii')
+        return
+    catalog = Catalog(args.output)
     from contextlib import ExitStack
     from krita_import import _BundleResources, convert_krita, register_krita_bundle
 

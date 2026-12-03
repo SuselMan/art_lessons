@@ -175,7 +175,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       const color = getToolColor(state.toolSettings, 'digitalBrush')
       const result = await engine.prepareBrush(preset, {
         signal: controller.signal, pattern,
-        ...(value.startsWith('digital:') ? { gradient: makeBrushGradient([...color, 1], [1, 1, 1, 1]) } : {}),
+        ...(value.startsWith('digital:') && state.canvasGradientSelection?.room !== board ? { gradient: makeBrushGradient([...color, 1], [1, 1, 1, 1]) } : {}),
       })
       if (controller.signal.aborted || result.status === 'cancelled' || useRoomStore.getState().boardId !== board) return
       if (result.status === 'skipped') throw new Error('Brush texture budget exceeded')

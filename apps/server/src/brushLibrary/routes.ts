@@ -99,6 +99,50 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
     return reply.header('Cache-Control','private, max-age=31536000, immutable').type('application/octet-stream').send(storage.asset(request.params.hash,asset.size))
   })
   app.addContentTypeParser('application/octet-stream',(_req,payload,done)=>done(null,payload))
+  const maxGradientBytes = 1024 * 1024
+  const maxEncodedGradient = Math.ceil(maxGradientBytes / 3) * 4
+  const rgbaHex = /^[0-9a-f]{8}$/i
+  let gradientJobs = 0
+  apiRoute(app, 'POST /api/brush-library/canvas-gradient', { bodyLimit: maxEncodedGradient + 256 }, async (request, reply) => {
+    const { format, source, foreground, background } = request.body ?? {}
+    if ((format !== 'ggr' && format !== 'svg')
+      || typeof source !== 'string' || source.length > maxEncodedGradient
+      || typeof foreground !== 'string' || !rgbaHex.test(foreground)
+      || typeof background !== 'string' || !rgbaHex.test(background)) {
+      return reply.code(400).send({ error: 'Invalid canvas gradient request' })
+    }
+    const raw = Buffer.from(source, 'base64')
+    if (!raw.length || raw.length > maxGradientBytes || raw.toString('base64') !== source) {
+      return reply.code(400).send({ error: 'Invalid canvas gradient data' })
+    }
+    if (closing || gradientJobs >= 2) {
+      return reply.code(429).send({ error: 'Canvas gradient converter is busy' })
+    }
+    gradientJobs++
+    let work: string | undefined
+    try {
+      work = await mkdtemp(join(storage.root, 'tmp', 'import-'))
+      await writeFile(join(work, '.owner-pid'), String(process.pid), { mode: 0o600 })
+      const input = join(work, 'gradient.' + format)
+      const output = join(work, 'palette')
+      await writeFile(input, raw, { mode: 0o600 })
+      const python = process.env.GRAFETTO_BRUSH_IMPORT_PYTHON ?? 'python3'
+      const script = process.env.GRAFETTO_BRUSH_IMPORT_SCRIPT ?? fileURLToPath(new URL('../../../../scripts/brush-import/convert.py', import.meta.url))
+      const converter = startBrushImportProcess('prlimit',
+        ['--as=1073741824', '--cpu=3', '--fsize=4096', '--', python, script,
+          input, '--output', output, '--canvas-gradient', foreground, background],
+        { PATH: process.env.PATH, PYTHONHASHSEED: '0' }, 5000)
+      await converter.finished
+      const palette = boundedRead(output, 2048).toString('ascii')
+      if (!/^[0-9a-f]{2048}$/.test(palette)) throw Error('Invalid canvas gradient palette')
+      return reply.header('Cache-Control', 'no-store').send({ palette })
+    } catch {
+      return reply.code(422).send({ error: 'Unsupported or damaged canvas gradient' })
+    } finally {
+      gradientJobs--
+      if (work) await rm(work, { recursive: true, force: true })
+    }
+  })
   apiRoute(app,'POST /api/brush-library/imports',{bodyLimit:MAX_UPLOAD},async(request,reply)=> {
     if(closing) return reply.code(503).send({error:'Server shutting down'})
     if(!root) return reply.code(503).send({error:'Brush uploads are not configured'})

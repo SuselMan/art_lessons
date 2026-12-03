@@ -42,6 +42,12 @@ export const ru: Dictionary = {
   "gallery.category.texture": "Текстуры",
   "gallery.category.charcoal": "Уголь",
 
+  "canvasGradient.title": "Градиент кисти",
+  "canvasGradient.default": "От цвета кисти к белому",
+  "canvasGradient.choose": "Выбрать GGR или SVG",
+  "canvasGradient.reset": "Вернуть стандартный градиент",
+  "canvasGradient.background": "Цвет заднего плана",
+  "canvasGradient.error": "Не удалось загрузить градиент кисти.",
   "canvasPattern.title": "Узор заливки",
   "canvasPattern.none": "Узор не выбран — кисть не рисует",
   "canvasPattern.choose": "Выбрать PNG",

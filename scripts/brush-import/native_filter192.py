@@ -158,8 +158,6 @@ def _gradient_xml_color(container, bit_depth, convert):
 
 
 def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
-    import sys
-
     segments = []
     for node in gradient.findall('segment'):
         start, middle, end = (float(node.get(key + '-offset', '0')) for key in ('start', 'middle', 'end'))
@@ -179,6 +177,12 @@ def _gradient_segment_payload(gradient, nearest, color_to_srgb, dither):
         segments.append((start, middle, end, interpolation, color_interpolation, endpoints))
     if len(segments) > 256:
         raise ValueError('Gradient Map supports at most 256 segments')
+
+    return _gradient_segments_table(segments, nearest, dither)
+
+
+def _gradient_segments_table(segments, nearest, dither):
+    import sys
 
     table = []
     endpoints_table = []
@@ -348,7 +352,7 @@ def _svg_gradient_rgb(value, profiles):
     return color[0]
 
 
-def _svg_gradient_stops(raw, xml):
+def _svg_gradient_stops(raw, xml, canvas_colors=None):
     def tag(node):
         return node.tag.rsplit('}', 1)[-1]
 
@@ -380,6 +384,11 @@ def _svg_gradient_stops(raw, xml):
         rgb = _svg_gradient_rgb(explicit_color or style.get('stop-color', 'black'), profiles)
         style_opacity = style.get('stop-opacity', '0') if not explicit_color else '0'
         alpha = float(stop.get('stop-opacity') or style_opacity)
+        if canvas_colors:
+            kind = stop.get('{http://krita.org/namespaces/svg/krita}stop-type')
+            if kind in ('foreground-stop', 'background-stop'):
+                color = canvas_colors[kind == 'background-stop']
+                rgb, alpha = color[:3], color[3] / 255
         offset = stop.get('offset', '0').strip()
         percent = offset.endswith('%')
         offset = float(offset[:-1] if percent else offset)
@@ -421,14 +430,12 @@ def _ggr_gradient_header(raw):
     return lines, name, count_line, count
 
 
-def _ggr_gradient_stops(raw):
+def _ggr_gradient_segments(raw):
     lines, name, count_line, count = _ggr_gradient_header(raw)
     if count > 256:
         raise ValueError('Invalid linked Gradient Map segment count')
 
-    # Krita v1 converts the two endpoints of every segment to RGB8 stops.
-    stops = []
-    previous_type = None
+    segments = []
     for line in lines[count_line + 1:count_line + count + 1]:
         fields = line.split()
         if len(fields) not in (13, 15):
@@ -442,13 +449,26 @@ def _ggr_gradient_stops(raw):
         types = tuple(map(int, fields[13:])) or (0, 0)
         if any(not 0 <= kind <= 4 for kind in types):
             raise ValueError('Invalid linked Gradient Map GGR endpoint type')
-        for offset, rgba, kind in zip((start, end), (fields[3:7], fields[7:11]), types):
+        endpoints = []
+        for rgba, kind in zip((fields[3:7], fields[7:11]), types):
             channels = tuple(map(float, rgba))
             if any(not 0 <= channel <= 1 for channel in channels):
                 raise ValueError('Invalid linked Gradient Map endpoint color')
             red, green, blue, alpha = ((math.floor(channel * 65535 + .5) + 128) // 257
                                        for channel in channels)
-            stop = (offset, (red, green, blue), 0 if kind in (2, 4) else alpha / 255)
+            endpoints.append(((red, green, blue), alpha / 255, kind))
+        segments.append((start, midpoint, end, interpolation, color_interpolation, endpoints))
+    return segments, name
+
+
+def _ggr_gradient_stops(raw):
+    segments, name = _ggr_gradient_segments(raw)
+    # Krita v1 converts the two endpoints of every segment to RGB8 stops.
+    stops = []
+    previous_type = None
+    for start, _, end, _, _, endpoints in segments:
+        for offset, (rgb, alpha, kind) in zip((start, end), endpoints):
+            stop = (offset, rgb, 0 if kind in (2, 4) else alpha)
             stop_type = kind if kind in (1, 3) else 0
             if stops:
                 previous_offset = stops[-1][0]
@@ -458,6 +478,32 @@ def _ggr_gradient_stops(raw):
             stops.append(stop)
             previous_type = stop_type
     return stops, name
+
+
+def canvas_gradient_palette(raw, extension, foreground, background, xml):
+    """Bake the canvas gradient into the RGBA8 palette captured by a stroke."""
+    if len(raw) > 1024 * 1024:
+        raise ValueError('Canvas gradient exceeds 1 MiB')
+    colors = (foreground, background)
+    if extension == '.svg':
+        stops, _ = _svg_gradient_stops(raw, xml, colors)
+        table = _gradient_stop_table(stops, False, None)
+    elif extension == '.ggr':
+        segments, _ = _ggr_gradient_segments(raw)
+        baked = []
+        for *geometry, endpoints in segments:
+            baked_endpoints = []
+            for rgb, alpha, kind in endpoints:
+                if kind:
+                    color = colors[kind >= 3]
+                    rgb = color[:3]
+                    alpha = 0 if kind in (2, 4) else color[3] / 255
+                baked_endpoints.append((rgb, alpha))
+            baked.append((*geometry, baked_endpoints))
+        table = _gradient_segments_table(baked, False, None)
+    else:
+        raise ValueError('Canvas gradient requires a GGR or SVG resource')
+    return bytes(table['rgba']).hex()
 
 
 def _filter_dither(props, resolve_pattern, prefix='dither/'):

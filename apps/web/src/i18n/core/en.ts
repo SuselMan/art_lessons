@@ -53,6 +53,12 @@ export const en = {
   "gallery.category.texture": "Textures",
   "gallery.category.charcoal": "Charcoal",
 
+  "canvasGradient.title": "Brush gradient",
+  "canvasGradient.default": "Foreground to white",
+  "canvasGradient.choose": "Choose GGR or SVG",
+  "canvasGradient.reset": "Use default gradient",
+  "canvasGradient.background": "Background color",
+  "canvasGradient.error": "Could not load the brush gradient.",
   "canvasPattern.title": "Fill pattern",
   "canvasPattern.none": "No pattern selected — this brush will not paint",
   "canvasPattern.choose": "Choose PNG",
