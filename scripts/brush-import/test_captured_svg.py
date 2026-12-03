@@ -170,6 +170,18 @@ class CapturedSvgTests(unittest.TestCase):
   mask = captured_svg(data, 'krita-mask-v1')
   self.assertEqual([mask.getpixel((x, 50))[0] for x in (125, 375, 625, 875)], [255, 0, 255, 255])
 
+ def test_krita_svg_embedded_gif_uses_only_the_first_frame(self):
+  gif = io.BytesIO()
+  first = Image.new('RGB', (2, 1), 'black')
+  second = Image.new('RGB', (2, 1), 'white')
+  first.save(gif, 'GIF', save_all=True, append_images=[second], duration=100)
+  data = (b'<svg width="2" height="1"><image width="2" height="1" '
+          b'href="data:image/gif;base64,' + base64.b64encode(gif.getvalue()) + b'"/></svg>')
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual(mask.getpixel((250, 250)), (0, 0, 0, 255))
+  with self.assertRaisesRegex(ValueError, 'Unsupported embedded SVG image format'):
+   sanitize_svg(data, 'captured-image-v1')
+
  def test_krita_svg_xlink_href_takes_precedence(self):
   data = (b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="4" height="2">'
           b'<defs><rect id="tip" width="1" height="2"/></defs>'

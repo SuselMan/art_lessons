@@ -284,18 +284,22 @@ RASTER_DATA_URL = {
 }
 
 
-def _embedded_raster(value, remaining_pixels):
+def _embedded_raster(value, remaining_pixels, policy):
     header, separator, payload = value.partition(',')
     source_format = RASTER_DATA_URL.get(header + separator)
+    if policy == 'krita-mask-v1' and header + separator == 'data:image/gif;base64,':
+        source_format = 'GIF'
     if source_format is None:
-        raise ValueError('SVG image requires embedded PNG, JPEG or BMP')
+        raise ValueError('Unsupported embedded SVG image format')
     try:
         raw = base64.b64decode(payload, validate=True)
         with Image.open(io.BytesIO(raw), formats=[source_format]) as image:
             pixels = image.width * image.height
             if pixels > remaining_pixels or max(image.size) > 4096:
                 raise ValueError('Embedded SVG image pixel limit')
-            if getattr(image, 'is_animated', False):
+            # QSvgHandler decodes an embedded GIF once with QImage::fromData.
+            # Pillow opens at frame zero too. Do not scan or decode later frames.
+            if source_format != 'GIF' and getattr(image, 'is_animated', False):
                 raise ValueError('Animated SVG image unsupported')
             rgba = image.convert('RGBA')
     except (binascii.Error, Image.DecompressionBombError, OSError, SyntaxError) as exc:
@@ -444,7 +448,7 @@ def sanitize_svg(data,policy):
                 if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.:-]*',value)or value in ids:raise ValueError('Invalid SVG id')
                 ids[value]=node
             if key == 'href' and tag == 'image':
-                normalized, pixels = _embedded_raster(value, remaining_image_pixels)
+                normalized, pixels = _embedded_raster(value, remaining_image_pixels, policy)
                 remaining_image_pixels -= pixels
                 image_pixels[node] = pixels
                 normalized_image_size += len(normalized)
