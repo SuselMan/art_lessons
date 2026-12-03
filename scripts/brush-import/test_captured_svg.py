@@ -203,6 +203,13 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertIn(b'<g font-family="DejaVu Sans" font-size="16">', sanitized)
   self.assertNotIn(b'font-size="inherit"', sanitized)
 
+ def test_krita_svg_font_weight_clamps_numeric_values_and_keeps_small_caps(self):
+  raw = (b'<svg width="48" height="24"><style>g.words{font-variant:small-caps;font-weight:950}</style>'
+         b'<g class="words"><text x="2" y="19"><tspan font-weight="50">Ink</tspan></text></g></svg>')
+  sanitized, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'<g font-variant="small-caps" font-weight="900">', sanitized)
+  self.assertIn(b'<tspan font-weight="100">', sanitized)
+
  def test_simple_local_text_and_tspan_render(self):
   data=b'<svg width="48" height="24"><text x="2" y="19" font-family="sans-serif" font-size="16"><tspan>Graf</tspan>etto</text></svg>'
   sanitized,size=sanitize_svg(data,'captured-image-v1')

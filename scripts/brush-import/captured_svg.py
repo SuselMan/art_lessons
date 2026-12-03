@@ -28,7 +28,7 @@ USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
 REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'clip':{'clipPath'}}
-TEXT_ATTRS={'font-family','font-size','font-weight','font-style','text-anchor'}
+TEXT_ATTRS={'font-family','font-size','font-weight','font-style','font-variant','text-anchor'}
 FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
 XLINK_HREF='{http://www.w3.org/1999/xlink}href'
 ATTRS={'id','x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','fx','fy','width','height','viewBox','preserveAspectRatio','d','points','transform','fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-miterlimit','stroke-dasharray','stroke-dashoffset','opacity','clip-path','clip-rule','clipPathUnits','gradientUnits','gradientTransform','spreadMethod','offset','stop-color','stop-opacity','color','href'}
@@ -89,6 +89,19 @@ QT_SVG_FONT_SIZES = {
 }
 QT_SVG_FONT_UNITS = {'px': 1, 'pc': 1, '%': 1, 'pt': 1.25, 'mm': 3.543307,
                      'cm': 35.43307, 'in': 90}
+
+
+def _font_weight(value, policy):
+    if value in ('normal', 'bold'):
+        return value
+    if policy == 'krita-mask-v1' and re.fullmatch(r'[+-]?[0-9]{1,10}', value):
+        weight = int(value)
+        if -(2**31) <= weight < 2**31:
+            # Qt SVG passes the integer to QFont after clamping Thin to Black.
+            return str(max(100, min(900, weight)))
+    if value in ('100','200','300','400','500','600','700','800','900'):
+        return value
+    raise ValueError('Unsupported SVG font weight')
 
 
 def _font_size(value):
@@ -370,7 +383,10 @@ def sanitize_svg(data,policy):
                     if value == 'none':
                         continue
                     value = _font_size(value)
-                if key=='font-weight' and value not in ('normal','bold','100','200','300','400','500','600','700','800','900'):raise ValueError('Unsupported SVG font weight')
+                if key == 'font-weight':
+                    value = _font_weight(value, policy)
+                if key == 'font-variant' and value not in ('normal', 'small-caps'):
+                    raise ValueError('Unsupported SVG font variant')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
             elif key not in ATTRS:raise ValueError('Unsupported SVG attribute')
