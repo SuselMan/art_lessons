@@ -158,7 +158,8 @@ def validate_policy(brush, depth=0):
     if not isinstance(behavior,dict) or 'sequentialRandom' not in behavior: return
     policy=behavior['sequentialRandom']
     if (type(behavior.get('version')) is not int or behavior['version']!=2
-            or not isinstance(policy,dict) or set(policy)!={'version','kind','policy'}
+            or not isinstance(policy,dict) or set(policy)-{'version','kind','policy','updateSpacingBetweenDabs'}
+            or 'updateSpacingBetweenDabs' in policy and (policy['updateSpacingBetweenDabs'] is not True or policy.get('policy') != 'opacityFlow')
             or type(policy.get('version')) is not int or policy['version']!=1
             or policy.get('kind')!='qt5Taus88'
             or depth != 0

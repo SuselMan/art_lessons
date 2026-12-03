@@ -10,6 +10,7 @@ export function codecDab(dab: Dab): Dab {
     aspectRatio: Math.fround(dab.aspectRatio), angle: Math.fround(dab.angle),
     opacity: Math.fround(dab.opacity), t: Math.fround(dab.t),
     ...canonicalPenInput(dab),
+    ...(dab.spacingRandomDraws===undefined?{}:{spacingRandomDraws:dab.spacingRandomDraws}),
     ...(dab.normalMirror===undefined?{}:{normalMirror:dab.normalMirror}),
     ...(dab.normalRotation===undefined?{}:{normalRotation:dab.normalRotation}),
     ...(dab.generatorDiameter===undefined?{}:{generatorDiameter:dab.generatorDiameter}),

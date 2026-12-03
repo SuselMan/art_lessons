@@ -35,7 +35,7 @@ export interface BrushBehavior {
   precision?: { level: 1 | 2 | 3 | 4 | 5; auto: boolean; imprecisePosition: boolean; bitmapSize?: { width: number; height: number } }
   /** Explicit per-logical-request random stream. Absence retains legacy coordinate hashing.
    * Recorded sourceSize/sourceScale describe allocation, independently of coverage. */
-  sequentialRandom?: { version: 1; kind: 'qt5Taus88'; policy: 'scatterXY' | 'scatterAxes' | 'opacityFlow' }
+  sequentialRandom?: { version: 1; kind: 'qt5Taus88'; policy: 'scatterXY' | 'scatterAxes' | 'opacityFlow'; updateSpacingBetweenDabs?: true }
   /** Child-only read of an already recorded primary clock; never a timer. */
   clockRead?: { version: 1; source: 'primary' }
   /** Author-side input law. Raw direction and inserted corner requests are logged
@@ -145,7 +145,7 @@ export function isBrushBehavior(value: unknown, allowWideDeformSpacing = false, 
   const clock=value.clockRead
   if(clock!==undefined&&(!obj(clock)||!keys(clock,['version','source'])||clock.version!==1||clock.source!=='primary'))return false
   const random=value.sequentialRandom
-  if(random!==undefined && (!obj(random)||!keys(random,['version','kind','policy'])||random.version!==1||random.kind!=='qt5Taus88'||random.policy!=='scatterXY'&&random.policy!=='scatterAxes'&&random.policy!=='opacityFlow'))return false
+  if(random!==undefined && (!obj(random)||!keys(random,['version','kind','policy','updateSpacingBetweenDabs'])||random.version!==1||random.kind!=='qt5Taus88'||random.updateSpacingBetweenDabs!==undefined&&(random.updateSpacingBetweenDabs!==true||random.policy!=='opacityFlow')||random.policy!=='scatterXY'&&random.policy!=='scatterAxes'&&random.policy!=='opacityFlow'))return false
   const input=value.strokeInput
   if(input!==undefined){
     if(!obj(input)||!keys(input,['version','initialDirection','fanCorners'])||input.version!==1||input.initialDirection!=='cursorHistory')return false

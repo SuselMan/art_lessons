@@ -66,7 +66,7 @@ export function canonicalStrokeStorage(op: Operation): Operation {
   if(op.generatorInput264!==undefined && !isGeneratorInputStrokeChunk264(op))throw Error('generator input: invalid operation')
   if(!hasValidStrokeEndSample(op))throw Error('endpoint: invalid operation')
   let result=op
-  if(op.dabs?.some(d=>d.normalMirror!==undefined||d.normalRotation!==undefined||d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
+  if(op.dabs?.some(d=>d.spacingRandomDraws!==undefined||d.normalMirror!==undefined||d.normalRotation!==undefined||d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined||d.markerSourceSize!==undefined||d.markerSourceScale!==undefined||d.sourceAngle!==undefined||d.sourceTime!==undefined||d.sourceTwist!==undefined||d.sourceTangentialPressure!==undefined)) {
     if(op.dabsPacked!==undefined)throw Error('dabs: conflicting representations')
     const {dabs,...rest}=result
     result={...rest,dabsPacked:packDabs(dabs!)}

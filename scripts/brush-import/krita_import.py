@@ -3890,7 +3890,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             gaussian_softness_draws = controls
     if (engine == 'paintbrush' and depth == 0 and not _masking_painter and not COMPONENT190.get()
             and 'sequentialRandom' not in behavior
-            and not sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs'))
             and not any(note['status'] == 'unsupported' for note in notes)
             and not any(key.endswith('Sensor') and key not in ('SizeSensor', 'OpacitySensor', 'FlowSensor', 'ScatterSensor', 'RotationSensor', 'RatioSensor', 'SpacingSensor')
                         and not (key == 'SoftnessSensor' and (gaussian_softness_draws or behavior.get('modulations', {}).get('softness')))
@@ -3906,6 +3905,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             behavior.setdefault('modulations', {})['softness'] = gaussian_softness_draws
         if opacity_flow_compatible(d):
             behavior['sequentialRandom'] = {'version': 1, 'kind': 'qt5Taus88', 'policy': 'opacityFlow'}
+            if sensor_flag(params.get('PaintOpSettings/updateSpacingBetweenDabs')):
+                behavior['sequentialRandom']['updateSpacingBetweenDabs'] = True
         else:
             d['version'] = previous_version
             if gaussian_softness_draws:

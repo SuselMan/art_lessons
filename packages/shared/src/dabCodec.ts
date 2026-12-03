@@ -51,12 +51,13 @@ const BYTES_PER_DAB = FLOATS_PER_DAB * 4
  * V8 adds optional F64 user-effective auto-generator diameter; zero is
  * distinct from absence (positive Infinity). This capture is WIP only.
  * V9 adds the generator scale. V10 adds the F64 Tangent Normal view angle. V11 adds the U8 mirror mask.
- * Bumped only if the layout above changes incompatibly. Written as a prefix
+ * V12 adds the F64 spacing refresh draw count. Zero represents absence.
+ * Written as a prefix
  *  on every packed payload so a client meeting an encoding it does not know
  *  says so instead of silently painting garbage — the log is permanent, and a
  *  room recorded today gets replayed by clients built much later. Costs two
  *  characters per stroke, not per dab. */
-export const DAB_PACK_VERSION = 11
+export const DAB_PACK_VERSION = 12
 
 // float32, not float64, and that is a real (if tiny) loss rather than pure
 // repacking: dab values are computed in double precision and rounded here.
@@ -104,6 +105,9 @@ export function isDabSourceTime(value: unknown): value is number {
 export function isDabNormalRotation(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= Math.PI
 }
+export function isDabSpacingRandomDraws(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
 export function isDabNormalMirror(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 3
 }
@@ -114,8 +118,8 @@ export function isDabSourceScale(value: unknown): value is number {
 /** Packs dabs into the base64 form a StrokeOperation carries. */
 export function packDabs(dabs: Dab[]): string {
   const source=dabs.some(dab=>dab.sourceSize!==undefined || dab.sourceScale!==undefined)
-  const version=dabs.some(dab=>dab.normalMirror!==undefined)?11:dabs.some(dab=>dab.normalRotation!==undefined)?10:dabs.some(dab=>dab.generatorSourceScale!==undefined)?9:dabs.some(dab=>dab.generatorDiameter!==undefined)?8:dabs.some(dab=>dab.markerSourceSize!==undefined||dab.markerSourceScale!==undefined)?7:dabs.some(dab=>dab.sourceTwist!==undefined||dab.sourceTangentialPressure!==undefined)?6:dabs.some(dab=>dab.sourceTime!==undefined)?5:dabs.some(dab=>dab.sourceAngle!==undefined)?4:source?3:dabs.some(dab=>dab.normalizedSpeed!==undefined)?2:1
-  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)+(version>=8?8:0)+(version>=9?8:0)+(version>=10?8:0)+(version>=11?1:0)
+  const version=dabs.some(dab=>dab.spacingRandomDraws!==undefined)?12:dabs.some(dab=>dab.normalMirror!==undefined)?11:dabs.some(dab=>dab.normalRotation!==undefined)?10:dabs.some(dab=>dab.generatorSourceScale!==undefined)?9:dabs.some(dab=>dab.generatorDiameter!==undefined)?8:dabs.some(dab=>dab.markerSourceSize!==undefined||dab.markerSourceScale!==undefined)?7:dabs.some(dab=>dab.sourceTwist!==undefined||dab.sourceTangentialPressure!==undefined)?6:dabs.some(dab=>dab.sourceTime!==undefined)?5:dabs.some(dab=>dab.sourceAngle!==undefined)?4:source?3:dabs.some(dab=>dab.normalizedSpeed!==undefined)?2:1
+  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)+(version>=8?8:0)+(version>=9?8:0)+(version>=10?8:0)+(version>=11?1:0)+(version>=12?8:0)
   const buffer = new ArrayBuffer(dabs.length * stride)
   const view = new DataView(buffer)
   let offset = 0
@@ -169,6 +173,11 @@ export function packDabs(dabs: Dab[]): string {
       if(mirror!==undefined&&!isDabNormalMirror(mirror))throw Error('packed dabs: invalid normal mirror')
       view.setUint8(offset++,mirror??0)
     }
+    if(version>=12){
+      const count=dab.spacingRandomDraws
+      if(count!==undefined&&!isDabSpacingRandomDraws(count))throw Error('packed dabs: invalid spacing random draws')
+      view.setFloat64(offset,count??0,LITTLE_ENDIAN);offset+=8
+    }
   }
   return `${version}:${toBase64(new Uint8Array(buffer))}`
 }
@@ -179,12 +188,12 @@ export function packDabs(dabs: Dab[]): string {
 export function unpackDabs(packed: string): Dab[] {
   const separator = packed.indexOf(':')
   const version = separator === -1 ? NaN : Number(packed.slice(0, separator))
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== DAB_PACK_VERSION) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== DAB_PACK_VERSION) {
     throw new Error(`packed dabs: unknown encoding version ${packed.slice(0, Math.max(separator, 0)) || '(none)'}`)
   }
   if(version>=6&&packed.slice(0,separator)!==String(version))throw Error('packed dabs: noncanonical prefix')
   const bytes = fromBase64(packed.slice(separator + 1))
-  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)+(version>=8?8:0)+(version>=9?8:0)+(version>=10?8:0)+(version>=11?1:0)
+  const stride=BYTES_PER_DAB+(version>=2?4:0)+(version>=3?8:0)+(version>=4?8:0)+(version>=5?8:0)+(version>=6?8:0)+(version>=7?16:0)+(version>=8?8:0)+(version>=9?8:0)+(version>=10?8:0)+(version>=11?1:0)+(version>=12?8:0)
   if (bytes.length % stride !== 0) {
     throw new Error(`packed dabs: ${bytes.length} bytes is not a multiple of ${stride}`)
   }
@@ -251,6 +260,13 @@ export function unpackDabs(packed: string): Dab[] {
         dab.normalMirror=mirror
       }
     }
+    if(version>=12){
+      const count=view.getFloat64(offset,LITTLE_ENDIAN);offset+=8
+      if(count!==0){
+        if(!isDabSpacingRandomDraws(count))throw Error('packed dabs: invalid spacing random draws')
+        dab.spacingRandomDraws=count
+      }
+    }
     dabs.push(dab)
   }
   return dabs
@@ -269,6 +285,7 @@ export function strokeDabs(op: StrokeOperation): Dab[] {
   const plain=op.dabs
   if (plain) {
     for(const dab of plain){
+      if(dab.spacingRandomDraws!==undefined&&!isDabSpacingRandomDraws(dab.spacingRandomDraws))throw Error('plain dabs: invalid spacing random draws')
       if(dab.normalMirror!==undefined&&!isDabNormalMirror(dab.normalMirror))throw Error('plain dabs: invalid normal mirror')
       if(dab.normalRotation!==undefined&&!isDabNormalRotation(dab.normalRotation))throw Error('plain dabs: invalid normal rotation')
       if(dab.generatorSourceScale!==undefined&&!isDabSourceScale(dab.generatorSourceScale))throw Error('plain dabs: invalid generator scale')
@@ -291,9 +308,9 @@ export function strokeDabs(op: StrokeOperation): Dab[] {
 /** Whether descriptor-aware admission must inspect the new generator channel. */
 export function strokeMayHaveGeneratorDiameter(op: StrokeOperation): boolean {
   return (Array.isArray(op.dabs)&&op.dabs.some(d=>d!=null&&typeof d==='object'&&(d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined)))
-    || typeof op.dabsPacked==='string'&&(op.dabsPacked.startsWith('8:')||op.dabsPacked.startsWith('9:')||op.dabsPacked.startsWith('10:')||op.dabsPacked.startsWith('11:'))
+    || typeof op.dabsPacked==='string'&&(op.dabsPacked.startsWith('8:')||op.dabsPacked.startsWith('9:')||op.dabsPacked.startsWith('10:')||op.dabsPacked.startsWith('11:')||op.dabsPacked.startsWith('12:'))
     || op.strokeEndSample?.generatorDiameter!==undefined || op.strokeEndSample?.generatorSourceScale!==undefined
-    || typeof op.strokeEndSamplePacked==='string'&&(op.strokeEndSamplePacked.startsWith('1|8:')||op.strokeEndSamplePacked.startsWith('1|9:')||op.strokeEndSamplePacked.startsWith('1|10:')||op.strokeEndSamplePacked.startsWith('1|11:'))
+    || typeof op.strokeEndSamplePacked==='string'&&(op.strokeEndSamplePacked.startsWith('1|8:')||op.strokeEndSamplePacked.startsWith('1|9:')||op.strokeEndSamplePacked.startsWith('1|10:')||op.strokeEndSamplePacked.startsWith('1|11:')||op.strokeEndSamplePacked.startsWith('1|12:'))
 }
 
 /** Binary scalar for endpoint metadata; uses the same explicit endian/base64 law. */
@@ -323,8 +340,8 @@ export function hasValidRecordedPenOperation(value:unknown):boolean {
  const both=(v:unknown):boolean=>{if(!v||typeof v!=='object')return false;const d=v as Record<string,unknown>;return isSourceTwist(d.sourceTwist)&&isSourceTangentialPressure(d.sourceTangentialPressure)&&Math.fround(d.sourceTwist)===d.sourceTwist&&Math.fround(d.sourceTangentialPressure)===d.sourceTangentialPressure}
  const canonical=(v:unknown):boolean=>{if(!both(v)||stationary195&&!isDabSourceTime((v as Record<string,unknown>).sourceTime))return false;if(!capturedGeometry)return true;const d=v as Record<string,unknown>;return isDabSourceSize(d.sourceSize)&&isDabSourceScale(d.sourceScale)&&isDabSourceAngle(d.sourceAngle)&&Math.fround(d.sourceSize)===d.sourceSize&&Math.fround(d.sourceScale)===d.sourceScale}
  try{
-  if(typeof op.dabsPacked==='string'&&[6,7,8,9,10,11].includes(Number(op.dabsPacked.slice(0,op.dabsPacked.indexOf(':'))))){if(op.dabs!==undefined)return false;decoded=unpackDabs(op.dabsPacked)}
-  if(Array.isArray(op.dabs))for(const v of op.dabs){if(!v||typeof v!=='object')continue;const d=v as Record<string,unknown>;if(d.normalMirror!==undefined&&!isDabNormalMirror(d.normalMirror)||d.normalRotation!==undefined&&!isDabNormalRotation(d.normalRotation)||d.generatorSourceScale!==undefined&&!isDabSourceScale(d.generatorSourceScale)||d.generatorDiameter!==undefined&&!generatorValid(d)||d.sourceTwist!==undefined&&!isSourceTwist(d.sourceTwist)||d.sourceTangentialPressure!==undefined&&!isSourceTangentialPressure(d.sourceTangentialPressure))return false}
+  if(typeof op.dabsPacked==='string'&&[6,7,8,9,10,11,12].includes(Number(op.dabsPacked.slice(0,op.dabsPacked.indexOf(':'))))){if(op.dabs!==undefined)return false;decoded=unpackDabs(op.dabsPacked)}
+  if(Array.isArray(op.dabs))for(const v of op.dabs){if(!v||typeof v!=='object')continue;const d=v as Record<string,unknown>;if(d.spacingRandomDraws!==undefined&&!isDabSpacingRandomDraws(d.spacingRandomDraws)||d.normalMirror!==undefined&&!isDabNormalMirror(d.normalMirror)||d.normalRotation!==undefined&&!isDabNormalRotation(d.normalRotation)||d.generatorSourceScale!==undefined&&!isDabSourceScale(d.generatorSourceScale)||d.generatorDiameter!==undefined&&!generatorValid(d)||d.sourceTwist!==undefined&&!isSourceTwist(d.sourceTwist)||d.sourceTangentialPressure!==undefined&&!isSourceTangentialPressure(d.sourceTangentialPressure))return false}
   if(capturedSizePair){
    if(op.dabs!==undefined&&op.dabsPacked!==undefined||op.strokeEndSample!==undefined&&op.strokeEndSamplePacked!==undefined)return false
    const dabs=op.dabsPacked!==undefined?(typeof op.dabsPacked==='string'?(decoded??unpackDabs(op.dabsPacked)):null):op.dabs??[]

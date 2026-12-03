@@ -1,3 +1,4 @@
+import {isDabSpacingRandomDraws} from './dabCodec.js'
 import {isExperimentComposite, type ExperimentComposite} from './brushExperiment.js'
 import {hasPixelBinaryScope, isPixelBinaryMode} from './brushPixelBinary.js'
 import {hasPixelModuloScope, isPixelModuloMode} from './brushPixelModulo.js'
@@ -1524,6 +1525,9 @@ export function brushRequiresSourceInputs(brush:BrushDescriptor):boolean {
 /** Recorded source channels are mandatory for each opted-in logical request.
  * Empty final chunks have no new request to validate; endpoint-only input does. */
 export function hasBrushSourceInputs(brush: BrushDescriptor, dabs: readonly import('./stroke.js').Dab[], endpoint?: import('./stroke.js').Dab): boolean {
+  const refresh = brush.behavior?.sequentialRandom?.updateSpacingBetweenDabs === true
+  if (endpoint?.spacingRandomDraws !== undefined || dabs.some(dab => dab.spacingRandomDraws !== undefined
+    && (!refresh || !isDabSpacingRandomDraws(dab.spacingRandomDraws)))) return false
   const generator=brushRequiresGeneratorDiameter(brush)
   if(!generator&&(dabs.some(d=>(d.generatorDiameter!==undefined||d.generatorSourceScale!==undefined))||endpoint?.generatorDiameter!==undefined||endpoint?.generatorSourceScale!==undefined))return false
   const stationaryRole=resolveStationary195Role(brush)

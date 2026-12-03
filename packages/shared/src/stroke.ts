@@ -36,6 +36,8 @@ export type Dab = {
   sourceTwist?:number
   normalRotation?:number
   normalMirror?:number
+  /** Sequential draws spent on source spacing refreshes before this request. */
+  spacingRandomDraws?:number
   sourceTangentialPressure?:number
   /** Author elapsed milliseconds before float32 narrowing. Time-periodic sensors
    * can cross a discontinuity if replay reconstructs this from the legacy t. */

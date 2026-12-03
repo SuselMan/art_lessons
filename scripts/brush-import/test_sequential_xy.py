@@ -46,6 +46,18 @@ class SequentialXYTests(unittest.TestCase):
             self.assertEqual(single_axis['behavior']['strokeInput'], {'version':1, 'initialDirection':'cursorHistory'})
             validate_policy(single_axis)
 
+    def test_root_pixel_fuzzy_retains_spacing_refresh_policy(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PaintOpSettings/updateSpacingBetweenDabs': 'true',
+        })['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {
+            **POLICY, 'policy': 'opacityFlow', 'updateSpacingBetweenDabs': True,
+        })
+        validate_policy(descriptor)
+
     def test_root_pixel_fuzzy_combines_with_pressure_and_fuzzy_stroke(self):
         descriptor = self.brush({
             'brush_definition': PARAMS['brush_definition'],

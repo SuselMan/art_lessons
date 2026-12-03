@@ -199,6 +199,11 @@ export class DabSystem {
   private _sourcePrevious?: SourcePaintInformation
   brushExecution?: BrushExecutionContext
   private _spacingBehavior?: BrushBehaviorState
+  private _spacingRandomDraws = 0
+
+  private get _orderedSpacingRefresh(): boolean {
+    return this.autoSpacing?.brush.behavior?.sequentialRandom?.updateSpacingBetweenDabs === true
+  }
   private _spacingAxes?: { x: number; y: number; angle: number }
   private _pathAngle = 0
   /**
@@ -420,6 +425,7 @@ export class DabSystem {
     // a stroke lands at arc length 0 regardless.
     this._pendingSpacing = 0
     this._spacingBehavior = undefined
+    this._spacingRandomDraws = 0
     this._spacingAxes = undefined
     this._pathAngle = 0
     this._sourcePrevious = undefined
@@ -617,6 +623,7 @@ export class DabSystem {
     fork.brushExecution = brushExecutionContext(this.brushExecution?.brushRandom,this.brushExecution?.brushSource,this.brushExecution?.maskRole190)
     fork.autoSpacing = this.autoSpacing ? { ...this.autoSpacing, ...(this.autoSpacing.dynamics ? {dynamics:structuredClone(this.autoSpacing.dynamics)} : {}), ...(this.autoSpacing.axisScale ? {axisScale:{...this.autoSpacing.axisScale}} : {}) } : null
     fork._spacingBehavior = this._spacingBehavior ? structuredClone(this._spacingBehavior) : undefined
+    fork._spacingRandomDraws = this._spacingRandomDraws
     fork._spacingAxes = this._spacingAxes ? { ...this._spacingAxes } : undefined
     fork._pathAngle = this._pathAngle
     fork.cameraAngle = this.cameraAngle
@@ -670,7 +677,7 @@ export class DabSystem {
     const initialAngle = this.strokeInput||this.brushExecution?.maskRole190||this.brushExecution?.brushSource?.normalRotation!==undefined ? this.initialDirection : 0
     const first = this._makeDab(x, y, p, tiltX, tiltY, baseSize, initialAngle, 0, normalizedSpeed,pen,time)
     if(this.captureSourceTime){first.sourceTime=time;first.t=time}
-    if (this.strokeInput || this.inputKnots) {
+    if (this.strokeInput || this.inputKnots || this._orderedSpacingRefresh) {
       first.t = time
       this._sourcePrevious = {...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,angle:initialAngle,t:time,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
     }
@@ -683,8 +690,9 @@ export class DabSystem {
     // a segment's curvature limit, because there is no segment yet; the first
     // _splineDabs call re-caps it against its own.
     this._pendingSpacing = this._spacingAfter(first, baseSize, nominalDabSpacing(baseSize, this.spacingFactor))
-    if(this.timing){
-      first.t=time;first.sourceTime=time
+    if(this.timing||this._orderedSpacingRefresh){
+      first.t=time
+      if(this.timing||this.captureSourceTime)first.sourceTime=time
       this._timingPoint={...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,t:time,angle:initialAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
       this._sourcePrevious={...this._timingPoint}
       this._timingInterval=this._timingAfter(first)
@@ -699,7 +707,7 @@ export class DabSystem {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen) // Validate optional ABI before author state changes.
     this._speed = speed
-    if(this.timing)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
+    if(this.timing||this._orderedSpacingRefresh)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
     // #454: every admitted sample's pressure passes the low-pass first,
     // including the one that only refreshes the last control point below —
     // see _filterPressure on why that case is the whole reason this sits here.
@@ -763,7 +771,7 @@ export class DabSystem {
   endStroke(baseSize: number, speed = 0): Dab[] {
     if(this._timingStreamActive)throw Error('Cannot end before source input completes')
     this._speed = speed
-    if(this.timing||this.inputKnots)return []
+    if(this.timing||this._orderedSpacingRefresh||this.inputKnots)return []
     const n = this._buf.length
     if (n < 2) return []
 
@@ -1041,10 +1049,12 @@ export class DabSystem {
       // Input speed is canvas px/ms, already latched for this pointer batch.
       // Historical sensors used a synthetic local clock. New captured-speed
       // dabs keep their actual pacing time and never consult that clock.
-      const t = this.strokeInput || this.captureSourceTime || dab.normalizedSpeed!==undefined ? dab.t : previous ? previous.t + Math.hypot(dab.x - previous.x, dab.y - previous.y) / Math.max(.001, this._speed) : 0
+      const t = this.strokeInput || this.captureSourceTime || this._orderedSpacingRefresh || dab.normalizedSpeed!==undefined ? dab.t : previous ? previous.t + Math.hypot(dab.x - previous.x, dab.y - previous.y) / Math.max(.001, this._speed) : 0
       const input=codecDab({ ...dab, t })
+      const drawsBefore = state.sequentialRandom?.draws ?? 0
       this._spacingAxes=brushSourceSpacingAxes(brush,input,this.stationary195&&!this.captureMarker258?structuredClone(state):state,{mode:this.autoSpacing.mode ?? 'kritaAuto',coefficient:this.autoSpacing.coefficient,dynamics:this.autoSpacing.dynamics,isotropic:this.autoSpacing.isotropic,axisScale:this.autoSpacing.axisScale,angleOffset:this.autoSpacing.angleOffset},sizeMultiplier,this._pathAngle,baseSize,
-        !refresh && brush.behavior?.sequentialRandom?.policy === 'opacityFlow')
+        !refresh && brush.behavior?.sequentialRandom?.policy === 'opacityFlow',refresh)
+      if (refresh && this._orderedSpacingRefresh) this._spacingRandomDraws += (state.sequentialRandom?.draws ?? 0) - drawsBefore
       return this._autoSpacingStep(this._pathAngle)
     }
     const fp = this.footprint
@@ -1160,6 +1170,7 @@ export class DabSystem {
   }
 
   private _timingAfter(dab:Dab):number|undefined {
+    if (!this.timing) return undefined
     if(this.stationary195&&(this.stationary195.callback==='refreshOnly'||this.stationary195.callback==='lineCallback'))return undefined
     const state=this._spacingBehavior ?? beginBrushBehavior(dab,this.brushExecution)
     const native=this.timing?.version===2
@@ -1203,7 +1214,7 @@ export class DabSystem {
   *continueTimedStroke(x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,role:'real'|'hold'='hold',pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Generator<Dab,void> {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen)
-    if(!this.timing)throw Error('Timed source policy required')
+    if(!this.timing && !(this._orderedSpacingRefresh && role==='real'))throw Error('Timed source policy required')
     if(this._timingStreamActive)throw Error('Cannot interleave source inputs')
     this._timingStreamActive=true
     this._speed=speed
@@ -1244,7 +1255,7 @@ export class DabSystem {
     let current={...previous}
     while(true){
       const axes=this._spacingAxes??{x:this._pendingSpacing,y:this._pendingSpacing,angle:0}
-      const factor=this._timingState.next(current,next,{...axes,enabled:this.stationary195?.callback==='refreshOnly'||!this.timing!.ignoreDistanceSpacing,isotropic:this.autoSpacing?.isotropic??true},this._timingInterval)
+      const factor=this._timingState.next(current,next,{...axes,enabled:this.stationary195?.callback==='refreshOnly'||!this.timing?.ignoreDistanceSpacing,isotropic:this.autoSpacing?.isotropic??true},this._timingInterval)
       if(factor<0)break
       const mix=(a:number,b:number)=>(1-factor)*a+factor*b
       const point:SourcePaintInformation={...(hasRecordedPenInput(current)||hasRecordedPenInput(next)?interpolatePenInput(current,next,factor):EMPTY_RECORDED_PEN_INPUT),x:mix(current.x,next.x),y:mix(current.y,next.y),pressure:mix(current.pressure,next.pressure),tiltX:mix(current.tiltX,next.tiltX),tiltY:mix(current.tiltY,next.tiltY),t:mix(current.t,next.t),angle:0,
@@ -1253,17 +1264,24 @@ export class DabSystem {
         this._pathAngle=request.angle
         this._pendingSpacing=this._spacingAfter(request,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor))
         this._timingInterval=this._timingAfter(request)
+        if (this._spacingRandomDraws) {
+          request.spacingRandomDraws = this._spacingRandomDraws
+          this._spacingRandomDraws = 0
+        }
         yield request
       }
       current=point
     }
-    if(this._timingState.spacingElapsed>=50 || this._timingState.timingElapsed>=50){
+    if(this._timingState.spacingElapsed>=50 || this.timing && this._timingState.timingElapsed>=50){
       const probe=this._forkPreview()
-      const refresh: Dab={...probe._makeDab(next.x,next.y,next.pressure,next.tiltX,next.tiltY,baseSize,sourceDrawingDirection(previous,next,this._sourcePrevious?.angle??previous.angle),0,next.normalizedSpeed,next,next.t),t:next.t,sourceTime:next.t}
+      const directionOrigin = this._orderedSpacingRefresh ? this._sourcePrevious ?? previous : previous
+      const refreshAngle = sourceDrawingDirection(directionOrigin,next,this._sourcePrevious?.angle??previous.angle)
+      const refresh: Dab={...probe._makeDab(next.x,next.y,next.pressure,next.tiltX,next.tiltY,baseSize,refreshAngle,0,next.normalizedSpeed,next,next.t),t:next.t,sourceTime:next.t}
+      if (this._orderedSpacingRefresh) refresh.angle = refreshAngle
       if((!this.stationary195||this.stationary195.updateSpacingBetweenDabs)&&this._timingState.spacingElapsed>=50){
         if(this.captureMarker258 && probe._spacingBehavior?.sequentialRandom && this._spacingBehavior)this._spacingBehavior.sequentialRandom=probe._spacingBehavior.sequentialRandom
         this._pendingSpacing=this._spacingAfter(refresh,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor),true);this._timingState.updateSpacing()}
-      if(this._timingState.timingElapsed>=50){this._timingInterval=this._timingAfter(refresh);this._timingState.updateTiming()}
+      if(this.timing && this._timingState.timingElapsed>=50){this._timingInterval=this._timingAfter(refresh);this._timingState.updateTiming()}
     }
     this._timingPoint={...next}
     this._buf=[{...canonicalPenInput(next),x:next.x,y:next.y,pressure:next.pressure,tiltX:next.tiltX,tiltY:next.tiltY,time:next.t,...(next.normalizedSpeed===undefined?{}:{normalizedSpeed:next.normalizedSpeed})}]

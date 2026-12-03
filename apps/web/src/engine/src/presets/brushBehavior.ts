@@ -94,7 +94,7 @@ export function brushSpacingStep(axes:BrushSpacingAxes,pathAngle:number):number 
 }
 /** Common source spacing for the primary sampler and independent masks.
  * This observes pre-advance controls, then advances exactly one geometry dab. */
-export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:BrushBehaviorState,profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>,sizeMultiplier:number,pathAngle:number,baseDiameter?:number,commitGeometry=false):BrushSpacingAxes {
+export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:BrushBehaviorState,profile:NonNullable<NonNullable<BrushDescriptor['behavior']>['spacing']>,sizeMultiplier:number,pathAngle:number,baseDiameter?:number,commitGeometry=false,refresh=false):BrushSpacingAxes {
   if(brush.version===188||brush.version===190||brush.version===260||brush.version===191||usesNativeFilterMask(brush)||usesNativeSmudgeFeatures(brush)||usesNativeSketchSpray(brush)||brush.version===195||brush.version===202)assertRecordedPen188Values(input)
   if (brush.deform) {
     const diameter = baseDiameter ?? input.size / Math.max(.000001, curveAt(brush.sizeByPressure, input.pressure))
@@ -122,6 +122,27 @@ export function brushSourceSpacingAxes(brush:BrushDescriptor,input:Dab,state:Bru
   // Refreshes and other probes operate on a copy of the pre-request state.
   const native = !!brush.behavior?.sequentialRandom
   const orderedRequest = orderedSpacing && commitGeometry
+  if (refresh && brush.behavior?.sequentialRandom?.updateSpacingBetweenDabs) {
+    // The paint-information registrar supplies the last painted history.
+    // updateSpacing queries Size, Rotation and Spacing even below admission.
+    const history = { ...state, worldDistancePoint: { x: input.x, y: input.y } }
+    const direction = input.sourceAngle ?? pathAngle
+    const sample = { ...input, angle: direction }
+    const diameter = input.sourceSize! * input.sourceScale! * sequentialResponse(brush.behavior.modulations?.size, sample, history)
+    const rotation = (brush.behavior.rotation ? brush.tip.angle : input.angle)
+      + brushRotationOffset(brush.behavior.rotation?.composition, sample, history, () => nextSequentialRandom(history))
+    const spacing = sequentialResponse(dynamics, sample, history)
+    state.sequentialRandom = history.sequentialRandom
+    const extent = diameter * (Math.abs(Math.cos(brush.tip.angle)) + Math.abs(Math.sin(brush.tip.angle)))
+    const step = (value: number) => {
+      const actual = extent * value
+      return Math.max(.5, coefficient * spacing * (mode === 'diameter' || actual < 1 ? actual : Math.sqrt(actual)))
+    }
+    const x = step(axisScale?.x ?? 1)
+    const y = step(axisScale?.y ?? 1)
+    return isotropic ? { x: Math.max(x, y), y: Math.max(x, y), angle: 0 }
+      : { x, y, angle: rotation + (angleOffset ?? 0) }
+  }
   const stamp=behaviorStampsForDab(brush,input,native && !commitGeometry ? structuredClone(state) : state,[0,0,0],{geometryOnly:native && !orderedRequest})[0]
   if (!stamp) return {x:.5,y:.5,angle:pathAngle}
   const diameter=native
@@ -356,10 +377,17 @@ function worldDistanceForDab(dab:Dab,state:BrushBehaviorState):number {
   const p=state.worldDistancePoint
   return (state.worldDistance??0)+(p?Math.hypot(dab.x-p.x,dab.y-p.y):0)
 }
-function nextSequentialRandom(state: BrushBehaviorState): number {
-  const source = state.sequentialRandom
+function sequentialSource(state: BrushBehaviorState): KritaRandomSource {
+  return state.sequentialRandom
     ? KritaRandomSource.restore(state.sequentialRandom)
     : new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed)
+}
+function sequentialResponse(controls: readonly BrushDynamic[] | undefined, dab: Dab, state: BrushBehaviorState): number {
+  const draw = () => nextSequentialRandom(state)
+  return (controls ?? []).reduce((product, control) => product * brushDynamicValue(control, dab, state, 0, undefined, draw), 1)
+}
+function nextSequentialRandom(state: BrushBehaviorState): number {
+  const source = sequentialSource(state)
   const random = source.generateNormalized()
   state.sequentialRandom = source.snapshot()
   return random
@@ -647,6 +675,11 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     assertBrushExecutionContext(brush,state.execution)
     assertBrushSourceInputs(brush,[dab],undefined,state.execution)
   }
+  if (opacityFlow && dab.spacingRandomDraws !== undefined) {
+    const source = sequentialSource(state)
+    source.advance(dab.spacingRandomDraws)
+    state.sequentialRandom = source.snapshot()
+  }
   if(!mask190&&behavior?.dual?.brush.tip.animation?.mode==='dimensions')throw Error('Multidimensional GIH child is unsupported')
   if(!mask190&&!hatchingGih&&dimensions&&(brush.version<(brushAnimationUsesMode(brush.tip.animation,'random')||brushAnimationUsesMode(brush.tip.animation,'incremental')?115:113)||brush.model!=='stamp'||brush.tip.kind!=='bitmap'||(brush.tip.color!==undefined&&!originalSensorRgba119)||(brush.tip.material&&!equalSensorLightness123)||brush.tip.profile||brush.tip.imageSampling||brush.tip.autoNoise||brush.tip.autoShape||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal','wet','texture'].some(k=>brush[k as keyof BrushDescriptor]!==undefined&&(k!=='tangentNormal'||!(tangentColorWash||tangentLightnessGih)))||!behavior||behavior.dual||behavior.erase||behavior.timing||behavior.sequentialRandom||behavior.strokeInput?.fanCorners||behavior.rendering?.blendMode!=='normal'||behavior.rendering.accumulation!=='directOver'&&!tangentColorWash&&!hasPixelGradientWash138Scope(brush)&&!(pixelFrameWash&&behavior.rendering.accumulation==='alphaDarken')||(behavior.rendering.wetEdges??0)!==0||(behavior.rendering.burntEdges??0)!==0||angular&&(!behavior.strokeInput||behavior.strokeInput.version!==1||behavior.strokeInput.initialDirection!=='cursorHistory')))throw Error('Multidimensional GIH requires root static Pixel source policy')
   // Tilt112 is root-only; reject forged child/mixed descriptors before any selector/counter mutation.
@@ -750,9 +783,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const edgeSoftness=1-(1-bleed)*(1-(behavior?.rendering?.wetEdges ?? 0)*.5)
   const fuzzyResponse = (target: 'size' | 'roundness' | 'scatter' | 'opacity' | 'flow' | 'softness') => {
     if (options.geometryOnly && target !== 'size') return 1
-    const draw = () => nextSequentialRandom(state)
-    return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
-      value * brushDynamicValue(control, directionalDab, state, 0, undefined, draw), 1)
+    return sequentialResponse(behavior?.modulations?.[target], directionalDab, state)
   }
   const sizeScale = (opacityFlow ? fuzzyResponse('size') : dynamic('size', 14)) * (t ? 1 - t.size * (1 - taper) : 1)
   if(brush.version!==277 && capturesThinPixelGeometry(brush)){
@@ -806,8 +837,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
   const sequentialSoftness = opacityFlow ? fuzzyResponse('softness') : undefined
   const sourceSpacingFactor = opacityFlow && behavior?.spacing?.dynamics?.length
-    ? behavior.spacing.dynamics.reduce((value,control) => value * brushDynamicValue(
-      control, directionalDab, state, 0, undefined, () => nextSequentialRandom(state)), 1)
+    ? sequentialResponse(behavior.spacing.dynamics, directionalDab, state)
     : undefined
   let opacityScale = opacity * (t ? 1 - t.opacity * (1 - taper) : 1)
   const mix=behavior?.colorMix

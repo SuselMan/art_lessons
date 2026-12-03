@@ -17,6 +17,39 @@ function integerRange(min: number, max: number, exclusive = false): void {
     throw new RangeError('Invalid native int32 range')
   }
 }
+const stepA = (a: number) => (((a & 0xfffffffe) << 12) ^ (((a << 13) ^ a) >>> 19)) >>> 0
+const stepB = (b: number) => (((b & 0xfffffff8) << 4) ^ (((b << 2) ^ b) >>> 25)) >>> 0
+const stepC = (c: number) => (((c & 0xfffffff0) << 17) ^ (((c << 3) ^ c) >>> 11)) >>> 0
+
+function applyTransition(columns: Uint32Array, value: number): number {
+  let result = 0
+  while (value !== 0) {
+    const bit = 31 - Math.clz32(value & -value)
+    result ^= columns[bit]
+    value = (value & (value - 1)) >>> 0
+  }
+  return result >>> 0
+}
+
+// Each generator component is linear over GF(2). Cache squared transitions
+// so replay time is bounded even when the recorded count is very large.
+function jumpTransition(step: (value: number) => number) {
+  const powers = [Uint32Array.from({ length: 32 }, (_, bit) => step((1 << bit) >>> 0))]
+  return (value: number, count: number): number => {
+    for (let bit = 0; count > 0; bit++, count = Math.floor(count / 2)) {
+      if (!powers[bit]) {
+        const previous = powers[bit - 1]
+        powers.push(previous.map(column => applyTransition(previous, column)))
+      }
+      if (count % 2 !== 0) value = applyTransition(powers[bit], value)
+    }
+    return value
+  }
+}
+const jumpA = jumpTransition(stepA)
+const jumpB = jumpTransition(stepB)
+const jumpC = jumpTransition(stepC)
+
 /** A mutable sequential source. A bounded draw also advances the source for [n,n]. */
 export class KritaRandomSource {
   private state: [number, number, number]
@@ -35,10 +68,9 @@ export class KritaRandomSource {
       integerRange(min, max)
     }
     if (this.draws >= Number.MAX_SAFE_INTEGER) throw new RangeError('Random draw cursor exhausted')
-    const [a, b, c] = this.state
-    const nextA = (((a & 0xfffffffe) << 12) ^ (((a << 13) ^ a) >>> 19)) >>> 0
-    const nextB = (((b & 0xfffffff8) << 4) ^ (((b << 2) ^ b) >>> 25)) >>> 0
-    const nextC = (((c & 0xfffffff0) << 17) ^ (((c << 3) ^ c) >>> 11)) >>> 0
+    const nextA = stepA(this.state[0])
+    const nextB = stepB(this.state[1])
+    const nextC = stepC(this.state[2])
     this.state = [nextA, nextB, nextC]
     this.draws++
     const raw = (nextA ^ nextB ^ nextC) >>> 0
@@ -46,6 +78,15 @@ export class KritaRandomSource {
   }
 
   generateNormalized(): number { return this.generate() / UINT32_MAX }
+
+  advance(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(this.draws + count)) {
+      throw new RangeError('Invalid native random draw count')
+    }
+    const [a, b, c] = this.state
+    this.state = [jumpA(a, count), jumpB(b, count), jumpC(c, count)]
+    this.draws += count
+  }
 
   snapshot(): KritaRandomSnapshot { return { version: 1, state: [...this.state], draws: this.draws } }
 

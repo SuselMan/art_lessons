@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BrushDescriptor, Dab } from '@grafetto/shared'
+import { packDabs, unpackDabs } from '@grafetto/shared'
+import { DabSystem } from '../dabs/DabSystem'
+import { PENCIL_DAB_SHAPING } from './dabShaping'
 import { beginBrushBehavior, behaviorStampsForDab, brushSourceSpacingAxes } from './brushBehavior'
 import { brushExecutionContext } from './brushExecutionContext'
 import { digitalBrushFromPreset } from './digitalBrushPresets'
@@ -370,4 +373,51 @@ describe('sequential Pixel opacity and flow', () => {
     expect(replay.sequentialRandom).toEqual(author.sequentialRandom)
   })
 
+})
+
+describe('ordered Pixel spacing refreshes', () => {
+  it('records refresh draws on the next request and replays across packed chunks', () => {
+    const fuzzy = {control:'random' as const, minimum:0, jitter:0}
+    const profile = {mode:'diameter' as const, coefficient:1, dynamics:[fuzzy], isotropic:true}
+    const pixel: BrushDescriptor = {
+      ...brush,
+      version:33,
+      scatter:undefined,
+      behavior:{
+        version:2,
+        spacing:profile,
+        modulations:{opacity:[fuzzy]},
+        sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow', updateSpacingBetweenDabs:true},
+      },
+    }
+    const sampler = new DabSystem({spacingFactor:1, shaping:{...PENCIL_DAB_SHAPING, size:()=>1, aspect:()=>1}})
+    sampler.captureSourceSize = true
+    sampler.brushExecution = brushExecutionContext(seeds)
+    sampler.autoSpacing = {...profile, brush:pixel, sizeMultiplier:1}
+    const [first] = sampler.startStroke(20,30,1,0,0,24,0,0,0)
+    expect(sampler.continueStroke(20,30,1,0,0,24,0,0,49)).toEqual([])
+    expect(sampler.continueStroke(20,30,1,0,0,24,0,0,50)).toEqual([])
+    expect(sampler.continueStroke(20,30,1,0,0,24,0,0,100)).toEqual([])
+    const next = sampler.continueStroke(60,30,1,0,0,24,0,0,110)
+    expect(next[0].spacingRandomDraws).toBe(2)
+    expect(next.slice(1).every(d => d.spacingRandomDraws === undefined)).toBe(true)
+    const random = new KritaRandomSource(seeds.sequentialSeed)
+    const replay = state(first)
+    const [firstStamp] = behaviorStampsForDab(pixel,unpackDabs(packDabs([first]))[0],replay,rgb)
+    expect(firstStamp.opacityScale).toBe(random.generateNormalized())
+    random.generate()
+    random.generate()
+    const refreshedSpacing = Math.max(.5,24 * random.generateNormalized())
+    const [second] = unpackDabs(packDabs(next))
+    expect(second.x).toBeCloseTo(20 + refreshedSpacing, 4)
+    expect(behaviorStampsForDab(pixel,second,replay,rgb)[0].opacityScale).toBe(random.generateNormalized())
+  })
+
+  it('jumps to the same Taus88 state as consecutive draws', () => {
+    const ordinary = new KritaRandomSource(seeds.sequentialSeed)
+    const advanced = ordinary.clone()
+    for (let i=0; i<12345; i++) ordinary.generate()
+    advanced.advance(12345)
+    expect(advanced.snapshot()).toEqual(ordinary.snapshot())
+  })
 })
