@@ -1085,6 +1085,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 if current_version is not None:
                     key = current_version.name
                     value = current_version()
+                if pattern and _unreadable_registered_png(current_version or source, value):
+                    continue
                 registered = _registered_filename(source) is not None
                 if selected is not None and value != selected[0] and not (registered and selected_registered):
                     raise ValueError('Ambiguous Krita resource reference: '+filename)
@@ -1201,11 +1203,15 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                     digest = hashlib.md5(payload).hexdigest()
                     if isinstance(value, _ArchiveResource): value.digest = digest
                 if _matches_resource_digest(value, md5, digest):
+                    source = value
                     if isinstance(value, _ArchiveResource) and value.current_version is not None:
-                        candidate_name = value.current_version.name
-                        payload = value.current_version()
+                        source = value.current_version
+                        candidate_name = source.name
+                        payload = source()
                     if _registered_filename(value) is not None:
-                        candidate_name = value.current_version.name if value.current_version is not None else value.name
+                        candidate_name = source.name
+                    if _unreadable_registered_png(source, payload):
+                        continue
                     matched.append((candidate_name, payload, value))
             if matched:
                 if all(_registered_filename(source) is not None for _, _, source in matched):
@@ -1246,6 +1252,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                             pat_name=_valid_pat_header_name(payload,len(payload),PurePosixPath(candidate_name).name)
                     if not pat_name or pat_name!=name:continue
                 elif suffix not in ('.png','.bmp','.tif','.tiff','.jpg','.jpeg') or PurePosixPath(candidate_name).name!=name:
+                    continue
+                if _unreadable_registered_png(value, payload):
                     continue
                 registered = _registered_filename(value) is not None
                 if named is not None:
@@ -1353,6 +1361,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             matching_keys=[key for key in pool if _registered_filename(pool[key]) is None
                            and (key==filename or PurePosixPath(key).name==PurePosixPath(filename).name)]
         matches=[(key,pool[key]() if callable(pool[key]) else pool[key]) for key in matching_keys]
+        if pattern:
+            matches = [(key, payload) for key, payload in matches
+                       if not _unreadable_registered_png(pool[key], payload)]
         if not filename or not matches:
             raise ValueError('Missing Krita resource: '+filename)
         if all(_registered_filename(pool[key]) is not None for key, _ in matches) and any(
@@ -4745,6 +4756,7 @@ class _ArchiveResource:
         self.registered = registered or profile is not None
         self.archive=archive;self.name=name;self.digest=None;self.pattern_name=...
         self.current_version = None
+        self.unreadable_pattern_png = None
     def __call__(self):
         return self.archive.read(self.name)
 
@@ -4754,6 +4766,29 @@ def _registered_filename(source):
         return source.profile[0] if source.profile else source.name.partition('/')[2]
     return None
 
+
+
+def _unreadable_registered_png(source, payload=None):
+    if _registered_filename(source) is None or not source.name.lower().endswith('.png'):
+        return False
+    if source.unreadable_pattern_png is None:
+        # KisAllResourcesModel only returns successfully loaded resources.
+        # Probe only matching registered PNGs and leave size policy and other
+        # codecs to the normal decoder. Cache the verdict, not decoded pixels.
+        data = source() if payload is None else payload
+        if not data.startswith(b'\x89PNG\r\n\x1a\n'):
+            return False
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                if image.width * image.height <= MAX_PIXELS:
+                    image.load()
+        except OSError:
+            source.unreadable_pattern_png = True
+        except Image.DecompressionBombError:
+            source.unreadable_pattern_png = False
+        else:
+            source.unreadable_pattern_png = False
+    return source.unreadable_pattern_png
 
 
 def _profile_resource_name(source):

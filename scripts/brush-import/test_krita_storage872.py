@@ -1,5 +1,6 @@
 """Regression cases for manifest-scoped storage resolution."""
 from contextlib import ExitStack, closing
+import base64
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -13,6 +14,8 @@ from brush_contract import Catalog
 from export_krita_profile import export
 from krita_import import _BundleResources, convert_krita, register_krita_bundle
 from test_krita import kpp
+from test_pattern_bundle_bmp872 import preset_file
+from test_pattern_name872 import pat
 
 
 MANIFEST = '{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}'
@@ -38,6 +41,32 @@ def gbr(opacity):
 
 
 class KritaStorage872(unittest.TestCase):
+    def test_unreadable_registered_pattern_falls_back_to_embedded(self):
+        unreadable = b'\x89PNG\r\n\x1a\n'
+        digest = hashlib.md5(unreadable).hexdigest()
+        fallback = base64.b64encode(pat('Embedded')).decode()
+        embedded = f'<param name="Texture/Pattern/Pattern">{fallback}</param>'
+        lookups = (
+            ('filename', 'broken.png', ''),
+            ('checksum', 'absent.png', f'<param name="Texture/Pattern/PatternMD5Sum">{digest}</param>'),
+            ('name', '', '<param name="Texture/Pattern/Name">broken.png</param>'),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for lookup, filename, params in lookups:
+                with self.subTest(lookup=lookup):
+                    bundle = root / f'{lookup}.bundle'
+                    write_bundle(bundle, [
+                        ('patterns/broken.png', unreadable),
+                        ('paintoppresets/source.kpp', preset_file(filename, params + embedded)),
+                    ])
+                    catalog = Catalog(root / lookup)
+                    convert_krita(bundle, catalog)
+                    self.assertEqual(catalog.skipped, [])
+                    asset = catalog.brushes[0]['descriptor']['texture']['id']
+                    self.assertEqual((catalog.output / catalog.assets[asset]['file']).read_bytes(),
+                                     bytes([0, 64, 128, 255]))
+
     def test_registered_storage_uses_full_relative_filename_and_order(self):
         desired = bytes([255, 0, 0, 255])
         other = bytes([0, 255, 255, 0])
