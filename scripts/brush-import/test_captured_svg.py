@@ -223,6 +223,15 @@ class CapturedSvgTests(unittest.TestCase):
   sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
   self.assertIn(b'<use href="#tip" width="2.0" height="2.0"', sanitized)
 
+ def test_krita_svg_symbol_uses_viewbox_extent_and_explicit_aspect(self):
+  data = (b'<svg width="4" height="4"><defs>'
+          b'<symbol id="tip" width="4" height="2" viewBox="7 9 2 2" preserveAspectRatio="xMaxYMin meet">'
+          b'<rect width="2" height="2"/></symbol></defs><use href="#tip"/></svg>')
+  sanitized, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'viewBox="0.0 0.0 2.0 2.0"', sanitized)
+  mask = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual([mask.getpixel((x, 250))[0] for x in (125, 375, 625, 875)], [255, 255, 0, 0])
+
  def test_svg_text_inherits_local_group_font(self):
   raw = (b'<svg width="48" height="24"><style>g.words{font-family:"DejaVu Sans";font-size:16}</style>'
          b'<g class="words"><text x="2" y="19" font-size="inherit">Ink</text></g></svg>')

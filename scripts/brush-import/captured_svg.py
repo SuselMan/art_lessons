@@ -80,11 +80,12 @@ def _krita_symbol_size(symbol):
             raise ValueError('Unsupported Krita SVG symbol origin')
     if box is None:
         box = [0, 0, width, height]
-    if box[:2] != [0, 0]:
-        raise ValueError('Unsupported Krita SVG symbol viewBox origin')
-    if symbol.get('preserveAspectRatio') != 'none' and width * box[3] != height * box[2]:
-        raise ValueError('Unsupported Krita SVG symbol aspect ratio')
-    symbol.set('viewBox', ' '.join(map(str, box)))
+    if symbol.get('preserveAspectRatio') != 'none':
+        if ('width' not in symbol.attrib or 'height' not in symbol.attrib) and width * box[3] != height * box[2]:
+            raise ValueError('Unsupported Krita SVG symbol aspect ratio')
+    # Qt uses the viewBox origin when mapping the clip, where it cancels
+    # out. Symbol content scales around zero without subtracting that origin.
+    symbol.set('viewBox', ' '.join(map(str, [0.0, 0.0, *box[2:]])))
     return (str(width), str(height))
 
 
