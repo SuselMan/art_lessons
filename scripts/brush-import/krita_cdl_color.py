@@ -102,17 +102,24 @@ def _byte(normalized):
     return int(255 * min(1., max(0., normalized)) + .5)
 
 
+def _srgb_from_linear(value):
+    return _byte(12.92 * value if value <= .0031308 else 1.055 * value**(1 / 2.4) - .055)
+
+
 def _xyz_to_srgb(x, y, z):
     # Inverse of the D50-adapted sRGB matrix used by Color to Alpha.
     linear = (3.1338561*x - 1.6168667*y - .4906146*z,
               -.9787684*x + 1.9161415*y + .0334540*z,
               .0719453*x - .2289914*y + 1.4052427*z)
-    return [_byte(12.92*c if c <= .0031308 else 1.055*c**(1/2.4) - .055) for c in linear]
+    return [_srgb_from_linear(channel) for channel in linear]
 
 
-def cdl_channels_to_srgb(model, profiles=None):
+def cdl_channels_to_srgb(model, profiles=None, *, linear_rgb_default=False):
     name = model.get('space', '')
     unit = (0, 1)
+    if model.tag == 'RGB' and (name in ('sRGB-elle-V2-g10.icc', 'sRGB-elle-V4-g10.icc')
+                               or not name and linear_rgb_default):
+        return [_srgb_from_linear(c) for c in _values(model, 'rgb', (unit,)*3)]
     if model.tag == 'sRGB' or model.tag == 'RGB' and name in (
             '', 'sRGB IEC61966-2.1', 'sRGB-elle-V2-srgbtrc.icc', 'sRGB-elle-V4-srgbtrc.icc'):
         return [_byte(c) for c in _values(model, 'rgb', (unit,)*3)]

@@ -148,25 +148,42 @@ def _gradient_hsv_mix(left, left_alpha, right, right_alpha, t, clockwise):
     return [*(round(channel * 255) for channel in rgb), round(alpha * 255)]
 
 
+_GRADIENT_FLOAT_FORMATS = {'F16': '=e', 'F32': '=f'}
+
+
 def _gradient_xml_color(container, bit_depth):
     from krita_cdl_color import MissingColorProfile, cdl_channels_to_srgb
 
     # KoColor reads the first child color and optional following metadata.
-    if (container is None or not len(container) or bit_depth not in ('U8', 'U16')
+    if (container is None or not len(container) or bit_depth not in ('U8', 'U16', 'F16', 'F32')
             or container[0].tag not in ('RGB', 'sRGB', 'Lab', 'Gray', 'CMYK', 'XYZ', 'YCbCr')
+            or bit_depth == 'F16' and container[0].tag not in ('RGB', 'sRGB', 'Gray', 'XYZ')
             or any(child.tag != 'metadata' for child in list(container)[1:])):
         raise ValueError('Unsupported Gradient Map color model or depth')
-    color = container[0]
+    original = container[0]
+    color = ET.Element(original.tag, original.attrib)
+    float_format = _GRADIENT_FLOAT_FORMATS.get(bit_depth)
+    if float_format:
+        channels = {'RGB': 'rgb', 'sRGB': 'rgb', 'Lab': 'Lab', 'Gray': 'g',
+                    'CMYK': 'cmyk', 'XYZ': 'xyz', 'YCbCr': ('Y', 'Cb', 'Cr')}
+        for channel in channels[color.tag]:
+            if channel in color.attrib:
+                color.set(channel, str(_gradient_float_channel(color.attrib[channel], float_format)))
     try:
-        return cdl_channels_to_srgb(color)
+        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format))
     except MissingColorProfile:
         if not color.get('space'):
             raise
-        # KoColor::fromXML clears unavailable profile names before resolving
-        # the default profile for the serialized model and depth.
-        default_color = ET.Element(color.tag, {key: value for key, value in color.attrib.items()
-                                               if key != 'space'})
-        return cdl_channels_to_srgb(default_color)
+        # KoColor::fromXML resolves the model's default when the name is missing.
+        del color.attrib['space']
+        return cdl_channels_to_srgb(color, linear_rgb_default=bool(float_format))
+
+
+def _gradient_float_channel(value, float_format):
+    try:
+        return struct.unpack(float_format, struct.pack(float_format, float(value)))[0]
+    except OverflowError as exc:
+        raise ValueError('Gradient Map float channel exceeds supported range') from exc
 
 
 def _gradient_segment_payload(gradient, nearest, dither):
@@ -624,6 +641,9 @@ def _embedded_gradient_node(gradient, nearest, dither):
         if bit_depth == 'U16':
             alpha_byte = (math.floor(alpha * 65535 + .5) + 128) // 257
         else:
+            float_format = _GRADIENT_FLOAT_FORMATS.get(bit_depth)
+            if float_format:
+                alpha = _gradient_float_channel(alpha, float_format)
             alpha_byte = math.floor(alpha * 255 + .5)
         stops.append((offset, rgb, alpha_byte / 255))
     return _gradient_stop_table(stops, nearest, dither)

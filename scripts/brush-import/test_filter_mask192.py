@@ -195,6 +195,17 @@ Name: Two segments
                 self.assertEqual(result['rgba'][:4], [0, 0, 0, 128])
                 self.assertEqual(result['rgba'][-4:], [255, 255, 255, 255])
 
+    def test_embedded_float_gradient_uses_linear_default_for_rgb(self):
+        from native_filter192 import _embedded_gradient_table
+
+        gradient = """<gradient type="stop">
+          <stop offset="0" bitdepth="F16" alpha=".5"><RGB r=".25" g=".25" b=".25"/></stop>
+          <stop offset="1" bitdepth="F32"><sRGB r=".25" g=".25" b=".25"/></stop>
+        </gradient>"""
+        result = _embedded_gradient_table(gradient, True, None)
+        self.assertEqual(result['rgba'][:4], [137, 137, 137, 128])
+        self.assertEqual(result['rgba'][-4:], [64, 64, 64, 255])
+
     def test_versioned_ggr_registration_honors_bom_and_rejects_truncated_versions(self):
         from krita_import import _ArchiveResource, _link_bundle_resource_versions
 
