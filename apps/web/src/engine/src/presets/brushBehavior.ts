@@ -742,7 +742,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const bleed=edge ? clamp(edgeControl(edge.pressure,edge.pressureCurve?curveAt(edge.pressureCurve,dab.pressure):dab.pressure)+edgeControl(edge.tilt,clamp(tilt/(Math.PI/2)))) : 0
   const wetGrade=(behavior?.wetMix?.dynamics?.grade??[]).reduce((value,control,i)=>value*brushDynamicValue(control,directionalDab,state,rand(100+i)),behavior?.wetMix?.grade??0)
   const edgeSoftness=1-(1-bleed)*(1-(behavior?.rendering?.wetEdges ?? 0)*.5)
-  const fuzzyResponse = (target: 'size' | 'scatter' | 'opacity' | 'flow') => {
+  const fuzzyResponse = (target: 'size' | 'roundness' | 'scatter' | 'opacity' | 'flow') => {
     if (options.geometryOnly && target !== 'size') return 1
     const draw = () => nextSequentialRandom(state)
     return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
@@ -754,6 +754,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     if(Math.min(geometry.width,geometry.height)*sizeScale<.01)return []
   }
   let sourceDiameter: number | undefined
+  let sequentialRatio: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
     let geometry=brush.tip.generatorSize
@@ -767,8 +768,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     }
     if (opacityFlow && rotation?.composition) {
       angle += brushRotationOffset(rotation.composition,directionalDab,state,()=>nextSequentialRandom(state))
-      geometry = brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle)
     }
+    if (opacityFlow && !options.geometryOnly) sequentialRatio = clamp(fuzzyResponse('roundness'))
+    if (opacityFlow && (rotation?.composition || sequentialRatio !== 1 && sequentialRatio !== undefined))
+      geometry = brushRequestGeometry(dab.sourceSize!,dab.sourceScale!*sizeScale,angle,false,sequentialRatio)
     if (opacityFlow && !options.geometryOnly && brush.scatter) {
       const {radius} = brush.scatter
       const placement = behavior?.scatter?.placement
@@ -899,7 +902,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
       x = dab.x - Math.sin(angle) * offset
       y = dab.y + Math.cos(angle) * offset
     }
-    const roundness = Math.max(0.02, dynamic('roundness', 20 + i * 8) * (1 - (behavior?.scatter?.roundnessJitter ?? 0) * rand(21 + i * 8)))
+    const roundness = Math.max(0.02, (sequentialRatio ?? dynamic('roundness', 20 + i * 8)) * (1 - (behavior?.scatter?.roundnessJitter ?? 0) * rand(21 + i * 8)))
     const spray=brush.spray?.color
     const spraySeed=(state.seed^Math.imul((state.dabSequence??0)+1,0x9e3779b9))>>>0
     const colorIndex=spray?.perParticle?i:0

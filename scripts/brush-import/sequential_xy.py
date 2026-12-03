@@ -124,18 +124,21 @@ def opacity_flow_compatible(brush):
         if draws > 1:
             return False
     for target, controls in modulation.items():
-        if target not in ('size', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
+        if target not in ('size', 'roundness', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
             return False
         if not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
             return False
         control = controls[0]
         if 'combine' in control:
             combine = control['combine']
-            if (len(controls) != 1 or not exact_number(control.get('jitter'), 0) or not isinstance(combine, dict)
+            trailing = controls[1:]
+            if (not exact_number(control.get('jitter'), 0) or not isinstance(combine, dict)
+                    or trailing and (target != 'roundness' or len(trailing) != 1
+                                     or not isinstance(trailing[0], dict) or trailing[0].get('control') != 'off')
                     or ('policy' in combine and not (target == 'scatter' and combine['policy'] == 'native-scatter-v1'))
                     or not all(isinstance(combine.get(group), list) for group in ('scaling', 'additive'))):
                 return False
-            leaves = combine['scaling'] + combine['additive']
+            leaves = combine['scaling'] + combine['additive'] + trailing
         else:
             leaves = controls
         if any(not isinstance(leaf, dict) or 'combine' in leaf or not exact_number(leaf.get('jitter'), 0)

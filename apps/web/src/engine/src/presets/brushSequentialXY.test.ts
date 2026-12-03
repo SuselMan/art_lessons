@@ -232,7 +232,7 @@ describe('sequential Pixel opacity and flow', () => {
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
   })
 
-  it('samples Rotation after Size and before Scatter and deposition', () => {
+  it('samples Rotation and Ratio after Size and before Scatter and deposition', () => {
     const fuzzy = {control:'random' as const, minimum:0, jitter:0}
     const pixel: BrushDescriptor = {
       ...brush,
@@ -240,7 +240,7 @@ describe('sequential Pixel opacity and flow', () => {
       behavior:{
         ...brush.behavior!,
         rotation:{follow:0, random:'none', composition:{strength:1, additive:[fuzzy]}},
-        modulations:{size:[fuzzy], opacity:[fuzzy]},
+        modulations:{size:[fuzzy], roundness:[fuzzy], opacity:[fuzzy]},
         sequentialRandom:{version:1, kind:'qt5Taus88', policy:'opacityFlow'},
       },
     }
@@ -249,10 +249,12 @@ describe('sequential Pixel opacity and flow', () => {
     const random = new KritaRandomSource(seeds.sequentialSeed)
     const size = random.generateNormalized()
     const angle = brush.tip.angle - Math.PI + Math.PI * (2 * random.generateNormalized() - 1)
-    const geometry = brushRequestGeometry(input.sourceSize!, input.sourceScale! * size, angle)
+    const ratio = random.generateNormalized()
+    const geometry = brushRequestGeometry(input.sourceSize!, input.sourceScale! * size, angle,false,ratio)
     const expected = placeBrushRequest(geometry,input.x,input.y,brush.scatter!.radius,random.snapshot())
     const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
     expect(stamp.angle).toBeCloseTo(angle)
+    expect(stamp.size).toBeCloseTo(input.size * size * Math.max(.02,ratio))
     expect(stamp.x).toBeCloseTo(expected.x)
     expect(stamp.y).toBeCloseTo(expected.y)
     expect(stamp.opacityScale).toBe(KritaRandomSource.restore(expected.snapshot).generateNormalized())

@@ -1422,7 +1422,7 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 }
 
 
-/** Static round Pixel requests share a stream across Size, Rotation, Scatter, Opacity and Flow. */
+/** Static round Pixel requests share a stream across Size, Rotation, Ratio, Scatter, Opacity and Flow. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
@@ -1462,10 +1462,13 @@ function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean
     if (draws > 1) return false
   }
   for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
-    if ((target !== 'size' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
+    if ((target !== 'size' && target !== 'roundness' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine
-    if (combine && (controls.length !== 1 || controls[0].jitter !== 0 || (combine.policy && !(target === 'scatter' && combine.policy === 'native-scatter-v1')))) return false
-    const leaves = combine ? [...combine.scaling, ...combine.additive] : controls
+    const trailing = controls.slice(1)
+    if (combine && (controls[0].jitter !== 0 ||
+        trailing.length > 0 && (target !== 'roundness' || trailing.length !== 1 || trailing[0].control !== 'off') ||
+        combine.policy && !(target === 'scatter' && combine.policy === 'native-scatter-v1'))) return false
+    const leaves = combine ? [...combine.scaling, ...combine.additive, ...trailing] : controls
     if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
     const optionDraws = leaves.filter(leaf => leaf.control === 'random').length
     if (optionDraws > 1) return false

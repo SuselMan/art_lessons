@@ -77,15 +77,18 @@ class SequentialXYTests(unittest.TestCase):
         self.assertEqual(fuzzy_size['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         validate_policy(fuzzy_size)
 
-    def test_fuzzy_rotation_uses_request_stream_before_scatter(self):
+    def test_fuzzy_rotation_and_compound_ratio_use_request_stream_before_scatter(self):
         descriptor = self.brush({
             **PARAMS,
             'PressureRotation': 'true', 'RotationUseCurve': 'true',
             'RotationSensor': '<params id="fuzzy"/>',
+            'PressureRatio': 'true', 'RatioUseCurve': 'true',
+            'RatioSensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/></params>',
         })['descriptor']
         behavior = descriptor['behavior']
         self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         self.assertEqual(behavior['rotation']['composition']['additive'][0]['control'], 'random')
+        self.assertEqual(behavior['modulations']['roundness'][0]['combine']['additive'][0]['control'], 'random')
         validate_policy(descriptor)
 
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
