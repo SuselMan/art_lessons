@@ -1671,6 +1671,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const allocation=allocationFor(stamp)
       return brushFootprintBounds(stamp.x,stamp.y,allocation.radius,allocation.aspect,stamp.angle,pad)
     }
+    const expandedDestinationBounds = brush.tip.kind === 'procedural' &&
+      (blendMode === 'pixelDestinationIn' || blendMode === 'pixelDestinationAtop')
+    const compositeFootprintFor = (stamp: BehaviorPlaced) => {
+      if (!expandedDestinationBounds) return footprintFor(stamp, 0)
+      const allocation = allocationFor(stamp)
+      // With Destination In/Atop, transparent pixels of a Krita procedural
+      // dab affect the destination out to twice its mask's nominal dimensions.
+      return brushFootprintBounds(stamp.x, stamp.y, 2 * allocation.radius, allocation.aspect, stamp.angle, 0)
+    }
     const copyRectFor=(stamp:BehaviorPlaced,width:number,height:number,originX:number,originY:number)=>{
       const selected=gihPlan(stamp);if(selected)return brushFootprintCopyRect(selected.x+selected.width/2,selected.y+selected.height/2,selected.height/2,selected.width/selected.height,0,originX,originY,width,height)
       const allocation=allocationFor(stamp)
@@ -1907,7 +1916,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }else if(destinationWash){
       const cell=64
       for(const stamp of tail.ready){
-        const footprint=footprintFor(stamp,0)
+        const footprint=compositeFootprintFor(stamp)
         if(!footprint)continue
         for(let y=Math.floor(footprint.minY/cell)*cell;y<footprint.maxY;y+=cell){
           for(let x=Math.floor(footprint.minX/cell)*cell;x<footprint.maxX;x+=cell){
@@ -1932,7 +1941,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       for(const stamp of tail.ready){
         const seed = perDabDissolve ? state.seed + (state.dissolveDabOrdinal ?? 0) : 0
         if(perDabDissolve)state.dissolveDabOrdinal=(state.dissolveDabOrdinal ?? 0)+1
-        const footprint=footprintFor(stamp,0)
+        const footprint=compositeFootprintFor(stamp)
         if(!footprint)continue
         const rect={minX:Math.floor(footprint.minX),minY:Math.floor(footprint.minY),maxX:Math.ceil(footprint.maxX),maxY:Math.ceil(footprint.maxY)}
         for(const tile of target.resolveForPaint(rect)){
