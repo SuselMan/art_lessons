@@ -23,7 +23,7 @@ MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
-FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol'}
+FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use'}
 USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
@@ -418,21 +418,35 @@ def _scale_glyph_stroke(node, style, scale):
 
 
 def _outline_svg_fonts(root, fonts, use_targets):
-    # Referenced text could inherit a different font or size at each use.
-    if any(any(node.tag in TEXT_TAGS for node in target.iter()) for target in use_targets.values()):
-        raise ValueError('Embedded SVG font with referenced text is unsupported')
     glyph_count = 0
     glyph_bytes = 0
-    inherited_keys = TEXT_ATTRS | {'stroke', 'fill', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
+    occurrences = 0
+    text_styles = {}
+    inherited_keys = {'font-family', 'font-size', 'text-anchor',
+                      'stroke', 'fill', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
 
-    def visit(node, inherited):
-        nonlocal glyph_count, glyph_bytes
-        style = {**inherited, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
-        font = fonts.get(style.get('font-family'))
-        if node.tag != 'text' or font is None:
-            for child in node:
-                visit(child, style)
+    def visit(node, inherited, depth=0, referenced=False):
+        nonlocal occurrences
+        if node.tag == 'defs' or (node.tag == 'symbol' and not referenced):
             return
+        occurrences += 1
+        if depth > 64 or occurrences > MAX_EXPANDED_ELEMENTS:
+            raise ValueError('Embedded SVG text reference expansion limit')
+        style = {**inherited, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+        if node.tag == 'text':
+            outline_style = style if style.get('font-family') in fonts else None
+            if text_styles.setdefault(node, outline_style) != outline_style:
+                raise ValueError('Embedded SVG text depends on use context')
+        for child in node:
+            visit(child, style, depth + 1)
+        if node in use_targets:
+            visit(use_targets[node], style, depth + 1, referenced=True)
+
+    visit(root, {})
+    for node, style in text_styles.items():
+        if style is None:
+            continue
+        font = fonts[style['font-family']]
         stroke = style.get('stroke', 'none').strip()
         fill = style.get('fill', 'black').strip()
         if REF.fullmatch(stroke) or REF.fullmatch(fill):
@@ -470,8 +484,6 @@ def _outline_svg_fonts(root, fonts, use_targets):
                     raise ValueError('Embedded SVG glyph expansion limit')
                 ET.SubElement(node, 'path', d=path, transform=f'translate({position} 0)', attrib={'fill-rule': 'nonzero'})
             position += advance
-
-    visit(root, {})
 
 
 def sanitize_svg(data,policy):
@@ -662,6 +674,8 @@ def sanitize_svg(data,policy):
         _outline_svg_fonts(root, fonts, use_targets)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
+        if any(target not in graph for node, target in use_targets.items() if node in graph):
+            raise ValueError('SVG use references removed embedded text content')
         for node, ref, kind in refs:
             if kind != 'use' and node in graph:
                 graph[node].append(ids[ref])
