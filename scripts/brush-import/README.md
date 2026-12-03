@@ -94,8 +94,7 @@ Krita Color Smudge honours `PressureColorRate` and `PressureSmudgeRate`: uncheck
 
 ### Официальный штатный набор Krita
 
-Воспроизводимая загрузка фиксированной версии Krita 5.3.4.1 (общий исходный
-release tag `v6.0.4.1`, commit `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`):
+Воспроизводимая загрузка файлов из ревизии, указанной в манифесте штатных ресурсов. Версия приложения для сверки кистей закреплена в [эталоне совместимости Krita](../../docs/brushes/krita-compatibility.md).
 
 ```sh
 python krita_stock.py --cache /path/to/private/source-cache --output /path/to/catalog

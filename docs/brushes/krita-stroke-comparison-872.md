@@ -4,11 +4,7 @@
 
 ## Эталонная сборка Krita
 
-Для Linux x86-64 используем [официальный AppImage Krita 6.0.4.1](https://download.kde.org/stable/krita/6.0.4.1/). Тег [`v6.0.4.1`](https://invent.kde.org/graphics/krita/-/tags/v6.0.4.1) указывает на `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`, закреплённый в исходном аудите. SHA-256 файла `krita-6.0.4.1-x86_64.AppImage`, сверенный с каталогом KDE:
-
-```text
-9ab5a78927c7369f8665df4d85f186fcbae46501968715aac0685776e1399f91
-```
+Версия, коммит и SHA-256 AppImage закреплены в [эталоне совместимости кистей Krita](krita-compatibility.md).
 
 В образе есть библиотеки Qt 6 и libmypaint, плагин MyPaint и все семь библиотек штатных генераторов, включая SeExpr с KSeExpr. При общем прогоне запустить сборку с отдельным чистым XDG-профилем и `QT_LOGGING_RULES="krita.plugins.debug=true;krita.registry.debug=true"`. Сохранить сообщения `Loaded plugin` и ошибки загрузки, открыть настройки кистей и генераторов и зафиксировать ID, которые доступны после инициализации реестров. Список фильтров можно получить через `Krita.instance().filters()` в Python-консоли Krita. По каждому образцу MyPaint записать также контрольную сумму поставленной `libmypaint.so`: имя библиотеки в образе не указывает её версию.
 
