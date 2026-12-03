@@ -76,6 +76,18 @@ class RandomOptionTests(unittest.TestCase):
                     self.assertIn('gradient',result['descriptor']['tip']['color'])
                     self.assertTrue(any(n['feature']=='gradientPixelColorSource' for n in result['compatibility']))
 
+    def test_static_lightness_map_retains_uniform_and_pixel_color_sources(self):
+        image=Image.new('RGBA',(2,2),(40,80,160,255));raw=io.BytesIO();image.save(raw,format='PNG')
+        definition='<Brush type="png_brush" filename="tip.png" brushApplication="2"/>'
+        for source, kind in (('uniform_random','uniformRandom'),('pattern','pattern')):
+            with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
+                data=kpp(definition,resources='<param name="ColorSource/Type">'+source+'</param>')
+                result=preset(data,'lightness.kpp',convert.Catalog(Path(tmp)),{'tip.png':raw.getvalue()})
+                descriptor=result['descriptor']
+                self.assertEqual(descriptor['version'],290)
+                self.assertEqual(descriptor['tip']['material']['kind'],'lightness')
+                self.assertEqual(descriptor['behavior']['colorSource']['kind'],kind)
+
     def brush(self,params):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'Generic.kpp'

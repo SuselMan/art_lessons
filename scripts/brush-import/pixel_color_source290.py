@@ -3,9 +3,13 @@
 def pixel_color_source290_scope(d):
     if not isinstance(d,dict) or d.get('version')!=290 or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     t=d.get('tip');b=d.get('behavior')
-    if not isinstance(t,dict) or t.get('kind') not in ('round','procedural','bitmap') or any(k in t for k in ('material','animation','autoNoise','autoShape','alphaThreshold')) or not isinstance(b,dict):return False
+    if not isinstance(t,dict) or t.get('kind') not in ('round','procedural','bitmap') or any(k in t for k in ('animation','autoNoise','autoShape','alphaThreshold')) or not isinstance(b,dict):return False
     if any(k in d for k in ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal')):return False
     r=b.get('rendering');s=b.get('colorSource')
+    if 'material' in t:
+        material=t['material']
+        if (t['kind']!='bitmap' or 'color' in t or not isinstance(material,dict)
+                or material.get('kind')!='lightness' or set(material)!={'kind','gray','strength'}):return False
     if 'color' in t:
         color=t['color']
         gradient=color.get('gradient') if isinstance(color,dict) and set(color)=={'gradient'} else None

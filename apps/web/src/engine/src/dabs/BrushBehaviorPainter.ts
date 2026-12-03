@@ -466,11 +466,11 @@ export class BrushBehaviorPainter {
     return this.circleStamp
   }
 
-  private colorSourceStamp(procedural:boolean,integerImages:boolean,radialCurves:boolean,autoNoise:boolean,gradientTip:boolean):{program:WebGLProgram;uniforms:Uniforms;position:number}{
-    const key=[procedural,integerImages,radialCurves,autoNoise,gradientTip].join()
+  private colorSourceStamp(procedural:boolean,integerImages:boolean,radialCurves:boolean,autoNoise:boolean,tipMaterial?: 'gradient' | 'lightness'):{program:WebGLProgram;uniforms:Uniforms;position:number}{
+    const key=[procedural,integerImages,radialCurves,autoNoise,tipMaterial].join()
     let binding=this.colorSourceStamps.get(key)
     if(!binding){
-      const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,colorSourceStampFragment(createBrushStampFragment(procedural,integerImages,radialCurves,autoNoise),gradientTip))
+      const gl=this.ctx.gl,program=createProgram(gl,DAB_VERT,colorSourceStampFragment(createBrushStampFragment(procedural,integerImages,radialCurves,autoNoise),tipMaterial))
       binding={program,uniforms:getUniforms(gl,program,[...STAMP_UNIFORMS,...(autoNoise?NOISE_UNIFORMS:[]),'u_colorSource','u_colorSourceRect','u_colorSourceOrigin']),position:gl.getAttribLocation(program,'a_position')}
       this.colorSourceStamps.set(key,binding)
     }
@@ -1871,7 +1871,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
     if(pixelSource&&circleBand)throw Error('Pixel colour source is outside its closed scope')
-    const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects,filteredGradient):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
+    const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects,filteredGradient ? 'gradient' : brush.tip.material?.kind):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
     const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture

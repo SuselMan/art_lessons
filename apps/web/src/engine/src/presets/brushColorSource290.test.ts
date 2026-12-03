@@ -63,7 +63,14 @@ it("colour source stamp variant samples a nearest texel and multiplies its alpha
 })
 
 it('uses inverse filtered gray and tip alpha for the per-pixel source', () => {
-  const source = colorSourceStampFragment(createBrushStampFragment(true, true, true, true), true)
+  const source = colorSourceStampFragment(createBrushStampFragment(true, true, true, true), 'gradient')
   expect(source).toContain('shape=tipSample.a*(1.0-tipSample.r)')
+  expect(source).toContain('shape * sourceTexel.a * v_opacity')
+})
+
+it('takes the inverse premultiplied gray mask for a nonuniform Lightness Map source', () => {
+  const source = colorSourceStampFragment(createBrushStampFragment(), 'lightness')
+  expect(source).toContain('shape=max(0.0,tipSample.a-tipSample.r)')
+  expect(source).not.toContain('pigment=brushMaterialColor(u_color,gray,u_lightnessStrength)')
   expect(source).toContain('shape * sourceTexel.a * v_opacity')
 })

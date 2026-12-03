@@ -3313,7 +3313,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('colorSource', 'Krita masking painter supplies no gradient to the gradient color source. Its constructor asserts in debug builds and selectColor skips the lookup without a gradient; this source is not retained.', 'unsupported'))
         elif application==3 and color_source in ('gradient','uniform_random'):
             notes.append(compatibility('colorSource', 'With a valid canvas gradient Krita GRADIENTMAP ignores the uniform '+color_source+' source; without one Krita uses a red fallback. The canvas gradient is selected at stroke time, so this condition cannot be resolved at import.'))
-        elif (application==0 and (color_source in ('uniform_random','total_random','pattern','lockedpattern')
+        elif (application in (0, 2) and (color_source in ('uniform_random','total_random','pattern','lockedpattern')
                                    or color_source=='gradient' and gradient_mix290_ok)
               or application==3 and color_source in ('total_random','pattern','lockedpattern')) and not depth and not _masking_painter:
             color_source290={'version':1,'kind':{'uniform_random':'uniformRandom','total_random':'totalRandom','pattern':'pattern','lockedpattern':'lockedPattern','gradient':'gradient'}[color_source]}
@@ -3775,6 +3775,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             }[color_source])
             if application==3:
                 note=compatibility('gradientPixelColorSource','The selected source supplies pigment and alpha through the inverse adjusted gray tip. Without a selected canvas pattern, patterned sources use the captured gradient as a uniform source would. Native byte filtering and random sequences can differ.')
+            if application==2 and color_source in ('total_random','pattern','lockedpattern'):
+                note=compatibility('lightnessPixelColorSource','The selected source supplies pigment and alpha through the inverse adjusted gray tip. Without a selected canvas pattern, Lightness Map continues to modify the uniform foreground. Native byte filtering and random sequences can differ.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version;del behavior['colorSource']
