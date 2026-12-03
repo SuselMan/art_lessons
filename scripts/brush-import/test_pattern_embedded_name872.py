@@ -15,6 +15,17 @@ class EmbeddedPatternName872(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    c=bundle(Path(tmp),[('paintoppresets/a.kpp',preset_file('',extra))]);self.assertEqual(c.skipped,[])
    row=c.brushes[0];aid=row['descriptor']['texture']['id'];self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes([0,64,128,255]));self.assertTrue(any(n['feature']=='patternNameLookup' for n in row['compatibility']))
+ def test_kpp5_side_loaded_pattern_reads_lenient_qt_base64(self):
+  data = pat('Target')
+  canonical = base64.b64encode(data).decode()
+  noncanonical = canonical[:5] + '!' + canonical[5:].rstrip('=')
+  resource = ref(data).replace(canonical, noncanonical)
+  extra = '<param name="Texture/Pattern/Name">Target</param>' + resource
+  with tempfile.TemporaryDirectory() as tmp:
+   result = bundle(Path(tmp), [('paintoppresets/a.kpp', preset_file('', extra))])
+   self.assertEqual(result.skipped, [])
+   asset_id = result.brushes[0]['descriptor']['texture']['id']
+   self.assertEqual((result.output / result.assets[asset_id]['file']).read_bytes(), bytes([0,64,128,255]))
  def test_failed_link_loads_embedded_gimp_pattern(self):
   data = pat('Embedded PAT')
   extra = '<param name="Texture/Pattern/Pattern">' + base64.b64encode(data).decode() + '</param>'

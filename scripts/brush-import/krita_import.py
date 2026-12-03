@@ -1124,7 +1124,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         filename = resource.get('filename') or resource.get('name', '')
         if not filename or len(resource.text or '') > MAX_XML:
             raise ValueError('Invalid embedded Krita resource')
-        encoded = ''.join((resource.text or '').split())
+        encoded = resource.text or ''
         md5 = resource.get('md5sum', '')
         if md5 and not re.fullmatch(r'[0-9a-fA-F]{32}', md5):
             raise ValueError('Invalid Krita resource reference checksum')
@@ -1139,9 +1139,11 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if selected is not None:
             payload, selected_name = selected
         else:
-            if not encoded:
+            # KisPaintOpPreset uses Qt's non-aborting base64 decoder for
+            # 5.0 side-loaded assets, just like embedded texture data.
+            payload = qt_from_base64(encoded)
+            if not payload:
                 raise ValueError('Missing Krita resource reference: '+filename)
-            payload = base64.b64decode(encoded, validate=True)
             if len(md5) == 32 and hashlib.md5(payload).hexdigest() != md5.lower():
                 checksum_mismatches.append(filename)
         # Resource filenames are local to the type, including side-loaded
