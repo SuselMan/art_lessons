@@ -2631,7 +2631,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
         rotation_sensors=sensor_nodes(params, 'Rotation', xml)
         rotation_pressure_in = root_pixel_pen and all(
-            node.get('id') not in ('rotation', 'tangentialpressure', 'fuzzy') for node in rotation_sensors
+            node.get('id') != 'fuzzy' for node in rotation_sensors
         )
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
@@ -3638,14 +3638,14 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
     pressurein_rotation = any(c.get('control') == 'pressureIn' for c in behavior.get('rotation', {}).get('composition', {}).get('scaling', []))
-    if (pressurein_controls or pressurein_colors or pressurein_rotation) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
+    if (pressurein_controls or pressurein_colors or pressurein_rotation and d['version']!=188) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
         old_version=d['version'];d['version']=231
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version
-            if pressurein_rotation:
+            if pressurein_rotation and old_version!=188:
                 composition = behavior['rotation'].pop('composition')
                 if 'absolute' in composition:
                     behavior.pop('strokeInput', None)

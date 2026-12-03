@@ -10,7 +10,7 @@ def recorded_pen188_scope(d):
  if 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'or tip['profile'].get('shape')!='ellipse'):return False
  if set(b)-{'version','rendering','spacing','rotation','modulations','speedInput','colorAdjustment','precision','strokeInput'}or not isinstance(r,dict)or set(r)-{'mode','accumulation','blendMode','wetEdges','burntEdges','burntEdgesMode','opacityCeiling'}or r.get('mode')!='buildUp'or r.get('accumulation')!='directOver'or r.get('blendMode')!='normal'or r.get('wetEdges',0)!=0 or r.get('burntEdges',0)!=0 or r.get('burntEdgesMode','multiply')!='multiply'or'opacityCeiling'in r and r['opacityCeiling']!='uniform':return False
  if 'speedInput'in b and b['speedInput']!={'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'}:return False
- def leaf(v,additive):return isinstance(v,dict)and not set(v)-{'control','minimum','jitter','curve'}and type(v.get('minimum'))in(int,float)and v['minimum']==0 and type(v.get('jitter'))in(int,float)and v['jitter']==0 and v.get('control')in(('barrelRotation',)if additive else('pressure','off','tangentialPressure'))
+ def leaf(v,additive,rotation=False):return isinstance(v,dict)and not set(v)-{'control','minimum','jitter','curve'}and type(v.get('minimum'))in(int,float)and v['minimum']==0 and type(v.get('jitter'))in(int,float)and v['jitter']==0 and v.get('control')in(('barrelRotation',)if additive else('pressure','off','tangentialPressure')+(('pressureIn',)if rotation else()))
  def response(v):
   if not isinstance(v,dict):return False
   if 'combine'not in v:return leaf(v,False)
@@ -26,7 +26,7 @@ def recorded_pen188_scope(d):
   if not isinstance(rot,dict)or set(rot)-{'follow','random','composition'}or rot.get('follow')!=0 or rot.get('random')!='none':return False
   if 'composition'in rot:
    c=rot['composition']
-   if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode','absolute'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False)for x in c['scaling'])):return False
+   if not isinstance(c,dict)or set(c)-{'strength','additive','scaling','scalingMode','absolute'}or not isinstance(c.get('additive'),list)or not all(leaf(x,True)for x in c['additive'])or'scaling'in c and(not isinstance(c['scaling'],list)or not all(leaf(x,False,rotation=True)for x in c['scaling'])or sum(x.get('control')=='pressureIn' for x in c['scaling'])>1):return False
  composition = b.get('rotation', {}).get('composition', {})
  absolute = composition.get('absolute')
  input_policy = b.get('strokeInput')

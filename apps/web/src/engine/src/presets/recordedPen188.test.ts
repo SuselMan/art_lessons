@@ -27,3 +27,20 @@ it('preserves recorded pen response and alpha-tip geometry across replay with im
  const point=dab(90,.75),replayed=unpackDabs(packDabs([point]))[0],a=behaviorStampsForDab(b,point,beginBrushBehavior(point),[1,0,0])[0],z=behaviorStampsForDab(b,replayed,beginBrushBehavior(replayed),[1,0,0])[0]
  expect(z.size).toBeCloseTo(a.size);expect(z.angle).toBeCloseTo(a.angle);expect(b.tip.imageSampling.sourceRect.width).toBe(4)
 })
+
+it('combines recorded twist and tangential pressure with the gesture pressure maximum',()=>{
+ const brush=recordedPen188()
+ delete brush.behavior!.modulations
+ brush.behavior!.rotation={follow:0,random:'none',composition:{
+  strength:1,additive:[barrel],scaling:[{control:'pressureIn',minimum:0,jitter:0},tangent],
+ }}
+ expect(hasRecordedPen188Scope(brush)).toBe(true)
+ const inputs=unpackDabs(packDabs([
+  {...dab(90,.5),pressure:.25},{...dab(90,.5),x:1},{...dab(90,.5),x:2,pressure:.25},
+ ]))
+ const state=beginBrushBehavior(inputs[0])
+ const angles=inputs.map(input=>behaviorStampsForDab(brush,input,state,[1,1,1])[0].angle)
+ expect(angles[0]).toBeCloseTo(.25*Math.PI,4)
+ expect(angles[1]).toBeCloseTo(-.5*Math.PI,4)
+ expect(angles[2]).toBeCloseTo(angles[1],4)
+})

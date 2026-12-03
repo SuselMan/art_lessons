@@ -701,7 +701,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   // their own recursive paint. Historical non-pair metadata paths stay unchanged.
   const dualIndex=behavior?.dual && !(behavior.dual.sampling==='independent'&&(mask190||behavior.dual.brush.tip.animation?.mode==='pressure'||behavior.dual.brush.tip.animation?.mode==='velocity'||isIndependentDrawingAnglePair(brush))) ? brushAnimationIndex(behavior.dual.brush.tip,state.seed,ordinal,1,dab.pressure,dab.normalizedSpeed) : undefined
   if(!(usesNativeSketchSpray(brush)&&brush.sketch)&&!hasSketchGih174Scope(brush)&&!hasSketchPressureGih181Scope(brush)&&!hasSketchAngularGih182Scope(brush))advanceBrushAnimation(brush, state)
-  if(mask190||opacityFlow||brush.version===231||hasAdapterSensor872Scope(brush))state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
+  if(mask190||opacityFlow||brush.version===188||brush.version===231||hasAdapterSensor872Scope(brush))state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
   if(angular){
     const useOrigin=brush.tip.animation?.cursorPolicy==='stroke-origin-v1'
     const previous=state.angularCursor??(useOrigin?state.strokeOrigin:undefined)
