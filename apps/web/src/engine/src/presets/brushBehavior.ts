@@ -546,7 +546,7 @@ export function brushAnimationIndex(tip: BrushDescriptor['tip'], seed: number, o
   }
   if(animation.mode==='angular'){
     const rank=animation.rank
-    if((animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1')||rank===undefined||!Number.isInteger(rank)||rank<2||rank>256||sourceAngle===undefined||!Number.isFinite(sourceAngle))throw Error('Invalid GIH captured angular input')
+    if((animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1')||rank===undefined||!Number.isInteger(rank)||rank<2||rank>2147483647||sourceAngle===undefined||!Number.isFinite(sourceAngle))throw Error('Invalid GIH captured angular input')
     const turn=2*Math.PI,wrapped=(sourceAngle+3*Math.PI/4)%turn,angle=wrapped<0?wrapped+turn:wrapped
     return ((Math.trunc(angle/turn*rank)*stride)>>>0)%animation.frames.length
   }

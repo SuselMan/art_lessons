@@ -407,7 +407,7 @@ def gih(data, preserve_color=False):
                     rank = 1
                     if mode != 'angular':
                         mode = 'constant'
-                if not 1 <= rank <= 256:
+                if not 1 <= rank <= 2147483647:
                     raise ValueError('Unsupported GIH dimension rank')
                 dimensions.append({'mode': mode, 'rank': rank})
             if active_angular and not any(axis['mode'] == 'angular' for axis in dimensions):
@@ -423,6 +423,8 @@ def gih(data, preserve_color=False):
             if all_constant:
                 dimensions = None
             else:
+                if any(axis['rank'] > 256 for axis in dimensions):
+                    raise ValueError('Unsupported GIH dimension rank')
                 product = math.prod(axis['rank'] for axis in dimensions)
                 if product > 1024:
                     raise ValueError('GIH dimension product exceeds 1024')
@@ -482,7 +484,7 @@ def gih(data, preserve_color=False):
             raise ValueError('Unsupported GIH random selection with a zero rank: Krita requests [0,-1], outside the Boost uniform_smallint precondition')
         sensor=dim==1 and sel0 in ('pressure','velocity','xtilt','ytilt','angular')
         if dim==1 and sel0!='constant' and not 0<=rank<=2147483647:raise ValueError('GIH selector rank exceeds native int range')
-        if sensor and not 1<=rank<=(2147483647 if sel0 in ('pressure','velocity') else 256):
+        if sensor and not 1<=rank<=(2147483647 if sel0 in ('pressure','velocity','angular') else 256):
             raise ValueError('Unsupported GIH '+sel0+' declared rank')
         sensor_stride=sensor and not zero_stride and cells//rank!=1
         if sensor_stride:native_cells=cells

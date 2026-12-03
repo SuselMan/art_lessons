@@ -977,7 +977,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         || !['random','incremental','constant','pressure','velocity','angular','xtilt','ytilt','dimensions'].includes(String(animation.mode))
         || (animation.mode==='constant'||animation.mode==='pressure') && Number(d.version)<91
         || animation.mode==='velocity' && Number(d.version)<92
-        || animation.mode==='angular' && (Number(d.version)<110||(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1')||!numberIn(animation.rank,2,256)||!Number.isInteger(animation.rank))
+        || animation.mode==='angular' && (Number(d.version)<110||(animation.cursorPolicy!=='first-request-v1'&&animation.cursorPolicy!=='stroke-origin-v1')||!numberIn(animation.rank,2,2147483647)||!Number.isInteger(animation.rank))
         || (animation.mode==='xtilt'||animation.mode==='ytilt') && (Number(d.version)<112||animation.roundingPolicy!=='qt5-half-up-v1'||!numberIn(animation.rank,2,256)||!Number.isInteger(animation.rank))
         || animation.mode!=='dimensions'&&animation.mode!=='xtilt'&&animation.mode!=='ytilt'&&animation.roundingPolicy!==undefined
         || animation.mode!=='dimensions'&&animation.mode!=='angular' && animation.cursorPolicy!==undefined

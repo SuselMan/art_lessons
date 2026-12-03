@@ -8,7 +8,7 @@ def sketch_angular_gih182_scope(d):
     t,b=d.get('tip'),d.get('behavior')
     if not isinstance(t,dict)or not isinstance(b,dict):return False
     a=t.get('animation');input=b.get('strokeInput')
-    if not isinstance(a,dict)or not valid_pipe_cells(a) or set(a)-{'nativePipeCells'}!={'mode','rank','cursorPolicy','frames'}or a.get('mode')!='angular'or a.get('cursorPolicy')!='first-request-v1'or type(a.get('rank'))not in(int,float)or not math.isfinite(a['rank'])or a['rank']!=int(a['rank'])or not isinstance(a.get('frames'),list)or 'nativePipeCells' not in a and a['rank']!=len(a['frames'])or not 2<=a['rank']<=256:return False
+    if not isinstance(a,dict)or not valid_pipe_cells(a) or set(a)-{'nativePipeCells'}!={'mode','rank','cursorPolicy','frames'}or a.get('mode')!='angular'or a.get('cursorPolicy')!='first-request-v1'or type(a.get('rank'))not in(int,float)or not math.isfinite(a['rank'])or a['rank']!=int(a['rank'])or not isinstance(a.get('frames'),list)or 'nativePipeCells' not in a and a['rank']!=len(a['frames'])or not 2<=a['rank']<=2147483647:return False
     if input!={'version':1,'initialDirection':'cursorHistory'}or type(input.get('version'))not in(int,float):return False
     return sketch_gih174_scope({**d,'tip':{**t,'animation':{'mode':'incremental','frames':a['frames']}}})
 

@@ -87,9 +87,9 @@ export function hasHatchingOpaqueWash263Scope(v:unknown):boolean {
    if(product>1024||a.nativePipeCells===undefined&&a.frames.length>Math.min(1024,product+dims[0].rank-1)||(angular?(a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1'):a.cursorPolicy!==undefined)||(tilt?a.roundingPolicy!=='qt5-half-up-v1':a.roundingPolicy!==undefined)||(random?a.randomPolicy!=='grafetto-dim-stream-v1':a.randomPolicy!==undefined))return false
   }else{
    if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
-   if(a.mode==='angular'?((a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1')||!Number.isInteger(a.rank)||!n(a.rank,2,256)):a.cursorPolicy!==undefined)return false
+   if(a.mode==='angular'?((a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1')||!Number.isInteger(a.rank)||!n(a.rank,2,2147483647)):a.cursorPolicy!==undefined)return false
    if(a.mode==='xtilt'||a.mode==='ytilt'){if(a.roundingPolicy!=='qt5-half-up-v1'||!Number.isInteger(a.rank)||!n(a.rank,2,256))return false}else if(a.roundingPolicy!==undefined)return false
-   if(['pressure','velocity'].includes(String(a.mode))?(!Number.isInteger(a.rank)||!n(a.rank,1,a.mode==='velocity'?256:2147483647)):!['angular','xtilt','ytilt'].includes(String(a.mode))&&a.rank!==undefined)return false
+   if(['pressure','velocity'].includes(String(a.mode))?(!Number.isInteger(a.rank)||!n(a.rank,1,2147483647)):!['angular','xtilt','ytilt'].includes(String(a.mode))&&a.rank!==undefined)return false
   }
   if(angular&&(!d.behavior||typeof d.behavior!=='object'||(d.behavior as {strokeInput?:{version:number;initialDirection:string}}).strokeInput?.version!==1||(d.behavior as {strokeInput?:{initialDirection:string}}).strokeInput?.initialDirection!=='cursorHistory'))return false
   if(a.geometry!==undefined){const g=a.geometry as Record<string,unknown>;if(!g||typeof g!=='object'||Array.isArray(g)||Object.keys(g).sort().join(',')!=='frames,version'||g.version!==1||!Array.isArray(g.frames)||g.frames.length!==a.frames.length)return false

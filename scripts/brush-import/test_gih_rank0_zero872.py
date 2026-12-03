@@ -49,6 +49,20 @@ class Rank0Zero872(unittest.TestCase):
     self.assertEqual(catalog.skipped,[])
     animation=catalog.brushes[0]['descriptor']['tip']['animation']
     self.assertEqual((animation['rank'],len(animation['frames'])),(rank,2))
+ def test_angular_rank_is_independent_of_actual_frame_count(self):
+  for rank in (257, 2147483647):
+   with self.subTest(rank=rank), tempfile.TemporaryDirectory() as tmp:
+    head=header(rank,f'rank0:{rank} sel0:angular')
+    result=gih(pipe(rank,2,head))
+    self.assertEqual((result['mode'],result['decodedCount']),('angular',2))
+    catalog=imported(tmp,(rank,head))
+    self.assertEqual(catalog.skipped,[])
+    animation=catalog.brushes[0]['descriptor']['tip']['animation']
+    self.assertEqual((animation['rank'],len(animation['frames'])),(rank,2))
+ def test_constant_dimensions_do_not_allocate_by_rank(self):
+  head='dim:2 ncells:2 rank0:2147483647 rank1:257 sel0:constant sel1:constant'
+  result=gih(pipe(2,2,head))
+  self.assertEqual((result['mode'],result['decodedCount'],len(result['frames'])),('constant',2,1))
  def test_rank_zero_velocity_uses_first_frame_without_movement_gate(self):
   for extra in ('sel0:velocity','rank0:0 sel0:velocity'):
    with self.subTest(extra=extra),tempfile.TemporaryDirectory() as tmp:
