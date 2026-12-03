@@ -30,8 +30,11 @@ TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPat
 GRADIENT_TAGS={'linearGradient','radialGradient'}
 PATTERN_ATTRS = {'patternUnits', 'patternContentUnits', 'patternTransform'}
 MASK_ATTRS = {'maskUnits', 'maskContentUnits'}
-LOCAL_EFFECTS = {'clip-path': 'clip', 'mask': 'mask'}
-REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'},'mask':{'mask'}}
+MARKER_ATTRS = {'markerUnits', 'markerWidth', 'markerHeight', 'refX', 'refY', 'orient', 'overflow'}
+MARKER_PROPERTIES = {'marker-start', 'marker-mid', 'marker-end'}
+MARKER_SHAPES = {'line', 'path', 'polygon', 'polyline'}
+LOCAL_EFFECTS = {'clip-path': 'clip', 'mask': 'mask', **dict.fromkeys(MARKER_PROPERTIES, 'marker')}
+REFERENCE_TARGETS={'use':USE_TARGETS,'gradient':GRADIENT_TAGS,'paint':GRADIENT_TAGS|{'pattern'},'clip':{'clipPath'},'mask':{'mask'},'marker':{'marker'}}
 TEXT_ATTRS={'font-family','font-size','font-weight','font-style','font-variant','text-anchor'}
 FONT_NAME=re.compile(r'[A-Za-z][A-Za-z0-9 _-]{0,62}')
 XLINK_HREF='{http://www.w3.org/1999/xlink}href'
@@ -209,13 +212,16 @@ def _font_size(value):
     return str(size)
 
 def _style_declarations(text, policy):
+    allowed = STYLE | TEXT_ATTRS
+    if policy == 'krita-mask-v1':
+        allowed |= {'mask'} | MARKER_PROPERTIES
     declarations = {}
     for declaration in text.split(';'):
         if not declaration.strip():
             continue
         key, separator, value = declaration.partition(':')
         key = key.strip()
-        if not separator or (key not in STYLE | TEXT_ATTRS and not (key == 'mask' and policy == 'krita-mask-v1')) or key in declarations:
+        if not separator or key not in allowed or key in declarations:
             raise ValueError('Unsupported SVG style')
         declarations[key] = value.strip()
     return declarations
@@ -484,7 +490,7 @@ def _outline_svg_fonts(root, fonts, use_targets, definitions, parents, ids, refs
             raise ValueError('Cyclic/deep SVG references')
         if node not in text_reachability:
             checking.add(node)
-            children = [child for child in node if child.tag not in ('defs', 'pattern', 'mask', 'symbol')]
+            children = [child for child in node if child.tag not in ('defs', 'pattern', 'mask', 'marker', 'symbol')]
             if node in original_targets:
                 children.append(original_targets[node])
             text_reachability[node] = node.tag == 'text' or any(
@@ -528,7 +534,7 @@ def _outline_svg_fonts(root, fonts, use_targets, definitions, parents, ids, refs
 
     def visit(source, output, inherited, depth=0, referenced=False):
         nonlocal occurrences
-        if source.tag == 'defs' or (source.tag in ('pattern', 'mask', 'symbol') and not referenced):
+        if source.tag == 'defs' or (source.tag in ('pattern', 'mask', 'marker', 'symbol') and not referenced):
             return
         occurrences += 1
         if depth > 64 or occurrences > MAX_EXPANDED_ELEMENTS:
@@ -598,6 +604,38 @@ def _outline_svg_fonts(root, fonts, use_targets, definitions, parents, ids, refs
             position += advance
 
 
+def _krita_marker_attribute(key, value):
+    if key == 'markerUnits' and value in ('strokeWidth', 'userSpaceOnUse'):
+        return value
+    if key == 'overflow' and value in ('auto', 'visible', 'hidden', 'scroll'):
+        return value
+    if key == 'orient':
+        if value in ('auto', 'auto-start-reverse'):
+            return value
+        angle = re.fullmatch(f'({NUMBER.pattern})(turn|rad|grad)?', value)
+        if angle:
+            scale = {None: 1, 'turn': 360, 'rad': 180 / math.pi, 'grad': 1}[angle[2]]
+            degrees = float(angle[1]) * scale
+            if math.isfinite(degrees) and abs(degrees) <= 1e7:
+                return str(degrees)
+    if key in ('markerWidth', 'markerHeight', 'refX', 'refY'):
+        length = _qt_svg_length(value)
+        if math.isfinite(length) and abs(length) <= 4096:
+            return str(length)
+    raise ValueError('Unsupported Krita SVG marker attribute')
+
+
+def _marker_repetitions(node):
+    if node.tag in ('polygon', 'polyline'):
+        return len(NUMBER.findall(node.get('points', ''))) // 2 + 1
+    if node.tag == 'path':
+        # Relative to the number of encoded parameters, this also covers arcs
+        # converted to cubic segments and close-path commands.
+        data = node.get('d', '')
+        return 2 * len(NUMBER.findall(data)) + data.lower().count('z') + 1
+    return 2
+
+
 def sanitize_svg(data,policy):
     if not isinstance(data,bytes)or not data or len(data)>MAX_INPUT:raise ValueError('SVG input exceeds limit')
     # Expat entities/DOCTYPE are disallowed before parsing, including UTF16/32.
@@ -646,7 +684,7 @@ def sanitize_svg(data,policy):
             _read_style_rules(node, rules, policy)
             parent.remove(node)
             continue
-        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag in ('pattern', 'mask')):
+        if tag not in TAGS and not (policy == 'krita-mask-v1' and tag in ('pattern', 'mask', 'marker')):
             raise ValueError('Unsupported SVG element: '+tag)
         node.tag=tag
         if (tag=='tspan' and not parent_is_text) or (parent_is_text and tag!='tspan'):
@@ -707,7 +745,7 @@ def sanitize_svg(data,policy):
             css_tag = 'unknown' if tag == 'stop' else tag.lower()
             # Qt SVG exposes siblings only below structure nodes. Styles,
             # gradient properties and stops never enter the sibling list.
-            has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs', 'symbol'}
+            has_siblings = tag not in ('stop', 'clipPath') and parent is not None and parent.tag in {'svg', 'g', 'defs', 'symbol', 'mask', 'marker'}
             previous = last_sibling.get(parent) if has_siblings else None
             context = (css_tag, raw.get('id'), classes, css_parent, previous, class_text)
             selector_nodes[node] = context
@@ -715,6 +753,12 @@ def sanitize_svg(data,policy):
                 last_sibling[parent] = context
             raw.update(_stylesheet_attributes(rules, context, selector_visits))
         raw.update(_style_declarations(style, policy))
+        if policy == 'krita-mask-v1':
+            if tag not in MARKER_SHAPES:
+                raw = {key: value for key, value in raw.items() if key not in MARKER_PROPERTIES}
+            elif tag in ('polygon', 'polyline') and raw.get('marker-mid', 'none') != 'none':
+                # QSvgMarker checks marker-mid but uses the start marker ID.
+                raw['marker-mid'] = raw.get('marker-start', 'none')
         for key,value in raw.items():
             if key.startswith('{')and key.partition('}')[0][1:]in EDITOR_NAMESPACES:continue
             if key in TEXT_ATTRS and tag in FONT_STYLE_TAGS:
@@ -740,9 +784,11 @@ def sanitize_svg(data,policy):
                     raise ValueError('Unsupported SVG font variant')
                 if key=='font-style' and value not in ('normal','italic','oblique'):raise ValueError('Unsupported SVG font style')
                 if key=='text-anchor' and value not in ('start','middle','end'):raise ValueError('Unsupported SVG text anchor')
-            elif policy == 'krita-mask-v1' and key == 'mask':
+            elif policy == 'krita-mask-v1' and (key == 'mask' or key in MARKER_PROPERTIES):
                 if value.strip() != 'none' and not REF.fullmatch(value.strip()):
                     raise ValueError('External SVG reference forbidden')
+            elif tag == 'marker' and key in MARKER_ATTRS:
+                value = _krita_marker_attribute(key, value.strip())
             elif tag == 'mask' and key in MASK_ATTRS:
                 if value not in ('userSpaceOnUse', 'objectBoundingBox'):
                     raise ValueError('Unsupported SVG mask units')
@@ -775,6 +821,7 @@ def sanitize_svg(data,policy):
             if (key in NUMERIC_ATTRS or key == 'patternTransform') and any(not math.isfinite(float(n))or abs(float(n))>1e7 for n in NUMBER.findall(value)):raise ValueError('SVG coordinate exceeds limit')
             node.set(key,value)
     graph={node:list(node) for node in root.iter()}
+    reference_counts = {}
     symbol_sizes = {}
     use_targets = {}
     if policy == 'krita-mask-v1':
@@ -796,6 +843,8 @@ def sanitize_svg(data,policy):
                         raise ValueError('SVG coordinate exceeds limit')
                     node.set(axis, str(coordinate))
         graph[node].append(target)
+        if kind == 'marker':
+            reference_counts[node, target] = _marker_repetitions(node)
     if fonts:
         definitions = dict.fromkeys(ids[ref] for _, ref, kind in refs
                                     if kind == 'mask' or (kind == 'paint' and ids[ref].tag == 'pattern'))
@@ -807,7 +856,10 @@ def sanitize_svg(data,policy):
             raise ValueError('SVG use references removed embedded text content')
         for node, ref, kind in refs:
             if kind != 'use' and node in graph:
-                graph[node].append(ids[ref])
+                target = ids[ref]
+                graph[node].append(target)
+                if kind == 'marker':
+                    reference_counts[node, target] = _marker_repetitions(node)
     # A short tree can reference the same subtree many times. Count its cost
     # at every reference while memoizing each subtree's own expansion.
     visiting=set();costs={}
@@ -823,9 +875,10 @@ def sanitize_svg(data,policy):
         for child in graph[node]:
             child_height,child_count,child_size,child_pixels=render_cost(child,depth+1)
             height=max(height,1+child_height)
-            count+=child_count
-            size+=child_size
-            pixels+=child_pixels
+            repetitions=reference_counts.get((node,child),1)
+            count+=child_count*repetitions
+            size+=child_size*repetitions
+            pixels+=child_pixels*repetitions
             if pixels>MAX_PIXELS:raise ValueError('SVG image expansion limit')
             if count>MAX_EXPANDED_ELEMENTS or size>MAX_EXPANDED_BYTES:raise ValueError('SVG reference expansion limit')
         visiting.remove(node)
@@ -849,6 +902,16 @@ def sanitize_svg(data,policy):
             node.attrib.pop('clip-path', None)
             if node.tag == 'pattern':
                 _krita_pattern_geometry(node, v)
+            elif node.tag == 'marker':
+                dimensions = ('markerWidth', 'markerHeight')
+                w, h = (float(node.get(key, '0')) for key in dimensions)
+                if not node.get('viewBox'):
+                    node.set('viewBox', f'0 0 {w} {h}' if w > 0 and h > 0 else root.get('viewBox'))
+                marker_box = _view_box(node.get('viewBox'))
+                for key, extent in zip(dimensions, marker_box[2:]):
+                    # Qt retains scale 1 on an axis without a viewport extent.
+                    if float(node.get(key, '0')) <= 0:
+                        node.set(key, str(extent))
         box_width = _qt_viewbox_extent(v[0], v[2])
         box_height = _qt_viewbox_extent(v[1], v[3])
         if min(box_width, box_height) <= 0:

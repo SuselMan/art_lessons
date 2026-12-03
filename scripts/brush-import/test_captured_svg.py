@@ -92,6 +92,21 @@ class CapturedSvgTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError, 'External SVG reference'):
    sanitize_svg(external, 'krita-mask-v1')
 
+ def test_krita_svg_local_marker_and_polyline_mid_uses_start(self):
+  data = (b'<svg viewBox="0 0 10 5"><defs>'
+          b'<marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="2" markerHeight="2" '
+          b'refX="1" refY="1" orient="0.5turn"><path d="M0 0 L2 0 L1 2 Z"/></marker>'
+          b'<marker id="other" viewBox="0 0 2 2"><circle cx="1" cy="1" r="1"/></marker></defs>'
+          b'<polyline points="2 2 4 2 6 2" fill="none" stroke="black" '
+          b'style="marker-start:url(#arrow);marker-mid:url(#other)"/></svg>')
+  captured, _ = sanitize_svg(data, 'krita-mask-v1')
+  self.assertIn(b'marker-mid="url(#arrow)"', captured)
+  self.assertIn(b'orient="180.0"', captured)
+  self.assertIn(b'viewBox="0 0 2 2" markerWidth="2.0" markerHeight="2.0"', captured)
+  invalid = data.replace(b'marker-start:url(#arrow)', b'marker-start:url(https://example.invalid/marker.svg)')
+  with self.assertRaisesRegex(ValueError, 'External SVG reference'):
+   sanitize_svg(invalid, 'krita-mask-v1')
+
  def test_inline_style_overrides_presentation_attribute(self):
   data=SVG.replace(b'fill="#ff0000"',b'fill="#ff0000" style="fill:#0000ff"')
   im=captured_svg(data,'captured-image-v1')
