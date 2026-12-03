@@ -11,8 +11,15 @@ import type{ILayerBuffer}from'../buffers/ILayerBuffer'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import type{BehaviorScratch}from'../dabs/BrushBehaviorPainter'
 import type{PencilPreset}from'./pencilPresets'
-const modes=[['darken',3],['overlay',4],['linearDodge',5],['linearBurn',6],['colorDodge',7],['colorBurn',8],['hardMixPhotoshop',9],['hardMixSofterPhotoshop',10]] as const
+const modes=[['darken',3],['overlay',4],['linearDodge',5],['linearBurn',6],['colorDodge',7],['colorBurn',8],['hardMixPhotoshop',9],['hardMixSofterPhotoshop',10],['height',11],['linearHeight',12],['heightPhotoshop',13],['linearHeightPhotoshop',14]] as const
 it('applies extended alpha to the mask before hatching coverage',()=>{const shader=hatchingStampFragment(createBrushStampFragment(true,true,true,true));expect(shader).toContain('brushTextureAlphaExtended');expect(shader.indexOf('shape=brushTextureAlpha(shape,')).toBeLessThan(shader.indexOf('shape*=hatch;'));expect(shader.indexOf('shape*=hatch;')).toBeLessThan(shader.indexOf('float amount = shape * v_opacity;'))})
+// KisTextureOption routes Height enums 12..15 through the same masking
+// composite factory as the scalar alpha operations for every brush-based op.
+it.each(modes.slice(8))('accepts Hatching222 height alpha texture %s',(mode)=>{
+ const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'8'.repeat(64)}` as const;b.version=222;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
+ b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true};b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode,soft:false}};l.assets=[{id,size:8,file:`${'8'.repeat(64)}.bin`}]
+ expect(hasHatchingTexture222Scope(b)).toBe(true);expect(isBrushLibrary(l)).toBe(true);b.version=47;expect(isBrushLibrary(l)).toBe(false)
+})
 it.each(modes)('prepares and renders Hatching alpha texture %s',(mode,code)=>{
  const l=scatterLibrary148(),b=l.brushes[0].descriptor,id=`asset:${'8'.repeat(64)}` as const;b.version=222;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true};b.texture={id,strength:.7,periodPx:8,patternSize:{width:8,height:8},application:{mode,soft:false}};l.assets=[{id,size:8,file:`${'8'.repeat(64)}.bin`}]

@@ -1,5 +1,5 @@
 """Extended alpha-texture clip for a root static-mask Hatching paintop."""
-MODES=('darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop')
+MODES=('darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop')
 def hatching_texture222_scope(d):
     if not isinstance(d,dict) or d.get('version') not in (222,275) or d.get('model')!='stamp' or d.get('paperInteraction')!=0:return False
     h=d.get('hatching');t=d.get('texture');tip=d.get('tip');b=d.get('behavior')

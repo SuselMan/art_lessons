@@ -1529,6 +1529,12 @@ def lower_filter192(data,root,params,name,catalog,external,resolve_pattern=None,
         if key.startswith('Pressure')and key[8:]not in kept:normal[key]='false'
         if key.startswith(('HSV','PressureHue','PressureSaturation','PressureValue')):normal.pop(key,None)
     if numeric(normal.get('Texture/Pattern/TexturingMode'),0)in(2,3):normal['Texture/Pattern/TexturingMode']='1'
+    # FilterOp is a KisBrushBasedPaintOp: KisTextureOption::fillProperties
+    # XORs Invert with AutoInvertOnErase when the effective composite is
+    # COMPOSITE_ERASE. Filter192 fixes that composite per preset, so fold the
+    # additional inversion into the compiled pattern instead of pairing it.
+    if composite=='erase' and enabled(params.get('Texture/Pattern/AutoInvertOnErase')):
+        normal['Texture/Pattern/Invert']='false' if enabled(params.get('Texture/Pattern/Invert')) else 'true'
     normal['Texture/Pattern/AutoInvertOnErase']='false'
     definition=xml(normal.get('brush_definition',''))
     warning=None

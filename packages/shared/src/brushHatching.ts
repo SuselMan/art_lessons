@@ -56,7 +56,7 @@ export function hasHatchingTexture222Scope(v:unknown):boolean {
  const t=v.texture,b=v.behavior,r=b.rendering,app=t.application,tip=v.tip
  const paired=v.version===275
  if(paired&&t.eraseId===undefined&&b.erase!==true)return false
- if(!obj(app)||!(paired&&['multiply','subtract'].includes(String(app.mode)))&&!['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||!paired&&t.eraseId!==undefined)return false
+ if(!obj(app)||!(paired&&['multiply','subtract'].includes(String(app.mode)))&&!['darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop'].includes(String(app.mode))||typeof app.soft!=='boolean'||t.material!==undefined||!paired&&t.eraseId!==undefined)return false
  if(['mixer','wet','scatter','spray','sketch','bristle','curveTrace','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined)||['animation','color','material','imageSampling','autoNoise','autoShape'].some(k=>tip[k]!==undefined))return false
  return !['dual','timing','wetMix','taper','grain'].some(k=>b[k]!==undefined)&&(paired||b.erase!==true)&&obj(r)&&r.mode==='buildUp'&&r.accumulation==='directOver'&&r.blendMode==='normal'&&(r.wetEdges??0)===0&&(r.burntEdges??0)===0
 }
@@ -145,7 +145,7 @@ export function hasHatchingTextureWash267Candidate(v:unknown):boolean {
  const n=(x:unknown,a:number,b:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b
  if(Object.keys(texture).some(k=>!['id','eraseId','periodPx','strength','application','patternSize','offset'].includes(k))||typeof texture.id!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.id)||(texture.eraseId!==undefined&&(typeof texture.eraseId!=='string'||!/^asset:[a-f0-9]{64}$/.test(texture.eraseId)))||!n(texture.periodPx,1,8192)||!n(texture.strength,0,1)||!app||typeof app!=='object'||Array.isArray(app))return false
  const a=app as Record<string,unknown>
- if(Object.keys(a).sort().join(',')!=='mode,soft'||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(a.mode))||typeof a.soft!=='boolean')return false
+ if(Object.keys(a).sort().join(',')!=='mode,soft'||!['multiply','subtract','darken','overlay','linearDodge','linearBurn','colorDodge','colorBurn','hardMixPhotoshop','hardMixSofterPhotoshop','height','linearHeight','heightPhotoshop','linearHeightPhotoshop'].includes(String(a.mode))||typeof a.soft!=='boolean')return false
  if(texture.patternSize!==undefined){const p=texture.patternSize as Record<string,unknown>;if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).sort().join(',')!=='height,width'||!Number.isInteger(p.width)||!Number.isInteger(p.height)||!n(p.width,1,8192)||!n(p.height,1,8192))return false}
  if(texture.offset!==undefined){const o=texture.offset as Record<string,unknown>;if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(',')!=='randomX,randomY,x,y'||!n(o.x,-8192,8192)||!n(o.y,-8192,8192)||typeof o.randomX!=='boolean'||typeof o.randomY!=='boolean')return false}
  const {texture:_,...plain}=d
