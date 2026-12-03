@@ -251,6 +251,10 @@ Name: Two segments
             profile.write_bytes(installed)
             with patch.dict('os.environ', {'GRAFETTO_KRITA_ICC_PATH': str(profile)}):
                 stops, name = _svg_gradient_stops(raw, xml)
+                fallback = raw.replace(profile_id.hex().encode(), b'').replace(b'other.icc', b'installed.icc')
+                self.assertEqual(_svg_gradient_stops(fallback, xml), (stops, name))
+                arbitrary = fallback.replace(b'installed.icc', b'/unregistered/installed.icc')
+                self.assertEqual(_svg_gradient_stops(arbitrary, xml)[0][0], (0, [255, 0, 0], 1))
         self.assertEqual(name, 'saved')
         self.assertEqual(stops[0], (0, [0, 0, 255], 1))
 

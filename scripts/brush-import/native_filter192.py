@@ -333,11 +333,11 @@ def _svg_gradient_rgb(value, profiles):
         if values and all(math.isfinite(channel) for channel in values):
             if profile == 'srgb' and len(values) == 3:
                 return [math.floor(min(1, max(0, channel)) * 255 + .5) for channel in values]
-            profile_id = profiles.get(profile)
-            if profile_id is not None:
+            resource = profiles.get(profile)
+            if resource is not None:
                 from krita_cdl_color import svg_profile_to_srgb
 
-                converted = svg_profile_to_srgb(profile_id, values)
+                converted = svg_profile_to_srgb(*resource, values)
                 if converted is not None:
                     return converted
         if not fallback:
@@ -382,10 +382,10 @@ def _svg_gradient_stops(raw, xml, canvas_colors=None):
             if tag(profile) != 'color-profile':
                 continue
             name, local = profile.get('name', ''), profile.get('local', '')
-            if name and re.fullmatch(r'[0-9a-fA-F]{32}', local):
-                # Match trusted installed profiles by ID. The resource's
-                # xlink:href is never used as a filesystem or network location.
-                profiles.setdefault(name.lower(), bytes.fromhex(local))
+            reference = profile.get('{http://www.w3.org/1999/xlink}href', '')
+            profile_id = bytes.fromhex(local) if re.fullmatch(r'[0-9a-fA-F]{32}', local) else None
+            if name and (profile_id or reference):
+                profiles.setdefault(name.lower(), (profile_id, reference))
     stops = []
     for stop in gradient:
         if tag(stop) != 'stop':

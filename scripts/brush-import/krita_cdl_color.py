@@ -60,8 +60,20 @@ def _profile_by_id(profile_id, search_path):
     return None
 
 
-def svg_profile_to_srgb(profile_id, values):
-    profile = _profile_by_id(profile_id, os.environ.get('GRAFETTO_KRITA_ICC_PATH', ''))
+@lru_cache(maxsize=32)
+def _profile_by_file_reference(reference, search_path):
+    # Match the reference against configured resources without opening it.
+    for path, profile in _installed_profiles(search_path):
+        if reference in (path.name, str(path)):
+            return profile
+    return None
+
+
+def svg_profile_to_srgb(profile_id, reference, values):
+    search_path = os.environ.get('GRAFETTO_KRITA_ICC_PATH', '')
+    profile = _profile_by_id(profile_id, search_path) if profile_id else None
+    if profile is None and reference:
+        profile = _profile_by_file_reference(reference, search_path)
     if profile is None:
         return None
     color_space = profile.profile.xcolor_space.strip()
