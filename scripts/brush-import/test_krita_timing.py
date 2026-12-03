@@ -58,6 +58,19 @@ class TimingTests(unittest.TestCase):
   c=b['descriptor']['behavior']['modulations']['size'][0]
   self.assertEqual((c['period'],c['periodic']),(30,True))
 
+ def test_fade_uses_native_signed_integer_length(self):
+  p={'PressureSize':'true','SizeSensor':'<params id="fade" length="2147483647" periodic="-1"/>'}
+  d=self.brush(p)['descriptor']
+  control=d['behavior']['modulations']['size'][0]
+  self.assertEqual((control['control'],control['period'],control['periodic']),('dabProgress',2147483647,True))
+  convert.validate_portable_dynamics([control])
+  for length in (0,-1,2147483648):
+   p['SizeSensor']=f'<params id="fade" length="{length}"/>'
+   brush=self.brush(p)
+   self.assertTrue(any(note['feature']=='SizeSensor' and note['status']=='unsupported' for note in brush['compatibility']))
+   with self.assertRaises(ValueError):
+    convert.validate_portable_dynamics([{**control,'period':length}])
+
  def test_nonpainting_random_refresh_requires_a_source_event_contract(self):
   for option in ('Size','Rotation','Spacing'):
    p={'PaintOpSettings/isAirbrushing':'true','Pressure'+option:'true',option+'Sensor':'<params id="fuzzy"/>'}

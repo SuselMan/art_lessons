@@ -352,7 +352,7 @@ oversize цепочки не вытесняют полезные записи. G
 
 ## Прогресс отпечатков и независимое ограничение opacity (converter20)
 
-`BrushDynamic.control='dabProgress'` с обязательными integer `period`1..1000000
+`BrushDynamic.control='dabProgress'` с обязательными integer `period` 1..2147483647
 и boolean `periodic` вычисляет u=min(n,L)/L либо (n%L)/L. Native Fade означает
 именно этот нарастающий прогресс, а не прежний убывающий distance `fade`.
 Отдельный state.dabSequence начинается0 и растёт после логического paintAt,

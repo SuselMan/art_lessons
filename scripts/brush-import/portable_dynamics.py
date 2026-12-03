@@ -36,7 +36,7 @@ def validate_portable_dynamics(controls):
                     or ('randomStream' not in control and keyed(control.get('randomSource')))))
                 or (control.get('control')=='random' and ('randomStream' in control or 'randomSource' in control and not keyed(control['randomSource'],('grafettoSourceTime-v1',))))
                 or (control.get('control')not in('strokeRandom','random') and ('randomStream' in control or 'randomSource' in control))
-                or (control.get('control')in('dabProgress','time','distance') and (type(control.get('period')) is not int or not 1<=control['period']<=(2147483647 if control['control']!='dabProgress'else 1000000) or type(control.get('periodic')) is not bool))
+                or (control.get('control')in('dabProgress','time','distance') and (type(control.get('period')) is not int or not 1<=control['period']<=2147483647 or type(control.get('periodic')) is not bool))
                 or (control.get('control')not in('dabProgress','time','distance') and ('period' in control or 'periodic' in control))
                 or not finite(control.get('minimum')) or not finite(control.get('jitter'))
                 or ('strength' in control and not finite(control['strength'],-1,1))

@@ -761,8 +761,7 @@ def sensor_controls(params, option, notes, *, allow_time=False, allow_scatter_po
         if name in ('fade','time','distance'):
             raw=node.get('duration','30') if name=='time' else node.get('length','30' if name=='distance' else '1000')
             period = qt_text_int(raw, narrow=False)
-            limit = 1000000 if name == 'fade' else 2147483647
-            if not 1 <= period <= limit:
+            if not 1 <= period <= 2147483647:
                 notes.append(compatibility(option+'Sensor','Invalid or out-of-range '+name+' duration/length; sensor unsupported.','unsupported'));continue
         transfer=native_sensor_transfer(curve)
         if len(controls)>=(16 if compound or option=='Rotation' else 4):
