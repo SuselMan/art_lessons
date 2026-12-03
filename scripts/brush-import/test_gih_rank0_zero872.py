@@ -73,9 +73,18 @@ class Rank0Zero872(unittest.TestCase):
   result=gih(pipe(2,2,head))
   self.assertEqual((result['mode'],result['decodedCount'],len(result['frames'])),('constant',2,1))
  def test_wide_incremental_rank_uses_an_exact_short_cycle(self):
-  head=header(258,'rank0:258 sel0:incremental')
-  result=gih(pipe(258,2,head))
-  self.assertEqual((result['selectorRank'],result['decodedCount'],len(result['frames'])),(258,2,2))
+  rank=258
+  head=header(rank,'rank0:258 sel0:incremental')
+  result=gih(pipe(rank,2,head))
+  self.assertEqual((result['declaredCount'],result['decodedCount'],len(result['frames'])),(rank,2,2))
+  self.assertEqual([frame.tobytes() for frame in result['frames']],
+                   [frame.tobytes() for frame in gih(pipe())['frames']])
+  with tempfile.TemporaryDirectory() as tmp:
+   catalog=imported(tmp,(rank,head))
+   self.assertEqual(catalog.skipped,[])
+   animation=catalog.brushes[0]['descriptor']['tip']['animation']
+   self.assertEqual((animation['mode'],len(animation['frames'])),('incremental',2))
+   self.assertNotIn('nativePipeCells',animation)
  def test_wide_zero_stride_pipes_retain_the_first_frame(self):
   for mode in ('incremental','random'):
    with self.subTest(mode=mode):
