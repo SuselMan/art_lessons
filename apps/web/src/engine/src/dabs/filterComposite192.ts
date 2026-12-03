@@ -35,11 +35,34 @@ vec4 filterSelection(vec4 current,vec4 filtered,float mask){
  if(u_filterComposite< -.5)return mix(current,filtered,mask);
  float alpha=filtered.a*mask;vec3 pigment=filtered.a>0.?filtered.rgb/filtered.a:vec3(0.);
  vec3 base=current.a>0.?current.rgb/current.a:vec3(0.);
+ // Fixed selection applies Destination In and Atop to the full dab rectangle.
+ float applied=floor(alpha*255.+.5)/255.;
+ if(u_filterComposite==117.){
+   float outAlpha=floor(current.a*applied*255.+.5)/255.;
+   return vec4(base*outAlpha,outAlpha);
+ }
+ if(u_filterComposite==118.)return vec4(roundLightenU8(mix(pigment,base,current.a))*applied,applied);
+ if(u_filterComposite==115.){
+   float visible=applied*(1.-current.a);
+   return current+vec4(pigment*visible,visible);
+ }
+ if(u_filterComposite==116.){
+   if(applied==0.||current.a>=1.)return current;
+   float weight=1./(1.+exp(-40.*(current.a-applied)));
+   float outAlpha=max(current.a,mix(applied,current.a,weight));
+   float amount=floor((outAlpha-current.a)/(1.-current.a)*255.+.5)/255.;
+   outAlpha=floor(outAlpha*255.+.5)/255.;
+   vec3 color=current.a==0.?pigment:roundLightenU8(mix(current.rgb,pigment,amount)/max(outAlpha,1./255.));
+   return vec4(color*outAlpha,outAlpha);
+ }
+ if(u_filterComposite>=121.&&u_filterComposite<=123.){
+   vec3 channel=u_filterComposite==121.?vec3(1.,0.,0.):u_filterComposite==122.?vec3(0.,1.,0.):vec3(0.,0.,1.);
+   return vec4(mix(current.rgb,roundLightenU8(mix(base,pigment,applied))*current.a,channel),current.a);
+ }
  // Luminosity/Shine (SAI) applies source coverage to straight RGB before union alpha.
  if(u_filterComposite==100.){
-   float sourceAlpha=floor(alpha*255.+.5)/255.;
-   float outAlpha=sourceAlpha+current.a*(1.-sourceAlpha);
-   return vec4(roundLightenU8(base+pigment*sourceAlpha)*outAlpha,outAlpha);
+   float outAlpha=applied+current.a*(1.-applied);
+   return vec4(roundLightenU8(base+pigment*applied)*outAlpha,outAlpha);
  }
  vec3 blended=u_filterComposite==92.?moduloBlend(base,pigment):brushBlend(base,pigment,u_filterComposite);
  vec3 source=mix(pigment,blended,current.a);

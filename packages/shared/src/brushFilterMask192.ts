@@ -27,8 +27,13 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'o
 const keys = (v: Record<string, unknown>, names: readonly string[]) => Object.keys(v).every(k => names.includes(k))
 const number = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
 const flat = (v: unknown) => Array.isArray(v) && v.length >= 2 && v.every(p => Array.isArray(p) && p.length === 2 && number(p[0], 0, 1) && p[1] === 1)
+const FILTER_ALPHA_MODES = [
+  'pixelBehind', 'pixelGreater', 'pixelDestinationIn', 'pixelDestinationAtop',
+  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue',
+] as const
 export function isFilterComposite192(v: unknown): v is FilterComposite192 {
   return v === 'copy' || v === 'erase' || (BRUSH_BLEND_MODES as readonly unknown[]).includes(v)
+    || (FILTER_ALPHA_MODES as readonly unknown[]).includes(v)
     || (isMarkerComposite(v) && rgbBlendCode(v) > 0)
 }
 /** One filter payload for the existing five kernels. COPY/OVER source updates

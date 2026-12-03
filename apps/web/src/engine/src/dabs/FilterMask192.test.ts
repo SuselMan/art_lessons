@@ -20,12 +20,11 @@ it.each(['invert','desaturate','posterize','gaussian','unsharp'] as const)('both
 it('all destination modes retain distinct full-bank codes; legacy and192 COPY remain fixed selection',()=>{
  const b=filter192();expect(filterComposite192Code(b)).toBe(-1);expect(filterComposite192Code(filter147())).toBe(-1)
  for(const mode of[...BRUSH_BLEND_MODES,'erase']as const){b.filter={...b.filter!,composite:mode} as typeof b.filter;expect(filterComposite192Code(b)).toBe(mode==='erase'?-2:BRUSH_BLEND_MODES.indexOf(mode))}
- for (const composite of ['softLightPhotoshop','grainMerge','hsvColor'] as const) {
+ for (const composite of ['softLightPhotoshop','grainMerge','hsvColor','modulo','pixelGreater','pixelDestinationIn','pixelCopyBlue'] as const) {
   expect(isFilterComposite192(composite)).toBe(true)
   b.filter={...b.filter!,composite} as typeof b.filter
   expect(filterComposite192Code(b)).toBe(rgbBlendCode(composite))
  }
- expect(isFilterComposite192('modulo')).toBe(true)
  expect(FILTER_COMPOSITE192_GLSL).toContain('brushKritaHardMix');expect(FILTER_COMPOSITE192_GLSL).toContain('mode>25.5')
 })
 it('cold unselected native bitmap192 prepares stamp union without descriptor proxy, then warm readiness performs no uploads/compile',()=>{
