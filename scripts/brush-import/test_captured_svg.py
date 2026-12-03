@@ -314,10 +314,19 @@ class CapturedSvgTests(unittest.TestCase):
   self.assertIn(b'scale(0.024 -0.024)', captured)
   self.assertIn(b'href="#grafetto-font-1"', captured)
 
+ def test_krita_embedded_font_must_be_registered_before_style_declaration(self):
+  raw = (b'<svg viewBox="0 0 80 40"><text id="early" font-family="Local" font-size="12">A</text>'
+         b'<defs><font id="Local"><glyph unicode="A" d="M0 0 L5 5 Z"/></font></defs>'
+         b'<text id="late" font-family="Local" font-size="12">A</text></svg>')
+  captured, _ = sanitize_svg(raw, 'krita-mask-v1')
+  self.assertIn(b'<text id="early"', captured)
+  self.assertIn(b'<g id="late"', captured)
+
  def test_krita_pattern_font_uses_definition_styles(self):
-  raw = (b'<svg viewBox="0 0 80 40"><defs font-family="Local" font-size="12">'
+  raw = (b'<svg viewBox="0 0 80 40"><defs>'
          b'<font id="Local" horiz-adv-x="500"><glyph unicode="A" d="M0 0 L5 5 Z"/></font>'
-         b'<pattern id="grid" patternUnits="userSpaceOnUse" width="10" height="10">'
+         b'<pattern id="grid" patternUnits="userSpaceOnUse" width="10" height="10" '
+         b'font-family="Local" font-size="12">'
          b'<text>A</text></pattern></defs>'
          b'<rect width="80" height="40" fill="url(#grid)" font-size="24"/></svg>')
   captured, _ = sanitize_svg(raw, 'krita-mask-v1')

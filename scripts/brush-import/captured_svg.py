@@ -24,7 +24,7 @@ MAX_PIXELS=4*1024*1024
 SVG='http://www.w3.org/2000/svg'
 SHAPES={'path','rect','circle','ellipse','line','polyline','polygon'}
 TEXT_TAGS={'text','tspan'}
-FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use'}
+FONT_STYLE_TAGS=TEXT_TAGS|{'svg','g','symbol','use','defs','pattern'}
 USE_TARGETS=SHAPES|TEXT_TAGS|{'g','use','symbol','image'}
 TAGS=USE_TARGETS|{'svg','defs','linearGradient','radialGradient','stop','clipPath'}
 GRADIENT_TAGS={'linearGradient','radialGradient'}
@@ -377,7 +377,7 @@ def _utf16_units(value):
     return [int.from_bytes(encoded[i:i + 2], 'little') for i in range(0, len(encoded), 2)]
 
 
-def _take_svg_fonts(root):
+def _take_svg_fonts(root, positions):
     fonts = {}
     for parent in root.iter():
         for font in list(parent):
@@ -390,17 +390,17 @@ def _take_svg_fonts(root):
                 raise ValueError('Invalid embedded SVG font ID')
             defaults = _font_number(font.get('horiz-adv-x', '0'))
             units = 1000
-            names = [font_id]
+            names = {font_id: positions[font]}
             glyphs = {}
             for child in font:
                 tag = _svg_tag(child)
                 if tag == 'font-face':
-                    names.append(child.get('font-family', font_id))
+                    names.setdefault(child.get('font-family') or font_id, positions[child])
                     units = _font_number(child.get('units-per-em', '1000')) or 1000
                     for entry in child.iter():
                         entry_tag = _svg_tag(entry)
                         if entry_tag == 'font-face-name':
-                            names.append(entry.get('name', font_id))
+                            names.setdefault(entry.get('name') or font_id, positions[entry])
                         elif entry_tag not in ('font-face', 'font-face-src', 'font-face-uri'):
                             raise ValueError('Unsupported embedded SVG font face')
                 elif tag == 'hkern' and not len(child):
@@ -418,8 +418,8 @@ def _take_svg_fonts(root):
                     raise ValueError('Unsupported embedded SVG font element')
             if units <= 0 or any(not FONT_NAME.fullmatch(name) or name in fonts for name in names):
                 raise ValueError('Invalid or ambiguous embedded SVG font')
-            for name in names:
-                fonts[name] = (units, glyphs)
+            for name, position in names.items():
+                fonts[name] = (units, glyphs, position)
             parent.remove(font)
     return fonts
 
@@ -447,7 +447,7 @@ def _scale_glyph_stroke(node, style, scale):
     node.set('stroke-dashoffset', str(offset))
 
 
-def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs):
+def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions):
     glyph_count = 0
     glyph_bytes = 0
     occurrences = 0
@@ -457,7 +457,12 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs):
                       'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset'}
 
     def inherit(node, style):
-        return {**style, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+        result = {**style, **{key: node.get(key) for key in inherited_keys if key in node.attrib}}
+        if 'font-family' in node.attrib:
+            family = node.get('font-family')
+            # Qt binds an embedded font when parsing the declaration.
+            result['embedded-font'] = family if family in fonts and fonts[family][2] < positions[node] else None
+        return result
 
     def visit(node, inherited, depth=0, referenced=False, text_use=None):
         nonlocal occurrences
@@ -468,7 +473,7 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs):
             raise ValueError('Embedded SVG text reference expansion limit')
         style = inherit(node, inherited)
         if node.tag == 'text':
-            outline_style = style if style.get('font-family') in fonts else None
+            outline_style = style if style.get('embedded-font') is not None else None
             if text_use is not None:
                 uses = text_uses.setdefault(node, {})
                 if uses.setdefault(text_use, outline_style) != outline_style:
@@ -539,11 +544,10 @@ def _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs):
     for node, style in text_styles.items():
         if style is None:
             continue
-        font = fonts[style['font-family']]
+        units, glyphs, _ = fonts[style['embedded-font']]
         stroke = style.get('stroke', 'none').strip()
         if 'font-size' not in style:
             raise ValueError('Embedded SVG font requires a font size')
-        units, glyphs = font
         scale = float(style['font-size']) / units
         if stroke != 'none':
             _scale_glyph_stroke(node, style, scale)
@@ -601,7 +605,8 @@ def sanitize_svg(data,policy):
         for child in list(parent):
             if child.tag in {'title','desc','metadata','{'+SVG+'}title','{'+SVG+'}desc','{'+SVG+'}metadata'}:
                 parent.remove(child)
-    fonts = _take_svg_fonts(root) if policy == 'krita-mask-v1' else {}
+    positions = {node: i for i, node in enumerate(root.iter())} if policy == 'krita-mask-v1' else {}
+    fonts = _take_svg_fonts(root, positions) if positions else {}
     nodes=list(root.iter())
     ids={};refs=[];text_chars=0
     parents={child:parent for parent in nodes for child in parent}
@@ -766,7 +771,7 @@ def sanitize_svg(data,policy):
         graph[node].append(target)
     if fonts:
         patterns = dict.fromkeys(ids[ref] for _, ref, kind in refs if kind == 'paint' and ids[ref].tag == 'pattern')
-        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs)
+        _outline_svg_fonts(root, fonts, use_targets, patterns, parents, ids, refs, positions)
         graph = {node: list(node) + ([use_targets[node]] if node in use_targets else [])
                  for node in root.iter()}
         if any(target not in graph for node, target in use_targets.items() if node in graph):
