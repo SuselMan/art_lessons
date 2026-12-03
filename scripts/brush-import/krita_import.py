@@ -3123,10 +3123,19 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         mix_notes=[];controls=size_like_controls(params,'Mix',mix_notes)
         try:mix_value=float(params.get('MixValue','1'))
         except(ValueError,TypeError):mix_value=float('nan')
-        if (enabled(params.get('MixUseCurve','true')) and len(controls)==1 and set(controls[0])=={'control','minimum','jitter','curve'}
-                and controls[0]['control']=='pressure' and math.isfinite(mix_value) and 0<=mix_value<=1
+        use_curve=sensor_flag(params.get('MixUseCurve','true'))
+        if (math.isfinite(mix_value) and 0<=mix_value<=1 and (not use_curve or len(controls)==1)
                 and not any(n['status']=='unsupported' for n in mix_notes)):
-            gradient_mix290={'value':mix_value,'pressure':controls[0]['curve']}
+            gradient_mix290={'value':mix_value}
+            if use_curve:
+                control=controls[0]
+                if set(control)=={'control','minimum','jitter','curve'} and control['control']=='pressure':
+                    gradient_mix290['pressure']=control['curve']
+                else:
+                    if 'combine' not in control and control.get('control') in ('random','strokeRandom'):
+                        control={'control':'off','minimum':0,'jitter':0,'combine':{'mode':'product','scaling':[],'additive':[control]}}
+                    if 'combine' in control:control['combine']['constant']=mix_value
+                    gradient_mix290['dynamic']=control
             active=[k for k in active if k!='PressureMix'];notes.extend(mix_notes)
         else:gradient_mix290_ok=False
     if engine=='paintbrush' and 'planes' in d['tip'].get('color',{}):

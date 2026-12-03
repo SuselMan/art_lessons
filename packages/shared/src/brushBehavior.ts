@@ -254,7 +254,8 @@ export function isNativePressureRateTiming(value:unknown,allowFactors=false):val
 /** Krita ColorSource kinds other than plain; gradient Mix 1.0 is the end colour. */
 export type BrushColorSource=
   | { version: 1; kind: 'uniformRandom' | 'totalRandom' | 'pattern' | 'lockedPattern' }
-  | { version: 1; kind: 'gradient'; mix?: { value: number; pressure: BrushCurve } }
+  | { version: 1; kind: 'gradient'; mix?: { value: number } & ({ pressure?: never; dynamic?: never } |
+    { pressure: BrushCurve; dynamic?: never } | { pressure?: never; dynamic: BrushDynamic }) }
 export function isBrushColorSource(value:unknown):value is BrushColorSource {
   if(!value||typeof value!=='object'||Array.isArray(value))return false
   const v=value as Record<string,unknown>
@@ -265,5 +266,15 @@ export function isBrushColorSource(value:unknown):value is BrushColorSource {
   if(m===undefined)return true
   if(!m||typeof m!=='object'||Array.isArray(m))return false
   const mix=m as Record<string,unknown>
-  return Object.keys(mix).every(k=>k==='value'||k==='pressure')&&typeof mix.value==='number'&&mix.value>=0&&mix.value<=1&&isBrushCurve(mix.pressure,1,256,true)
+  if (typeof mix.value !== 'number' || !(mix.value >= 0 && mix.value <= 1)) return false
+  if (Object.keys(mix).length === 1) return true
+  if (Object.keys(mix).length !== 2) return false
+  if ('pressure' in mix) return isBrushCurve(mix.pressure,1,256,true)
+  const dynamic = mix.dynamic
+  if (!dynamic || typeof dynamic !== 'object' || Array.isArray(dynamic)) return false
+  if ('combine' in dynamic) {
+    const combine = dynamic.combine
+    return !!combine && typeof combine === 'object' && !('policy' in combine) && isCombinedBrushDynamic(dynamic)
+  }
+  return isBrushBehavior({version:2,dynamics:{size:dynamic}})
 }

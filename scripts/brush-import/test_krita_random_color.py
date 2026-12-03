@@ -27,14 +27,15 @@ class RandomOptionTests(unittest.TestCase):
         for params in ({},{'ColorSource/Type':'plain'},{'ColorSource/Type':'unknown'}):
             self.assertFalse(any(n['feature']=='colorSource' for n in self.brush(params)['compatibility']))
 
-    def test_gradient_color_source_keeps_pressure_mix_position(self):
+    def test_gradient_color_source_keeps_constant_and_dynamic_mix_position(self):
         mixed=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixValue':'0.5','MixSensor':'<params id="pressure"/>'})
         source=mixed['descriptor']['behavior']['colorSource']
         self.assertEqual((source['kind'],source['mix']['value']),('gradient',0.5))
         self.assertFalse(any(n['feature']=='activeDynamics' and 'PressureMix' in n['detail'] for n in mixed['compatibility']))
         speed=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'true','MixSensor':'<params id="speed"/>'})
-        self.assertNotIn('colorSource',speed['descriptor']['behavior'])
-        self.assertTrue(any(n['feature']=='colorSource' and n['status']=='unsupported' for n in speed['compatibility']))
+        self.assertEqual(speed['descriptor']['behavior']['colorSource']['mix']['dynamic']['control'],'speed')
+        constant=self.brush({'ColorSource/Type':'gradient','PressureMix':'true','MixUseCurve':'false','MixValue':'0.25'})
+        self.assertEqual(constant['descriptor']['behavior']['colorSource']['mix'],{'value':0.25})
 
     def test_uniform_random_color_source_is_retained_in_closed_root_pixel290(self):
         result=self.brush({'ColorSource/Type':'uniform_random'});d=result['descriptor']

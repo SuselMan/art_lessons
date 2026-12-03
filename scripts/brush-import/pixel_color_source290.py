@@ -27,4 +27,4 @@ def pixel_color_source290_scope(d):
     if s.get('kind') in ('uniformRandom','totalRandom','pattern','lockedPattern'):return set(s)=={'version','kind'}
     if s.get('kind')!='gradient' or set(s)-{'version','kind','mix'}:return False
     m=s.get('mix')
-    return m is None or isinstance(m,dict) and set(m)=={'value','pressure'} and isinstance(m['value'],(int,float)) and 0<=m['value']<=1
+    return m is None or isinstance(m,dict) and set(m) in ({'value'}, {'value','pressure'}, {'value','dynamic'}) and isinstance(m['value'],(int,float)) and 0<=m['value']<=1

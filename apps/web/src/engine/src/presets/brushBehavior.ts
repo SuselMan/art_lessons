@@ -871,7 +871,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     // Krita KisGradientColorSource: colorAt(mix); a disabled Mix option reads 1.0.
     const source=state.execution?.brushSource
     if(!source?.gradient)throw Error('Pixel gradient color source requires a captured gradient')
-    const m=behavior.colorSource.mix,sample=sampleBrushGradient(source,m?clamp(m.value*curveAt(m.pressure,dab.pressure)):1)
+    const m = behavior.colorSource.mix
+    const response = m?.dynamic ? brushDynamicValue(m.dynamic,directionalDab,state,rand(0xc2000))
+      : m?.pressure ? curveAt(m.pressure,dab.pressure) : 1
+    const sample = sampleBrushGradient(source,clamp((m?.value ?? 1)*response))
     sourceColor=sample.color;sourceAlpha=sample.alpha;opacityScale*=sample.alpha
   }
   const adjustment=behavior?.colorAdjustment

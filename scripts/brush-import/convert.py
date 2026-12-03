@@ -1212,6 +1212,14 @@ def portable_bundle(path,catalog):
         if isinstance(d,dict) and (d.get('version')==290 or isinstance(source290,dict) and 'colorSource' in source290):
             from pixel_color_source290 import pixel_color_source290_scope
             if depth or not pixel_color_source290_scope(d):raise ValueError('Invalid Pixel ColorSource290 scope')
+            mix=source290['colorSource'].get('mix')
+            if mix and 'dynamic' in mix:
+                dynamic=mix['dynamic']
+                if not isinstance(dynamic,dict) or 'policy' in (dynamic.get('combine') or {}):
+                    raise ValueError('Invalid Pixel gradient source Mix sensor')
+                validate_portable_dynamics([dynamic])
+            if mix and 'pressure' in mix:
+                validate_portable_dynamics([{'control':'pressure','minimum':0,'jitter':0,'curve':mix['pressure']}])
         if isinstance(d,dict) and d.get('version')==230:
             from pixel_darken230 import pixel_darken230_scope
             if depth or not pixel_darken230_scope(d):raise ValueError('Invalid Pixel Darken230 scope')
