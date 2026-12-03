@@ -4378,7 +4378,10 @@ export class PencilEngine implements PencilEngineAPI {
     const wideMask190=descriptor.version===190&&assertWideRandomMask190(descriptor,()=>this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const beginCapability=this._beginCapability(descriptor)
     const plan=brushPreparationPlan(descriptor),capabilities=plan.capabilities
-    const gradient=descriptor.texture?.material?.kind==='gradient'||descriptor.tip.color && 'gradient' in descriptor.tip.color ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor,1],[1,1,1,1]) : undefined
+    const needsGradient = plan.resources.some(resource => resource.gradientMap || resource.gradientPalette)
+    const gradient = needsGradient
+      ? options.gradient ?? this._canvasBrushGradient ?? makeBrushGradient([...this._opts.graphiteColor, 1], [1, 1, 1, 1])
+      : undefined
     const pattern=hasExperimentCurrentPattern158Scope(descriptor)||brushCapturesColorSourcePattern(descriptor)?options.pattern??this._canvasBrushPattern??{version:1 as const,kind:'none' as const}:undefined
     const resources=streamingMaskResources(descriptor,streamingSmudgeResources(descriptor,bindBrushPattern(bindBrushGradient(plan.resources,gradient),pattern),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number),this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number)
     const preparationKey=(gradient ? preset+':gradient:'+gradient : preset)+(pattern?':pattern:'+JSON.stringify(pattern):'')

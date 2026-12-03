@@ -1,4 +1,4 @@
-import {hasExperimentCurrentPattern158Scope,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
+import {brushUsesGradient,hasExperimentCurrentPattern158Scope,makeBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
 import { notifyError } from '../../stores/noticeStore'
@@ -88,8 +88,13 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
       size: digitalBrushSizeFromPressure, opacity: digitalBrushOpacityFromPressure,
     })
   })()
-  const gradientTip=(()=>{try{const color=digitalBrushFromPreset(digitalBrushId).tip.color;return !!color && 'gradient' in color}catch{return false}})()
-  const gradientPalette=gradientTip && activeColor ? makeBrushGradient([...activeColor,1],[1,1,1,1]) : undefined
+  const needsGradient = (() => {
+    try { return brushUsesGradient(digitalBrushFromPreset(digitalBrushPresetName ?? digitalBrushId)) }
+    catch { return false }
+  })()
+  const gradientPalette = needsGradient && activeColor
+    ? makeBrushGradient([...activeColor, 1], [1, 1, 1, 1])
+    : undefined
   const [preparationEpoch, preparationChanged] = useState(0)
   const [preparedKey, setPreparedKey] = useState('')
   const t = useT()
