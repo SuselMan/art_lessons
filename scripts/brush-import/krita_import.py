@@ -193,7 +193,18 @@ def xml(data):
                 if nodes['MaskingBrush/Enabled'].text=='true' and (action is None or action.text=='2'):
                     legacy=nodes.get('AirbrushOption/isAirbrushing')
                     if legacy is not None:root.remove(legacy)
+        # KoColorSpace::compositeOp() resolves an id RGBA8 never registered to
+        # OVER for every paintop; adapters must not reject what Krita paints.
+        from krita_composite_over import rgba8_over_fallback
+        for node in root.findall('param'):
+            if node.get('name')=='CompositeOp' and node.get('type')!='bytearray' and rgba8_over_fallback(node.text or ''):
+                if root.get(_REQUESTED_COMPOSITE) is None:root.set(_REQUESTED_COMPOSITE,node.text or '')
+                node.text='normal'
     return root
+
+
+# Private marker on the effective root; source bytes still own identity.
+_REQUESTED_COMPOSITE='grafettoRequestedComposite'
 
 
 # Retain original engine through adapters that construct private Pixel presets.
@@ -2416,13 +2427,6 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 modes['greater']='pixelGreater'
     if eraser: behavior['erase']=True
     mode='normal' if eraser else params.get('CompositeOp','normal')
-    if engine=='paintbrush' and mode in ('dodge_hdr', 'vivid_light_hdr', 'hard_mix_hdr', 'hard_overlay_hdr'):
-        # Krita registers these operators only for floating-point color spaces.
-        notes.append(compatibility('blendMode', f'Krita RGB8 uses Normal for {mode}; the HDR operator requires a floating-point canvas.'))
-        mode='normal'
-    if engine=='paintbrush' and mode=='bumpmap':
-        notes.append(compatibility('blendMode','Krita lists Bumpmap in the registry but does not register a RGB8 operator; Normal is used.'))
-        mode='normal'
     equivalence_requested=engine=='paintbrush' and params.get('CompositeOp','normal')=='equivalence'
     if mode in modes:
         behavior['rendering']['blendMode']=modes[mode]
@@ -4279,6 +4283,23 @@ def _read_kpp_xml(data):
 
 
 def preset(data,name,catalog,external,depth=0,**options):
+    top=not depth and _SOURCE_SCOPE.get() is None and not options.get('_adapter_private',False)
+    result=_preset_entry(data,name,catalog,external,depth,**options)
+    if top:_note_over_fallback(result,data)
+    return result
+
+
+def _note_over_fallback(result,data):
+    from krita_composite_over import over_fallback_detail
+    _,_,root=_read_kpp_xml(data)
+    requested=root.get(_REQUESTED_COMPOSITE)
+    # MyPaint already paints OVER unless ERASE; its surface note covers it.
+    if requested is None or root.get('paintopid')=='mypaintbrush':return
+    note=compatibility('compositeOverFallback',over_fallback_detail(requested),'supported')
+    result['compatibility'].append(note)
+
+
+def _preset_entry(data,name,catalog,external,depth=0,**options):
     if type(options.get('_primary_clock_read',False)) is not bool:
         raise ValueError('Private primary clock read must be boolean')
     adapter_private=options.pop('_adapter_private',False)

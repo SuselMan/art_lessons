@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
-from color_smudge193 import BLENDS,COMPONENT193,SMUDGE_MODES,REJECTED_MODES,OVER_FALLBACK,WASH_ONLY,validate_smudge193
+from color_smudge193 import BLENDS,COMPONENT193,SMUDGE_MODES,REJECTED_MODES,WASH_ONLY,validate_smudge193
 
 def lower_smudge193(data,name,catalog,external,impl,options):
     from krita_import import xml,enabled,numeric,preset_preview,_qt_guard_text
@@ -88,8 +88,6 @@ def lower_smudge193(data,name,catalog,external,impl,options):
     result['compatibility'].append(compatibility('colorSmudge193','Whole native Color Smudge keeps existing legacy/modern/unshaded-height feedback. Captured composite applies only to foreground Color Rate; final transfer is unchanged. Native Pixel Flow/Softness/Sharpness are ignored. Original tip geometry, per-request selectors and captured source inputs remain independent. Qt/ICC/U8/native RNG identity is not claimed.','supported'))
     if wash:
         result['compatibility'].append(compatibility('colorSmudgePaintingMode','Saved Wash: dabs smudge an empty stroke-local scratch with alpha-darken colour rate and unit dab opacity; the scratch is merged once with the preset composite and opacity, as Krita does.','supported'))
-    if raw_mode in OVER_FALLBACK and composite=='normal':
-        result['compatibility'].append(compatibility('smudgeOverFallback','Krita does not register '+raw_mode+' for RGBA8; KoColorSpace::compositeOp() falls back to Normal (OVER), as here.','supported'))
     if composite in WASH_ONLY:
         result['compatibility'].append(compatibility('smudgeWashMerge','Wash merges the smudge scratch with the existing '+composite+' Pixel composite; native integer rounding'+(' and dissolve RNG' if composite=='dissolve' else '')+' identity is not claimed.'))
     if composite=='parallel':

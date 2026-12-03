@@ -22,7 +22,7 @@ FOREGROUND_MODES={k:v for k,v in PIXEL_RGB_MODES.items() if k not in NATIVE_MODE
 WASH_ONLY_MODES={**{m:m for m in MODULO_MODES},'luminosity_sai':'luminositySAI','greater':'greater','dissolve':'dissolve'}
 # Not registered for RGBA8 (HDR ops are float-only; the rest are never registered):
 # KoColorSpace::compositeOp() warns and returns COMPOSITE_OVER.
-OVER_FALLBACK=('hard_mix_hdr','hard_overlay_hdr','dodge_hdr','vivid_light_hdr','plus','minus','clear','displace','colorize','nocomposition','pass through','undefined')
+from krita_composite_over import OVER_FALLBACK
 REJECTED_MODES={
  **{k:'non-GenericSC alpha op as Color Smudge composite' for k in('alphadarken','destination-in','destination-atop','marker','in','out','bumpmap')},
  'copy':'Copy Wash merges whole 64px temporary cells and Copy foreground replaces alpha; no smudge kernel',

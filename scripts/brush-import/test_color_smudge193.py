@@ -180,7 +180,7 @@ class Smudge872ModesTests(unittest.TestCase):
                 with self.subTest(raw=raw,wash=wash):
                     r=self.lower(raw,wash);d=r['descriptor']
                     self.assertEqual(d['mixer']['colorRateComposite'],'alphaDarken'if wash else'normal');self.assertEqual(d['behavior']['rendering']['blendMode'],'normal');self.assertNotIn('washComposite',d['mixer'])
-                    self.assertIn('smudgeOverFallback',[n['feature']for n in r['compatibility']])
+                    self.assertIn('compositeOverFallback',[n['feature']for n in r['compatibility']])
     def test_wash_only_merge_ops(self):
         for raw,name in(('modulo','modulo'),('luminosity_sai','luminositySAI'),('greater','greater'),('dissolve','dissolve')):
             with self.subTest(raw=raw):
