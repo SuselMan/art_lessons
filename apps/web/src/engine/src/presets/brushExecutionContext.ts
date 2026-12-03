@@ -32,6 +32,7 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
     if(context?.brushRandom!==undefined&&!isBrushRandomSeeds(context.brushRandom))throw Error('Invalid Mask190 execution seeds')
     if(role.needRandom&&!context?.brushRandom)throw Error('Mask190 requires an explicit gesture random context')
     if(role.needGradient&&!context?.brushSource?.gradient)throw Error('Mask190 requires captured gradient source')
+    if(role.role==='primary'&&brush.behavior?.colorMix&&context?.brushSource?.background?.[3]!==255)throw Error('Pixel Color Mix requires a captured opaque background')
     if(brush.version===265){
       if(context?.brushSource!==undefined&&!isBrushSourceContext(context.brushSource))throw Error('Invalid Hatching mask265 source')
       if(brush.hatching?.opaqueBackground&&!context?.brushSource?.background)throw Error('Hatching requires a captured background')

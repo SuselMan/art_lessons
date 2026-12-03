@@ -98,6 +98,17 @@ class IndependentMask190Tests(unittest.TestCase):
    portable=convert.Catalog(Path(tmp)/'portable')
    convert.portable_bundle(path,portable)
    self.assertEqual(portable.brushes,catalog.brushes)
+ def test_primary_pixel_mix_is_kept_with_independent_mask(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{
+      'PressureMix':'true','MixValue':'.75','MixUseCurve':'false',
+   })
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertEqual(root['version'],190)
+   self.assertEqual(root['behavior']['colorMix']['value'],.75)
+   self.assertNotIn('colorMix',root['behavior']['dual']['brush']['behavior'])
+   convert.validate_portable_profile(root)
  def test_unused_master_coefficient_does_not_reject_absolute_child_size(self):
   for master in ('false','true'):
    for ratio in ('1','9','0.001'):

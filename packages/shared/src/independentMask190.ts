@@ -30,13 +30,12 @@ export function nativeMaskComponentStructure(value:unknown,root:boolean,revision
  if((revision===190||revision===260)&&root&&record(value.texture)&&value.texture.material!==undefined)return false
  if(typeof tip.kind!=='string'||!['round','procedural','bitmap'].includes(tip.kind)||!stationary&&record(tip.profile)&&tip.profile.kind==='circleBand')return false
  if(!isBrushBehavior(b,false,stationary&&record(tip.profile)&&tip.profile.kind==='circleBand'))return false
- if(root&&b.colorMix!==undefined)return false
+ if(b.colorMix!==undefined&&(revision!==190||['color','material','animation','imageSampling'].some(k=>tip[k]!==undefined)))return false
  if(root){if((revision===190||revision===260)&&(!record(b.dual)||b.dual.sampling!=='independent'))return false}
  else {
   const texture=value.texture
   if(value.wet!==undefined||value.paperInteraction!==0)return false
   if(texture!==undefined&&(revision===260||!record(texture)||(!record(texture.material)&&!record(texture.application))))return false
-  if(b.colorMix!==undefined&&(revision!==190||['color','material','animation','imageSampling'].some(k=>tip[k]!==undefined)))return false
   if(!keys(b,['version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision','colorMix']))return false
   if(b.dual!==undefined||b.timing!==undefined||b.erase===true)return false
   const targets=['size','angle','roundness','scatter','flow','opacity']

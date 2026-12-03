@@ -31,6 +31,15 @@ it('mixes white with mask black independently of the author background',()=>{
  const [stamp]=behaviorStampsForDab(child,point(),state,[1,1,1])
  expect(stamp.color).toEqual([64/255,64/255,64/255])
 })
+it('requires the author background for Mix on the primary brush',()=>{
+ const {root,primary}=pair()
+ root.behavior!.colorMix={version:2,value:0,dynamic:{control:'off',minimum:0,jitter:0}}
+ expect(()=>assertBrushExecutionContext(root,primary)).toThrow('captured opaque background')
+ const execution={...primary,brushSource:{version:1 as const,background:[255,0,0,255] as [number,number,number,number]}}
+ assertBrushExecutionContext(root,execution)
+ const [stamp]=behaviorStampsForDab(root,point(),beginBrushBehavior(point(),execution),[0,0,1])
+ expect(stamp.color).toEqual([1,0,0])
+})
 it('validates whole roles once and keeps the author hot path independent of descriptor resource scans',()=>{
  const {root,child,primary}=pair()
  expect(hasIndependentMask190Scope(root)).toBe(true)

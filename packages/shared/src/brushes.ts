@@ -714,7 +714,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     const patternedMix=d.version===290&&record(d.behavior)&&record(d.behavior.colorSource)
       &&(d.behavior.colorSource.kind==='pattern'||d.behavior.colorSource.kind==='lockedPattern')&&d.behavior.colorMix!==undefined
     if(record(d.behavior)&&d.behavior.colorMix!==undefined&&!mix197&&!patternedMix
-      &&!(d.version===190&&maskRoot!==undefined&&isIndependentMask190Component(maskRoot,d)))return false
+      &&!(d.version===190&&(maskRoot===undefined?hasIndependentMask190Scope(d):isIndependentMask190Component(maskRoot,d))))return false
     if(mix197||patternedMix){
       const b197=d.behavior,t197=d.tip
       if(maskRoot!==undefined||d.model!=='stamp'||d.paperInteraction!==0||!record(t197)||!record(b197)||!record(b197.colorMix)||!record(b197.rendering)

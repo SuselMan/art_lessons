@@ -22,13 +22,12 @@ def component190(d,root=False,revision=190):
         from pixel_alignment import pixel_alignment_tip
         if revision!=190 or not pixel_alignment_tip(tip):return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
-    if root and 'colorMix' in b:return False
+    if 'colorMix' in b and (revision!=190 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
     if not root:
         texture=d.get('texture')
         if 'wet' in d or d.get('paperInteraction')!=0:return False
         if 'texture' in d and (revision==260 or not isinstance(texture,dict) or not any(isinstance(texture.get(key),dict) for key in ('application','material'))):return False
         if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision','colorMix'}or b.get('erase')is True:return False
-        if 'colorMix' in b and (revision!=190 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
         targets={'size','angle','roundness','scatter','flow','opacity'}
         if texture is not None:targets.add('grainDepth')
         if alignment:targets.add('sharpness')
@@ -139,7 +138,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
                    and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
     if 'colorMix' in b:
         mix=b['colorMix']
-        if (parent is None or d['version']!=190 or not isinstance(mix,dict)
+        if (d['version']!=190 or not isinstance(mix,dict)
                 or type(mix.get('value')) not in (int,float) or not 0<=mix['value']<=1):
             raise ValueError('Invalid masking colour Mix')
         if mix.get('version')==1 and set(mix)=={'version','value','pressure'}:

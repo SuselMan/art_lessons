@@ -3091,8 +3091,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     # non-plain IDs retain their own behavior and must not enter this gate.
     source_known=source_type in ('plain','gradient','uniform_random','total_random','pattern','lockedpattern')
     source_is_plain=source_type=='plain' or not source_known
-    mask_child_mix=COMPONENT190.get() and _masking_painter and application==0
-    if (engine=='paintbrush' and depth==0 and (not COMPONENT190.get() or mask_child_mix) and not radial_aa196 and not radial_aa199 and not radial_aa297 and enabled(params.get('PressureMix'))
+    mask_component_mix=COMPONENT190.get() and application==0
+    if (engine=='paintbrush' and depth==0 and (not COMPONENT190.get() or mask_component_mix) and not radial_aa196 and not radial_aa199 and not radial_aa297 and enabled(params.get('PressureMix'))
             and (source_is_plain or source_has_plain_fallback)
             and params.get('CompositeOp','normal')=='normal' and not eraser
             and not enabled(params.get('MaskingBrush/Enabled')) and not clock_enabled(params,'PaintOpSettings/isAirbrushing')
@@ -3115,7 +3115,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
                 behavior['colorMix']={'version':2,'value':mix_value,'dynamic':control}
             active=[k for k in active if k!='PressureMix']
             notes.extend(mix_notes)
-            if mask_child_mix:
+            if mask_component_mix and _masking_painter:
                 notes.append(compatibility('maskingColorMix', 'Krita mixes the masking painter’s white foreground and black background before compositing the grayscale mask.', 'supported'))
             else:
                 notes.append(compatibility('pixelColorMix197','Foreground/background mixing captures the author background for replay; native ICC and integer colour rounding may differ.'))
@@ -3684,7 +3684,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RecordedPen188','Native signed additive barrel rotation and normalized tangential scaling use author-captured v6 fields before sampler geometry; no hardware calibration/pixel identity claim.','supported'))
     if not COMPONENT190.get():validate_variable_gih_descriptor(d,{aid:asset['size']for aid,asset in catalog.assets.items()})
     if behavior['rendering'].get('blendMode') in('hardMixPhotoshop','kritaHardMix') and (d['model']!='stamp' or behavior.get('dual')is not None or behavior.get('wetMix')is not None or behavior.get('erase')is True):raise ValueError('Photoshop Hard Mix requires an unpaired Pixel stamp')
-    if behavior.get('colorMix') and not mask_child_mix and not (source_has_plain_fallback and color_source290):
+    if behavior.get('colorMix') and not mask_component_mix and not (source_has_plain_fallback and color_source290):
         if d['version']>=188:raise ValueError('Pixel Color Mix197 does not admit other whole-brush policies')
         d['version']=197
     elif radial_aa297 and d['tip'].get('profile',{}).get('kind') in ('radialCurve','radialCurveSoftness'):
@@ -4065,12 +4065,14 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
     child_texture=_native_bool({'value':_qt_guard_text(child_texture_node) or ''},'value')
     child_mix_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Preset/PressureMix'),None)
     child_mix=_native_bool({'value':_qt_guard_text(child_mix_node) or ''},'value')
+    primary_mix_node=next((n for n in root.findall('param') if n.get('name')=='PressureMix'),None)
+    primary_mix=_native_bool({'value':_qt_guard_text(primary_mix_node) or ''},'value')
     del image,root
     if master260_candidate:
         if TIMING195.get():raise ValueError('Timed master size260 is not supported')
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
-    if TIMING195.get() or native_eraser_mask or child_texture or child_mix:
+    if TIMING195.get() or native_eraser_mask or child_texture or child_mix or primary_mix:
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
     class Needs190(ValueError):pass

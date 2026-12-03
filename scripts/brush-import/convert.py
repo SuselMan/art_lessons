@@ -634,7 +634,7 @@ def validate_portable_profile(descriptor, *, parent=None,texture191=False,filter
     patterned_mix=(mix is not None and descriptor.get('version')==290 and isinstance(color_source,dict)
                    and color_source.get('kind') in ('pattern','lockedPattern'))
     from independent_mask190 import validate_independent_mask190
-    masking_mix=(mix is not None and parent is not None and descriptor.get('version')==190
+    masking_mix=(mix is not None and descriptor.get('version')==190
                  and validate_independent_mask190(descriptor,parent))
     if mix is not None and descriptor.get('version')!=197 and not patterned_mix and not masking_mix:
         raise ValueError('Color Mix requires Pixel197, a Pixel290 pattern fallback or a validated masking component')
