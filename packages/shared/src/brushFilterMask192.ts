@@ -1,6 +1,5 @@
 import {isMarkerComposite, rgbBlendCode} from './brushRgbComposite.js'
 import { FIXED_FILTER_KERNELS } from './brushFilter.js'
-import {isPixelModuloMode} from './brushPixelModulo.js'
 import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import { BRUSH_BLEND_MODES, isBrushBehavior, type BrushBlendMode } from './brushBehavior.js'
 
@@ -30,7 +29,7 @@ const number = (v: unknown, lo: number, hi: number) => typeof v === 'number' && 
 const flat = (v: unknown) => Array.isArray(v) && v.length >= 2 && v.every(p => Array.isArray(p) && p.length === 2 && number(p[0], 0, 1) && p[1] === 1)
 export function isFilterComposite192(v: unknown): v is FilterComposite192 {
   return v === 'copy' || v === 'erase' || (BRUSH_BLEND_MODES as readonly unknown[]).includes(v)
-    || (isMarkerComposite(v) && !isPixelModuloMode(v) && rgbBlendCode(v) > 0)
+    || (isMarkerComposite(v) && rgbBlendCode(v) > 0)
 }
 /** One filter payload for the existing five kernels. COPY/OVER source updates
  * and destination compositing are independent; neither changes the kernel. */

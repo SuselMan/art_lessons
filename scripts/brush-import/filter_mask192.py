@@ -5,13 +5,11 @@ from PIL import Image
 FILTER192=ContextVar('native_filter_mask192',default=False)
 MODES={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix','hard_mix_photoshop':'hardMixPhotoshop','darker color':'darkerColor','lighter color':'lighterColor'}
 from pixel_rgb_modes import PIXEL_RGB_MODES
-from pixel_modulo import MODULO_MODES
 
-# Modulo needs an additional operator selector. Whole-pixel alpha operators
-# also require separate fixed-selection compositing, rather than a blend kernel.
+# Whole-pixel alpha operators require separate fixed-selection compositing.
 FILTER_RGB_MODES = {
     **MODES,
-    **{native: mode for native, mode in PIXEL_RGB_MODES.items() if mode not in MODULO_MODES},
+    **PIXEL_RGB_MODES,
     'soft_light': 'softLightPhotoshop',
     'soft_light_svg': 'softLight',
 }

@@ -533,8 +533,7 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     `+extendedBrushCompositeBody)
 }
 
-export const extendedBrushCompositeUniforms = `uniform highp sampler2D u_moduloTable;
-uniform vec3 u_rawAlphaControl;
+export const MODULO_BLEND_GLSL = `uniform highp sampler2D u_moduloTable;
 float moduloChannel(float dst, float src) {
   vec2 index = floor(clamp(vec2(dst, src), 0.0, 1.0) * 255.0 + 0.5);
   return texture2D(u_moduloTable, (index + 0.5) / 256.0).r;
@@ -542,6 +541,9 @@ float moduloChannel(float dst, float src) {
 vec3 moduloBlend(vec3 dst, vec3 src) {
   return vec3(moduloChannel(dst.r, src.r), moduloChannel(dst.g, src.g), moduloChannel(dst.b, src.b));
 }
+`
+
+export const extendedBrushCompositeUniforms = MODULO_BLEND_GLSL + `uniform vec3 u_rawAlphaControl;
 `
 
 /** Shared RGBA transfer for final paint compositing and sampled Deform dabs. */

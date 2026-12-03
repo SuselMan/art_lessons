@@ -11,7 +11,7 @@ import {isKritaSpatialFilter} from './kritaSpatialFilter'
 import {coordinateGenerators, dissolveRectangle, noiseRectangle} from './kritaFilterNoise'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
 import{hasFilterGaussian153Scope,hasFilterSmudge147Scope,hasFilterUnsharp159Scope}from'../presets/stationary195Scopes'
-import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
+import { FILTER_COMPOSITE192_GLSL,bindFilterComposite192,filterSourceOver192 } from './filterComposite192'
 import{FilterGaussian153Pass}from'./FilterGaussian153'
 
 const spatialFilter=(brush:BrushDescriptor|undefined,validated192=false):boolean=>validated192&&brush&&usesNativeFilterMask(brush)?isEdgeFilter(brush.filter)||isKritaSpatialFilter(brush.filter)||isPaintedBlur(brush.filter)||brush.filter?.kind==='gaussian'||brush.filter?.kind==='unsharp'||(brush.filter?.kind==='softBlur'||brush.filter?.kind==='hardBlur'||brush.filter?.kind==='nativeBlur'):hasFilterGaussian153Scope(brush)||hasFilterUnsharp159Scope(brush)
@@ -478,23 +478,26 @@ export class FilterSmudge147State{
  * Geometry/recovery/mask acceptance belongs to the existing BBP owner. */
 export class FilterSmudge147Pass{
  private gaussian?:FilterGaussian153Pass
- private readonly overlayModulo=new Map<PixelModuloMode,WebGLTexture>()
+ private readonly moduloTables=new Map<PixelModuloMode,WebGLTexture>()
  private filterLookup?:WebGLTexture
  private gradientThreshold?:WebGLTexture
  private next?:WebGLProgram;private overlayNext?:WebGLProgram;private copy?:WebGLProgram;private geometry?:WebGLBuffer
  private readonly sampler:CanvasProjectionSampler
  private readonly gl:WebGLRenderingContext
  constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
- prepare(brush?:BrushDescriptor,validated192=false):void{this.geometry??=createFullscreenQuad(this.gl);this.next??=createProgram(this.gl,VERT,nextFragment());if(brush?.filter?.kind==='fastColorOverlay')this.prepareOverlay(brush.filter.blend);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare();(this.gaussian??=new FilterGaussian153Pass(this.gl)).prepare();if((brush?.filter?.kind==='gaussian'||brush?.filter?.kind==='unsharp')&&Math.max(brush.filter.radiusX,brush.filter.radiusY)>19)this.gaussian!.prepareWideBlur();if(isEdgeFilter(brush?.filter))this.gaussian!.prepareEdgeFilter(brush.filter);if(isPaintedBlur(brush?.filter))this.gaussian!.preparePaintedBlur();if(brush?.filter?.kind==='nativeBlur')this.gaussian!.prepareNativeBlur();if(brush?.filter?.kind==='hardBlur')this.gaussian!.prepareHardBlur();if(unsharpFilter(brush,validated192))this.gaussian!.prepareUnsharp159()}
+ prepare(brush?:BrushDescriptor,validated192=false):void{this.geometry??=createFullscreenQuad(this.gl);this.next??=createProgram(this.gl,VERT,nextFragment());if(brush?.filter?.kind==='fastColorOverlay')this.prepareOverlay(brush.filter.blend);if(brush&&usesNativeFilterMask(brush)&&brush.filter&&'composite' in brush.filter)this.prepareModulo(brush.filter.composite);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare();(this.gaussian??=new FilterGaussian153Pass(this.gl,this.moduloTables)).prepare();if((brush?.filter?.kind==='gaussian'||brush?.filter?.kind==='unsharp')&&Math.max(brush.filter.radiusX,brush.filter.radiusY)>19)this.gaussian!.prepareWideBlur();if(isEdgeFilter(brush?.filter))this.gaussian!.prepareEdgeFilter(brush.filter);if(isPaintedBlur(brush?.filter))this.gaussian!.preparePaintedBlur();if(brush?.filter?.kind==='nativeBlur')this.gaussian!.prepareNativeBlur();if(brush?.filter?.kind==='hardBlur')this.gaussian!.prepareHardBlur();if(unsharpFilter(brush,validated192))this.gaussian!.prepareUnsharp159()}
  private prepareOverlay(blend: string): void {
   this.overlayNext ??= createProgram(this.gl,VERT,nextFragment(true))
-  if (isPixelModuloMode(blend) && !this.overlayModulo.has(blend)) {
-   this.overlayModulo.set(blend,createModuloTexture(this.gl,blend))
+  this.prepareModulo(blend)
+ }
+ private prepareModulo(blend: string): void {
+  if (isPixelModuloMode(blend) && !this.moduloTables.has(blend)) {
+   this.moduloTables.set(blend,createModuloTexture(this.gl,blend))
   }
  }
  assertPrepared(brush?:BrushDescriptor,validated192=false):void{if(!this.geometry||!this.next||!this.copy||brush?.filter?.kind==='fastColorOverlay'&&!this.overlayNext)throw Error('Filter147 programs are not prepared');if(unsharpFilter(brush,validated192)){if(!this.gaussian)throw Error('Spatial programs missing');this.gaussian.assertUnsharp159Prepared()}}
- forget():void{this.overlayModulo.clear();this.filterLookup=undefined;this.gradientThreshold=undefined;this.geometry=undefined;this.next=undefined;this.overlayNext=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
- destroy():void{for(const texture of this.overlayModulo.values())this.gl.deleteTexture(texture);if(this.gradientThreshold)this.gl.deleteTexture(this.gradientThreshold);if(this.filterLookup)this.gl.deleteTexture(this.filterLookup);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.overlayNext)this.gl.deleteProgram(this.overlayNext);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
+ forget():void{this.moduloTables.clear();this.filterLookup=undefined;this.gradientThreshold=undefined;this.geometry=undefined;this.next=undefined;this.overlayNext=undefined;this.copy=undefined;this.sampler.forget();this.gaussian?.forget()}
+ destroy():void{for(const texture of this.moduloTables.values())this.gl.deleteTexture(texture);if(this.gradientThreshold)this.gl.deleteTexture(this.gradientThreshold);if(this.filterLookup)this.gl.deleteTexture(this.filterLookup);if(this.geometry)this.gl.deleteBuffer(this.geometry);if(this.next)this.gl.deleteProgram(this.next);if(this.overlayNext)this.gl.deleteProgram(this.overlayNext);if(this.copy)this.gl.deleteProgram(this.copy);this.sampler.destroy();this.gaussian?.destroy();this.forget()}
  private draw(program:WebGLProgram,target:AccumulationBuffer,rect:WorldRect):void{const gl=this.gl;gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),target.width,target.height);gl.uniform4f(gl.getUniformLocation(program,'u_rect'),rect.minX,rect.minY,rect.maxX-rect.minX,rect.maxY-rect.minY);gl.bindBuffer(gl.ARRAY_BUFFER,this.geometry!);const at=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);try{gl.drawArrays(gl.TRIANGLES,0,6)}finally{gl.disableVertexAttribArray(at)}}
  paint(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,tile:PaintTarget,bounds:WorldRect,mask:AccumulationBuffer,opacity:number,validated192=false,noiseSeeds?:readonly number[]):void{
   if(!(validated192&&usesNativeFilterMask(brush))&&!hasFilterSmudge147Scope(brush))throw Error('Invalid Filter147 scope');this.assertPrepared(brush,validated192);request.assertCurrent();if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error('Invalid Filter147 opacity')
@@ -777,7 +780,7 @@ export class FilterSmudge147Pass{
    gl.uniform4f(gl.getUniformLocation(pointProgram,'u_fastOverlayColor'),r/255,g/255,b/255,a/255)
    gl.uniform1f(gl.getUniformLocation(pointProgram,'u_fastOverlayOpacity'),Math.round(filter.opacity*255/100)/255)
    if (isPixelModuloMode(filter.blend)) {
-    const table=this.overlayModulo.get(filter.blend)
+    const table=this.moduloTables.get(filter.blend)
     if (!table) throw Error('Fast Color Overlay modulo table is not prepared')
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D,table)
@@ -787,7 +790,7 @@ export class FilterSmudge147Pass{
   gl.uniform4f(gl.getUniformLocation(pointProgram,'u_filter'),(filter.kind==='threshold'||filter.kind==='colorToAlpha')?filter.threshold:filter.kind==='channelCurves'?(filter.relative?1:0):filter.kind==='posterize'?filter.steps:filter.kind==='desaturate'?filter.type:filter.kind==='hsvSaturation'?filter.amount:filter.kind==='colorBalance'&&filter.preserveLuminosity?1:0,filter.kind==='fastColorOverlay'?(dissolve?-2:rgbBlendCode(filter.blend)):0,0,filter.kind==='fastColorOverlay'?24:filter.kind==='halftone'?23:filter.kind==='palettize'?22:filter.kind==='gradientMap'?(filter.dither?21:20):filter.kind==='channelCurves'?19:filter.kind==='levels'?18:filter.kind==='dodgeBurn'?17:filter.kind==='ascCDL'?15:filter.kind==='colorToAlpha'?16:filter.kind==='hsvAdjustment'?14:filter.kind==='normalize'?12:filter.kind==='threshold'?11:filter.kind==='resetTransparent'?10:filter.kind==='maximize'?8:filter.kind==='minimize'?9:filter.kind==='noise'?(filter.version===280?13:7):filter.kind==='hsvSaturation'?6:filter.kind==='colorBalance'?5:filter.kind==='posterize'?4:filter.kind==='desaturate'?3:2);this.draw(pointProgram,next,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{next.endDraw()}
   request.assertCurrent();tile.buffer.copyRegionInto(working,0,0,0,working.height-tile.buffer.height,tile.buffer.width,tile.buffer.height)
   next.copyRegionInto(previous,left,next.height-bottom,left,previous.height-bottom,right-left,bottom-top)
-  tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_filterComposite'),filterComposite192Code(brush));gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}
+  tile.buffer.beginReplaceDraw();try{gl.useProgram(this.copy!);for(const[unit,texture,name]of[[0,working.texture,'u_current'],[1,next.texture,'u_next'],[2,mask.texture,'u_mask']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(this.copy!,name),unit)}gl.uniform2f(gl.getUniformLocation(this.copy!,'u_patchResolution'),working.width,working.height);bindFilterComposite192(gl,this.copy!,brush,this.moduloTables);gl.uniform1f(gl.getUniformLocation(this.copy!,'u_opacity'),opacity);this.draw(this.copy!,tile.buffer,{minX:left,minY:top,maxX:right,maxY:bottom})}finally{tile.buffer.endDraw()}
  }
  finishSpatial(brush:BrushDescriptor,state:FilterSmudge147State,request:FilterSmudge147Request,validated192=false,seeds?:readonly number[]):void{if(spatialFilter(brush,validated192)){if(!this.gaussian)throw Error('Gaussian153 programs not prepared');this.gaussian.paint(brush,state,request,validated192,seeds)}}
 

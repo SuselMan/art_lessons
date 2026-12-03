@@ -5,8 +5,8 @@ import {isEdgeFilter,edgeHalfSize,EDGE_GLSL,SHARPEN_GLSL,HIGH_PASS_GLSL} from '.
 import {isPaintedBlur,PAINTED_BLUR_GLSL,rasterPaintedBlur} from './kritaPaintedBlur'
 import {smallTilesPixels} from './kritaSmallTiles'
 import {embossSampleOrigin,isKritaSpatialFilter,filterKritaPatch} from './kritaSpatialFilter'
-import { FILTER_COMPOSITE192_GLSL,filterComposite192Code,filterSourceOver192 } from './filterComposite192'
-import type{BrushDescriptor}from'@grafetto/shared'
+import { FILTER_COMPOSITE192_GLSL,bindFilterComposite192,filterSourceOver192 } from './filterComposite192'
+import type{BrushDescriptor,PixelModuloMode}from'@grafetto/shared'
 import{hasFilterUnsharp159Scope,hasFilterGaussian153Scope}from'../presets/stationary195Scopes'
 import{usesNativeFilterMask}from'../presets/nativeBrushFeatures'
 import type{PaintTarget}from'../buffers/ILayerBuffer'
@@ -44,7 +44,7 @@ export class FilterGaussian153Pass{
  private copy?:WebGLProgram
  private readonly gl:WebGLRenderingContext
  private readonly sampler:CanvasProjectionSampler
- constructor(gl:WebGLRenderingContext){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
+ constructor(gl:WebGLRenderingContext,private readonly moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.over??=createProgram(this.gl,VERT,OVER);this.blur??=createProgram(this.gl,VERT,FILTER_GAUSSIAN_BLUR_GLSL);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare()}
  prepareWideBlur():void{this.wideBlur??=createProgram(this.gl,VERT,WIDE_BLUR)}
  prepareEdgeFilter(filter:EdgeFilter):void{
@@ -221,7 +221,7 @@ export class FilterGaussian153Pass{
   }
   for(const{tile,mask}of plan.destinations){const r=intersection(extent(tile),plan.bounds);if(!r)continue;const left=r.minX-tile.originX,top=r.minY-tile.originY,w=r.maxX-r.minX,h=r.maxY-r.minY
    tile.buffer.copyRegionInto(old,left,tile.buffer.height-(top+h),0,old.height-h,w,h)
-   tile.buffer.beginReplaceDraw();try{g.useProgram(this.copy);this.bind(this.copy,[[0,old,'u_current'],[1,result,'u_filtered'],[2,mask,'u_mask']]);g.uniform1f(g.getUniformLocation(this.copy,'u_filterComposite'),filterComposite192Code(brush));g.uniform2f(g.getUniformLocation(this.copy,'u_stageResolution'),side,side);g.uniform2f(g.getUniformLocation(this.copy,'u_currentOrigin'),left,top);g.uniform4f(g.getUniformLocation(this.copy,'u_patch'),origin.x-tile.originX,origin.y-tile.originY,side,side);this.draw(this.copy,tile.buffer,{minX:left,minY:top,maxX:left+w,maxY:top+h})}finally{tile.buffer.endDraw()}
+   tile.buffer.beginReplaceDraw();try{g.useProgram(this.copy);this.bind(this.copy,[[0,old,'u_current'],[1,result,'u_filtered'],[2,mask,'u_mask']]);bindFilterComposite192(g,this.copy,brush,this.moduloTables);g.uniform2f(g.getUniformLocation(this.copy,'u_stageResolution'),side,side);g.uniform2f(g.getUniformLocation(this.copy,'u_currentOrigin'),left,top);g.uniform4f(g.getUniformLocation(this.copy,'u_patch'),origin.x-tile.originX,origin.y-tile.originY,side,side);this.draw(this.copy,tile.buffer,{minX:left,minY:top,maxX:left+w,maxY:top+h})}finally{tile.buffer.endDraw()}
   }
  }
 }
