@@ -23,11 +23,17 @@ def component190(d,root=False,revision=190):
         if revision!=190 or not pixel_alignment_tip(tip):return False
     if revision in(190,260) and root and isinstance(d.get('texture'),dict)and 'material'in d['texture']:return False
     if 'colorMix' in b and (revision!=190 or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
+    if 'colorSource' in b:
+        source=b['colorSource']
+        if (root or revision!=190 or not isinstance(source,dict) or set(source)!={'version','kind'}
+                or type(source['version']) is not int or source['version']!=1
+                or source['kind'] not in ('uniformRandom','totalRandom') or 'colorMix' in b
+                or any(k in tip for k in ('color','material','animation','imageSampling'))):return False
     if not root:
         texture=d.get('texture')
         if 'wet' in d or d.get('paperInteraction')!=0:return False
         if 'texture' in d and (revision==260 or not isinstance(texture,dict) or not any(isinstance(texture.get(key),dict) for key in ('application','material'))):return False
-        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision','colorMix'}or b.get('erase')is True:return False
+        if set(b)-{'version','rendering','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','softness','falloff','erase','precision','colorMix','colorSource'}or b.get('erase')is True:return False
         targets={'size','angle','roundness','scatter','flow','opacity'}
         if texture is not None:targets.add('grainDepth')
         if alignment:targets.add('sharpness')
@@ -113,7 +119,7 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
         if ((parent is not None and not owns_pixel_precision_child(parent, d))
                 or not valid_pixel_precision(b['precision']) or not supports_pixel_precision(d, b['precision'])):
             raise ValueError('Invalid native190/195 precision scope')
-    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorOrder','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision','colorMix'}:raise ValueError('Unknown190 behavior field')
+    if set(b)-{'version','clockRead','sequentialRandom','strokeInput','timing','speedInput','colorAdjustment','colorOrder','spacing','edgeBleed','erase','falloff','softness','mirror','rotation','scatter','dynamics','modulations','grain','rendering','wetMix','taper','dual','precision','colorMix','colorSource'}:raise ValueError('Unknown190 behavior field')
     # Generic leaf/compound validator retains native curve/constant ordering.
     if any(key not in d for key in('sizeByPressure','flowByPressure','opacityByPressure')):raise ValueError('Missing190 pressure curve')
     for key in('sizeByPressure','flowByPressure','opacityByPressure'):
@@ -136,6 +142,8 @@ def validate_mask190_portable(d,asset_sizes,profile_validator,dynamics_validator
                    and 'dual' not in b and isinstance(b.get('spacing'), dict)
                    and set(b['spacing']) == {'mode','coefficient','isotropic'}
                    and b['spacing']['mode'] == 'diameter' and b['spacing']['isotropic'] is True)
+    if 'colorSource' in b and (parent is None or d['version']!=190 or not component190(d)):
+        raise ValueError('Invalid native masking colour source')
     if 'colorMix' in b:
         mix=b['colorMix']
         if (d['version']!=190 or not isinstance(mix,dict)

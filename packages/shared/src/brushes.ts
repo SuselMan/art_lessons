@@ -681,7 +681,10 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if(d.version===232&&(maskRoot!==undefined||!hasParticleErase232Scope(d)))return false
     if(d.version===231&&(maskRoot!==undefined||!hasPixelPressureIn231Scope(d)))return false
     if(d.version===230&&(maskRoot!==undefined||!hasPixelDarken230Scope(d)))return false
-    if((d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined)&&(maskRoot!==undefined||!hasPixelColorSource290Scope(d)))return false
+    if(d.version===290||record(d.behavior)&&d.behavior.colorSource!==undefined){
+      const maskColorSource=d.version===190&&maskRoot!==undefined&&isIndependentMask190Component(maskRoot,d)
+      if(!maskColorSource&&(maskRoot!==undefined||!hasPixelColorSource290Scope(d)))return false
+    }
     if(d.version===273&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false
     if(d.version===295&&(maskRoot!==undefined||!hasTangentTexture295Scope(d)))return false
     if(d.version===209&&(maskRoot!==undefined||!hasTangentNormalWash136Scope(d)))return false

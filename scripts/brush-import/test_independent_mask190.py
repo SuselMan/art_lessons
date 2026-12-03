@@ -67,6 +67,19 @@ class IndependentMask190Tests(unittest.TestCase):
      note=next(n for n in catalog.brushes[0]['compatibility'] if n['feature']=='masking.colorSource')
      self.assertEqual(note['status'],'supported')
      self.assertIn('plain white foreground',note['detail'])
+    elif source in ('uniform_random','total_random'):
+     self.assertEqual(catalog.skipped,[])
+     root=catalog.brushes[0]['descriptor']
+     child=root['behavior']['dual']['brush']
+     self.assertEqual(child['behavior']['colorSource'],{
+         'version':1,'kind':'uniformRandom' if source=='uniform_random' else 'totalRandom',
+     })
+     lib=catalog.write()
+     env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+     path=Path(tmp)/'mask-random.grafetto-brushes.json';path.write_text(json.dumps(env))
+     portable=convert.Catalog(Path(tmp)/'portable')
+     convert.portable_bundle(path,portable)
+     self.assertEqual(portable.brushes,catalog.brushes)
     else:
      self.assertEqual(catalog.brushes,[])
      reason=catalog.skipped[0]['reasons'][0]

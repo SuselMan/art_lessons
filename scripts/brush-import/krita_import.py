@@ -3149,6 +3149,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if ignored:
             active=[k for k in active if k not in ignored]
             notes.append(compatibility('imageStampColorOptions','Native IMAGESTAMP dabs use the brush image instead of the selected colour, so '+', '.join(k[8:] for k in ignored)+' has no effect.','supported'))
+    if engine=='paintbrush' and COMPONENT190.get() and _masking_painter and application==0 and source_type in ('uniform_random','total_random'):
+        active=[key for key in active if key!='PressureMix']
     if active:
         notes.append(compatibility('activeDynamics',', '.join(sorted(active)),'unsupported'))
     if enabled(params.get('MaskingBrush/Enabled')):
@@ -3324,6 +3326,13 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         # painter. Unlike setupPainter, it assigns neither pattern nor gradient.
         if (depth or _masking_painter) and color_source in ('pattern','lockedpattern'):
             notes.append(compatibility('colorSource', 'Krita masking painter has no pattern; '+color_source+' resolves to its plain white foreground / black background source.', 'supported'))
+        elif (COMPONENT190.get() and _masking_painter and application==0
+              and color_source in ('uniform_random','total_random')):
+            random_kind='uniformRandom' if color_source=='uniform_random' else 'totalRandom'
+            behavior['colorSource']={'version':1,'kind':random_kind}
+            notes.append(compatibility('colorSource',
+                'Retains the separate masking painter’s random RGB per '+('dab' if random_kind=='uniformRandom' else 'pixel')+
+                '; native GrayA ICC conversion and random samples may differ.'))
         elif (depth or _masking_painter) and color_source=='gradient':
             notes.append(compatibility('colorSource', 'Krita masking painter supplies no gradient to the gradient color source. Its constructor asserts in debug builds and selectColor skips the lookup without a gradient; this source is not retained.', 'unsupported'))
         elif application==3 and color_source in ('gradient','uniform_random'):
@@ -4065,6 +4074,7 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
     child_texture=_native_bool({'value':_qt_guard_text(child_texture_node) or ''},'value')
     child_mix_node=next((n for n in root.findall('param') if n.get('name')=='MaskingBrush/Preset/PressureMix'),None)
     child_mix=_native_bool({'value':_qt_guard_text(child_mix_node) or ''},'value')
+    child_source=next((n.text for n in root.findall('param') if n.get('name')=='MaskingBrush/Preset/ColorSource/Type'),None)
     primary_mix_node=next((n for n in root.findall('param') if n.get('name')=='PressureMix'),None)
     primary_mix=_native_bool({'value':_qt_guard_text(primary_mix_node) or ''},'value')
     del image,root
@@ -4072,7 +4082,7 @@ def _preset_without_texture191(data,name,catalog,external,depth=0,*,sequential_x
         if TIMING195.get():raise ValueError('Timed master size260 is not supported')
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options,allow_master260=True)
-    if TIMING195.get() or native_eraser_mask or child_texture or child_mix or primary_mix:
+    if TIMING195.get() or native_eraser_mask or child_texture or child_mix or primary_mix or child_source in ('uniform_random','total_random'):
         from native_mask190 import lower_pair
         return lower_pair(data,name,catalog,external,_preset_impl,options)
     class Needs190(ValueError):pass
