@@ -38,7 +38,11 @@
 
 **Фильтры (52)**
 
-`asc-cdl`, `autocontrast`, `blur`, `burn`, `colorbalance`, `colortoalpha`, `colortransfer`, `crosschannel`, `desaturate`, `dodge`, `edge detection`, `emboss`, `emboss all directions`, `emboss horizontal and vertical`, `emboss horizontal only`, `emboss laplascian`, `emboss vertical only`, `fastcoloroverlay`, `gaussian blur`, `gaussianhighpass`, `gaussiannoisereducer`, `gradientmap`, `halftone`, `height to normal`, `hsvadjustment`, `indexcolors`, `invert`, `lens blur`, `levels`, `maximize`, `mean removal`, `minimize`, `motion blur`, `noise`, `normalize`, `oilpaint`, `palettize`, `perchannel`, `phongbumpmap`, `pixelize`, `posterize`, `propagatecolors`, `raindrops`, `randompick`, `resettransparent`, `roundcorners`, `sharpen`, `smalltiles`, `threshold`, `unsharp`, `wave`, `waveletnoisereducer`.
+Доступны при выборе фильтра для кисти (34). `asc-cdl`, `blur`, `burn`, `colorbalance`, `colortoalpha`, `crosschannel`, `desaturate`, `dodge`, `edge detection`, `gaussian blur`, `gaussianhighpass`, `gradientmap`, `halftone`, `height to normal`, `hsvadjustment`, `indexcolors`, `invert`, `lens blur`, `levels`, `maximize`, `minimize`, `motion blur`, `noise`, `normalize`, `oilpaint`, `palettize`, `perchannel`, `phongbumpmap`, `pixelize`, `posterize`, `randompick`, `sharpen`, `smalltiles`, `unsharp`.
+
+Зарегистрированы без флага supportsPainting (18). `autocontrast`, `colortransfer`, `emboss`, `emboss all directions`, `emboss horizontal and vertical`, `emboss horizontal only`, `emboss laplascian`, `emboss vertical only`, `fastcoloroverlay`, `gaussiannoisereducer`, `mean removal`, `propagatecolors`, `raindrops`, `resettransparent`, `roundcorners`, `threshold`, `wave`, `waveletnoisereducer`.
+
+Диалог Filter Brush использует `supportsPainting()`. Загрузка существующего пресета ищет сохранённый ID в реестре. Поэтому обе группы остаются в сверке импортированных KPP.
 
 **Генераторы (7)**
 
