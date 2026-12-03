@@ -115,7 +115,7 @@ class Smudge193Tests(unittest.TestCase):
                     before=old.preset(raw,'Old.kpp',Catalog(Path(tmp)/('old'+str(modern)+mode+str(dull))),{});after=preset(raw,'Old.kpp',Catalog(Path(tmp)/('new'+str(modern)+mode+str(dull))),{});self.assertEqual(before,after)
     def test_canonical_bank_parity_and_invalid_raw_rates_radius(self):
         import re
-        shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushBehavior.ts').read_text();modes=re.findall(r"'([^']+)'",re.search(r'BRUSH_BLEND_MODES: readonly BrushBlendMode\[\] = \[(.*?)\]',shared).group(1));self.assertEqual(set(COMPOSITES),{*modes,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind'})
+        shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushBehavior.ts').read_text();modes=re.findall(r"'([^']+)'",re.search(r'BRUSH_BLEND_MODES: readonly BrushBlendMode\[\] = \[(.*?)\]',shared).group(1));from color_smudge193 import EXTENDED_FOREGROUND;self.assertEqual(set(COMPOSITES),{*modes,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind',*EXTENDED_FOREGROUND})
         with tempfile.TemporaryDirectory()as tmp:
             for key,value in [('ColorRateValue','NaN'),('SmudgeRateValue','bad'),('SmudgeRadiusValue','bad'),('SmudgeRadiusValue','NaN'),('SmudgeRadiusValue','301'),('SmudgeRadiusVersion','bad'),('SmudgeRadiusVersion','3')]:
                 raw=native193(extra='<param name="'+key+'">'+value+'</param>')
@@ -158,3 +158,43 @@ class CompoundScatter193Tests(unittest.TestCase):
         d=result['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['scatter']['radius'],5)
         self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
         self.assertFalse(any(n['status']=='unsupported' for n in result['compatibility']))
+
+
+class Smudge872ModesTests(unittest.TestCase):
+    """#872: Krita resolves CompositeOp through KoColorSpace::compositeOp() for RGBA8."""
+    WASH='<param name="PaintOpAction">2</param>'
+    def lower(self,mode,wash=False,modern=True):
+        with tempfile.TemporaryDirectory()as tmp:return preset(native193(mode=mode,modern=modern,extra=self.WASH if wash else ''),'m.kpp',Catalog(Path(tmp)),{})
+    def test_registered_rgba8_ops_reuse_pixel_kernels_in_both_strategies(self):
+        from color_smudge193 import BLENDS
+        for raw,name in(('tint','hsyTint'),('xor','xor'),('hard overlay','hardOverlay'),('pnorm_a','pNormA'),('allanon','allanon'),('equivalence','difference')):
+            for modern in(False,True):
+                with self.subTest(raw=raw,modern=modern):
+                    d=self.lower(raw,modern=modern)['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['mixer']['colorRateComposite'],name);self.assertEqual(d['behavior']['rendering']['blendMode'],'normal')
+                    w=self.lower(raw,wash=True,modern=modern)['descriptor'];self.assertTrue(scope193(w));self.assertEqual(w['mixer']['colorRateComposite'],'alphaDarken')
+                    if name in BLENDS:self.assertEqual(w['behavior']['rendering']['blendMode'],name);self.assertNotIn('washComposite',w['mixer'])
+                    else:self.assertEqual(w['mixer']['washComposite'],name)
+    def test_unregistered_rgba8_ids_fall_back_to_over(self):
+        for raw in('dodge_hdr','plus','clear','pass through'):
+            for wash in(False,True):
+                with self.subTest(raw=raw,wash=wash):
+                    r=self.lower(raw,wash);d=r['descriptor']
+                    self.assertEqual(d['mixer']['colorRateComposite'],'alphaDarken'if wash else'normal');self.assertEqual(d['behavior']['rendering']['blendMode'],'normal');self.assertNotIn('washComposite',d['mixer'])
+                    self.assertIn('smudgeOverFallback',[n['feature']for n in r['compatibility']])
+    def test_wash_only_merge_ops(self):
+        for raw,name in(('modulo','modulo'),('luminosity_sai','luminositySAI'),('greater','greater'),('dissolve','dissolve')):
+            with self.subTest(raw=raw):
+                with self.assertRaisesRegex(ValueError,'Build-up composite'):self.lower(raw)
+                d=self.lower(raw,wash=True)['descriptor'];self.assertTrue(scope193(d));self.assertEqual(d['mixer']['washComposite'],name)
+    def test_unreachable_ids_keep_explicit_reason(self):
+        import re
+        for raw in('copy','copy_red','combine_normal','tangent_normalmap','alphadarken','marker','bumpmap'):
+            for wash in(False,True):
+                with self.subTest(raw=raw,wash=wash),self.assertRaisesRegex(ValueError,'Unsupported native Color Smudge composite '+re.escape(raw)+': '):self.lower(raw,wash)
+    def test_extended_foreground_names_are_shared_brush_blend_codes(self):
+        import re
+        from color_smudge193 import EXTENDED_FOREGROUND
+        from pixel_binary import BINARY_MODES
+        shared=(Path(__file__).resolve().parents[2]/'packages/shared/src/brushRgbComposite.ts').read_text()
+        codes=set(re.findall(r'^  (\w+): \d+,$',re.search(r'const rgbCodes = \{(.*?)\} as const',shared,re.S).group(1),re.M))
+        self.assertEqual(set(EXTENDED_FOREGROUND),codes-{'softLightPhotoshop','luminositySAI','grainMerge','grainExtract','negation','parallel'}|set(BINARY_MODES))

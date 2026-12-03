@@ -4040,8 +4040,8 @@ def _preset_without_timing195(data,name,catalog,external,depth=0,**options):
         # Explicit private/direct legacy callers keep their old timer-disable
         # contract; this is not public admission to a new193 timer family.
         return _preset_without_smudge193(data,name,catalog,external,depth,**options)
-    from color_smudge193 import NATIVE_MODES
-    if not erase_flag and params.get('CompositeOp','normal')not in NATIVE_MODES:raise ValueError('Unknown native Color Smudge composite')
+    from color_smudge193 import SMUDGE_MODES,REJECTED_MODES
+    if not erase_flag and params.get('CompositeOp','normal')not in SMUDGE_MODES and params.get('CompositeOp','normal')not in REJECTED_MODES:raise ValueError('Unknown native Color Smudge composite')
     try:strategy=float(params.get('SmudgeRateMode','0'))
     except(ValueError,TypeError):raise ValueError('Unknown native Color Smudge strategy')from None
     if strategy not in(0,1):raise ValueError('Unknown native Color Smudge strategy')

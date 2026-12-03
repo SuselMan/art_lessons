@@ -1,4 +1,4 @@
-import {BRUSH_BLEND_MODES} from '@grafetto/shared'
+import {BRUSH_BLEND_MODES,isColorSmudgeForeground872,rgbBlendCode} from '@grafetto/shared'
 import {BRUSH_BLEND_GLSL,createBrushBlendGLSL,createBrushStampFragment} from './brushBehaviorShaders'
 import {BRUSH_AUTO_RECTANGLE_GLSL} from './autoRectangle'
 import {BRUSH_AUTO_SPIKES_GLSL} from './autoSpikes'
@@ -7,6 +7,8 @@ import {GIH_FRAME_SAMPLING_GLSL} from './gihFrameGeometry'
 import {BRUSH_RADIAL_SOFTNESS_GLSL} from './radialSoftness'
 import {wetTransferFragment,withColorSmudgeTextureAlpha} from './wetMixShaders'
 
+/** #872 extended foreground ops: brushBlend code + offset, clear of the bank's own 28..34. */
+export const COLOR_SMUDGE872_OFFSET=200
 /** Foreground operation only. Final legacy/modern transfer is independent. */
 export function colorSmudge193CompositeCode(value:unknown):number {
  if(value===undefined)return 0
@@ -14,7 +16,7 @@ export function colorSmudge193CompositeCode(value:unknown):number {
  if(value==='burn')value='colorBurn'
  const index=BRUSH_BLEND_MODES.indexOf(value as typeof BRUSH_BLEND_MODES[number])
  if(index>=0)return index
- switch(value){case'grainMerge':return 28;case'grainExtract':return 29;case'negation':return 30;case'erase':return 31;case'parallel':return 32;case'behind':return 33;case'alphaDarken':return 34;default:throw Error('Unknown Color Smudge193 foreground composite')}
+ switch(value){case'grainMerge':return 28;case'grainExtract':return 29;case'negation':return 30;case'erase':return 31;case'parallel':return 32;case'behind':return 33;case'alphaDarken':return 34;default:if(isColorSmudgeForeground872(value))return COLOR_SMUDGE872_OFFSET+rgbBlendCode(value);throw Error('Unknown Color Smudge193 foreground composite')}
 }
 function replace(source:string,before:string,after:string):string {
  if(source.split(before).length!==2)throw Error('Color Smudge193 shader anchor changed')
@@ -52,15 +54,17 @@ export function colorSmudge193Fragment(modern:boolean):string {
  uniform float u_colorSmudgeComposite;
  vec4 colorSmudge193Paint(vec4 d,vec4 s){
   // Wash colour rate: KoCompositeOpAlphaDarken, unit mask, average opacity == opacity.
-  if(u_colorSmudgeComposite>33.5){float o=s.a;vec3 c=d.a>0.0?mix(d.rgb/max(d.a,0.000001),s.rgb/max(o,0.000001),o):s.rgb/max(o,0.000001);float a=max(d.a,o);return vec4(c*a,a);}
-  if(u_colorSmudgeComposite>32.5)return d+s*(1.0-d.a);
+  if(u_colorSmudgeComposite>33.5&&u_colorSmudgeComposite<34.5){float o=s.a;vec3 c=d.a>0.0?mix(d.rgb/max(d.a,0.000001),s.rgb/max(o,0.000001),o):s.rgb/max(o,0.000001);float a=max(d.a,o);return vec4(c*a,a);}
+  if(u_colorSmudgeComposite>32.5&&u_colorSmudgeComposite<33.5)return d+s*(1.0-d.a);
   if(u_colorSmudgeComposite>30.5 && u_colorSmudgeComposite<31.5)return d*(1.0-s.a);
   if(u_colorSmudgeComposite<0.5)return s+d*(1.0-s.a);
   vec3 dst=d.rgb/max(d.a,0.000001),src=s.rgb/max(s.a,0.000001);
   vec3 b;
   // Krita v6.0.4.1 KoCompositeOpFunctions.h, CFParallel: harmonic mean.
   // Float math approximates Krita's channel-type-specific rounding.
-  if(u_colorSmudgeComposite>31.5){
+  // #872: other GenericSC/HSL/binary ops reuse the Pixel brushBlend kernels.
+  if(u_colorSmudgeComposite>199.5)b=brushBlend(dst,src,u_colorSmudgeComposite-200.0);
+  else if(u_colorSmudgeComposite>31.5){
    b=2.0*dst*src/max(dst+src,vec3(0.000001));
   }else if(u_colorSmudgeComposite>27.5){
    vec3 du=floor(clamp(dst,0.0,1.0)*255.0+0.5),su=floor(clamp(src,0.0,1.0)*255.0+0.5);

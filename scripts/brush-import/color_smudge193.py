@@ -9,6 +9,31 @@ WASH_COMPOSITES=('grainMerge','grainExtract','negation','parallel','behind','era
 NATIVE_MODES={'normal':'normal','multiply':'multiply','screen':'screen','overlay':'overlay','darken':'darken','lighten':'lighten','burn':'colorBurn','dodge':'colorDodge','linear_burn':'linearBurn','linear_dodge':'add','add':'add','subtract':'subtract','diff':'difference','exclusion':'exclusion','soft_light':'softLight','soft_light_svg':'softLight','hard_light':'hardLight','divide':'divide','hue':'hue','saturation':'saturation','color':'color','luminosity':'luminosity','linear light':'linearLight','vivid_light':'vividLight','pin_light':'pinLight','hard mix':'kritaHardMix','hard_mix_photoshop':'hardMixPhotoshop','darker color':'darkerColor','lighter color':'lighterColor','grain_merge':'grainMerge','grain_extract':'grainExtract','negation':'negation','erase':'erase','destination-out':'erase'}
 NATIVE_MODES['parallel']='parallel'
 NATIVE_MODES['behind']='behind'
+# #872 smudge modes: Krita v6 KoColorSpace::compositeOp() (KoColorSpace.cpp:371-386)
+# resolves the saved CompositeOp in RGBA8. KoCompositeOps.h addStandardCompositeOps
+# registers the GenericSC/GenericHSL/binary ops below for integer spaces, and
+# KisColorSmudgeStrategyBase uses that op as the foreground colour-rate op. They reuse
+# the existing Pixel kernels (brushBlend codes); NATIVE_MODES stays as other engines use it.
+from pixel_rgb_modes import PIXEL_RGB_MODES
+from pixel_modulo import MODULO_MODES
+# Modulo needs the Pixel lookup table and luminosity_sai is KoCompositeOpGenericSCAlpha:
+# neither fits the GenericSC foreground bank, so they are Wash merge ops only.
+FOREGROUND_MODES={k:v for k,v in PIXEL_RGB_MODES.items() if k not in NATIVE_MODES and k not in MODULO_MODES and k!='luminosity_sai'}
+WASH_ONLY_MODES={**{m:m for m in MODULO_MODES},'luminosity_sai':'luminositySAI','greater':'greater','dissolve':'dissolve'}
+# Not registered for RGBA8 (HDR ops are float-only; the rest are never registered):
+# KoColorSpace::compositeOp() warns and returns COMPOSITE_OVER.
+OVER_FALLBACK=('hard_mix_hdr','hard_overlay_hdr','dodge_hdr','vivid_light_hdr','plus','minus','clear','displace','colorize','nocomposition','pass through','undefined')
+REJECTED_MODES={
+ **{k:'non-GenericSC alpha op as Color Smudge composite' for k in('alphadarken','destination-in','destination-atop','marker','in','out','bumpmap')},
+ 'copy':'Copy Wash merges whole 64px temporary cells and Copy foreground replaces alpha; no smudge kernel',
+ **{k:'channel copy op has no Color Smudge kernel' for k in('copy_red','copy_green','copy_blue')},
+ **{k:'normal-map op has no Color Smudge kernel' for k in('tangent_normalmap','combine_normal')},
+}
+SMUDGE_MODES={**NATIVE_MODES,**FOREGROUND_MODES,**WASH_ONLY_MODES,**{k:'normal' for k in OVER_FALLBACK}}
+EXTENDED_FOREGROUND=tuple(dict.fromkeys(v for v in FOREGROUND_MODES.values() if v not in BLENDS and v not in COMPOSITES))
+COMPOSITES=(*COMPOSITES,*EXTENDED_FOREGROUND)
+WASH_COMPOSITES=(*WASH_COMPOSITES,*EXTENDED_FOREGROUND,*WASH_ONLY_MODES.values())
+WASH_ONLY=tuple(WASH_ONLY_MODES.values())
 def scope193(d,*,clock195=False):
     obj=lambda v:isinstance(v,dict)
     unit=lambda v:type(v)in(int,float)and math.isfinite(v)and 0<=v<=1

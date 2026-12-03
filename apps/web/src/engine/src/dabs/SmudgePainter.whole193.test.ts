@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {expect,it,vi} from 'vitest'
-import {BRUSH_BLEND_MODES,createBrushRandomStrokeId,createBrushSourceNonce,makeBrushGradient,type BrushLibrary,hasColorSmudge193Scope,type BrushDescriptor,type Dab} from '@grafetto/shared'
+import {BRUSH_BLEND_MODES,rgbBlendCode,createBrushRandomStrokeId,createBrushSourceNonce,makeBrushGradient,type BrushLibrary,hasColorSmudge193Scope,type BrushDescriptor,type Dab} from '@grafetto/shared'
 import {colorSmudge193CompositeCode,colorSmudge193Fragment} from '../raster/colorSmudge193Shader'
 import {wetTransferFragment} from '../raster/wetMixShaders'
 import {digitalBrushFromPreset} from '../presets/digitalBrushPresets'
@@ -46,6 +46,10 @@ it('uses one full foreground bank for both native strategies; historical inputs 
  expect(codes).toEqual(Array.from({length:34},(_,i)=>i))
  expect(colorSmudge193CompositeCode('dodge')).toBe(colorSmudge193CompositeCode('colorDodge'))
  expect(()=>colorSmudge193CompositeCode('invented')).toThrow('Unknown')
+ // #872: extended GenericSC/HSL/binary ops reach brushBlend through a +200 offset.
+ expect(colorSmudge193CompositeCode('hsyTint')).toBe(200+rgbBlendCode('hsyTint'));expect(colorSmudge193CompositeCode('xor')).toBe(301)
+ expect(colorSmudge193CompositeCode('grainMerge')).toBe(28);for(const mode of['modulo','luminositySAI','greater','dissolve','copy'])expect(()=>colorSmudge193CompositeCode(mode)).toThrow('Unknown')
+ expect(colorSmudge193Fragment(true)).toContain('brushBlend(dst,src,u_colorSmudgeComposite-200.0)')
 })
 it.each([false,true])('cold recorded193 (modern%s) prewarms before target writes; all foreground modes reuse it warm',async modern=>{
  const b=brush(modern,'overlay'),preset=install(b),{engine}=createTestEngine({}, {width:96,height:64})

@@ -63,6 +63,12 @@ describe('#872 saved Color Smudge Wash',()=>{
   const stamp=wash();stamp.mixer!.algorithm='krita-stamp';stamp.tip={kind:'bitmap',hardness:1,aspect:1,angle:0,rotation:'fixed',mask:FILTER192_MASK,maskBounds:{x:0,y:0,width:1,height:1},color:{planes:[FILTER192_MASK,FILTER192_MASK,FILTER192_MASK]}};expect(isBrushLibrary(library192(stamp))).toBe(true)
   for(const op of COLOR_SMUDGE193_WASH_COMPOSITES){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true);expect(isColorSmudge193Wash(d),op).toBe(true)}
  })
+ it('#872 admits other RGBA8 GenericSC foreground ops and marker merge ops, not Copy',()=>{
+  for(const mode of['hsyTint','xor','hardOverlay','pNormA','allanon']as const){const d=smudge(true);d.mixer!.colorRateComposite=mode;expect(hasColorSmudge193Scope(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
+  for(const mode of['modulo','luminositySAI','greater','dissolve','copy']){const d=smudge(true);Object.assign(d.mixer!,{colorRateComposite:mode});expect(hasColorSmudge193Scope(d),mode).toBe(false)}
+  for(const op of['hsyTint','xor','modulo','luminositySAI','greater','dissolve']as const){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true)}
+  const copy=wash();Object.assign(copy.mixer!,{washComposite:'copy'});expect(isBrushLibrary(library192(copy))).toBe(false)
+ })
  it('admits airbrushed Wash as the stationary195 Smudge role',()=>{
   const d=wash('screen');d.version=195;d.behavior!.timing={version:2,rate:20,hostRate:20,updateSpacingBetweenDabs:false,ignoreDistanceSpacing:false}
   expect(resolveStationary195Role(d)).toMatchObject({family:'smudge'});expect(isBrushLibrary(library192(d))).toBe(true);expect(isColorSmudge193Wash(d)).toBe(true)

@@ -1,10 +1,19 @@
 import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
+import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
+import {isPixelModuloMode,type PixelModuloMode} from './brushPixelModulo.js'
+/** #872: other RGBA8 GenericSC/HSL/binary ops reused from the Pixel brushBlend bank.
+ * Modulo (lookup table) and SAI (GenericSCAlpha) stay Wash merge ops only. */
+export type ColorSmudgeForeground872 = Exclude<MarkerComposite, PixelModuloMode | 'luminositySAI' | 'softLightPhotoshop' | 'copy' | 'behind' | 'greater' | 'dissolve'>
+const NOT_FOREGROUND872:readonly string[]=['luminositySAI','softLightPhotoshop','copy','behind','greater','dissolve']
+export function isColorSmudgeForeground872(v:unknown):v is ColorSmudgeForeground872 { return isMarkerComposite(v)&&!isPixelModuloMode(v)&&!NOT_FOREGROUND872.includes(v) }
 /** 'alphaDarken' is the Wash-only colour-rate op (Krita's indirect painter op). */
-export type ColorSmudgeComposite193 = BrushBlendMode | 'dodge' | 'burn' | 'grainMerge' | 'grainExtract' | 'negation' | 'erase' | 'parallel' | 'behind' | 'alphaDarken'
+export type ColorSmudgeComposite193 = BrushBlendMode | 'dodge' | 'burn' | 'grainMerge' | 'grainExtract' | 'negation' | 'erase' | 'parallel' | 'behind' | 'alphaDarken' | ColorSmudgeForeground872
 export const COLOR_SMUDGE193_COMPOSITES:readonly ColorSmudgeComposite193[]=[...BRUSH_BLEND_MODES,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind']
 /** Wash merge ops outside BrushBlendMode; rendering.blendMode stays 'normal'. */
-export type ColorSmudgeWashComposite193='grainMerge'|'grainExtract'|'negation'|'parallel'|'behind'|'erase'
+export type ColorSmudgeWashComposite193='grainMerge'|'grainExtract'|'negation'|'parallel'|'behind'|'erase'|Exclude<MarkerComposite,'copy'|'softLightPhotoshop'>
+/** Krita Copy merges whole temporary cells; the smudge scratch has no cell model. */
+export function isColorSmudgeWashComposite193(v:unknown):v is ColorSmudgeWashComposite193 { return (COLOR_SMUDGE193_WASH_COMPOSITES as readonly unknown[]).includes(v)||isMarkerComposite(v)&&v!=='copy'&&v!=='softLightPhotoshop' }
 export const COLOR_SMUDGE193_WASH_COMPOSITES:readonly ColorSmudgeWashComposite193[]=['grainMerge','grainExtract','negation','parallel','behind','erase']
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k))
@@ -22,10 +31,10 @@ export function colorSmudge193Structure(v:unknown,policy?:BrushStructurePolicy):
  const m=v.mixer,t=v.tip,b=v.behavior,r=b.rendering
  if(!keys(m,['load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness','washComposite'])||m.load!==0||m.initialLoad!==0||m.strength!==1||!unit(m.pickup)||typeof m.smearAlpha!=='boolean'||!['previousCanvas','projectionCanvas'].includes(String(m.source)))return false
  const wash=obj(r)&&r.accumulation==='alphaDarken'
- if(typeof m.colorRateComposite!=='string'||!(wash?['alphaDarken']:COLOR_SMUDGE193_COMPOSITES as readonly string[]).includes(m.colorRateComposite))return false
+ if(typeof m.colorRateComposite!=='string'||!(wash?m.colorRateComposite==='alphaDarken':(COLOR_SMUDGE193_COMPOSITES as readonly string[]).includes(m.colorRateComposite)||isColorSmudgeForeground872(m.colorRateComposite)))return false
  // Lightness stays out: Krita drops interstroke data for indirect strokes.
  if(wash&&(t.material!==undefined||m.paintThickness!==undefined||b.erase===true))return false
- if(m.washComposite!==undefined&&(!wash||!(COLOR_SMUDGE193_WASH_COMPOSITES as readonly string[]).includes(String(m.washComposite))||!obj(r)||r.blendMode!=='normal'))return false
+ if(m.washComposite!==undefined&&(!wash||!isColorSmudgeWashComposite193(m.washComposite)||!obj(r)||r.blendMode!=='normal'))return false
  if(!keys(b,['version',...(stationary?['timing']:[]),'rendering','colorAdjustment','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','erase','falloff','precision'])||!obj(r)||r.mode!=='buildUp'||(wash?!(BRUSH_BLEND_MODES as readonly string[]).includes(String(r.blendMode)):r.accumulation!=='directOver'||r.blendMode!=='normal')||r.wetEdges!==0||r.burntEdges!==0||r.gammaCorrect===true||r.luminance===true)return false
  if(v.flow!==1||v.flowPer!=='stamp'||!Array.isArray(v.flowByPressure)||v.flowByPressure.length<2||!v.flowByPressure.every(p=>Array.isArray(p)&&p.length===2&&unit(p[0])&&p[1]===1))return false
  if(!['round','procedural','bitmap'].includes(String(t.kind))||t.alphaThreshold!==undefined)return false

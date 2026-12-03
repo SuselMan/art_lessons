@@ -772,7 +772,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const marker=op&&op!=='erase'?op:undefined
     const brush:BrushDescriptor={...source,markerComposite:marker,wet:undefined,screentonePx:undefined,tangentNormal:undefined,sketch:undefined,spray:undefined,behavior:{...source.behavior!,dual:undefined,erase:false,rendering:{mode:'buildUp',accumulation:'alphaDarken',blendMode,wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
     let extended:{program:WebGLProgram;uniforms:Uniforms;position:number}|undefined
-    if(marker)this.prepareCompositeEffects(markerCompositeProgram(marker)==='native194')
+    if(marker&&markerCompositeProgram(marker)==='greater198')this.prepareGreaterComposite198()
+    else if(marker&&isPixelModuloMode(marker))this.preparePixelModulo(marker)
+    else if(marker)this.prepareCompositeEffects(markerCompositeProgram(marker)==='native194')
     else if(blendMode==='hardMixPhotoshop'||blendMode==='kritaHardMix'){this.prepareCompositeEffects();extended=this.extendedComposite}
     this.protectTextures(['g:cloud','g:grit'])
     this.presentStrokeTile(tile,bounds,original,coverage,coverage,brush,opacity,0,undefined,extended,undefined,0,op==='erase')
