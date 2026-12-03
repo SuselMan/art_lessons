@@ -172,7 +172,7 @@ class KritaTilt215(unittest.TestCase):
    h=d['behavior']['colorAdjustment']['hue']
    validate_portable_dynamics([h])
    self.assertEqual((h['combine']['mode'],h['combine']['constant']),('sum',.25))
-   self.assertEqual([c['control'] for c in h['combine']['scaling']],['kritaXTiltDegrees','pressure'])
+   self.assertEqual([c['control'] for c in h['combine']['scaling']],['pressure','kritaXTiltDegrees'])
  def test_rotation_kpp(self):
   options='<param name="PressureRotation">true</param><param name="RotationSensor"><![CDATA[<params id="xtilt"/>]]></param>'
   with tempfile.TemporaryDirectory() as tmp:

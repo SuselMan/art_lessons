@@ -2607,6 +2607,7 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
             notes.append(compatibility('ratioDynamics','Native local-Y ratio and independent sensors retained; Grafetto minimum roundness .02 and maximum aspect20 approximate near-zero native ratios.'))
     rotation_decoded=False
     rotation_static=False
+    root_pixel_pen = engine == 'paintbrush' and depth == 0 and not enabled(params.get('MaskingBrush/Enabled'))
     if enabled(params.get('PressureRotation'))and not enabled(params.get('RotationUseCurve','true')):
         # Native checked Rotation with UseCurve=false has no sensor components:
         # rotationLikeValue returns zero, apply maps it to a half-turn.
@@ -2675,8 +2676,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1 and 1<=len(rotation_sensors)<=16
-            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled'))else()) for node in rotation_sensors)):
-        controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=engine=='paintbrush'and depth==0 and not enabled(params.get('MaskingBrush/Enabled')))
+            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if root_pixel_pen else()) for node in rotation_sensors)):
+        controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=root_pixel_pen)
         if len(controls)==len(rotation_sensors):
             ordered = ordered_sensor_controls((node.get('id') for node in rotation_sensors), controls)
             additive = [{**c, **({'control':'tiltDirection'} if name == 'ascension' else {})}
@@ -2690,8 +2691,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and depth==0 and enabled(params.get('PressureRotation'))and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1
             and 1<=len(rotation_sensors)<=16 and sum(node.get('id')=='drawingangle'for node in rotation_sensors)==1
-            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('perspective',))for node in rotation_sensors)):
-        local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input)
+            and all(node.get('id')in('drawingangle','fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+(('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get() or _DEFORM_ROTATION.get() else('rotation','tangentialpressure','perspective') if root_pixel_pen else('perspective',))for node in rotation_sensors)):
+        local=[];controls=sensor_controls(params,'Rotation',local,allow_time=timed_input,allow_recorded_pen=root_pixel_pen)
         if len(controls)==len(rotation_sensors)and not any(n['status']=='unsupported'for n in local):
             index=next(i for i,node in enumerate(rotation_sensors)if node.get('id')=='drawingangle');node=rotation_sensors[index]
             offset=drawing_angle_offset(node);locked=drawing_angle_flag(node,'lockedAngleMode')
