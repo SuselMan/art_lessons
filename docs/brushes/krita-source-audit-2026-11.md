@@ -35,6 +35,32 @@
 
 Исходные точки для повторной сверки: [движки Krita](https://github.com/KDE/krita/tree/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops), [композитные операции](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/libs/pigment/compositeops/KoCompositeOps.h), [фильтры](https://github.com/KDE/krita/tree/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/filters) и [импортёр Grafetto](https://github.com/SuselMan/art_lessons/tree/979803b5dbe426820e95bcb22e2063a5474a639f/scripts/brush-import).
 
+### Общие опции по пути исполнения
+
+Таблица сопоставляет конструкторы и точки потребления Krita с действующими маршрутами Grafetto. «Rate» означает отдельную кривую движка. Роль общего таймера, включая обновление шага без отпечатка и исключения для неподвижного пера, описана в [карте исполнения таймера](../../scripts/brush-import/NATIVE_TIMING195.md). Дочерняя кисть — отдельный Pixel-движок, поэтому собственные опции основной кисти и параметры её маски сверяются отдельно.
+
+| Движок | Потребление в закреплённой Krita | Маршрут Grafetto |
+| --- | --- | --- |
+| Pixel | Size, Ratio, Rotation, Scatter, Spacing, Sharpness, Softness, LightnessStrength, Rate, отдельные Opacity и Flow; цвет из выбранного ColorSource; маска строится вторым paintop. | `krita_import.py` → `DabSystem` → `BrushPainter`; отдельные полезные данные наконечника, цвета и маски. |
+| Color Smudge | Size, Ratio, Rotation, Scatter, Spacing, Opacity, Rate, градиент, SmudgeRate, ColorRate, PaintThickness, SmudgeRadius; выбор источника по MergedPaint и типу наконечника. | `krita_import.py` → `DabSystem` → `SmudgePainter`; смена источника и независимые кривые через mixer. |
+| Clone | Size, Rotation, Opacity; источник и координаты задаёт Copy/Healing, текстура относится к покрытию отпечатка. | Импорт Clone в `krita_import.py`; обычный Copy и Healing используют захваченный источник в `BrushBehaviorPainter`. |
+| Filter | Size и Rotation, профиль наконечника и текстура; альфа отпечатка ограничивает область применения выбранного фильтра. | `native_filter192.py` и импорт Filter → `BrushBehaviorPainter`; фильтр читает область исходных тайлов. |
+| Deform | Size, Rotation, Opacity, Rate; собственный источник и режим деформации. Старый useMovementPaint без современного флага включает только таймер инструмента. | `krita_deform.py`, таймер в `native_timing195.py`, деформация и источник в `BrushBehaviorPainter`. |
+| Hatching | Size, Opacity, Angle, Crosshatching, Separation, Thickness; наконечник ограничивает линии. Brush Texture применяется к его покрытию. | `krita_hatching.py` → геометрия штриховки и покрытие в `BrushBehaviorPainter`. |
+| Tangent Normal | Size, Rotation, Scatter, Spacing, Softness, Sharpness, Opacity, Flow, Rate; каналы цвета задаёт TangentTilt. Для наконечника 1×1 возможна отдельная линия Sharpness. | `krita_tangent_normal.py` → `DabSystem` / `BrushBehaviorPainter`; есть отдельная ветка 1×1. |
+| Spray | Size, Rotation, Opacity, Rate; собственные шаг, цвет и динамика частиц. Наконечник или изображение выстраивают частицу, а не весь отпечаток. | `krita_spray.py` → `SprayRequestPainter`; путь источника различает захват слоя, цвет и RGBA-изображение. |
+| Sketch | Size и Rotation задают маску отбора старых точек; Opacity применяется к линии, Density, Line width и Offset scale имеют отдельные кривые; Rate используется для одноточечных запросов. | `krita_sketch.py` → `DabSystem` и режим Sketch в `BrushBehaviorPainter`; маска используется как условие отбора. |
+| Bristle | Size, Rotation и Opacity действуют на отрезок; параметры Bristle и Ink определяют линии щетинок и расход. | `krita_bristle.py` → режим Bristle в `BrushBehaviorPainter`. |
+| Curve | Opacity линии и независимые Line width и Curves opacity; ширина линии и прозрачность кривой умножаются на собственные параметры. | `krita_curve.py` → режим Curve в `BrushBehaviorPainter`. |
+| Grid | Размер и шаг ячейки из Grid, нажим для деления, собственные Shape и Color. | `krita_grid.py` → режим Grid; параметры прототипа кисти не подменяют свойства сетки. |
+| Particle | Собственный симулятор частиц и Rate; движение и удержание пера по-разному попадают в отбор запросов. | `krita_particle.py` → `DabSystem` и пути Particle в `BrushBehaviorPainter`. |
+| Experiment | Собственные свойства формы и взаимодействие с отрезками, включая вызов линии таймером. | `krita_experiment.py` → режим Experiment. |
+| Round Marker | Size и Spacing; заполнение и разность кругов в KisMarkerPainter. Painter symmetry управляется холстом. | `krita_round.py` → Round Marker; скопированные Brush Mirror и Texture не включают эффекты. |
+| MyPaint | Кривые базовых настроек и входы libmypaint, цвет и внешний erase задаёт хост; собственного Rate нет. | `MyPaintStrokePainter` и WASM libmypaint; хост ведёт время, передаёт координаты, нажим и наклон. |
+| Dyna (3.1.0) | Собственная физика, линия и условный второй круг, Build-up/Wash; legacy AirbrushOption задаёт интервал в миллисекундах. | `krita_dyna.py` и режим Dyna; [геометрия и настройки](krita-dyna-second-circle-872.md). |
+
+Для наследников `KisBrushBasedPaintOp` сам конструктор читает Texture, Brush Mirror и Precision. Итог зависит от того, вызывают ли конкретные ветки получение отпечатка и применяют ли эти опции. У Grid, Experiment и Round Marker собственный рендер, а у Spray и Sketch собственное чтение ресурса наконечника. Глобальная симметрия художника и зеркалирование отпечатка по датчику остаются разными путями. Для текстур и цветовых пространств действуют ограничения соответствующих пунктов #872. Сравнение фактических мазков и повторного воспроизведения остаётся в разделе общего прогона.
+
 ## Булевы флаги датчиков
 
 Для 31 имени опции составлен план проверки по десяти группам условий: размер/поворот/разброс, opacity/flow, форма и шаг, цвет, текстура, Smudge, таймер, опции Sketch, opacity Curve и опции Hatching. Это группировка путей, а не 31 подтверждённый дефект. В [Krita](https://github.com/KDE/krita/blob/bd6e8d061d2f0388c5b10278786cf0fe62e3135f/plugins/paintops/libpaintop/KisKritaSensorPack.cpp#L120) проверяемая опция читает флаг `Pressure`; Opacity и Flow не отключаются флагом Pressure. В [импортёре Grafetto](https://github.com/SuselMan/art_lessons/blob/979803b5dbe426820e95bcb22e2063a5474a639f/scripts/brush-import/krita_import.py#L404) есть дополнительные условия и ограниченные явные отказы.
