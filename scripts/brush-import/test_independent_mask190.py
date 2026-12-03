@@ -58,13 +58,17 @@ class IndependentMask190Tests(unittest.TestCase):
     self.assertEqual(material['kind'],kind)
     self.assertIn('alpha',material)
     self.assertIn('eraseAlpha',material)
- def test_child_keeps_its_own_sharpness_and_spacing_dynamics(self):
+ def test_child_keeps_its_own_tip_and_spacing_dynamics(self):
   with tempfile.TemporaryDirectory() as tmp:
    _,catalog=native(tmp,{
       'MaskingBrush/Preset/PressureSharpness':'true',
       'MaskingBrush/Preset/SharpnessUseCurve':'true',
       'MaskingBrush/Preset/SharpnessValue':'.6',
       'MaskingBrush/Preset/SharpnessSensor':'<params id="pressure"/>',
+      'MaskingBrush/Preset/PressureSoftness':'true',
+      'MaskingBrush/Preset/SoftnessUseCurve':'true',
+      'MaskingBrush/Preset/SoftnessValue':'.8',
+      'MaskingBrush/Preset/SoftnessSensor':'<params id="pressure"/>',
       'MaskingBrush/Preset/PressureSpacing':'true',
       'MaskingBrush/Preset/SpacingUseCurve':'true',
       'MaskingBrush/Preset/SpacingValue':'.75',
@@ -76,6 +80,9 @@ class IndependentMask190Tests(unittest.TestCase):
    self.assertNotIn('alphaThreshold',root['tip'])
    self.assertEqual(child['tip']['alphaThreshold'],{'value':.6,'softness':0})
    self.assertEqual(child['behavior']['modulations']['sharpness'][0]['control'],'pressure')
+   self.assertNotIn('softness',root['behavior'])
+   self.assertEqual(child['behavior']['softness'],.8)
+   self.assertEqual(child['behavior']['modulations']['softness'][0]['control'],'pressure')
    self.assertNotIn('dynamics',root['behavior']['spacing'])
    self.assertEqual(child['behavior']['spacing']['dynamics'][0]['control'],'pressure')
    self.assertAlmostEqual(child['behavior']['spacing']['coefficient'],.075)

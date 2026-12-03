@@ -44,6 +44,9 @@ def component190(d,root=False,revision=190):
         targets={'size','angle','roundness','scatter','flow','opacity'}
         if texture is not None:targets.add('grainDepth')
         if isinstance(threshold,dict):targets.add('sharpness')
+        profile=tip.get('profile')
+        if isinstance(profile,dict) and profile.get('kind') in ('standard','radialCurveSoftness','curveRectangleSoftness'):targets.add('softness')
+        if isinstance(tip.get('material'),dict) and tip['material'].get('kind')=='lightness':targets.add('lightnessStrength')
         for section in('dynamics','modulations'):
             if section in b and(not isinstance(b[section],dict)or set(b[section])-targets):return False
     def strict(v):
