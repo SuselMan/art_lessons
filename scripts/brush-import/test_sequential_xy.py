@@ -39,21 +39,20 @@ class SequentialXYTests(unittest.TestCase):
         validate_policy(descriptor)
         self.assertNotIn('sequentialRandom', self.brush({**params, **PARAMS})['descriptor']['behavior'])
 
-    def test_root_pixel_fuzzy_combines_with_pressure(self):
+    def test_root_pixel_fuzzy_combines_with_pressure_and_fuzzy_stroke(self):
         descriptor = self.brush({
             'brush_definition': PARAMS['brush_definition'],
             'PaintOpAction': '1',
             'PressureOpacity': 'true', 'OpacityUseCurve': 'true',
-            'OpacitySensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/></params>',
+            'OpacitySensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/><ChildSensor id="fuzzystroke"/></params>',
             'PressureFlow': 'true', 'FlowUseCurve': 'true', 'FlowSensor': '<params id="pressure"/>',
         })['descriptor']
         behavior = descriptor['behavior']
         self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         validate_policy(descriptor)
-        self.assertCountEqual(
-            [leaf['control'] for leaf in behavior['modulations']['opacity'][0]['combine']['scaling']],
-            ['pressure', 'random'],
-        )
+        expression = behavior['modulations']['opacity'][0]['combine']
+        self.assertEqual([leaf['control'] for leaf in expression['scaling']], ['pressure'])
+        self.assertEqual([leaf['control'] for leaf in expression['additive']], ['random', 'strokeRandom'])
 
     def test_fuzzy_opacity_can_follow_deterministic_size_but_not_fuzzy_size(self):
         params = {

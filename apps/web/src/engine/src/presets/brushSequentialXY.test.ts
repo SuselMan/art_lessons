@@ -138,7 +138,7 @@ describe('sequential Pixel opacity and flow', () => {
         spacing: brush.behavior!.spacing,
         modulations: {
           opacity: [{control:'off', minimum:0, jitter:0, combine:{
-            mode:'product', scaling:[pressure, fuzzy], additive:[],
+            mode:'product', scaling:[pressure], additive:[fuzzy],
           }}],
           flow: [pressure],
         },
@@ -149,7 +149,7 @@ describe('sequential Pixel opacity and flow', () => {
     const stroke = state(input)
     const random = new KritaRandomSource(seeds.sequentialSeed)
     const [stamp] = behaviorStampsForDab(pixel,input,stroke,rgb)
-    expect(stamp.opacityScale).toBe(.5 * random.generateNormalized())
+    expect(stamp.opacityScale).toBeCloseTo(.5 * random.generateNormalized(), 14)
     expect(stamp.flowScale).toBe(.5)
     expect(stroke.sequentialRandom).toEqual(random.snapshot())
   })

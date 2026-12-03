@@ -770,8 +770,10 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     }
   }
   const fuzzyResponse = (target: 'opacity' | 'flow') => {
-    const control = behavior?.modulations?.[target]?.[0]
-    return options.geometryOnly || !control ? 1 : brushDynamicValue(control, directionalDab, state, 0, undefined, () => nextSequentialRandom(state))
+    if (options.geometryOnly) return 1
+    const draw = () => nextSequentialRandom(state)
+    return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
+      value * brushDynamicValue(control, directionalDab, state, 0, undefined, draw), 1)
   }
   const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
