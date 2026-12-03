@@ -7,7 +7,7 @@ def animated_alpha_child184_scope(v):
  if not isinstance(a,dict) or not valid_pipe_cells(a)or dual.get('blendMode')not in('multiply','subtract','darken','hardMixSofterPhotoshop','hardMixPhotoshopAlpha')or t.get('kind')!='bitmap'or 'imageSampling'in t or not(a.get('mode')=='random'if v['version']==185 else a.get('mode')in('constant','incremental','pressure'))or set(a)-{'nativePipeCells','mode','frames','rank'}:return False
  frames=a.get('frames')
  if not isinstance(frames,list)or not 2<=len(frames)<=(1024 if a['mode']=='random' else 256) or frames[0]!=t.get('mask')or any(not isinstance(x,str)or re.fullmatch(r'asset:[a-f0-9]{64}',x)is None for x in frames):return False
- if a['mode']=='pressure':
+ if a['mode']=='pressure' or a['mode'] in ('incremental','random') and 'nativePipeCells' in a:
   if type(a.get('rank'))is not int or not 1<=a['rank']<=2147483647:return False
  elif 'rank'in a:return False
  from dual_mask168 import static_pixel_alpha_dual168_scope

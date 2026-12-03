@@ -57,20 +57,19 @@ export function isOriginalRgbaGih119(value:unknown):boolean{
 function hasEqualSensorPolicy(t:Record<string,unknown>,b:Record<string,unknown>,geometry=false):boolean{
  const a=t.animation as Record<string,unknown>,frames=a.frames as unknown[]
  if(!validGihCellCount(a.nativePipeCells,a.mode)||frames[0]!==t.mask||Object.keys(a).some(k=>![...['mode','frames','rank','cursorPolicy','roundingPolicy','dimensions','randomPolicy','nativePipeCells'],...(geometry?['geometry']:[])].includes(k)))return false
- const dims=a.mode==='dimensions'?a.dimensions:undefined,integerRank=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=2&&v<=256
+ const dims=a.mode==='dimensions'?a.dimensions:undefined,integerRank=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=2&&v<=2147483647
  if(a.mode==='dimensions'){
   if(a.rank!==undefined||!Array.isArray(dims)||dims.length<2||(dims.length>5||dims.length===5&&(dims[4]?.mode!=='angular'||dims[4]?.rank!==1||dims.slice(0,4).some(axis=>axis?.mode==='angular')))||!dims.every(v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&['constant','pressure','velocity','angular','xtilt','ytilt','random','incremental'].includes(String(v.mode))&&(integerRank(v.rank)||(v.rank===1&&['constant','pressure','incremental','random','angular','xtilt','ytilt','velocity'].includes(String(v.mode))))))return false
   const product=dims.reduce((n,v)=>n*Number(v.rank),1)
-  const rankOne=dims.some(v=>v.rank===1)
-  if(dims.every(v=>v.mode==='constant')||product>(rankOne?1024:256)||a.nativePipeCells===undefined&&frames.length>product+(rankOne?dims[0].rank-1:0))return false
+  if(dims.every(v=>v.mode==='constant')||a.nativePipeCells===undefined&&(product>1024||frames.length>product+dims[0].rank-1))return false
  }else{
-  const unranked=a.mode==='incremental'||a.mode==='random'
+  const sequenced=a.mode==='incremental'||a.mode==='random'
   if(a.dimensions!==undefined||a.randomPolicy!==undefined)return false
-  if(unranked){
-   if(a.rank!==undefined)return false
+  if(sequenced){
+   if(a.nativePipeCells===undefined?a.rank!==undefined:typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>2147483647)return false
   }else if(a.mode==='pressure'||a.mode==='velocity'){
-   if(typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>(a.mode==='pressure'?2147483647:256)||a.nativePipeCells===undefined&&frames.length>a.rank)return false
-  }else if(!integerRank(a.rank)||a.nativePipeCells===undefined&&frames.length>Number(a.rank))return false
+   if(typeof a.rank!=='number'||!Number.isInteger(a.rank)||a.rank<1||a.rank>2147483647)return false
+  }else if(!integerRank(a.rank))return false
  }
  const uses=(mode:string)=>a.mode===mode||Array.isArray(dims)&&dims.some(v=>v.mode===mode),angular=uses('angular'),tilt=uses('xtilt')||uses('ytilt'),random=a.mode==='dimensions'&&uses('random')
  if(angular?a.cursorPolicy!=='first-request-v1'&&a.cursorPolicy!=='stroke-origin-v1':a.cursorPolicy!==undefined)return false
