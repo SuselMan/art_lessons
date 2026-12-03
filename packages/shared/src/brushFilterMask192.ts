@@ -16,7 +16,7 @@ function validDither(d:unknown):boolean {
       && data.values.every(value => integer(value,0,510))
 }
 
-export type FilterComposite192 = 'copy' | 'erase' | BrushBlendMode
+export type FilterComposite192 = 'copy' | 'erase' | 'dissolve' | BrushBlendMode
 export interface FilterMask192Policy {
   maskPolicy: 'native-dab-v1'
   sourcePolicy: 'canonical-begin-v1'
@@ -32,7 +32,7 @@ const FILTER_EXTENDED_MODES = [
   'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
 ] as const
 export function isFilterComposite192(v: unknown): v is FilterComposite192 {
-  return v === 'copy' || v === 'erase' || (BRUSH_BLEND_MODES as readonly unknown[]).includes(v)
+  return v === 'copy' || v === 'erase' || v === 'dissolve' || (BRUSH_BLEND_MODES as readonly unknown[]).includes(v)
     || (FILTER_EXTENDED_MODES as readonly unknown[]).includes(v)
     || (isMarkerComposite(v) && rgbBlendCode(v) > 0)
 }

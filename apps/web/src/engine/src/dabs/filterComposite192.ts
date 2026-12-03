@@ -1,22 +1,29 @@
 import { isFilterComposite192, isPixelModuloMode, rgbBlendCode, type BrushDescriptor, type PixelModuloMode } from '@grafetto/shared'
 import { usesNativeFilterMask } from '../presets/nativeBrushFeatures'
-import { createBrushBlendGLSL, MODULO_BLEND_GLSL } from '../raster/brushBehaviorShaders'
+import { createBrushBlendGLSL, DISSOLVE_BYTE_GLSL, MODULO_BLEND_GLSL } from '../raster/brushBehaviorShaders'
 /** Values belong to validated descriptor192; old fixed-selection COPY is -1. */
 export function filterComposite192Code(brush:BrushDescriptor):number {
  const filter=brush.filter
  if(!usesNativeFilterMask(brush)||!filter||!('composite'in filter))return -1
  if(filter.composite==='copy')return -1
  if(filter.composite==='erase')return -2
+ if(filter.composite==='dissolve')return -3
  if(!isFilterComposite192(filter.composite))throw Error('Invalid Filter192 destination composite')
  return rgbBlendCode(filter.composite)
 }
 export function bindFilterComposite192(
  gl:WebGLRenderingContext, program:WebGLProgram, brush:BrushDescriptor,
  moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>, painterOpacity=1,
+ dissolve?:{seed:number;originX:number;originY:number},
 ):void {
  const code=filterComposite192Code(brush)
  gl.uniform1f(gl.getUniformLocation(program,'u_filterComposite'),code)
  if(code===119||code===120)gl.uniform1f(gl.getUniformLocation(program,'u_filterPainterOpacity'),painterOpacity)
+ if(code===-3){
+   if(!dissolve)throw Error('Missing captured Filter Dissolve seed')
+   gl.uniform1f(gl.getUniformLocation(program,'u_filterDissolveSeed'),dissolve.seed%4093)
+   gl.uniform2f(gl.getUniformLocation(program,'u_filterDissolveOrigin'),dissolve.originX%4093,dissolve.originY%4093)
+ }
  const filter=brush.filter
  if(code!==92||!filter||!('composite' in filter)||!isPixelModuloMode(filter.composite))return
  const texture=moduloTables?.get(filter.composite)
@@ -30,9 +37,17 @@ export function filterSourceOver192(brush:BrushDescriptor):number {
 }
 export const FILTER_COMPOSITE192_GLSL=`uniform float u_filterComposite;
 uniform float u_filterPainterOpacity;
+uniform float u_filterDissolveSeed;
+uniform vec2 u_filterDissolveOrigin;
+${DISSOLVE_BYTE_GLSL}
 ${createBrushBlendGLSL()}
 ${MODULO_BLEND_GLSL}
-vec4 filterSelection(vec4 current,vec4 filtered,float mask){
+vec4 filterSelection(vec4 current,vec4 filtered,float mask,vec2 pixel){
+ if(u_filterComposite< -2.5){
+   float threshold=floor(filtered.a*mask*255.+.5);
+   float value=dissolveByte(u_filterDissolveOrigin+pixel,u_filterDissolveSeed);
+   return threshold>0.&&value<=threshold?vec4(filtered.rgb/filtered.a,1.):current;
+ }
  if(u_filterComposite< -1.5)return current*(1.-filtered.a*mask);
  if(u_filterComposite< -.5)return mix(current,filtered,mask);
  float alpha=filtered.a*mask;vec3 pigment=filtered.a>0.?filtered.rgb/filtered.a:vec3(0.);

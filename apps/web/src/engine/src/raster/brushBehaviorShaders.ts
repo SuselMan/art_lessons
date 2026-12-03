@@ -494,6 +494,15 @@ void main() {
 
 /** One opt-in renderer capability. The immutable legacy shader text is kept
  * intact; both variants derive geometry and sampling from shared templates. */
+export const DISSOLVE_BYTE_GLSL = `float dissolveByte(vec2 pixel, float seed) {
+  vec2 q=mod(floor(pixel),4093.0);
+  float x=mod(q.x+seed,4093.0),y=mod(q.y+seed*3.0,4093.0);
+  float n=mod(mod(x*x,4093.0)+mod(1237.0*y,4093.0)+mod(seed*31.0,4093.0),4093.0);
+  n=mod(mod(n*n,4093.0)+mod(193.0*x,4093.0)+mod(17.0*y,4093.0),4093.0);
+  return floor(n*256.0/4093.0);
+}
+`
+
 /** One opt-in composite family; historical shader literals stay byte-identical. */
 export function createBrushCompositeFragment(extendedBlend=false,native194=false,greater198=false):string {
   if(greater198){
@@ -502,9 +511,7 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
     // applied to the original layer only after the Pixel wash has accumulated.
     // Float and colour-space rounding are intentionally approximate.
     const greater=` if(u_blend>32.5){
-      vec2 q=mod(floor(world+u_dissolveOrigin),4093.0);float x=mod(q.x+u_dissolveSeed,4093.0),y=mod(q.y+u_dissolveSeed*3.0,4093.0);
-      float n=mod(mod(x*x,4093.0)+mod(1237.0*y,4093.0)+mod(u_dissolveSeed*31.0,4093.0),4093.0);n=mod(mod(n*n,4093.0)+mod(193.0*x,4093.0)+mod(17.0*y,4093.0),4093.0);
-      float value=floor(n*256.0/4093.0);gl_FragColor=alpha>0.0&&value<=floor(alpha*255.0)?vec4(pigment,1.0):base;return;
+      float value=dissolveByte(world+u_dissolveOrigin,u_dissolveSeed);gl_FragColor=alpha>0.0&&value<=floor(alpha*255.0)?vec4(pigment,1.0):base;return;
     }
     if(u_blend>31.5){
       float oldAlpha=base.a;
@@ -515,7 +522,7 @@ export function createBrushCompositeFragment(extendedBlend=false,native194=false
       gl_FragColor=vec4(mix(base.rgb,pigment,amount),outAlpha);return;
     }
     vec3 b=base.rgb/max(base.a,0.00392157);`
-    return BRUSH_COMPOSITE_FRAG.replace('uniform float u_erase;', 'uniform float u_erase;uniform vec2 u_dissolveOrigin;uniform float u_dissolveSeed;').replace(' vec3 b=base.rgb/max(base.a,0.00392157);',greater)
+    return BRUSH_COMPOSITE_FRAG.replace('precision highp float;','precision highp float;\n'+DISSOLVE_BYTE_GLSL).replace('uniform float u_erase;', 'uniform float u_erase;uniform vec2 u_dissolveOrigin;uniform float u_dissolveSeed;').replace(' vec3 b=base.rgb/max(base.a,0.00392157);',greater)
   }
   if(native194){
     const bank=createBrushBlendGLSL().replace('vec3 brushBlend(','vec3 nativeBlendBase194(')+`\nvec3 brushBlend(vec3 d,vec3 s,float mode){if(mode<27.5)return nativeBlendBase194(d,s,mode);vec3 du=floor(clamp(d,0.0,1.0)*255.0+0.5),su=floor(clamp(s,0.0,1.0)*255.0+0.5);return mode<28.5?clamp(du+su-127.0,0.0,255.0)/255.0:mode<29.5?clamp(du-su+127.0,0.0,255.0)/255.0:(255.0-abs(255.0-su-du))/255.0;}\n`;
