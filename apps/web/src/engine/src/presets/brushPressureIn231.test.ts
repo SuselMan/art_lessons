@@ -32,3 +32,21 @@ it('replays the maximum pressure as texture depth across chunk boundaries',()=>{
  const run=(chunk:number)=>{let state=beginBrushBehavior(dab);const result:number[]=[];for(let i=0;i<inputs.length;i+=chunk){state=structuredClone(state);for(const p of unpackDabs(packDabs(inputs.slice(i,i+chunk))))result.push(behaviorStampsForDab(b,p,state,[1,0,0])[0].grainDepth)}return result}
  expect(run(1)).toEqual(run(3));expect(run(3)[0]).toBeCloseTo(.25,4);expect(run(3).slice(1)).toEqual([1,1])
 })
+
+it('uses the maximum recorded pressure as a Rotation scaling input',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'))
+ brush.version=231
+ brush.tip.angle=0
+ brush.behavior={version:2,rotation:{follow:0,random:'none',composition:{
+  strength:.5,additive:[],scaling:[{control:'pressureIn',minimum:0,jitter:0}],
+ }}}
+ const inputs=unpackDabs(packDabs([dab,{...dab,x:2,pressure:1,t:1},{...dab,x:3,t:2}]))
+ let state=beginBrushBehavior(inputs[0])
+ const angles=inputs.map(input=>{
+  state=structuredClone(state)
+  return behaviorStampsForDab(brush,input,state,[1,0,0])[0].angle
+ })
+ expect(angles[0]).toBeCloseTo(-.75*Math.PI,4)
+ expect(angles[1]).toBeCloseTo(-1.5*Math.PI,4)
+ expect(angles[2]).toBeCloseTo(angles[1],4)
+})

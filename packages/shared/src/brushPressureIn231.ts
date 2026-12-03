@@ -26,6 +26,15 @@ export function hasPixelPressureIn231Scope(value:unknown):boolean {
    found++
   }
  }
+ const rotation=b.rotation
+ const composition=obj(rotation)?rotation.composition:undefined
+ if(obj(composition)&&Array.isArray(composition.scaling)){
+  const pressureCount=composition.scaling.filter(leaf=>obj(leaf)&&leaf.control==='pressureIn').length
+  if(pressureCount){
+   if(pressureCount!==1||composition.absolute!==undefined)return false
+   found+=pressureCount
+  }
+ }
  if(value.texture!==undefined){const texture=value.texture;if(!obj(texture)||!obj(texture.application)||!['multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop'].includes(String(texture.application.mode))||texture.material!==undefined||texture.eraseId!==undefined||!Array.isArray(modulations.grainDepth)||!modulations.grainDepth.some(c=>obj(c)&&c.control==='pressureIn'))return false}
  else if(modulations.grainDepth!==undefined)return false
  const count=(x:unknown):number=>Array.isArray(x)?x.reduce((n,v)=>n+count(v),0):obj(x)?(x.control==='pressureIn'?1:0)+Object.values(x).reduce<number>((n,v)=>n+count(v),0):0

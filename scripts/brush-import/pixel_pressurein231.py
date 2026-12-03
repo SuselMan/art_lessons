@@ -26,6 +26,16 @@ def pixel_pressurein231_scope(d):
         if isinstance(v,dict):return int(v.get('control')=='pressureIn')+sum(count(x) for x in v.values())
         return sum(count(x) for x in v) if isinstance(v,list) else 0
     found=sum(pressurein_modulation(c) for v in m.values() for c in v)+sum(x.get('control')=='pressureIn' for c in color.values() for x in c['combine'].get('scaling',[]) if isinstance(x,dict))
+    rotation = b.get('rotation')
+    if isinstance(rotation, dict) and isinstance(rotation.get('composition'), dict):
+        composition = rotation['composition']
+        scaling = composition.get('scaling', [])
+        if isinstance(scaling, list):
+            pressure_count = sum(isinstance(c, dict) and c.get('control') == 'pressureIn' for c in scaling)
+            if pressure_count:
+                if pressure_count != 1 or 'absolute' in composition:
+                    return False
+                found += pressure_count
     if 'texture'in d:
         texture=d['texture'];application=texture.get('application') if isinstance(texture,dict) else None
         if not isinstance(application,dict) or application.get('mode')not in ('multiply','subtract','darken','overlay','colorDodge','colorBurn','linearDodge','linearBurn','hardMixPhotoshop','hardMixSofterPhotoshop') or 'material'in texture or 'eraseId'in texture or not any(c.get('control')=='pressureIn' for c in m.get('grainDepth',[])):return False

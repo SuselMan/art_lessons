@@ -71,6 +71,14 @@ class TimingTests(unittest.TestCase):
    with self.assertRaises(ValueError):
     convert.validate_portable_dynamics([{**control,'period':length}])
 
+ def test_pixel_rotation_imports_max_pressure_as_a_scaling_sensor(self):
+  p={'PressureRotation':'true','RotationSensor':'<params id="pressurein"/>'}
+  d=self.brush(p)['descriptor']
+  self.assertEqual(d['version'],231)
+  rotation=d['behavior']['rotation']['composition']
+  self.assertEqual(rotation['additive'],[])
+  self.assertEqual([leaf['control'] for leaf in rotation['scaling']],['pressureIn'])
+
  def test_nonpainting_random_refresh_requires_a_source_event_contract(self):
   for option in ('Size','Rotation','Spacing'):
    p={'PaintOpSettings/isAirbrushing':'true','Pressure'+option:'true',option+'Sensor':'<params id="fuzzy"/>'}

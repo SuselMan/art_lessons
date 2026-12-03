@@ -2630,6 +2630,9 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         notes.append(compatibility('RotationConstant','Checked Rotation with a disabled sensor curve retains its native constant half-turn; saved sensor data is inactive.','supported'))
     if enabled(params.get('PressureRotation')) and enabled(params.get('RotationUseCurve','true')):
         rotation_sensors=sensor_nodes(params, 'Rotation', xml)
+        rotation_pressure_in = root_pixel_pen and all(
+            node.get('id') not in ('rotation', 'tangentialpressure', 'fuzzy') for node in rotation_sensors
+        )
         strength=numeric(params.get('RotationValue'),1)
         # A single additive direction sensor: C(u) is evaluated BEFORE the
         # native additive conversion and strength. Angle offsets are modulo2pi.
@@ -2689,8 +2692,8 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
     if (not rotation_decoded and enabled(params.get('PressureRotation'))
             and enabled(params.get('RotationUseCurve','true'))
             and -1<=strength<=1 and 1<=len(rotation_sensors)<=16
-            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if root_pixel_pen else()) for node in rotation_sensors)):
-        controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=root_pixel_pen)
+            and all(node.get('id') in ('fuzzy','fuzzystroke','ascension','pressure','declination','xtilt','ytilt','speed','time','fade','distance')+ (('rotation','tangentialpressure','pressurein','perspective')if COMPONENT190.get()or _ADAPTER_SENSORS.get()and not depth else('rotation','tangentialpressure','perspective')if root_pixel_pen else()) + (('pressurein',) if rotation_pressure_in else ()) for node in rotation_sensors)):
+        controls=sensor_controls(params,'Rotation',notes,allow_time=timed_input,allow_recorded_pen=root_pixel_pen,allow_pressure_in=rotation_pressure_in)
         if len(controls)==len(rotation_sensors):
             ordered = ordered_sensor_controls((node.get('id') for node in rotation_sensors), controls)
             additive = [{**c, **({'control':'tiltDirection'} if name == 'ascension' else {})}
@@ -3634,13 +3637,16 @@ def _preset_impl(data, name, catalog, external, depth=0, *, _masking_painter=Fal
         if c.get('control')=='pressureIn' or any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))
     ]
     pressurein_colors=[key for key,c in behavior.get('colorAdjustment',{}).items() if any(x.get('control')=='pressureIn' for x in c.get('combine',{}).get('scaling',[]))]
-    if (pressurein_controls or pressurein_colors) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
+    pressurein_rotation = any(c.get('control') == 'pressureIn' for c in behavior.get('rotation', {}).get('composition', {}).get('scaling', []))
+    if (pressurein_controls or pressurein_colors or pressurein_rotation) and not COMPONENT190.get() and not _ADAPTER_SENSORS.get():
         old_version=d['version'];d['version']=231
         if old_version<188 and pixel_pressurein231_scope(d):
             note=compatibility('pressureIn231','The maximum pressure of recorded requests is retained per stroke; source-event history and native rendering require comparison.')
             notes.append(note);warnings.append(note['feature']+': '+note['detail'])
         else:
             d['version']=old_version
+            if pressurein_rotation:
+                del behavior['rotation']['composition']
             for key,c in pressurein_controls:
                 group=c.get('combine')
                 if group:
