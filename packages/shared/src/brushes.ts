@@ -1422,25 +1422,32 @@ export function brushRequiresRandomContext(brush: BrushDescriptor): boolean {
 }
 
 
-/** Static round Pixel requests share a stream between Opacity and Flow. */
+/** Static round Pixel requests share a stream across Scatter, Opacity and Flow. */
 function isBrushSequentialOpacityFlowCompatible(brush: BrushDescriptor): boolean {
   const {tip, behavior} = brush
   if (!behavior || brush.version < 33 || brush.model !== 'stamp' || brush.paperInteraction !== 0 ||
       tip.kind !== 'round' || tip.aspect !== 1 || tip.rotation !== 'fixed' ||
       tip.profile?.kind !== 'gaussian' || tip.profile.antialias) return false
-  if (['mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid',
+  if (['mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
     'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite']
     .some(key => brush[key as keyof BrushDescriptor] !== undefined)) return false
   if (['mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry']
     .some(key => tip[key as keyof typeof tip] !== undefined)) return false
-  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput'].includes(key))) return false
+  if (Object.keys(behavior).some(key => !['version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter'].includes(key))) return false
   if (behavior.rendering?.blendMode !== 'normal' ||
       (behavior.spacing?.dynamics ?? []).some(control => !plainPressureControl(control))) return false
+  const scatter = brush.scatter
+  if (scatter || behavior.scatter) {
+    if (!scatter || scatter.count !== 1 || scatter.scale !== 1 ||
+        scatter.sizeJitter !== 0 || scatter.angleJitter !== 0 || scatter.flowJitter !== 0 ||
+        behavior.scatter?.placement !== 'xyUniform' || !behavior.scatter.bothAxes ||
+        behavior.scatter.countJitter !== 0 || (behavior.scatter.roundnessJitter ?? 0) !== 0) return false
+  }
   let draws = 0
   for (const [target, controls] of Object.entries(behavior.modulations ?? {})) {
-    if ((target !== 'size' && target !== 'opacity' && target !== 'flow') || !controls.length) return false
+    if ((target !== 'size' && target !== 'opacity' && target !== 'flow' && !(target === 'scatter' && scatter)) || !controls.length) return false
     const combine = controls[0].combine
-    if (combine && (controls.length !== 1 || controls[0].jitter !== 0 || combine.policy)) return false
+    if (combine && (controls.length !== 1 || controls[0].jitter !== 0 || (combine.policy && !(target === 'scatter' && combine.policy === 'native-scatter-v1')))) return false
     const leaves = combine ? [...combine.scaling, ...combine.additive] : controls
     if (leaves.some(leaf => leaf.combine || leaf.jitter !== 0 || leaf.control === 'random' && leaf.randomSource)) return false
     const optionDraws = leaves.filter(leaf => leaf.control === 'random').length

@@ -56,7 +56,7 @@ def compatible(brush, *, allow_axes=False):
 
 
 def opacity_flow_compatible(brush):
-    """Only Opacity and Flow can draw from the per-dab stream in this scope."""
+    """Only Scatter, Opacity and Flow can draw from the per-dab stream in this scope."""
     behavior, tip = brush.get('behavior', {}), brush.get('tip', {})
     if not isinstance(tip, dict) or not isinstance(behavior, dict):
         return False
@@ -67,12 +67,12 @@ def opacity_flow_compatible(brush):
             or tip.get('kind') != 'round' or not exact_number(tip.get('aspect'), 1) or tip.get('rotation') != 'fixed'
             or profile.get('kind') != 'gaussian' or profile.get('antialias')):
         return False
-    if any(key in brush for key in ('mixer','wet','texture','scatter','spray','sketch','bristle','curveTrace','hatching','grid',
+    if any(key in brush for key in ('mixer','wet','texture','spray','sketch','bristle','curveTrace','hatching','grid',
                                       'particle','experiment','dyna','deform','filter','clone','mypaint','tangentNormal','markerComposite')):
         return False
     if any(key in tip for key in ('mask','animation','color','material','alphaThreshold','autoNoise','autoShape','generatorSize','imageSampling','sourceGeometry')):
         return False
-    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput'}:
+    if set(behavior) - {'version','rendering','spacing','modulations','precision','sequentialRandom','speedInput','scatter'}:
         return False
     rendering, spacing = behavior.get('rendering'), behavior.get('spacing', {})
     if not isinstance(rendering, dict) or rendering.get('blendMode') != 'normal' or not isinstance(spacing, dict):
@@ -84,18 +84,31 @@ def opacity_flow_compatible(brush):
         for control in spacing
     ):
         return False
+    scatter = brush.get('scatter')
+    if 'scatter' in brush or 'scatter' in behavior:
+        placement = behavior.get('scatter')
+        if (not isinstance(scatter, dict) or not isinstance(placement, dict)
+                or any(not exact_number(scatter.get(key), value) for key, value in
+                       [('count', 1), ('scale', 1), ('sizeJitter', 0), ('angleJitter', 0), ('flowJitter', 0)])
+                or placement.get('placement') != 'xyUniform' or placement.get('bothAxes') is not True
+                or not exact_number(placement.get('countJitter'), 0)
+                or not exact_number(placement.get('roundnessJitter', 0), 0)):
+            return False
     modulation = behavior.get('modulations')
     if not isinstance(modulation, dict):
         return False
     draws = 0
     for target, controls in modulation.items():
-        if target not in ('size', 'opacity', 'flow') or not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
+        if target not in ('size', 'opacity', 'flow') and not (target == 'scatter' and scatter is not None):
+            return False
+        if not isinstance(controls, list) or not controls or not isinstance(controls[0], dict):
             return False
         control = controls[0]
         if 'combine' in control:
             combine = control['combine']
             if (len(controls) != 1 or not exact_number(control.get('jitter'), 0) or not isinstance(combine, dict)
-                    or 'policy' in combine or not all(isinstance(combine.get(group), list) for group in ('scaling', 'additive'))):
+                    or ('policy' in combine and not (target == 'scatter' and combine['policy'] == 'native-scatter-v1'))
+                    or not all(isinstance(combine.get(group), list) for group in ('scaling', 'additive'))):
                 return False
             leaves = combine['scaling'] + combine['additive']
         else:

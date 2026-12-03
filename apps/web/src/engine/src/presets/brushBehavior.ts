@@ -722,7 +722,7 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
   const randomRotation = rotation?.random === 'stroke' ? brushDabRandom(state.seed, 9) : rand(9)
   const countScale = dynamic('count', 10) * (1 - (behavior?.scatter?.countJitter ?? 0) * rand(11))
   const count = Math.max(1, Math.round((brush.scatter?.count ?? 1) * countScale))
-  const scatter = brush.scatter ? { ...brush.scatter, count, radius: brush.scatter.radius * dynamic('scatter', 12) } : undefined
+  const scatter = brush.scatter && !opacityFlow ? { ...brush.scatter, count, radius: brush.scatter.radius * dynamic('scatter', 12) } : undefined
   const configured = native ? {...brush,scatter:undefined} : scatter ? { ...brush, scatter } : brush
   const pen=penTilt(dab),tilt=Math.min(1.5,pen.angle)
   const penAngle = tilt > 0.001 ? pen.azimuth : direction
@@ -746,6 +746,12 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     const geometry=thinPixelGeometry(brush,dab)
     if(Math.min(geometry.width,geometry.height)*sizeScale<.01)return []
   }
+  const fuzzyResponse = (target: 'scatter' | 'opacity' | 'flow') => {
+    if (options.geometryOnly) return 1
+    const draw = () => nextSequentialRandom(state)
+    return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
+      value * brushDynamicValue(control, directionalDab, state, 0, undefined, draw), 1)
+  }
   let sourceDiameter: number | undefined
   let nativePosition: {x:number;y:number} | undefined
   if(native) {
@@ -756,6 +762,14 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
     if(!geometry.admitted) {
       state.previous={...dab}
       return []
+    }
+    if (opacityFlow && !options.geometryOnly && brush.scatter) {
+      const {radius} = brush.scatter
+      const [x,y] = sourceScatter({
+        x:dab.x, y:dab.y, angle:direction, width:geometry.maskWidth, height:geometry.maskHeight,
+        checked:true, axisX:true, axisY:true,
+      }, {generateNormalized:() => nextSequentialRandom(state)}, () => radius * fuzzyResponse('scatter'))
+      nativePosition = {x,y}
     }
     if(!options.geometryOnly && !opacityFlow) {
       const snapshot=state.sequentialRandom ?? new KritaRandomSource(state.execution!.brushRandom!.sequentialSeed).snapshot()
@@ -768,12 +782,6 @@ function behaviorStampsForDabCore(brush: BrushDescriptor, dab: Dab, state: Brush
         state.sequentialRandom=placed.snapshot;nativePosition=placed
       }
     }
-  }
-  const fuzzyResponse = (target: 'opacity' | 'flow') => {
-    if (options.geometryOnly) return 1
-    const draw = () => nextSequentialRandom(state)
-    return (behavior?.modulations?.[target] ?? []).reduce((value, control) =>
-      value * brushDynamicValue(control, directionalDab, state, 0, undefined, draw), 1)
   }
   const opacity = opacityFlow ? fuzzyResponse('opacity') : dynamic('opacity', 15)
   const sequentialFlow = opacityFlow ? fuzzyResponse('flow') : undefined
