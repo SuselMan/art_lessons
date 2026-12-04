@@ -1,8 +1,15 @@
-import { brushAssetIds } from '@grafetto/shared'
+import { brushAssetIds, usesRecordedPen188Controls } from '@grafetto/shared'
 import type { BrushDescriptor, ImportedBrush, BrushLibrary } from '@grafetto/shared'
 
 const brushes = new Map<string, ImportedBrush>()
 const assets = new Map<string, Uint8Array>()
+const recordedPenControls = new WeakMap<NonNullable<BrushDescriptor['behavior']>, boolean>()
+
+/** Descriptor variants can share the frozen behavior installed by the library. */
+export function brushBehaviorUsesRecordedPenControls(behavior: BrushDescriptor['behavior']): boolean {
+  if (!behavior) return false
+  return recordedPenControls.get(behavior) ?? usesRecordedPen188Controls(behavior)
+}
 
 const descriptorJSON = (descriptor: BrushDescriptor): string => JSON.stringify(descriptor, (_key, value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -25,6 +32,12 @@ export function installBrushLibrary(library: BrushLibrary): void {
     // Metadata refresh must not invalidate renderer caches keyed by descriptor identity.
     if (previous) copy.descriptor = previous.descriptor
     freeze(copy)
+    for (let descriptor: BrushDescriptor | undefined = copy.descriptor; descriptor; descriptor = descriptor.behavior?.dual?.brush) {
+      const behavior = descriptor.behavior
+      if (behavior && !recordedPenControls.has(behavior)) {
+        recordedPenControls.set(behavior, usesRecordedPen188Controls(behavior))
+      }
+    }
     brushes.set(`${copy.descriptor.id}@${copy.descriptor.version}`, copy)
   }
 }

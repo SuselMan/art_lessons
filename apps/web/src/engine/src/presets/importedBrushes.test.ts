@@ -32,6 +32,21 @@ describe('immutable imported rendering data', () => {
     expect(registry.importedBrushFromPreset(old.brushes[0].descriptor.id)).toBe(descriptor)
     expect(registry.importedAssetPixels(old.assets[0].id)).toBe(pixels)
   })
+  it('keeps installed sensor requirements stable and rescans mutable variants', async () => {
+    const registry = await import('./importedBrushes')
+    const source = library()
+    const { descriptor } = source.brushes[0]
+    const size = { control: 'pressure', minimum: 0, jitter: 0 } as const
+    descriptor.behavior = { version: 2, dynamics: { size } }
+    registry.installBrushLibrary(source)
+    const installed = registry.importedBrushFromPreset(descriptor.id)!
+    const variant = structuredClone(installed.behavior)!
+    expect(registry.brushBehaviorUsesRecordedPenControls(installed.behavior)).toBe(false)
+    expect(registry.brushBehaviorUsesRecordedPenControls(variant)).toBe(false)
+    variant.dynamics!.size!.control = 'tangentialPressure'
+    expect(registry.brushBehaviorUsesRecordedPenControls(variant)).toBe(true)
+    expect(registry.brushBehaviorUsesRecordedPenControls(installed.behavior)).toBe(false)
+  })
   it('rejects historical rendering changes atomically', async () => {
     const registry = await import('./importedBrushes')
     const old = library()
