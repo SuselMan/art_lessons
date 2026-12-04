@@ -24,10 +24,13 @@ import type { VitePWAOptions } from 'vite-plugin-pwa'
 
 type InjectManifestConfig = NonNullable<VitePWAOptions['injectManifest']>
 
-/** Handed to `injectManifest` in vite.config.ts. Only the glob half: in
+/** Handed to `injectManifest` in vite.config.ts. In
  *  `injectManifest` mode workbox-build generates the precache manifest and
  *  nothing else, and every routing decision below is made by sw.ts. */
-export const precacheConfig: Pick<InjectManifestConfig, 'globPatterns' | 'globIgnores'> = {
+export const precacheConfig: Pick<InjectManifestConfig, 'globPatterns' | 'globIgnores' | 'maximumFileSizeToCacheInBytes'> = {
+  // The drawing engine exceeds Workbox's 2 MiB default. Keep the offline
+  // engine entry within a bounded 3 MiB per-file budget.
+  maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
   // Enumerated, not inherited. `.paper` is deliberately absent from these
   // extensions: those are the 4 MB textures, handled at runtime below.
   //
