@@ -88,6 +88,8 @@ export class BrushTextureCache {
     this.entries.clear(); this.protectedKeys.clear(); this.leases.clear(); this.strictLeases.clear(); this.exclusiveLease = undefined; this.usedBytes = 0
   }
   private trim(): void {
+    if (this.usedBytes <= this.targetBytes) return
+
     let protectedBytes = 0
     for (const [key, entry] of this.entries) if (this.protectedKeys.has(key)) protectedBytes += entry.bytes
     const exclusive = this.exclusiveLease && this.leases.get(this.exclusiveLease)
