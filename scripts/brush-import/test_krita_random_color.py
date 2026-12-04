@@ -288,9 +288,12 @@ class DabProgressTests(unittest.TestCase):
         self.assertEqual((c[0]['period'],c[0]['periodic']),(169,False))
         self.assertAlmostEqual(c[0]['curve']['samples'][0],0)
         self.assertLess(c[0]['curve']['samples'][128],.3)
-        for raw in ['0','-1','1.5','nan','1000001']:
+        for raw in ['0','-1','1.5','nan','2147483648']:
             notes=[];self.assertEqual(sensor_controls({'FlowSensor':f'<params id="fade" length="{raw}"/>'},'Flow',notes),[])
             self.assertTrue(any(x['status']=='unsupported' for x in notes))
+        for length in (1000001, 2147483647):
+            control=sensor_controls({'FlowSensor':f'<params id="fade" length="{length}"/>'},'Flow',[])[0]
+            self.assertEqual(control['period'],length)
         c=sensor_controls({'FlowSensor':'<params id="fade" periodic="1"/>'},'Flow',[])[0]
         self.assertEqual((c['period'],c['periodic']),(1000,True))
 

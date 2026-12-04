@@ -31,9 +31,9 @@ class MaskThresholdTests(unittest.TestCase):
 
     def test_active_response_is_transferred_and_alignment_is_explicit(self):
         brush=self.brush({'PressureSharpness':'true','SharpnessUseCurve':'true','SharpnessValue':'.4','Sharpness/alignoutline':'true'})
-        self.assertEqual(brush['descriptor']['tip']['alphaThreshold'],{'value':.4,'softness':0})
+        self.assertEqual(brush['descriptor']['tip']['alphaThreshold'],{'value':.4,'softness':0,'alignment':{'width':1,'height':1}})
         self.assertEqual(brush['descriptor']['behavior']['modulations']['sharpness'][0]['control'],'pressure')
-        self.assertEqual(brush['descriptor']['version'],28)
+        self.assertEqual(brush['descriptor']['version'],211)
         self.assertTrue(any(n['feature']=='maskThresholdAlignment' for n in brush['compatibility']))
 
     def test_softness_percent_and_legacy_factor_migration(self):
