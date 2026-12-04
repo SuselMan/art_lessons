@@ -1,7 +1,7 @@
 import{it,expect,vi}from'vitest'
 import{PencilEngine}from'./index'
 import{RibbonReplayCache}from'./src/buffers/RibbonReplayCache'
-import{SmudgePainter}from'./src/dabs/SmudgePainter'
+import{SmudgeImprintOwner,SmudgePainter}from'./src/dabs/SmudgePainter'
 import{MockGL}from'./testing/mockGL'
 import{RibbonScratchPool}from'./src/buffers/RibbonScratchPool'
 import{AccumulationBuffer}from'./src/buffers/AccumulationBuffer'
@@ -14,13 +14,22 @@ function thrown(work:()=>unknown){try{work();return{threw:false,value:undefined}
 function setup(){
  const e=Object.create(PencilEngine.prototype)as PencilEngine,gl=new MockGL(),complete=vi.fn(),budget=vi.fn(),rebuild=vi.fn(),wet=vi.fn(),ui=vi.fn(),fieldRelease=vi.fn()
  Reflect.set(e,'_gridTargetEpochs',new WeakMap())
+ Reflect.set(e,'_generatorReplay264',new WeakMap())
+ Reflect.set(e,'_generatorReplayFailed264',new WeakSet())
  const cache=new RibbonReplayCache({ribbonScratchPool:()=>e['_ribbonScratchPool'],destroyed:()=>false,contextLost:()=>false,inJobStep:()=>e['_historicalSourceDepth']>0,preserveOpenChunks:()=>e['_historicalSourceDepth']>0, gpuBudget:()=>Infinity,settlingScratch:()=>e['_historicalSourceDepth']?undefined:e['_settle']?.scratch,completeSettle:()=>e['_completeSettle'](),finishedChunk:()=>undefined,rebuildLostWash:t=>{if(!e['_historicalSourceDepth'])rebuild(t)},scheduleBudgetCheck:()=>{if(!e['_historicalSourceDepth'])budget()},washGpuBytes:()=>0})
  const smudge=Object.create(SmudgePainter.prototype)as SmudgePainter
- for(const key of['imprints','wetGestures','replayChunks'])Reflect.set(smudge,key,new Map())
+ // The transient smudge maps now live on a SmudgeImprintOwner; the painter
+ // reads them through activeImprintOwner, so the fixture must own one too.
+ const imprintOwner=new SmudgeImprintOwner()
+ Reflect.set(smudge,'imprintOwner',imprintOwner)
+ Reflect.set(smudge,'activeImprintOwner',imprintOwner)
  Reflect.set(smudge,'gl',gl)
- Reflect.set(smudge,'carried',new WeakMap())
+ Reflect.set(smudge,'carried',new Map())
  Reflect.set(smudge,'releaseScratch',vi.fn())
  const temporary=()=>({clear:vi.fn(),allResident:()=>[],destroy:vi.fn(),dryColorSmudge:vi.fn()})as unknown as ILayerBuffer
+ // The live settle fields moved into an explicit owner holder; the fake
+ // instance needs that holder before the _fieldCache setter can store into it.
+ Reflect.set(e,'_liveSettleFields',{fields:[]})
  Object.assign(e,{gl,_ribbonCache:cache,_smudge:smudge,_historicalSourceDepth:0,_fieldCache:[],_layers:new Map(),_rebuildJobs:new Map(),_gpuBudget:Infinity,_projectionReadScope:undefined,_settleQueue:{complete},_paperWet:{deposit:wet},_dabPool:new Map(),_resolvePreset:()=>({sizeMultiplier:1}),_scheduleDryingRepaint:ui,_displayIfNotSuspended:ui,_scheduleFieldRelease:fieldRelease,_scheduleBudgetCheck:budget,_rebuildLostWash:rebuild,_checkpoints:{best:()=>null},_log:{layerPixelOps:()=>[]},_makeLayerBuffer:temporary})
  const live=e['_diffuseFieldFor'](1,1),planes=[live.a,live.b,live.c,live.coverage,live.ca,live.cb,live.cc,live.mask,live.pressure,live.band],liveClears=planes.map(p=>vi.spyOn(p,'clear'))
  const liveScratch={destroy:vi.fn()}as unknown as RibbonStrokeScratch,liveChunk={strokeId:'same',target:temporary(),scratch:liveScratch,lastDab:{x:0,y:0}},dispose=vi.fn()
