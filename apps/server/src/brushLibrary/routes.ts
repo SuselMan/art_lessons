@@ -183,34 +183,48 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
     let revision:string
     try {revision=await brushImporterFingerprint(script,python)}
     catch {jobs.delete(id);await rm(work,{recursive:true,force:true});return reply.code(503).send({error:'Brush converter unavailable'})}
-    const sourceHash = createHash('sha256').update(revision + ':' + sourceDigest.digest('hex')).digest('hex')
+    const digest = sourceDigest.digest('hex')
+    const extension = extname(filename).toLowerCase()
+    const kritaBundle = extension === '.bundle'
     storage.atomic(storage.path('jobs',id),{owner,job})
     queue.push(async()=> {
       job.status='running'
       try {
         storage.atomic(storage.path('jobs',id),{owner,job})
         if(closing) throw Error('Import interrupted')
+        const resources = kritaBundle || extension === '.kpp' ? storage.kritaResourceBundles(owner, digest) : []
+        const sourceHash = createHash('sha256').update(JSON.stringify([revision, extension, digest, resources.map(path => basename(path))])).digest('hex')
         let cached: unknown
         try { cached = JSON.parse(boundedRead(storage.path('sources', sourceHash), BRUSH_MANIFEST_MAX_BYTES).toString()) }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+        let library
         if (cached !== undefined) {
           if (!isBrushLibrary(cached)) throw Error('Invalid cached import')
           storage.install(owner, cached, new Map())
-          samples.enqueue(cached, true)
-          job.status = 'complete'; job.library = cached
-          return
+          library = cached
+        } else {
+          await mkdir(output, { mode: 0o700 })
+          const resourceArgs: string[] = []
+          let inputBytes = received
+          if (resources.length) {
+            const resourceList = join(work, 'linked-bundles.json')
+            await writeFile(resourceList, JSON.stringify(resources), { mode: 0o600, flag: 'wx' })
+            resourceArgs.push('--resource-bundles-from', resourceList)
+            for (const resource of resources) inputBytes += (await stat(resource)).size
+          }
+          const limits = brushImportLimits(Math.min(MAX_UPLOAD, inputBytes))
+          const child = startBrushImportProcess('prlimit', ['--as=1073741824', `--cpu=${limits.cpuSeconds}`, '--fsize=536870912', '--', python, script, input, ...resourceArgs, '--output', output], { PATH: process.env.PATH, PYTHONHASHSEED: '0' }, limits.timeoutMs)
+          activeChild = child
+          try { await child.finished }
+          finally { if (activeChild === child) activeChild = undefined }
+          const converted = await loadBrushLibrary(output)
+          storage.install(owner, converted.manifest, converted.assets)
+          library = converted.manifest
+          storage.atomic(storage.path('sources', sourceHash), library)
         }
-        await mkdir(output,{mode:0o700})
-        const limits=brushImportLimits(received)
-        const child=startBrushImportProcess('prlimit',['--as=1073741824',`--cpu=${limits.cpuSeconds}`,'--fsize=536870912','--',python,script,input,'--output',output],{PATH:process.env.PATH,PYTHONHASHSEED:'0'},limits.timeoutMs)
-        activeChild=child
-        try { await child.finished }
-        finally { if(activeChild===child) activeChild=undefined }
-        const converted=await loadBrushLibrary(output)
-        storage.install(owner,converted.manifest,converted.assets)
-        samples.enqueue(converted.manifest, true)
-        storage.atomic(storage.path('sources', sourceHash), converted.manifest)
-        job.status='complete'; job.library=converted.manifest
+        if (kritaBundle) storage.retainKritaBundle(owner, digest, input)
+        samples.enqueue(library, true)
+        job.status = 'complete'; job.library = library
       } catch { job.status='failed';job.error='Import failed: unsupported, damaged, oversized, or incompatible brush file' }
       finally {
         try {storage.atomic(storage.path('jobs',id),{owner,job})}

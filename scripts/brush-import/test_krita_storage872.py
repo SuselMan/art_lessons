@@ -2,15 +2,19 @@
 from contextlib import ExitStack, closing
 import base64
 import hashlib
+import json
 from pathlib import Path
 import sqlite3
 import struct
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 import zipfile
 
 from brush_contract import Catalog
+from convert import main
 from export_krita_profile import export
 from krita_import import _BundleResources, convert_krita, register_krita_bundle
 from test_krita import kpp
@@ -66,6 +70,26 @@ class KritaStorage872(unittest.TestCase):
                     asset = catalog.brushes[0]['descriptor']['texture']['id']
                     self.assertEqual((catalog.output / catalog.assets[asset]['file']).read_bytes(),
                                      bytes([0, 64, 128, 255]))
+
+    def test_resource_only_bundle_resolves_tip_without_reporting_its_presets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            resources = root / 'resources.bundle'
+            incoming = root / 'incoming.bundle'
+            preset = kpp('<Brush type="gbr_brush" filename="tip.gbr" brushApplication="0"/>')
+            write_bundle(resources, [
+                ('brushes/tip.gbr', gbr(bytes([255, 0, 0, 255]))),
+                ('paintoppresets/existing.kpp', preset),
+            ])
+            write_bundle(incoming, [('paintoppresets/incoming.kpp', preset)])
+            links = root / 'links.json'
+            links.write_text(json.dumps([str(resources)]))
+            output = root / 'out'
+            with patch.object(sys, 'argv', ['convert.py', str(incoming), '--resource-bundles-from', str(links), '--output', str(output)]):
+                main()
+            result = json.loads((output / 'manifest.json').read_text())
+            self.assertEqual(result['skipped'], [])
+            self.assertEqual([brush['source'] for brush in result['brushes']], ['incoming.kpp'])
 
     def test_registered_storage_uses_full_relative_filename_and_order(self):
         desired = bytes([255, 0, 0, 255])

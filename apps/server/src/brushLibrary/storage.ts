@@ -48,9 +48,43 @@ export class BrushStorage {
     this.root = resolve(directory); mkdirSync(this.root, { recursive: true, mode: 0o700 })
     let cursor = parse(this.root).root
     for (const part of this.root.slice(cursor.length).split('/').filter(Boolean)) { cursor = join(cursor, part); if (!lstatSync(cursor).isDirectory() || lstatSync(cursor).isSymbolicLink()) throw Error('Unsafe storage directory') }
-    for (const name of ['owners', 'rooms', 'assets', 'jobs', 'tmp', 'contents', 'preferences', 'selections', 'uploads', 'previews', 'sources', 'artworks', 'sets', 'scopes']) { const path=join(this.root,name); mkdirSync(path,{mode:0o700,recursive:true}); if (lstatSync(path).isSymbolicLink()) throw Error('Unsafe storage directory') }
+    for (const name of ['owners', 'rooms', 'assets', 'jobs', 'tmp', 'contents', 'preferences', 'selections', 'uploads', 'previews', 'sources', 'artworks', 'sets', 'scopes', 'krita-bundles']) { const path=join(this.root,name); mkdirSync(path,{mode:0o700,recursive:true}); if (lstatSync(path).isSymbolicLink()) throw Error('Unsafe storage directory') }
   }
   path(kind: 'owners'|'rooms'|'jobs'|'preferences'|'selections'|'uploads'|'sources'|'sets'|'scopes', id: string): string { return join(this.root,kind,key(id)+'.json') }
+  private ownerKritaBundleDir(owner: string): string {
+    return join(this.root, 'krita-bundles', key(owner))
+  }
+  kritaResourceBundles(owner: string, excluding: string): string[] {
+    const directory = this.ownerKritaBundleDir(owner)
+    try {
+      if (!lstatSync(directory).isDirectory()) throw Error('Unsafe Krita source directory')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
+    }
+    return readdirSync(directory).sort()
+      .filter(name => /^[a-f0-9]{64}\.bundle$/.test(name) && name !== excluding + '.bundle')
+      .map(name => {
+        const path = join(directory, name)
+        if (!lstatSync(path).isFile()) throw Error('Unsafe Krita source file')
+        return path
+      })
+  }
+  retainKritaBundle(owner: string, digest: string, upload: string): void {
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('Invalid Krita source digest')
+    const directory = this.ownerKritaBundleDir(owner)
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    if (!lstatSync(directory).isDirectory()) throw Error('Unsafe Krita source directory')
+    const source = openSync(upload, constants.O_RDONLY | constants.O_NOFOLLOW)
+    try { fsyncSync(source) } finally { closeSync(source) }
+    const path = join(directory, digest + '.bundle')
+    try { linkSync(upload, path) }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !lstatSync(path).isFile()) throw error
+    }
+    const fd = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY)
+    try { fsyncSync(fd) } finally { closeSync(fd) }
+  }
   library(kind: 'owners'|'rooms'|'sets', id: string): BrushLibrary {
     try { const stored: unknown=JSON.parse(boundedRead(this.path(kind,id), BRUSH_MANIFEST_MAX_BYTES).toString()); const value = this.expandLibrary(stored); if (!isBrushLibrary(value)) throw Error('Invalid stored library'); return value }
     catch(e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return empty(); throw e }
