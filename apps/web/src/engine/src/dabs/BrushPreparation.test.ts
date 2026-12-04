@@ -1,7 +1,7 @@
 import { installBrushPixels } from '../presets/importedBrushes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { digitalBrushFromPreset } from '../presets/digitalBrushPresets'
-import { BrushPreparation, brushTextureLeaseResources, brushTextureLeasePlan, brushPreparationBytes, brushPreparationResources, brushTextureResourceKey, brushTipResource } from './BrushPreparation'
+import { BrushPreparation, brushTextureLeaseResources, brushTextureLeasePlan, brushPreparationBytes, brushPreparationResources, brushSelectionFitsBudget, brushTextureResourceKey, brushTipResource } from './BrushPreparation'
 
 let frames: Map<number, FrameRequestCallback>, ordinal: number
 const nextFrame = () => { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(cb => cb(0)) }
@@ -169,4 +169,17 @@ it('cancels all shared subscribers when the preparation context becomes unavaila
   available=false;nextFrame()
   expect(await Promise.all([first,second])).toEqual([{status:'cancelled'},{status:'cancelled'}])
   expect(frames.size).toBe(0);expect(job).not.toHaveBeenCalled()
+})
+
+it('warms a single 2048 alpha stamp with its original mip chain, within the protected draw group', () => {
+  const brush = structuredClone(digitalBrushFromPreset('hard-round'))
+  const mask = `asset:${'8'.repeat(64)}` as const
+  installBrushPixels(mask, new Uint8Array(2048 * 2048))
+  brush.tip = {kind: 'bitmap', mask, hardness: 1, aspect: 1, rotation: 'fixed', angle: 0}
+  const resources = brushPreparationResources(brush)
+  expect(brushSelectionFitsBudget(brush, resources, 2048)).toBe(true)
+  expect(brushSelectionFitsBudget(brush, resources, 1024)).toBe(false)
+  expect(brushSelectionFitsBudget(brush, [...resources, {painter:'stamp', id:'dry', grain:true}], 2048)).toBe(false)
+  brush.tip.animation = {mode:'incremental', frames:[mask]}
+  expect(brushSelectionFitsBudget(brush, resources, 2048)).toBe(false)
 })

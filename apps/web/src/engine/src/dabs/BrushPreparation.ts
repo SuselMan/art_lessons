@@ -373,6 +373,23 @@ export function brushPreparationBytes(resources: readonly BrushPreparationResour
   }, 0)
 }
 
+/** Selection also warms the single large alpha mask already supported by
+ * the stamp cache's protected draw group. Keep the complete mip chain and
+ * the ordinary ceiling for banks, wet tips, and other texture formats. */
+export function brushSelectionFitsBudget(brush: BrushDescriptor, resources: readonly BrushPreparationResource[], maximumTextureSide: number): boolean {
+  const size = (id: string) => id.startsWith('asset:') ? Math.sqrt(importedAssetPixels(id).length) : 256
+  const bytes = brushPreparationBytes(resources, size) + brushPreparationTransientBytes(resources)
+  if (bytes <= BRUSH_PREPARATION_BYTES) return true
+  const {tip} = brush
+  if (brush.model !== 'stamp' || tip.kind !== 'bitmap' || !tip.mask?.startsWith('asset:') ||
+      tip.animation || tip.material || tip.color || tip.packedImage || tip.imageSampling ||
+      brush.behavior?.dual || maximumTextureSide < 2048 || size(tip.mask) !== 2048) return false
+  const maskKey = `t:${tip.mask}`
+  const keys = new Set([maskKey, 'g:cloud', 'g:grit'])
+  return resources.length === keys.size && resources.every(resource =>
+    resource.painter === 'stamp' && keys.delete(brushTextureResourceKey(resource)))
+}
+
 /** Large native Lightness tensors keep immutable source planes on CPU and
  * prepare only one frame plus static textures on GPU. Each requested frame is
  * subsequently protected and loaded by the existing wet-texture LRU. */
