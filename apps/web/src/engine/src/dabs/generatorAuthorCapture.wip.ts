@@ -10,7 +10,8 @@ export class GeneratorAuthorCapture264 {
   private durableTransfer = false
   private sequence = 0
   private lastInput?: GeneratorInput264
-  constructor(private settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
+  private settings?:GeneratorSamplerSettings264
+  constructor(settings?:GeneratorSamplerSettings264) { if(settings)this.settings={...settings} }
   append(input: GeneratorInput264): void {
     if(this.transferring && !this.durableTransfer)throw Error('Generator input transfer is in progress')
     if (this.current.length === 1024) {

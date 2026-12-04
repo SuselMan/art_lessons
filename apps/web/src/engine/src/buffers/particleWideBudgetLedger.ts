@@ -4,7 +4,8 @@ export class ParticleWideBudgetLedger {
  private readonly owners=new Map<object,number>()
  private readonly pooled=new Map<object,number>()
  private used=0
- constructor(private readonly limit:number){if(!Number.isSafeInteger(limit)||limit<0)throw RangeError('Invalid budget')}
+ private readonly limit:number
+ constructor(limit:number){this.limit=limit;if(!Number.isSafeInteger(limit)||limit<0)throw RangeError('Invalid budget')}
  reserve(owner:object,bytes:number):void {
   if(this.owners.has(owner)||this.pooled.has(owner)||!Number.isSafeInteger(bytes)||bytes<=0||bytes>this.limit-this.used)throw Error('Particle budget reservation rejected')
   this.owners.set(owner,bytes);this.used+=bytes

@@ -1,13 +1,10 @@
-import candidate from './hatching265.fixture.json'
 import { PencilEngine } from '../index'
-import { installBrushLibrary, installBrushPixels } from '../brushLibrary'
-import { makeLayerAdd, paperReady, pointerSample } from './engineTestUtils'
-import type { BrushDescriptor } from '@grafetto/shared'
+import { installBrushLibrary } from '../brushLibrary'
+import { hatchingFixture, makeLayerAdd, paperReady, pointerSample } from './engineTestUtils'
 
 async function run(invert=false,masked=false) {
  const hex=(masked?(invert?'b':'a'):(invert?'d':'c')).repeat(64)
- const id=`asset:${hex}`
- const brush=structuredClone(candidate) as BrushDescriptor
+ const brush=hatchingFixture()
  brush.id=`imported-${hex.slice(0,24)}`
  if(!masked){brush.version=266;delete brush.behavior!.dual;delete brush.behavior!.timing}
  brush.tip={kind:'procedural',hardness:1,aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},autoNoise:{version:1,density:invert?1:.35,randomness:invert?0:.75}}

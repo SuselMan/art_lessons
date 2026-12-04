@@ -1628,7 +1628,6 @@ export class PencilEngine implements PencilEngineAPI {
   private _charcoalGrainMode: number | undefined
   private _userId: string
   private _onLocalOperation?: (op: Operation) => void
-  private _onDurableGeneratorOperation264?: (op: StrokeOperation) => Promise<void>
   private _onDurableGeneratorBatch264?: (ops: readonly StrokeOperation[], install: () => void) => Promise<void>
   private _onPreviewApplied?: (op: StrokeOperation) => void
   private readonly _snapshotDependentLayers = new Map<string, Set<string>>()
@@ -3316,7 +3315,6 @@ export class PencilEngine implements PencilEngineAPI {
     }
     this._userId = options.userId ?? 'local'
     this._onLocalOperation = options.onLocalOperation
-    this._onDurableGeneratorOperation264 = options.onDurableGeneratorOperation264
     this._onDurableGeneratorBatch264 = options.onDurableGeneratorBatch264
     this._onPreviewApplied = options.onPreviewApplied
     this._onSnapshotHistoryRepairNeeded = options.onSnapshotHistoryRepairNeeded
@@ -7768,7 +7766,7 @@ export class PencilEngine implements PencilEngineAPI {
       const preset=this._opts.pencilType,brush=digitalBrushFromPreset(preset),picked={x:e.x,y:e.y}
       if(brush.cloneSourceOrigin){
         const previousLayer=this._clonePickKeepLayer?this._clonePresetSources.get(preset)?.layerId:undefined
-        this._clonePresetSources.set(preset,{picked,layerId:previousLayer??this._activeId})
+        this._clonePresetSources.set(preset,{picked,layerId:previousLayer??this._activeId??undefined})
       }else{
         this._cloneSource=picked
         this._cloneOffset=undefined

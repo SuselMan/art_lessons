@@ -1133,7 +1133,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!stamps.some(s=>s.flowScale>0)){commit();continue}
       const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
       for(const stamp of stamps){
-        const trajectory=(stamp as BristleGeometryStamp).bristleTrajectory142
+        const trajectory=(stamp as typeof stamp&{bristleTrajectory142?:BristleGeometryStamp['bristleTrajectory142']}).bristleTrajectory142
         const half=(stamp.segmentLength??0)*.5,radius=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)+1
         const rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius
         const footprint=nativePoints&&trajectory?bristleNativeAA142Bounds(trajectory):{minX:stamp.x-rx,minY:stamp.y-ry,maxX:stamp.x+rx,maxY:stamp.y+ry}
