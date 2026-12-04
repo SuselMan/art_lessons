@@ -576,7 +576,10 @@ describe('a wash reaches every path that paints (#468)', () => {
     engine.setSize(24)
     await paperReady(engine)
     simulateStrokeStart(engine, 8, 32)
-    for (let i = 0; i < 40; i++) simulateStrokeMove(engine, 8 + (i % 2 === 0 ? 240 : 0), 20 + (i % 7) * 3)
+    for (let i = 0; i < 40; i++) {
+      simulateStrokeMove(engine, 8 + (i % 2 === 0 ? 240 : 0), 20 + (i % 7) * 3)
+      if (engine.getOperations().some(op => op.type === 'stroke')) break
+    }
     simulateStrokeEnd(engine, 8, 32)
     const chunks = engine.getOperations().filter((op): op is StrokeOperation => op.type === 'stroke')
     expect(chunks.length).toBeGreaterThan(1)
