@@ -143,7 +143,7 @@ import { gaussianSampleCount } from '../raster/gaussianTip'
 import { brushUsesStampEffects, brushTipSoftnessBasisUniforms, brushTipSamplerId, brushTipProfileUniforms, brushTipResource, brushTextureResourceKey } from './BrushPreparation'
 import type { MaterialTextureGroup } from '../presets/brushMaterialPacking'
 import { advanceWashOpacity } from '../presets/brushWash'
-import { brushTextureApplication } from './brushTextureApplication'
+import { brushTextureApplication, compactStampPatternSide } from './brushTextureApplication'
 import { brushFootprintBounds, brushFootprintCopyRect } from './brushFootprint'
 import{ rgbBlendCode as blend, markerCompositeProgram, isColorSmudgeRgbTransfer, type BrushBristle, type BrushDescriptor, type BrushTip, type Dab }from'@grafetto/shared'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
@@ -348,13 +348,13 @@ export class BrushBehaviorPainter {
   private readonly saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource
   private readonly ctx: BrushContext
   private readonly tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage) => WebGLTexture
-  private readonly grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture
+  private readonly grain: (id: BrushTextureId, discrete?: boolean, compactSide?:number) => WebGLTexture
   private readonly protectTextures: (keys: readonly string[]) => void
   private readonly leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void
   private readonly preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage)=>PreparedBrushImageView
   private readonly preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView
   private readonly preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView
-  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage)=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
+  constructor(ctx: BrushContext, tip: (id: TipMaskId, gray?: string, group?: MaterialTextureGroup, native?: NativeImageResource, lookup32?: true, packedImage?: PackedTipImage) => WebGLTexture, grain: (id: BrushTextureId, discrete?: boolean, compactSide?:number) => WebGLTexture, protectTextures: (keys: readonly string[]) => void, leaseTextures: (brush: BrushDescriptor,effectiveErase?:boolean,gradientLut?:string,pattern?:BrushPattern) => () => void,preparedImage:(id:TipMaskId,planes:readonly[string,string,string],bounds?:BrushTip["maskBounds"],gradientLut?:string,sampling?:'filteredGray-v1',packedImage?:PackedTipImage)=>PreparedBrushImageView=()=>{throw Error('Spray RGBA view owner is not installed')},preparedSprayMask:(id:TipMaskId,bounds?:BrushTip["maskBounds"])=>PreparedBrushImageView=()=>{throw Error('Spray mask view owner is not installed')},saturationResource?:(bristle:BrushBristle)=>PreparedBristleSaturationResource,preparedTextureLightness:(brush:BrushDescriptor,lut?:string,effectiveErase?:boolean,root?:BrushDescriptor)=>PreparedBrushImageView=()=>{throw Error('Texture Lightness108 view owner is not installed')}) { this.preparedTextureLightness=preparedTextureLightness;this.saturationResource=saturationResource;this.preparedImage=preparedImage;this.preparedSprayMask=preparedSprayMask;this.ctx = ctx; this.tip = tip; this.grain = grain; this.protectTextures = protectTextures; this.leaseTextures = leaseTextures }
   private tipView(id: TipMaskId, gray?: string, tip?: BrushTip, native?: NativeImageResource): {texture:WebGLTexture; mode:number} {
     if (tip?.imageSampling && !native) throw Error('Native image lookup requires an explicit selected level')
     const resource=brushTipResource(id,gray,tip)
@@ -1883,6 +1883,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     // stamp target binds the static values and the per-dab pass below scales
     // the same pair by the dab sharpness.
     const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
+    const primaryTextureId=textureEraseId(brush.texture,maskTextureErase??effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
+    const primaryPatternSide=compactStampPatternSide(brush.texture,primaryTextureId)
+    const secondaryPatternSide=compactStampPatternSide(secondary?.texture,secondaryTextureId)
     const protect=(tip?:TipMaskId,grain?:BrushTextureId,dual?:TipMaskId,dualGrain?:BrushTextureId,grid?:boolean,dualGrid?:boolean,gray?:string,dualGray?:string,mainImage?:NativeImageResource,dualImage?:NativeImageResource,planes?:readonly[string,string,string]):void=>{
       const colorPlanes=planes??originalFrames?.[0].planes
       if(originalRgba&&tip&&!colorPlanes)throw Error('Missing protected RGB frame')
@@ -1891,24 +1894,23 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       ...((filteredGradient||textureGradient)&&brush.tip.mask?[brushTextureResourceKey({id:brush.tip.mask,grain:false,gradientPalette:true,gradientLut})]:[]),
       ...(tip&&originalRgba ? [brushTextureResourceKey(imageResource(tip,colorPlanes))] : tip && (!brush.tip.imageSampling || mainImage) ? [brushTextureResourceKey({...brushTipResource(tip,gray,brush.tip),nativeImage:mainImage})] : []),
       ...(dual && (!secondary?.tip.imageSampling || dualImage) ? [brushTextureResourceKey({...brushTipResource(dual,dualGray,secondary?.tip),nativeImage:dualImage})] : []),
-      ...(grain ? [brushTextureResourceKey({id:grain,grain:true,discrete:grid?true:undefined,patternAlpha:(maskTextureErase??effectiveErase)&&brush.texture?.eraseId?brush.texture.material?.eraseAlpha:brush.texture?.material?.alpha,patternSize:brush.texture?.patternSize})] : []),
-      ...(dualGrain ? [brushTextureResourceKey({id:dualGrain,grain:true,discrete:dualGrid?true:undefined})] : []),
+      ...(grain ? [brushTextureResourceKey({id:grain,grain:true,discrete:grid?true:undefined,compactPatternSide:primaryPatternSide,patternAlpha:(maskTextureErase??effectiveErase)&&brush.texture?.eraseId?brush.texture.material?.eraseAlpha:brush.texture?.material?.alpha,patternSize:brush.texture?.patternSize})] : []),
+      ...(dualGrain ? [brushTextureResourceKey({id:dualGrain,grain:true,discrete:dualGrid?true:undefined,compactPatternSide:secondaryPatternSide})] : []),
     ])}
     const effects=!!maskMaterialRoot||brushUsesStampEffects(brush)
     const curveProfiles = effects || !!brush.tip.autoShape || !!secondary?.tip.autoShape || brush.tip.profile?.kind === 'radialCurve' || brush.tip.profile?.kind === 'radialCurveSoftness' || secondary?.tip.profile?.kind === 'radialCurve' || secondary?.tip.profile?.kind === 'radialCurveSoftness'
     const integerImages = curveProfiles || !!brush.tip.imageSampling || !!secondary?.tip.imageSampling
     const animated = !!brush.spray?.particle.image || !!brush.tip.animation || !!secondary?.tip.animation || integerImages
-    const primaryTextureId=textureEraseId(brush.texture,maskTextureErase??effectiveErase),secondaryTextureId=textureEraseId(secondary?.texture,effectiveErase)
     protect(stamps[0]?.mask ?? brushTipSamplerId(brush.tip),primaryTextureId,stamps[0]?.dualMask ?? brushTipSamplerId(secondary?.tip),secondaryTextureId,!!(brush.texture?.application||brush.texture?.material),!!secondary?.texture?.application,stamps[0]?.gray ?? brush.tip.material?.gray,stamps[0]?.dualGray ?? secondary?.tip.material?.gray,undefined,undefined,stamps[0]?.colorPlanes)
     const procedural = !!brush.hatching || brush.tip.kind === 'procedural' || secondary?.tip.kind === 'procedural' || integerImages
     if(pixelSource&&circleBand)throw Error('Pixel colour source is outside its closed scope')
     const selected = pixelSource?this.colorSourceStamp(procedural,integerImages,curveProfiles,effects,filteredGradient ? 'gradient' : brush.tip.material?.kind):brush.hatching?this.hatchingProgram(brush.version===204||brush.version===222||brush.version===275||brush.version===265||brush.version===266||brush.version===267||!!brush.tip.animation?.geometry):circleBand ? this.circleProgram() : this.stampFor(procedural, integerImages, curveProfiles,effects,filteredGradient,materialVariant)
     const mainView = !animated && brushTipSamplerId(brush.tip) ? this.tipView(brushTipSamplerId(brush.tip)!,brush.tip.material?.gray,brush.tip) : {texture:paper.texture,mode:0}
     const mask=mainView.texture
-    const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application) : paper.texture
+    const texture = brush.texture ? materialPattern?.texture??this.grain(primaryTextureId!,!!brush.texture.application,primaryPatternSide) : paper.texture
     const dualView = !animated && brushTipSamplerId(secondary?.tip) ? this.tipView(brushTipSamplerId(secondary?.tip)!,secondary?.tip.material?.gray,secondary?.tip) : {texture:paper.texture,mode:0}
     const dualMask=dualView.texture
-    const dualTexture = secondary?.texture ? this.grain(secondaryTextureId!,!!secondary.texture.application) : paper.texture
+    const dualTexture = secondary?.texture ? this.grain(secondaryTextureId!,!!secondary.texture.application,secondaryPatternSide) : paper.texture
     const dualPeriod = Math.max(0.5, secondary?.texture?.periodPx ?? 1)
     const g = behavior.grain
     const period = Math.max(0.5, (brush.texture?.periodPx ?? 1) * (g ? 0.1 + g.zoom * 1.9 : 1))
@@ -2018,8 +2020,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         if(materialVariant)gl.uniform1f(u.u_textureMaterial,1)
         if(materialPattern){materialPattern.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture].includes(materialPattern.texture))throw Error('Lightness pattern sampler aliases its paint target')}
         if(textureGradient){const palette=materialPattern?.palette;if(!palette)throw Error('Texture gradient palette view is missing');palette.assertCurrent();if([coverage.texture,original.texture,tile.buffer.texture,ceiling.texture,materialPattern?.texture].includes(palette.texture))throw Error('Texture gradient palette sampler aliases its paint target');gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,palette.texture);gl.uniform1i(u.u_gradientPalette,6)}
-        const primaryApplication=brushTextureApplication(brush.texture,state.seed,tile.originX,tile.originY)
-        const secondaryApplication=brushTextureApplication(secondary?.texture,state.seed,tile.originX,tile.originY,1)
+        const primaryApplication=brushTextureApplication(brush.texture,state.seed,tile.originX,tile.originY,0,primaryPatternSide)
+        const secondaryApplication=brushTextureApplication(secondary?.texture,state.seed,tile.originX,tile.originY,1,secondaryPatternSide)
         gl.uniform4f(u.u_textureApplication,...primaryApplication.application);gl.uniform4f(u.u_textureMapping,...primaryApplication.mapping)
         gl.uniform4f(u.u_dualTextureApplication,...secondaryApplication.application);gl.uniform4f(u.u_dualTextureMapping,...secondaryApplication.mapping)
         gl.uniform2f(u.u_resolution, coverage.width, coverage.height)

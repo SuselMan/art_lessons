@@ -110,7 +110,7 @@ export class BrushPainter {
     this.ownsMipCache = !ctx.brushMipCache
     this.textures=new BrushTextureCache(ctx.gl)
     this.saturationResources=new BristleSaturationResource(ctx.gl,this.textures)
-    this.behavior=new BrushBehaviorPainter(ctx,(id,gray,group,native,lookup32,packedImage)=>this.tipTexture(id,gray,group,native,lookup32,packedImage),(id,discrete)=>this.brushTexture(id,discrete),keys=>this.textures.protect(keys),(brush,effectiveErase,gradientLut,pattern) => {
+    this.behavior=new BrushBehaviorPainter(ctx,(id,gray,group,native,lookup32,packedImage)=>this.tipTexture(id,gray,group,native,lookup32,packedImage),(id,discrete,compactSide)=>this.brushTexture(id,discrete,compactSide),keys=>this.textures.protect(keys),(brush,effectiveErase,gradientLut,pattern) => {
       const unbound = brushPreparationResources(brush.model === 'mixer' && brush.version!==195 && !usesNativeFilterMask(brush) && !usesNativeSmudgeFeatures(brush) ? { ...brush, model: 'stamp' } : brush,effectiveErase)
       const resources = bindBrushPattern(gradientLut===undefined ? unbound : bindBrushGradient(unbound,gradientLut),pattern)
       const required=this.recordedStampResources(brush,resources,gradientLut!==undefined)
@@ -526,7 +526,7 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
       const size = packedImage ? packedTipTextureSize(packedImage) : { width: side, height: side }
       const entry = uploadBrushTexture(this.gl, [pixels], this.gl.RGBA, this.gl.CLAMP_TO_EDGE, false, {...size, checkUpload: packedImage !== undefined, ...(resource.gradientSource ? { straight: true as const } : {})})
       if(resource.gradientSource||packedImage){try{this.textures.put(key,entry.texture,entry.bytes)}catch(error){this.gl.deleteTexture(entry.texture);throw error}}else this.textures.put(key,entry.texture,entry.bytes)
-    }else if(resource.grain) this.brushTexture(resource.id as BrushTextureId,resource.discrete)
+    }else if(resource.grain) this.brushTexture(resource.id as BrushTextureId,resource.discrete,resource.compactPatternSide)
     else this.tipTexture(resource.id as TipMaskId,resource.gray,resource.materialGroup,resource.nativeImage,resource.lookup32,resource.packedImage)
   }
 
@@ -613,9 +613,22 @@ invalidateCloneBegin(scratch:BehaviorScratch):void{this.behavior.invalidateClone
     return{texture,...(palette?{palette}:{}),width,height,crop:{x:(bounds?.x??0)*width,y:(bounds?.y??0)*height,width:(bounds?.width??1)*width,height:(bounds?.height??1)*height},assertCurrent:()=>{if(epoch!==this.colorEpoch||this.textures.get(key)!==texture)throw Error('Spray RGBA image owner was retired');if(sampling)assertPalette()}}
   }
 
-  private brushTexture(id: BrushTextureId, discrete = false): WebGLTexture {
-    const key=brushTextureResourceKey({id,grain:true,discrete:discrete?true:undefined}), cached=this.textures.get(key)
+  private brushTexture(id: BrushTextureId, discrete = false, compactPatternSide?: number): WebGLTexture {
+    const key=brushTextureResourceKey({id,grain:true,discrete:discrete?true:undefined,compactPatternSide}), cached=this.textures.get(key)
     if(cached)return cached
+    if (compactPatternSide) {
+      const source = brushTexturePixels(id)
+      const stride = Math.sqrt(source.length)
+      const pixels = new Uint8Array(compactPatternSide ** 2)
+      for (let row = 0; row < compactPatternSide; row++) {
+        pixels.set(source.subarray(row * stride, row * stride + compactPatternSide), row * compactPatternSide)
+      }
+      const entry = uploadBrushTexture(this.gl,[pixels],this.gl.LUMINANCE,this.gl.CLAMP_TO_EDGE,true,
+        {width:compactPatternSide,height:compactPatternSide,nearest:true,checkUpload:true})
+      try { this.textures.put(key,entry.texture,entry.bytes) }
+      catch (error) { this.gl.deleteTexture(entry.texture); throw error }
+      return entry.texture
+    }
     const entry=uploadBrushTexture(this.gl,discrete ? [brushTexturePixels(id)] : brushTextureMips(id),this.gl.LUMINANCE,this.gl.REPEAT,discrete)
     this.textures.put(key,entry.texture,entry.bytes)
     return entry.texture
