@@ -124,7 +124,9 @@ class SequentialXYTests(unittest.TestCase):
         behavior = descriptor['behavior']
         self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         self.assertEqual(behavior['rotation']['composition']['additive'][0]['control'], 'random')
-        self.assertEqual(behavior['modulations']['roundness'][0]['combine']['additive'][0]['control'], 'random')
+        roundness = behavior['modulations']['roundness']
+        self.assertEqual([control['control'] for control in roundness], ['pressure', 'random', 'off'])
+        self.assertEqual(roundness[2]['curve'], [[0, 1], [1, 1]])
         validate_policy(descriptor)
 
     def test_standard_fuzzy_softness_uses_request_stream(self):
@@ -184,7 +186,7 @@ class SequentialXYTests(unittest.TestCase):
                 self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
                 validate_policy(descriptor)
 
-    def test_fuzzy_spacing_uses_request_stream_with_updates_disabled(self):
+    def test_fuzzy_spacing_uses_request_stream_with_and_without_updates(self):
         params = {
             'brush_definition': PARAMS['brush_definition'],
             'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
@@ -194,7 +196,9 @@ class SequentialXYTests(unittest.TestCase):
         self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
         validate_policy(descriptor)
         updates = self.brush({**params, 'PaintOpSettings/updateSpacingBetweenDabs': 'true'})
-        self.assertNotIn('sequentialRandom', updates['descriptor']['behavior'])
+        self.assertEqual(updates['descriptor']['behavior']['sequentialRandom'],
+                         {**POLICY, 'policy': 'opacityFlow', 'updateSpacingBetweenDabs': True})
+        validate_policy(updates['descriptor'])
 
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
