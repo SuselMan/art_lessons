@@ -1,8 +1,6 @@
 import { markerCompositeProgram, type MarkerComposite } from '@grafetto/shared'
 import {hasParticleWideScope} from '@grafetto/shared'
 import {assertWideRandomMask190} from './wideRandomMask190'
-import {hatchingWash263Binding} from '../presets/hatchingWash263'
-import {prepareLoadedHatchingTextureWash267} from '../presets/hatchingTextureWash267'
 import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
 import{hasGihRandom234Scope}from'@grafetto/shared'
 import{mask190RootExecution}from'../presets/independentMask190'
@@ -272,10 +270,6 @@ export class BrushPainter {
   paint(target:ILayerBuffer,dabs:Dab[],preset:PencilPreset,stamp:{brush:BrushDescriptor;pressure:BrushPressureSettings},color:[number,number,number],scratch:BehaviorScratch,_previous:Dab|undefined,execution?:BrushExecutionContext,runtime?:CanonicalBeginRuntime,generatorSecondaryInput264?:readonly Dab[]):void|CanonicalBeginPaintResult {
     const brush=stamp.brush
     const effectiveErase=!!brush.behavior?.erase
-    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
-    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
-    const priorHatching=scratch.brushBehavior?.hatchingWash263Signature
-    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||priorHatching!==undefined)hatchingWash263Binding(brush,effectiveErase,priorHatching)
     assertRecordedPen188Inputs(brush,dabs)
     if(brush.version===212&&this.ctx.particle212Staging){
       if(!dabs.length)return

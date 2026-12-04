@@ -53,6 +53,7 @@ it('actual BBP rejects malformed138 and effectiveerase before context, scratch, 
 
 it('legacy mixer gradient/Wash reaches its existing context boundary instead of the new Pixel138 guard',()=>{
  const p=Object.create(BrushBehaviorPainter.prototype)as BrushBehaviorPainter,touch=vi.fn(()=>{throw Error('legacy mixer context boundary')});Object.defineProperty(p,'ctx',{get:touch})
+ Reflect.set(p,'bindings',new WeakMap())
  const b=gradient138();b.version=100;b.model='mixer';b.category='wet';b.mixer={load:.3,initialLoad:.3,pickup:.6,strength:1,source:'previousCanvas'}
  expect(()=>p.paint({}as ILayerBuffer,[dab],{sizeMultiplier:1}as PencilPreset,b,{size:true,opacity:true},[1,0,0],{}as BehaviorScratch,false,undefined,execution())).toThrow('legacy mixer context boundary')
  expect(touch).toHaveBeenCalledOnce()

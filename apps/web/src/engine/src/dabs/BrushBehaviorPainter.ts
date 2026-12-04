@@ -1299,39 +1299,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const textureWash171=!usesNativePixelMaterials(brush)&&assertTextureLightnessWash171Scope(brush)
     if(textureWash171&&effectiveErase)throw Error('Texture Lightness Wash171 erase is outside scope')
     const wideParticle=brush.version===272||!!brush.particle&&(brush.particle.count*brush.particle.iterations>16384||Math.min(brush.particle.gravity,brush.particle.scaleX,brush.particle.scaleY)<0)
-    if(wideParticle&&!privateParticle212Stage||scratch.brushBehavior?.particleWideIdentity!==undefined){
+    if(wideParticle&&!privateParticle212Stage){
       if(!hasParticleWideScope(brush)||!(target instanceof TiledLayerBuffer)||!(scratch instanceof RibbonStrokeScratch)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190&&execution.maskRole190.stationary195?.family!=='particle')throw Error('Invalid wide Particle scope')
       assertBrushSourceInputs(brush,dabs,endpoint,execution);assertBrushExecutionContext(brush,execution)
       this.paintWideParticle(target,dabs,preset,brush,pressure,color,scratch,execution)
       return
     }
     if(generatorSecondaryInput264 && !brush.tip.generatorSize && !brush.behavior?.dual?.brush.tip.generatorSize)throw Error('Generator secondary input requires generator scope')
-    const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
-    if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
-    const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
-    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
-    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
-    const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
-    let hatchingSignature:string|undefined
-    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
-      const timed=hasHatchingTimedWash195Scope(brush)
-      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:brush.version!==267&&effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
-      if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
-      hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
-    }
-    const imageEraseBinding=this.bindings.get(scratch)
-    const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
-    let imageEraseSignature:string|undefined
-    if(brush.version===262||isTimedImageStampErase(brush)||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
-      if(scratch.brushBehavior&&!savedImageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
-      if(scratch.brushBehavior&&imageEraseBinding?.imageEraseSignature!==undefined&&imageEraseBinding.imageEraseSignature!==savedImageEraseSignature)throw Error('IMAGESTAMP erase262 binding mismatch')
-      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)
-    }
     if(brush.version===260&&effectiveErase)throw Error('Master mask260 erase override is not supported')
     if((brush.version===258||brush.markerComposite)&&(!hasRoundMarker258Scope(brush,brush.version===195)||effectiveErase!==!!brush.behavior?.erase||execution?.maskRole190))throw Error('Invalid Round Marker258 scope')
-    const markerBinding=this.bindings.get(scratch)
+    if(brush.version===267)prepareLoadedHatchingTextureWash267(brush)
+    if(brush.version===265)prepareLoadedHatchingMask265(brush,effectiveErase)
     if(capturesThinPixelGeometry(brush))assertBrushSourceInputs(brush,dabs,endpoint,execution)
-    if((brush.version===258||brush.markerComposite||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
     if ((brush.version === 282 || isPixelBinaryMode(brush.behavior?.rendering?.blendMode)) &&
         (!hasPixelBinaryScope(brush) || effectiveErase)) throw Error('Invalid Pixel Binary scope')
     if ((brush.version === 268 || isPixelModuloMode(brush.behavior?.rendering?.blendMode)) &&
@@ -1397,6 +1376,37 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       assertBrushExecutionContext(brush,execution)
     }
     if(brush.deform&&brush.behavior?.timing)throw Error('Deform timer160 requires the ordinary SmudgePainter path')
+    const gradientWash=!brush.tangentNormal&&!usesNativeSketchSpray(brush)&&usesPixelOriginalRgba(brush)&&!!brush.tip.color&&'gradient'in brush.tip.color&&brush.behavior?.rendering?.accumulation==='alphaDarken'
+    if(gradientWash&&!mask190&&(!hasPixelGradientWash138Scope(brush)||effectiveErase))throw Error('Invalid Pixel Gradient Wash138 scope')
+    if(brush.bristle?.version===2&&brush.bristle.soak&&effectiveErase)throw Error('Bristle Soak139 erase override is not supported')
+    const spray146=brush.spray?.color.sourcePolicy!==undefined
+    if(spray146){
+      const source=scratch.canonicalSource
+      if(!(usesNativeSketchSpray(brush)||hasSpraySource146Scope(brush))||!usesNativeSketchSpray(brush)&&effectiveErase||runtime?.capability!=='spray146'||!source||source.capability!=='spray146'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Spray146 requires its prepared canonical BEGIN source')
+      source.assertCurrent();if(!this.sprayRequestPainter)throw Error('Spray146 source pipeline is not prepared');this.sprayRequestPainter.assertSourcePrepared()
+    }
+    if(scratch.brushBehavior?.particleWideIdentity!==undefined)throw Error('Invalid wide Particle scope')
+    const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
+    if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
+    const autoGeneratorSignature=autoGeneratorBinding(brush,savedGeneratorSignature,!!scratch.brushBehavior || savedGeneratorSignature!==undefined)
+    const savedHatchingSignature=scratch.brushBehavior?.hatchingWash263Signature
+    let hatchingSignature:string|undefined
+    if(brush.version===265||brush.version===263||brush.version===266||brush.version===267||brush.version===195&&brush.hatching&&brush.behavior?.rendering?.accumulation==='alphaDarken'||savedHatchingSignature!==undefined){
+      const timed=hasHatchingTimedWash195Scope(brush)
+      if(!(brush.version===265||hasHatchingOpaqueWash263Scope(brush)||hasHatchingNoisyWash266Candidate(brush)||hasHatchingTextureWash267Candidate(brush)||timed)||(brush.version===195?effectiveErase:brush.version!==267&&effectiveErase!==!!brush.behavior?.erase)||execution?.maskRole190&&(brush.version===265?mask190Role(brush,execution)!=='primary':!timed||mask190Role(brush,execution)!=='primary'||execution.maskRole190.childId!==''))throw Error('Invalid Hatching opaque Wash263 scope')
+      if(scratch.brushBehavior&&!savedHatchingSignature)throw Error('Hatching opaque Wash263 stroke identity changed')
+      hatchingSignature=hatchingWash263Binding(brush,effectiveErase,savedHatchingSignature)
+    }
+    const imageEraseBinding=this.bindings.get(scratch)
+    const savedImageEraseSignature=scratch.brushBehavior?.imageErase262Signature
+    let imageEraseSignature:string|undefined
+    if(brush.version===262||isTimedImageStampErase(brush)||savedImageEraseSignature!==undefined||imageEraseBinding?.imageEraseSignature!==undefined){
+      if(scratch.brushBehavior&&!savedImageEraseSignature)throw Error('IMAGESTAMP erase262 stroke identity changed')
+      if(scratch.brushBehavior&&imageEraseBinding?.imageEraseSignature!==undefined&&imageEraseBinding.imageEraseSignature!==savedImageEraseSignature)throw Error('IMAGESTAMP erase262 binding mismatch')
+      imageEraseSignature=imageStampErase262Binding(brush,effectiveErase,savedImageEraseSignature)
+    }
+    const markerBinding=this.bindings.get(scratch)
+    if((brush.version===258||brush.markerComposite||markerBinding?.markerSignature!==undefined)&&scratch.brushBehavior&&(!markerBinding||markerBinding.markerSignature!==marker258Signature(brush)))throw Error('Round Marker258 stroke identity changed')
     const healing=brush.clone?.healing!==undefined
     const indirectClone=!!brush.cloneSourceOrigin
     const cloneMergeCells=isExperimentCellComposite(brush.cloneSourceOrigin?.composite)
@@ -1419,9 +1429,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       source.assertCurrent();this.filterSmudge147?.assertPrepared(brush,usesNativeFilterMask(brush)&&mask190);if(!this.filterSmudge147)throw Error('Filter147 programs not prepared')
       if(!filterRequest){this.paintFilter147Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}
     }
-    if(brush.bristle?.version===2&&brush.bristle.soak){if(effectiveErase)throw Error('Bristle Soak139 erase override is not supported');this.assertBristleSoakPrepared139(brush);if(firstBristleLine139(dabs,scratch.brushBehavior?.previous)&&!scratch.brushBehavior?.bristle?.soak)throw Error('Bristle Soak source was not prepared')}
-    const gradientWash=!brush.tangentNormal&&!usesNativeSketchSpray(brush)&&usesPixelOriginalRgba(brush)&&!!brush.tip.color&&'gradient'in brush.tip.color&&brush.behavior?.rendering?.accumulation==='alphaDarken'
-    if(gradientWash&&!mask190&&(!hasPixelGradientWash138Scope(brush)||effectiveErase))throw Error('Invalid Pixel Gradient Wash138 scope')
+    if(brush.bristle?.version===2&&brush.bristle.soak){this.assertBristleSoakPrepared139(brush);if(firstBristleLine139(dabs,scratch.brushBehavior?.previous)&&!scratch.brushBehavior?.bristle?.soak)throw Error('Bristle Soak source was not prepared')}
     if(gradientWash&&!brush.texture?.material&&!this.gradientStamp)throw Error('Pixel Gradient Wash138 program was not prepared')
     const tangentWash=!!brush.tangentNormal&&brush.behavior?.rendering?.accumulation==='alphaDarken'
     if(tangentWash&&(!hasTangentNormalWash136Scope(brush)||effectiveErase!==!!brush.behavior?.erase))throw Error('Invalid Tangent Wash136 scope')
@@ -1459,12 +1467,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     if(brush.bristle?.version===2){if(!this.bristleRequests)throw Error('Bristle ink profile is not prepared');if(brush.bristle.soak)this.bristleRequests.assertInkPrepared(brush.bristle.ink,!brush.bristle.antialias&&!brush.bristle.compositing,true);else this.bristleRequests.assertInkPrepared(brush.bristle.ink,!brush.bristle.antialias&&!brush.bristle.compositing)}
     if(!mask190&&brush.behavior?.dual?.brush.tip.autoNoise)throw Error('Child Auto-mask noise is not supported')
-    const spray146=brush.spray?.color.sourcePolicy!==undefined
-    if(spray146){
-      const source=scratch.canonicalSource
-      if(!(usesNativeSketchSpray(brush)||hasSpraySource146Scope(brush))||!usesNativeSketchSpray(brush)&&effectiveErase||runtime?.capability!=='spray146'||!source||source.capability!=='spray146'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Spray146 requires its prepared canonical BEGIN source')
-      source.assertCurrent();if(!this.sprayRequestPainter)throw Error('Spray146 source pipeline is not prepared');this.sprayRequestPainter.assertSourcePrepared()
-    }
     assertBrushSourceInputs(brush,dabs,endpoint,execution)
     assertBrushExecutionContext(brush,execution)
     // A rejected native marker request must not initialize stroke opacity,
