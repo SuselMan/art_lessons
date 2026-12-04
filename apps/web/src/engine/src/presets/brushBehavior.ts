@@ -223,10 +223,12 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
     size:baseSize(d)*curveAt(child.sizeByPressure,sizePressure?d.pressure:1),
     aspectRatio:child.tip.aspect,angle:child.tip.rotation==='fixed'?child.tip.angle:d.angle})
   }
+  const spacingBrush = child.scatter === undefined ? child : { ...child, scatter: undefined }
+  const spacingProfile = child.behavior?.spacing ?? { mode: 'diameter' as const, coefficient: child.spacing }
+  const spacingSizeMultiplier = 1 / Math.max(child.tip.aspect, 1)
   const spacing=(dab:Dab,pathAngle:number):number=>{
-    const profile=child.behavior?.spacing ?? {mode:'diameter' as const,coefficient:child.spacing}
     const geometry=state.geometry ??= beginBrushBehavior(dab,execution)
-    state.axes=brushSourceSpacingAxes({...child,scatter:undefined},dab,geometry,profile,1/Math.max(child.tip.aspect,1),pathAngle,undefined,nativeMask)
+    state.axes=brushSourceSpacingAxes(spacingBrush,dab,geometry,spacingProfile,spacingSizeMultiplier,pathAngle,undefined,nativeMask)
     return brushSpacingStep(state.axes,pathAngle)
   }
   const emit=(point:Dab,baseDiameter:number):number=>{

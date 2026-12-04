@@ -750,7 +750,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     const sharedGenerator=!!(brush.tip.generatorSize||independent.tip.generatorSize)
     if(sharedGenerator)secondaryState.scratch.generatorRandom264=scratch.generatorRandom264
-    const child=brush.version===260||brush.version===265?independent:{...independent,behavior:independent.behavior??{version:2 as const}}
+    const child = independent.behavior || brush.version === 260 || brush.version === 265
+      ? independent
+      : { ...independent, behavior: { version: 2 as const } }
     this.paint(secondaryTarget, secondaryBrushDabs(brush,child,dabs,secondaryState.sampling,pressure.size,endpoint,mask190ChildExecution(brush,execution)),{...preset,sizeMultiplier:1/Math.max(child.tip.aspect,1)},child,pressure,[1,1,1],secondaryState.scratch,finish,undefined,mask190ChildExecution(brush,execution),mask190?false:effectiveErase,undefined,undefined,undefined,maskResourceRoot190??(mask190&&child.texture?.material?brush:undefined),false,undefined,mask190?effectiveErase:undefined)
     if(sharedGenerator)scratch.generatorRandom264=secondaryState.scratch.generatorRandom264
     return {secondaryState,secondaryDirty}
