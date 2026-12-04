@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createBrushRandomStrokeId, packDabs, type Operation } from '@grafetto/shared'
+import { createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
 
+import { generatorOrder264 } from './generatorOrder264.wip.js'
 import { operationRejectReason, type GateBoard, type GateLesson } from './operationGate.js'
 
 /** (#612) The operation gate on plain objects. The rules are covered through
@@ -31,7 +32,7 @@ function lesson(patch: Partial<GateLesson> = {}): GateLesson {
 }
 
 const base = (userId: string) => ({ id: 'x', userId, timestamp: 0 })
-const stroke = (userId: string, layerId = 'layer-1'): Operation => ({
+const stroke = (userId: string, layerId = 'layer-1'): StrokeOperation => ({
   ...base(userId), type: 'stroke', layerId, tool: 'pencil', preset: 'HB', color: [0, 0, 0], dabs: [],
 })
 const del = (userId: string, layerId: string): Operation => ({ ...base(userId), type: 'layer_delete', layerIds: [layerId] })
@@ -147,7 +148,7 @@ describe('recorded brush random metadata', () => {
   })
 })
 
-it('rejects experimental generator input even for owner until replay is available',()=>{
- const op={...stroke(OWNER),generatorInput264:{version:1,operations:[]}} as Operation
- expect(reason(board(),lesson(),op)).toBe('invalid_operation')
+it('rejects malformed generator input at the generator ordering boundary',()=>{
+ const op={...stroke(OWNER),generatorInput264:{version:1 as const,operations:[]}}
+ expect(generatorOrder264([],op)).toBe('invalid')
 })

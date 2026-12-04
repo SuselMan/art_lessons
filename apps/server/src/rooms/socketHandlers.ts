@@ -32,7 +32,7 @@ import { createSnapshotLagWatch } from '../health/snapshotLagWatch.js'
 import { reportException, reportIssue } from '../instrument.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
-import { advanceGeneratorInput264, isGeneratorLiveInput264, isGeneratorInputStrokeChunk264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
+import { advanceGeneratorInput264, isGeneratorLiveInput264, isGeneratorInputStrokeChunk264 } from '@grafetto/shared'
 import { unfinishedGenerators264 } from './generatorOrder264.wip.js'
 
 import type { SocketData } from './socketData.js'

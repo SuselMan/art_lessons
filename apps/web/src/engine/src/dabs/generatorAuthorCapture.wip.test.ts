@@ -2,9 +2,10 @@ import {expect,it} from 'vitest'
 import {GeneratorAuthorCapture264} from './generatorAuthorCapture.wip'
 import type {GeneratorInput264} from '../../../../../../packages/shared/src/generatorInputOperations.wip'
 it('ends a cancelled gesture after the accepted prefix was durably drained',async()=>{
- const capture=new GeneratorAuthorCapture264()
+ const capture=new GeneratorAuthorCapture264({ cameraAngle: 0, nibAngle: 0, initialDirection: 0, opacity: 1, initialSize: 1, nibAnchor: 'canvas', tiltResponse: 'linear' })
  capture.append({kind:'start',x:1,y:2,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0})
- await capture.drainDurable(async()=>{})
+ for(let i=1;i<1024;i++)capture.append({kind:'move',x:1,y:2,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:i})
+ expect(await capture.drainDurable(async()=>{})).toBe(true)
  expect(capture.finishCancelled()).toBe(true)
  expect(capture.finishCancelled()).toBe(true)
  expect(capture.snapshot()[0].operations).toMatchObject([{kind:'end',x:1,y:2}])
@@ -18,17 +19,18 @@ it('ends a cancelled accepted prefix exactly once at its last input',()=>{
  expect(capture.snapshot()[0].operations.map(input=>[input.kind,input.x,input.time])).toEqual([['start',4,7],['end',4,7]])
 })
 it('retains failed durable transfers and records inputs while storage is pending',async()=>{
- const capture=new GeneratorAuthorCapture264()
+ const capture=new GeneratorAuthorCapture264({ cameraAngle: 0, nibAngle: 0, initialDirection: 0, opacity: 1, initialSize: 1, nibAnchor: 'canvas', tiltResponse: 'linear' })
  const event:GeneratorInput264={kind:'move',x:0,y:0,pressure:1,tiltX:0,tiltY:0,baseSize:1,speed:0,time:0}
- capture.append(event)
+ capture.append({...event,kind:'start'})
+ for(let i=1;i<1024;i++)capture.append({...event,time:i})
  let reject!: (error:Error)=>void
  const pending=new Promise<void>((_,fail)=>{reject=fail})
  const sequences:number[]=[]
  const transfer=capture.drainDurable(batch=>{sequences.push(batch.sequence!);return pending})
- capture.append({...event,x:1})
+ capture.append({...event,kind:'end',x:1,time:1024})
  reject(Error('storage failed'))
  await expect(transfer).rejects.toThrow('storage failed')
- expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([0,1])
+ expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([...Array(1024).fill(0),1])
  await capture.drainDurable(async batch=>{sequences.push(batch.sequence!)})
  expect(capture.snapshot().flatMap(batch=>batch.operations.map(input=>input.x))).toEqual([1])
  await capture.drainDurable(async batch=>{sequences.push(batch.sequence!)})

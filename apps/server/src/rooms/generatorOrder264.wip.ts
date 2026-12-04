@@ -1,4 +1,4 @@
-import { advanceGeneratorInput264, isGeneratorInputStrokeChunk264 } from '../../../../packages/shared/src/generatorInputOperations.wip.js'
+import { advanceGeneratorInput264, isGeneratorInputStrokeChunk264 } from '@grafetto/shared'
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 
 /** Derive unfinished gestures from the reloaded operation log.  An invalid

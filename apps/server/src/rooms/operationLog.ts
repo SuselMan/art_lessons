@@ -130,8 +130,8 @@ export function finalizeGenerator264(
   if (!record) return null
   const last = unfinishedGenerators264(record.operations, userId)
     .find(op => op.layerId === layerId && op.strokeId === strokeId)
-  if (!last || last.id !== expectedLastId || last.generatorInput264?.sequence === undefined) return null
-  const batch = last.generatorInput264
+  const batch = last?.generatorInput264
+  if (!last || last.id !== expectedLastId || batch?.sequence === undefined) return null
   const input = batch.operations[batch.operations.length - 1]
   const { seq: _seq, ...base } = last
   const end = {
