@@ -36,23 +36,29 @@ class Tilt112(unittest.TestCase):
    c=self.imported(tmp,actual=1);self.assertFalse(c.skipped);d=c.brushes[0]['descriptor'];self.assertNotIn('animation',d['tip']);self.assertLess(d['version'],112);self.assertFalse(any(n['feature']=='gihTilt'for n in c.brushes[0]['compatibility']));self.assertTrue(any(n['feature']=='gihSelection'and 'single actual EOF frame'in n['detail']for n in c.brushes[0]['compatibility']))
  def test_header_limits_actualEOF_and_historical_selectors_are_not_reinterpreted(self):
   for mode in['xtilt','ytilt']:
-   with self.assertRaises(ValueError):gih(pipe(mode,257))
+   # 54dc0a98a: the native int rank range replaced the old 256 cap, so a wide tilt
+   # rank is admitted and only a genuinely invalid rank is rejected.
+   with self.assertRaises(ValueError):gih(pipe(mode).replace(b'rank0:5',b'rank0:-1'))
+   wide=gih(pipe(mode,257));self.assertEqual((wide['mode'],wide['declaredCount'],len(wide['frames'])),(mode,257,2))
    # 44f1d4c9e: Krita accepts rank 1 as a one-frame axis.
    self.assertEqual(gih(pipe(mode,1,1))['dimensions'][0],{'mode':mode,'rank':1})
    self.assertEqual(len(gih(pipe(mode,256,2))['frames']),2)
   for mode in['constant','pressure','velocity','random','incremental','angular']:self.assertEqual(gih(pipe(mode))['mode'],mode)
   # bffc45cae: a missing selector on a declared axis defaults to Constant like Krita.
   self.assertEqual(gih(pipe().replace(b'dim:1',b'dim:2'))['dimensions'],[{'mode':'xtilt','rank':5},{'mode':'constant','rank':1}])
-  for data in[pipe()[:-1],pipe()+b'extra',pipe('xtilt',257)]:
+  for data in[pipe()[:-1],pipe()+b'extra',pipe('xtilt').replace(b'rank0:5',b'rank0:-1')]:
    with self.assertRaises(ValueError):gih(data)
  def test_portable_fullroundtrip_and_rejects_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp);self.assertFalse(c.skipped);env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/a['file']).read_bytes()).decode()for aid,a in c.assets.items()}};p=Path(tmp)/'Own.grafetto-brushes.json';p.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'good');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
-   edits=[lambda d:d.update(version=111),lambda d:d['tip']['animation'].pop('roundingPolicy'),lambda d:d['tip']['animation'].update(roundingPolicy='qt6-away-v1'),lambda d:d['tip']['animation'].update(rank=1),lambda d:d['tip']['animation'].update(rank=257),lambda d:d['tip']['animation'].update(cursorPolicy='first-request-v1'),lambda d:d['behavior'].update(erase=True),lambda d:d['behavior']['rendering'].update(blendMode='multiply'),lambda d:d['tip'].update(color={'planes':[d['tip']['mask']]*3}),lambda d:d['behavior'].update(dual={'brush':copy.deepcopy(d),'blendMode':'normal','sampling':'independent'}),lambda d:d['tip']['animation'].update(mode='pressure')]
+   edits=[lambda d:d.update(version=111),lambda d:d['tip']['animation'].pop('roundingPolicy'),lambda d:d['tip']['animation'].update(roundingPolicy='qt6-away-v1'),lambda d:d['tip']['animation'].update(rank=1),lambda d:d['tip']['animation'].update(rank=2147483648),lambda d:d['tip']['animation'].update(cursorPolicy='first-request-v1'),lambda d:d['behavior'].update(erase=True),lambda d:d['behavior']['rendering'].update(blendMode='multiply'),lambda d:d['tip'].update(color={'planes':[d['tip']['mask']]*3}),lambda d:d['behavior'].update(dual={'brush':copy.deepcopy(d),'blendMode':'normal','sampling':'independent'}),lambda d:d['tip']['animation'].update(mode='pressure')]
    for i,edit in enumerate(edits):
     bad=copy.deepcopy(env);edit(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(p,out)
     self.assertEqual(list(out.output.iterdir()),[]);self.assertFalse(out.assets);self.assertEqual(out.brushes,[])
+   # 54dc0a98a: the native int rank range replaced the old 256 cap, so the newest
+   # admitted rank still round-trips through a portable bundle.
+   wide=copy.deepcopy(env);wide['library']['brushes'][0]['descriptor']['tip']['animation']['rank']=2147483647;p.write_text(json.dumps(wide));out=convert.Catalog(Path(tmp)/'wide');convert.portable_bundle(p,out);self.assertEqual(out.brushes[0]['descriptor']['tip']['animation']['rank'],2147483647)
  def test_coloured_and_foreign_private_origins_remain_closed(self):
   for data in[pipe(coloured=True)]:
    with tempfile.TemporaryDirectory()as tmp:
