@@ -20,8 +20,8 @@ describe('GIH92 bounded capture admission',()=>{
  it('admits bounded declared velocity rank only at92 with compatible source capture',()=>{
   const c=library(),d=c.brushes[0].descriptor,id=c.assets[0].id;d.version=92;d.behavior={version:2,speedInput};d.tip.animation={mode:'velocity',rank:5,frames:[id,id]}
   expect(isBrushLibrary(c)).toBe(true)
-  for(const rank of[1,2,256]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(true)}
-  for(const rank of[undefined,0,-1,257,1.5,Infinity,NaN]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(false)}
+  for(const rank of[1,2,256,257,2147483647]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(true)}
+  for(const rank of[undefined,0,-1,2147483648,1.5,Infinity,NaN]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(false)}
   d.tip.animation.rank=5;d.version=91;expect(isBrushLibrary(c)).toBe(false);d.version=92
   delete d.behavior.speedInput;expect(isBrushLibrary(c)).toBe(false);d.behavior.speedInput={...speedInput,maximum:60};expect(isBrushLibrary(c)).toBe(false)
   d.behavior.speedInput=speedInput;d.tip.animation.mode='pressure';d.tip.animation.rank=2147483647;d.version=91;expect(isBrushLibrary(c)).toBe(true)

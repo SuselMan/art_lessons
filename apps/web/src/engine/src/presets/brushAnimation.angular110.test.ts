@@ -8,6 +8,7 @@ const d:Dab={x:0,y:0,pressure:1,size:10,tiltX:0,tiltY:0,aspectRatio:1,angle:0,so
 describe('angular110 logical attempts',()=>{
  it('gates a demoted Angular pipe from the captured stroke origin',()=>{
   const b=brush(),s=beginBrushBehavior({...d,x:10})
+  b.version=113
   b.tip.animation={mode:'dimensions',frames:[frames[0]],dimensions:[{mode:'angular',rank:1},{mode:'constant',rank:1}],cursorPolicy:'stroke-origin-v1'}
   for(const x of [10,10.25])expect(behaviorStampsForDab(b,{...d,x},s,color)).toEqual([])
   expect(behaviorStampsForDab(b,{...d,x:10.75},s,color).map(stamp=>stamp.mask)).toEqual([frames[0],frames[0]])
