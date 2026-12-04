@@ -21,7 +21,7 @@ import{canonicalBeginBindingKey,type CanonicalBeginRuntime,type CanonicalBeginBi
 
 import{TiledLayerBuffer}from'../buffers/TiledLayerBuffer'
 import{hasGridBeginIdentity137}from'@grafetto/shared'
-import{GridWashOwner,GridWashBudget,gridGestureKey137,isGridRenderableDab137,gridGeometryNotReady,gridNotReady,gridCapacity,gridDestinationPlan,type GridBounds,type GridWashRuntime,type GridWashNotReady,type GridWashBinding,type GridBeginResult,type GridDestinationPinsResult,type GridWashPrepareResult,type GridWashPaintResult,type GridWashOwnerInfo,type BorrowedGridWash}from'./GridWashRuntime'
+import{GridWashOwner,GridWashBudget,gridGestureKey137,isGridRenderableDab137,gridGeometryNotReady,gridNotReady,gridCapacity,gridDestinationPlan,copyGridDestination,type GridBounds,type GridWashRuntime,type GridWashNotReady,type GridWashBinding,type GridBeginResult,type GridDestinationPinsResult,type GridWashPrepareResult,type GridWashPaintResult,type GridWashOwnerInfo,type BorrowedGridWash}from'./GridWashRuntime'
 import{sprayWashRegions}from'../presets/sprayWash133'
 import {textureEraseId} from '../presets/brushTextureErase'
 import {usesColorSmudgeTexture} from '../presets/colorSmudgeTexture'
@@ -966,12 +966,13 @@ export class SmudgePainter {
     if(current?.gridWash?.matches(target,binding)){assertSameBrushExecutionContext(current.behavior.execution,execution);current.gridWash.assertCurrent();return{kind:'ready'}}
     const state=beginBrushBehavior(firstDab,execution),request=this.gridRequest(brush,firstDab,state.seed^0x9e3779b9)
     if(!request)return gridGeometryNotReady(binding)
-    const plan=gridDestinationPlan(request.bounds,target.coarseWorldSize(1));if(!plan)return gridGeometryNotReady(binding)
+    const size=target.coarseWorldSize(1),compact=size.w*size.h>512*512
+    const plan=gridDestinationPlan(request.bounds,size,compact);if(!plan)return gridGeometryNotReady(binding)
     const opened=this.ctx.openGridBegin(target,binding);if(opened.kind==='notReady')return opened
     let owner:GridWashOwner|undefined,viewFailed=false
     try{
-      const required=GridWashOwner.requiredBytes(opened.view.tiles,plan)
-      owner=GridWashOwner.capture(target,binding,opened.view,Math.max(0,Math.min(1,firstDab.opacity)),this.gridBudget,()=>this.ctx.createBrushScratch(),plan)
+      const required=GridWashOwner.requiredBytes(opened.view.tiles,plan,compact)
+      owner=GridWashOwner.capture(target,binding,opened.view,Math.max(0,Math.min(1,firstDab.opacity)),this.gridBudget,()=>this.ctx.createBrushScratch(),plan,compact?(width,height)=>this.leaseSprayScratch(width,height):undefined)
       if(!owner)return gridCapacity(binding,this.gridBudget,required)
     }catch(error){viewFailed=true;throw error}finally{try{opened.view.release()}catch(error){if(!viewFailed){try{owner?.retire()}catch{/* Preserve primary. */}throw error}}}
     if(!owner)throw Error('Grid capture did not produce an owner')
@@ -1004,7 +1005,8 @@ export class SmudgePainter {
         const sequence=state.behavior.dabSequence??0
         const request=this.gridRequest(brush,dab,state.behavior.seed^Math.imul(sequence+1,0x9e3779b9))
         if(!request)return{...gridGeometryNotReady(runtime.binding),acceptedDabs}
-        const plan=gridDestinationPlan(request.bounds,(target as TiledLayerBuffer).coarseWorldSize(1))
+        const size=(target as TiledLayerBuffer).coarseWorldSize(1),compact=size.w*size.h>512*512
+        const plan=gridDestinationPlan(request.bounds,size,compact)
         if(!plan)return{...gridGeometryNotReady(runtime.binding),acceptedDabs}
         const capacity=owner.planDestinations(plan)
         if(capacity.kind==='notReady')return{...capacity,acceptedDabs}
@@ -1032,17 +1034,18 @@ export class SmudgePainter {
           }else if(grid.sampleInput){
             owner.sampleTexel(first.sampleX,first.sampleY,source)
           }
-          for(const tile of tiles)owner.destinationEntry(tile)
+          const destinations=compact?owner.compactDestinations(tiles,plan):tiles.map(tile=>({tile,parent:tile,entry:owner.destinationEntry(tile)}))
           // All finite admission/pins/source/program/temporary resources precede acceptance.
           state.behavior.previous={...dab};state.behavior.dabSequence=(state.behavior.dabSequence??0)+1;owner.acceptedDabs++;acceptedDabs++
-          for(const tile of tiles){const entry=owner.entry(tile);for(const region of sprayWashRegions(request.bounds,tile,512,512)){
+          for(const {tile,parent,entry} of destinations){for(const region of sprayWashRegions(request.bounds,tile,512,512)){
             current();owner.assertCurrent()
             if(grid.sampleInput&&!atlas)owner.sampleTexel(first.sampleX,first.sampleY,source)
             patch.clear()
             batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid,dab.pressure,background,request.backgroundRect)
             const bottom=tile.buffer.height-region.y-region.height;source.clear();entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
             borrowed.kernel.transfer(patch,source,entry.coverage,region,1,1,undefined,true)
-          }borrowed.present(tile,request.bounds,entry,brush,owner.opacity,state.behavior.seed)}
+          }borrowed.present(tile,request.bounds,entry,brush,owner.opacity,state.behavior.seed)
+          if(compact)copyGridDestination(tile,parent,request.bounds)}
           target.markContentPainted(request.bounds)
         }catch(error){requestFailed=true;throw error}finally{
           let cleanupFailed=false,first:unknown;for(const buffer of[atlas,patch,source])if(buffer)try{this.releaseScratch(buffer)}catch(error){if(!cleanupFailed){cleanupFailed=true;first=error}}
