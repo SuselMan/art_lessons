@@ -47,13 +47,16 @@ function procedural193GLSL():string {
  `+['brushProceduralMaskWithSoftness','brushAutoSpikeAlpha','brushProceduralMaskWithSpikes','brushEffectsTransparency','brushEffectsMask'].map(name=>canonicalFunction(stamp,name)).join('\n')
 }
 export const COLOR_SMUDGE193_UNIFORMS=['u_colorSmudgeComposite','u_smudgeDissolve','u_colorSmudgePhotoshop','u_projectionCanvas','u_colorSmudgeHeight','u_tipProcedural','u_dualProcedural','u_tipProceduralGeometry','u_dualProceduralGeometry','u_dualProceduralAngle','u_wickPx','u_wickCap','u_tipImageEnabled','u_dualImageEnabled','u_tipImageUVShift','u_dualImageUVShift','u_tipImageDomain','u_dualImageDomain','u_tipSoftnessBasis','u_generatorAngle193','u_generatorCenter193','u_autoSpikes193','u_rectangleCoefficients','u_rectangleGeometry','u_gihFrame','u_gihSampleX','u_gihSampleY','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-/** Compose foreground before final mask transfer. The fixed parallel mode
- * lets the shader compiler prune the foreground blend bank before linking. */
-export function colorSmudge193Fragment(modern:boolean,parallel=false):string {
+export function colorSmudge193FixedComposite(value: unknown): 0 | 32 | undefined {
+ return value === 'normal' ? 0 : value === 'parallel' ? 32 : undefined
+}
+
+/** Fixing the foreground mode lets the compiler prune unused blend code before linking. */
+export function colorSmudge193Fragment(modern:boolean,fixedComposite?:0|32):string {
  let source=wetTransferFragment(true,true,true,modern)
  source=replace(source,BRUSH_BLEND_GLSL,createBrushBlendGLSL())
  const bank=`
- ${parallel ? 'const float u_colorSmudgeComposite = 32.0;' : 'uniform float u_colorSmudgeComposite;'}
+ ${fixedComposite === undefined ? 'uniform float u_colorSmudgeComposite;' : `const float u_colorSmudgeComposite = ${fixedComposite}.0;`}
  uniform vec3 u_smudgeDissolve;
  ${DISSOLVE_BYTE_GLSL}
  // Krita's precise RGBA16 overlay applies Modulo to straight U16 channels.
