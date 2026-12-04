@@ -47,7 +47,7 @@ def natural_run(points):
     return evaluate
 
 
-def native_transfer(text, sample_count=256):
+def native_transfer(text, sample_count=256, *, allow_close_linear=False):
     if type(sample_count) is not int or not 2<=sample_count<=65536:
         raise ValueError('Krita transfer resolution exceeds bounded offline limit')
     records=[[field for field in record.split(',') if field] for record in text.split(';') if record]
@@ -67,7 +67,7 @@ def native_transfer(text, sample_count=256):
             # Two knots form a straight line. Stock Smudge opacity curves
             # use this shape with an endpoint very close to zero.
             width = x - points[-1][0]
-            if len(records) != 2 or not math.isfinite((y - points[-1][1]) / width):
+            if not allow_close_linear or len(records) != 2 or not math.isfinite((y - points[-1][1]) / width):
                 raise ValueError('Krita curve knots are too close for bounded spline compilation')
         points.append((x,y));corners.append('is_corner' in record[2:])
     # Identity sensors bypass the vendor lookup and retain raw input semantics.
@@ -92,7 +92,7 @@ def native_transfer(text, sample_count=256):
 def native_sensor_transfer(text):
     """Compile the active sensor response, including KisCubicCurve recovery."""
     try:
-        return native_transfer(text)
+        return native_transfer(text, allow_close_linear=True)
     except _MalformedCurvePoint:
         return [[0,0],[1,1]]
 
