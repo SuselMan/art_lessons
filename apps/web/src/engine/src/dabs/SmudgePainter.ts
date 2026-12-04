@@ -1560,8 +1560,11 @@ export class SmudgePainter {
   }
 
   private texture191Family(brush:BrushDescriptor):string{
-    if(usesNativeSmudgeFeatures(brush))return brush.mixer?.algorithm?'193:modern':'193:legacy'
     const c=brush.mixer?.colorRateComposite
+    if(usesNativeSmudgeFeatures(brush)){
+      const strategy=brush.mixer?.algorithm?'modern':'legacy'
+      return c==='parallel'?`193:${strategy}:parallel`:`193:${strategy}`
+    }
     if(brush.mixer?.algorithm)return colorSmudgeCompositeCode(c)>0?'modernForeground':'modern'
     return c==='overlay'?'overlay154':c==='darken'||c==='lighten'?'minmax172':c==='add'||c==='subtract'?'arithmetic175':c==='dodge'||c==='burn'?'dodgeBurn176':'base83'
   }
@@ -1569,7 +1572,7 @@ export class SmudgePainter {
     if(!(brush.version===195?hasStationary195Scope(brush):brush&&usesNativeSmudgeFeatures(brush)?hasColorSmudge193Scope(brush):isTextureCombinations191Scope(brush))||brush.model!=='mixer'||!usesNativeSmudgeFeatures(brush)&&!brush.texture?.application)throw Error('Invalid whole Texture191 transfer scope')
     const key=this.texture191Family(brush);if(this.texture191Transfers.has(key))return
     this.prepareColorSmudgeMean();this.prepareMaterialProjection()
-    let source=brush&&usesNativeSmudgeFeatures(brush)?colorSmudge193Fragment(!!brush.mixer?.algorithm):wetTransferFragment(true,true,true,!!brush.mixer?.algorithm)
+    let source=brush&&usesNativeSmudgeFeatures(brush)?colorSmudge193Fragment(!!brush.mixer?.algorithm,brush.mixer?.colorRateComposite==='parallel'):wetTransferFragment(true,true,true,!!brush.mixer?.algorithm)
     if(usesNativeSmudgeFeatures(brush)){/* Whole foreground bank is already composed. */}
     else if(key==='modernForeground')source=colorSmudgeForegroundFragment(source)
     else if(key==='dodgeBurn176')source=colorSmudgeDodgeBurn176Fragment(source)

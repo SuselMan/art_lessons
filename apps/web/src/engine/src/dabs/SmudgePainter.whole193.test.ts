@@ -36,6 +36,7 @@ it('uses one full foreground bank for both native strategies; historical inputs 
  const old=wetTransferFragment(true,true,true,true)
  for(const modern of[false,true]){
   const shader=colorSmudge193Fragment(modern)
+  expect(colorSmudge193Fragment(modern,true)).toBe(shader.replace('uniform float u_colorSmudgeComposite;','const float u_colorSmudgeComposite = 32.0;'))
   expect(shader).toContain('colorSmudge193Paint');expect(shader).toContain('brushKritaHardMix')
   expect(shader).toContain('u_colorSmudgeComposite>32.5');expect(shader).toContain('u_colorSmudgeComposite>30.5');expect(shader).toContain('brushEffectsMask')
   expect(shader).toContain('brushAutoMaskNoiseU8');expect(shader).toContain('brushGihFrameSample')
