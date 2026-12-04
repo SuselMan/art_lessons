@@ -945,6 +945,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!release)throw RangeError('Wide Particle tile budget exceeded')
       let handedOff=false,transaction:ReturnType<typeof createParticleWideFirstStage>|undefined
       try{
+        this.protectTextures(['g:cloud','g:grit'])
         const tiles=target.resolveForPaint(bounds)
         current()
         transaction=createParticleWideFirstStage({...owner,target,tiles,scratch,stableTiles:true,reserve:bytes=>{
@@ -1385,6 +1386,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(!(usesNativeSketchSpray(brush)||hasSpraySource146Scope(brush))||!usesNativeSketchSpray(brush)&&effectiveErase||runtime?.capability!=='spray146'||!source||source.capability!=='spray146'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Spray146 requires its prepared canonical BEGIN source')
       source.assertCurrent();if(!this.sprayRequestPainter)throw Error('Spray146 source pipeline is not prepared');this.sprayRequestPainter.assertSourcePrepared()
     }
+    const filter147=!!brush.filter&&'smudgeMode'in brush.filter
+    const filterSource=filter147?scratch.canonicalSource:undefined
+    if(filter147&&((!(usesNativeFilterMask(brush)&&mask190)&&!hasFilterSmudge147Scope(brush))||effectiveErase||runtime?.capability!=='filterSmudge147'||!filterSource||filterSource.capability!=='filterSmudge147'||filterSource.target!==target||canonicalBeginBindingKey(filterSource.binding)!==canonicalBeginBindingKey(runtime.binding)))throw Error('Filter147 requires its prepared canonical BEGIN source')
+    if(hasSketchAngularGih182Scope(brush))assertBrushSourceInputs(brush,dabs,endpoint,execution)
     if(scratch.brushBehavior?.particleWideIdentity!==undefined)throw Error('Invalid wide Particle scope')
     const savedGeneratorSignature=scratch.autoGeneratorSignature ?? scratch.brushBehavior?.autoGeneratorSignature
     if(scratch.autoGeneratorSignature!==undefined && scratch.brushBehavior?.autoGeneratorSignature!==undefined && scratch.autoGeneratorSignature!==scratch.brushBehavior.autoGeneratorSignature)throw Error('Auto-generator stroke binding mismatch')
@@ -1422,11 +1427,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       source.assertCurrent();if(!this.clonePass)throw Error('Merged Clone149 program is not prepared');this.clonePass.assertPrepared()
     }
 
-    const filter147=!!brush.filter&&'smudgeMode'in brush.filter
-    if(filter147){
-      const source=scratch.canonicalSource
-      if((!(usesNativeFilterMask(brush)&&mask190)&&!hasFilterSmudge147Scope(brush))||effectiveErase||runtime?.capability!=='filterSmudge147'||!source||source.capability!=='filterSmudge147'||source.target!==target||canonicalBeginBindingKey(source.binding)!==canonicalBeginBindingKey(runtime.binding))throw Error('Filter147 requires its prepared canonical BEGIN source')
-      source.assertCurrent();this.filterSmudge147?.assertPrepared(brush,usesNativeFilterMask(brush)&&mask190);if(!this.filterSmudge147)throw Error('Filter147 programs not prepared')
+    if(filterSource&&runtime?.capability==='filterSmudge147'){
+      filterSource.assertCurrent();this.filterSmudge147?.assertPrepared(brush,usesNativeFilterMask(brush)&&mask190);if(!this.filterSmudge147)throw Error('Filter147 programs not prepared')
       if(!filterRequest){this.paintFilter147Requests(target,dabs,preset,brush,pressure,color,scratch,finish,endpoint,execution,runtime);return}
     }
     if(brush.bristle?.version===2&&brush.bristle.soak){this.assertBristleSoakPrepared139(brush);if(firstBristleLine139(dabs,scratch.brushBehavior?.previous)&&!scratch.brushBehavior?.bristle?.soak)throw Error('Bristle Soak source was not prepared')}
