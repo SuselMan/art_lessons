@@ -1665,13 +1665,14 @@ def portable_bundle(path,catalog):
 
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('sources',type=Path,nargs='+'); ap.add_argument('--output',type=Path,required=True)
+    ap.add_argument('--resource-bundles-from', type=Path, help='JSON list of bundles to use only for linked resources')
     ap.add_argument('--canvas-gradient', nargs=2, metavar=('FOREGROUND_RGBA', 'BACKGROUND_RGBA'))
     args = ap.parse_args()
     if args.canvas_gradient is not None:
         from krita_import import xml
         from native_filter192 import canvas_gradient_palette
 
-        if len(args.sources) != 1 or any(not re.fullmatch(r'[0-9a-fA-F]{8}', color)
+        if args.resource_bundles_from is not None or len(args.sources) != 1 or any(not re.fullmatch(r'[0-9a-fA-F]{8}', color)
                                          for color in args.canvas_gradient):
             ap.error('Canvas gradient requires one source and two RGBA hex colors')
         foreground, background = map(bytes.fromhex, args.canvas_gradient)
@@ -1685,9 +1686,16 @@ def main():
     from contextlib import ExitStack
     from krita_import import _BundleResources, convert_krita, register_krita_bundle
 
+    resource_sources = []
+    if args.resource_bundles_from is not None:
+        resource_list = json.loads(args.resource_bundles_from.read_text())
+        if not isinstance(resource_list, list) or not all(isinstance(item, str) and Path(item).suffix == '.bundle' for item in resource_list):
+            ap.error('Invalid linked bundle list')
+        resource_sources = [Path(item) for item in resource_list]
+
     with ExitStack() as stack:
         resources = _BundleResources({})
-        for index, path in enumerate(dict.fromkeys(args.sources)):
+        for index, path in enumerate(dict.fromkeys([*args.sources, *resource_sources])):
             if path.suffix.lower() == '.bundle':
                 archive = stack.enter_context(zipfile.ZipFile(path))
                 register_krita_bundle(resources, archive, str(index))
