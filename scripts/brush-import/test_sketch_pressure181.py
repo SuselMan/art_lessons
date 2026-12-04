@@ -66,6 +66,9 @@ class Pressure181(unittest.TestCase):
    # 993a225bb: native Sketch 194 records carry the Krita precision marker.
    self.assertNotIn('precision',a['sketch']);self.assertEqual(b['sketch']['precision'],'krita-v1');self.assertNotIn('simpleGeometry',b['sketch']);a['sketch']['precision']='krita-v1'
    self.assertNotIn('strokeInput',a['behavior']);self.assertEqual(b['behavior']['strokeInput'],{'version':1,'initialDirection':'cursorHistory'});a['behavior']['strokeInput']=b['behavior']['strokeInput']
+   # 6e859805b: predefined gbr brushes use Krita's 0.25 default spacing instead
+   # of the historical 0.1; the saved record keeps its own 0.1 value.
+   self.assertEqual(a['spacing'],0.1);self.assertEqual(b['spacing'],0.25);a['spacing']=0.25
    if version==162:
     self.assertNotIn('sourceGeometry',a['tip']);self.assertEqual(b['tip']['sourceGeometry'],{'version':1,'width':4,'height':4});a['tip']['sourceGeometry']=b['tip']['sourceGeometry'];self.assertNotIn('color',a['tip']);planes=b['tip']['color']['planes'];self.assertEqual(len(planes),3)
     for aid in planes:self.assertEqual((catalog.output/catalog.assets[aid]['file']).read_bytes(),bytes([255]*16))

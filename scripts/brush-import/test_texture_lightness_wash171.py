@@ -53,6 +53,10 @@ class TextureWash171Tests(unittest.TestCase):
     for key in ('opacityByPressure','flowByPressure'):
      self.assertEqual(d[key],[[0,1],[1,1]]);self.assertEqual(actual[key],[[0,0],[1,1]]);d[key]=actual[key]
     self.assertNotEqual(d['id'],actual['id']);d['id']=actual['id'];self.assertEqual(finalize_identity(copy.deepcopy(actual),capture['raw'],identity_revision='predefined-effective-scale-v2')['id'],actual['id'])
+    # 6e859805b: predefined gbr brushes use Krita's 0.25 default spacing; the
+    # pinned producer predates that change and keeps its own 0.1 value.
+    self.assertEqual(d['spacing'],0.1);self.assertEqual(actual['spacing'],0.25);d['spacing']=0.25
+    self.assertEqual(d['behavior']['spacing']['coefficient'],0.1);self.assertEqual(actual['behavior']['spacing']['coefficient'],0.25);d['behavior']['spacing']['coefficient']=0.25
     self.assertEqual(expected['sourceDefaults']['sizePx'],4);self.assertEqual(new['sourceDefaults']['sizePx'],16);expected['sourceDefaults']['sizePx']=16
     features={'OpacityCurve','FlowCurve'};notes=[n for n in new['compatibility'] if n['feature'] in features];self.assertEqual({n['feature'] for n in notes},features);self.assertTrue(all(n['status']=='approximate' for n in notes));new['compatibility']=[n for n in new['compatibility'] if n['feature'] not in features]
     warnings=[w for w in new['warnings'] if w.split(':',1)[0] in features];self.assertEqual({w.split(':',1)[0] for w in warnings},features);new['warnings']=[w for w in new['warnings'] if w.split(':',1)[0] not in features]

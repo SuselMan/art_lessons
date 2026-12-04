@@ -37,6 +37,10 @@ class NativeIgnoredFlowTests(unittest.TestCase):
                         # a2904f349: both legacy predefined-tip scale stages give a 16x16 hair grid.
                         expected['bristle']['hairs']=[[-.5+x/16,-.5+y/16,1.0]for y in range(16)for x in range(16)]
                         expected['bristle']['initialization']={'resizePolicy':'source-area143-v1','sourceSide':4,'sourceMask':'asset:5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b','sourceBounds':{'x':0,'y':0,'width':4,'height':4},'rotation':[65536,0]}
+                        # 6e859805b: KisPredefinedBrushFactory uses 0.25 when the
+                        # preset omits spacing, so the current predefined gbr
+                        # import differs from the historical 0.1 default.
+                        self.assertEqual(expected['spacing'],0.1);expected['spacing']=0.25
                     elif family=='hatching':
                         self.assertEqual(expected['hatching']['origin'],[50,50]);expected['hatching']['origin']=[0,0]
                         self.assertEqual(expected['hatching']['thickness'],1);expected['hatching']['thickness']=0
