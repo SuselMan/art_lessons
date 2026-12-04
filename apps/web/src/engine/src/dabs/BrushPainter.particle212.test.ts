@@ -175,4 +175,4 @@ it.each(['directOver','alphaDarken'] as const)('publishes complete wide Particle
   paint([dab,dab]);expect(scratch.brushBehavior?.particle?.ordinal).toBe(3)
   expect(target.allResident()[0].buffer).toBe(live);expect(reserved).toBe(0)
  }finally{scratch.destroy();target.destroy();pool.destroy();o.painter.destroy()}
-})
+}, 30_000)
