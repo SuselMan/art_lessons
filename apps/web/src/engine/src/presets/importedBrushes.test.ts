@@ -47,6 +47,22 @@ describe('immutable imported rendering data', () => {
     expect(registry.brushBehaviorUsesRecordedPenControls(variant)).toBe(true)
     expect(registry.brushBehaviorUsesRecordedPenControls(installed.behavior)).toBe(false)
   })
+  it('caches random requirements for installed brushes and reads mutable variants live', async () => {
+    const registry = await import('./importedBrushes')
+    const source = library()
+    const { descriptor } = source.brushes[0]
+    descriptor.behavior = { version: 2, dynamics: { size: {
+      control: 'strokeRandom', randomSource: { kind: 'qt5Taus88', key: 'SizeFuzzyStroke' }, minimum: 0, jitter: 0,
+    } } }
+    registry.installBrushLibrary(source)
+    const installed = registry.importedBrushFromPreset(descriptor.id)!
+    const variant = structuredClone(installed)
+    expect(registry.importedBrushRequiresRandomContext(installed)).toBe(true)
+    expect(registry.importedBrushRequiresRandomContext(variant)).toBe(true)
+    delete variant.behavior!.dynamics!.size
+    expect(registry.importedBrushRequiresRandomContext(variant)).toBe(false)
+    expect(registry.importedBrushRequiresRandomContext(installed)).toBe(true)
+  })
   it('rejects historical rendering changes atomically', async () => {
     const registry = await import('./importedBrushes')
     const old = library()
