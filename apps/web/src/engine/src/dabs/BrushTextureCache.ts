@@ -6,6 +6,7 @@ export class BrushTextureCache {
   private protectedKeys = new Set<string>()
   private readonly leases = new Map<symbol, readonly { key: string; bytes: number }[]>()
   private readonly strictLeases=new Set<symbol>()
+  private exclusiveLease: symbol | undefined
   private usedBytes = 0
   private readonly gl: WebGLRenderingContext
   private readonly targetBytes: number
@@ -16,7 +17,11 @@ export class BrushTextureCache {
       const union=new Map<string,number>()
       for(const group of this.leases.values())for(const item of group)union.set(item.key,item.bytes)
       for(const key of keys)if(!union.has(key)){const entry=this.entries.get(key);if(!entry)throw Error('Unplanned brush group while required resources are leased');union.set(key,entry.bytes)}
-      if([...union.values()].reduce((sum,bytes)=>sum+bytes,0)>this.targetBytes)throw Error('Brush group conflicts with required texture budget')
+      const exclusive = this.exclusiveLease && this.leases.get(this.exclusiveLease)
+      const exceedsBudget = exclusive
+        ? [...union.keys()].some(key => !exclusive.some(item => item.key === key))
+        : [...union.values()].reduce((sum,bytes)=>sum+bytes,0)>this.targetBytes
+      if(exceedsBudget)throw Error('Brush group conflicts with required texture budget')
     }
     this.protectedKeys = new Set(keys)
     this.trim()
@@ -36,15 +41,22 @@ export class BrushTextureCache {
     return () => { this.leases.delete(token); this.trim() }
   }
   /** Planned required resources cannot silently displace another live lease. */
-  leaseRequired(resources:readonly {key:string;bytes:number}[]):()=>void{
+  leaseRequired(resources:readonly {key:string;bytes:number}[], exclusive = false):()=>void{
     const union=new Map<string,number>()
     for(const group of [...this.leases.values(),resources])for(const item of group){
       if(!Number.isSafeInteger(item.bytes)||item.bytes<0||union.has(item.key)&&union.get(item.key)!==item.bytes)throw Error('Invalid required brush texture inventory')
       union.set(item.key,item.bytes)
     }
-    if([...union.values()].reduce((sum,bytes)=>sum+bytes,0)>this.targetBytes)throw Error('Required brush texture lease exceeds budget')
+    if ((exclusive && this.leases.size) ||
+        (!exclusive && [...union.values()].reduce((sum,bytes)=>sum+bytes,0)>this.targetBytes))throw Error('Required brush texture lease exceeds budget')
     const token=Symbol();this.leases.set(token,resources);this.strictLeases.add(token)
-    return()=>{this.strictLeases.delete(token);this.leases.delete(token);this.trim()}
+    if (exclusive) this.exclusiveLease = token
+    return()=>{
+      if (this.exclusiveLease === token) this.exclusiveLease = undefined
+      this.strictLeases.delete(token)
+      this.leases.delete(token)
+      this.trim()
+    }
   }
   get(key: string): WebGLTexture | undefined {
     const entry = this.entries.get(key)
@@ -73,12 +85,14 @@ export class BrushTextureCache {
   }
   clear(lost = false): void {
     if (!lost) for (const entry of this.entries.values()) this.gl.deleteTexture(entry.texture)
-    this.entries.clear(); this.protectedKeys.clear(); this.leases.clear(); this.strictLeases.clear(); this.usedBytes = 0
+    this.entries.clear(); this.protectedKeys.clear(); this.leases.clear(); this.strictLeases.clear(); this.exclusiveLease = undefined; this.usedBytes = 0
   }
   private trim(): void {
     let protectedBytes = 0
     for (const [key, entry] of this.entries) if (this.protectedKeys.has(key)) protectedBytes += entry.bytes
-    const limit = Math.max(this.targetBytes, protectedBytes)
+    const exclusive = this.exclusiveLease && this.leases.get(this.exclusiveLease)
+    const exclusiveBytes = exclusive ? exclusive.reduce((sum, item) => sum + item.bytes, 0) : 0
+    const limit = Math.max(this.targetBytes, protectedBytes, exclusiveBytes)
     let protectedKeys = this.protectedKeys
     if (this.leases.size) {
       protectedKeys = new Set(this.protectedKeys)

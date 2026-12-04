@@ -373,21 +373,24 @@ export function brushPreparationBytes(resources: readonly BrushPreparationResour
   }, 0)
 }
 
-/** Selection also warms the single large alpha mask already supported by
- * the stamp cache's protected draw group. Keep the complete mip chain and
- * the ordinary ceiling for banks, wet tips, and other texture formats. */
-export function brushSelectionFitsBudget(brush: BrushDescriptor, resources: readonly BrushPreparationResource[], maximumTextureSide: number): boolean {
-  const size = (id: string) => id.startsWith('asset:') ? Math.sqrt(importedAssetPixels(id).length) : 256
-  const bytes = brushPreparationBytes(resources, size) + brushPreparationTransientBytes(resources)
-  if (bytes <= BRUSH_PREPARATION_BYTES) return true
+/** One static alpha tip and the two built-in grains may occupy an exclusive
+ * draw group. Keep the original mip chain for the sampled mask. */
+export function isLargeStaticAlphaGroup(brush: BrushDescriptor, resources: readonly BrushPreparationResource[], maximumTextureSide: number): boolean {
+  const size = (id: string) => Math.sqrt(importedAssetPixels(id).length)
   const {tip} = brush
   if (brush.model !== 'stamp' || tip.kind !== 'bitmap' || !tip.mask?.startsWith('asset:') ||
       tip.animation || tip.material || tip.color || tip.packedImage || tip.imageSampling ||
-      brush.behavior?.dual || maximumTextureSide < 2048 || size(tip.mask) !== 2048) return false
+      brush.behavior?.dual || !Number.isFinite(maximumTextureSide) || maximumTextureSide < 2048 || size(tip.mask) !== 2048) return false
   const maskKey = `t:${tip.mask}`
   const keys = new Set([maskKey, 'g:cloud', 'g:grit'])
   return resources.length === keys.size && resources.every(resource =>
     resource.painter === 'stamp' && keys.delete(brushTextureResourceKey(resource)))
+}
+
+export function brushSelectionFitsBudget(brush: BrushDescriptor, resources: readonly BrushPreparationResource[], maximumTextureSide: number): boolean {
+  const size = (id: string) => id.startsWith('asset:') ? Math.sqrt(importedAssetPixels(id).length) : 256
+  return brushPreparationBytes(resources, size) + brushPreparationTransientBytes(resources) <= BRUSH_PREPARATION_BYTES ||
+    isLargeStaticAlphaGroup(brush, resources, maximumTextureSide)
 }
 
 /** Large native Lightness tensors keep immutable source planes on CPU and

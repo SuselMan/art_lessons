@@ -51,7 +51,7 @@ import { lightnessMaterialMips, lightnessMaterialPixels } from '../presets/light
 import { packedTipPixels, packedTipTextureSize, type PackedTipImage } from './PackedTipImage'
 import { importedAssetPixels } from '../presets/importedBrushes'
 import {brushCapturesColorSourcePattern} from '../presets/brushColorSource'
-import {bindBrushPattern, bindBrushGradient,assertNativeImageAdmission,brushUsesStampEffects,brushPreparationBytes,brushPreparationTransientBytes,streamingMaskResources,isStreamingMaskBrush,BRUSH_PREPARATION_BYTES, brushPreparationResources, brushTextureLeasePlan, brushTextureResourceKey, type BrushPreparationResource } from './BrushPreparation'
+import {bindBrushPattern, bindBrushGradient,assertNativeImageAdmission,brushUsesStampEffects,brushSelectionFitsBudget,isLargeStaticAlphaGroup,brushPreparationBytes,brushPreparationTransientBytes,streamingMaskResources,isStreamingMaskBrush,BRUSH_PREPARATION_BYTES, brushPreparationResources, brushTextureLeasePlan, brushTextureResourceKey, type BrushPreparationResource } from './BrushPreparation'
 /** One digital-stamp renderer for built-in, imported and historical presets.
  * BrushBehaviorPainter owns deposition/composition; this facade owns texture LRU. */
 import type { Dab } from '@grafetto/shared'
@@ -114,7 +114,7 @@ export class BrushPainter {
       const unbound = brushPreparationResources(brush.model === 'mixer' && brush.version!==195 && !usesNativeFilterMask(brush) && !usesNativeSmudgeFeatures(brush) ? { ...brush, model: 'stamp' } : brush,effectiveErase)
       const resources = bindBrushPattern(gradientLut===undefined ? unbound : bindBrushGradient(unbound,gradientLut),pattern)
       const required=this.recordedStampResources(brush,resources,gradientLut!==undefined)
-      if(required)return this.acquireRecordedStampResources(required,false,undefined,false,required.length<resources.length)
+      if(required)return this.acquireRecordedStampResources(required,false,brush,false,required.length<resources.length)
       if (resources.some(resource => resource.packedImage || resource.nativeImage || resource.lookup32 || resource.bristleSaturation || resource.gradientSource || resource.gradientPalette || resource.patternAlpha)) assertNativeImageAdmission(resources, this.imageDimensionLimit())
       const plan=brushTextureLeasePlan(resources,'stamp'),release=resources.some(resource=>resource.packedImage)||pattern!==undefined||usesFilteredPixelGradient(brush)||!!textureMaterialKind(brush)?this.textures.leaseRequired(plan):this.textures.lease(plan)
       if(pattern!==undefined){try{if(resources.some(r=>r.painter==='stamp'&&!this.hasPreparedTexture(r)))throw Error('Canvas pattern resource was not prepared');return release}catch(error){try{release()}catch{/* Preserve preparation error. */}throw error}}
@@ -171,7 +171,7 @@ export class BrushPainter {
     assertNativeImageAdmission(resources,limit)
     if(hatchingImage){if(!resources.some(r=>r.nativeImage))throw Error('Hatching image bank missing');if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Hatching image exceeds GPU dimensions');if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Hatching image bank exceeds brush texture budget')}
     if(wideRandom){if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Wide GIH frame exceeds GPU dimensions');if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Wide GIH bank exceeds brush texture budget')}
-    if(wash){if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Spray Wash mask exceeds GPU dimensions');if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Spray Wash bank exceeds the brush texture budget')}
+    if(wash){if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Spray Wash mask exceeds GPU dimensions');if(!brushSelectionFitsBudget(brush,resources,limit))throw Error('Spray Wash bank exceeds the brush texture budget')}
     if(textureWash180||textureWash171||bitmapFilter||lightness||originalDual||alphaDual){
       if(!Number.isFinite(limit)||resources.some(r=>r.materialGroup&&r.materialGroup.size>limit))throw Error('Lightness123 bank exceeds GPU dimensions')
       if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Lightness123 bank exceeds the brush texture budget')
@@ -179,7 +179,10 @@ export class BrushPainter {
     return resources
   }
   private acquireRecordedStampResources(resources:readonly BrushPreparationResource[],prepare:boolean,brush?:BrushDescriptor,filteredGradient=false,streaming=false):()=>void {
-    const plan=brushTextureLeasePlan(resources,'stamp'),release=streaming?this.textures.lease(plan):this.textures.leaseRequired(plan)
+    const plan = brushTextureLeasePlan(resources, 'stamp')
+    const exclusive = brush?.spray && isLargeStaticAlphaGroup(brush, resources, this.imageDimensionLimit())
+    const release = streaming ? this.textures.lease(plan) : this.textures.leaseRequired(plan, exclusive)
+
     try{
       if(prepare){
         if((brush?.version===195||brush?.version===209||brush?.version===273)&&brush.tangentNormal?.sharpnessChecked){if(brush.tangentNormal.alphaDarken)this.prepareTangentWashLines();else this.prepareSketchLines()}

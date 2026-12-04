@@ -64,6 +64,30 @@ describe('byte-bounded brush texture residency', () => {
     expect(deleted).not.toHaveBeenCalled()
   })
 
+  it('pins an admitted oversized group exclusively without changing later lease limits', () => {
+    const { cache } = setup(100)
+    const group = [{ key: 'tip', bytes: 130 }, { key: 'grain', bytes: 10 }]
+    expect(() => cache.leaseRequired(group)).toThrow('budget')
+    const competing = cache.leaseRequired([{ key: 'other', bytes: 10 }])
+    expect(() => cache.leaseRequired(group, true)).toThrow('budget')
+    competing()
+
+    const release = cache.leaseRequired(group, true)
+    cache.protect(group.map(resource => resource.key))
+    const tip = texture()
+    cache.put('tip', tip, 130)
+    cache.put('grain', texture(), 10)
+    expect(() => cache.leaseRequired([{ key: 'other', bytes: 10 }])).toThrow('budget')
+    expect(() => cache.protect(['other'])).toThrow()
+    cache.protect(['grain'])
+    expect(cache.get('tip')).toBe(tip)
+
+    release()
+    expect(cache.get('tip')).toBeUndefined()
+    expect(cache.bytes).toBe(10)
+    expect(() => cache.leaseRequired(group)).toThrow('budget')
+  })
+
   it('releases resources on destroy and forgets dead objects without GL calls on context loss', () => {
     const { cache, deleted } = setup()
     cache.protect(['a']); cache.put('a', texture(), 40); cache.clear(true)
