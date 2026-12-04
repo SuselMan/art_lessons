@@ -1337,20 +1337,47 @@ export function brushAssetIds(brush: BrushDescriptor): AssetId[] {
 }
 
 /** Enumerate semantic sensor slots only; labels/compatibility notes are not input. */
-function brushDynamicInputs(b: BrushDescriptor): BrushDynamic[] {
-  const v=b.behavior, groups=[v?.modulations,v?.wetMix?.dynamics]
-  const controls:BrushDynamic[] = [
-    ...(b.tip.profile?.kind==='circleBand'?b.tip.profile.sizeDynamics??[]:[]),
-    ...Object.values(b.sketch?.dynamics??{}).flat(),
-    ...Object.values(b.curveTrace?.dynamics??{}).flat(),
-    ...Object.values(b.hatching?.dynamics??{}).flat(),
-    ...Object.values(v?.dynamics??{}),...Object.values(v?.colorAdjustment??{}),...(v?.colorMix?.version===2?[v.colorMix.dynamic]:[]),
-    ...(v?.mirror?.dynamics??[]),...(v?.spacing?.dynamics??[]),...(v?.timing?.rateDynamics??[]),
-    ...(v?.rotation?.composition?.additive??[]),...(v?.rotation?.composition?.scaling??[]),
-    ...groups.flatMap(g=>Object.values(g??{}).flat()),
-    ...(b.mixer?.sampling?.radiusDynamics??[]),...(brushForegroundRate(b.mixer?.foreground)?.dynamics??[]),...(b.mixer?.foreground && 'gradient' in b.mixer.foreground ? b.mixer.foreground.gradient.positionDynamics??[] : []),...(b.mixer?.pickupDynamics??[]),...(b.mixer?.paintThickness?.dynamics??[]),
-  ]
-  return controls.flatMap(d=>[d,...(d.combine?[...d.combine.scaling,...d.combine.additive]:[])])
+function brushDynamicInputs(brush: BrushDescriptor): BrushDynamic[] {
+  const inputs: BrushDynamic[] = []
+  const add = (input: BrushDynamic): void => {
+    inputs.push(input)
+    if (input.combine) inputs.push(...input.combine.scaling, ...input.combine.additive)
+  }
+  const addList = (list: readonly BrushDynamic[] | undefined): void => {
+    if (list) for (const input of list) add(input)
+  }
+  const addGroups = (groups: Record<string, BrushDynamic[]> | undefined): void => {
+    if (!groups) return
+    for (const group of Object.values(groups)) {
+      if (Array.isArray(group)) group.forEach(add)
+      else add(group)
+    }
+  }
+  const { behavior, mixer, tip } = brush
+  if (tip.profile?.kind === 'circleBand') addList(tip.profile.sizeDynamics)
+  addGroups(brush.sketch?.dynamics)
+  addGroups(brush.curveTrace?.dynamics)
+  addGroups(brush.hatching?.dynamics)
+  if (behavior) {
+    if (behavior.dynamics) Object.values(behavior.dynamics).forEach(add)
+    if (behavior.colorAdjustment) Object.values(behavior.colorAdjustment).forEach(add)
+    if (behavior.colorMix?.version === 2) add(behavior.colorMix.dynamic)
+    addList(behavior.mirror?.dynamics)
+    addList(behavior.spacing?.dynamics)
+    addList(behavior.timing?.rateDynamics)
+    addList(behavior.rotation?.composition?.additive)
+    addList(behavior.rotation?.composition?.scaling)
+    addGroups(behavior.modulations)
+    addGroups(behavior.wetMix?.dynamics)
+  }
+  if (mixer) {
+    addList(mixer.sampling?.radiusDynamics)
+    addList(brushForegroundRate(mixer.foreground)?.dynamics)
+    if (mixer.foreground && 'gradient' in mixer.foreground) addList(mixer.foreground.gradient.positionDynamics)
+    addList(mixer.pickupDynamics)
+    addList(mixer.paintThickness?.dynamics)
+  }
+  return inputs
 }
 
 const distanceTraits=new WeakMap<BrushDescriptor,boolean>()
