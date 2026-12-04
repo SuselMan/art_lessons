@@ -38,8 +38,18 @@ class PixelGradientTests(unittest.TestCase):
   self.assertEqual(wash.assets,over.assets);self.assertEqual(wash.brushes[0]['sourceDefaults'],over.brushes[0]['sourceDefaults'])
   self.assertTrue(any(n['feature']=='pixelGradientWash'and n['status']=='approximate'for n in wash.brushes[0]['compatibility']))
   convert.validate_portable_profile(old);convert.validate_portable_profile(new)
-  for extra in ('','<param name="PaintOpAction">2</param>'):
-   c=self.make(side=1024,extra=extra);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertEqual(c.assets,{})
+  for extra, version in (('', 100), ('<param name="PaintOpAction">2</param>', 138)):
+   c=self.make(side=1024,extra=extra)
+   self.assertEqual(c.skipped, [])
+   descriptor=c.brushes[0]['descriptor']
+   self.assertEqual(descriptor['version'], version)
+   self.assertEqual(c.assets[descriptor['tip']['mask']]['size'], 1024)
+   self.assertEqual(c.assets[descriptor['tip']['color']['gradient']['gray']]['size'], 1024)
+   convert.validate_portable_profile(descriptor)
+   oversized=self.make(side=2049,extra=extra)
+   self.assertEqual(oversized.brushes, [])
+   self.assertEqual(oversized.assets, {})
+   self.assertIn('exceeds packed plane limits', oversized.skipped[0]['reasons'][0])
 
  def test_gradient_notes_distinguish_filtered_pixel_from_legacy_smudge(self):
   pixel=self.make();self.assertEqual(pixel.skipped,[])

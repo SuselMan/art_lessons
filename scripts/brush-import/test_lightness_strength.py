@@ -23,10 +23,20 @@ class LightnessStrengthTests(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    d=self.imported(tmp,'<param name="PressureLightnessStrength">true</param><param name="LightnessStrengthValue">.2</param>','colorsmudge')['descriptor'];self.assertEqual(d['tip']['material']['strength'],1);self.assertNotIn('lightnessStrength',d['behavior'].get('modulations',{}))
 
- def test_masking_child_rejects_lightness_strength_outside_native_ui(self):
+ def test_masking_child_keeps_saved_lightness_strength(self):
   with tempfile.TemporaryDirectory()as tmp:
    settings='<param name="PaintOpAction">2</param><param name="MaskingBrush/Enabled">true</param><param name="MaskingBrush/Preset/brush_definition"><![CDATA[<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>]]></param><param name="MaskingBrush/Preset/PressureLightnessStrength">true</param><param name="MaskingBrush/Preset/LightnessStrengthValue">.5</param>'
-   root=Path(tmp);path=root/'Input.kpp';definition='<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>';path.write_bytes(kpp(definition,resources=settings));image=io.BytesIO();Image.new('RGBA',(2,2),(100,140,180,128)).save(image,format='PNG');c=convert.Catalog(root/'out');convert_krita(path,c,{'tip.png':image.getvalue()});self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(len(c.skipped),1);self.assertIn('Active option outside supported native masking options: PressureLightnessStrength',c.skipped[0]['reasons'][0])
+   root=Path(tmp);path=root/'Input.kpp';definition='<Brush type="png_brush" filename="tip.png" preserveLightness="1" AdjustmentVersion="2"/>';path.write_bytes(kpp(definition,resources=settings));image=io.BytesIO();Image.new('RGBA',(2,2),(100,140,180,128)).save(image,format='PNG');c=convert.Catalog(root/'out');convert_krita(path,c,{'tip.png':image.getvalue()})
+   self.assertEqual(c.skipped, [])
+   descriptor=c.brushes[0]['descriptor']
+   self.assertEqual(descriptor['version'], 190)
+   child=descriptor['behavior']['dual']['brush']
+   self.assertEqual(child['tip']['material']['strength'], .5)
+   self.assertEqual(child['behavior']['modulations']['lightnessStrength'], [
+    {'control':'pressure','minimum':0,'jitter':0,'curve':[[0,0],[1,1]]},
+   ])
+   self.assertNotIn('lightnessStrength', descriptor['behavior'].get('modulations', {}))
+   convert.validate_portable_profile(descriptor)
 
  def test_portable_target_roundtrip_validates_complete_cas_before_writes(self):
   with tempfile.TemporaryDirectory()as tmp:

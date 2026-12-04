@@ -47,7 +47,10 @@ class PressureSpacingTests(unittest.TestCase):
         fixed='<Brush type="auto_brush" spacing="0"><MaskGenerator type="circle" ratio="1"/></Brush>'
         self.assertEqual(self.brush({},fixed)['descriptor']['behavior']['spacing'],{'mode':'diameter','coefficient':0})
         auto='<Brush type="auto_brush" useAutoSpacing="1" autoSpacingCoeff=".8"><MaskGenerator type="circle" ratio="1"/></Brush>'
-        self.assertEqual(self.brush({'PressureSpacing':'true','SpacingValue':'0'},auto)['descriptor']['behavior']['spacing'],{'mode':'diameter','coefficient':0})
+        self.assertEqual(self.brush({'PressureSpacing':'true','SpacingValue':'0'},auto)['descriptor']['behavior']['spacing'],{
+            'mode':'diameter','coefficient':0,
+            'dynamics':[{'control':'pressure','minimum':0,'jitter':0,'curve':[[0,0],[1,1]]}],
+        })
         self.assertEqual(self.brush({},auto.replace('Coeff=".8"','Coeff="0"'))['descriptor']['behavior']['spacing'],{'mode':'diameter','coefficient':0})
 
     def test_disabled_pressure_option_keeps_source_axes_without_inactive_controls(self):
