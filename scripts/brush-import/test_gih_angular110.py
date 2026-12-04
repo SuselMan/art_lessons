@@ -38,7 +38,10 @@ class Angular110(unittest.TestCase):
     with self.assertRaises(ValueError):convert.portable_bundle(p,out)
     self.assertEqual(list(out.output.iterdir()),[])
  def test_rank_limits_and_old_pressure_velocity_preserved(self):
-  with self.assertRaises(ValueError):gih(pipe(257))
+  # 2c9fae511/e90e1fb50: the native int rank range replaced the old 256 cap, so a
+  # wide Angular rank is admitted and only a genuinely invalid rank is rejected.
+  with self.assertRaises(ValueError):gih(pipe().replace(b'rank0:8',b'rank0:-1'))
+  wide=gih(pipe(257));self.assertEqual((wide['mode'],wide['declaredCount'],len(wide['frames'])),('angular',257,2))
   # 44f1d4c9e: Krita accepts rank 1; the one-frame Angular axis keeps its movement gate.
   self.assertEqual(gih(pipe(1,1))['dimensions'][0],{'mode':'angular','rank':1})
   for mode in['pressure','velocity','random','incremental']:self.assertEqual(gih(pipe(mode=mode))['mode'],mode)

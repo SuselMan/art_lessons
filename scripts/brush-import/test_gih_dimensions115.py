@@ -12,7 +12,12 @@ class Dimensions115(unittest.TestCase):
   from test_gih_dimensions113 import pipe
   for dims in ([('angular',18),('incremental',22)],[('angular',18),('incremental',41)]):
    parsed=gih(pipe(dims,actual=3));self.assertEqual(parsed['dimensions'],[{'mode':mode,'rank':rank} for mode,rank in dims]);self.assertEqual(len(parsed['frames']),3)
-  with self.assertRaises(ValueError):gih(pipe([('angular',33),('incremental',32)],actual=1))
+  # 6c95c208f: an explicit ncells bounds the tensor, so the logical product may exceed 1024.
+  wide=gih(pipe([('angular',33),('incremental',32)],actual=1))
+  self.assertEqual(wide['dimensions'],[{'mode':'angular','rank':33},{'mode':'incremental','rank':32}])
+  self.assertEqual((wide['nativePipeCells'],len(wide['frames'])),(1056,1))
+  # A random axis with a zero rank selects from an empty range and stays rejected.
+  with self.assertRaises(ValueError):gih(pipe([('angular',33),('incremental',32)],actual=1).replace(b'rank0:33',b'rank0:0').replace(b'sel0:angular',b'sel0:random'))
  def test_surplus_frame_preserves_krita_strides(self):
   from krita_import import gih
   from test_gih_dimensions113 import pipe
