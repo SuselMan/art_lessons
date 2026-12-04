@@ -1,14 +1,20 @@
-import { brushAssetIds, usesRecordedPen188Controls } from '@grafetto/shared'
+import { brushAssetIds, brushRequiresRandomContext, usesRecordedPen188Controls } from '@grafetto/shared'
 import type { BrushDescriptor, ImportedBrush, BrushLibrary } from '@grafetto/shared'
 
 const brushes = new Map<string, ImportedBrush>()
 const assets = new Map<string, Uint8Array>()
+const randomContextRequirements = new WeakMap<BrushDescriptor, boolean>()
 const recordedPenControls = new WeakMap<NonNullable<BrushDescriptor['behavior']>, boolean>()
 
 /** Descriptor variants can share the frozen behavior installed by the library. */
 export function brushBehaviorUsesRecordedPenControls(behavior: BrushDescriptor['behavior']): boolean {
   if (!behavior) return false
   return recordedPenControls.get(behavior) ?? usesRecordedPen188Controls(behavior)
+}
+
+/** Only installed descriptors are known to be deeply frozen. */
+export function importedBrushRequiresRandomContext(brush: BrushDescriptor): boolean {
+  return randomContextRequirements.get(brush) ?? brushRequiresRandomContext(brush)
 }
 
 const descriptorJSON = (descriptor: BrushDescriptor): string => JSON.stringify(descriptor, (_key, value: unknown) =>
@@ -33,6 +39,9 @@ export function installBrushLibrary(library: BrushLibrary): void {
     if (previous) copy.descriptor = previous.descriptor
     freeze(copy)
     for (let descriptor: BrushDescriptor | undefined = copy.descriptor; descriptor; descriptor = descriptor.behavior?.dual?.brush) {
+      if (!randomContextRequirements.has(descriptor)) {
+        randomContextRequirements.set(descriptor, brushRequiresRandomContext(descriptor))
+      }
       const behavior = descriptor.behavior
       if (behavior && !recordedPenControls.has(behavior)) {
         recordedPenControls.set(behavior, usesRecordedPen188Controls(behavior))

@@ -2,7 +2,8 @@ import{hasExperimentCurrentPattern158Scope}from'./stationary195Scopes'
 import{brushCapturesColorSourcePattern}from'./brushColorSource'
 import { mask190RootExecution, mask190Role, type MaskRole190 } from './independentMask190'
 import{assertRecordedPen188Inputs}from './recordedPen188'
-import{hasTimeControl132,isPrimaryClockRead132Marker,isIndependentChildClock132Pair,isIndependentDrawingAnglePair,brushUsesGradient,isBrushSourceContext,copyBrushSourceContext,brushSourceKey,type BrushSourceContext, isBrushRandomSeeds, brushRequiresGeneratorDiameter,brushRequiresRandomContext, hasBrushSourceInputs, type BrushDescriptor, type BrushRandomSeeds, type Dab }from'@grafetto/shared'
+import { importedBrushRequiresRandomContext } from './importedBrushes'
+import{hasTimeControl132,isPrimaryClockRead132Marker,isIndependentChildClock132Pair,isIndependentDrawingAnglePair,brushUsesGradient,isBrushSourceContext,copyBrushSourceContext,brushSourceKey,type BrushSourceContext, isBrushRandomSeeds, brushRequiresGeneratorDiameter, hasBrushSourceInputs, type BrushDescriptor, type BrushRandomSeeds, type Dab }from'@grafetto/shared'
 
 /** Plain gesture-owned data: safe across structuredClone, previews and queues. */
 export interface BrushExecutionContext {
@@ -20,7 +21,7 @@ const requiresContext = new WeakMap<BrushDescriptor, boolean>()
 export function requiresBrushExecutionContext(brush: BrushDescriptor): boolean {
   const known = requiresContext.get(brush)
   if(known !== undefined) return known
-  const result = (brush.version===278&&!!brush.dyna)||brushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)||brushCapturesColorSourcePattern(brush)
+  const result = (brush.version===278&&!!brush.dyna)||importedBrushRequiresRandomContext(brush)||brush.mixer?.source==='projectionCanvas'||brushUsesGradient(brush)||!!brush.clone||!!brush.tangentNormal||!!brush.behavior?.colorMix||!!brush.hatching?.opaqueBackground||!!brush.grid?.fillBackground||!!brush.grid?.mixBackground||!!brush.spray?.color.mixBackground||!!brush.spray?.color.fillBackground||hasExperimentCurrentPattern158Scope(brush)||brushCapturesColorSourcePattern(brush)
   requiresContext.set(brush, result)
   return result
 }
@@ -47,7 +48,7 @@ export function assertBrushExecutionContext(brush: BrushDescriptor, context?: Br
   if(brush.behavior?.dual&&(brush.behavior.dual.brush.behavior?.clockRead!==undefined||brush.behavior.dual.brush.version>=132&&hasTimeControl132(brush.behavior.dual.brush.behavior))&&!mask190&&!isIndependentChildClock132Pair(brush))throw Error('Child clock132 requires a matching primary timer pair')
   if(brush.behavior?.dual?.brush.behavior?.strokeInput&&!mask190&&!isIndependentDrawingAnglePair(brush))throw Error('Independent DrawingAngle requires matching120 root/child policies')
   if(context?.brushRandom !== undefined && !isBrushRandomSeeds(context.brushRandom)) throw Error('Invalid brush execution seeds')
-  if(brushRequiresRandomContext(brush) && !context?.brushRandom) throw Error('Keyed brush source requires an explicit gesture context')
+  if(!context?.brushRandom && importedBrushRequiresRandomContext(brush)) throw Error('Keyed brush source requires an explicit gesture context')
   if(context?.brushSource!==undefined && !isBrushSourceContext(context.brushSource))throw Error('Invalid brush source context')
   if(brush.mixer?.source==='projectionCanvas' && !context?.brushSource?.projection)throw Error('Merged brush requires recorded projection sources')
   if((brush.version===278&&!!brush.dyna)!==(context?.brushSource?.dynaCanvas!==undefined))throw Error('Dyna canvas does not match brush')
