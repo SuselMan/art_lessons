@@ -11,11 +11,12 @@ const color: [
 ] = [0.8, 0.3, 0.1]
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
 it('preserves 233 thin Pixel aspect through stamp generation',()=>{
- const input={...dabs[0],aspectRatio:100,pressure:1}
+ const input={...dabs[0],aspectRatio:100,pressure:1,markerSourceSize:30,markerSourceScale:1}
  const thin:BrushDescriptor={...DIGITAL_BRUSHES[0],paperInteraction:0,version:233,tip:{kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
  const stamp=behaviorStampsForDab(thin,input,beginBrushBehavior(input),color)[0]
  expect(stamp.aspect).toBe(100)
- const old=behaviorStampsForDab({...thin,version:27},input,beginBrushBehavior(input),color)[0]
+ const historical:BrushDescriptor={...thin,version:27,tip:{...thin.tip,aspect:16}}
+ const old=behaviorStampsForDab(historical,input,beginBrushBehavior(input),color)[0]
  expect(old.aspect).toBe(20)
 })
 it('uses constructor axes for the thin Pixel cutoff and spacing, keeping the floating mask diameter',()=>{
@@ -23,7 +24,7 @@ it('uses constructor axes for the thin Pixel cutoff and spacing, keeping the flo
    tip:{kind:'procedural',hardness:1,aspect:100,generatorRatio:.01,angle:Math.PI/2,rotation:'fixed',
      profile:{kind:'standard',shape:'rectangle',horizontalFade:1,verticalFade:1,antialias:false}},
    behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
- const point={...dabs[0],markerSourceSize:20.9,markerSourceScale:.01}
+ const point={...dabs[0],angle:brush.tip.angle,markerSourceSize:20.9,markerSourceScale:.01}
  const draw=(d:Dab)=>behaviorStampsForDab(brush,d,beginBrushBehavior(d),color)
  expect(draw({...point,markerSourceScale:.009999999999999998})).toHaveLength(0)
  expect(draw(point)[0]).toMatchObject({size:20.9*.01,aspect:100})
@@ -349,7 +350,8 @@ describe('logical dab progress',()=>{
     expect(seen).toEqual([0,.05,.1,.55,0,.05])
     expect(brushDynamicValue({control:'fade',fade:4,minimum:0,jitter:0},d,state,0)).toBe(1)
     expect(isBrushBehavior(b.behavior)).toBe(true)
-    for(const invalid of [0,-1,1.5,Infinity,1000001])expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:invalid}]}})).toBe(false)
+    expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:2147483647}]}})).toBe(true)
+    for(const invalid of [0,-1,1.5,Infinity,2147483648])expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:invalid}]}})).toBe(false)
     expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,control:'pressure'}]}})).toBe(false)
   })
 })
