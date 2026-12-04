@@ -64,7 +64,11 @@ def native_transfer(text, sample_count=256):
         if not math.isfinite(x) or not math.isfinite(y) or not 0<=x<=1 or not 0<=y<=1 or (points and x<=points[-1][0]):
             raise ValueError('Invalid or unordered Krita curve point')
         if points and x-points[-1][0]<1e-12:
-            raise ValueError('Krita curve knots are too close for bounded spline compilation')
+            # Two knots form a straight line. Stock Smudge opacity curves
+            # use this shape with an endpoint very close to zero.
+            width = x - points[-1][0]
+            if len(records) != 2 or not math.isfinite((y - points[-1][1]) / width):
+                raise ValueError('Krita curve knots are too close for bounded spline compilation')
         points.append((x,y));corners.append('is_corner' in record[2:])
     # Identity sensors bypass the vendor lookup and retain raw input semantics.
     if all(abs(x-y)*1e12<=min(abs(x),abs(y)) for x,y in points[1:-1]) and points[0]==(0,0) and points[-1]==(1,1):

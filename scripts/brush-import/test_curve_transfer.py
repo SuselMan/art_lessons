@@ -35,6 +35,14 @@ class NativeTransferTests(unittest.TestCase):
         corner=native_transfer('0,0;.35,.1,is_corner;1,1;')
         self.assertEqual(native_transfer('0,0;.35,,.1,,is_corner;1,1;'),corner)
 
+    def test_stock_smudge_opacity_curves_with_close_linear_knots(self):
+        for endpoint in ('3.69583e-276', '8.07527e-31'):
+            with self.subTest(endpoint=endpoint):
+                curve = native_transfer(f'0,0;{endpoint},1;')
+                self.assertEqual(curve['samples'], [0] + [1] * 255)
+        with self.assertRaises(ValueError):
+            native_transfer('0,0;1e-320,1;')
+
     def test_overshoot_is_clamped_and_bad_knots_rejected(self):
         curve=native_transfer('0,0;.1,1;.2,0;1,1;')
         self.assertTrue(all(0<=v<=1 for v in curve['samples']))
