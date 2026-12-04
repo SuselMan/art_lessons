@@ -1,7 +1,6 @@
 import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
 import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
-import {isPixelModuloMode} from './brushPixelModulo.js'
 /** These native smudge composites select dedicated RGB paths at Wash merge. */
 const rgbTransferModes = [
   'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',

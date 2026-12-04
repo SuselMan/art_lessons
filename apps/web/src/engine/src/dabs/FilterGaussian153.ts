@@ -44,7 +44,8 @@ export class FilterGaussian153Pass{
  private copy?:WebGLProgram
  private readonly gl:WebGLRenderingContext
  private readonly sampler:CanvasProjectionSampler
- constructor(gl:WebGLRenderingContext,private readonly moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>){this.gl=gl;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
+ private readonly moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>
+ constructor(gl:WebGLRenderingContext,moduloTables?:ReadonlyMap<PixelModuloMode,WebGLTexture>){this.gl=gl;this.moduloTables=moduloTables;this.sampler=new CanvasProjectionSampler(gl,()=>this.geometry!)}
  prepare():void{this.geometry??=createFullscreenQuad(this.gl);this.over??=createProgram(this.gl,VERT,OVER);this.blur??=createProgram(this.gl,VERT,FILTER_GAUSSIAN_BLUR_GLSL);this.copy??=createProgram(this.gl,VERT,COPY);this.sampler.prepare()}
  prepareWideBlur():void{this.wideBlur??=createProgram(this.gl,VERT,WIDE_BLUR)}
  prepareEdgeFilter(filter:EdgeFilter):void{

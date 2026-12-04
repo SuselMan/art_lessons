@@ -5,9 +5,20 @@ import type { GeneratorAuthorCapture264 } from './generatorAuthorCapture.wip'
 /** One gesture owns this transfer until all target-layer writes succeed. */
 export class GeneratorDurableTransfer264 {
   private ids = new Map<number, Map<string, string>>()
-  constructor(private readonly capture: GeneratorAuthorCapture264, private readonly base: StrokeOperation,
-    private readonly layers: readonly string[], private readonly makeId: () => string,
-    private readonly send: (ops: readonly StrokeOperation[]) => Promise<void>) {}
+  private readonly capture: GeneratorAuthorCapture264
+  private readonly base: StrokeOperation
+  private readonly layers: readonly string[]
+  private readonly makeId: () => string
+  private readonly send: (ops: readonly StrokeOperation[]) => Promise<void>
+  constructor(capture: GeneratorAuthorCapture264, base: StrokeOperation,
+    layers: readonly string[], makeId: () => string,
+    send: (ops: readonly StrokeOperation[]) => Promise<void>) {
+    this.capture = capture
+    this.base = base
+    this.layers = layers
+    this.makeId = makeId
+    this.send = send
+  }
 
   async drain(): Promise<void> {
     while (await this.capture.drainDurable(batch => this.sendBatch(batch))) { /* ownership moves only on durable acceptance */ }

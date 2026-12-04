@@ -6,7 +6,10 @@ export class ParticleWideGlCleanup {
  private textureState:'pending'|'done'|'unknown'='pending'
  private framebufferState:'pending'|'done'|'unknown'='pending'
  private running=false
- constructor(private readonly gl:WebGLRenderingContext,private readonly texture:WebGLTexture,private readonly framebuffer:WebGLFramebuffer){}
+ private readonly gl:WebGLRenderingContext
+ private readonly texture:WebGLTexture
+ private readonly framebuffer:WebGLFramebuffer
+ constructor(gl:WebGLRenderingContext,texture:WebGLTexture,framebuffer:WebGLFramebuffer){this.gl=gl;this.texture=texture;this.framebuffer=framebuffer}
  cleanup():void {
   if(this.running)throw Error('Particle GL cleanup reentry')
   this.running=true

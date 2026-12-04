@@ -85,7 +85,7 @@ function displacedWashRects(points:PolygonPoint[],previous:PolygonPoint[],bounds
  const precision=3
  // applyDisplace builds a new Qt path with OddEvenFill. The old path
  // already has the selected winding rule from its last paintRegion call.
- let difference
+ let difference:ReturnType<typeof xorD>|undefined
  if(size>=128){
   const old=previous.length===0?[]:winding?unionD([previous],FillRule.NonZero,precision):[previous]
   difference=xorD([points],old,FillRule.EvenOdd,precision)
