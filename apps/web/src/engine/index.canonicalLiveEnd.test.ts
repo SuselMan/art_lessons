@@ -17,7 +17,7 @@ for(const capability of ['filterSmudge147','spray146','cloneProjection149'])it(c
  if(capability!=='cloneProjection149'){
   Reflect.apply(PencilEngine.prototype['_paintDabs'],host,[target,[],'digitalBrush','medium-round',[1,0,0],'u',undefined,undefined,'A',undefined,undefined,undefined,false,true])
   expect(finish).toHaveBeenCalledTimes(1);expect(source.release).toHaveBeenCalledTimes(1);expect(temporary.release).toHaveBeenCalledTimes(1)
-  expect(paint).toHaveBeenCalledWith(target,[],binding.preset,brush,binding.pressure,binding.color,scratch,true,undefined,undefined,false,binding.runtime,undefined,undefined,undefined)
+  expect(paint).toHaveBeenCalledWith(target,[],binding.preset,brush,binding.pressure,binding.color,scratch,true,undefined,undefined,false,binding.runtime,undefined,undefined,undefined,false,undefined,undefined)
   painter.finish(scratch);expect(source.release).toHaveBeenCalledTimes(1)
  }
 })

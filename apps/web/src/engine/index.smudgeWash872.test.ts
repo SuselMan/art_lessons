@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {createBrushRandomStrokeId,createBrushSourceNonce,type BrushDescriptor,type BrushSourceContext,type Dab} from '@grafetto/shared'
-import type {CanvasProjectionSampler,ProjectionSampleLayer} from './src/raster/CanvasProjectionSampler'
+import type {CanvasProjectionOverlay,CanvasProjectionSampler,ProjectionSampleLayer} from './src/raster/CanvasProjectionSampler'
 import type {AccumulationBuffer} from './src/buffers/AccumulationBuffer'
 import {digitalBrushFromPreset} from './src/presets/digitalBrushPresets'
 import {installBrushLibrary} from './brushLibrary'
@@ -74,21 +74,23 @@ it('live Wash authoring uses its stroke scratch and equals its committed replay'
  }finally{live.destroy();peer.destroy()}
 })
 
-it('overlay Wash reads the target slot as pre-stroke layer plus raw stroke, not the merged layer',async()=>{
+it('overlay Wash samples the pre-stroke projection with stroke-local feedback',async()=>{
  const e=await setup(),b=brush(true,'multiply',d=>{d.mixer!.source='projectionCanvas'})
  try{
   const s=spies(e),reader=e['_smudge'] as unknown as {projectionSampler:CanvasProjectionSampler},seen:AccumulationBuffer[][]=[]
-  vi.spyOn(reader.projectionSampler,'gather').mockImplementation((patch:AccumulationBuffer,rect,layers:readonly ProjectionSampleLayer[])=>{seen.push(layers[0].buffer.resolveVisible(rect).map(t=>t.buffer));patch.clear()})
+  vi.spyOn(reader.projectionSampler,'gather').mockImplementation((patch:AccumulationBuffer,rect,_layers:readonly ProjectionSampleLayer[],overlay?:CanvasProjectionOverlay)=>{seen.push(overlay?.read(rect).map(t=>t.buffer)??[]);patch.clear()})
+  const draw=vi.spyOn(e['_smudge'] as unknown as {drawTransferDab:(...args:unknown[])=>void},'drawTransferDab')
   const source:BrushSourceContext={version:1,projection:[{id:'ink',opacity:1}]},seeds={version:1 as const,sequentialSeed:1,strokeSeed:2}
   const strokeId=createBrushRandomStrokeId(createBrushSourceNonce('wash_overlay_872',source),seeds)
   e.appendOperation(makeStroke('peer','ink',line().map(d=>({...d,opacity:.4})),{tool:'digitalBrush',preset:preset(b),color:[1,0,0],strokeId,brushRandom:seeds,brushSource:source,strokeEnd:true}),'remote')
   const layerTiles=new Set(e['_layers'].get('ink')!.resolveVisible({minX:0,minY:0,maxX:64,maxY:64}).map(t=>t.buffer))
   expect(seen.length).toBeGreaterThan(1)
-  // After the first dab the target slot is an overlay copy, never the merged layer tile.
+  // After the first dab the sampler receives stroke-local feedback tiles.
   expect(seen.slice(1).flat().some(buffer=>!layerTiles.has(buffer))).toBe(true)
   const calls=s.present.mock.calls as unknown as [unknown,unknown,unknown,unknown,BrushDescriptor,number][]
-  const overlay=calls.filter(c=>c[4].behavior!.rendering!.blendMode==='normal'),merge=calls.filter(c=>c[4].behavior!.rendering!.blendMode==='multiply')
-  expect(overlay.length).toBeGreaterThan(0);for(const c of overlay)expect(c[5]).toBe(1)
+  const merge=calls.filter(c=>c[4].behavior!.rendering!.blendMode==='multiply')
+  expect(draw.mock.calls.length).toBeGreaterThan(0)
+  for(const [,dab] of draw.mock.calls)expect((dab as Dab).opacity).toBe(1)
   expect(merge).toHaveLength(1);expect(merge[0][5]).toBeCloseTo(.4)
  }finally{e.destroy()}
 })

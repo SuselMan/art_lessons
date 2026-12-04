@@ -360,6 +360,9 @@ describe('sequential Pixel opacity and flow', () => {
     expect(author.sequentialRandom).toEqual(random.snapshot())
     expect(replay.sequentialRandom).toEqual(author.sequentialRandom)
     const diameter = 24 * random.generateNormalized()
+    // Scatter consumes the next two draws before opacity, flow and spacing.
+    random.generateNormalized()
+    random.generateNormalized()
     random.generateNormalized()
     random.generateNormalized()
     const spacingFactor = random.generateNormalized()
@@ -367,8 +370,6 @@ describe('sequential Pixel opacity and flow', () => {
     const [stamp] = behaviorStampsForDab(pixel,input,replay,rgb)
     expect(axes.x).toBe(Math.max(.5,diameter*spacingFactor))
     expect(stamp.sourceDiameter).toBe(diameter)
-    random.generateNormalized()
-    random.generateNormalized()
     expect(author.sequentialRandom).toEqual(random.snapshot())
     expect(replay.sequentialRandom).toEqual(author.sequentialRandom)
   })

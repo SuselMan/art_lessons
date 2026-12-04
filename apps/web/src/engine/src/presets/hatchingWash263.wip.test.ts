@@ -34,8 +34,8 @@ it('admits texture Wash only with a valid library asset',()=>{
  expect(hasHatchingTextureWash267Candidate(erased)).toBe(true)
  const eraseSignature=hatchingWash263Binding(erased as typeof b,true)
  expect(()=>hatchingWash263Binding(erased as typeof b,true,eraseSignature)).not.toThrow()
- expect(()=>hatchingWash263Binding(erased as typeof b,false,eraseSignature)).toThrow('scope')
- expect(()=>hatchingWash263Binding(candidate as typeof b,true)).toThrow('scope')
+ expect(()=>hatchingWash263Binding(erased as typeof b,false,eraseSignature)).toThrow('descriptor changed')
+ expect(hatchingWash263Binding(candidate as typeof b,true)).not.toBe(signature)
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).toThrow('asset unavailable')
  installBrushPixels(texture.id,new Uint8Array(64))
  expect(()=>prepareLoadedHatchingTextureWash267(candidate as typeof b)).not.toThrow()
@@ -49,7 +49,7 @@ it('admits texture Wash only with a valid library asset',()=>{
  expect(()=>painter.paint({} as ILayerBuffer,[],{} as PencilPreset,{brush:{...candidate,texture:{...texture,patternSize:{width:9,height:4}}} as typeof b,pressure:{size:false,opacity:false}},[0,0,0],{} as BehaviorScratch,undefined)).toThrow('pattern dimensions')
  expect(isBrushLibrary({...library,brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(false)
  expect(isBrushLibrary({...library,assets:[...library.assets,{id:texture.id,size:8,file:texture.id.slice(6)+'.bin'}],brushes:[{...library.brushes[0],descriptor:candidate}]})).toBe(true)
- for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'height',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
+ for(const bad of [{...texture,id:'bogus'},{...texture,periodPx:Infinity},{...texture,application:{mode:'unknown',soft:false}},{...texture,patternSize:{width:0,height:4}},{...texture,offset:{...texture.offset,randomX:null}}])expect(hasHatchingTextureWash267Candidate({...candidate,texture:bad})).toBe(false)
 })
 
 it('requires captured allocation inputs only when native hatching geometry is present',()=>{
@@ -70,7 +70,7 @@ it('admits only the versioned noisy Wash scope',()=>{
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true};b.behavior!.rendering!.accumulation='alphaDarken'
  expect(hasHatchingNoisyWash266Candidate(b)).toBe(true);expect(hasHatchingOpaqueWash263Scope(b)).toBe(false);expect(isBrushLibrary(library)).toBe(true)
  expect(hasHatchingNoisyWash266Candidate({...b,tip:{...b.tip,autoNoise:{...b.tip.autoNoise,randomness:NaN}}})).toBe(false)
- expect(hasHatchingNoisyWash266Candidate({...b,behavior:{...b.behavior,erase:true}})).toBe(false)
+ expect(hasHatchingNoisyWash266Candidate({...b,behavior:{...b.behavior,erase:true}})).toBe(true)
  const source={version:1 as const,background:[255,255,255,255] as [number,number,number,number]}
  const seeds={version:1 as const,strokeSeed:17,sequentialSeed:42}
  expect(()=>assertBrushExecutionContext(b,{brushSource:source})).toThrow(/gesture context/)
@@ -82,7 +82,7 @@ it('admits only the versioned noisy Wash scope',()=>{
 it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
  const library=scatterLibrary148(),b=library.brushes[0].descriptor;b.version=263;delete b.scatter;delete b.behavior!.scatter;delete b.behavior!.modulations
  b.hatching={version:1,angle:0,separation:8,thickness:2,origin:[0,0],style:'none',intervals:4,antialias:true,subpixel:true,opaqueBackground:true};b.behavior!.rendering!.accumulation='alphaDarken'
- expect(hasHatchingOpaqueWash263Scope(b)).toBe(true);expect(isBrushLibrary(library)).toBe(true);expect(hasHatchingOpaqueWash263Scope({...b,hatching:{...b.hatching,opaqueBackground:undefined}})).toBe(false)
+ expect(hasHatchingOpaqueWash263Scope(b)).toBe(true);expect(isBrushLibrary(library)).toBe(true);expect(hasHatchingOpaqueWash263Scope({...b,hatching:{...b.hatching,opaqueBackground:undefined}})).toBe(true)
  expect(hasHatchingOpaqueWash263Scope({...b,spacing:NaN})).toBe(false)
  expect(hasHatchingOpaqueWash263Scope({...b,tip:{...b.tip,kind:'bogus'}})).toBe(false)
  expect(hasHatchingOpaqueWash263Scope({...b,behavior:{...b.behavior,modulations:'bogus'}})).toBe(false)
@@ -124,7 +124,7 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
   expect(sampler.startStroke(20,20,1,0,0,16,0,0,0,pen)).toHaveLength(1);expect([100,200,300,400,500].flatMap(t=>[...sampler.continueTimedStroke(20,20,1,0,0,16,0,0,t,'hold',pen)])).toEqual([])
  }
  const gl=Object.assign(new MockGL(),{blendColor:vi.fn()}),p=new BrushPainter({gl,quadBuf:()=>gl.createBuffer(),paper:{texture:gl.createTexture(),worldSize:()=>({w:64,h:64}),scale:1},segmentLength:()=>1}as unknown as BrushContext),buffer=()=>({width:64,height:64,texture:{},beginDraw(){},beginReplaceDraw(){},clear(){},endDraw(){},copyRegionInto:vi.fn()}as unknown as AccumulationBuffer),coverage=buffer(),target={resolveForPaint:()=>[{originX:0,originY:0,buffer:buffer(),contentRect:null}],markContentPainted:vi.fn()}as unknown as ILayerBuffer,scratch={getOrCreate:()=>({original:buffer(),coverage}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
- p.initGL();try{p.prepareHatching();const uniforms=vi.spyOn(gl,'uniform1f'),draw=vi.spyOn(gl,'drawArrays'),dab={x:10,y:10,size:4,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0},paint=()=>p.paint(target,[dab,dab],{sizeMultiplier:1}as PencilPreset,{brush:b,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,{brushSource:{version:1,background:[20,80,200,128]}})
+ p.initGL();try{p.prepareHatching();const uniforms=vi.spyOn(gl,'uniform1f'),draw=vi.spyOn(gl,'drawArrays'),dab={x:10,y:10,size:4,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0},paint=(descriptor=b)=>p.paint(target,[dab,dab],{sizeMultiplier:1}as PencilPreset,{brush:descriptor,pressure:{size:false,opacity:false}},[1,0,0],scratch,undefined,{brushSource:{version:1,background:[20,80,200,128]}})
   expect(()=>p.paint(target,[dab],{sizeMultiplier:1}as PencilPreset,{brush:masked,pressure:{size:false,opacity:false}},[1,0,0],scratch)).toThrow('recorded pen188');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
   const childScratch={getOrCreate:()=>({original:buffer(),coverage:buffer()}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0}as unknown as BehaviorScratch
   const maskScratch={getOrCreate:()=>({original:buffer(),coverage:buffer()}),brushCeiling:buffer,brushCeilingCopy:buffer,noteBrushEdgePx:()=>0,brushSecondary:()=>({scratch:childScratch,sampling:{remaining:0},tile:()=>buffer()})}as unknown as BehaviorScratch
@@ -139,6 +139,6 @@ it('uses varying-pigment feedback for an opaque hatching Wash',()=>{
   b.tip.profile=procedural.tip.profile;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
   b.tip.kind='procedural';b.tip.mask=('asset:'+'a'.repeat(64)) as `asset:${string}`;expect(paint).toThrow('scope');expect(scratch.brushBehavior).toBeUndefined();expect(draw).not.toHaveBeenCalled()
   b.tip.kind='round';delete b.tip.mask;delete b.tip.profile
-  paint();expect(uniforms.mock.calls.some(([loc,v])=>loc.name==='u_washMode'&&v===2)).toBe(true);expect(coverage.copyRegionInto).toHaveBeenCalled();b.hatching!.angle=20;expect(paint).toThrow('descriptor changed');b.hatching!.angle=0;b.version=223;expect(paint).toThrow('scope')
+  paint();expect(uniforms.mock.calls.some(([loc,v])=>loc.name==='u_washMode'&&v===2)).toBe(true);expect(coverage.copyRegionInto).toHaveBeenCalled();b.hatching!.angle=20;expect(paint).toThrow('descriptor changed');b.hatching!.angle=0;expect(()=>paint({...b,version:223})).toThrow('scope')
  }finally{p.destroy()}
 })

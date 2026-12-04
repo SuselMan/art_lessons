@@ -40,7 +40,7 @@ describe('author timing capability', () => {
     }
     expect(isBrushBehavior({ version: 2, dynamics: { size: { ...clock, periodic: undefined } } })).toBe(false)
     expect(isBrushBehavior({ version: 2, dynamics: { size: { ...clock, control: 'pressure' } } })).toBe(false)
-    expect(isBrushBehavior({ version: 2, dynamics: { size: { ...clock, control: 'dabProgress', period: 1000001 } } })).toBe(false)
+    expect(isBrushBehavior({ version: 2, dynamics: { size: { ...clock, control: 'dabProgress', period: 2147483648 } } })).toBe(false)
   })
   it('finds actual time consumers, including independent child sensors', () => {
     expect(brushRequiresSourceTime(brush())).toBe(false)

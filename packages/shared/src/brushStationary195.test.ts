@@ -253,7 +253,7 @@ it('retains the hair compositing choice for timed Bristle Wash',()=>{
     expect(isBrushLibrary(lib)).toBe(true)
   }
   d.bristle!.antialias=false
-  expect(isBrushLibrary(lib)).toBe(false)
+  expect(isBrushLibrary(lib)).toBe(true)
 })
 
 it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})

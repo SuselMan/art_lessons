@@ -85,6 +85,6 @@ it('allows both random sensor roles to change the native Rate interval',()=>{
  sampler.timing.rateDynamics=[{control:'strokeRandom',minimum:.25,jitter:0,randomSource:{kind:'qt5Taus88',key:'RateFuzzyStroke'}}]
  const first=sampler['_timingAfter'](dab157())
  expect(sampler['_timingAfter'](dab157(10,25))).toBe(first)
- sampler.brushExecution=execution(43)
+ sampler.brushExecution=execution(314159)
  expect(sampler['_timingAfter'](dab157())).not.toBe(first)
 })

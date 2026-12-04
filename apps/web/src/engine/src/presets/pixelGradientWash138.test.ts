@@ -22,6 +22,6 @@ it('static Wash accepts matching power-of-two planes up to 2048',()=>{
   const valid=installCase(4,4);expect(pixelOriginalRgbaFrames(valid)).toEqual([{id:valid.tip.mask,planes:[valid.tip.mask,valid.tip.mask,valid.tip.mask]}])
   expect(()=>pixelOriginalRgbaFrames(installCase(4,8))).toThrow('dimensions')
   expect(()=>pixelOriginalRgbaFrames(installCase(1024,1024))).not.toThrow()
-  expect(()=>pixelOriginalRgbaFrames(installCase(4096,4096))).toThrow('dimensions')
+  expect(()=>pixelOriginalRgbaFrames(installCase(4096,4096))).toThrow('Invalid brush pixels')
  }finally{clearImportedBrushPixels()}
 })
